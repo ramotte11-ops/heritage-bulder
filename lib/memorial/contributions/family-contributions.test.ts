@@ -27,7 +27,7 @@ const NOW = new Date("2026-11-20T10:00:00Z");
 function media(over: Partial<Media> = {}): Media {
   return {
     id: MEDIA, memorialId: MEM, ownerId: OWNER, storagePath: `${MEM}/${MEDIA}/original.webp`, mediaType: "photo",
-    purpose: "contribution" as Media["purpose"], status: "ready", mimeType: "image/webp", originalFilename: null,
+    purpose: "contribution", status: "ready", mimeType: "image/webp", originalFilename: null,
     sizeBytes: 1000, width: 2000, height: 1500, createdAt: new Date(NOW.getTime() - 3600_000).toISOString(), updatedAt: NOW.toISOString(), ...over,
   };
 }

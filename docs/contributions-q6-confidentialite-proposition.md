@@ -3,7 +3,6 @@
 > **PROPOSITION soumise à la PO et au juridique. Rien n'est validé.**
 > **M8-Q6** : textes intégrés techniquement (`contributionsPrivacy.*`, FR/EN/ES), marqués « non validés » à l'écran.
 > **M8-E6-T** : `contact@herelys.com` **opérationnel** (redirection IONOS, réception réelle réussie, confirmation PO), affiché en lien `mailto:`. **Les textes restent à valider juridiquement.**
-> Le texte affiché aujourd'hui dans la lettre reste la mention provisoire (`contributionsDeposit.privacy`), qui n'est pas publiable. Ces textes ne sont **pas** intégrés à l'application.
 > Le verrou de publication reste fermé.
 
 ## 1. Faits techniques sur lesquels reposent les textes (vérifiés dans le code)
@@ -24,12 +23,11 @@
 - durée de conservation, en cas d'archivage ou de suppression de l'hommage ;
 - droit à l'image des personnes figurant sur une photographie ;
 - contributions de mineurs ;
-- journaux techniques de l'hébergeur (adresses IP éventuelles) ;
-- **contact de retrait à désigner**.
+- journaux techniques de l'hébergeur (adresses IP éventuelles).
 
 ## 2. Mention courte, dans la lettre, avant l'envoi (une par type)
 
-Elle remplacerait la mention provisoire, au même endroit (cadenas, au-dessus du bouton). `[CONTACT]` désigne le contact de retrait, à désigner.
+La lettre affiche une mention par type au-dessus du bouton. Dans les propositions ci-dessous, `[CONTACT]` représente la variable `{contact}` renseignée par la configuration et affichée en lien `mailto:`.
 
 ### Condoléances
 
@@ -57,8 +55,10 @@ Elle remplacerait la mention provisoire, au même endroit (cadenas, au-dessus du
 3. **La famille** peut à tout moment masquer, réafficher ou supprimer définitivement une contribution, et fermer l'espace des contributions.
 4. **Vos photographies** sont réencodées ; leurs informations techniques (lieu, appareil, date) sont supprimées.
 5. **Retrait** : vous ne pouvez pas modifier une contribution après l'envoi. Pour en demander le retrait, écrivez à [CONTACT] en indiquant l'hommage, le nom utilisé et la date approximative.
-6. **Durée** : [à fixer par le juridique].
-7. **Vos droits** : [à rédiger par le juridique : droits d'accès, de rectification, d'effacement, réclamation auprès de la CNIL].
+6. **Responsable du traitement** : [À DÉFINIR — validation juridique].
+7. **Base légale du traitement** : [À DÉFINIR — validation juridique].
+8. **Durée de conservation** : [À DÉFINIR — validation juridique].
+9. **Vos droits** : [À DÉFINIR — validation juridique].
 
 **EN — Your contributions to a HERITAGE tribute**
 1. **What we receive**: the name you enter, your message, story or photograph and its caption. No account or e-mail address is required.
@@ -66,8 +66,10 @@ Elle remplacerait la mention provisoire, au même endroit (cadenas, au-dessus du
 3. **The family** may hide, show again or permanently delete a contribution at any time, and close the contributions space.
 4. **Your photographs** are re-encoded; their technical information (location, device, date) is removed.
 5. **Removal**: you cannot edit a contribution once sent. To request its removal, write to [CONTACT], stating the tribute, the name used and the approximate date.
-6. **Retention**: [to be set by legal counsel].
-7. **Your rights**: [to be drafted by legal counsel].
+6. **Data controller**: [TO BE DEFINED — legal validation].
+7. **Legal basis for processing**: [TO BE DEFINED — legal validation].
+8. **Retention period**: [TO BE DEFINED — legal validation].
+9. **Your rights**: [TO BE DEFINED — legal validation].
 
 **ES — Sus contribuciones en un homenaje HERITAGE**
 1. **Lo que recibimos**: el nombre que indique, su mensaje, su relato o su fotografía y su leyenda. No se solicita cuenta ni dirección de correo electrónico.
@@ -75,59 +77,37 @@ Elle remplacerait la mention provisoire, au même endroit (cadenas, au-dessus du
 3. **La familia** puede ocultar, volver a mostrar o eliminar definitivamente una contribución en cualquier momento, y cerrar el espacio de contribuciones.
 4. **Sus fotografías** se vuelven a codificar; se eliminan sus datos técnicos (lugar, dispositivo, fecha).
 5. **Retirada**: no puede modificar una contribución una vez enviada. Para solicitar su retirada, escriba a [CONTACT] indicando el homenaje, el nombre utilizado y la fecha aproximada.
-6. **Conservación**: [a definir por el servicio jurídico].
-7. **Sus derechos**: [a redactar por el servicio jurídico].
+6. **Responsable del tratamiento**: [POR DEFINIR — validación jurídica].
+7. **Base jurídica del tratamiento**: [POR DEFINIR — validación jurídica].
+8. **Plazo de conservación**: [POR DEFINIR — validación jurídica].
+9. **Sus derechos**: [POR DEFINIR — validación jurídica].
 
-## 4. Procédure de retrait à mettre en place (dépend du contact)
+## 4. Procédure de retrait
 
 | Situation | Moyen existant | Manque |
 |---|---|---|
-| La famille veut retirer une contribution | Contrats E5 prêts (`moderateFamilyContribution`, `deleteFamilyContribution`) | **Écran familial** (Lot 3 du chantier n° 01) |
-| Un visiteur demande le retrait de **sa** contribution | Aucun libre-service, et aucun ne doit être créé sans compte (impossible de prouver l'auteur) | **Contact désigné**, puis transmission à la famille ou intervention du support |
+| La famille veut retirer une contribution | Modération dans l'écran familial (`moderateFamilyContribution`, `deleteFamilyContribution`) | — |
+| Un visiteur demande le retrait de **sa** contribution | Contact de retrait opérationnel (E6-T) | Définir le traitement par le support et, le cas échéant, la transmission à la famille |
 | Demande légale urgente (atteinte à un tiers) | RPC `remove_contribution_v1` (service_role, propriétaire de l'hommage) | **Procédure support écrite**, sur le modèle du Lot 2 des Offrandes (« effacement par le support ») |
 
-## 5. Intégration, après validation
-
-1. Remplacer `contributionsDeposit.privacy` par trois clés, une par type, en FR, EN et ES.
-2. Ajouter le lien vers la notice.
-3. Ajouter un test par langue, qui vérifie l'absence de `[CONTACT]` non remplacé.
-
-Il n'y a aucun changement au moteur ni aux Masters. Le travail est estimé à une demi-journée, une fois les textes et le contact validés.
-
-
-## 6. Dispositif technique (M8-Q6)
+## 5. Dispositif technique (M8-Q6)
 
 | Élément | Emplacement |
 |---|---|
 | Contact de retrait et son état | `config/contributions-privacy.ts`, `CONTRIBUTIONS_WITHDRAWAL_CONTACT = { email: "contact@herelys.com", reachable: true }` (E6-T). C'est le **seul** endroit : les textes ne contiennent que `{contact}` |
 | Statut juridique | `CONTRIBUTIONS_PRIVACY_LEGAL_STATUS = "proposal"`. Tant qu'il vaut « proposition », la lettre affiche « Proposition de texte — non validée juridiquement » |
-| Textes | `contributionsPrivacy.*` (15 clés × 3 langues) : statut, 3 mentions (condoléance, récit, photo), libellé du contact en attente, lien, titre et 8 points de la notice |
+| Textes | `contributionsPrivacy.*` (16 clés × 3 langues) : statut, 3 mentions, objet du mail, lien, titre et 9 points de la notice. Les quatre points à compléter sont le responsable, la base légale, la conservation et les droits |
 | Affichage | La lettre affiche la mention du type choisi, puis la notice repliable « En savoir plus sur vos données » (`<details>` natif, clavier et lecteurs d'écran, saisie conservée) |
 | Contact | Lien `mailto:contact@herelys.com`, avec un objet de message traduit (« Demande de retrait d'une contribution »), dans la mention et dans la procédure de retrait de la notice |
 | Garde-fou de publication | `privacyPublicationBlockers()` liste ce qui bloque : juridique non validé, contact non vérifié, clé absente dans une langue, marqueur « [À DÉFINIR / TO BE DEFINED / POR DEFINIR] » restant. **Le verrou de dépôt ne peut pas s'ouvrir tant que cette liste n'est pas vide** (test) |
 
 **Après validation juridique :**
-1. Remplacer les textes validés dans les trois dictionnaires, y compris les trois points « à définir ».
+1. Insérer les textes validés dans les trois dictionnaires, y compris les quatre points « à définir ».
 2. Passer `CONTRIBUTIONS_PRIVACY_LEGAL_STATUS` à `"validated"`.
-3. Après vérification de la boîte (§ 7), passer `reachable` à `true`.
 
 Les tests de complétude et de marqueurs doivent alors laisser la liste vide.
 
-## 7. `contact@herelys.com` : contrôle M8-Q6 (historique) — **vérifié depuis par la PO (E6-T)**
-
-**Contrôlé depuis la session (lecture seule, sans aucune modification externe) :**
-- résolution DNS publique (MX, TXT, DMARC) : **impossible d'ici**. Le conteneur n'a pas de DNS externe, et les services DoH sont refusés par le proxy réseau. **La présence d'un MX n'est donc ni confirmée ni infirmée.**
-- dépôt : `herelys.com` est déjà authentifié pour l'**envoi** via Brevo (`no-reply@herelys.com`, DKIM ×2, DMARC, cf. `docs/authentification-mot-de-passe.md`). L'authentification d'envoi ne crée **aucune** boîte de réception.
-- Netlify (lecture) : projets `herelys-vitrine` et `hommages`, sans information de messagerie.
-
-**Vérification à faire par le QG** (aucune n'a été faite ici) :
-1. Chez le registrar ou l'hébergeur DNS de `herelys.com` : vérifier les enregistrements **MX** (sans eux, aucune réception possible).
-2. Créer la boîte ou l'alias `contact@herelys.com` chez le fournisseur de messagerie choisi. Vérifier que le SPF existant (Brevo) **reste compatible** : un seul enregistrement SPF par domaine.
-3. Envoyer un message depuis une adresse **extérieure** (Gmail par exemple), le recevoir, puis répondre depuis la boîte.
-4. Désigner qui lit cette boîte et sous quel délai.
-5. Seulement ensuite : `reachable: true`, par une PR.
-
-## 8. Décisions restantes (liste courte)
+## 6. Décisions restantes
 
 | # | Décision | Autorité |
 |---|---|---|
@@ -139,4 +119,3 @@ Les tests de complétude et de marqueurs doivent alors laisser la liste vide.
 | 6 | Contributions de mineurs | Juridique / PO |
 | 7 | Journaux techniques de l'hébergeur (adresses IP éventuelles) à mentionner ou non | Juridique / QG |
 | 8 | Procédure de retrait : qui traite, sous quel délai, comment identifier l'auteur sans compte | PO / QG |
-| ~~9~~ | ~~Mise en service et vérification de `contact@herelys.com`~~ — **fait** (E6-T, confirmation PO) | — |

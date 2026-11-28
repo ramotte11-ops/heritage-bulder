@@ -39,7 +39,7 @@ export type MediaType = (typeof MEDIA_TYPES)[number];
  * (sections 16-17); it only makes sure neither will need its own
  * storage foundation.
  */
-export const MEDIA_PURPOSES = ["hero", "gallery"] as const;
+export const MEDIA_PURPOSES = ["hero", "gallery", "contribution"] as const;
 
 export type MediaPurpose = (typeof MEDIA_PURPOSES)[number];
 

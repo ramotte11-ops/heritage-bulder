@@ -490,6 +490,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "contributionsPrivacy.noticePhotos": "Vos photographies sont réencodées ; leurs informations techniques (lieu, appareil, date) sont supprimées.",
   "contributionsPrivacy.noticeWithdrawal": "Retrait : vous ne pouvez pas modifier une contribution après l’envoi. Pour en demander le retrait, écrivez à {contact} en indiquant l’hommage, le nom utilisé et la date approximative.",
   "contributionsPrivacy.noticeController": "Responsable du traitement : [À DÉFINIR — validation juridique].",
+  "contributionsPrivacy.noticeLegalBasis": "Base légale du traitement : [À DÉFINIR — validation juridique].",
   "contributionsPrivacy.noticeRetention": "Durée de conservation : [À DÉFINIR — validation juridique].",
   "contributionsPrivacy.noticeRights": "Vos droits : [À DÉFINIR — validation juridique].",
   "contributionsDeposit.send": "Envoyer",

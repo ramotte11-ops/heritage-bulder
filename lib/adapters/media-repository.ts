@@ -98,5 +98,5 @@ export interface MediaRepository {
    * that legitimately spans families, and it returns only `pending`
    * rows, which by definition hold no usable family content.
    */
-  findExpiredPending(input: { olderThan: Date; limit: number }): Promise<Media[]>;
+  findExpiredPending(input: { olderThan: Date; limit: number; purpose?: MediaPurpose }): Promise<Media[]>;
 }

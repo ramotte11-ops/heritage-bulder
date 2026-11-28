@@ -726,6 +726,7 @@ export const TRANSLATION_KEYS = [
   "contributionsPrivacy.noticePhotos",
   "contributionsPrivacy.noticeWithdrawal",
   "contributionsPrivacy.noticeController",
+  "contributionsPrivacy.noticeLegalBasis",
   "contributionsPrivacy.noticeRetention",
   "contributionsPrivacy.noticeRights",
   "contributionsDeposit.send",

@@ -47,6 +47,7 @@ export const PRIVACY_NOTICE_KEYS: readonly TranslationKey[] = [
   "contributionsPrivacy.noticePhotos",
   "contributionsPrivacy.noticeWithdrawal",
   "contributionsPrivacy.noticeController",
+  "contributionsPrivacy.noticeLegalBasis",
   "contributionsPrivacy.noticeRetention",
   "contributionsPrivacy.noticeRights",
 ];

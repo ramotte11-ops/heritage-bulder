@@ -176,9 +176,10 @@ describe("the closed vocabularies", () => {
   });
 
   it("matches the purpose CHECK constraint", () => {
-    expect([...MEDIA_PURPOSES]).toEqual(["hero", "gallery"]);
+    expect([...MEDIA_PURPOSES]).toEqual(["hero", "gallery", "contribution"]);
     const declared = MEDIA_PURPOSES.map((p) => `'${p}'`).join(", ");
-    expect(MIGRATION).toContain(`check (purpose in (${declared}))`);
+    const m8 = readFileSync(path.resolve(import.meta.dirname, "../supabase/migrations/20261119090000_m8_e1_contributions.sql"), "utf8");
+    expect(m8).toContain(`check (purpose in (${declared}))`);
   });
 
   it("matches the status CHECK constraint", () => {

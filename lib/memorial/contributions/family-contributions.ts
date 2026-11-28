@@ -127,7 +127,7 @@ export async function listFamilyContributions(
       let photo: FamilyContribution["photo"] = null;
       if (mediaId !== null) {
         const media = await deps.mediaRepository.findById({ memorialId, mediaId });
-        if (media && media.status === "ready" && (media.purpose as string) === "contribution" && isPathWithinMemorial(media.storagePath, memorialId)) {
+        if (media && media.status === "ready" && media.purpose === "contribution" && isPathWithinMemorial(media.storagePath, memorialId)) {
           photo = {
             url: await deps.objectStore.createReadUrl({ path: media.storagePath, expiresInSeconds: MEDIA_READ_URL_TTL_SECONDS }),
             width: media.width,
