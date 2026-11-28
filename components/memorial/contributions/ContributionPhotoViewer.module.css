@@ -1,0 +1,145 @@
+/* A15 — visionneuse des photographies des Contributions (option A) :
+   la photographie seule, en grand, sur un fond légèrement assombri. */
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.viewer:not([open]) {
+  display: none;
+}
+
+.viewer::backdrop {
+  background: rgba(16, 11, 7, 0.66);
+}
+
+/* Toute la fenêtre ; toucher hors de la figure ferme (voir le composant). */
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4.25rem 3vw 1.5rem;
+  box-sizing: border-box;
+}
+
+.figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Entière, jamais recadrée ni déformée. Grand format : la largeur (style en ligne,
+   `photoSize`) suit les proportions de la photo pour remplir le plafond de la fenêtre ;
+   sans dimensions connues, taille naturelle sous ce même plafond. */
+.photo {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(94vw, 1600px);
+  max-height: calc(100dvh - 9rem);
+  object-fit: contain;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  max-width: min(94vw, 46rem);
+  /* Le fond n'est que légèrement assombri : un voile discret garde la légende lisible
+     au-dessus des cartes de l'hommage. */
+  padding: 0.3rem 0.9rem 0.35rem;
+  border-radius: 6px;
+  background: rgba(16, 11, 7, 0.8);
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  color: #efe6d6;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.captionText {
+  font-size: 1.05rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.author {
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  color: #cdbfa6;
+  overflow-wrap: anywhere;
+}
+
+.close {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid #c9a35f;
+  background: rgba(30, 24, 18, 0.86);
+  color: #f3e7cf;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.close span:first-child {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.close:focus-visible {
+  outline: 2px solid #f3e7cf;
+  outline-offset: 3px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .viewer[open] {
+    animation: viewerIn 200ms ease-out;
+  }
+}
+
+@keyframes viewerIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

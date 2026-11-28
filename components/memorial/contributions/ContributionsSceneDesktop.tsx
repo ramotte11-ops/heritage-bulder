@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CONTRIBUTIONS_CHROME, CONTRIBUTIONS_FRAMES, CONTRIBUTIONS_TYPOGRAPHY, type ContributionsTheme } from "@/config/contributions-master-measurements";
 import {
   bodyLineCapacity,
@@ -14,6 +14,7 @@ import type { ContributionScenePlacement } from "@/lib/memorial/contributions/co
 import type { CardLayout } from "@/lib/memorial/contributions/contribution-shapes";
 import { useContributionsLabels } from "./contributions-labels-context";
 import { useContributionsPhotoRecovery } from "./contributions-photo-recovery";
+import { ContributionPhotoViewer } from "./ContributionPhotoViewer";
 import styles from "./ContributionsSceneDesktop.module.css";
 
 /**
@@ -65,6 +66,23 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
   const chrome = CONTRIBUTIONS_CHROME["with-contributions"].desktop[theme];
   const palette = CONTRIBUTIONS_PALETTE[theme];
   const [reading, setReading] = useState<{ author: string; text: string } | null>(null);
+  // A15 — photographie ouverte en grand (visionneuse commune) ; le focus revient au Polaroid à la fermeture.
+  const [viewing, setViewing] = useState<{ itemId: string; trigger: HTMLElement } | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const openPhoto = useCallback((itemId: string, trigger: HTMLElement) => {
+    triggerRef.current = trigger;
+    setViewing({ itemId, trigger });
+  }, []);
+  const closePhoto = useCallback(() => setViewing(null), []);
+  const recoverPhoto = useContributionsPhotoRecovery();
+  const viewed = viewing ? contents[viewing.itemId] : undefined;
+  // Ouverte tant que la photographie existe (retirée entre-temps : la visionneuse se referme).
+  const viewerOpen = viewing !== null && Boolean(viewed?.photo);
+  useEffect(() => {
+    if (viewerOpen || !triggerRef.current) return;
+    triggerRef.current.focus({ preventScroll: true });
+    triggerRef.current = null;
+  }, [viewerOpen]);
   const sorted = [...placements].sort((a, b) => a.zIndex - b.zIndex);
   const vars = {
     "--title": palette.title,
@@ -107,7 +125,7 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
               {p.layout.kind === "card" ? (
                 <TextCard placement={p} card={p.layout.card} content={contents[p.itemId]} labels={labels} onRead={setReading} />
               ) : (
-                <PolaroidCard placement={p} content={contents[p.itemId]} />
+                <PolaroidCard placement={p} content={contents[p.itemId]} onOpen={openPhoto} />
               )}
             </li>
           ))}
@@ -130,6 +148,16 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
         </p>
       </section>
       <ReadingDialog reading={reading} onClose={() => setReading(null)} closeLabel={labels.close} messageFrom={i18n.messageFrom} />
+      {viewerOpen && viewing && viewed?.photo ? (
+        <ContributionPhotoViewer
+          photo={viewed.photo}
+          author={viewed.author}
+          caption={viewed.caption}
+          trigger={viewing.trigger}
+          onClose={closePhoto}
+          onPhotoError={() => recoverPhoto(viewing.itemId)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -291,7 +319,17 @@ function ClampedBody({
   );
 }
 
-function PolaroidCard({ placement, content }: { placement: ContributionScenePlacement; content: ContributionContent | undefined }) {
+function PolaroidCard({
+  placement,
+  content,
+  onOpen,
+}: {
+  placement: ContributionScenePlacement;
+  content: ContributionContent | undefined;
+  /** A15 — ouvre la photographie en grand ; le Polaroid lui-même n'est pas modifié. */
+  onOpen?: (itemId: string, trigger: HTMLElement) => void;
+}) {
+  const LABELS = useContributionsLabels();
   const recoverPhoto = useContributionsPhotoRecovery();
   if (placement.layout.kind !== "polaroid") return null;
   const l = placement.layout.polaroid;
@@ -313,6 +351,17 @@ function PolaroidCard({ placement, content }: { placement: ContributionScenePlac
           </figcaption>
         ) : null}
       </figure>
+      {content && photo && onOpen ? (
+        // Bouton transparent posé sur la carte (même boîte, même inclinaison) : aucun changement visuel.
+        <button
+          type="button"
+          className={styles.photoButton}
+          aria-label={`${LABELS.openPhoto(content.author)}${content.caption ? ` : ${content.caption}` : ""}`}
+          aria-haspopup="dialog"
+          onClick={(e) => onOpen(placement.itemId, e.currentTarget)}
+          data-open-photo=""
+        />
+      ) : null}
     </div>
   );
 }
