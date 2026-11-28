@@ -80,6 +80,13 @@ describe("M5-C Contributions — Mobile P1 interactif", () => {
     expect(dialog.getAttribute("data-contribution-reading")).toBe("photo");
     expect(dialog.querySelector("img")).toBeTruthy();
     expect(dialog.querySelector("figcaption")?.textContent?.length).toBeGreaterThan(0);
+    // A15 (option A) : la visionneuse commune, photo seule, sans papier Polaroid ; fond bloqué.
+    expect(dialog.hasAttribute("data-contribution-photo-viewer")).toBe(true);
+    for (const el of dialog.querySelectorAll<HTMLElement>("*")) expect(el.style.backgroundImage).toBe("");
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    fireEvent.click(screen.getByRole("button", { name: /Fermer/ }));
+    expect(document.documentElement.style.overflow).toBe("");
+    expect(document.activeElement).toBe(openButtons(view.container)[0]);
   });
 
   it("aperçu du Polaroid : légende sur UNE ligne ajustable, jamais sous le minimum lisible", () => {

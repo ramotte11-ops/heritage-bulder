@@ -222,48 +222,6 @@
   pointer-events: none;
 }
 
-.sheetPolaroid {
-  padding: 1rem 1rem 0.9rem;
-  background-size: 512px auto;
-  border-radius: 2px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.sheetTape {
-  position: absolute;
-  top: -10px;
-  left: 36%;
-  width: 28%;
-  height: 26px;
-  background: linear-gradient(180deg, rgba(232, 214, 178, 0.8), rgba(220, 198, 160, 0.74));
-  transform: rotate(-2deg);
-}
-
-/* Photographie entière (jamais recadrée), aussi grande que l'écran le permet. */
-.sheetPhoto {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: calc(100dvh - 12rem);
-  object-fit: contain;
-  background: #efe7d8;
-}
-
-.sheetCaption {
-  margin-top: 0.7rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  font-family: var(--font-heritage-hero-script), cursive;
-  font-size: 1.4rem;
-  line-height: 1.25;
-  color: #2b2622;
-  text-align: center;
-}
-
 .close {
   align-self: center;
   display: inline-flex;

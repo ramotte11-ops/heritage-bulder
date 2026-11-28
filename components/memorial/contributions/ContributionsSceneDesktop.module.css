@@ -330,3 +330,21 @@
     transition: none;
   }
 }
+
+/* A15 — le Polaroid ouvre la photographie en grand : bouton TRANSPARENT posé sur
+   la carte (même boîte, même inclinaison), sans aucun effet visuel au repos. */
+.photoButton {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.photoButton:focus-visible {
+  outline: max(2px, calc(var(--u) * 2)) solid var(--gold);
+  outline-offset: max(2px, calc(var(--u) * 3));
+}

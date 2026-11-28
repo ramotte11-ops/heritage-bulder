@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CONTRIBUTIONS_FRAMES } from "@/config/contributions-master-measurements";
 import { bodyLineCapacity, CONTRIBUTIONS_RENDER_ASSETS } from "@/config/contributions-render-v1";
 import { ContributionsSceneDesktop, deckledEdge, type ContributionContent } from "@/components/memorial/contributions/ContributionsSceneDesktop";
@@ -95,3 +95,85 @@ describe("M5-A Contributions — textes", () => {
     }
   });
 });
+
+describe("A15 — Desktop : le Polaroid ouvre la photographie en grand", () => {
+  beforeAll(() => {
+    // jsdom n'implémente pas la fenêtre modale : ouverture simulée par l'attribut `open`.
+    const proto = HTMLDialogElement.prototype as HTMLDialogElement & { showModal?: () => void };
+    if (typeof proto.showModal !== "function") {
+      proto.showModal = function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      };
+    }
+  });
+
+  const photoButtons = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>("[data-open-photo]")];
+
+  it("chaque Polaroid porte un bouton nommé qui annonce une fenêtre ; les cartes de texte n'en ont pas", () => {
+    const { view } = renderScene("RCRP");
+    const buttons = photoButtons(view.container);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].closest("[data-contribution]")?.getAttribute("data-format")).toBe("polaroid");
+    expect(buttons[0].getAttribute("aria-haspopup")).toBe("dialog");
+    expect(buttons[0].getAttribute("aria-label")).toMatch(/^Voir la photographie de /);
+    for (const card of view.container.querySelectorAll('[data-format^="story"], [data-format="condolence"]')) expect(card.querySelector("[data-open-photo]")).toBeNull();
+  });
+
+  it("le Polaroid de la scène n'est pas modifié : même figure, même photo, même légende ; bouton transparent par-dessus", () => {
+    const { view } = renderScene("PPPP");
+    for (const b of photoButtons(view.container)) {
+      const card = b.parentElement!;
+      expect(card.querySelector("figure img")).not.toBeNull();
+      expect(card.querySelector("figcaption")).not.toBeNull();
+      // Le bouton est un frère de la figure, sans contenu visible.
+      expect(b.previousElementSibling?.tagName).toBe("FIGURE");
+      expect(b.textContent).toBe("");
+    }
+  });
+
+  it("clic : la photographie entière s'ouvre dans la visionneuse (sans cadre) ; « Fermer » rend le focus au Polaroid", () => {
+    const { view } = renderScene("PPPP");
+    const all = demoContributions("PPPP");
+    const button = photoButtons(view.container)[0];
+    fireEvent.click(button);
+    const d = document.querySelector<HTMLDialogElement>("dialog[data-contribution-photo-viewer]")!;
+    expect(d.hasAttribute("open")).toBe(true);
+    expect(view.container.contains(d)).toBe(false);
+    const img = d.querySelector("img")!;
+    const content = all.map((c) => c.content).find((c) => c.photo?.src === img.getAttribute("src"))!;
+    expect(content).toBeTruthy();
+    expect([img.getAttribute("width"), img.getAttribute("height")]).toEqual([String(content.photo!.width), String(content.photo!.height)]);
+    expect(d.querySelector("figcaption")?.textContent).toContain(content.author);
+    expect(document.activeElement?.hasAttribute("data-photo-viewer-close")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Fermer/ }));
+    expect(document.querySelector("dialog[data-contribution-photo-viewer]")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("photographie retirée pendant l'ouverture : la visionneuse se ferme et le défilement est rétabli", () => {
+    const items = demoContributions("PPPP");
+    const scene = solveContributionsScene(items, { frame: "desktop", theme: "light" });
+    const contents: Record<string, ContributionContent> = Object.fromEntries(items.map((it) => [it.id, it.content]));
+    const props = { theme: "light" as const, placements: scene.placements, viewAll: scene.viewAll, title: DEMO_TITLE, subtitle: DEMO_SUBTITLE, closing: DEMO_CLOSING };
+    const view = render(<ContributionsSceneDesktop {...props} contents={contents} />);
+    const button = photoButtons(view.container)[0];
+    const anchor = button.closest("[data-anchor]")!.getAttribute("data-anchor");
+    const itemId = scene.placements.find((p) => p.anchorId === anchor)!.itemId;
+    fireEvent.click(button);
+    expect(document.querySelector("dialog[data-contribution-photo-viewer]")).not.toBeNull();
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    view.rerender(<ContributionsSceneDesktop {...props} contents={{ ...contents, [itemId]: { ...contents[itemId], photo: null } }} />);
+    expect(document.querySelector("dialog[data-contribution-photo-viewer]")).toBeNull();
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("Échap ferme la visionneuse et débloque le défilement", () => {
+    const { view } = renderScene("RCRP");
+    fireEvent.click(photoButtons(view.container)[0]);
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    fireEvent(document.querySelector("dialog[data-contribution-photo-viewer]")!, new Event("cancel", { cancelable: true }));
+    expect(document.querySelector("dialog[data-contribution-photo-viewer]")).toBeNull();
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+});
+
