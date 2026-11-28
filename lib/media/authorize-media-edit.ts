@@ -10,17 +10,18 @@ export interface AuthorizedMediaEdit {
   draftRevision: number;
 }
 
-export function mediaTarget(purpose: MediaPurpose, operation: "reserve" | "finalize" | "retire"): MemorialMediaEditTarget {
-  return `${purpose}.${operation}` as MemorialMediaEditTarget;
+export function mediaTarget(purpose: MediaPurpose, operation: "reserve" | "finalize" | "retire"): MemorialMediaEditTarget | null {
+  // La modération des contributions passe par son propre moteur.
+  return purpose === "contribution" ? null : `${purpose}.${operation}`;
 }
 
 export async function authorizeMediaEdit(
   deps: MediaEngineDeps,
   actor: HeritageActor,
   access: Extract<MemorialAccessResult, { status: "granted" }>,
-  target: MemorialMediaEditTarget,
+  target: MemorialMediaEditTarget | null,
 ): Promise<AuthorizedMediaEdit | null> {
-  if (actor.audience !== "owner") return null;
+  if (actor.audience !== "owner" || target === null) return null;
   const snapshot = await deps.mediaSecurityRepository.load({
     memorialId: access.memorialId,
     ownerId: access.ownerId,

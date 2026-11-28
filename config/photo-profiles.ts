@@ -36,7 +36,7 @@ export interface PhotoProfile {
  * n'est pas une finalité du moteur familial (elle passe par son propre
  * circuit serveur, lib/memorial/contributions/).
  */
-export type PhotoProfileKey = MediaPurpose | "contribution";
+export type PhotoProfileKey = MediaPurpose;
 
 export const PHOTO_PROFILES: Readonly<Record<PhotoProfileKey, PhotoProfile>> = {
   // Hero — unique exception : plus grand, qualité un peu supérieure,

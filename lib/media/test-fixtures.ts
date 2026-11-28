@@ -336,11 +336,12 @@ export class FakeMediaRepository implements MediaRepository {
     return true;
   }
 
-  async findExpiredPending(input: { olderThan: Date; limit: number }): Promise<Media[]> {
+  async findExpiredPending(input: { olderThan: Date; limit: number; purpose?: MediaPurpose }): Promise<Media[]> {
     this.guard("findExpiredPending");
 
     return [...this.rows.values()]
       .filter((media) => media.status === "pending")
+      .filter((media) => input.purpose === undefined || media.purpose === input.purpose)
       .filter((media) => new Date(media.createdAt) < input.olderThan)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       .slice(0, input.limit);

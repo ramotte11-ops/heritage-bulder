@@ -1,4 +1,4 @@
-import { MAX_MEDIA_BYTES, MEDIA_PURPOSES, type MediaPurpose } from "@/config/media";
+import { MAX_MEDIA_BYTES, type MediaPurpose } from "@/config/media";
 import { PHOTO_PROFILES } from "@/config/photo-profiles";
 import { authorizeMemorialAccess } from "@/lib/auth/memorial-access";
 import type { HeritageActor } from "@/lib/auth/heritage-actor";
@@ -99,7 +99,7 @@ export async function reserveMediaUpload(
     return mediaFailure("access_denied");
   }
 
-  if (!(MEDIA_PURPOSES as readonly string[]).includes(input.purpose)) {
+  if (input.purpose !== "hero" && input.purpose !== "gallery") {
     // Not `unsupported_format`: nothing is wrong with the file, the
     // request itself is malformed. Our own UI cannot produce this.
     return mediaFailure("invalid_file");

@@ -201,7 +201,7 @@ export async function finishContributionPhoto(
     const memorialId = await deps.repository.findPublicMemorialId(g.slug!);
     if (memorialId === null) return REFUSED;
     const media = await deps.mediaRepository.findById({ memorialId, mediaId });
-    if (media === null || (media.purpose as string) !== "contribution") return REFUSED;
+    if (media === null || media.purpose !== "contribution") return REFUSED;
     const storagePath = buildMediaObjectPath({ memorialId, mediaId, mimeType: "image/webp" });
     if (media.storagePath !== storagePath || !isPathWithinMemorial(storagePath, memorialId)) return REFUSED;
 

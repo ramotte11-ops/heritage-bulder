@@ -213,15 +213,17 @@ export class SupabaseMediaRepository implements MediaRepository {
     return (data ?? []).length > 0;
   }
 
-  async findExpiredPending(input: { olderThan: Date; limit: number }): Promise<Media[]> {
-    const { data, error } = await this.client
+  async findExpiredPending(input: { olderThan: Date; limit: number; purpose?: MediaPurpose }): Promise<Media[]> {
+    const query = this.client
       .from("media")
       .select(MEDIA_COLUMNS)
       // `pending` only. This filter is the entire reason the sweep is
       // allowed to run with no session and across memorials: it can
       // never see a finalized photograph belonging to a family.
       .eq("status", "pending")
-      .lt("created_at", input.olderThan.toISOString())
+      .lt("created_at", input.olderThan.toISOString());
+    if (input.purpose !== undefined) query.eq("purpose", input.purpose);
+    const { data, error } = await query
       // Oldest first, so a backlog drains in the order it accumulated
       // instead of starving the earliest reservations.
       .order("created_at", { ascending: true })

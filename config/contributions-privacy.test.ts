@@ -75,6 +75,7 @@ describe("M8-Q6 — textes de confidentialité (PROPOSITION)", () => {
       "fr: contributionsPrivacy.noticeRetention contient un arbitrage à définir",
       "en: contributionsPrivacy.noticeRights contient un arbitrage à définir",
       "es: contributionsPrivacy.noticeController contient un arbitrage à définir",
+      ...LANGS.map((lang) => `${lang}: contributionsPrivacy.noticeLegalBasis contient un arbitrage à définir`),
     ]));
   });
 

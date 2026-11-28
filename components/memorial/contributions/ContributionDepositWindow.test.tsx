@@ -140,7 +140,8 @@ describe("M8-E4 — fenêtre de dépôt (proposition PO)", () => {
       expect(box.querySelector('[data-privacy-status="proposal"]')?.textContent).toBe("Proposition de texte — non validée juridiquement.");
       const notice = box.querySelector("details[data-privacy-notice]")!;
       expect(notice.querySelector("summary")?.textContent).toBe("En savoir plus sur vos données");
-      expect(notice.querySelectorAll("li")).toHaveLength(8);
+      expect(notice.querySelectorAll("li")).toHaveLength(9);
+      expect(notice.textContent).toContain("Base légale du traitement : [À DÉFINIR");
       fireEvent.click(screen.getByRole("button", { name: "Retour" }));
       await waitFor(() => expect(state()).toBe("choose"));
     }

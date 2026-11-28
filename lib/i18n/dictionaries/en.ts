@@ -505,6 +505,7 @@ export const en: Record<TranslationKey, string> = {
   "contributionsPrivacy.noticePhotos": "Your photographs are re-encoded; their technical information (location, device, date) is removed.",
   "contributionsPrivacy.noticeWithdrawal": "Removal: you cannot edit a contribution once sent. To request its removal, write to {contact}, stating the tribute, the name used and the approximate date.",
   "contributionsPrivacy.noticeController": "Data controller: [TO BE DEFINED — legal validation].",
+  "contributionsPrivacy.noticeLegalBasis": "Legal basis for processing: [TO BE DEFINED — legal validation].",
   "contributionsPrivacy.noticeRetention": "Retention period: [TO BE DEFINED — legal validation].",
   "contributionsPrivacy.noticeRights": "Your rights: [TO BE DEFINED — legal validation].",
   "contributionsDeposit.send": "Send",

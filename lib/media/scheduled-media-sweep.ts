@@ -6,22 +6,18 @@ import { isPathWithinMemorial } from "./media-path";
 import { cleanupPendingMedia } from "./cleanup-pending-media";
 
 /**
- * M8-E3/E4 — tâche de nettoyage des réservations abandonnées, PRÉPARÉE mais
- * NON ACTIVÉE (aucun nettoyage automatique en production sans GO QG).
+ * M8-E3/E4 — nettoyage planifié des réservations photo des proches.
  * Dossier de mise en service : docs/contributions-medias-abandonnes.md.
  *
- * Deux barrières indépendantes empêchent toute exécution aujourd'hui :
- *  1. aucune fonction planifiée n'existe dans `netlify/functions/` ;
- *  2. même déployée, la tâche ne supprime rien sans
- *     HERITAGE_MEDIA_SWEEP_MODE=apply : par défaut elle est inerte ;
- *     `dry-run` ne fait que LIRE et compter.
+ * Par défaut la tâche est inerte. `dry-run` lit et compte ;
+ * seul HERITAGE_MEDIA_SWEEP_MODE=apply autorise le nettoyage.
  *
  * Le traitement de chaque ligne est la primitive EXISTANTE du balayage
  * (`cleanupPendingMedia`, celle de `sweepAbandonedUploads`), sans second
  * mécanisme.
  *
  * Sécurité du nettoyage (revue M8-E4) :
- *  - seules les lignes `pending` sont vues (jamais un média `ready`, donc
+ *  - seules les lignes `contribution` et `pending` sont vues (jamais un média `ready`, donc
  *    jamais une photo publiée ou en cours d'examen par la famille) ;
  *  - seulement au-delà de 3 h (MEDIA_PENDING_TTL_MS, plus long que la
  *    permission d'envoi de 2 h), PLUS une marge d'horloge de 15 min : un
@@ -100,7 +96,7 @@ export async function runScheduledMediaSweep(
   // (lecture, classement et balayage existant, qui lit la même horloge).
   const safe: MediaEngineDeps = { ...deps, now: () => new Date(deps.now().getTime() - SWEEP_CLOCK_MARGIN_MS) };
   const cutoff = new Date(safe.now().getTime() - MEDIA_PENDING_TTL_MS);
-  const expired = await deps.mediaRepository.findExpiredPending({ olderThan: cutoff, limit });
+  const expired = await deps.mediaRepository.findExpiredPending({ olderThan: cutoff, limit, purpose: "contribution" });
   const { candidates, ...counts } = await classify(safe, expired);
   if (options.mode === "dry-run") return { mode: "dry-run", examined: expired.length, ...counts, reclaimed: 0 };
   // `apply` : la primitive existante du balayage (réclamation, octets, ligne),

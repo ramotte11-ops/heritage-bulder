@@ -495,6 +495,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "contributionsPrivacy.noticePhotos": "Sus fotografías se vuelven a codificar; se eliminan sus datos técnicos (lugar, dispositivo, fecha).",
   "contributionsPrivacy.noticeWithdrawal": "Retirada: no puede modificar una contribución una vez enviada. Para solicitar su retirada, escriba a {contact} indicando el homenaje, el nombre utilizado y la fecha aproximada.",
   "contributionsPrivacy.noticeController": "Responsable del tratamiento: [POR DEFINIR — validación jurídica].",
+  "contributionsPrivacy.noticeLegalBasis": "Base jurídica del tratamiento: [POR DEFINIR — validación jurídica].",
   "contributionsPrivacy.noticeRetention": "Plazo de conservación: [POR DEFINIR — validación jurídica].",
   "contributionsPrivacy.noticeRights": "Sus derechos: [POR DEFINIR — validación jurídica].",
   "contributionsDeposit.send": "Enviar",

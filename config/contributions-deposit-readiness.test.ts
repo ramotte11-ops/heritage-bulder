@@ -13,20 +13,18 @@ function filesUnder(dir: string): string[] {
 describe("M8-E4 — verrou du dépôt public (Q6, design, E6)", () => {
   it("le verrou est fermé et chaque réserve est nommée", () => {
     expect(CONTRIBUTIONS_DEPOSIT_PUBLIC_READY).toBe(false);
-    expect(CONTRIBUTIONS_DEPOSIT_BLOCKERS.map((b) => b.id)).toEqual(
-      expect.arrayContaining(["Q6-legal", "Q6-withdrawal-contact", "E6-migrations", "E6-form-secret"]),
-    );
-    // E6-A : la direction artistique « La lettre des proches » est validée par la PO (plus une réserve).
-    expect(CONTRIBUTIONS_DEPOSIT_BLOCKERS.map((b) => b.id)).not.toContain("E4-design");
+    const blockers = CONTRIBUTIONS_DEPOSIT_BLOCKERS.map((b) => b.id);
+    expect(blockers).toEqual(expect.arrayContaining(["Q6-legal", "E6-form-secret", "A15-existing-public-contributions", "media-sweep"]));
+    for (const resolved of ["E4-design", "Q6-withdrawal-contact", "E6-migrations"]) expect(blockers).not.toContain(resolved);
     // M8-Q6 : les mentions par type et la notice remplacent la mention générique provisoire.
     expect(CONTRIBUTIONS_DEPOSIT_PROVISIONAL_KEYS).toEqual(expect.arrayContaining(["contributionsPrivacy.mentionCondolence", "contributionsPrivacy.mentionStory", "contributionsPrivacy.mentionPhoto"]));
   });
 
-  it("le verrou est aussi appliqué côté serveur par les quatre actions de dépôt", () => {
+  it("le verrou est aussi appliqué par les six actions publiques", () => {
     const src = readFileSync(path.resolve(import.meta.dirname, "..", "app", "hommage", "[slug]", "contribution-actions.ts"), "utf8");
-    for (const fn of ["openContributionWindow", "depositContributionText", "beginContributionPhoto", "completeContributionPhoto"]) {
+    for (const fn of ["openContributionWindow", "depositContributionText", "beginContributionPhoto", "completeContributionPhoto", "loadContributions", "renewContributionPhotos"]) {
       const body = src.slice(src.indexOf(`export async function ${fn}`)).split("\nexport ")[0];
-      expect(body, fn).toContain("withDepositDeps(");
+      expect(body, fn).toContain("withPublicContributionDeps(");
     }
     expect(src).toContain("if (!CONTRIBUTIONS_DEPOSIT_PUBLIC_READY) return");
   });
