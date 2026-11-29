@@ -29,6 +29,9 @@ import type { MemorialPreviewResult } from "@/components/builder/preview/Builder
 import { SupabaseOwnerFreePublicationStatusRepository } from "@/lib/adapters/supabase/owner-free-publication-status-repository";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { readPremiumTermActivation, type PremiumTermActivation } from "@/lib/adapters/supabase/premium-term-activation";
+import { planRepublication, type RepublicationPlan } from "@/lib/memorial/republication";
+import { readRepublicationBasis } from "@/lib/memorial/server-republication";
+import { readMuxHostingConfig } from "@/lib/memorial/video/hosting/mux-config";
 
 /**
  * Étape 3 — the Builder's private Preview, re-read on the server each time
@@ -78,7 +81,22 @@ export async function loadMemorialPreviewAction(
   const variant = resolveSkinVariantRuntime(snapshot.skinVariant);
   if (variant.status !== "resolved") return { status: "unavailable" };
 
-  let preview = computePublicationPreview({
+  const alreadyPublished = snapshot.status === "published" && snapshot.firstPublishedAt !== null;
+  let republication: RepublicationPlan | null = null;
+  if (alreadyPublished) {
+    try {
+      const basis = await readRepublicationBasis(createServiceRoleSupabaseClient(), access.memorialId, access.ownerId);
+      if (basis && basis.revision === snapshot.draft.revision && basis.accessLevel === snapshot.accessLevel &&
+          basis.skin === snapshot.skin && basis.skinVariant === snapshot.skinVariant && basis.language === snapshot.language) {
+        const videoPlaybackAvailable = readMuxHostingConfig().status === "configured";
+        republication = planRepublication(basis, requestedSelection, videoPlaybackAvailable) ??
+          (requestedSelection === undefined ? null : planRepublication(basis, undefined, videoPlaybackAvailable));
+      }
+    } catch {
+      // The private preview remains usable before the 08-C migration is present.
+    }
+  }
+  let preview = republication?.preview ?? computePublicationPreview({
     draft: content,
     accessLevel: snapshot.accessLevel,
     skin: snapshot.skin,
@@ -94,7 +112,11 @@ export async function loadMemorialPreviewAction(
   // en offre gratuite, la rubrique vidéo préparée y est montrée, marquée
   // « aperçu seulement ». La projection de publication (`preview`), son
   // empreinte et la publication elle-même restent inchangées.
-  const shown = builderPreviewContent({ draft: content, projection: preview.projection.content, accessLevel: snapshot.accessLevel });
+  const shown = builderPreviewContent({
+    draft: content,
+    projection: republication?.content ?? preview.projection.content,
+    accessLevel: snapshot.accessLevel,
+  });
   const assembledForPreview = await assembleMemorial(
     {
       skin: snapshot.skin,
@@ -136,7 +158,7 @@ export async function loadMemorialPreviewAction(
 
   // 05-R2-B — display only: the address a verification code would go to,
   // and whether the 06-F term is in service (read-only probe, fail closed).
-  const accountEmail = firstPublication ? (actor.identity?.email ?? null) : null;
+  const accountEmail = firstPublication || alreadyPublished ? (actor.identity?.email ?? null) : null;
   const premiumTerm: PremiumTermActivation | undefined =
     snapshot.accessLevel === "complet" && firstPublication
       ? await readPremiumTermActivation(supabase, access.memorialId)
@@ -148,6 +170,7 @@ export async function loadMemorialPreviewAction(
     publication: {
       ...(await describePublication(snapshot, preview, resolveMedia, otherActiveFreeDrafts)),
       accountEmail,
+      ...(republication === null ? {} : { republication: republication.state, digest: republication.digest }),
       ...(premiumTerm === undefined ? {} : { premiumTerm }),
     },
   };

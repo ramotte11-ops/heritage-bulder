@@ -12,7 +12,7 @@ import {
 } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
-import type { PreviewPublication, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
+import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
 import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 import { describePublicationRecap } from "@/lib/memorial/publication-recap";
 import { heroPhotoPath } from "./hero-photo-path";
@@ -115,7 +115,7 @@ export interface BuilderPreviewHostProps {
   loadPreview: (requestedSelection?: string[]) => Promise<MemorialPreviewResult>;
   /** QG 008 Lot 3 — the bound `publishFromPreviewAction`. Passed ONLY by
    * the authenticated Builder page: without it, no « Publier » exists. */
-  publish?: (revision: number, digest: string, gallerySelection?: string[]) => Promise<PublishFromPreviewOutcome>;
+  publish?: PublishFromPreview;
   /** Revision read with the draft rendered by this route. Required by the
    * real Builder; omitted only by isolated host tests. */
   draftRevision?: number;

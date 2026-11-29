@@ -3,6 +3,7 @@
 import { publishFromPreviewForCurrentOwner } from "@/lib/memorial/server-publication";
 import { publicationOutcomeOf } from "@/lib/memorial/publish-from-preview";
 import type { PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
+import { republishForCurrentOwner } from "@/lib/memorial/server-republication";
 
 /**
  * QG 008 Lot 3 — the confirmation of « Publier », from the private
@@ -29,6 +30,7 @@ export async function publishFromPreviewAction(
   expectedRevision: number,
   expectedDigest: string,
   gallerySelection?: string[],
+  operation?: "republish",
 ): Promise<PublishFromPreviewOutcome> {
   if (
     typeof memorialId !== "string" ||
@@ -36,11 +38,15 @@ export async function publishFromPreviewAction(
     expectedRevision < 0 ||
     typeof expectedDigest !== "string" ||
     !/^[0-9a-f]{64}$/.test(expectedDigest) ||
-    !isGallerySelection(gallerySelection)
+    !isGallerySelection(gallerySelection) ||
+    (operation !== undefined && operation !== "republish")
   ) {
     return "failed";
   }
   try {
+    if (operation === "republish") {
+      return await republishForCurrentOwner(memorialId, expectedRevision, expectedDigest, gallerySelection);
+    }
     return publicationOutcomeOf(await publishFromPreviewForCurrentOwner(memorialId, expectedRevision, expectedDigest, gallerySelection));
   } catch {
     return "failed";

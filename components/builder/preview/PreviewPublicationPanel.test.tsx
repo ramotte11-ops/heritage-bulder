@@ -181,6 +181,43 @@ describe("PreviewPublicationPanel — confirmation", () => {
   });
 });
 
+describe("PreviewPublicationPanel — republication", () => {
+  it("shows no republication button when the tribute is current or a video is processing", () => {
+    renderPanel({ publication: publication({ readiness: "published", republication: "unchanged" }) });
+    expect(screen.getByRole("heading", { name: "Votre hommage est publié" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Publier mes modifications" })).toBeNull();
+    cleanup();
+    renderPanel({ publication: publication({ readiness: "published", republication: "waitingForVideo" }) });
+    expect(screen.getByText(/Une vidéo est en cours de préparation/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Publier mes modifications" })).toBeNull();
+  });
+
+  it("sends one confirmation and waits for the server before showing success", async () => {
+    const { publish } = renderPanel({ publication: publication({ readiness: "published", republication: "ready" }) });
+    let resolve!: (result: PublishFromPreviewOutcome) => void;
+    publish.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Publier mes modifications" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(button.disabled).toBe(true);
+    expect(publish).toHaveBeenCalledExactlyOnceWith(5, DIGEST, undefined, "republish");
+    expect(screen.queryByRole("heading", { name: "Votre hommage a été actualisé" })).toBeNull();
+    await act(async () => resolve("republished"));
+    expect(screen.getByRole("heading", { name: "Votre hommage a été actualisé" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Publier mes modifications" })).toBeNull();
+  });
+
+  it("keeps the same retry action after a failure", async () => {
+    const { publish } = renderPanel({ publication: publication({ readiness: "published", republication: "ready" }), outcome: "failed" });
+    const button = screen.getByRole("button", { name: "Publier mes modifications" });
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    publish.mockResolvedValueOnce("republished");
+    fireEvent.click(screen.getByRole("button", { name: "Publier mes modifications" }));
+    expect(await screen.findByRole("heading", { name: "Votre hommage a été actualisé" })).toBeTruthy();
+  });
+});
+
 describe("PreviewPublicationPanel — outcomes", () => {
   it("already_published (proved by the server) is shown as published, with the way back", async () => {
     const { onBackToCreation } = renderPanel({ outcome: "already_published" });
