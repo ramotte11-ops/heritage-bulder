@@ -66,17 +66,15 @@ describe("M8-Q6 — textes de confidentialité (PROPOSITION)", () => {
     expect(CONTRIBUTIONS_PRIVACY_LEGAL_STATUS).toBe("proposal");
   });
 
-  it("blocages actuels : le juridique et les arbitrages « à définir » ; le contact n'en est plus un", () => {
+  it("propositions Q6 complètes en trois langues, sans équivalence avec une validation juridique", () => {
     const blockers = privacyPublicationBlockers();
-    expect(blockers.some((b) => b.startsWith("contact:"))).toBe(false);
-    expect(CONTRIBUTIONS_PRIVACY_LEGAL_STATUS).toBe("proposal");
-    expect(blockers).toEqual(expect.arrayContaining([
-      "legal: textes non validés juridiquement",
-      "fr: contributionsPrivacy.noticeRetention contient un arbitrage à définir",
-      "en: contributionsPrivacy.noticeRights contient un arbitrage à définir",
-      "es: contributionsPrivacy.noticeController contient un arbitrage à définir",
-      ...LANGS.map((lang) => `${lang}: contributionsPrivacy.noticeLegalBasis contient un arbitrage à définir`),
-    ]));
+    expect(blockers).toEqual(["legal: textes non validés juridiquement"]);
+    for (const lang of LANGS) {
+      for (const key of ["contributionsPrivacy.noticeController", "contributionsPrivacy.noticeLegalBasis", "contributionsPrivacy.noticeRetention", "contributionsPrivacy.noticeRights"]) {
+        expect(dict(lang)[key].length, `${lang}: ${key}`).toBeGreaterThan(100);
+        for (const marker of PRIVACY_PENDING_MARKERS) expect(dict(lang)[key]).not.toContain(marker);
+      }
+    }
   });
 
   it("le contrôle détecte un marqueur, une clé absente ou vide, dans n'importe quelle langue", () => {
