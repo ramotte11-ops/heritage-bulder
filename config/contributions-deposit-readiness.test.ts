@@ -11,10 +11,10 @@ function filesUnder(dir: string): string[] {
 }
 
 describe("M8-E4 — verrou du dépôt public (Q6, design, E6)", () => {
-  it("le verrou est fermé et chaque réserve est nommée", () => {
-    expect(CONTRIBUTIONS_DEPOSIT_PUBLIC_READY).toBe(false);
+  it("le verrou public est ouvert sur la version candidate et les contrôles de déploiement restent identifiés", () => {
+    expect(CONTRIBUTIONS_DEPOSIT_PUBLIC_READY).toBe(true);
     const blockers = CONTRIBUTIONS_DEPOSIT_BLOCKERS.map((b) => b.id);
-    expect(blockers).toEqual(expect.arrayContaining(["Q6-legal", "E6-form-secret", "A15-existing-public-contributions", "media-sweep"]));
+    expect(blockers).toEqual(["netlify-release-check"]);
     for (const resolved of ["E4-design", "Q6-withdrawal-contact", "E6-migrations"]) expect(blockers).not.toContain(resolved);
     // M8-Q6 : les mentions par type et la notice remplacent la mention générique provisoire.
     expect(CONTRIBUTIONS_DEPOSIT_PROVISIONAL_KEYS).toEqual(expect.arrayContaining(["contributionsPrivacy.mentionCondolence", "contributionsPrivacy.mentionStory", "contributionsPrivacy.mentionPhoto"]));
