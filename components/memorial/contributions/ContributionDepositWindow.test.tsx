@@ -130,9 +130,9 @@ describe("M8-E4 — fenêtre de dépôt (proposition PO)", () => {
       const box = document.querySelector<HTMLElement>(`[data-privacy-kind="${kind}"]`)!;
       expect(box.textContent).toContain(needle);
       expect(box.textContent).not.toContain("mise en service");
-      // Le contact apparaît dans la mention ET dans la procédure de retrait de la notice, en lien mailto.
+      // Le contact apparaît dans la mention, le retrait, le responsable et les droits, en lien mailto.
       const links = [...box.querySelectorAll<HTMLAnchorElement>("a[data-withdrawal-contact]")];
-      expect(links.length).toBe(2);
+      expect(links.length).toBe(4);
       for (const a of links) {
         expect(a.textContent).toBe("contact@herelys.com");
         expect(a.getAttribute("href")).toBe("mailto:contact@herelys.com?subject=Demande%20de%20retrait%20d%E2%80%99une%20contribution");
@@ -141,7 +141,7 @@ describe("M8-E4 — fenêtre de dépôt (proposition PO)", () => {
       const notice = box.querySelector("details[data-privacy-notice]")!;
       expect(notice.querySelector("summary")?.textContent).toBe("En savoir plus sur vos données");
       expect(notice.querySelectorAll("li")).toHaveLength(9);
-      expect(notice.textContent).toContain("Base légale du traitement : [À DÉFINIR");
+      expect(notice.textContent).toContain("Base légale proposée :");
       fireEvent.click(screen.getByRole("button", { name: "Retour" }));
       await waitFor(() => expect(state()).toBe("choose"));
     }
