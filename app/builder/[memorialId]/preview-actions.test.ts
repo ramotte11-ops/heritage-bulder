@@ -378,6 +378,44 @@ describe("loadMemorialPreviewAction — QG 008 Lot 3: exactly what « Publier »
     expect(result.status === "ready" && result.publication?.readiness).toBe("unavailable");
   });
 
+  it("05-R2-B — the account's own address is described for a first publication (display only)", async () => {
+    getHeritageActor.mockResolvedValue({ ...OWNER_ACTOR, identity: { id: "auth-a", email: "famille@exemple.fr" } });
+    resumable(withGallery(3), {}, { accessLevel: "complet" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    expect(result.status === "ready" && result.publication?.accountEmail).toBe("famille@exemple.fr");
+  });
+
+  it("05-R2-B — complet: the 06-F term is active only when memorials.complete_until can be read", async () => {
+    const limit = vi.fn(async () => ({ data: [], error: null }));
+    const eq = vi.fn(() => ({ limit }));
+    const from = vi.fn(() => ({ select: vi.fn(() => ({ eq })) }));
+    createServerSupabaseClient.mockResolvedValueOnce({ from } as never);
+    resumable(withGallery(3), {}, { accessLevel: "complet" });
+    const active = await loadMemorialPreviewAction("claimed-id");
+    expect(active.status === "ready" && active.publication?.premiumTerm).toBe("active");
+    expect(from).toHaveBeenCalledWith("memorials");
+    expect(eq).toHaveBeenCalledWith("id", "authorized-id");
+
+    limit.mockResolvedValueOnce({ data: [], error: { code: "42703", message: "column memorials.complete_until does not exist" } } as never);
+    createServerSupabaseClient.mockResolvedValueOnce({ from } as never);
+    resumable(withGallery(3), {}, { accessLevel: "complet" });
+    const inactive = await loadMemorialPreviewAction("claimed-id");
+    expect(inactive.status === "ready" && inactive.publication?.premiumTerm).toBe("inactive");
+  });
+
+  it("05-R2-B — avis: no premium term at all, and the fingerprint does not depend on these display fields", async () => {
+    resumable(withGallery(3), {}, { accessLevel: "avis" });
+    readFreePublicationStatus.mockResolvedValue({ status: "window_open", windowUntil: "2026-12-01T00:00:00Z", activeFreeDrafts: 1, maxFreeDrafts: 1 });
+    const first = await loadMemorialPreviewAction("claimed-id");
+    getHeritageActor.mockResolvedValue({ ...OWNER_ACTOR, identity: { id: "auth-a", email: "autre@exemple.fr" } });
+    resumable(withGallery(3), {}, { accessLevel: "avis" });
+    const second = await loadMemorialPreviewAction("claimed-id");
+    expect(first.status === "ready" && first.publication?.premiumTerm).toBeUndefined();
+    expect(first.status === "ready" && second.status === "ready" && first.publication?.digest).toBe(
+      second.status === "ready" ? second.publication?.digest : "",
+    );
+  });
+
   it("an unknown stored access level → unavailable (fail closed)", async () => {
     resumable(fullAnnouncement(), {}, { accessLevel: "premium" });
     expect(await loadMemorialPreviewAction("claimed-id")).toEqual({ status: "unavailable" });

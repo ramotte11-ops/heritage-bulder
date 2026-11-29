@@ -6,7 +6,7 @@ import type { AssembledSection } from "@/lib/memorial/assembly/renderer-adapters
 import { lockedJourneyScreens } from "@/lib/builder/guided-flow/journey-locks";
 import { translate } from "@/lib/i18n/translate";
 import { PREMIUM_SECTION_IDS } from "@/lib/memorial/publication-policy";
-import { FREE_NEVER_PUBLIC_SECTIONS, describePublicationRecap } from "./publication-recap";
+import { FREE_NEVER_PUBLIC_SECTIONS, FREE_PUBLIC_DAYS, describePublicationRecap } from "./publication-recap";
 
 /**
  * 05-R1 — the publication recap says only what the assembled Preview (built
@@ -97,6 +97,35 @@ describe("describePublicationRecap — free tribute", () => {
   });
 });
 
+describe("describePublicationRecap — 05-R2-B portrait and ambiance", () => {
+  it("takes the person, the main photo and its framing from the assembled Hero, and the ambiance", () => {
+    const heroWithPhoto = section("hero", "HeroIntemporel", {
+      hero: { displayName: "  Éléonore Vasseur ", birth: { precision: "year", year: 1938 }, death: null, shortPhrase: null, photo: null },
+      photo: { readUrl: "https://storage.test/hero", crop: { focalX: 0.4, focalY: 0.3, zoom: 1 } },
+    });
+    const recap = describePublicationRecap({
+      assembled: { ...assembled([heroWithPhoto]), skinVariant: "dark" } as AssembledMemorial,
+      publication: { accessLevel: "avis" },
+    });
+    expect(recap.ambiance).toBe("dark");
+    expect(recap.portrait).toEqual({
+      name: "Éléonore Vasseur",
+      birth: { precision: "year", year: 1938 },
+      death: null,
+      photoUrl: "https://storage.test/hero",
+      focal: { x: 0.4, y: 0.3 },
+    });
+  });
+
+  it("no assembled Hero, or an unreadable one: no portrait, light by default", () => {
+    expect(describePublicationRecap({ assembled: assembled([]), publication: { accessLevel: "complet" } })).toMatchObject({
+      portrait: null,
+      ambiance: "light",
+    });
+    expect(describePublicationRecap({ assembled: assembled([hero]), publication: { accessLevel: "avis" } }).portrait).toBeNull();
+  });
+});
+
 describe("describePublicationRecap — complete tribute", () => {
   it("lists the video and counts the photographs of the gallery that will be shown", () => {
     const recap = describePublicationRecap({
@@ -146,26 +175,46 @@ describe("05-R1 — the recap's sentences match the implemented rules", () => {
   });
 
   it.each(["fr", "en", "es"] as const)("%s — the durations shown are 45 days and 12 months", (language) => {
-    expect(translate(language, "publish.freeDuration")).toMatch(/\b45\b/);
+    expect(FREE_PUBLIC_DAYS).toBe(45);
+    expect(translate(language, "publish.footerFree")).toMatch(/\b45\b/);
     expect(translate(language, "publish.freeQuota")).toMatch(/\b12\b/);
   });
 
-  it.each(["fr", "en", "es"] as const)("%s — no ten-year, recovery or archive promise in 05-R1", (language) => {
-    const keys = [
-      "publish.completeTitle",
-      "publish.completeGallery",
-      "publish.completeVideos",
-      "publish.confirmBody",
-      "publish.recapLocked",
-      "publish.shareTitle",
-      "publish.shareLink",
-      "publish.shareQr",
-      "publish.shareCompleteAccess",
-      "publish.shareCemetery",
-    ] as const;
-    for (const key of keys) {
-      expect(translate(language, key)).not.toMatch(/\b10\b|\bdix\b|\bten\b|\bdiez\b|archiv|récupér|recover|recuper/i);
-    }
+  it.each(["fr", "en", "es"] as const)(
+    "%s — 05-R2-B: what the complete tribute says while 06-F is not in service promises no duration",
+    (language) => {
+      const keys = [
+        "publish.completeEyebrow",
+        "publish.completeLede",
+        "publish.completeVideos",
+        "publish.completeTermPending",
+        "publish.footerCompleteNeutral",
+        "publish.recapLocked",
+        "publish.shareTitle",
+        "publish.shareLink",
+        "publish.shareQr",
+        "publish.shareCompleteAccess",
+        "publish.shareCemetery",
+      ] as const;
+      for (const key of keys) {
+        expect(translate(language, key)).not.toMatch(/\b10\b|\bdix\b|\bten\b|\bdiez\b|trois mois|three months|tres meses|douze|twelve|doce|archiv|récupér|recover|recuper/i);
+      }
+    },
+  );
+
+  it.each(["fr", "en", "es"] as const)("%s — 05-R2-B: the 06-F contract, when in service: ten years, three months, twelve months", (language) => {
+    const text = [
+      "publish.completeYears",
+      "publish.termPublicLength",
+      "publish.termRecoveryLength",
+      "publish.termArchiveLength",
+    ].map((key) => translate(language, key as Parameters<typeof translate>[1]).toLowerCase());
+    const expected = {
+      fr: ["dix ans", "dix ans", "trois mois", "douze mois"],
+      en: ["ten years", "ten years", "three months", "twelve months"],
+      es: ["diez años", "diez años", "tres meses", "doce meses"],
+    }[language];
+    expect(text).toEqual(expected);
   });
 });
 

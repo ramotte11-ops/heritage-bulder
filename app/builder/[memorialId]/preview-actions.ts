@@ -28,6 +28,7 @@ import type {
 import type { MemorialPreviewResult } from "@/components/builder/preview/BuilderPreviewHost";
 import { SupabaseOwnerFreePublicationStatusRepository } from "@/lib/adapters/supabase/owner-free-publication-status-repository";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
+import { readPremiumTermActivation, type PremiumTermActivation } from "@/lib/adapters/supabase/premium-term-activation";
 
 /**
  * Étape 3 — the Builder's private Preview, re-read on the server each time
@@ -133,10 +134,22 @@ export async function loadMemorialPreviewAction(
     }
   }
 
+  // 05-R2-B — display only: the address a verification code would go to,
+  // and whether the 06-F term is in service (read-only probe, fail closed).
+  const accountEmail = firstPublication ? (actor.identity?.email ?? null) : null;
+  const premiumTerm: PremiumTermActivation | undefined =
+    snapshot.accessLevel === "complet" && firstPublication
+      ? await readPremiumTermActivation(supabase, access.memorialId)
+      : undefined;
+
   return {
     status: "ready",
     assembled,
-    publication: await describePublication(snapshot, preview, resolveMedia, otherActiveFreeDrafts),
+    publication: {
+      ...(await describePublication(snapshot, preview, resolveMedia, otherActiveFreeDrafts)),
+      accountEmail,
+      ...(premiumTerm === undefined ? {} : { premiumTerm }),
+    },
   };
 }
 

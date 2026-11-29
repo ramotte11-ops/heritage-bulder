@@ -528,7 +528,7 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
     renderHost({ load: withPublication });
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
     await screen.findByRole("button", { name: BACK });
-    expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
   });
 
   it("with a `publish` action, the Preview offers « Publier », and closing the Preview drops it", async () => {
@@ -539,10 +539,10 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
       </BuilderPreviewHost>,
     );
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
-    expect(await screen.findByRole("button", { name: "Publier" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Publier mon hommage" })).toBeTruthy();
     expect(publish).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: BACK }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Publier" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull());
   });
 
   it("05-R1 — the confirmation recaps the Preview the server assembled (free variant)", async () => {
@@ -552,11 +552,11 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
       </BuilderPreviewHost>,
     );
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
-    fireEvent.click(await screen.findByRole("button", { name: "Publier" }));
-    const dialog = screen.getByRole("dialog", { name: "Publier votre hommage gratuit ?" });
+    fireEvent.click(await screen.findByRole("button", { name: "Publier mon hommage" }));
+    const dialog = screen.getByRole("dialog", { name: "Ce que vos proches découvriront" });
     const visible = dialog.querySelector("[data-publication-recap-visible]")!;
     expect(visible.querySelector('[data-section="hero"]')!.textContent).toBe("Le portrait de votre proche");
-    expect(dialog.textContent).toContain("pendant 45 jours");
+    expect(dialog.querySelector("[data-publication-recap-duration]")!.textContent).toContain("45");
     expect(dialog.textContent).not.toContain("tel que vous le voyez");
   });
 
@@ -577,7 +577,7 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
     );
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
     // VID-15 — the choice is made in the publication step, opened by « Publier ».
-    fireEvent.click(await screen.findByRole("button", { name: "Publier" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Publier mon hommage" }));
     const boxes = await screen.findAllByRole("checkbox");
     expect(boxes).toHaveLength(7);
     fireEvent.click(boxes[0]);
@@ -600,7 +600,7 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
       </BuilderPreviewHost>,
     );
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
-    const cta = await screen.findByRole("button", { name: "Publier" });
+    const cta = await screen.findByRole("button", { name: "Publier mon hommage" });
     const preview = container.querySelector("[data-memorial-preview]")!;
     const firstSection = preview.querySelector("[data-memorial-section]")!;
     expect(firstSection.getAttribute("data-memorial-section")).toBe("hero");
@@ -634,7 +634,7 @@ describe("QG 008 Lot 3 (E1) — the main photo is needed to publish", () => {
     expect(alert.textContent).not.toContain(UNAVAILABLE);
     expect(screen.getByRole("link", { name: "Ajouter la photo principale" }).getAttribute("href")).toBe("/builder/m-1?etape=photo");
     expect(screen.queryByRole("button", { name: BACK })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
     expect(publish).not.toHaveBeenCalled();
   });
 

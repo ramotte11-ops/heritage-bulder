@@ -14,6 +14,30 @@ import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 
 afterEach(cleanup);
 
+vi.mock("next/font/google", () => ({
+  Allura: () => ({ variable: "--font-heritage-contributions-signature-mock", className: "" }),
+  Cormorant_Garamond: () => ({ variable: "--font-heritage-hero-serif-mock", className: "" }),
+  La_Belle_Aurore: () => ({ variable: "--font-heritage-hero-script-mock", className: "" }),
+  EB_Garamond: () => ({ variable: "--font-heritage-ceremony-serif-mock", className: "" }),
+  Playfair_Display: () => ({ variable: "--font-heritage-serif-mock", className: "" }),
+  Inter: () => ({ variable: "--font-heritage-sans-mock", className: "" }),
+}));
+
+// QG 004-B — the verification step itself is tested on its own
+// (components/auth/EmailVerificationStep.test.tsx): here, only how the stage
+// hosts it, and what happens once the address is proven.
+vi.mock("@/components/auth/EmailVerificationStep", () => ({
+  EmailVerificationStep: ({ onVerified, accountEmail }: { onVerified: () => void; accountEmail?: string | null }) => (
+    <div data-email-verification="start">
+      <h2 id="publication-stage-title">Confirmons votre adresse</h2>
+      <p>{accountEmail}</p>
+      <button type="button" onClick={onVerified}>
+        (simulé) adresse prouvée
+      </button>
+    </div>
+  ),
+}));
+
 const id = (n: number) => `5e0c2a4b-1f3d-4e6a-8b7c-${String(n).padStart(12, "0")}`;
 const DIGEST = "c".repeat(64);
 
@@ -34,6 +58,8 @@ function publication(overrides: Partial<PreviewPublication> = {}): PreviewPublic
 function recap(overrides: Partial<PublicationRecap> = {}): PublicationRecap {
   return {
     offer: "free",
+    ambiance: "light",
+    portrait: { name: "Éléonore Vasseur", birth: { precision: "year", year: 1938 }, death: { precision: "year", year: 2026 }, photoUrl: "https://storage.test/hero", focal: { x: 0.5, y: 0.3 } },
     visible: [
       { sectionId: "hero", archived: false },
       { sectionId: "deathNotice", archived: false },
@@ -87,10 +113,10 @@ function renderPanel(options: { publication?: PreviewPublication; outcome?: Publ
 describe("PreviewPublicationPanel — confirmation", () => {
   it("« Publier » opens an explicit confirmation; nothing is sent before « Confirmer »", async () => {
     const { publish } = renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
-    const dialog = screen.getByRole("dialog", { name: "Publier votre hommage gratuit ?" });
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
+    const dialog = screen.getByRole("dialog", { name: "Ce que vos proches découvriront" });
     // 05-R1 — the free tribute is not published « tel que vous le voyez » any more.
-    expect(dialog.textContent).toContain("Seul ce qui figure dans « Ce qui sera visible publiquement » sera publié.");
+    expect(dialog.textContent).toContain("Voici ce qui sera réellement publié, ce qui restera privé, et pour combien de temps.");
     expect(dialog.textContent).not.toContain("tel que vous le voyez");
     expect(publish).not.toHaveBeenCalled();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Confirmer la publication" })));
@@ -100,22 +126,22 @@ describe("PreviewPublicationPanel — confirmation", () => {
     renderPanel({
       publication: publication({ accessLevel: "avis", otherActiveFreeDrafts: 2 }),
     });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     expect(screen.getByText(/utilisez la publication gratuite de votre compte pour douze mois/)).toBeTruthy();
   });
 
   it("does not show the account warning without another free draft", () => {
     renderPanel({ publication: publication({ accessLevel: "avis", otherActiveFreeDrafts: 0 }) });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     expect(document.querySelector("[data-free-publication-warning]")).toBeNull();
   });
 
   it("« Revenir à l'aperçu » and Escape close the confirmation without publishing", () => {
     const { publish } = renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Revenir à l'aperçu" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(publish).not.toHaveBeenCalled();
@@ -135,7 +161,7 @@ describe("PreviewPublicationPanel — confirmation", () => {
         onBackToCreation={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     const confirm = screen.getByRole("button", { name: "Confirmer la publication" });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
@@ -144,12 +170,12 @@ describe("PreviewPublicationPanel — confirmation", () => {
     expect(screen.getByRole("button", { name: "Publication en cours…" }).hasAttribute("disabled")).toBe(true);
     await act(async () => finish("published"));
     expect(await screen.findByText("Votre hommage est publié.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
   });
 
   it("no gallery choice (6 photos or fewer, complet) → no selection is sent", async () => {
     const { publish } = renderPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     await waitFor(() => expect(publish).toHaveBeenCalledExactlyOnceWith(5, DIGEST, undefined));
   });
@@ -158,7 +184,7 @@ describe("PreviewPublicationPanel — confirmation", () => {
 describe("PreviewPublicationPanel — outcomes", () => {
   it("already_published (proved by the server) is shown as published, with the way back", async () => {
     const { onBackToCreation } = renderPanel({ outcome: "already_published" });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     expect(await screen.findByText("Votre hommage est déjà publié.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Revenir à la création" }));
@@ -167,11 +193,11 @@ describe("PreviewPublicationPanel — outcomes", () => {
 
   it("preview_outdated → the Preview is reloaded and the family is told to check it", async () => {
     const { reload } = renderPanel({ outcome: "preview_outdated" });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     expect(await screen.findByText(/l'aperçu a été actualisé/)).toBeTruthy();
     expect(reload).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: "Publier" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Publier mon hommage" })).toBeTruthy();
   });
 
   it.each([
@@ -180,14 +206,14 @@ describe("PreviewPublicationPanel — outcomes", () => {
     ["failed", "La publication n'a pas pu aboutir. Votre brouillon est intact. Réessayez."],
   ] as const)("%s → its message, the draft untouched", async (outcome, message) => {
     renderPanel({ outcome });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     expect((await screen.findByRole("alert")).textContent).toBe(message);
   });
 
   it("access_refused (signed in, but not this memorial's owner) → its own message, never « session expirée », no sign-in link", async () => {
     renderPanel({ outcome: "access_refused" });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Ce compte n'a pas accès à cet hommage. Aucune publication n'a été faite.");
     expect(screen.queryByRole("link", { name: "Me reconnecter" })).toBeNull();
@@ -195,7 +221,7 @@ describe("PreviewPublicationPanel — outcomes", () => {
 
   it("signed_out → a way to sign in again, back to this Builder", async () => {
     renderPanel({ outcome: "signed_out" });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     const link = await screen.findByRole("link", { name: "Me reconnecter" });
     expect(link.getAttribute("href")).toBe("/login?next=%2Fbuilder%2Fmemorial-a");
@@ -203,22 +229,22 @@ describe("PreviewPublicationPanel — outcomes", () => {
 
   it("hero_photo_required (from the server) → the reason and a way to add the photo; « Publier » disappears", async () => {
     renderPanel({ outcome: "hero_photo_required" });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     expect((await screen.findByRole("alert")).textContent).toBe("La photo principale est nécessaire pour publier. Votre brouillon reste enregistré.");
     expect(screen.getByRole("link", { name: "Ajouter la photo principale" }).getAttribute("href")).toBe("/builder/memorial-a?etape=photo");
-    expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
   });
 
   it("a Preview that says hero_photo_required never offers « Publier »", () => {
     renderPanel({ publication: publication({ readiness: "hero_photo_required" }) });
-    expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain("Votre brouillon reste enregistré");
   });
 
   it("an already published memorial shows no « Publier »", () => {
     renderPanel({ publication: publication({ readiness: "published" }) });
-    expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
     expect(screen.getByText("Votre hommage est déjà publié.")).toBeTruthy();
   });
 
@@ -252,7 +278,7 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(container.querySelector("[data-publication-gallery]")).toBeNull();
     openPublication();
-    const dialog = screen.getByRole("dialog", { name: "Publier votre hommage gratuit ?" });
+    const dialog = screen.getByRole("dialog", { name: "Ce que vos proches découvriront" });
     expect(dialog.querySelector("[data-publication-gallery]")).not.toBeNull();
     expect(screen.getAllByRole("checkbox")).toHaveLength(7);
   });
@@ -365,25 +391,106 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("a filled premium section is signalled discreetly", () => {
-    renderPanel({ publication: publication({ premiumSections: ["video"] }) });
-    expect(screen.getByText(/réservées à l'hommage complet/)).toBeTruthy();
+  it("05-R2-B — no premium notice above the invitation any more: what stays private is said in the stage", () => {
+    renderPanel({ publication: publication({ premiumSections: ["video"] }), recap: recap({ previewOnlyVideoCount: 1 }) });
+    expect(document.querySelector("[data-publication-premium]")).toBeNull();
+    openPublication();
+    expect(screen.getByRole("dialog").querySelector("[data-publication-recap-private]")!.textContent).toContain("Vos vidéos préparées");
   });
-  it("QG 004-B — an unverified address opens the one-time verification step, nothing is published", async () => {
-    const { publish } = renderPanel({ outcome: "email_unverified" });
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+
+  it("QG 004-B — an unverified address opens the verification in the same stage, nothing is published", async () => {
+    const { publish } = renderPanel({
+      outcome: "email_unverified",
+      publication: publication({ accountEmail: "famille@exemple.fr" }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     });
     expect(publish).toHaveBeenCalledOnce();
-    expect(await screen.findByText("Confirmez votre adresse e-mail.", {}, { timeout: 3_000 })).toBeTruthy();
-    expect(document.querySelector("[data-email-verification=\"start\"]")).not.toBeNull();
-    expect(document.querySelector("[data-publication=\"done\"]")).toBeNull();
+    const dialog = await screen.findByRole("dialog", { name: "Confirmons votre adresse" }, { timeout: 3_000 });
+    expect(dialog.querySelector('[data-email-verification="start"]')).not.toBeNull();
+    expect(dialog.textContent).toContain("famille@exemple.fr");
+    // The three steps: summary done, address current, publication to come.
+    expect(dialog.querySelector("aside")!.textContent).toMatch(/Récapitulatif.*Votre adresse e-mail.*Publication/);
+    expect(document.querySelector('[data-publication="done"]')).toBeNull();
+  });
+
+  it("QG 004-B — once the address is proven: « Tout est prêt. », and publishing stays the family's own click", async () => {
+    const publish = vi
+      .fn<(revision: number, digest: string, selection?: string[]) => Promise<PublishFromPreviewOutcome>>()
+      .mockResolvedValueOnce("email_unverified")
+      .mockResolvedValueOnce("published");
+    render(
+      <PreviewPublicationPanel language="fr" recap={FREE_RECAP} publication={publication()} publish={publish} reload={vi.fn()} builderPath={null} onBackToCreation={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "(simulé) adresse prouvée" }));
+    const ready = await screen.findByRole("dialog", { name: "Tout est prêt." });
+    expect(publish).toHaveBeenCalledOnce();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Confirmer la publication" })));
+    expect(ready.textContent).toContain("Votre adresse e-mail est confirmée.");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
+    });
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(publish).toHaveBeenLastCalledWith(5, DIGEST, undefined);
+    expect(await screen.findByText("Votre hommage est publié.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
-describe("PreviewPublicationPanel — 05-R1 recap, free tribute", () => {
-  it("says what will be public, what stays private, the 45 days, the 12-month rule and the current locks", () => {
+
+describe("PreviewPublicationPanel — 05-R2-B interface A, the invitation", () => {
+  it("closes the Preview with the person's portrait, the validated words and one action", () => {
+    const { container } = render(
+      <PreviewPublicationPanel language="fr" recap={FREE_RECAP} publication={publication()} publish={vi.fn()} reload={vi.fn()} builderPath={null} onBackToCreation={vi.fn()} />,
+    );
+    const invite = container.querySelector('[data-publication="publishable"]')!;
+    expect(invite.getAttribute("data-ambiance")).toBe("light");
+    expect(invite.querySelector("h2")!.textContent).toBe("Votre hommage est prêt.");
+    expect(invite.textContent).toContain("Hommage à Éléonore Vasseur");
+    expect(invite.textContent).toContain("Un espace de mémoire à partager avec ceux qui vous sont chers.");
+    expect(invite.textContent).toContain("Rien n'est publié avant votre confirmation");
+    expect(invite.querySelector("img")!.getAttribute("src")).toBe("https://storage.test/hero");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    // No verification form exposed at the bottom of the memorial.
+    expect(container.querySelector("[data-email-verification]")).toBeNull();
+    expect(container.querySelector("input")).toBeNull();
+  });
+
+  it("follows the tribute's ambiance (Dark) and works without a portrait", () => {
+    const { container } = render(
+      <PreviewPublicationPanel
+        language="fr"
+        recap={recap({ ambiance: "dark", portrait: null })}
+        publication={publication()}
+        publish={vi.fn()}
+        reload={vi.fn()}
+        builderPath={null}
+        onBackToCreation={vi.fn()}
+      />,
+    );
+    const invite = container.querySelector('[data-publication="publishable"]')!;
+    expect(invite.getAttribute("data-ambiance")).toBe("dark");
+    expect(invite.querySelector("img")).toBeNull();
+    expect(invite.textContent).not.toContain("Hommage à");
+  });
+
+  it("the page stops scrolling while the stage is open, and scrolls again once it closes", () => {
+    renderPanel();
+    openPublication();
+    expect(document.body.style.overflow).toBe("hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Revenir à l'aperçu" }));
+    expect(document.body.style.overflow).toBe("");
+  });
+});
+
+describe("PreviewPublicationPanel — 05-R2-B interface C, the free tribute", () => {
+  it("public as a table of contents, 45 days, what stays private, sharing and the current locks", () => {
     renderPanel({
       recap: recap({
         previewOnlyVideoCount: 2,
@@ -398,73 +505,74 @@ describe("PreviewPublicationPanel — 05-R1 recap, free tribute", () => {
       }),
     });
     openPublication();
-    const dialog = screen.getByRole("dialog", { name: "Publier votre hommage gratuit ?" });
+    const dialog = screen.getByRole("dialog", { name: "Ce que vos proches découvriront" });
+    expect(dialog.textContent).toContain("Publication · Hommage gratuit");
     const visible = dialog.querySelector("[data-publication-recap-visible]")!;
-    expect(visible.textContent).toContain("Le portrait de votre proche");
-    expect(visible.textContent).toContain("La galerie de souvenirs");
-    expect(visible.textContent).toContain("Dans l'hommage gratuit, la galerie publique compte au plus six photographies.");
+    expect([...visible.querySelectorAll("li")].map((li) => li.querySelector("span")!.textContent)).toEqual([
+      "Le portrait de votre proche",
+      "La galerie de souvenirs",
+      "Les contributions des proches",
+      "La cérémonie",
+    ]);
+    expect(visible.textContent).toContain("2 photographies");
+    expect(visible.textContent).toContain("par un lien discret");
     expect(visible.textContent).toContain("Les condoléances de vos proches sont publiées aussitôt.");
-    expect(visible.textContent).toContain("Leurs récits et leurs photographies ne sont publiés qu'avec votre accord.");
-    expect(visible.textContent).toContain("La cérémonie, consultable par un lien discret en bas de l'hommage");
-    expect(visible.textContent).not.toContain("vidéo");
-
-    const privateBlock = dialog.querySelector("[data-publication-recap-private]")!;
-    expect(privateBlock.textContent).toContain("Vos vidéos ne seront pas publiées : elles sont réservées à l'hommage complet.");
-    expect(privateBlock.textContent).toContain("L'aperçu montre aussi ce que vous avez préparé pour l'hommage complet.");
-    expect(privateBlock.textContent).toContain("Le récit de vie (rubrique masquée)");
+    expect(visible.textContent).not.toMatch(/vidéo/i);
 
     const duration = dialog.querySelector("[data-publication-recap-duration]")!;
-    expect(duration.textContent).toContain("pendant 45 jours à compter de sa publication");
-    expect(duration.textContent).toContain("une publication gratuite par période de 12 mois");
+    expect(duration.textContent).toContain("45");
+    expect(duration.textContent).toContain("jours");
+    expect(duration.textContent).toContain("Chaque compte dispose d'une publication gratuite par période de 12 mois.");
 
+    const privateBlock = dialog.querySelector("[data-publication-recap-private]")!;
+    expect(privateBlock.textContent).toContain("Vos vidéos préparées");
+    expect(privateBlock.textContent).toContain("L'aperçu vous les montre");
+    expect(privateBlock.textContent).toContain("Le récit de vie");
+    expect(privateBlock.textContent).toContain("Rubrique que vous avez masquée.");
+
+    expect(dialog.querySelector("[data-publication-recap-share]")!.textContent).toContain("QR code");
     expect(dialog.querySelector("[data-publication-recap-locks]")!.textContent).toContain(
       "l'ambiance, le choix de l'annonce et les informations de la cérémonie ne peuvent plus être modifiés en ligne",
     );
-    // No republication promise, no complete term.
     expect(dialog.textContent).not.toMatch(/republi|dix ans|archiv/i);
+    expect(dialog.textContent).toContain("Hommage gratuit · visible 45 jours");
   });
 
-  it("no prepared video: no video line and no « aperçu » note", () => {
-    renderPanel();
-    openPublication();
-    const privateBlock = screen.getByRole("dialog").querySelector("[data-publication-recap-private]")!;
-    expect(privateBlock.querySelector("[data-publication-recap-private-videos]")).toBeNull();
-    expect(privateBlock.textContent).not.toContain("L'aperçu montre aussi");
-    expect(privateBlock.textContent).toContain("D'autres possibilités, comme la vidéo, sont réservées à l'hommage complet.");
-  });
-
-  it("empty gallery: no gallery line at all", () => {
-    renderPanel({ recap: recap({ galleryCount: null, visible: [{ sectionId: "hero", archived: false }] }) });
-    openPublication();
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).not.toContain("galerie");
-    expect(dialog.querySelector("[data-publication-gallery]")).toBeNull();
-  });
-
-  it("more than six photos: the existing choice sits in the « visible » block, the limit is said once", () => {
+  it("more than six photos: the existing choice, as a frieze, with the photos left out counted as private", () => {
     renderPanel({ publication: publication({ gallery: sevenPhotos() }) });
     openPublication();
     const dialog = screen.getByRole("dialog");
-    const recapBlock = dialog.querySelector("[data-publication-recap]")!;
-    expect(recapBlock.querySelector("[data-publication-gallery]")).not.toBeNull();
-    expect(screen.getAllByRole("checkbox")).toHaveLength(7);
+    const picker = dialog.querySelector("[data-publication-gallery]")!;
+    expect(picker.querySelectorAll('input[type="checkbox"]')).toHaveLength(7);
+    expect(picker.querySelectorAll("img")).toHaveLength(7);
     expect(dialog.textContent).toContain("6 photos sur 7 seront publiées. Les autres restent dans votre brouillon.");
-    expect(dialog.textContent).not.toContain("Dans l'hommage gratuit, la galerie publique compte au plus six photographies.");
+    expect(dialog.querySelector("[data-publication-recap-private]")!.textContent).toContain("Une photographie");
+    expect(dialog.querySelector("[data-publication-recap-private]")!.textContent).toContain("Conservée dans votre brouillon.");
   });
 
-  it("the buttons stay in a bar pinned to the bottom of the dialog", () => {
+  it("empty gallery: no gallery line, no choice", () => {
+    renderPanel({ recap: recap({ galleryCount: null, visible: [{ sectionId: "hero", archived: false }] }) });
+    openPublication();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("[data-publication-recap-visible]")!.textContent).not.toContain("galerie");
+    expect(dialog.querySelector("[data-publication-gallery]")).toBeNull();
+    expect(dialog.textContent).toContain("1 rubrique");
+  });
+
+  it("the stage names the person and the buttons stay in the action bar", () => {
     renderPanel();
     openPublication();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector("header")!.textContent).toContain("Éléonore Vasseur");
+    expect(dialog.querySelector("header")!.textContent).toContain("1938 – 2026");
     const confirm = screen.getByRole("button", { name: "Confirmer la publication" });
-    const back = screen.getByRole("button", { name: "Revenir à l'aperçu" });
-    expect(confirm.parentElement).toBe(back.parentElement);
-    expect(confirm.parentElement!.className).toMatch(/dialogActions/);
-    expect(screen.getByRole("dialog").getAttribute("aria-describedby")).toBe("publication-confirm-body");
-    expect(document.getElementById("publication-confirm-body")!.querySelector("[data-publication-recap]")).not.toBeNull();
+    expect(confirm.closest("footer")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Revenir à l'aperçu" }).closest("footer")).toBe(confirm.closest("footer"));
+    expect(dialog.getAttribute("aria-describedby")).toBe("publication-stage-body");
   });
 });
 
-describe("PreviewPublicationPanel — 05-R1 recap, complete tribute", () => {
+describe("PreviewPublicationPanel — 05-R2-B interface D, the complete tribute", () => {
   const COMPLETE = recap({
     offer: "complete",
     visible: [
@@ -475,40 +583,69 @@ describe("PreviewPublicationPanel — 05-R1 recap, complete tribute", () => {
     galleryCount: 24,
     videoCount: 2,
   });
-  const complete = () =>
-    publication({ accessLevel: "complet", gallery: { total: 24, limit: null, selection: undefined, proposed: false, choices: [] } });
+  const complete = (premiumTerm?: "active" | "inactive") =>
+    publication({
+      accessLevel: "complet",
+      gallery: { total: 24, limit: null, selection: undefined, proposed: false, choices: [] },
+      ...(premiumTerm === undefined ? {} : { premiumTerm }),
+    });
 
-  it("is short and textual: the photo count, no thumbnail, no checkbox, no free-tribute rules", () => {
-    renderPanel({ publication: complete(), recap: COMPLETE });
+  it("textual: counts, no thumbnail, no checkbox, no free-tribute rule", () => {
+    renderPanel({ publication: complete("active"), recap: COMPLETE });
     openPublication();
-    const dialog = screen.getByRole("dialog", { name: "Publier votre hommage complet ?" });
-    expect(dialog.textContent).toContain("Vos 24 photographies seront incluses dans votre hommage complet.");
+    const dialog = screen.getByRole("dialog", { name: "Ce que vos proches découvriront" });
+    expect(dialog.textContent).toContain("Publication · Hommage complet");
+    expect(dialog.textContent).toContain("24 photographies");
+    expect(dialog.textContent).toContain("2 vidéos");
     expect(dialog.textContent).toContain("Seules les vidéos dont la préparation est terminée au moment de la publication y figureront.");
-    expect(dialog.querySelectorAll("img")).toHaveLength(0);
+    expect(dialog.querySelectorAll("#publication-stage-body img")).toHaveLength(0);
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    expect(dialog.querySelector("[data-publication-recap-duration]")).toBeNull();
+    expect(dialog.textContent).not.toMatch(/45 jours|six photographies|12 mois/);
     expect(dialog.querySelector("[data-publication-recap-private]")).toBeNull();
-    expect(dialog.textContent).not.toMatch(/45 jours|six photographies|12 mois|dix ans|trois mois|douze mois|archiv/);
-    expect(dialog.textContent).toContain("tel que vous le voyez dans cet aperçu");
-    expect(dialog.querySelector("[data-publication-recap-locks]")).not.toBeNull();
   });
 
-  it("empty gallery: no photo sentence", () => {
-    renderPanel({ publication: complete(), recap: recap({ offer: "complete", galleryCount: null, visible: [{ sectionId: "hero", archived: false }] }) });
+  it("06-F in service: ten years first, then three months of private access and twelve months of archive — no date", () => {
+    renderPanel({ publication: complete("active"), recap: COMPLETE });
     openPublication();
-    expect(screen.getByRole("dialog").querySelector("[data-publication-recap-gallery]")).toBeNull();
+    const dialog = screen.getByRole("dialog");
+    const duration = dialog.querySelector('[data-publication-recap-duration="premium"]')!;
+    expect(duration.textContent).toContain("Dix ans");
+    expect(duration.textContent).toContain("à compter de la première publication");
+    const steps = [...duration.querySelectorAll("ol li")].map((li) => li.textContent);
+    expect(steps).toEqual([
+      "Première publication",
+      expect.stringContaining("Visibilité publique dix ans"),
+      expect.stringContaining("Accès privé de la famille trois mois"),
+      expect.stringContaining("Archivage technique douze mois"),
+    ]);
+    expect(duration.textContent).not.toMatch(/\b(19|20)\d\d\b|\d{1,2}\/\d{1,2}/);
+    expect(dialog.textContent).toContain("Hommage complet · visible dix ans");
   });
 
-  it("a hidden section is said as private, without the free-tribute lines", () => {
-    renderPanel({ publication: complete(), recap: { ...COMPLETE, hiddenSections: ["traditions"] } });
+  it.each([["inactive"], [undefined]] as const)(
+    "06-F not in service (%s): no duration is presented as a guarantee",
+    (premiumTerm) => {
+      renderPanel({ publication: complete(premiumTerm), recap: COMPLETE });
+      openPublication();
+      const dialog = screen.getByRole("dialog");
+      expect(dialog.querySelector('[data-publication-recap-duration="pending"]')!.textContent).toContain(
+        "Votre hommage complet reste visible publiquement selon les conditions de votre offre.",
+      );
+      expect(dialog.textContent).not.toMatch(/dix ans|trois mois|douze mois|archivage/i);
+      expect(dialog.textContent).toContain("Hommage complet — rien n'est publié avant votre confirmation.");
+    },
+  );
+
+  it("a hidden section is said as private", () => {
+    renderPanel({ publication: complete("active"), recap: { ...COMPLETE, hiddenSections: ["traditions"] } });
     openPublication();
     const privateBlock = screen.getByRole("dialog").querySelector("[data-publication-recap-private]")!;
-    expect(privateBlock.textContent).toContain("Traditions & repères (rubrique masquée)");
+    expect(privateBlock.textContent).toContain("Traditions & repères");
     expect(privateBlock.textContent).not.toContain("réservées à l'hommage complet");
   });
 
   it("« Confirmer » still sends only the revision, the fingerprint and no selection", async () => {
-    const { publish } = renderPanel({ publication: complete(), recap: COMPLETE });
+    const { publish } = renderPanel({ publication: complete("active"), recap: COMPLETE });
     openPublication();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
@@ -517,66 +654,27 @@ describe("PreviewPublicationPanel — 05-R1 recap, complete tribute", () => {
   });
 });
 
-describe("PreviewPublicationPanel — 05-R1 recap in English and Spanish", () => {
+describe("PreviewPublicationPanel — 05-R2-B in English and Spanish", () => {
   it.each([
-    ["en", "Publish your free tribute?", "Publish your complete tribute?", "Your 24 photographs will be included in your complete tribute.", "45 days"],
-    ["es", "¿Publicar su homenaje gratuito?", "¿Publicar su homenaje completo?", "Sus 24 fotografías se incluirán en su homenaje completo.", "45 días"],
-  ] as const)("%s — both variants are translated, no raw key", (language, freeTitle, completeTitle, photos, days) => {
+    ["en", "Publish my tribute", "What your loved ones will discover", "Ten years", "45"],
+    ["es", "Publicar mi homenaje", "Lo que descubrirán sus seres queridos", "Diez años", "45"],
+  ] as const)("%s — both variants are translated, no raw key", (language, cta, title, years, days) => {
     renderPanel({ language, recap: recap({ previewOnlyVideoCount: 1, hiddenSections: ["story"], contributions: { condolences: true, stories: false, photos: true } }) });
-    openPublication();
-    const free = screen.getByRole("dialog", { name: freeTitle });
+    expect(document.body.textContent).not.toMatch(/publish\.|verify\.|visibility\.|\{\w+\}/);
+    fireEvent.click(screen.getByRole("button", { name: cta }));
+    const free = screen.getByRole("dialog", { name: title });
     expect(free.textContent).toContain(days);
     expect(free.textContent).not.toMatch(/publish\.|visibility\.|\{\w+\}/);
     cleanup();
 
     renderPanel({
       language,
-      publication: publication({ accessLevel: "complet", gallery: { total: 24, limit: null, selection: undefined, proposed: false, choices: [] } }),
+      publication: publication({ accessLevel: "complet", premiumTerm: "active", gallery: { total: 24, limit: null, selection: undefined, proposed: false, choices: [] } }),
       recap: recap({ offer: "complete", galleryCount: 24, videoCount: 1, visible: [{ sectionId: "hero", archived: false }, { sectionId: "gallery", archived: false }, { sectionId: "video", archived: false }] }),
     });
-    openPublication();
-    const complete = screen.getByRole("dialog", { name: completeTitle });
-    expect(complete.textContent).toContain(photos);
+    fireEvent.click(screen.getByRole("button", { name: cta }));
+    const complete = screen.getByRole("dialog", { name: title });
+    expect(complete.textContent).toContain(years);
     expect(complete.textContent).not.toMatch(/publish\.|visibility\.|\{\w+\}/);
-  });
-});
-
-describe("PreviewPublicationPanel — 05-R1-C sharing block", () => {
-  it("free tribute: link, QR code, the 45 days and the cemetery caution — no image", () => {
-    renderPanel();
-    openPublication();
-    const share = screen.getByRole("dialog").querySelector("[data-publication-recap-share]")!;
-    expect(share.querySelector("h3")!.textContent).toBe("Partager et transmettre cet hommage");
-    expect(share.textContent).toContain("Après publication, vous pourrez partager cet hommage grâce à son lien.");
-    expect(share.textContent).toContain("HERITAGE proposera également un QR code menant à l'hommage.");
-    expect(share.textContent).toContain("plaque commémorative, une carte souvenir");
-    expect(share.textContent).toContain("Le lien et le QR code ne prolongent pas l'accès. L'hommage gratuit reste visible publiquement pendant 45 jours après sa publication");
-    expect(share.textContent).toContain("renseignez-vous auprès du cimetière ou de la mairie");
-    expect(share.querySelectorAll("img, svg, canvas")).toHaveLength(0);
-  });
-
-  it("complete tribute: the same block, access tied to the offer, no premium duration", () => {
-    renderPanel({
-      publication: publication({ accessLevel: "complet", gallery: { total: 3, limit: null, selection: undefined, proposed: false, choices: [] } }),
-      recap: recap({ offer: "complete", galleryCount: 3 }),
-    });
-    openPublication();
-    const share = screen.getByRole("dialog").querySelector("[data-publication-recap-share]")!;
-    expect(share.textContent).toContain("QR code");
-    expect(share.textContent).toContain("tant qu'il est visible publiquement, selon les conditions de votre offre");
-    expect(share.textContent).not.toMatch(/45 jours|dix ans|trois mois|douze mois|archiv/);
-    expect(share.querySelectorAll("img, svg, canvas")).toHaveLength(0);
-  });
-
-  it.each([
-    ["en", "Sharing and passing on this tribute", "for 45 days"],
-    ["es", "Compartir y transmitir este homenaje", "durante 45 días"],
-  ] as const)("%s — translated", (language, title, days) => {
-    renderPanel({ language });
-    openPublication();
-    const share = screen.getByRole("dialog").querySelector("[data-publication-recap-share]")!;
-    expect(share.querySelector("h3")!.textContent).toBe(title);
-    expect(share.textContent).toContain(days);
-    expect(share.textContent).not.toMatch(/publish\.|\{\w+\}/);
   });
 });

@@ -53,6 +53,19 @@ export interface PreviewPublication {
   /** Other active free drafts on the same account. Display-only warning;
    * the publication guard remains unchanged and server-enforced. */
   otherActiveFreeDrafts: number;
+  /**
+   * 05-R2-B — the signed-in account's address, the one a verification code
+   * would be sent to (display only; the server re-reads it when sending).
+   * Absent or `null` when unknown.
+   */
+  accountEmail?: string | null;
+  /**
+   * 05-R2-B — whether the complete offer's term (06-F : ten years, three
+   * months, twelve months) is in service in this database. Absent or
+   * `"inactive"`: the confirmation says nothing about those durations.
+   * Always absent for a free tribute.
+   */
+  premiumTerm?: "active" | "inactive";
 }
 
 /** What the confirmation returns to the Builder (no technical message). */

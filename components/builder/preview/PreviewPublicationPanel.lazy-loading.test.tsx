@@ -20,6 +20,15 @@ import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 
 afterEach(cleanup);
 
+vi.mock("next/font/google", () => ({
+  Allura: () => ({ variable: "--font-heritage-contributions-signature-mock", className: "" }),
+  Cormorant_Garamond: () => ({ variable: "--font-heritage-hero-serif-mock", className: "" }),
+  La_Belle_Aurore: () => ({ variable: "--font-heritage-hero-script-mock", className: "" }),
+  EB_Garamond: () => ({ variable: "--font-heritage-ceremony-serif-mock", className: "" }),
+  Playfair_Display: () => ({ variable: "--font-heritage-serif-mock", className: "" }),
+  Inter: () => ({ variable: "--font-heritage-sans-mock", className: "" }),
+}));
+
 const publication: PreviewPublication = {
   revision: 5,
   accessLevel: "avis",
@@ -36,7 +45,7 @@ describe("PreviewPublicationPanel — lazy e-mail verification", () => {
       <PreviewPublicationPanel
         language="fr"
         publication={publication}
-        recap={{ offer: "free", visible: [{ sectionId: "hero", archived: false }], galleryCount: null, videoCount: null, previewOnlyVideoCount: 0, contributions: null, hiddenSections: [] }}
+        recap={{ offer: "free", ambiance: "light", portrait: null, visible: [{ sectionId: "hero", archived: false }], galleryCount: null, videoCount: null, previewOnlyVideoCount: 0, contributions: null, hiddenSections: [] }}
         publish={vi.fn(async () => "email_unverified" as const)}
         reload={vi.fn(async () => true)}
         builderPath="/builder/memorial-a"
@@ -44,7 +53,7 @@ describe("PreviewPublicationPanel — lazy e-mail verification", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
 
     expect((await screen.findByRole("status")).textContent).toBe("Un instant…");
