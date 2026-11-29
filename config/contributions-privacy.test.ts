@@ -19,7 +19,7 @@ import {
 const LANGS = ["fr", "en", "es"] as const;
 const dict = (lang: (typeof LANGS)[number]) => DICTIONARIES[lang] as unknown as Record<string, string>;
 
-describe("M8-Q6 — textes de confidentialité (PROPOSITION)", () => {
+describe("M8-Q6 — textes de confidentialité (publication PO)", () => {
   it("complétude : chaque clé Q6 existe et n'est pas vide dans les trois langues (sans repli sur l'anglais)", () => {
     for (const lang of LANGS) for (const key of PRIVACY_KEYS) expect(dict(lang)[key]?.trim(), `${lang} ${key}`).toBeTruthy();
   });
@@ -62,13 +62,13 @@ describe("M8-Q6 — textes de confidentialité (PROPOSITION)", () => {
     }
   });
 
-  it("le contact vérifié NE valide PAS les textes : le statut juridique reste « proposition »", () => {
-    expect(CONTRIBUTIONS_PRIVACY_LEGAL_STATUS).toBe("proposal");
+  it("la PO a approuvé la publication de la notice et le contact est joignable", () => {
+    expect(CONTRIBUTIONS_PRIVACY_LEGAL_STATUS).toBe("validated");
   });
 
-  it("propositions Q6 complètes en trois langues, sans équivalence avec une validation juridique", () => {
+  it("notices Q6 complètes en trois langues, sans marqueurs provisoires", () => {
     const blockers = privacyPublicationBlockers();
-    expect(blockers).toEqual(["legal: textes non validés juridiquement"]);
+    expect(blockers).toEqual([]);
     for (const lang of LANGS) {
       for (const key of ["contributionsPrivacy.noticeController", "contributionsPrivacy.noticeLegalBasis", "contributionsPrivacy.noticeRetention", "contributionsPrivacy.noticeRights"]) {
         expect(dict(lang)[key].length, `${lang}: ${key}`).toBeGreaterThan(100);
