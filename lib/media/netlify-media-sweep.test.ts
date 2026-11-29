@@ -1,0 +1,54 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import handler, { config } from "../../netlify/functions/media-sweep.mjs";
+import { createServerMediaEngineDeps } from "./server-media-engine";
+import { runScheduledMediaSweep } from "./scheduled-media-sweep";
+
+vi.mock("./server-media-engine", () => ({ createServerMediaEngineDeps: vi.fn(() => ({})) }));
+vi.mock("./scheduled-media-sweep", { spy: true });
+
+const request = new Request("https://example.invalid", { method: "POST" });
+const production = { deploy: { context: "production", published: true } };
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+describe("point d'entrée Netlify du nettoyage des photos abandonnées", () => {
+  it("est planifié chaque heure et inerte par défaut ou en cas de valeur inconnue", async () => {
+    expect(config).toEqual({ schedule: "0 * * * *" });
+    for (const mode of [undefined, "yes"]) {
+      vi.stubEnv("HERITAGE_MEDIA_SWEEP_MODE", mode);
+      expect((await handler(request, production)).status).toBe(204);
+    }
+    expect(createServerMediaEngineDeps).not.toHaveBeenCalled();
+    expect(runScheduledMediaSweep).not.toHaveBeenCalled();
+  });
+
+  it("est inerte dans les previews et les déploiements non publiés", async () => {
+    vi.stubEnv("HERITAGE_MEDIA_SWEEP_MODE", "apply");
+    expect((await handler(request, { deploy: { context: "deploy-preview", published: true } })).status).toBe(204);
+    expect((await handler(request, { deploy: { context: "production", published: false } })).status).toBe(204);
+    expect(createServerMediaEngineDeps).not.toHaveBeenCalled();
+  });
+
+  it.each(["dry-run", "apply"] as const)("transmet %s avec un lot borné et journalise les compteurs", async (mode) => {
+    vi.stubEnv("HERITAGE_MEDIA_SWEEP_MODE", mode);
+    vi.mocked(runScheduledMediaSweep).mockResolvedValueOnce({ mode, examined: 1, reclaimable: 1, blockedLifecycle: 0, skipped: 0, reclaimed: 0 });
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    expect((await handler(request, production)).status).toBe(204);
+    expect(runScheduledMediaSweep).toHaveBeenCalledWith(vi.mocked(createServerMediaEngineDeps).mock.results[0].value, { mode, limit: 25 });
+    expect(log).toHaveBeenCalledWith(`media-sweep mode=${mode} examined=1 reclaimable=1 blocked=0 skipped=0 reclaimed=0`);
+  });
+
+  it("signale un échec sans recopier l'erreur de l'adaptateur", async () => {
+    vi.stubEnv("HERITAGE_MEDIA_SWEEP_MODE", "dry-run");
+    vi.mocked(runScheduledMediaSweep).mockRejectedValueOnce(new Error("détail privé"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await handler(request, production);
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe("");
+    expect(log).toHaveBeenCalledExactlyOnceWith("media-sweep mode=dry-run failed");
+  });
+});

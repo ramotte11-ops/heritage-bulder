@@ -1,12 +1,23 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MEDIA_READ_URL_TTL_SECONDS } from "@/config/media";
+import { isMissingPremiumColumn } from "@/lib/adapters/supabase/premium-schema";
+
+type MediaTermClient = Pick<SupabaseClient, "rpc" | "from">;
 
 /** Server-side recheck. Null means visible without a premium term. */
 export async function readPublicMediaTerm(
-  client: Pick<SupabaseClient, "rpc">,
+  client: MediaTermClient,
   slug: string,
 ): Promise<number | null | undefined> {
   const { data, error } = await client.rpc("read_public_media_term_v1", { p_slug: slug });
+  if (error?.code === "PGRST202" && error.message.includes("public.read_public_media_term_v1")) {
+    // The function can be missing from the cache on a migrated database.
+    // Only a database-level missing column permits the legacy path.
+    const probe = await client.from("memorials").select("complete_until").eq("slug", slug).limit(1);
+    if (!isMissingPremiumColumn(probe.error, "complete_until")) return undefined;
+    const legacy = await client.rpc("read_public_memorial_v1", { p_slug: slug }).select("memorial_id");
+    return !legacy.error && Array.isArray(legacy.data) && legacy.data.length === 1 ? null : undefined;
+  }
   if (error || !Array.isArray(data) || data.length !== 1) return undefined;
   const until: unknown = data[0]?.complete_until;
   if (until === null) return null;
@@ -15,7 +26,7 @@ export async function readPublicMediaTerm(
 }
 
 export async function signPublicStorageRead(input: {
-  client: Pick<SupabaseClient, "rpc">;
+  client: MediaTermClient;
   slug: string;
   sign: (ttl?: number) => Promise<string | null>;
   now?: () => number;

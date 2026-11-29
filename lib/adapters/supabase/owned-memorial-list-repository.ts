@@ -6,6 +6,7 @@ import type {
 import { isPublicSlugShape } from "@/lib/memorial/public/read-public-memorial";
 import { isMemorialPubliclyVisible } from "@/lib/memorial/public/public-visibility";
 import { isLanguage } from "@/config/languages";
+import { isMissingPremiumColumn } from "./premium-schema";
 
 interface MemorialListRow {
   id: string;
@@ -27,7 +28,7 @@ interface MemorialListRow {
  * under `memorials_select_own`: no new grant, policy or function.
  * QG 004-B adds the free deadlines (same table, same rows). */
 const MEMORIAL_LIST_COLUMNS =
-  "id, created_at, language, status, slug, access_level, free_public_until, first_published_at, free_publish_until, free_draft_until, complete_until";
+  "id, created_at, language, status, slug, access_level, free_public_until, first_published_at, free_publish_until, free_draft_until";
 
 function storedInstant(value: unknown): string | null {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
@@ -108,12 +109,16 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
   ) {}
 
   async listOwnedMemorials(ownerId: string): Promise<OwnedMemorialSummary[]> {
-    const { data, error } = await this.client
+    const readMemorials = (columns: string) => this.client
       .from("memorials")
-      .select(MEMORIAL_LIST_COLUMNS)
+      .select(columns)
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: true })
       .returns<MemorialListRow[]>();
+    const checked = await readMemorials(`${MEMORIAL_LIST_COLUMNS}, complete_until`);
+    const { data, error } = isMissingPremiumColumn(checked.error, "complete_until")
+      ? await readMemorials(MEMORIAL_LIST_COLUMNS)
+      : checked;
 
     if (error) throw error;
     const rows = data ?? [];

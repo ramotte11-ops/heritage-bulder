@@ -19,7 +19,7 @@ import {
 const LANGS = ["fr", "en", "es"] as const;
 const dict = (lang: (typeof LANGS)[number]) => DICTIONARIES[lang] as unknown as Record<string, string>;
 
-describe("M8-Q6 — textes de confidentialité (PROPOSITION)", () => {
+describe("M8-Q6 — textes de confidentialité (publication PO)", () => {
   it("complétude : chaque clé Q6 existe et n'est pas vide dans les trois langues (sans repli sur l'anglais)", () => {
     for (const lang of LANGS) for (const key of PRIVACY_KEYS) expect(dict(lang)[key]?.trim(), `${lang} ${key}`).toBeTruthy();
   });
@@ -62,20 +62,19 @@ describe("M8-Q6 — textes de confidentialité (PROPOSITION)", () => {
     }
   });
 
-  it("le contact vérifié NE valide PAS les textes : le statut juridique reste « proposition »", () => {
-    expect(CONTRIBUTIONS_PRIVACY_LEGAL_STATUS).toBe("proposal");
+  it("la PO a approuvé la publication de la notice et le contact est joignable", () => {
+    expect(CONTRIBUTIONS_PRIVACY_LEGAL_STATUS).toBe("validated");
   });
 
-  it("blocages actuels : le juridique et les arbitrages « à définir » ; le contact n'en est plus un", () => {
+  it("notices Q6 complètes en trois langues, sans marqueurs provisoires", () => {
     const blockers = privacyPublicationBlockers();
-    expect(blockers.some((b) => b.startsWith("contact:"))).toBe(false);
-    expect(CONTRIBUTIONS_PRIVACY_LEGAL_STATUS).toBe("proposal");
-    expect(blockers).toEqual(expect.arrayContaining([
-      "legal: textes non validés juridiquement",
-      "fr: contributionsPrivacy.noticeRetention contient un arbitrage à définir",
-      "en: contributionsPrivacy.noticeRights contient un arbitrage à définir",
-      "es: contributionsPrivacy.noticeController contient un arbitrage à définir",
-    ]));
+    expect(blockers).toEqual([]);
+    for (const lang of LANGS) {
+      for (const key of ["contributionsPrivacy.noticeController", "contributionsPrivacy.noticeLegalBasis", "contributionsPrivacy.noticeRetention", "contributionsPrivacy.noticeRights"]) {
+        expect(dict(lang)[key].length, `${lang}: ${key}`).toBeGreaterThan(100);
+        for (const marker of PRIVACY_PENDING_MARKERS) expect(dict(lang)[key]).not.toContain(marker);
+      }
+    }
   });
 
   it("le contrôle détecte un marqueur, une clé absente ou vide, dans n'importe quelle langue", () => {

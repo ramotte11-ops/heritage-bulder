@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readdirSync } from "node:fs";
-import path from "node:path";
 import { MEDIA_PENDING_TTL_MS } from "@/config/media";
 import { reserveMediaUpload } from "./upload-lifecycle";
 import { JPEG_BYTES, MEMORIAL_A, OWNER_A, createTestEngine, ownerActor } from "./test-fixtures";
@@ -14,9 +12,11 @@ import {
 
 /** M8-E3/E4 — nettoyage préparé, jamais actif sans décision explicite ; revue de sécurité. */
 
-async function abandoned(engine: ReturnType<typeof createTestEngine>) {
+async function abandoned(engine: ReturnType<typeof createTestEngine>, purpose: "gallery" | "contribution" = "contribution") {
   const r = await reserveMediaUpload(engine, ownerActor(OWNER_A), { memorialId: MEMORIAL_A, purpose: "gallery", declaredMimeType: "image/jpeg" });
   if (!r.ok) throw new Error("reservation failed");
+  const row = engine.mediaRepository.rows.get(r.value.mediaId)!;
+  engine.mediaRepository.rows.set(row.id, { ...row, purpose });
   engine.objectStore.put(r.value.storagePath, JPEG_BYTES);
   return r.value;
 }
@@ -101,9 +101,15 @@ describe("M8-E3/E4 — tâche de nettoyage des médias abandonnés (préparée, 
     );
   });
 
-  it("aucune fonction planifiée n'est déployée (activation = GO QG)", () => {
-    const dir = path.resolve(import.meta.dirname, "..", "..", "netlify", "functions");
-    const files = existsSync(dir) ? readdirSync(dir) : [];
-    expect(files.filter((f) => /sweep/i.test(f))).toEqual([]);
+  it("préserve les autres médias, même si une galerie est plus ancienne que la contribution", async () => {
+    const engine = createTestEngine();
+    const gallery = await abandoned(engine, "gallery");
+    engine.advance(1000);
+    const contribution = await abandoned(engine);
+    engine.advance(PAST_SAFE);
+    expect(await runScheduledMediaSweep(engine, { mode: "apply", limit: 1 })).toEqual({ mode: "apply", ...ZERO, examined: 1, reclaimable: 1, reclaimed: 1 });
+    expect(engine.mediaRepository.rows.has(gallery.mediaId)).toBe(true);
+    expect(engine.objectStore.objects.has(gallery.storagePath)).toBe(true);
+    expect(engine.mediaRepository.rows.has(contribution.mediaId)).toBe(false);
   });
 });

@@ -36,7 +36,7 @@ export type PublicMemorialView =
 
 export interface LoadPublicMemorialDeps {
   /** The service-role client (rpc for the read, storage for the signatures). */
-  client: Pick<SupabaseClient, "rpc" | "storage">;
+  client: Pick<SupabaseClient, "rpc" | "storage" | "from">;
   /** Test seam; defaults to the private bucket signer. */
   sign?: SignStoragePath;
 }

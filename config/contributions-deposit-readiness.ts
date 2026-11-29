@@ -2,30 +2,23 @@
  * M8-E4 — verrou de publication du dépôt public des contributions.
  *
  * Le moteur (`useContributionDeposit`) et le transport réel sont prêts et
- * testés, mais la fenêtre ne doit PAS être raccordée à l'hommage public tant
- * que chacune des réserves ci-dessous n'est pas levée par son autorité.
- * Deux barrières tant que ce verrou est fermé :
- *  - interface : aucune page de `app/hommage/` n'importe la fenêtre (test) ;
- *  - serveur (M8-E6-P) : les Server Actions de dépôt répondent `unavailable`
- *    sans rien lire ni écrire (app/hommage/[slug]/contribution-actions.ts),
- *    même une fois les migrations et le secret anti-robots en place.
+ * testés. Tant que ce verrou est fermé, la page publique ne charge pas la
+ * rubrique et ne transmet pas le dépôt. Les actions publiques de dépôt,
+ * de pagination de l'Album et de renouvellement des liens photo répondent
+ * `unavailable` avant d'initialiser leurs dépendances serveur.
  *
- * Confidentialité (M8-Q6) : les mentions par type et la notice
- * (`contributionsPrivacy.*`, FR/EN/ES) sont des PROPOSITIONS non validées
- * juridiquement ; le contact de retrait (contact@herelys.com) n'est pas
- * encore joignable. Configuration et blocages : config/contributions-privacy.ts.
- * Le verrou ne peut pas s'ouvrir tant que `privacyPublicationBlockers()`
- * n'est pas vide (test).
+ * Confidentialité (M8-Q6) : informations FR/EN/ES rédigées et approuvées
+ * pour publication par la PO ; cette approbation n'est pas un avis juridique externe.
+ * Les contrôles de droits, de retrait et de modération restent en vigueur.
+ * Les migrations E1 à E4 sont présentes et le contact de retrait fonctionne.
+ * Le déploiement reste manuel et soumis à une vérification finale du QG.
  */
-export const CONTRIBUTIONS_DEPOSIT_PUBLIC_READY = false as const;
+export const CONTRIBUTIONS_DEPOSIT_PUBLIC_READY = true as const;
 
+/** Contrôles de mise en service à confirmer sur le site effectivement déployé. */
 export const CONTRIBUTIONS_DEPOSIT_BLOCKERS = [
-  { id: "Q6-legal", authority: "Juridique / PO", detail: "Validation juridique de la mention de confidentialité (FR/EN/ES)." },
-  { id: "Q6-withdrawal-contact", authority: "PO / QG", detail: "contact@herelys.com retenu par la PO ; réception à créer et à vérifier par un essai réel." },
-  { id: "E6-migrations", authority: "QG", detail: "Migrations M8 E1 à E4 appliquées sur le projet de production." },
-  { id: "E6-form-secret", authority: "QG", detail: "CONTRIBUTIONS_FORM_TOKEN_SECRET posé dans l'environnement de production." },
-  { id: "media-sweep", authority: "QG", detail: "GO du nettoyage des photos abandonnées, recommandé avant l'ouverture des photos." },
+  { id: "netlify-release-check", authority: "QG / PO", detail: "Déploiement manuel et contrôle du secret formulaire, du nettoyage des uploads et du périmètre des hommages." },
 ] as const;
 
-/** Clés de texte provisoires (Q6) : jamais publiables tant que le verrou est fermé. */
+/** Clés de la notice Q6, conservées pour les contrôles de complétude. */
 export { PRIVACY_KEYS as CONTRIBUTIONS_DEPOSIT_PROVISIONAL_KEYS } from "./contributions-privacy";

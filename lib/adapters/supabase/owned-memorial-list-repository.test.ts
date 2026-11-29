@@ -90,6 +90,20 @@ describe("SupabaseOwnedMemorialListRepository.listOwnedMemorials", () => {
     await expect(new SupabaseOwnedMemorialListRepository(client).listOwnedMemorials("owner-1")).rejects.toBe(failure);
   });
 
+  it("lists published legacy tributes from the same owner-scoped query when the term column is absent", async () => {
+    const slug = "06f000000136";
+    const { client, memorialsQuery } = fakeClient({
+      data: [{ ...M1, access_level: "complet", status: "published", slug }], error: null,
+    });
+    memorialsQuery.returns.mockResolvedValueOnce({
+      data: null, error: { code: "42703", message: "column memorials.complete_until does not exist" },
+    });
+    expect(await new SupabaseOwnedMemorialListRepository(client).listOwnedMemorials("owner-1"))
+      .toMatchObject([{ publicSlug: slug }]);
+    expect(memorialsQuery.eq.mock.calls).toEqual([["owner_id", "owner-1"], ["owner_id", "owner-1"]]);
+    expect(memorialsQuery.select.mock.calls[1][0]).not.toContain("complete_until");
+  });
+
   it("still returns the memorials (names null) when only the name read fails — the family can still reach them", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { client } = fakeClient({ data: [M1], error: null }, { data: null, error: { message: "boom" } });

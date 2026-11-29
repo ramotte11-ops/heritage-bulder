@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { signPublicStorageRead } from "./public-media-term";
+import { readPublicMediaTerm, signPublicStorageRead } from "./public-media-term";
 
 const DEADLINE = Date.parse("2036-11-28T12:00:00.123Z");
 const EXP = Math.floor(DEADLINE / 1000);
@@ -66,4 +66,42 @@ describe("public Storage signatures", () => {
     expect(await issue()).toBe(signedUrl(EXP));
     expect(sign).toHaveBeenCalledWith();
   });
+});
+
+describe("media signatures before migration", () => {
+  const missingRpc = { code: "PGRST202", message: "Could not find the function public.read_public_media_term_v1(p_slug) in the schema cache" };
+  const missingColumn = { code: "42703", message: "column memorials.complete_until does not exist" };
+
+  function legacy(probeError: unknown, visible: unknown = [{ memorial_id: "synthetic" }], termError = missingRpc) {
+    const select = vi.fn(async () => ({ data: visible, error: null }));
+    const rpc = vi.fn()
+      .mockResolvedValueOnce({ data: null, error: termError })
+      .mockReturnValueOnce({ select });
+    const limit = vi.fn(async () => ({ data: null, error: probeError }));
+    const from = vi.fn(() => ({ select: () => ({ eq: () => ({ limit }) }) }));
+    return { client: { rpc, from } as never, rpc, from, select };
+  }
+
+  it("issues the legacy signature only when the old public reader still authorizes the tribute", async () => {
+    const { client, rpc, select } = legacy(missingColumn);
+    const sign = vi.fn(async () => "https://storage.test/legacy");
+    expect(await signPublicStorageRead({ client, slug: "synthetic", sign })).toBe("https://storage.test/legacy");
+    expect(rpc).toHaveBeenLastCalledWith("read_public_memorial_v1", { p_slug: "synthetic" });
+    expect(select).toHaveBeenCalledWith("memorial_id");
+    expect(sign).toHaveBeenCalledWith();
+  });
+
+  it("rejects a private tribute even when the schema is legacy", async () => {
+    const { client } = legacy(missingColumn, []);
+    expect(await readPublicMediaTerm(client, "synthetic")).toBeUndefined();
+  });
+
+  it.each([null, { code: "42501" }, { code: "PGRST204", message: "complete_until" }])(
+    "refuses fallback when a missing RPC does not prove the column absent (%j)",
+    async (probeError) => {
+      const { client, rpc } = legacy(probeError);
+      expect(await readPublicMediaTerm(client, "synthetic")).toBeUndefined();
+      expect(rpc).toHaveBeenCalledTimes(1);
+    },
+  );
 });

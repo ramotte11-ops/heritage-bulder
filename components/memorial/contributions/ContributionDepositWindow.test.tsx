@@ -117,7 +117,7 @@ describe("M8-E4 — fenêtre de dépôt (proposition PO)", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("M8-Q6/E6-T — mention propre au type, statut « proposition », notice détaillée, contact vérifié en lien mailto", async () => {
+  it("M8-Q6/E6-T — mention propre au type, notice complète, contact vérifié en lien mailto", async () => {
     const t = transport({ status: "pending" });
     draw(t);
     for (const [kind, needle] of [
@@ -130,17 +130,18 @@ describe("M8-E4 — fenêtre de dépôt (proposition PO)", () => {
       const box = document.querySelector<HTMLElement>(`[data-privacy-kind="${kind}"]`)!;
       expect(box.textContent).toContain(needle);
       expect(box.textContent).not.toContain("mise en service");
-      // Le contact apparaît dans la mention ET dans la procédure de retrait de la notice, en lien mailto.
+      // Le contact apparaît dans la mention, le retrait, le responsable et les droits, en lien mailto.
       const links = [...box.querySelectorAll<HTMLAnchorElement>("a[data-withdrawal-contact]")];
-      expect(links.length).toBe(2);
+      expect(links.length).toBe(4);
       for (const a of links) {
         expect(a.textContent).toBe("contact@herelys.com");
         expect(a.getAttribute("href")).toBe("mailto:contact@herelys.com?subject=Demande%20de%20retrait%20d%E2%80%99une%20contribution");
       }
-      expect(box.querySelector('[data-privacy-status="proposal"]')?.textContent).toBe("Proposition de texte — non validée juridiquement.");
+      expect(box.querySelector('[data-privacy-status="proposal"]')).toBeNull();
       const notice = box.querySelector("details[data-privacy-notice]")!;
       expect(notice.querySelector("summary")?.textContent).toBe("En savoir plus sur vos données");
-      expect(notice.querySelectorAll("li")).toHaveLength(8);
+      expect(notice.querySelectorAll("li")).toHaveLength(9);
+      expect(notice.textContent).toContain("Pourquoi ces données sont traitées :");
       fireEvent.click(screen.getByRole("button", { name: "Retour" }));
       await waitFor(() => expect(state()).toBe("choose"));
     }

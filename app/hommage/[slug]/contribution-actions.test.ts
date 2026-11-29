@@ -43,14 +43,12 @@ describe("M8-E6-P — verrou serveur du dépôt", () => {
     }
   });
 
-  it("verrou fermé : la lecture (Album, liens photo) reste servie", async () => {
+  it("verrou fermé : Album et liens photo indisponibles avant construction des dépendances", async () => {
     readiness.CONTRIBUTIONS_DEPOSIT_PUBLIC_READY = false;
     try {
-      createVisitorContributionDeps.mockImplementation(() => {
-        throw new Error("no config");
-      });
-      await visitor.loadContributions("a1b2c3d4e5f6", null);
-      expect(createVisitorContributionDeps).toHaveBeenCalled();
+      expect(await visitor.loadContributions("a1b2c3d4e5f6", null)).toEqual({ status: "unavailable" });
+      expect(await visitor.renewContributionPhotos("a1b2c3d4e5f6", ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"])).toEqual({ status: "unavailable" });
+      expect(createVisitorContributionDeps).not.toHaveBeenCalled();
     } finally {
       readiness.CONTRIBUTIONS_DEPOSIT_PUBLIC_READY = true;
     }

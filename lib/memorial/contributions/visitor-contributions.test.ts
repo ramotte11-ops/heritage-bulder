@@ -41,7 +41,7 @@ function media(over: Partial<Media> = {}): Media {
     ownerId: OWNER,
     storagePath: PATH,
     mediaType: "photo",
-    purpose: "contribution" as Media["purpose"],
+    purpose: "contribution",
     status: "pending",
     mimeType: "image/jpeg",
     originalFilename: null,

@@ -76,6 +76,19 @@ describe("M6 Contributions — Album complet", () => {
     expect(document.querySelector("dialog[data-contribution-reading]")).toBeNull();
     expect(document.activeElement).toBe(card);
   });
+
+  it("A15 — un Polaroid de l'Album ouvre la visionneuse commune (photo seule), le focus revient au Polaroid", () => {
+    const { items, contents } = demo("PPP", 3);
+    const view = render(<ContributionsAlbum frame="mobile" theme="dark" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} />);
+    const card = view.container.querySelector<HTMLButtonElement>("[data-contribution=photo] [data-open-card]")!;
+    fireEvent.click(card);
+    const d = document.querySelector<HTMLDialogElement>("dialog[data-contribution-photo-viewer]");
+    expect(d?.hasAttribute("open")).toBe(true);
+    expect(d?.querySelector("img")?.getAttribute("width")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Fermer/ }));
+    expect(document.querySelector("dialog[data-contribution-photo-viewer]")).toBeNull();
+    expect(document.activeElement).toBe(card);
+  });
 });
 
 describe("M6 Contributions — hôte scène ↔ Album", () => {

@@ -381,4 +381,10 @@ describe("findExpiredPending", () => {
 
     expect(log.order[0]).toEqual(["created_at", { ascending: true }]);
   });
+
+  it("filters by purpose when the scheduled contribution sweep requests it", async () => {
+    const { repo, log } = repository({ data: [], error: null });
+    await repo.findExpiredPending({ olderThan: new Date(), limit: 25, purpose: "contribution" });
+    expect(log.eq).toEqual([["status", "pending"], ["purpose", "contribution"]]);
+  });
 });

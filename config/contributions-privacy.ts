@@ -11,10 +11,9 @@ import { DICTIONARIES, translate, translateWith } from "@/lib/i18n/translate";
  * la variable `{contact}`, remplie ici. Changer de contact = changer ce
  * fichier, jamais les traductions.
  *
- * ÉTAT : PROPOSITION non validée juridiquement (docs/contributions-q6-…).
- * Rien de ceci n'est public : le verrou de dépôt est fermé, et il ne peut
- * pas s'ouvrir tant que `privacyPublicationBlockers()` n'est pas vide
- * (config/contributions-deposit-readiness.test.ts).
+ * ÉTAT : mentions opérationnelles approuvées par la PO pour publication.
+ * Ce statut n'affirme pas qu'un avocat a réalisé une revue juridique externe.
+ * L'ouverture publique reste sous contrôle de la PO et du déploiement manuel.
  */
 
 export const CONTRIBUTIONS_WITHDRAWAL_CONTACT = {
@@ -22,14 +21,14 @@ export const CONTRIBUTIONS_WITHDRAWAL_CONTACT = {
   email: "contact@herelys.com",
   /**
    * M8-E6-T — réception VÉRIFIÉE : redirection IONOS créée et essai réel de
-   * réception réussi (confirmation PO). Cela ne valide PAS les textes Q6 :
-   * le statut juridique ci-dessous reste « proposal ».
+   * réception réussi (confirmation PO). La validation de la notice de publication
+   * relève de la décision explicite de la PO.
    */
   reachable: true,
 } as const;
 
-/** `proposal` tant que le juridique n'a pas validé les textes des trois langues. */
-export const CONTRIBUTIONS_PRIVACY_LEGAL_STATUS: "proposal" | "validated" = "proposal";
+/** Statut de publication des textes approuvés par la PO ; aucune attestation externe de conformité. */
+export const CONTRIBUTIONS_PRIVACY_LEGAL_STATUS: "proposal" | "validated" = "validated";
 
 export type PrivacyKind = "condolence" | "testimonial" | "photo";
 
@@ -47,6 +46,7 @@ export const PRIVACY_NOTICE_KEYS: readonly TranslationKey[] = [
   "contributionsPrivacy.noticePhotos",
   "contributionsPrivacy.noticeWithdrawal",
   "contributionsPrivacy.noticeController",
+  "contributionsPrivacy.noticeLegalBasis",
   "contributionsPrivacy.noticeRetention",
   "contributionsPrivacy.noticeRights",
 ];

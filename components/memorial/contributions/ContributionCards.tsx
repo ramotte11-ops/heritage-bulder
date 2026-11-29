@@ -9,6 +9,7 @@ import type { CardLayout } from "@/lib/memorial/contributions/contribution-shape
 import { deckledEdge, type ContributionContent } from "./ContributionsSceneDesktop";
 import base from "./ContributionsSceneMobile.module.css";
 import { useContributionsLabels } from "./contributions-labels-context";
+import { ContributionPhotoViewer } from "./ContributionPhotoViewer";
 import { useContributionsPhotoRecovery } from "./contributions-photo-recovery";
 import styles from "./ContributionsSceneMobileP1.module.css";
 
@@ -271,9 +272,33 @@ export function PreviewPolaroid({
 /** Variables héritées de la scène, recopiées sur la fenêtre de lecture (rendue hors de l'arbre). */
 const INHERITED_VARS = ["--font-heritage-ceremony-serif", "--font-heritage-contributions-signature", "--font-heritage-hero-script", "--gold"] as const;
 
+/**
+ * A15 — une photographie s'ouvre dans la visionneuse commune (option A :
+ * la photo seule, en grand, sans cadre) ; condoléances et récits gardent
+ * leur lecture agrandie, inchangée.
+ */
 export function ReadingSheet({ opened, onClose }: { opened: Opened; onClose: () => void }) {
-  const LABELS = useContributionsLabels();
+  const photo = opened.placement.layout.kind === "polaroid" ? opened.content?.photo : null;
+  if (photo) return <PhotoReading opened={opened} photo={photo} onClose={onClose} />;
+  return <CardReadingSheet opened={opened} onClose={onClose} />;
+}
+
+function PhotoReading({ opened, photo, onClose }: { opened: Opened; photo: NonNullable<ContributionContent["photo"]>; onClose: () => void }) {
   const recoverPhoto = useContributionsPhotoRecovery();
+  return (
+    <ContributionPhotoViewer
+      photo={photo}
+      author={opened.content.author}
+      caption={opened.content.caption}
+      trigger={opened.trigger}
+      onClose={onClose}
+      onPhotoError={() => recoverPhoto(opened.placement.itemId)}
+    />
+  );
+}
+
+function CardReadingSheet({ opened, onClose }: { opened: Opened; onClose: () => void }) {
+  const LABELS = useContributionsLabels();
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -299,22 +324,7 @@ export function ReadingSheet({ opened, onClose }: { opened: Opened; onClose: () 
   if (p && c) {
     const kind = p.kind;
     const heading = kind === "condolence" ? LABELS.condolenceOf(c.author) : kind === "story" ? LABELS.storyOf(c.author) : LABELS.photoBy(c.author);
-    if (p.layout.kind === "polaroid" && c.photo) {
-      sheet = (
-        <figure className={`${styles.sheet} ${styles.sheetPolaroid}`} style={{ backgroundImage: `url(${ASSETS.paper.polaroid})` }}>
-          <h3 id={titleId} className={styles.visuallyHidden}>
-            {heading}
-          </h3>
-          <span className={styles.sheetTape} aria-hidden="true" />
-          {/* eslint-disable-next-line @next/next/no-img-element -- photographie entière, jamais recadrée */}
-          <img className={styles.sheetPhoto} src={c.photo.src} alt={c.caption ?? heading} width={c.photo.width} height={c.photo.height} onError={() => recoverPhoto(opened.placement.itemId)} />
-          <figcaption className={styles.sheetCaption}>
-            {c.caption ? <span>{c.caption}</span> : null}
-            <span>{c.author}</span>
-          </figcaption>
-        </figure>
-      );
-    } else if (p.layout.kind === "card") {
+    if (p.layout.kind === "card") {
       const condolence = p.layout.card.format === "condolence";
       const paper = condolence ? ASSETS.paper.petrol : p.layout.card.format === "story-tall" ? ASSETS.paper.ivory : ASSETS.paper.peach;
       sheet = (
