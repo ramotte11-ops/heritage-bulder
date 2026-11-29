@@ -11,10 +11,11 @@ interface QueryLog {
   from: string[];
   select: string[];
   eq: [string, unknown][];
+  or: string[];
 }
 
 function client(result: { data: unknown; error: unknown }) {
-  const log: QueryLog = { from: [], select: [], eq: [] };
+  const log: QueryLog = { from: [], select: [], eq: [], or: [] };
 
   const builder = {
     select(columns: string) {
@@ -23,6 +24,10 @@ function client(result: { data: unknown; error: unknown }) {
     },
     eq(column: string, value: unknown) {
       log.eq.push([column, value]);
+      return builder;
+    },
+    or(filters: string) {
+      log.or.push(filters);
       return builder;
     },
     maybeSingle: vi.fn(async () => result),
@@ -56,6 +61,23 @@ describe("SupabaseMemorialOwnershipRepository", () => {
     expect(await repo.findOwnerIdForMemorial("memorial-a")).toBe("owner-a");
   });
 
+  it("reads the legacy owner only for a database-level missing recovery column", async () => {
+    const { repo, log, builder } = repository({ data: { owner_id: "owner-a" }, error: null });
+    builder.maybeSingle.mockResolvedValueOnce({
+      data: null, error: { code: "42703", message: "column memorials.complete_recovery_until does not exist" },
+    });
+    expect(await repo.findOwnerIdForMemorial("memorial-a")).toBe("owner-a");
+    expect(log.eq).toEqual([["id", "memorial-a"], ["id", "memorial-a"]]);
+    expect(log.or).toHaveLength(1);
+  });
+
+  it("keeps recovery closed on a missing cache field or an unrelated error", async () => {
+    const error = { code: "PGRST204", message: "complete_recovery_until missing from schema cache" };
+    const { repo, builder } = repository({ data: null, error });
+    await expect(repo.findOwnerIdForMemorial("memorial-a")).rejects.toBe(error);
+    expect(builder.maybeSingle).toHaveBeenCalledTimes(1);
+  });
+
   it("reads memorials.owner_id and nothing else", async () => {
     const { repo, log } = repository({ data: { owner_id: "owner-a" }, error: null });
 
@@ -65,6 +87,7 @@ describe("SupabaseMemorialOwnershipRepository", () => {
     // One column. An authorization read must not be able to return
     // content it has not established a right to.
     expect(log.select).toEqual(["owner_id"]);
+    expect(log.or).toEqual(["complete_recovery_until.is.null,complete_recovery_until.gt.now"]);
   });
 
   it("filters by exact id equality — never a pattern operator", async () => {

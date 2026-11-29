@@ -6,6 +6,7 @@ import type {
 import { isPublicSlugShape } from "@/lib/memorial/public/read-public-memorial";
 import { isMemorialPubliclyVisible } from "@/lib/memorial/public/public-visibility";
 import { isLanguage } from "@/config/languages";
+import { isMissingPremiumColumn } from "./premium-schema";
 
 interface MemorialListRow {
   id: string;
@@ -15,6 +16,7 @@ interface MemorialListRow {
   slug: unknown;
   access_level: unknown;
   free_public_until: unknown;
+  complete_until?: unknown;
   first_published_at?: unknown;
   free_publish_until?: unknown;
   free_draft_until?: unknown;
@@ -62,7 +64,12 @@ function toLabel(value: unknown): string | null {
  */
 function publicSlugOf(row: MemorialListRow, now: Date): string | null {
   const visible = isMemorialPubliclyVisible(
-    { status: row.status, accessLevel: row.access_level, freePublicUntil: row.free_public_until },
+    {
+      status: row.status,
+      accessLevel: row.access_level,
+      freePublicUntil: row.free_public_until,
+      completeUntil: row.complete_until,
+    },
     now,
   );
   return visible && isPublicSlugShape(row.slug) ? row.slug : null;
@@ -102,12 +109,16 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
   ) {}
 
   async listOwnedMemorials(ownerId: string): Promise<OwnedMemorialSummary[]> {
-    const { data, error } = await this.client
+    const readMemorials = (columns: string) => this.client
       .from("memorials")
-      .select(MEMORIAL_LIST_COLUMNS)
+      .select(columns)
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: true })
       .returns<MemorialListRow[]>();
+    const checked = await readMemorials(`${MEMORIAL_LIST_COLUMNS}, complete_until`);
+    const { data, error } = isMissingPremiumColumn(checked.error, "complete_until")
+      ? await readMemorials(MEMORIAL_LIST_COLUMNS)
+      : checked;
 
     if (error) throw error;
     const rows = data ?? [];

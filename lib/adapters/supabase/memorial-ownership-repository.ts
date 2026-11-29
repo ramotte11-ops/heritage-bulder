@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MemorialOwnershipRepository } from "@/lib/adapters/memorial-ownership-repository";
+import { isMissingPremiumColumn } from "./premium-schema";
 
 /**
  * SERVER ONLY. Reads `memorials.owner_id` with the service-role client
@@ -41,11 +42,17 @@ export class SupabaseMemorialOwnershipRepository implements MemorialOwnershipRep
     // `.maybeSingle()` because "no such memorial" is a normal answer
     // here, not an error — the caller collapses it into the same opaque
     // refusal as "somebody else's memorial".
-    const { data, error } = await this.client
+    // PostgreSQL evaluates the recovery deadline against its own clock.
+    const readOwner = () => this.client
       .from("memorials")
       .select("owner_id")
-      .eq("id", memorialId)
+      .eq("id", memorialId);
+    const checked = await readOwner()
+      .or("complete_recovery_until.is.null,complete_recovery_until.gt.now")
       .maybeSingle<MemorialOwnerRow>();
+    const { data, error } = isMissingPremiumColumn(checked.error, "complete_recovery_until")
+      ? await readOwner().maybeSingle<MemorialOwnerRow>()
+      : checked;
 
     // Rethrown rather than turned into `null`: an authorization check
     // must never read a failure as a fact. See the port's docstring.
