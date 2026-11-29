@@ -7,22 +7,18 @@
  * de pagination de l'Album et de renouvellement des liens photo répondent
  * `unavailable` avant d'initialiser leurs dépendances serveur.
  *
- * Confidentialité (M8-Q6) : les mentions par type et la notice
- * (`contributionsPrivacy.*`, FR/EN/ES) sont des PROPOSITIONS non validées
- * juridiquement. La PO a confirmé la réception du contact de retrait (E6-T).
- * L'application des migrations E1 à E4 a été vérifiée dans le diagnostic A15.
- * Configuration Q6 : config/contributions-privacy.ts.
- * Le verrou ne peut pas s'ouvrir tant que `privacyPublicationBlockers()`
- * n'est pas vide (test).
+ * Confidentialité (M8-Q6) : informations FR/EN/ES rédigées et approuvées
+ * pour publication par la PO ; cette approbation n'est pas un avis juridique externe.
+ * Les contrôles de droits, de retrait et de modération restent en vigueur.
+ * Les migrations E1 à E4 sont présentes et le contact de retrait fonctionne.
+ * Le déploiement reste manuel et soumis à une vérification finale du QG.
  */
-export const CONTRIBUTIONS_DEPOSIT_PUBLIC_READY = false as const;
+export const CONTRIBUTIONS_DEPOSIT_PUBLIC_READY = true as const;
 
+/** Contrôles de mise en service à confirmer sur le site effectivement déployé. */
 export const CONTRIBUTIONS_DEPOSIT_BLOCKERS = [
-  { id: "Q6-legal", authority: "Juridique / PO", detail: "Validation juridique de la mention de confidentialité (FR/EN/ES)." },
-  { id: "E6-form-secret", authority: "QG", detail: "Vérifier la présence et la portée de CONTRIBUTIONS_FORM_TOKEN_SECRET en production." },
-  { id: "A15-existing-public-contributions", authority: "PO / QG", detail: "Contrôler les contributions déjà éligibles et valider le périmètre public (docs/contributions-a15-preouverture.md)." },
-  { id: "media-sweep", authority: "QG", detail: "Valider le balayage en simulation et décider de sa mise en service avant l'ouverture des photos." },
+  { id: "netlify-release-check", authority: "QG / PO", detail: "Déploiement manuel et contrôle du secret formulaire, du nettoyage des uploads et du périmètre des hommages." },
 ] as const;
 
-/** Clés de texte provisoires (Q6) : jamais publiables tant que le verrou est fermé. */
+/** Clés de la notice Q6, conservées pour les contrôles de complétude. */
 export { PRIVACY_KEYS as CONTRIBUTIONS_DEPOSIT_PROVISIONAL_KEYS } from "./contributions-privacy";
