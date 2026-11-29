@@ -3,7 +3,10 @@ import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
 import { PreviewEntry } from "@/components/builder/preview/PreviewEntry";
-import { loadPreviewPilotAction, loadVideoHostingPilotAction } from "./preview-pilot-action";
+import { loadPreviewPilotAction, loadVideoHostingPilotAction, publishPilotAction } from "./preview-pilot-action";
+import type { PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
+
+const PILOT_OUTCOMES: readonly PublishFromPreviewOutcome[] = ["published", "email_unverified", "preview_outdated", "failed"];
 
 /**
  * Offrandes symboliques V1 — M3 : la VRAIE Preview du Builder
@@ -37,12 +40,17 @@ export default async function PreviewPilotPage({
   const hidden = typeof params.hidden === "string" ? params.hidden.split(",").filter(Boolean) : [];
   const videos = params.videos === "1";
   const hls = typeof params.hls === "string" ? params.hls : null;
+  // 05-R2-B — « La dernière page » : ?publish=avis|complet [&term=active|inactive] [&outcome=…]
+  const offer = params.publish === "avis" || params.publish === "complet" ? params.publish : null;
+  const publication = offer === null ? null : { accessLevel: offer, premiumTerm: params.term === "inactive" ? "inactive" : "active" } as const;
+  const outcome = PILOT_OUTCOMES.find((value) => value === params.outcome) ?? "email_unverified";
 
   return (
     <BuilderPreviewHost
       available
       language={language}
-      loadPreview={loadPreviewPilotAction.bind(null, variant, language, hidden, videos)}
+      loadPreview={loadPreviewPilotAction.bind(null, variant, language, hidden, videos, publication)}
+      publish={publication === null ? undefined : publishPilotAction.bind(null, outcome)}
       videoHosting={videos && hls !== null ? loadVideoHostingPilotAction.bind(null, hls) : undefined}
     >
       <main style={{ padding: "48px 16px", fontFamily: "system-ui, sans-serif", textAlign: "center" }}>

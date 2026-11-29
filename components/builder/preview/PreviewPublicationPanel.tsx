@@ -4,11 +4,12 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { PreviewPublication, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
-import { PendingActionLabel } from "../PendingActionLabel";
 import type { PublicationRecap as PublicationRecapData } from "@/lib/memorial/publication-recap";
+import { PendingActionLabel } from "../PendingActionLabel";
 import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
-import styles from "./PreviewPublicationPanel.module.css";
+import { OpenGlyph, PublicationInvitation, PublicationStage, Seal } from "./publication/publication-parts";
+import styles from "./publication/publication.module.css";
 
 // QG 004-B — loaded only when an authenticated publication is refused for an
 // unverified address: the guest Builder (/creer), which shares this panel's
@@ -23,25 +24,21 @@ const EmailVerificationStep = lazy(() =>
  * Builder (BuilderPreviewHost renders this only when the page hands it a
  * `publish` action; the guest Builder and the pilots never do).
  *
- * VID-15 (décision PO) — this panel comes AFTER the memorial: the Preview
- * opens on the Hero, never on a form. What is published is the server's
- * publication projection (its fingerprint is what « Publier » sends); the
- * Preview above may additionally show, marked « aperçu seulement », a
- * prepared video of an `avis`. This panel:
- * - signals, discreetly, sections reserved to the complete tribute;
- * - « Publier » opens an explicit confirmation; for an `avis` with more than
- *   six photos, the gallery choice is made THERE, in the publication step
- *   (the six first are proposed; each change reloads the Preview and its
- *   fingerprint), never above the Hero;
- * - « Confirmer » sends ONLY the revision, the fingerprint and the
- *   selection currently shown — one call at a time (double clicks are
- *   ignored) — and shows the outcome.
- *
- * 05-R1 — the confirmation is ONE recap, in two variants (free / complete):
- * what will be public, what stays private, the free tribute's 45 days and
- * account rule, and what can no longer be changed. Display only: `recap` is
- * derived by the host from the Preview the server assembled; nothing it
- * holds is sent, and the request « Confirmer » sends is unchanged.
+ * 05-R2-B — « La dernière page », the compositions validated by the PO
+ * (05-R2-A, docs/validation/05-r2a-derniere-page):
+ * - A, the invitation, closes the Preview — after the memorial, never above
+ *   the Hero — with the person's portrait and a single « Publier mon hommage »;
+ * - it opens the publication stage: the recap of the free (C) or complete (D)
+ *   tribute — what will be public, what stays private, for how long — where,
+ *   for an `avis` with more than six photos, the gallery choice is made (the
+ *   six first are proposed; each change reloads the Preview and its
+ *   fingerprint);
+ * - « Confirmer la publication » sends ONLY the revision, the fingerprint and
+ *   the selection currently shown — one call at a time — and shows the outcome;
+ * - B, the address check, appears in the same stage only when the server
+ *   refuses for an unverified address; once proven, publishing stays the
+ *   family's own click.
+ * Display only: nothing here decides what is published.
  */
 
 export interface PreviewPublicationPanelProps {
@@ -66,6 +63,10 @@ const ERROR_KEYS = {
   failed: "publish.failed",
 } as const;
 
+type StageMode = "recap" | "verify" | "ready";
+
+const STAGE_TITLE_ID = "publication-stage-title";
+
 export function PreviewPublicationPanel({
   language,
   publication,
@@ -75,53 +76,57 @@ export function PreviewPublicationPanel({
   builderPath,
   onBackToCreation,
 }: PreviewPublicationPanelProps) {
-  const [confirming, setConfirming] = useState(false);
+  const [stage, setStage] = useState<StageMode | null>(null);
   const [pending, setPending] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
   const [outcome, setOutcome] = useState<PublishFromPreviewOutcome | null>(null);
   const [justVerified, setJustVerified] = useState(false);
-  // QG 004-B — the proof is recorded: back to « Publier », the family's click.
+  // QG 004-B — the proof is recorded: the stage says so, publishing stays the family's click.
   const verified = useCallback(() => {
     setOutcome(null);
     setJustVerified(true);
+    setStage((current) => (current === null ? null : "ready"));
   }, []);
   const inFlight = useRef(false);
   const confirmButton = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (confirming) confirmButton.current?.focus();
-  }, [confirming]);
+    if (stage === "recap" || stage === "ready") confirmButton.current?.focus({ preventScroll: true });
+  }, [stage]);
 
   useEffect(() => {
-    if (!confirming) return;
+    if (stage === null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !inFlight.current) {
         event.stopPropagation();
-        setConfirming(false);
+        setStage(null);
       }
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [confirming]);
+  }, [stage]);
 
   const { gallery, readiness } = publication;
   const published = outcome === "published" || outcome === "already_published" || readiness === "published";
+  const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
 
   if (published) {
     return (
-      <section className={styles.panel} aria-live="polite" data-publication="done">
-        <p className={styles.text}>
-          <strong>
-            {translate(language, outcome === "published" ? "publish.done" : "publish.alreadyPublished")}
-          </strong>
-        </p>
-        <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={onBackToCreation}>
-            {translate(language, "preview.backToCreation")}
-          </button>
-        </div>
-      </section>
+      <div aria-live="polite">
+        <PublicationInvitation
+          language={language}
+          recap={recap}
+          state="done"
+          title={t(outcome === "published" ? "publish.done" : "publish.alreadyPublished")}
+        >
+          <div className={styles.inviteActions}>
+            <button type="button" className={styles.ghost} onClick={onBackToCreation}>
+              {t("preview.backToCreation")}
+            </button>
+          </div>
+        </PublicationInvitation>
+      </div>
     );
   }
 
@@ -130,6 +135,7 @@ export function PreviewPublicationPanel({
   const heroMissing = readiness === "hero_photo_required" || outcome === "hero_photo_required";
   const selection = gallery.selection;
   const busy = pending || reloading;
+  const free = publication.accessLevel === "avis";
 
   async function changeSelection(mediaId: string, checked: boolean) {
     if (selection === undefined || busy) return;
@@ -154,196 +160,301 @@ export function PreviewPublicationPanel({
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
+    let result: PublishFromPreviewOutcome;
     try {
-      const result = await publish(publication.revision, publication.digest, selection === undefined ? undefined : [...selection]);
+      result = await publish(publication.revision, publication.digest, selection === undefined ? undefined : [...selection]);
       if (result === "preview_outdated") {
         await reload(selection === undefined ? undefined : [...selection]);
       }
-      setOutcome(result);
     } catch {
-      setOutcome("failed");
-    } finally {
-      inFlight.current = false;
-      setPending(false);
-      setConfirming(false);
+      result = "failed";
+    }
+    inFlight.current = false;
+    setPending(false);
+    setOutcome(result);
+    // QG 004-B — the address must be proven once: the check opens in the same stage.
+    if (result === "email_unverified") {
+      setJustVerified(false);
+      setStage("verify");
+    } else {
+      setStage(null);
     }
   }
 
-  const gallerySlot =
-    selection === undefined ? undefined : (
-      <>
-        <fieldset className={styles.choices} disabled={busy} data-publication-gallery="">
-          <legend className={styles.text}>
-            {translateWith(language, "publish.gallerySelection", { selected: selection.length, total: gallery.total })}{" "}
-            {translate(language, "publish.galleryLimit")}
-          </legend>
-          {gallery.choices.map((choice, index) => {
-            const selected = selection.includes(choice.mediaId);
-            const full = gallery.limit !== null && selection.length >= gallery.limit;
-            const label = translateWith(language, "publish.galleryPhoto", { index: index + 1 });
-            return (
-              <label key={choice.mediaId} className={styles.choice} data-selected={selected}>
-                {choice.readUrl !== null ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- owner-only signed URL, never optimized
-                  <img src={choice.readUrl} alt="" />
-                ) : (
-                  <span className={styles.thumbMissing} aria-hidden="true" />
-                )}
-                <span>
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    disabled={!selected && full}
-                    onChange={(event) => void changeSelection(choice.mediaId, event.currentTarget.checked)}
-                  />{" "}
-                  {label}
-                </span>
-              </label>
-            );
-          })}
-        </fieldset>
-        {reloading && (
-          <p className={styles.notice} data-publication-gallery-loading="">
-            <PendingActionLabel pending pendingLabel={translate(language, "common.pleaseWait")}>
-              {null}
-            </PendingActionLabel>
-          </p>
-        )}
-        {reloadFailed && (
-          <p role="alert" className={styles.alert} data-publication-gallery-error="">
-            {translate(language, "preview.unavailable")}
-          </p>
-        )}
-      </>
-    );
+  function openStage() {
+    if (outcome === "email_unverified") setOutcome(null);
+    setStage("recap");
+  }
+
+  function closeStage() {
+    if (outcome === "email_unverified") setOutcome(null);
+    setStage(null);
+  }
 
   const errorKey = outcome !== null && outcome in ERROR_KEYS ? ERROR_KEYS[outcome as keyof typeof ERROR_KEYS] : null;
 
-  return (
-    <section className={styles.panel} data-publication={heroMissing ? "hero-photo-required" : "publishable"}>
-      {publication.premiumSections.length > 0 && (
-        <p className={styles.notice} data-publication-premium="">
-          {translate(language, "publish.premiumNotice")}
-        </p>
+  const invitation = heroMissing ? (
+    <PublicationInvitation language={language} recap={recap} state="hero-photo-required" title={t("publish.inviteAlmost")}>
+      <p role="alert" className={styles.alert}>
+        {t("publish.heroPhotoRequired")}
+      </p>
+      {builderPath !== null && (
+        <div className={styles.inviteActions}>
+          <a className={styles.ghost} href={heroPhotoPath(builderPath) ?? undefined}>
+            {t("publish.addHeroPhoto")}
+          </a>
+        </div>
       )}
-
+    </PublicationInvitation>
+  ) : (
+    <PublicationInvitation
+      language={language}
+      recap={recap}
+      state="publishable"
+      title={t("publish.inviteTitle")}
+      lede={t("publish.inviteLede")}
+      note={t("publish.inviteNote")}
+    >
       {outcome === "preview_outdated" && (
         <p role="status" className={styles.notice}>
-          {translate(language, "publish.outdated")}
+          {t("publish.outdated")}
         </p>
       )}
-
-      {/* QG 004-B — once, before the first publication: prove the address. */}
-      {outcome === "email_unverified" && (
-        <Suspense
-          fallback={
-            <p className={styles.notice} data-email-verification-loading="">
-              <PendingActionLabel pending pendingLabel={translate(language, "common.pleaseWait")}>
-                {null}
-              </PendingActionLabel>
-            </p>
-          }
-        >
-          <EmailVerificationStep
-            language={language}
-            onVerified={verified}
-            classNames={{
-              root: styles.choices,
-              form: styles.actions,
-              field: styles.verifyField,
-              primary: styles.primary,
-              secondary: styles.secondary,
-              notice: styles.notice,
-              alert: styles.alert,
-            }}
-          />
-        </Suspense>
-      )}
-      {justVerified && outcome === null && (
+      {justVerified && stage === null && outcome === null && (
         <p role="status" className={styles.notice} data-publication-verified="">
-          {translate(language, "verify.readyToPublish")}
+          {t("verify.readyToPublish")}
         </p>
       )}
-
-      {heroMissing ? (
-        <div className={styles.actions}>
-          <p role="alert" className={styles.alert}>
-            {translate(language, "publish.heroPhotoRequired")}
-          </p>
-          {builderPath !== null && (
-            <a className={styles.secondary} href={heroPhotoPath(builderPath) ?? undefined}>
-              {translate(language, "publish.addHeroPhoto")}
-            </a>
-          )}
-        </div>
-      ) : (
-        <>
-          {errorKey !== null && errorKey !== "publish.heroPhotoRequired" && (
-            <p role="alert" className={styles.alert}>
-              {translate(language, errorKey)}
-            </p>
-          )}
-          {outcome === "signed_out" && builderPath !== null && (
-            <a className={styles.secondary} href={`/login?next=${encodeURIComponent(builderPath)}`}>
-              {translate(language, "publish.signIn")}
-            </a>
-          )}
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.primary}
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-              data-publication-cta=""
-            >
-              {translate(language, "publish.cta")}
-            </button>
-          </div>
-        </>
+      {errorKey !== null && errorKey !== "publish.heroPhotoRequired" && (
+        <p role="alert" className={styles.alert}>
+          {t(errorKey)}
+        </p>
       )}
+      {outcome === "signed_out" && builderPath !== null && (
+        <a className={styles.link} href={`/login?next=${encodeURIComponent(builderPath)}`}>
+          {t("publish.signIn")}
+        </a>
+      )}
+      <div className={styles.inviteActions}>
+        <button type="button" className={styles.primary} disabled={busy} onClick={openStage} data-publication-cta="">
+          {t("publish.inviteCta")}
+        </button>
+      </div>
+    </PublicationInvitation>
+  );
 
-      {confirming && (
-        <div className={styles.dialogBackdrop}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="publication-confirm-title"
-            aria-describedby="publication-confirm-body"
-            className={styles.dialog}
-          >
-            <h2 id="publication-confirm-title" className={styles.dialogTitle}>
-              {translate(language, recap.offer === "free" ? "publish.freeTitle" : "publish.completeTitle")}
-            </h2>
-            <div id="publication-confirm-body" className={styles.dialogBody}>
-              <PublicationRecap language={language} recap={recap} gallerySlot={gallerySlot} />
-              <p className={styles.text} data-publication-confirm-body="">
-                {translate(language, recap.offer === "free" ? "publish.freeConfirmBody" : "publish.confirmBody")}
-              </p>
-            </div>
-            {publication.accessLevel === "avis" && publication.otherActiveFreeDrafts > 0 ? (
-              <p className={styles.notice} data-free-publication-warning="">
-                {translate(language, "publish.freeAccountWarning")}
-              </p>
-            ) : null}
-            <div className={`${styles.actions} ${styles.dialogActions}`}>
+  const picker =
+    selection === undefined
+      ? undefined
+      : {
+          selected: selection.length,
+          total: gallery.total,
+          node: (
+            <section className={styles.pickerCard} aria-labelledby="publication-picker-title">
+              <header className={styles.cardHead}>
+                <h3 id="publication-picker-title" className={styles.tagPublic}>
+                  <OpenGlyph /> {t("publish.galleryPublic")}
+                </h3>
+                <span className={styles.pickerCount}>
+                  <strong>{selection.length}</strong> {t("publish.pickerOf")}
+                </span>
+              </header>
+              <fieldset className={styles.picker} disabled={busy} data-publication-gallery="">
+                <legend className={styles.srOnly}>
+                  {translateWith(language, "publish.gallerySelection", { selected: selection.length, total: gallery.total })}{" "}
+                  {t("publish.galleryLimit")}
+                </legend>
+                <div className={styles.pickerGrid}>
+                  {gallery.choices.map((choice, index) => {
+                    const selected = selection.includes(choice.mediaId);
+                    const full = gallery.limit !== null && selection.length >= gallery.limit;
+                    return (
+                      <label key={choice.mediaId} className={styles.tile} data-on={selected || undefined} data-selected={selected}>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          disabled={!selected && full}
+                          onChange={(event) => void changeSelection(choice.mediaId, event.currentTarget.checked)}
+                        />
+                        {choice.readUrl !== null ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- owner-only signed URL, never optimized
+                          <img src={choice.readUrl} alt="" />
+                        ) : (
+                          <span className={styles.thumbMissing} aria-hidden="true" />
+                        )}
+                        <span className={styles.tileMark} aria-hidden="true" />
+                        <span className={styles.srOnly}>{translateWith(language, "publish.galleryPhoto", { index: index + 1 })}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className={styles.pickerHint}>{t("publish.pickerHint")}</p>
+                {reloading && (
+                  <p className={styles.notice} data-publication-gallery-loading="">
+                    <PendingActionLabel pending pendingLabel={t("common.pleaseWait")}>
+                      {null}
+                    </PendingActionLabel>
+                  </p>
+                )}
+                {reloadFailed && (
+                  <p role="alert" className={styles.alert} data-publication-gallery-error="">
+                    {t("preview.unavailable")}
+                  </p>
+                )}
+              </fieldset>
+            </section>
+          ),
+        };
+
+  const accountWarning =
+    free && publication.otherActiveFreeDrafts > 0 ? (
+      <p className={styles.warning} data-free-publication-warning="">
+        {t("publish.freeAccountWarning")}
+      </p>
+    ) : undefined;
+
+  const confirmLabel = t(pending ? "publish.pending" : "publish.confirm");
+  const cancelButton = (
+    <button type="button" className={styles.ghost} disabled={pending} onClick={closeStage}>
+      {t("publish.cancel")}
+    </button>
+  );
+
+  let stageNode = null;
+  if (stage === "recap") {
+    const footerLead = free
+      ? t("publish.footerFree")
+      : t(publication.premiumTerm === "active" ? "publish.footerComplete" : "publish.footerCompleteNeutral");
+    stageNode = (
+      <PublicationStage
+        language={language}
+        recap={recap}
+        step="recap"
+        labelledBy={STAGE_TITLE_ID}
+        footer={
+          <>
+            <p className={styles.actionNote}>
+              {footerLead}
+              <span> — {t("publish.footerNothingYet")}</span>
+            </p>
+            <div className={styles.actionButtons}>
+              {cancelButton}
               <button
                 ref={confirmButton}
                 type="button"
                 className={styles.primary}
                 disabled={busy}
-                aria-busy={pending}
+                aria-busy={pending || undefined}
                 onClick={() => void confirm()}
                 data-publication-confirm=""
               >
-                {translate(language, pending ? "publish.pending" : "publish.confirm")}
-              </button>
-              <button type="button" className={styles.secondary} disabled={pending} onClick={() => setConfirming(false)}>
-                {translate(language, "publish.cancel")}
+                {confirmLabel}
               </button>
             </div>
-          </div>
+          </>
+        }
+      >
+        <PublicationRecap
+          language={language}
+          recap={recap}
+          premiumTerm={publication.premiumTerm}
+          picker={picker}
+          accountWarning={accountWarning}
+          titleId={STAGE_TITLE_ID}
+        />
+      </PublicationStage>
+    );
+  } else if (stage === "verify" || stage === "ready") {
+    stageNode = (
+      <PublicationStage
+        language={language}
+        recap={recap}
+        step="verify"
+        labelledBy={STAGE_TITLE_ID}
+        footer={
+          <>
+            <p className={styles.actionNote}>
+              {t("publish.verifyFooter")}
+              <span> — {t("publish.verifyFooterMore")}</span>
+            </p>
+            <div className={styles.actionButtons}>{cancelButton}</div>
+          </>
+        }
+      >
+        <div className={styles.verify}>
+          <aside className={styles.steps} aria-label={t("verify.stepsLabel")}>
+            <ol>
+              <li data-done="">
+                <span className={styles.stepMark} aria-hidden="true" />
+                <span className={styles.stepTitle}>{t("verify.stepRecap")}</span>
+                <span className={styles.stepText}>{t("verify.stepRecapText")}</span>
+              </li>
+              <li data-current={stage === "verify" || undefined} data-done={stage === "ready" || undefined}>
+                <span className={styles.stepMark} aria-hidden="true" />
+                <span className={styles.stepTitle}>{t("verify.stepEmail")}</span>
+                <span className={styles.stepText}>{t("verify.stepEmailText")}</span>
+              </li>
+              <li data-current={stage === "ready" || undefined}>
+                <span className={styles.stepMark} aria-hidden="true" />
+                <span className={styles.stepTitle}>{t("verify.stepPublish")}</span>
+                <span className={styles.stepText}>{t("verify.stepPublishText")}</span>
+              </li>
+            </ol>
+          </aside>
+          {stage === "ready" ? (
+            <div className={styles.verified} data-publication-verified="">
+              <Seal />
+              <p className={styles.eyebrow}>{t("publish.readyEyebrow")}</p>
+              <h2 id={STAGE_TITLE_ID} className={styles.stageTitle}>
+                {t("publish.readyTitle")}
+              </h2>
+              <p className={styles.stageLede}>{t("publish.readyLede")}</p>
+              {errorKey !== null && (
+                <p role="alert" className={styles.alert}>
+                  {t(errorKey)}
+                </p>
+              )}
+              <div className={styles.formActions}>
+                <button
+                  ref={confirmButton}
+                  type="button"
+                  className={styles.primary}
+                  disabled={busy}
+                  aria-busy={pending || undefined}
+                  onClick={() => void confirm()}
+                  data-publication-confirm=""
+                >
+                  {confirmLabel}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <Suspense
+              fallback={
+                <p className={styles.status} data-email-verification-loading="">
+                  <PendingActionLabel pending pendingLabel={t("common.pleaseWait")}>
+                    {null}
+                  </PendingActionLabel>
+                </p>
+              }
+            >
+              <EmailVerificationStep
+                language={language}
+                onVerified={verified}
+                accountEmail={publication.accountEmail ?? null}
+                titleId={STAGE_TITLE_ID}
+              />
+            </Suspense>
+          )}
         </div>
-      )}
-    </section>
+      </PublicationStage>
+    );
+  }
+
+  return (
+    <>
+      {invitation}
+      {stageNode}
+    </>
   );
 }

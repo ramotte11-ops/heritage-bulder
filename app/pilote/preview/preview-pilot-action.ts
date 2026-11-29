@@ -11,6 +11,10 @@ import type { MemorialPreviewResult } from "@/components/builder/preview/Builder
 import { commitA15 } from "@/lib/builder/guided-flow/contributions-step";
 import { commitA16 } from "@/lib/builder/guided-flow/video-step";
 import type { VideoHostingLoad } from "@/lib/memorial/video/hosting/hosted-video-types";
+import type { MediaResolver } from "@/lib/memorial/assembly/media-resolver";
+import { computePublicationPreview } from "@/lib/memorial/publication-preview";
+import { builderPreviewContent, markPreviewOnlySections } from "@/lib/memorial/builder-preview-content";
+import type { PreviewPublication, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
 
 /** VID-08 — vidéos du pilote : deux souvenirs décrits par la famille (A15 et A16 traitées). */
 const PILOT_VIDEOS = [
@@ -35,11 +39,41 @@ function withPilotVideos(content: MemorialContent): MemorialContent {
  * règle `setSectionVisibility` — contrôle de fidélité de la Preview, pas
  * une sauvegarde (la persistance réelle est `saveSectionVisibilityAction`).
  */
+/** 05-R2-B — la publication simulée du pilote : offre, mise en service 06-F, issue. */
+export interface PreviewPilotPublication {
+  accessLevel: "avis" | "complet";
+  premiumTerm: "active" | "inactive";
+}
+
+const DEMO = "/assets/contributions/v1/demo";
+const DEMO_PHOTOS = [
+  { src: `${DEMO}/photo-demo-jardin.webp`, width: 291, height: 270 },
+  { src: `${DEMO}/photo-demo-jardin-paysage.webp`, width: 291, height: 218 },
+  { src: `${DEMO}/photo-demo-jardin-portrait.webp`, width: 202, height: 270 },
+];
+
+/**
+ * 05-R2-B — en mode publication seulement : les photographies du pilote
+ * (`/pilot/a13-dynamic-polaroid`, jamais versionnées) sont remplacées par les
+ * photographies de démonstration HERITAGE du dépôt, pour que la galerie, le
+ * choix des six photos et le portrait se voient réellement.
+ */
+const resolvePublicationPilotMedia: MediaResolver = async (request) => {
+  const original = await resolveFounderAtelierMedia(request);
+  if (original === null) return null;
+  if (request.purpose === "hero") return { mediaId: original.mediaId, readUrl: `${DEMO}/photo-demo-jardin-portrait.webp` };
+  const index = Number.parseInt(request.mediaId.slice(0, 8), 10) - 1;
+  const photo = DEMO_PHOTOS[(Number.isFinite(index) ? index : 0) % DEMO_PHOTOS.length];
+  return { mediaId: original.mediaId, readUrl: photo.src, width: photo.width, height: photo.height };
+};
+
 export async function loadPreviewPilotAction(
   skinVariant: SkinVariant,
   language: Language,
   hidden: readonly string[] = [],
   videos = false,
+  publication: PreviewPilotPublication | null = null,
+  requestedSelection?: unknown,
 ): Promise<MemorialPreviewResult> {
   if (process.env.NODE_ENV === "production") return { status: "unavailable" };
   let content: MemorialContent = buildFounderAtelierContent();
@@ -49,11 +83,69 @@ export async function loadPreviewPilotAction(
     const next = setSectionVisibility(content, id as SectionId, false, "intemporel");
     if (next.ok) content = next.content;
   }
-  const assembled = await assembleMemorial(
-    { skin: "intemporel", skinVariant, language, content },
-    { resolveMedia: resolveFounderAtelierMedia },
+  if (publication === null) {
+    const assembled = await assembleMemorial(
+      { skin: "intemporel", skinVariant, language, content },
+      { resolveMedia: resolveFounderAtelierMedia },
+    );
+    return assembled.status === "assembled" ? { status: "ready", assembled } : { status: "unavailable" };
+  }
+
+  // 05-R2-B — le même calcul que loadMemorialPreviewAction : la projection
+  // de publication pour ce niveau, l'aperçu qui en découle (avec la vidéo
+  // « aperçu seulement » d'un avis) et la description de la publication.
+  let preview = computePublicationPreview({ draft: content, accessLevel: publication.accessLevel, skin: "intemporel", requestedSelection });
+  if (!preview.ok && requestedSelection !== undefined) {
+    preview = computePublicationPreview({ draft: content, accessLevel: publication.accessLevel, skin: "intemporel" });
+  }
+  if (!preview.ok) return { status: "unavailable" };
+  const shown = builderPreviewContent({ draft: content, projection: preview.projection.content, accessLevel: publication.accessLevel });
+  const assembled = markPreviewOnlySections(
+    await assembleMemorial(
+      { skin: "intemporel", skinVariant, language, content: shown.content },
+      { resolveMedia: resolvePublicationPilotMedia },
+    ),
+    shown.previewOnlySections,
   );
-  return assembled.status === "assembled" ? { status: "ready", assembled } : { status: "unavailable" };
+  if (assembled.status !== "assembled") return { status: "unavailable" };
+
+  const choices =
+    preview.gallery.selection === undefined
+      ? []
+      : await Promise.all(
+          preview.gallery.draftIds.map(async (mediaId) => {
+            const resolved = await resolvePublicationPilotMedia({ mediaId, purpose: "gallery" });
+            return { mediaId, readUrl: resolved?.readUrl ?? null };
+          }),
+        );
+  const description: PreviewPublication = {
+    revision: 1,
+    accessLevel: publication.accessLevel,
+    digest: preview.digest,
+    gallery: {
+      total: preview.gallery.draftIds.length,
+      limit: preview.gallery.limit,
+      selection: preview.gallery.selection,
+      proposed: preview.gallery.proposed,
+      choices,
+    },
+    premiumSections: preview.premiumSections,
+    readiness: "publishable",
+    otherActiveFreeDrafts: 0,
+    accountEmail: "famille@exemple.fr",
+    ...(publication.accessLevel === "complet" ? { premiumTerm: publication.premiumTerm } : {}),
+  };
+  return { status: "ready", assembled, publication: description };
+}
+
+/**
+ * 05-R2-B — « Confirmer » du pilote : aucune écriture, l'issue demandée
+ * (`email_unverified` montre la vérification de l'adresse, interface B).
+ */
+export async function publishPilotAction(outcome: PublishFromPreviewOutcome): Promise<PublishFromPreviewOutcome> {
+  if (process.env.NODE_ENV === "production") return "failed";
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  return outcome;
 }
 
 /**

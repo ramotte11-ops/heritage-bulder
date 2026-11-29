@@ -9,6 +9,14 @@ const { accountAction } = vi.hoisted(() => ({
   accountAction: vi.fn<(prev: AccountFormState, data: FormData) => Promise<AccountFormState>>(),
 }));
 vi.mock("@/app/auth/actions", () => ({ accountAction }));
+vi.mock("next/font/google", () => ({
+  Allura: () => ({ variable: "--font-heritage-contributions-signature-mock", className: "" }),
+  Cormorant_Garamond: () => ({ variable: "--font-heritage-hero-serif-mock", className: "" }),
+  La_Belle_Aurore: () => ({ variable: "--font-heritage-hero-script-mock", className: "" }),
+  EB_Garamond: () => ({ variable: "--font-heritage-ceremony-serif-mock", className: "" }),
+  Playfair_Display: () => ({ variable: "--font-heritage-serif-mock", className: "" }),
+  Inter: () => ({ variable: "--font-heritage-sans-mock", className: "" }),
+}));
 
 const { EmailVerificationStep } = await import("./EmailVerificationStep");
 const { FirstSaveNotice } = await import("@/components/builder/FirstSaveNotice");
@@ -33,10 +41,11 @@ describe("EmailVerificationStep (QG 004-B)", () => {
       .mockResolvedValueOnce({ step: "verified", email: "famille@example.com" });
     const view = render(<EmailVerificationStep language="fr" onVerified={onVerified} />);
 
-    expect(screen.getByText(fr("verify.title"))).toBeTruthy();
+    expect(screen.getByRole("heading", { name: fr("verify.heading") })).toBeTruthy();
+    expect(screen.getByText(fr("verify.codeToAccount"))).toBeTruthy();
     await click(fr("verify.send"));
     expect(sent()).toEqual({ intent: "verify_email_send" });
-    expect(screen.getByText(/famille@example\.com/)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("famille@example.com");
 
     fireEvent.change(screen.getByLabelText(fr("account.code")), { target: { value: "123456" } });
     await click(fr("account.codeSubmit"));
@@ -61,7 +70,7 @@ describe("EmailVerificationStep (QG 004-B)", () => {
     fireEvent.change(screen.getByLabelText(fr("verify.currentPassword")), { target: { value: "les lilas du jardin" } });
     await click(fr("verify.changeSubmit"));
     expect(sent()).toEqual({ intent: "change_email_send", newEmail: "famille@example.com", password: "les lilas du jardin" });
-    expect(screen.getByText(/famille@example\.com/)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("famille@example.com");
   });
 
   it("explains the locked address (anti-abuse rule) instead of failing silently", async () => {
@@ -72,6 +81,41 @@ describe("EmailVerificationStep (QG 004-B)", () => {
     fireEvent.change(screen.getByLabelText(fr("verify.currentPassword")), { target: { value: "x" } });
     await click(fr("verify.changeSubmit"));
     expect(screen.getByRole("alert").textContent).toBe(fr("verify.errorEmailLocked"));
+  });
+});
+
+describe("EmailVerificationStep — 05-R2-B, interface B of « La dernière page »", () => {
+  beforeEach(() => accountAction.mockReset());
+  afterEach(cleanup);
+
+  it("shows the account's address before any code is sent, without sending anything", () => {
+    render(<EmailVerificationStep language="fr" onVerified={vi.fn()} accountEmail="famille@exemple.fr" />);
+    expect(screen.getByText(fr("verify.accountAddress"))).toBeTruthy();
+    expect(screen.getByText("famille@exemple.fr")).toBeTruthy();
+    expect(screen.getByRole("button", { name: fr("verify.send") })).toBeTruthy();
+    expect(accountAction).not.toHaveBeenCalled();
+  });
+
+  it("the code stays ONE field (name « code », 6 digits, one-time-code), read through six cells", async () => {
+    accountAction.mockResolvedValueOnce({ step: "verify_email", email: "famille@exemple.fr", notice: "code_sent", sentAt: Date.now() });
+    const view = render(<EmailVerificationStep language="fr" onVerified={vi.fn()} />);
+    await click(fr("verify.send"));
+    const inputs = view.container.querySelectorAll('input[name="code"]');
+    expect(inputs).toHaveLength(1);
+    const input = inputs[0] as HTMLInputElement;
+    expect(input.getAttribute("autocomplete")).toBe("one-time-code");
+    expect(input.getAttribute("inputmode")).toBe("numeric");
+    expect(input.maxLength).toBe(6);
+    fireEvent.change(input, { target: { value: "12a34" } });
+    expect(input.value).toBe("1234");
+    const cells = [...view.container.querySelectorAll("[aria-hidden] > span")].map((cell) => cell.textContent);
+    expect(cells.slice(-6)).toEqual(["1", "2", "3", "4", "", ""]);
+  });
+
+  it.each(["en", "es"] as const)("%s — translated, no raw key", (language) => {
+    const view = render(<EmailVerificationStep language={language} onVerified={vi.fn()} accountEmail="famille@exemple.fr" />);
+    expect(view.container.textContent).not.toMatch(/verify\.|account\.|\{\w+\}/);
+    expect(screen.getByRole("heading", { name: translate(language, "verify.heading") })).toBeTruthy();
   });
 });
 

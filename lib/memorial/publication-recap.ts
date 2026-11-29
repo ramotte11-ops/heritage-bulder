@@ -1,4 +1,6 @@
 import type { SectionId } from "@/config/sections";
+import type { SkinVariant } from "@/config/skins";
+import type { HeroDate } from "@/types/hero";
 import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import type { AssembledSection } from "@/lib/memorial/assembly/renderer-adapters";
 import type { PreviewPublication } from "@/lib/memorial/publication-preview-types";
@@ -27,14 +29,36 @@ import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
  */
 export const FREE_NEVER_PUBLIC_SECTIONS: readonly SectionId[] = ["video", "memoryMessage"];
 
+/**
+ * 05-R2-B — visibilité publique de l'hommage gratuit, en jours
+ * (memorial_access_settings.free_public_duration = 1080 h, jamais modifiée
+ * depuis sa création : épinglé par publication-recap.test.ts).
+ */
+export const FREE_PUBLIC_DAYS = 45;
+
 export interface PublicationRecapSection {
   sectionId: SectionId;
   /** Hidden by the family but still consultable through a discreet link. */
   archived: boolean;
 }
 
+/** 05-R2-B — the person the tribute honours, as the Preview shows them. */
+export interface PublicationRecapPortrait {
+  name: string | null;
+  birth: HeroDate | null;
+  death: HeroDate | null;
+  /** The owner-only URL the Preview already resolved for the main photo. */
+  photoUrl: string | null;
+  /** The family's framing (`hero.photo.crop` focal point), 0–1. */
+  focal: { x: number; y: number } | null;
+}
+
 export interface PublicationRecap {
   offer: "free" | "complete";
+  /** 05-R2-B — the tribute's ambiance: the publication surfaces follow it. */
+  ambiance: SkinVariant;
+  /** 05-R2-B — from the assembled Hero; `null` when it was not assembled. */
+  portrait: PublicationRecapPortrait | null;
   /** Sections that will be public, in the memorial's order (the Hero first). */
   visible: PublicationRecapSection[];
   /** Usable photographs the published gallery will show; `null` without a gallery. */
@@ -99,5 +123,37 @@ export function describePublicationRecap(input: PublicationRecapInput): Publicat
     .filter((entry) => entry.hidden && entry.ready && !entry.archivable && !visibleIds.has(entry.sectionId))
     .map((entry) => entry.sectionId);
 
-  return { offer, visible, galleryCount, videoCount, previewOnlyVideoCount, contributions, hiddenSections };
+  return {
+    offer,
+    ambiance: input.assembled.skinVariant === "dark" ? "dark" : "light",
+    portrait: portraitOf(flow),
+    visible,
+    galleryCount,
+    videoCount,
+    previewOnlyVideoCount,
+    contributions,
+    hiddenSections,
+  };
+}
+
+function unit(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(Math.max(value, 0), 1) : null;
+}
+
+function portraitOf(flow: readonly AssembledSection[]): PublicationRecapPortrait | null {
+  const hero = flow.find((section) => section.rendererKey === "HeroIntemporel");
+  if (hero === undefined || hero.rendererKey !== "HeroIntemporel") return null;
+  const { hero: content, photo } = hero.props;
+  if (content === undefined || content === null) return null;
+  const crop = photo?.crop ?? null;
+  const x = unit(crop?.focalX);
+  const y = unit(crop?.focalY);
+  const name = typeof content.displayName === "string" && content.displayName.trim() !== "" ? content.displayName.trim() : null;
+  return {
+    name,
+    birth: content.birth ?? null,
+    death: content.death ?? null,
+    photoUrl: typeof photo?.readUrl === "string" && photo.readUrl !== "" ? photo.readUrl : null,
+    focal: x !== null && y !== null ? { x, y } : null,
+  };
 }
