@@ -231,6 +231,9 @@ for f in "$MIGRATIONS_DIR"/*.sql; do
   fi
 done
 
+echo "== 08-C: published snapshot update contract =="
+$DB -f "$REPO_ROOT/scripts/db/republication-contract.sql"
+
 # Nothing is granted here. Everything a role can do from this point on
 # was decided by supabase/migrations/ — which is the entire point of
 # Mission 013C. The privilege assertions immediately below run before

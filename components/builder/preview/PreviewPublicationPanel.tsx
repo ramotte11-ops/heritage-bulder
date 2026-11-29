@@ -3,7 +3,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
-import type { PreviewPublication, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
+import type { PreviewPublication, PublishFromPreview, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
 import type { PublicationRecap as PublicationRecapData } from "@/lib/memorial/publication-recap";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { heroPhotoPath } from "./hero-photo-path";
@@ -46,7 +46,7 @@ export interface PreviewPublicationPanelProps {
   publication: PreviewPublication;
   /** 05-R1 — what the confirmation says (lib/memorial/publication-recap.ts). */
   recap: PublicationRecapData;
-  publish: (revision: number, digest: string, gallerySelection?: string[]) => Promise<PublishFromPreviewOutcome>;
+  publish: PublishFromPreview;
   /** Re-reads the Preview for this selection; `false` when it could not. */
   reload: (gallerySelection?: string[]) => Promise<boolean>;
   /** The authorized Builder route (for « Ajouter la photo principale »). */
@@ -88,6 +88,7 @@ export function PreviewPublicationPanel({
     setJustVerified(true);
     setStage((current) => (current === null ? null : "ready"));
   }, []);
+  const republicationVerified = useCallback(() => setOutcome(null), []);
   const inFlight = useRef(false);
   const confirmButton = useRef<HTMLButtonElement | null>(null);
 
@@ -107,8 +108,9 @@ export function PreviewPublicationPanel({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [stage]);
 
-  const { gallery, readiness } = publication;
-  const published = outcome === "published" || outcome === "already_published" || readiness === "published";
+  const { gallery, readiness, republication } = publication;
+  const published = outcome === "published" || outcome === "already_published" ||
+    (readiness === "published" && republication === undefined);
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
 
   if (published) {
@@ -156,13 +158,16 @@ export function PreviewPublicationPanel({
     }
   }
 
-  async function confirm() {
-    if (inFlight.current) return;
+  async function confirm(operation?: "republish") {
+    if (inFlight.current || busy) return;
     inFlight.current = true;
     setPending(true);
     let result: PublishFromPreviewOutcome;
     try {
-      result = await publish(publication.revision, publication.digest, selection === undefined ? undefined : [...selection]);
+      const selected = selection === undefined ? undefined : [...selection];
+      result = operation === "republish"
+        ? await publish(publication.revision, publication.digest, selected, operation)
+        : await publish(publication.revision, publication.digest, selected);
       if (result === "preview_outdated") {
         await reload(selection === undefined ? undefined : [...selection]);
       }
@@ -172,6 +177,7 @@ export function PreviewPublicationPanel({
     inFlight.current = false;
     setPending(false);
     setOutcome(result);
+    if (operation === "republish") return;
     // QG 004-B — the address must be proven once: the check opens in the same stage.
     if (result === "email_unverified") {
       setJustVerified(false);
@@ -305,6 +311,54 @@ export function PreviewPublicationPanel({
             </section>
           ),
         };
+
+  if (republication !== undefined && readiness === "published") {
+    const done = outcome === "republished";
+    const changed = republication === "ready" && outcome !== "republication_closed";
+    const verification = !done && outcome === "email_unverified";
+    const notice = outcome === "republication_closed" || republication === "closed"
+      ? "republish.closed"
+      : republication === "waitingForVideo" ? "republish.waitingForVideo"
+      : republication === "videoUnavailable" ? "republish.videoUnavailable"
+      : republication === "mediaUnavailable" ? "republish.mediaUnavailable"
+      : null;
+    return (
+      <div aria-live="polite">
+        <PublicationInvitation
+          language={language}
+          recap={recap}
+          state={changed && !done ? "publishable" : "done"}
+          title={t(done ? "republish.doneTitle" : changed ? "republish.changedTitle" : "republish.currentTitle")}
+          lede={t(done ? "republish.doneText" : changed ? "republish.changedText" : "republish.currentText")}
+        >
+          {!done && notice !== null && <p role="status" className={styles.notice}>{t(notice)}</p>}
+          {!done && !verification && outcome !== null && outcome !== "republication_closed" && (
+            <p role="alert" className={styles.alert}>{t("republish.failed")}</p>
+          )}
+          {!done && !verification && republication !== "closed" && outcome !== "republication_closed" && picker?.node}
+          {verification && (
+            <Suspense fallback={<PendingActionLabel pending pendingLabel={t("common.pleaseWait")}>{null}</PendingActionLabel>}>
+              <EmailVerificationStep language={language} onVerified={republicationVerified} accountEmail={publication.accountEmail} />
+            </Suspense>
+          )}
+          {changed && !done && !verification && (
+            <div className={styles.inviteActions}>
+              <button
+                type="button"
+                className={styles.primary}
+                disabled={busy}
+                aria-busy={pending || undefined}
+                onClick={() => void confirm("republish")}
+                data-republication-confirm=""
+              >
+                <PendingActionLabel pending={pending} pendingLabel={t("publish.pending")}>{t("republish.cta")}</PendingActionLabel>
+              </button>
+            </div>
+          )}
+        </PublicationInvitation>
+      </div>
+    );
+  }
 
   const accountWarning =
     free && publication.otherActiveFreeDrafts > 0 ? (

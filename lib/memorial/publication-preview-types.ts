@@ -35,10 +35,12 @@ export type PublicationReadiness =
   | "publishable"
   /** A draft without a usable main photo: saving works, publishing does not. */
   | "hero_photo_required"
-  /** Already published: no « Publier » (republication is a separate project). */
+  /** The first-publication flow is closed. Republication has its own state. */
   | "published"
   /** Any other lifecycle state: nothing is offered. */
   | "unavailable";
+
+export type RepublicationState = "unchanged" | "ready" | "waitingForVideo" | "videoUnavailable" | "mediaUnavailable" | "closed";
 
 export interface PreviewPublication {
   /** The draft revision this preview was computed from. */
@@ -50,6 +52,7 @@ export interface PreviewPublication {
   /** Filled sections reserved to the complete tribute, not published. */
   premiumSections: readonly string[];
   readiness: PublicationReadiness;
+  republication?: RepublicationState;
   /** Other active free drafts on the same account. Display-only warning;
    * the publication guard remains unchanged and server-enforced. */
   otherActiveFreeDrafts: number;
@@ -71,6 +74,8 @@ export interface PreviewPublication {
 /** What the confirmation returns to the Builder (no technical message). */
 export type PublishFromPreviewOutcome =
   | "published"
+  | "republished"
+  | "republication_closed"
   | "already_published"
   | "hero_photo_required"
   | "preview_outdated"
@@ -81,3 +86,10 @@ export type PublishFromPreviewOutcome =
   /** QG 004-B — the address must be proven once before publishing. */
   | "email_unverified"
   | "failed";
+
+export type PublishFromPreview = (
+  revision: number,
+  digest: string,
+  gallerySelection?: string[],
+  operation?: "republish",
+) => Promise<PublishFromPreviewOutcome>;

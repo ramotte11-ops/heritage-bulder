@@ -4,9 +4,10 @@ import type { SkinVariant } from "@/config/skins";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
 import { PreviewEntry } from "@/components/builder/preview/PreviewEntry";
 import { loadPreviewPilotAction, loadVideoHostingPilotAction, publishPilotAction } from "./preview-pilot-action";
-import type { PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
+import type { PublishFromPreviewOutcome, RepublicationState } from "@/lib/memorial/publication-preview-types";
 
-const PILOT_OUTCOMES: readonly PublishFromPreviewOutcome[] = ["published", "email_unverified", "preview_outdated", "failed"];
+const PILOT_OUTCOMES: readonly PublishFromPreviewOutcome[] = ["published", "email_unverified", "preview_outdated", "failed", "republished"];
+const REPUBLICATION_STATES: readonly RepublicationState[] = ["unchanged", "ready", "waitingForVideo", "videoUnavailable", "closed"];
 
 /**
  * Offrandes symboliques V1 — M3 : la VRAIE Preview du Builder
@@ -42,8 +43,14 @@ export default async function PreviewPilotPage({
   const hls = typeof params.hls === "string" ? params.hls : null;
   // 05-R2-B — « La dernière page » : ?publish=avis|complet [&term=active|inactive] [&outcome=…]
   const offer = params.publish === "avis" || params.publish === "complet" ? params.publish : null;
-  const publication = offer === null ? null : { accessLevel: offer, premiumTerm: params.term === "inactive" ? "inactive" : "active" } as const;
-  const outcome = PILOT_OUTCOMES.find((value) => value === params.outcome) ?? "email_unverified";
+  const republication = REPUBLICATION_STATES.find((value) => value === params.republication);
+  const publication = offer === null ? null : {
+    accessLevel: offer,
+    premiumTerm: params.term === "inactive" ? "inactive" : "active",
+    ...(republication === undefined ? {} : { republication }),
+  } as const;
+  const outcome = PILOT_OUTCOMES.find((value) => value === params.outcome) ??
+    (republication === undefined ? "email_unverified" : "republished");
 
   return (
     <BuilderPreviewHost

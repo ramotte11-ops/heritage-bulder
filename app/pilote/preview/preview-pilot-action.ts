@@ -43,6 +43,7 @@ function withPilotVideos(content: MemorialContent): MemorialContent {
 export interface PreviewPilotPublication {
   accessLevel: "avis" | "complet";
   premiumTerm: "active" | "inactive";
+  republication?: PreviewPublication["republication"];
 }
 
 const DEMO = "/assets/contributions/v1/demo";
@@ -130,7 +131,8 @@ export async function loadPreviewPilotAction(
       choices,
     },
     premiumSections: preview.premiumSections,
-    readiness: "publishable",
+    readiness: publication.republication === undefined ? "publishable" : "published",
+    ...(publication.republication === undefined ? {} : { republication: publication.republication }),
     otherActiveFreeDrafts: 0,
     accountEmail: "famille@exemple.fr",
     ...(publication.accessLevel === "complet" ? { premiumTerm: publication.premiumTerm } : {}),
@@ -144,7 +146,7 @@ export async function loadPreviewPilotAction(
  */
 export async function publishPilotAction(outcome: PublishFromPreviewOutcome): Promise<PublishFromPreviewOutcome> {
   if (process.env.NODE_ENV === "production") return "failed";
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  await new Promise((resolve) => setTimeout(resolve, outcome === "republished" ? 2_500 : 400));
   return outcome;
 }
 
