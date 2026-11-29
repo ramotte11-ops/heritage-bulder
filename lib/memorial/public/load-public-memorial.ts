@@ -31,7 +31,7 @@ import { createPublicSnapshotMediaResolver, createStorageSigner, type SignStorag
  */
 
 export type PublicMemorialView =
-  | { status: "ready"; assembled: AssembledMemorial }
+  | { status: "ready"; memorialId: string; assembled: AssembledMemorial }
   | { status: "unavailable" };
 
 export interface LoadPublicMemorialDeps {
@@ -81,5 +81,8 @@ export async function loadPublicMemorial(slug: unknown, deps: LoadPublicMemorial
     { resolveMedia },
   );
   if (assembled.status !== "assembled") return { status: "unavailable" };
-  return { status: "ready", assembled };
+  // Kept server-side: the route uses this validated id only to prove that
+  // the current session owns the published memorial. It is never handed to
+  // a public renderer or serialized for visitors.
+  return { status: "ready", memorialId: memorial.memorialId, assembled };
 }

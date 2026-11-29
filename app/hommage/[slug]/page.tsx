@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembly";
+import { OwnerReturnLink } from "@/components/memorial/navigation/OwnerReturnLink";
 import { PublicOfferingsProvider } from "@/components/memorial/symbolic-offerings/v1/offerings-public";
 import { PublicContributionsProvider } from "@/components/memorial/contributions/contributions-host";
 import { loadPublicContributionsInitial } from "@/lib/memorial/contributions/visitor-contributions";
@@ -10,6 +11,7 @@ import { loadPublicMemorial } from "@/lib/memorial/public/load-public-memorial";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { loadPublicVideoPlayback } from "@/lib/memorial/video/hosting/public-video-playback";
 import { withPublicVideoPlayback } from "@/lib/memorial/video/video-section";
+import { resolvePublicOwnerReturnHref } from "@/lib/owner/resolve-public-owner-return";
 import { depositSymbolicOffering, signSymbolicOfferingAction } from "./actions";
 import { CONTRIBUTIONS_DEPOSIT_PUBLIC_READY } from "@/config/contributions-deposit-readiness";
 import {
@@ -37,11 +39,13 @@ import styles from "./page.module.css";
  * - Unknown, unpublished, withdrawn, expired or unrenderable: the SAME
  *   neutral 404 (`notFound()`), whatever the reason.
  * - Never cached: `connection()` makes every render request-time (signed
- *   URLs expire), and nothing here opts into a cache.
+ *   URLs expire), and the optional owner control reads request cookies.
+ *   The personalized result therefore never enters a shared public cache.
  * - Not indexed (first TEST version): `noindex, nofollow, nocache`.
  *
- * Deliberately outside `proxy.ts`'s matcher: a visitor's session is never
- * read nor refreshed here.
+ * Deliberately outside `proxy.ts`'s matcher: this public page never refreshes
+ * a session or emits `Set-Cookie`. Its private check validates the current
+ * cookie once and fails closed when the session is absent or expired.
  */
 
 export const metadata: Metadata = {
@@ -71,6 +75,12 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
   const view = await loadPublicMemorial(slug, { client });
   if (view.status !== "ready") notFound();
 
+  // Mission 09-A — private, request-scoped and fail-closed. The existing
+  // authorization boundary validates the Supabase user, resolves their Owner,
+  // then compares the memorial's real owner server-side. No client polling,
+  // no scroll/section listener, and no owner data reaches a visitor.
+  const ownerReturnHrefPromise = resolvePublicOwnerReturnHref(view.memorialId);
+
   // VID-08 — « Des instants pour se souvenir » : seulement les vidéos que la
   // base autorise pour CETTE visite (publié, offre complète, visible, vidéo
   // de la copie publiée et prête au moment de la publication), chacune en
@@ -98,9 +108,17 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
   const deposit = CONTRIBUTIONS_DEPOSIT_PUBLIC_READY
     ? { slug, actions: { openContributionWindow, depositContributionText, beginContributionPhoto, completeContributionPhoto } }
     : undefined;
+  const ownerReturnHref = await ownerReturnHrefPromise;
 
   return (
     <main className={styles.page} lang={view.assembled.language} data-public-memorial="">
+      {ownerReturnHref === null ? null : (
+        <OwnerReturnLink
+          href={ownerReturnHref}
+          language={view.assembled.language}
+          skinVariant={view.assembled.skinVariant}
+        />
+      )}
       {/* QG 016 — Offrandes symboliques : l'hôte public enregistre réellement
           le geste du visiteur (le serveur décide seul de son acceptation).
           Lot 2 : puis, s'il le souhaite, sa signature privée (famille seule). */}

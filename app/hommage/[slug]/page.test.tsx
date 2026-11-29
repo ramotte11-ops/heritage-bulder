@@ -33,10 +33,15 @@ vi.mock("@/lib/supabase/service-role-client", () => ({ createServiceRoleSupabase
 const { loadPublicMemorial } = vi.hoisted(() => ({ loadPublicMemorial: vi.fn() }));
 vi.mock("@/lib/memorial/public/load-public-memorial", () => ({ loadPublicMemorial }));
 
+const { resolvePublicOwnerReturnHref } = vi.hoisted(() => ({ resolvePublicOwnerReturnHref: vi.fn() }));
+vi.mock("@/lib/owner/resolve-public-owner-return", () => ({ resolvePublicOwnerReturnHref }));
+
 // The real renderers load next/font at import time, which only works under Next's compiler;
 // the route test checks WHICH component is mounted and with WHAT, as app/admin/atelier/preview does.
 const { MemorialAssembly } = vi.hoisted(() => ({ MemorialAssembly: function MemorialAssembly() { return null; } }));
 vi.mock("@/components/memorial/assembly/MemorialAssembly", () => ({ MemorialAssembly }));
+const { OwnerReturnLink } = vi.hoisted(() => ({ OwnerReturnLink: function OwnerReturnLink() { return null; } }));
+vi.mock("@/components/memorial/navigation/OwnerReturnLink", () => ({ OwnerReturnLink }));
 
 // QG 016 — Offrandes symboliques : the public host and the page's Server Action.
 const { PublicOfferingsProvider } = vi.hoisted(() => ({
@@ -73,6 +78,27 @@ vi.mock("@/lib/memorial/video/hosting/public-video-playback", () => ({ loadPubli
 const { default: PublicMemorialPage, metadata } = await import("./page");
 
 const ASSEMBLED = { status: "assembled", language: "fr", skinVariant: "dark", sections: [], archivedSections: [], failures: [] };
+const MEMORIAL_ID = "d64ad8ab-0c21-4e16-a0cb-e2e48b28d129";
+
+function ready(assembled: unknown = ASSEMBLED) {
+  return { status: "ready", memorialId: MEMORIAL_ID, assembled };
+}
+
+function pageChildren(element: ReactElement) {
+  return (element.props as { children: [ReactElement | null, ReactElement] }).children;
+}
+
+function ownerReturnOf(element: ReactElement) {
+  return pageChildren(element)[0];
+}
+
+function offeringsOf(element: ReactElement) {
+  return pageChildren(element)[1];
+}
+
+function contributionsOf(element: ReactElement) {
+  return (offeringsOf(element).props as { children: ReactElement }).children;
+}
 
 function call(slug: string) {
   return PublicMemorialPage({ params: Promise.resolve({ slug }) });
@@ -81,18 +107,19 @@ function call(slug: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   readiness.CONTRIBUTIONS_DEPOSIT_PUBLIC_READY = true;
+  resolvePublicOwnerReturnHref.mockResolvedValue(null);
 });
 
 describe("/hommage/[slug]", () => {
   it("renders the published memorial through the existing MemorialAssembly, with the service-role loader", async () => {
-    loadPublicMemorial.mockResolvedValue({ status: "ready", assembled: ASSEMBLED });
-    const element = (await call("95bd2601eac8")) as ReactElement<{ lang: string; children: ReactElement }>;
+    loadPublicMemorial.mockResolvedValue(ready());
+    const element = (await call("95bd2601eac8")) as ReactElement<{ lang: string }>;
     expect(connection).toHaveBeenCalledTimes(1);
     expect(loadPublicMemorial).toHaveBeenCalledWith("95bd2601eac8", { client: { fake: "service-role-client" } });
     expect(isValidElement(element)).toBe(true);
     expect(element.type).toBe("main");
     expect(element.props.lang).toBe("fr");
-    const host = element.props.children as ReactElement<{ slug: string; deposit: unknown; children: ReactElement }>;
+    const host = offeringsOf(element) as ReactElement<{ slug: string; deposit: unknown; children: ReactElement }>;
     expect(host.type).toBe(PublicOfferingsProvider);
     // M8-E3 : l'hôte public des Contributions, entre les Offrandes et l'assemblage.
     const contributions = host.props.children as ReactElement<{ initial: unknown; children: ReactElement }>;
@@ -105,23 +132,48 @@ describe("/hommage/[slug]", () => {
     expect((child.props as { assembled: unknown }).assembled).toBe(ASSEMBLED);
   });
 
+  it("renders the permanent control only after the private server check grants ownership", async () => {
+    loadPublicMemorial.mockResolvedValue(ready());
+    resolvePublicOwnerReturnHref.mockResolvedValue(`/owner?hommage=${MEMORIAL_ID}`);
+
+    const element = (await call("95bd2601eac8")) as ReactElement;
+    const control = ownerReturnOf(element);
+
+    expect(resolvePublicOwnerReturnHref).toHaveBeenCalledExactlyOnceWith(MEMORIAL_ID);
+    expect(control?.type).toBe(OwnerReturnLink);
+    expect(control?.props).toMatchObject({
+      href: `/owner?hommage=${MEMORIAL_ID}`,
+      language: "fr",
+      skinVariant: "dark",
+    });
+  });
+
+  it("leaves no control or reserved wrapper for a visitor, non-owner, expired session, or uncertain check", async () => {
+    loadPublicMemorial.mockResolvedValue(ready());
+    resolvePublicOwnerReturnHref.mockResolvedValue(null);
+
+    const element = (await call("95bd2601eac8")) as ReactElement;
+
+    expect(ownerReturnOf(element)).toBeNull();
+    expect(offeringsOf(element).type).toBe(PublicOfferingsProvider);
+  });
+
   describe("VID-08 — « Des instants pour se souvenir » on the public page", () => {
     const videoSection = { sectionId: "video", rendererKey: "VideoHommageV1Section", props: { skinVariant: "dark", language: "fr", items: [{ id: "v-a", title: "Mariage", durationSeconds: 40 }, { id: "v-b", title: null, durationSeconds: 10 }] } };
     const withVideo = { ...ASSEMBLED, sections: [{ sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} }, videoSection] };
     type Assembled = { sections: { sectionId: string; props: Record<string, unknown> }[] };
-    type Node = ReactElement<{ children: Node; assembled: Assembled }>;
     // <main> → Offrandes → Contributions → MemorialAssembly
-    const assembledOf = (element: ReactElement) => (element as Node).props.children.props.children.props.children.props.assembled;
+    const assembledOf = (element: ReactElement) => ((contributionsOf(element).props as { children: ReactElement<{ assembled: Assembled }> }).children.props.assembled);
     const signed = { hlsUrl: "https://stream.mux.com/pb.m3u8?token=t", posterUrl: "https://image.mux.com/pb/thumbnail.webp?token=t", mp4Url: null, expiresAt: "2026-11-25T14:00:00.000Z", durationSeconds: 39.9 };
 
     it("no video rubrique in the published copy: nothing is read", async () => {
-      loadPublicMemorial.mockResolvedValue({ status: "ready", assembled: ASSEMBLED });
+      loadPublicMemorial.mockResolvedValue(ready());
       await call("slug");
       expect(loadPublicVideoPlayback).not.toHaveBeenCalled();
     });
 
     it("the server signs the visit's videos; the rubrique receives only its own, after the Contributions", async () => {
-      loadPublicMemorial.mockResolvedValue({ status: "ready", assembled: withVideo });
+      loadPublicMemorial.mockResolvedValue(ready(withVideo));
       loadPublicVideoPlayback.mockResolvedValueOnce({ "v-a": signed, "v-other": signed });
       const assembled = assembledOf(await call("slug"));
       expect(loadPublicVideoPlayback).toHaveBeenCalledWith({ slug: "slug", client: { fake: "service-role-client" } });
@@ -130,7 +182,7 @@ describe("/hommage/[slug]", () => {
     });
 
     it("free offer, unconfigured hosting, nothing ready or a read error (empty map): the rubrique is not drawn", async () => {
-      loadPublicMemorial.mockResolvedValue({ status: "ready", assembled: withVideo });
+      loadPublicMemorial.mockResolvedValue(ready(withVideo));
       loadPublicVideoPlayback.mockResolvedValueOnce({});
       expect(assembledOf(await call("slug")).sections.map((s) => s.sectionId)).toEqual(["testimonials"]);
     });
@@ -138,14 +190,14 @@ describe("/hommage/[slug]", () => {
 
   it("M8-E3 — a copy carrying the rubrique reads the visit's real contributions for the public host", async () => {
     const assembled = { ...ASSEMBLED, sections: [...((ASSEMBLED as { sections?: unknown[] }).sections ?? []), { sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} }] };
-    loadPublicMemorial.mockResolvedValue({ status: "ready", assembled });
+    loadPublicMemorial.mockResolvedValue(ready(assembled));
     const initial = { categories: { condolences: true, stories: true, photos: true }, total: 0, items: [], complete: true, nextCursor: null };
     loadPublicContributionsInitial.mockResolvedValueOnce(initial);
-    const element = (await call("95bd2601eac8")) as ReactElement<{ children: ReactElement<{ children: ReactElement<{ initial: unknown }> }> }>;
+    const element = (await call("95bd2601eac8")) as ReactElement;
     expect(loadPublicContributionsInitial).toHaveBeenCalledWith({ fake: "visitor-deps" }, "95bd2601eac8");
-    expect(element.props.children.props.children.props.initial).toBe(initial);
+    expect((contributionsOf(element).props as { initial: unknown }).initial).toBe(initial);
     // Les Server Actions de pagination et de renouvellement sont liées au slug validé.
-    const host = element.props.children.props.children.props as unknown as { loadMore: (c: string) => unknown; renewPhotos: (ids: string[]) => unknown };
+    const host = contributionsOf(element).props as unknown as { loadMore: (c: string) => unknown; renewPhotos: (ids: string[]) => unknown };
     host.loadMore("cursor-1");
     host.renewPhotos(["id-1"]);
     expect(loadContributions).toHaveBeenCalledWith("95bd2601eac8", "cursor-1");
@@ -155,19 +207,19 @@ describe("/hommage/[slug]", () => {
   it("M8-E6-F — verrou fermé : la rubrique n'est ni lue ni dessinée, et aucun dépôt n'est transmis", async () => {
     readiness.CONTRIBUTIONS_DEPOSIT_PUBLIC_READY = false;
     const assembled = { ...ASSEMBLED, sections: [{ sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} }] };
-    loadPublicMemorial.mockResolvedValue({ status: "ready", assembled });
-    const element = (await call("95bd2601eac8")) as ReactElement<{ children: ReactElement<{ children: ReactElement<{ initial: unknown; deposit: unknown }> }> }>;
+    loadPublicMemorial.mockResolvedValue(ready(assembled));
+    const element = (await call("95bd2601eac8")) as ReactElement;
     expect(loadPublicContributionsInitial).not.toHaveBeenCalled();
-    expect(element.props.children.props.children.props.initial).toBeNull();
-    expect(element.props.children.props.children.props.deposit).toBeUndefined();
+    expect((contributionsOf(element).props as { initial: unknown }).initial).toBeNull();
+    expect((contributionsOf(element).props as { deposit: unknown }).deposit).toBeUndefined();
   });
 
   it("M8-E6-F — verrou ouvert : les quatre actions de dépôt E2 sont transmises, avec le slug validé", async () => {
     const assembled = { ...ASSEMBLED, sections: [{ sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} }] };
-    loadPublicMemorial.mockResolvedValue({ status: "ready", assembled });
+    loadPublicMemorial.mockResolvedValue(ready(assembled));
     loadPublicContributionsInitial.mockResolvedValue({ categories: { condolences: true, stories: true, photos: true }, total: 0, items: [], sceneExtras: [], complete: true, nextCursor: null });
-    const element = (await call("95bd2601eac8")) as ReactElement<{ children: ReactElement<{ children: ReactElement<{ deposit: { slug: string; actions: Record<string, unknown> } }> }> }>;
-    expect(element.props.children.props.children.props.deposit).toEqual({
+    const element = (await call("95bd2601eac8")) as ReactElement;
+    expect((contributionsOf(element).props as { deposit: unknown }).deposit).toEqual({
       slug: "95bd2601eac8",
       actions: { openContributionWindow, depositContributionText, beginContributionPhoto, completeContributionPhoto },
     });
@@ -175,20 +227,21 @@ describe("/hommage/[slug]", () => {
 
   it("M8-E3 — a failed contributions read never breaks the page nor shows a demonstration", async () => {
     const assembled = { ...ASSEMBLED, sections: [{ sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} }] };
-    loadPublicMemorial.mockResolvedValue({ status: "ready", assembled });
+    loadPublicMemorial.mockResolvedValue(ready(assembled));
     loadPublicContributionsInitial.mockRejectedValueOnce(new Error("db"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const element = (await call("95bd2601eac8")) as ReactElement<{ children: ReactElement<{ children: ReactElement<{ initial: unknown }> }> }>;
-    expect(element.props.children.props.children.props.initial).toBeNull();
+    const element = (await call("95bd2601eac8")) as ReactElement;
+    expect((contributionsOf(element).props as { initial: unknown }).initial).toBeNull();
   });
 
   it("QG 016 — the public Offrandes host gets the validated slug and the page's own Server Action", async () => {
-    loadPublicMemorial.mockResolvedValue({ status: "ready", assembled: ASSEMBLED });
-    const element = (await call("95bd2601eac8")) as ReactElement<{ children: ReactElement<{ slug: string; deposit: unknown; sign: unknown }> }>;
-    expect(element.props.children.props.slug).toBe("95bd2601eac8");
-    expect(element.props.children.props.deposit).toBe(depositSymbolicOffering);
+    loadPublicMemorial.mockResolvedValue(ready());
+    const element = (await call("95bd2601eac8")) as ReactElement;
+    const host = offeringsOf(element).props as { slug: string; deposit: unknown; sign: unknown };
+    expect(host.slug).toBe("95bd2601eac8");
+    expect(host.deposit).toBe(depositSymbolicOffering);
     // Lot 2 — the page's own signing Server Action, and nothing else.
-    expect(element.props.children.props.sign).toBe(signSymbolicOfferingAction);
+    expect(host.sign).toBe(signSymbolicOfferingAction);
   });
 
   it("renders at request time: connection() runs before any read (no prerender, no cached signed URL)", async () => {
@@ -198,7 +251,7 @@ describe("/hommage/[slug]", () => {
     });
     loadPublicMemorial.mockImplementationOnce(async () => {
       order.push("load");
-      return { status: "ready", assembled: ASSEMBLED };
+      return ready();
     });
     await call("95bd2601eac8");
     expect(order).toEqual(["connection", "load"]);
@@ -210,6 +263,7 @@ describe("/hommage/[slug]", () => {
       await expect(call(slug)).rejects.toThrow("NEXT_NOT_FOUND");
     }
     expect(notFound).toHaveBeenCalledTimes(3);
+    expect(resolvePublicOwnerReturnHref).not.toHaveBeenCalled();
   });
 
   it("is not indexed (first TEST version): noindex, nofollow, nocache", () => {

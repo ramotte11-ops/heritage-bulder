@@ -1,0 +1,81 @@
+.link {
+  position: fixed;
+  z-index: 2147483100;
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  inset-inline-start: calc(env(safe-area-inset-left, 0px) + 0.75rem);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  box-sizing: border-box;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 1.5rem);
+  padding: 0.65rem 0.9rem;
+  border: 1px solid rgba(88, 75, 59, 0.48);
+  border-radius: 999px;
+  background: rgba(248, 245, 238, 0.9);
+  box-shadow: 0 0.25rem 1rem rgba(41, 34, 27, 0.12);
+  color: #443a2f;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.015em;
+  text-decoration: none;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.link[data-variant="dark"] {
+  border-color: rgba(230, 214, 189, 0.42);
+  background: rgba(27, 25, 23, 0.86);
+  box-shadow: 0 0.25rem 1.1rem rgba(0, 0, 0, 0.24);
+  color: #f1e7d7;
+}
+
+.arrow {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .link:hover {
+    border-color: rgba(88, 75, 59, 0.72);
+    background: rgba(255, 253, 248, 0.97);
+    box-shadow: 0 0.35rem 1.2rem rgba(41, 34, 27, 0.17);
+  }
+
+  .link[data-variant="dark"]:hover {
+    border-color: rgba(241, 231, 215, 0.7);
+    background: rgba(37, 34, 31, 0.94);
+  }
+}
+
+.link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@media (max-width: 30rem) {
+  .link {
+    inset-block-start: calc(env(safe-area-inset-top, 0px) + 0.625rem);
+    inset-inline-start: calc(env(safe-area-inset-left, 0px) + 0.625rem);
+    max-width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 1.25rem);
+    padding-inline: 0.8rem;
+    font-size: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    transition: none;
+  }
+}

@@ -79,6 +79,7 @@ describe("loadPublicMemorial", () => {
     expect(ids).toContain("gallery");
     expect(view.assembled.skinVariant).toBe("light");
     expect(view.assembled.language).toBe("fr");
+    expect(view.memorialId).toBe(MEMORIAL);
     expect(fake.rpc).toHaveBeenCalledWith("read_public_memorial_v1", { p_slug: SLUG });
     expect(fake.from).not.toHaveBeenCalled();
   });
