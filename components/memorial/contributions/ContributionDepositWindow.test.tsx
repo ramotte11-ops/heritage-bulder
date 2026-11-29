@@ -117,7 +117,7 @@ describe("M8-E4 — fenêtre de dépôt (proposition PO)", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("M8-Q6/E6-T — mention propre au type, statut « proposition », notice détaillée, contact vérifié en lien mailto", async () => {
+  it("M8-Q6/E6-T — mention propre au type, notice complète, contact vérifié en lien mailto", async () => {
     const t = transport({ status: "pending" });
     draw(t);
     for (const [kind, needle] of [
@@ -137,11 +137,11 @@ describe("M8-E4 — fenêtre de dépôt (proposition PO)", () => {
         expect(a.textContent).toBe("contact@herelys.com");
         expect(a.getAttribute("href")).toBe("mailto:contact@herelys.com?subject=Demande%20de%20retrait%20d%E2%80%99une%20contribution");
       }
-      expect(box.querySelector('[data-privacy-status="proposal"]')?.textContent).toBe("Proposition de texte — non validée juridiquement.");
+      expect(box.querySelector('[data-privacy-status="proposal"]')).toBeNull();
       const notice = box.querySelector("details[data-privacy-notice]")!;
       expect(notice.querySelector("summary")?.textContent).toBe("En savoir plus sur vos données");
       expect(notice.querySelectorAll("li")).toHaveLength(9);
-      expect(notice.textContent).toContain("Base légale proposée :");
+      expect(notice.textContent).toContain("Pourquoi ces données sont traitées :");
       fireEvent.click(screen.getByRole("button", { name: "Retour" }));
       await waitFor(() => expect(state()).toBe("choose"));
     }
