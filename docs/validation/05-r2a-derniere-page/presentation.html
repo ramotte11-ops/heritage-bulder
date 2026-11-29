@@ -1,0 +1,554 @@
+<title>HERITAGE · La dernière page</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Mise en page : une planche de présentation, chaque interface en regard
+     (Desktop à gauche, Mobile dans son cadre à droite), texte éditorial court. */
+  :root {
+    --bg: #efe6d6;
+    --paper: #fbf7ef;
+    --ink: #2c261c;
+    --body: #4a4335;
+    --muted: #7d7160;
+    --bronze: #7a5a2c;
+    --hair: rgb(122 90 44 / 0.22);
+    --olive: #3e4a34;
+    --on-olive: #f8f3e8;
+    --device: #1f1a15;
+    --f-display: "EB Garamond", Georgia, "Times New Roman", serif;
+    --f-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15110d; --paper: #201a15; --ink: #f6e8d8; --body: #ddd5c6; --muted: #a99c87;
+      --bronze: #e5d1af; --hair: rgb(201 170 118 / 0.22); --olive: #46553a; --on-olive: #f6efe2; --device: #0b0907;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15110d; --paper: #201a15; --ink: #f6e8d8; --body: #ddd5c6; --muted: #a99c87;
+    --bronze: #e5d1af; --hair: rgb(201 170 118 / 0.22); --olive: #46553a; --on-olive: #f6efe2; --device: #0b0907;
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--f-display);
+    font-size: 18px;
+    line-height: 1.55;
+  }
+
+  .wrap {
+    max-width: 82rem;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 3.5rem 5rem;
+  }
+
+  .eyebrow {
+    margin: 0;
+    font-family: var(--f-sans);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--bronze);
+  }
+
+  header.intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 3rem;
+    align-items: end;
+    padding-bottom: 2.5rem;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  h1 {
+    margin: 0.6rem 0 0;
+    font-weight: 500;
+    font-size: clamp(2.4rem, 1.5rem + 3vw, 4rem);
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .lede {
+    margin: 1rem 0 0;
+    max-width: 38rem;
+    font-size: 1.25rem;
+    color: var(--body);
+    text-wrap: pretty;
+  }
+
+  .status {
+    margin: 0;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    background: var(--paper);
+    font-family: var(--f-sans);
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--body);
+  }
+
+  .status strong { color: var(--ink); font-weight: 600; }
+
+  .principles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2rem;
+    margin: 2.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .principles li { min-width: 0; }
+
+  .principles h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1.25rem;
+    font-weight: 500;
+  }
+
+  .principles p {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--body);
+  }
+
+  .toolbar {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin: 3rem 0 0;
+    padding: 0.75rem 0;
+    background: var(--bg);
+    border-bottom: 1px solid var(--hair);
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 10;
+    background: var(--bg);
+  }
+
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    font-family: var(--f-sans);
+    font-size: 0.85rem;
+  }
+
+  .toc a {
+    color: var(--body);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+  }
+
+  .toc a:hover { border-bottom-color: var(--bronze); }
+
+  .switch {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    background: var(--paper);
+    font-family: var(--f-sans);
+    font-size: 0.8rem;
+  }
+
+  .switch button {
+    min-height: 2rem;
+    padding: 0 0.9rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--body);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .switch button[aria-pressed="true"] {
+    background: var(--olive);
+    color: var(--on-olive);
+  }
+
+  .switch button:focus-visible, .toc a:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--bronze);
+    outline-offset: 2px;
+  }
+
+  section.screen {
+    padding-top: 4rem;
+    scroll-margin-top: 4rem;
+  }
+
+  .screenHead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 2.5rem;
+    align-items: end;
+    margin-bottom: 1.75rem;
+  }
+
+  .screenHead h2 {
+    margin: 0.35rem 0 0;
+    font-size: clamp(1.8rem, 1.3rem + 1.4vw, 2.5rem);
+    font-weight: 500;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  .screenHead p {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--body);
+    text-wrap: pretty;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 17rem);
+    gap: 2rem;
+    align-items: start;
+  }
+
+  figure { margin: 0; min-width: 0; }
+
+  .desk img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 24px 50px -28px rgb(40 28 12 / 0.55);
+  }
+
+  .phone {
+    padding: 10px;
+    border-radius: 34px;
+    background: var(--device);
+    box-shadow: 0 24px 50px -28px rgb(40 28 12 / 0.65);
+  }
+
+  .phone img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border-radius: 25px;
+  }
+
+  figcaption {
+    margin-top: 0.7rem;
+    font-family: var(--f-sans);
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  [data-variant] { display: none; }
+  html:not([data-ambiance="dark"]) [data-variant="light"],
+  html[data-ambiance="dark"] [data-variant="dark"] { display: block; }
+
+  details {
+    margin-top: 1.25rem;
+    border-top: 1px solid var(--hair);
+  }
+
+  summary {
+    padding: 0.9rem 0;
+    font-family: var(--f-sans);
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--bronze);
+    cursor: pointer;
+  }
+
+  .full {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 17rem);
+    gap: 2rem;
+    align-items: start;
+    padding-bottom: 1rem;
+  }
+
+  .states {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .states .phone { padding: 6px; border-radius: 22px; }
+  .states .phone img { border-radius: 17px; }
+
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem;
+    margin-top: 5rem;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--hair);
+  }
+
+  .notes h2 {
+    margin: 0.35rem 0 0.75rem;
+    font-size: 1.5rem;
+    font-weight: 500;
+  }
+
+  .notes ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: 1rem;
+    color: var(--body);
+  }
+
+  .notes li + li { margin-top: 0.5rem; }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85em;
+  }
+
+  @media (max-width: 900px) {
+    header.intro, .screenHead { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+    .principles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .notes { grid-template-columns: minmax(0, 1fr); }
+    .states { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 620px) {
+    body { font-size: 17px; }
+    .pair, .full { grid-template-columns: minmax(0, 1fr); }
+    .pair .phone, .full .phone { max-width: 17rem; margin: 0 auto; }
+    .principles { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+    .states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <div>
+      <p class="eyebrow">HERITAGE Hommage · Mission 05-R2-A · Conception visuelle</p>
+      <h1>La dernière page</h1>
+      <p class="lede">Publier, c'est refermer le livre que la famille vient d'écrire. Les quatre interfaces prolongent la matière de l'hommage : papier ivoire, filets champagne patiné, action olive profond, et les typographies de l'hommage lui-même.</p>
+    </div>
+    <p class="status"><strong>Statut :</strong> proposition soumise à la validation artistique de la Product Owner. Maquettes réalisées dans un banc local isolé ; aucun code de production modifié, aucun push, aucune PR. Les durées de l'offre complète illustrent le contrat 06-F et n'ont pas encore de mise en service.</p>
+  </header>
+
+  <ul class="principles">
+    <li><h2>Une conclusion</h2><p>L'invitation à publier referme l'hommage comme une dernière page, avec le portrait de la personne, sans formulaire.</p></li>
+    <li><h2>Un sommaire</h2><p>Les rubriques publiées se lisent comme la table des matières d'un livre, filets pointillés et précisions en italique.</p></li>
+    <li><h2>Public, privé</h2><p>Le public est une page claire ; le privé est en retrait, hachuré et pointillé. La différence se voit avant de se lire.</p></li>
+    <li><h2>Une durée</h2><p>45 jours ou dix ans, en grand, dans le nom de l'hommage. Pour l'offre complète, une frise des durées, sans aucune date.</p></li>
+  </ul>
+
+  <nav class="toolbar" aria-label="Interfaces et ambiance">
+    <div class="toc">
+      <a href="#invitation">A · Invitation</a>
+      <a href="#verification">B · Vérification</a>
+      <a href="#gratuit">C · Hommage gratuit</a>
+      <a href="#complet">D · Hommage complet</a>
+      <a href="#notes">Points à valider</a>
+    </div>
+    <div class="switch" role="group" aria-label="Ambiance de l'hommage">
+      <button type="button" data-set="light" aria-pressed="true">Light</button>
+      <button type="button" data-set="dark" aria-pressed="false">Dark</button>
+    </div>
+  </nav>
+
+  <section class="screen" id="invitation" aria-labelledby="t-a">
+    <div class="screenHead">
+      <div><p class="eyebrow">Interface A</p><h2 id="t-a">Invitation à publier</h2></div>
+      <p>Placée sous la dernière rubrique de l'aperçu, ici les Offrandes symboliques. « Votre hommage est prêt. » en EB Garamond, la phrase validée en italique, un seul bouton. La vérification d'adresse n'apparaît plus ici. Cette surface n'existe que dans le Builder, jamais sur l'hommage public.</p>
+    </div>
+    <div class="pair">
+      <figure class="desk">
+        <img data-variant="light" src="img/a-light-desktop.jpg" alt="Invitation à publier, Desktop, ambiance Light" loading="lazy" width="2880" height="1800">
+        <img data-variant="dark" src="img/a-dark-desktop.jpg" alt="Invitation à publier, Desktop, ambiance Dark" loading="lazy" width="2880" height="1800">
+        <figcaption>Desktop 1440 × 900 · le portrait en tirage, le texte à droite</figcaption>
+      </figure>
+      <figure>
+        <div class="phone">
+          <img data-variant="light" src="img/a-light-mobile.jpg" alt="Invitation à publier, Mobile, ambiance Light" loading="lazy" width="780" height="1688">
+          <img data-variant="dark" src="img/a-dark-mobile.jpg" alt="Invitation à publier, Mobile, ambiance Dark" loading="lazy" width="780" height="1688">
+        </div>
+        <figcaption>Mobile 390 × 844 · centré, bouton pleine largeur</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="screen" id="verification" aria-labelledby="t-b">
+    <div class="screenHead">
+      <div><p class="eyebrow">Interface B</p><h2 id="t-b">Vérification de l'adresse</h2></div>
+      <p>Elle n'apparaît que si le serveur la demande, après « Confirmer la publication », et seulement la première fois. La scène garde l'identité de l'hommage, montre les trois étapes et présente le code en six cases gravées. Le champ réel reste unique, avec le même mécanisme qu'aujourd'hui. Une fois l'adresse confirmée, la famille publie d'un clic.</p>
+    </div>
+    <div class="pair">
+      <figure class="desk">
+        <img data-variant="light" src="img/b-light-desktop.jpg" alt="Vérification de l'adresse, saisie du code, Desktop, Light" loading="lazy" width="2880" height="1800">
+        <img data-variant="dark" src="img/b-dark-desktop.jpg" alt="Vérification de l'adresse, saisie du code, Desktop, Dark" loading="lazy" width="2880" height="1800">
+        <figcaption>Desktop · saisie du code, renvoi possible après le délai existant</figcaption>
+      </figure>
+      <figure>
+        <div class="phone">
+          <img data-variant="light" src="img/b-light-mobile.jpg" alt="Vérification de l'adresse, Mobile, Light" loading="lazy" width="780" height="1688">
+          <img data-variant="dark" src="img/b-dark-mobile.jpg" alt="Vérification de l'adresse, Mobile, Dark" loading="lazy" width="780" height="1688">
+        </div>
+        <figcaption>Mobile · étapes en frise horizontale</figcaption>
+      </figure>
+    </div>
+    <p class="eyebrow" style="margin-top:2rem">Les cinq autres états, ambiance Light, Mobile</p>
+    <div class="states">
+      <figure><div class="phone"><img src="img/b-state-start-mobile.jpg" alt="Confirmation de l'adresse avant envoi du code" loading="lazy" width="780" height="1688"></div><figcaption>Adresse à confirmer</figcaption></figure>
+      <figure><div class="phone"><img src="img/b-state-sending-mobile.jpg" alt="Envoi du code en cours" loading="lazy" width="780" height="1688"></div><figcaption>Attente</figcaption></figure>
+      <figure><div class="phone"><img src="img/b-state-error-mobile.jpg" alt="Code incorrect" loading="lazy" width="780" height="1688"></div><figcaption>Code incorrect</figcaption></figure>
+      <figure><div class="phone"><img src="img/b-state-change-mobile.jpg" alt="Modification de l'adresse" loading="lazy" width="780" height="1688"></div><figcaption>Changer d'adresse</figcaption></figure>
+      <figure><div class="phone"><img src="img/b-state-verified-mobile.jpg" alt="Adresse confirmée" loading="lazy" width="780" height="1688"></div><figcaption>Adresse confirmée</figcaption></figure>
+    </div>
+    <details>
+      <summary>Les mêmes états sur Desktop</summary>
+      <div class="states">
+        <figure class="desk"><img src="img/b-state-start-desktop.jpg" alt="Adresse à confirmer, Desktop" loading="lazy" width="2880" height="1800"><figcaption>Adresse à confirmer</figcaption></figure>
+        <figure class="desk"><img src="img/b-state-sending-desktop.jpg" alt="Attente, Desktop" loading="lazy" width="2880" height="1800"><figcaption>Attente</figcaption></figure>
+        <figure class="desk"><img src="img/b-state-error-desktop.jpg" alt="Code incorrect, Desktop" loading="lazy" width="2880" height="1800"><figcaption>Code incorrect</figcaption></figure>
+        <figure class="desk"><img src="img/b-state-change-desktop.jpg" alt="Changer d'adresse, Desktop" loading="lazy" width="2880" height="1800"><figcaption>Changer d'adresse</figcaption></figure>
+        <figure class="desk"><img src="img/b-state-verified-desktop.jpg" alt="Adresse confirmée, Desktop" loading="lazy" width="2880" height="1800"><figcaption>Adresse confirmée</figcaption></figure>
+      </div>
+    </details>
+  </section>
+
+  <section class="screen" id="gratuit" aria-labelledby="t-c">
+    <div class="screenHead">
+      <div><p class="eyebrow">Interface C</p><h2 id="t-c">Confirmation · hommage gratuit</h2></div>
+      <p>Sur Desktop, une scène large plutôt qu'une fenêtre étroite. À gauche, le sommaire de ce qui sera visible. À droite, les 45 jours en grand, puis ce qui reste privé. Dessous, la frise des photographies : six au plus, les autres restent dans le brouillon. La barre d'action reste toujours à portée.</p>
+    </div>
+    <div class="pair">
+      <figure class="desk">
+        <img data-variant="light" src="img/c-light-desktop.jpg" alt="Récapitulatif gratuit, Desktop, Light, à l'ouverture" loading="lazy" width="2880" height="1800">
+        <img data-variant="dark" src="img/c-dark-desktop.jpg" alt="Récapitulatif gratuit, Desktop, Dark, à l'ouverture" loading="lazy" width="2880" height="1800">
+        <figcaption>Desktop · à l'ouverture : la durée est visible sans défiler</figcaption>
+      </figure>
+      <figure>
+        <div class="phone">
+          <img data-variant="light" src="img/c-light-mobile.jpg" alt="Récapitulatif gratuit, Mobile, Light" loading="lazy" width="780" height="1688">
+          <img data-variant="dark" src="img/c-dark-mobile.jpg" alt="Récapitulatif gratuit, Mobile, Dark" loading="lazy" width="780" height="1688">
+        </div>
+        <figcaption>Mobile · une page, défilement naturel</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Voir les compositions entières</summary>
+      <div class="full">
+        <figure class="desk">
+          <img data-variant="light" src="img/c-light-desktop-full.jpg" alt="Récapitulatif gratuit entier, Desktop, Light" loading="lazy" width="2880" height="3312">
+          <img data-variant="dark" src="img/c-dark-desktop-full.jpg" alt="Récapitulatif gratuit entier, Desktop, Dark" loading="lazy" width="2880" height="3312">
+        </figure>
+        <figure>
+          <div class="phone">
+            <img data-variant="light" src="img/c-light-mobile-full.jpg" alt="Récapitulatif gratuit entier, Mobile, Light" loading="lazy" width="780" height="5342">
+            <img data-variant="dark" src="img/c-dark-mobile-full.jpg" alt="Récapitulatif gratuit entier, Mobile, Dark" loading="lazy" width="780" height="5342">
+          </div>
+        </figure>
+      </div>
+    </details>
+  </section>
+
+  <section class="screen" id="complet" aria-labelledby="t-d">
+    <div class="screenHead">
+      <div><p class="eyebrow">Interface D</p><h2 id="t-d">Confirmation · hommage complet</h2></div>
+      <p>Un récapitulatif textuel, sans miniatures ni sélection : 24 photographies et 2 vidéos prêtes, en chiffres dans le sommaire. Les dix ans portent la hiérarchie, sans argumentaire. Une frise donne ensuite l'accès privé de trois mois et l'archivage technique de douze mois, sans date inventée.</p>
+    </div>
+    <div class="pair">
+      <figure class="desk">
+        <img data-variant="light" src="img/d-light-desktop.jpg" alt="Récapitulatif complet, Desktop, Light" loading="lazy" width="2880" height="1800">
+        <img data-variant="dark" src="img/d-dark-desktop.jpg" alt="Récapitulatif complet, Desktop, Dark" loading="lazy" width="2880" height="1800">
+        <figcaption>Desktop · à l'ouverture</figcaption>
+      </figure>
+      <figure>
+        <div class="phone">
+          <img data-variant="light" src="img/d-light-mobile.jpg" alt="Récapitulatif complet, Mobile, Light" loading="lazy" width="780" height="1688">
+          <img data-variant="dark" src="img/d-dark-mobile.jpg" alt="Récapitulatif complet, Mobile, Dark" loading="lazy" width="780" height="1688">
+        </div>
+        <figcaption>Mobile · à l'ouverture</figcaption>
+      </figure>
+    </div>
+    <details>
+      <summary>Voir les compositions entières</summary>
+      <div class="full">
+        <figure class="desk">
+          <img data-variant="light" src="img/d-light-desktop-full.jpg" alt="Récapitulatif complet entier, Desktop, Light" loading="lazy">
+          <img data-variant="dark" src="img/d-dark-desktop-full.jpg" alt="Récapitulatif complet entier, Desktop, Dark" loading="lazy">
+        </figure>
+        <figure>
+          <div class="phone">
+            <img data-variant="light" src="img/d-light-mobile-full.jpg" alt="Récapitulatif complet entier, Mobile, Light" loading="lazy">
+            <img data-variant="dark" src="img/d-dark-mobile-full.jpg" alt="Récapitulatif complet entier, Mobile, Dark" loading="lazy">
+          </div>
+        </figure>
+      </div>
+    </details>
+  </section>
+
+  <div class="notes" id="notes">
+    <section>
+      <p class="eyebrow">Inchangé</p>
+      <h2>Ce que la proposition ne touche pas</h2>
+      <ul>
+        <li>Les règles de publication, l'empreinte envoyée par « Confirmer », la sélection de six photos et les refus serveur.</li>
+        <li>La vérification d'adresse : mêmes étapes, même champ unique à 6 chiffres, même délai de renvoi, et aucune demande quand l'adresse est déjà prouvée.</li>
+        <li>Masters, Hero, stacking, rubriques de l'hommage. Aucun nouvel asset : le grain du papier est un SVG en ligne.</li>
+      </ul>
+    </section>
+    <section>
+      <p class="eyebrow">À valider</p>
+      <h2>Décisions demandées à la PO</h2>
+      <ul>
+        <li>Le portrait de la personne dans l'invitation et en tête de la scène.</li>
+        <li>Les titres « Ce que vos proches découvriront » et, après vérification, « Tout est prêt. ».</li>
+        <li>Les trois étapes affichées pendant la vérification.</li>
+        <li>Les couleurs Dark : olive éclairci et liseré champagne pour l'action principale.</li>
+      </ul>
+    </section>
+    <section>
+      <p class="eyebrow">Dépendances</p>
+      <h2>Avant intégration</h2>
+      <ul>
+        <li>Durées de l'offre complète : textes intégrables seulement après mise en service de 06-F (lot 05-R2).</li>
+        <li>Maquettes en français ; l'anglais et l'espagnol seront composés à l'intégration, sur les mêmes gabarits.</li>
+        <li>Données fictives : Éléonore Vasseur, adresse <code>exemple.fr</code>, photographies de démonstration HERITAGE recadrées.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var buttons = document.querySelectorAll(".switch button");
+    function set(value) {
+      root.setAttribute("data-ambiance", value);
+      buttons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.set === value)); });
+      try { localStorage.setItem("heritage-ambiance", value); } catch (e) {}
+    }
+    var start = "light";
+    try { start = localStorage.getItem("heritage-ambiance") || "light"; } catch (e) {}
+    set(start === "dark" ? "dark" : "light");
+    buttons.forEach(function (b) { b.addEventListener("click", function () { set(b.dataset.set); }); });
+  })();
+</script>
