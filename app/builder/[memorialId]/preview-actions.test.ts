@@ -301,6 +301,13 @@ describe("loadMemorialPreviewAction — QG 008 Lot 3: exactly what « Publier »
       ...fullAnnouncement(),
       gallery: { items: Array.from({ length: count }, (_, i) => ({ mediaId: galleryId(i + 1), caption: null })) },
     }) as MemorialContent;
+  /** The photographs the Preview hands the A13 Gallery (and so its Full Album), in order. */
+  const previewGalleryIds = (result: Awaited<ReturnType<typeof loadMemorialPreviewAction>>) => {
+    if (result.status !== "ready") return null;
+    const gallery = result.assembled.sections.find((s) => s.rendererKey === "GalleryIntemporel");
+    return gallery?.rendererKey === "GalleryIntemporel" ? gallery.props.media.map((m) => m.mediaId) : null;
+  };
+  const sized = () => resolverAnswering((mediaId) => ({ mediaId, readUrl: `https://storage.test/signed/${mediaId}`, width: 1200, height: 1600 }));
 
   it("counts only the other active free drafts for the account warning", async () => {
     resumable(fullAnnouncement(), {}, { accessLevel: "avis" });
@@ -339,7 +346,7 @@ describe("loadMemorialPreviewAction — QG 008 Lot 3: exactly what « Publier »
     expect(result.status === "ready" && result.publication?.digest).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it("avis with 7 photos: the Preview SHOWS the six proposed, offers all seven to choose from", async () => {
+  it("avis with 7 photos (10-A): the Preview SHOWS all seven prepared; the six first are PROPOSED for publication, all seven to choose from", async () => {
     resolverAnswering((mediaId) => ({ mediaId, readUrl: `https://storage.test/signed/${mediaId}`, width: 1200, height: 1600 }));
     resumable(withGallery(7), {}, { accessLevel: "avis" });
     const result = await loadMemorialPreviewAction("claimed-id");
@@ -347,15 +354,39 @@ describe("loadMemorialPreviewAction — QG 008 Lot 3: exactly what « Publier »
     expect(result.publication?.gallery).toMatchObject({ total: 7, limit: 6, proposed: true, selection: [1, 2, 3, 4, 5, 6].map(galleryId) });
     expect(result.publication?.gallery.choices.map((c) => c.mediaId)).toEqual([1, 2, 3, 4, 5, 6, 7].map(galleryId));
     expect(result.publication?.gallery.choices.map((c) => c.readUrl)).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `https://storage.test/signed/${galleryId(n)}`));
-    const assembled = JSON.stringify(result.assembled.sections);
-    for (const n of [1, 2, 3, 4, 5, 6]) expect(assembled).toContain(`https://storage.test/signed/${galleryId(n)}`);
-    expect(assembled).not.toContain(`https://storage.test/signed/${galleryId(7)}`);
+    expect(previewGalleryIds(result)).toEqual([1, 2, 3, 4, 5, 6, 7].map(galleryId));
+  });
+
+  it("10-A — the Preview's extra photographs never reach the fingerprint: it is the one « Publier » recomputes from the six proposed", async () => {
+    sized();
+    resumable(withGallery(8), {}, { accessLevel: "avis" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    if (result.status !== "ready") throw new Error("not ready");
+    const { computePublicationPreview } = await import("@/lib/memorial/publication-preview");
+    const publishedSix = computePublicationPreview({ draft: withGallery(8), accessLevel: "avis", skin: "intemporel", requestedSelection: [1, 2, 3, 4, 5, 6].map(galleryId) });
+    expect(publishedSix.ok && publishedSix.digest).toBe(result.publication?.digest);
+    expect(previewGalleryIds(result)).toHaveLength(8);
+  });
+
+  it("10-A — private media: every gallery photograph of the Preview comes from the Owner/draft resolver of THIS owner and memorial", async () => {
+    resolverAnswering((mediaId) => ({ mediaId, readUrl: `https://storage.test/signed/${mediaId}`, width: 1200, height: 1600 }));
+    resumable(withGallery(8), {}, { accessLevel: "avis" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    if (result.status !== "ready") throw new Error("not ready");
+    expect(createOwnerDraftMediaResolver).toHaveBeenCalledWith({ fake: "media-engine-deps" }, OWNER_ACTOR, "authorized-id");
+    const gallery = result.assembled.sections.find((s) => s.rendererKey === "GalleryIntemporel");
+    const media = gallery?.rendererKey === "GalleryIntemporel" ? gallery.props.media : [];
+    expect(media.map((m) => m.src)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `https://storage.test/signed/${galleryId(n)}`));
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) expect(resolverCalls).toContainEqual({ mediaId: galleryId(n), purpose: "gallery" });
   });
 
   it("a family's choice is shown in the Builder's order; an unacceptable one falls back to the proposal", async () => {
+    sized();
     resumable(withGallery(8), {}, { accessLevel: "avis" });
     const chosen = await loadMemorialPreviewAction("claimed-id", [galleryId(8), galleryId(3)]);
     expect(chosen.status === "ready" && chosen.publication?.gallery).toMatchObject({ proposed: false, selection: [galleryId(3), galleryId(8)] });
+    // 10-A — the choice decides what is published, never what is previewed: the Builder's order, all eight.
+    expect(previewGalleryIds(chosen)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(galleryId));
     const refused = await loadMemorialPreviewAction("claimed-id", [galleryId(1), galleryId(1)]);
     expect(refused.status === "ready" && refused.publication?.gallery).toMatchObject({ proposed: true, selection: [1, 2, 3, 4, 5, 6].map(galleryId) });
   });

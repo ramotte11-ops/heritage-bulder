@@ -5,6 +5,8 @@ import { createGuestDraftV3, updateGuestDraftV3, validateGuestDraftV3, type Gues
 import type { GuestDraftV3ReadResult } from "./guest-draft-v3-store";
 import { loadGuestPreview, projectGuestDraftForPreview, toMemorialPreviewResult, type GuestPreviewStore } from "./guest-preview";
 import type { MemorialContent } from "@/types/memorial";
+import { computePublicationPreview } from "@/lib/memorial/publication-preview";
+import { builderPreviewContent } from "@/lib/memorial/builder-preview-content";
 
 /**
  * QG 003 — the guest Preview adapter: the local V3 draft and its blobs,
@@ -258,4 +260,26 @@ describe("loadGuestPreview", () => {
     expect(source).not.toMatch(/\.save\(|addPhoto|removePhoto|replacePhoto|updatePhotoPlacement/);
     expect(source).not.toMatch(/@supabase|lib\/supabase|fetch\s*\(|XMLHttpRequest|WebSocket|server-media|owner-draft-media-resolver|"use server"/);
   });
+});
+
+/**
+ * Chef 10, lot 10-A — parité invité / connecté. Une fois le brouillon
+ * sauvegardé (transfert : mêmes photographies, même ordre), l'aperçu
+ * connecté d'un hommage gratuit montre la MÊME galerie que l'aperçu invité :
+ * plus aucune disparition apparente de photographies au passage au compte.
+ */
+describe("10-A — parité de la galerie entre l'aperçu invité et l'aperçu connecté (avis)", () => {
+  for (const galleryCount of [3, 6, 7, 8, 12]) {
+    it(`${galleryCount} photographies : même liste, même ordre, mêmes légendes`, () => {
+      const { draft } = completeDraft({ galleryCount });
+      const guest = projectGuestDraftForPreview(draft)!.content;
+      // The saved draft, as the connected Builder reads it after the transfer.
+      const saved = structuredClone(guest);
+      const preview = computePublicationPreview({ draft: saved, accessLevel: "avis", skin: "intemporel" });
+      if (!preview.ok) throw new Error(preview.error.code);
+      const shown = builderPreviewContent({ draft: saved, projection: preview.projection.content, accessLevel: "avis" }).content;
+      const items = (content: MemorialContent) => (content as unknown as { gallery: { items: unknown[] } }).gallery.items;
+      expect(items(shown)).toEqual(items(guest));
+    });
+  }
 });

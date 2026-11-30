@@ -346,6 +346,25 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
     expect(boxes[6].disabled).toBe(true);
   });
 
+  it("10-A — the Preview shows all 8 prepared photographs, the recap C announces the 6 SELECTED, never the previewed count", () => {
+    // What the host now derives from the 10-A Preview: its gallery holds the 8 prepared photographs.
+    const previewed = recap({ galleryCount: 8 });
+    const eight: PreviewPublication["gallery"] = {
+      total: 8,
+      limit: 6,
+      selection: [1, 2, 3, 4, 5, 6].map(id),
+      proposed: true,
+      choices: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ mediaId: id(n), readUrl: `https://storage.test/${n}` })),
+    };
+    renderPanel({ publication: publication({ gallery: eight }), recap: previewed });
+    openPublication();
+    const stage = document.body.textContent ?? "";
+    expect(stage).toMatch(/6 photos sur 8 seront publiées/);
+    expect(stage).toContain("6 photographies");
+    expect(stage).toContain("2 photographies");
+    expect(stage).not.toContain("8 photographies");
+  });
+
   it("unchecking then checking reloads the Preview with the selection in the Builder's order", async () => {
     const reload = vi.fn(async () => true);
     const { rerender } = render(
