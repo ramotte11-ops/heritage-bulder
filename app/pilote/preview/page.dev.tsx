@@ -19,6 +19,7 @@ const REPUBLICATION_STATES: readonly RepublicationState[] = ["unchanged", "ready
  * de production. `notFound()` reste une seconde barrière.
  *
  *   /pilote/preview?variant=light|dark&lang=fr|en|es&hidden=symbolicOfferings,story
+ *                  &publish=avis&offer=1&free=used|expired   (10-B1 : interface E)
  *                  &videos=1&hls=http://localhost:4400/
  *
  * `videos=1` (VID-08) : deux souvenirs vidéo décrits ; `hls` : base d'un flux
@@ -44,10 +45,13 @@ export default async function PreviewPilotPage({
   // 05-R2-B — « La dernière page » : ?publish=avis|complet [&term=active|inactive] [&outcome=…]
   const offer = params.publish === "avis" || params.publish === "complet" ? params.publish : null;
   const republication = REPUBLICATION_STATES.find((value) => value === params.republication);
+  // Chef 10, 10-B1 — ?offer=1 : « E · Le choix de l'offre » ; &free=used|expired : statut gratuit simulé.
+  const freeStatus: "eligible" | "used" | "expired" = params.free === "used" || params.free === "expired" ? params.free : "eligible";
   const publication = offer === null ? null : {
     accessLevel: offer,
     premiumTerm: params.term === "inactive" ? "inactive" : "active",
     ...(republication === undefined ? {} : { republication }),
+    ...(params.offer === "1" ? { offerChoice: { free: freeStatus } } : {}),
   } as const;
   const outcome = PILOT_OUTCOMES.find((value) => value === params.outcome) ??
     (republication === undefined ? "email_unverified" : "republished");

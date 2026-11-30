@@ -32,6 +32,8 @@ import { readPremiumTermActivation, type PremiumTermActivation } from "@/lib/ada
 import { planRepublication, type RepublicationPlan } from "@/lib/memorial/republication";
 import { readRepublicationBasis } from "@/lib/memorial/server-republication";
 import { readMuxHostingConfig } from "@/lib/memorial/video/hosting/mux-config";
+import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publication-status-repository";
+import { describeOfferChoice, isOfferChoiceEnabled, readCompleteOfferPrice } from "@/lib/memorial/offer/offer-choice";
 
 /**
  * Étape 3 — the Builder's private Preview, re-read on the server each time
@@ -152,6 +154,7 @@ export async function loadMemorialPreviewAction(
   }
 
   let otherActiveFreeDrafts = 0;
+  let freeStatus: OwnerFreePublicationStatus = { status: "unknown" };
   if (snapshot.accessLevel === "avis" && snapshot.firstPublishedAt === null) {
     try {
       const accountStatus = await new SupabaseOwnerFreePublicationStatusRepository(
@@ -159,6 +162,7 @@ export async function loadMemorialPreviewAction(
       ).read(access.ownerId);
       if (accountStatus.status === "unknown") return { status: "unavailable" };
       otherActiveFreeDrafts = Math.max(0, accountStatus.activeFreeDrafts - 1);
+      freeStatus = accountStatus;
     } catch {
       // Do not offer a first free publication without the required account
       // warning when the account-wide read could not be established.
@@ -174,14 +178,27 @@ export async function loadMemorialPreviewAction(
       ? await readPremiumTermActivation(supabase, access.memorialId)
       : undefined;
 
+  const described = await describePublication(snapshot, preview, resolveMedia, otherActiveFreeDrafts);
+  // Chef 10, 10-B1 — « E · Le choix de l'offre », derrière son activation
+  // (désactivée par défaut). Affichage seulement : aucun droit n'en découle.
+  const offerChoice = describeOfferChoice({
+    enabled: isOfferChoiceEnabled(),
+    accessLevel: snapshot.accessLevel,
+    firstPublicationOffered: described.readiness === "publishable",
+    freeStatus,
+    price: readCompleteOfferPrice(),
+    now: Date.now(),
+  });
+
   return {
     status: "ready",
     assembled,
     publication: {
-      ...(await describePublication(snapshot, preview, resolveMedia, otherActiveFreeDrafts)),
+      ...described,
       accountEmail,
       ...(republication === null ? {} : { republication: republication.state, digest: republication.digest }),
       ...(premiumTerm === undefined ? {} : { premiumTerm }),
+      ...(offerChoice === undefined ? {} : { offerChoice }),
     },
   };
 }

@@ -1298,6 +1298,262 @@ a.ghost {
   box-shadow: inset 0 0 0 3px rgb(80 40 16 / 0.25), inset 0 0 0 6px rgb(255 220 180 / 0.18), 0 8px 18px -8px rgb(60 30 10 / 0.6);
 }
 
+/* --- E — Le choix de l'offre (Chef 10, 10-B1, maquette V2) ----------- */
+/*
+ * Deux offres de même poids. Le bouton de choix a un fond légèrement plus
+ * soutenu que sa carte, identique pour les deux offres (correction PO 10-B) :
+ * Light #e3e2d4, Dark #36392a ; texte ≥ 9,8:1, contour ≥ 4:1 sur les cartes.
+ */
+.surface[data-ambiance="light"] {
+  --offer-choice: #e3e2d4;
+  --offer-choice-hover: #d9d8c8;
+  --offer-choice-line: rgb(62 74 52 / 0.72);
+  --offer-choice-inset: rgb(255 255 255 / 0.5);
+}
+
+.surface[data-ambiance="dark"] {
+  --offer-choice: #36392a;
+  --offer-choice-hover: #3e4331;
+  --offer-choice-line: rgb(216 191 144 / 0.62);
+  --offer-choice-inset: rgb(255 255 255 / 0.05);
+}
+
+/* Composition V2 : les deux choix et la phrase sous l'offre gratuite sont visibles dès l'ouverture (1440 × 900). */
+.stage[data-step="offer"] .stageBody {
+  padding-top: 2.1rem;
+  padding-bottom: 2.25rem;
+}
+
+.offer .stageIntro {
+  gap: 0.6rem;
+  max-width: 52rem;
+  margin-bottom: 1.6rem;
+}
+
+.offer .stageTitle {
+  font-size: clamp(2rem, 1.3rem + 1.4vw, 2.5rem);
+}
+
+.offer .stageLede {
+  font-size: 1.125rem;
+}
+
+.offerCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.75rem;
+  align-items: stretch;
+}
+
+.offerCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem 1.9rem 1.4rem;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.offerCardComplete {
+  border-color: var(--hair-strong);
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--champagne) 12%, transparent), transparent 60%),
+    var(--paper-2);
+}
+
+.offerCardComplete::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.offerName {
+  margin: 0 0 0.6rem;
+  font-family: var(--f-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bronze);
+}
+
+.offerFigure {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.offerNumber {
+  font-family: var(--f-name);
+  font-size: 3.6rem;
+  font-weight: 500;
+  line-height: 0.95;
+  color: var(--ink);
+}
+
+.offerWords {
+  font-family: var(--f-name);
+  font-size: 3.1rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.offerFigureText {
+  margin: 0.3rem 0 0;
+  font-family: var(--f-serif);
+  font-size: 1.03rem;
+  line-height: 1.45;
+  color: var(--body);
+}
+
+.offerPrice {
+  margin: 0.5rem 0 0;
+  font-family: var(--f-sans);
+  font-size: 0.8125rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.offerPrice b {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.offerPrice i {
+  font-family: var(--f-italic);
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
+.offerContents {
+  margin: 1rem 0 1.2rem;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--hair);
+}
+
+.offerContents li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.48rem 0;
+  border-bottom: 1px solid var(--hair);
+  font-family: var(--f-serif);
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.offerContents li::after {
+  content: "";
+  flex: 1;
+  order: 1;
+  border-bottom: 1px dotted var(--hair-strong);
+  transform: translateY(-0.25em);
+}
+
+.offerContents li span {
+  order: 0;
+}
+
+.offerContents li em {
+  order: 2;
+  font-family: var(--f-italic);
+  font-style: italic;
+  white-space: nowrap;
+  color: var(--bronze);
+}
+
+.offerChoose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3.25rem;
+  margin-top: auto;
+  padding: 0 1.6rem;
+  border: 1px solid var(--offer-choice-line);
+  border-radius: var(--heritage-radius-control, 12px);
+  background: var(--offer-choice);
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--f-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 1px 0 var(--offer-choice-inset) inset, 0 8px 18px -14px rgb(30 36 24 / 0.55);
+  transition: background var(--heritage-motion-fast, 0.15s) ease;
+}
+
+.offerChoose:hover:not(:disabled) {
+  background: var(--offer-choice-hover);
+}
+
+.offerChoose[aria-pressed="true"] {
+  border-color: var(--olive);
+  background: var(--olive);
+  color: var(--on-olive);
+}
+
+.offerChoose:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.offerChoose:focus-visible,
+.offerKey:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.offerUnder {
+  margin: 0.7rem 0 0;
+  text-align: center;
+  font-family: var(--f-italic);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  color: var(--bronze);
+}
+
+.offerNotice {
+  margin: 0.9rem 0 0;
+  padding: 0.85rem 1rem;
+  border-left: 2px solid var(--champagne);
+  background: color-mix(in srgb, var(--recess) 70%, transparent);
+  font-family: var(--f-sans);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--body);
+}
+
+.offerNotice[hidden] {
+  display: none;
+}
+
+.offerKey {
+  display: block;
+  margin: 0.8rem auto 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--f-sans);
+  font-size: 0.8125rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: var(--hair-strong);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
 /* --- Mobile -------------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1560,5 +1816,26 @@ a.ghost {
 
   .formActions .link {
     align-self: center;
+  }
+
+  .offerCards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .offerCard {
+    padding: 1.5rem 1.4rem 1.4rem;
+  }
+
+  .offerNumber {
+    font-size: 3.2rem;
+  }
+
+  .offerWords {
+    font-size: 2.8rem;
+  }
+
+  .offerContents li em {
+    font-size: 0.95rem;
   }
 }

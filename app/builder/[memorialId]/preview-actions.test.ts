@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { MemorialContent, StoredMemorialConfig } from "@/types/memorial";
@@ -509,5 +509,73 @@ describe("loadMemorialPreviewAction — QG 008 Lot 3 (E1): the main photo is nee
     resumable(withoutHeroPhoto(fullAnnouncement()));
     await loadMemorialPreviewAction("claimed-id");
     expect(saveDraftContent).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Chef 10, 10-B1 — « E · Le choix de l'offre » : décrite par le serveur
+ * seulement quand elle est ACTIVÉE (désactivée par défaut), pour la première
+ * publication d'un hommage gratuit, avec l'éligibilité lue du statut officiel
+ * du compte et le tarif configuré — jamais un droit.
+ */
+describe("loadMemorialPreviewAction — 10-B1 : le choix de l'offre", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const openWindow = { status: "window_open", windowUntil: "2999-01-01T00:00:00Z", activeFreeDrafts: 1, maxFreeDrafts: 3 };
+
+  it("DISABLED by default: no offer choice, the publication description is unchanged", async () => {
+    vi.stubEnv("HERITAGE_OFFER_CHOICE", "");
+    readFreePublicationStatus.mockResolvedValue(openWindow);
+    resumable(fullAnnouncement(), {}, { accessLevel: "avis" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    expect(result.status === "ready" && result.publication).toBeTruthy();
+    expect(result.status === "ready" && result.publication && "offerChoice" in result.publication).toBe(false);
+  });
+
+  it("enabled: a first free publication receives both offers, the configured price and its eligibility", async () => {
+    vi.stubEnv("HERITAGE_OFFER_CHOICE", "enabled");
+    vi.stubEnv("HERITAGE_COMPLETE_OFFER_PRICE_CENTS", "9900");
+    readFreePublicationStatus.mockResolvedValue(openWindow);
+    resumable(fullAnnouncement(), {}, { accessLevel: "avis" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    if (result.status !== "ready") throw new Error("not ready");
+    expect(result.publication?.offerChoice).toEqual({
+      free: { eligibility: "eligible", galleryLimit: 6 },
+      complete: { price: { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" }, galleryTarget: 50, maxVideos: 3, maxVideoMinutes: 10, acquisition: "unavailable" },
+    });
+    // Nothing else moves: same level, same fingerprint, same publication readiness.
+    expect(result.publication).toMatchObject({ accessLevel: "avis", readiness: "publishable" });
+  });
+
+  it("enabled: free publication already used, or its period over → said, from the official status", async () => {
+    vi.stubEnv("HERITAGE_OFFER_CHOICE", "enabled");
+    for (const [status, eligibility] of [
+      [{ status: "used", renewsAt: null, activeFreeDrafts: 1, maxFreeDrafts: 3 }, "used"],
+      [{ status: "expired", renewsAt: null, activeFreeDrafts: 1, maxFreeDrafts: 3 }, "expired"],
+      [{ ...openWindow, windowUntil: "2000-01-01T00:00:00Z" }, "expired"],
+    ] as const) {
+      readFreePublicationStatus.mockResolvedValue(status);
+      resumable(fullAnnouncement(), {}, { accessLevel: "avis" });
+      const result = await loadMemorialPreviewAction("claimed-id");
+      expect(result.status === "ready" && result.publication?.offerChoice?.free.eligibility).toBe(eligibility);
+    }
+  });
+
+  it("enabled: no price configured → no price is invented", async () => {
+    vi.stubEnv("HERITAGE_OFFER_CHOICE", "enabled");
+    readFreePublicationStatus.mockResolvedValue(openWindow);
+    resumable(fullAnnouncement(), {}, { accessLevel: "avis" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    expect(result.status === "ready" && result.publication?.offerChoice?.complete.price).toBeNull();
+  });
+
+  it("enabled: a family already Premium, or a tribute already published, never chooses again", async () => {
+    vi.stubEnv("HERITAGE_OFFER_CHOICE", "enabled");
+    readFreePublicationStatus.mockResolvedValue(openWindow);
+    resumable(fullAnnouncement(), {}, { accessLevel: "complet" });
+    const premium = await loadMemorialPreviewAction("claimed-id");
+    expect(premium.status === "ready" && premium.publication?.offerChoice).toBeUndefined();
+    resumable(fullAnnouncement(), {}, { accessLevel: "avis", status: "published", firstPublishedAt: "2026-11-01T00:00:00Z" });
+    const published = await loadMemorialPreviewAction("claimed-id");
+    expect(published.status === "ready" && published.publication?.offerChoice).toBeUndefined();
   });
 });
