@@ -37,14 +37,22 @@ import { readMuxHostingConfig } from "@/lib/memorial/video/hosting/mux-config";
  * Étape 3 — the Builder's private Preview, re-read on the server each time
  * it opens.
  *
- * QG 008 Lot 3 — the Preview shows EXACTLY what « Publier » would publish:
- * it assembles the publication projection (lib/memorial/publication-preview.ts)
- * for the access level stored in the database — never the raw draft — read
- * through the same repository the publication uses, so that both compute
- * the same fingerprint from the same inputs. `requestedSelection` is the
- * family's gallery choice for an `avis` with more than six photos:
- * untrusted, revalidated by the publication policy, and replaced by the
- * default proposal (the first six) when it is not acceptable.
+ * QG 008 Lot 3 — « Publier » publishes the publication projection
+ * (lib/memorial/publication-preview.ts) for the access level stored in the
+ * database — never the raw draft — read through the same repository the
+ * publication uses, so that both compute the same fingerprint from the same
+ * inputs. `requestedSelection` is the family's gallery choice for an `avis`
+ * with more than six photos: untrusted, revalidated by the publication
+ * policy, and replaced by the default proposal (the first six) when it is
+ * not acceptable. It decides what is published, never what is previewed.
+ *
+ * The Preview assembles that projection as `builderPreviewContent` extends it
+ * (lib/memorial/builder-preview-content.ts) — the projection, its fingerprint
+ * and the selection are computed BEFORE and never changed: for a free
+ * tribute, the prepared video (VID-15, « aperçu seulement ») and, beyond six
+ * photographs, the WHOLE prepared gallery in the Builder's order (Chef 10,
+ * lot 10-A: preparing and previewing never depend on the commercial limits
+ * of publication).
  *
  * Read-only: nothing is saved, reconciled or revalidated here. Media are
  * resolved through the Owner/draft resolver (owner-only signed URLs).
@@ -108,10 +116,12 @@ export async function loadMemorialPreviewAction(
   if (!preview.ok) return { status: "unavailable" };
 
   const resolveMedia = createOwnerDraftMediaResolver(createServerMediaEngineDeps(), actor, access.memorialId);
-  // VID-15 — l'aperçu assemble une projection DISTINCTE de celle publiée :
-  // en offre gratuite, la rubrique vidéo préparée y est montrée, marquée
-  // « aperçu seulement ». La projection de publication (`preview`), son
-  // empreinte et la publication elle-même restent inchangées.
+  // VID-15 / 10-A — l'aperçu assemble une projection DISTINCTE de celle
+  // publiée : en offre gratuite, la rubrique vidéo préparée y est montrée,
+  // marquée « aperçu seulement », et la galerie préparée y est entière (les
+  // six premières photographies sur la scène, toutes dans l'album). La
+  // projection de publication (`preview`), sa sélection, son empreinte et la
+  // publication elle-même restent inchangées.
   const shown = builderPreviewContent({
     draft: content,
     projection: republication?.content ?? preview.projection.content,
