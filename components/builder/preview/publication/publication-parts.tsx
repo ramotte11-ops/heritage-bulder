@@ -183,7 +183,7 @@ export function PublicationStage({
 }: {
   language: Language;
   recap: PublicationRecap;
-  step: "recap" | "verify";
+  step: "offer" | "recap" | "verify";
   labelledBy: string;
   children: ReactNode;
   footer: ReactNode;

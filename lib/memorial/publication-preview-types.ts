@@ -69,6 +69,41 @@ export interface PreviewPublication {
    * Always absent for a free tribute.
    */
   premiumTerm?: "active" | "inactive";
+  /**
+   * Chef 10, 10-B1 — « E · Le choix de l'offre ». Present ONLY when the
+   * interface is enabled (`HERITAGE_OFFER_CHOICE=enabled`) for the first
+   * publication of a free tribute; absent, the historical A → C path is
+   * unchanged. Display only: it grants no right (lib/memorial/offer/offer-choice.ts).
+   */
+  offerChoice?: PreviewOfferChoice;
+}
+
+/** The complete offer's price, as configured — never written in a component. */
+export interface CompleteOfferPrice {
+  /** Amount in the currency's minor unit (cents), taxes included. */
+  amountMinor: number;
+  currency: "EUR";
+  taxIncluded: true;
+  payment: "one_time";
+}
+
+export interface PreviewOfferChoice {
+  free: {
+    /** From the account's official status; the database decides again when publishing. */
+    eligibility: "eligible" | "used" | "expired";
+    /** Gallery photographs a free tribute publishes (the policy's own limit). */
+    galleryLimit: number;
+  };
+  complete: {
+    /** `null`: no price is configured, none is shown. */
+    price: CompleteOfferPrice | null;
+    /** PO target for the complete gallery (enforcement: lot 10-B3). */
+    galleryTarget: number;
+    maxVideos: number;
+    maxVideoMinutes: number;
+    /** 10-B1: no way to obtain the complete offer is connected yet. */
+    acquisition: "unavailable";
+  };
 }
 
 /** What the confirmation returns to the Builder (no technical message). */

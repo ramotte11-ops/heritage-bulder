@@ -15,6 +15,7 @@ import type { MediaResolver } from "@/lib/memorial/assembly/media-resolver";
 import { computePublicationPreview } from "@/lib/memorial/publication-preview";
 import { builderPreviewContent, markPreviewOnlySections } from "@/lib/memorial/builder-preview-content";
 import type { PreviewPublication, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
+import { COMPLETE_OFFER_PRICE_VARIABLE, describeOfferChoice, readCompleteOfferPrice } from "@/lib/memorial/offer/offer-choice";
 
 /** VID-08 — vidéos du pilote : deux souvenirs décrits par la famille (A15 et A16 traitées). */
 const PILOT_VIDEOS = [
@@ -44,7 +45,25 @@ export interface PreviewPilotPublication {
   accessLevel: "avis" | "complet";
   premiumTerm: "active" | "inactive";
   republication?: PreviewPublication["republication"];
+  /**
+   * Chef 10, 10-B1 — « E · Le choix de l'offre » montrée dans le pilote
+   * (`?offer=1`), avec le statut gratuit du compte simulé (`?free=used|expired`).
+   */
+  offerChoice?: { free: "eligible" | "used" | "expired" };
 }
+
+/**
+ * 10-B1 — configuration LOCALE provisoire du tarif pour la recette (décision
+ * PO : 99 € TTC, paiement unique). La variable d'environnement prime si elle
+ * est posée ; la source officielle, administrable, relève du lot 10-C.
+ */
+const PILOT_COMPLETE_OFFER_PRICE_CENTS = "9900";
+
+const PILOT_FREE_STATUS = {
+  eligible: { status: "window_open", windowUntil: "2999-01-01T00:00:00Z", activeFreeDrafts: 1, maxFreeDrafts: 3 },
+  used: { status: "used", renewsAt: null, activeFreeDrafts: 1, maxFreeDrafts: 3 },
+  expired: { status: "expired", renewsAt: null, activeFreeDrafts: 1, maxFreeDrafts: 3 },
+} as const;
 
 const DEMO = "/assets/contributions/v1/demo";
 const DEMO_PHOTOS = [
@@ -137,6 +156,19 @@ export async function loadPreviewPilotAction(
     accountEmail: "famille@exemple.fr",
     ...(publication.accessLevel === "complet" ? { premiumTerm: publication.premiumTerm } : {}),
   };
+  if (publication.offerChoice !== undefined) {
+    const offerChoice = describeOfferChoice({
+      enabled: true,
+      accessLevel: publication.accessLevel,
+      firstPublicationOffered: description.readiness === "publishable",
+      freeStatus: PILOT_FREE_STATUS[publication.offerChoice.free],
+      price: readCompleteOfferPrice({
+        [COMPLETE_OFFER_PRICE_VARIABLE]: process.env[COMPLETE_OFFER_PRICE_VARIABLE] ?? PILOT_COMPLETE_OFFER_PRICE_CENTS,
+      }),
+      now: Date.now(),
+    });
+    if (offerChoice !== undefined) description.offerChoice = offerChoice;
+  }
   return { status: "ready", assembled, publication: description };
 }
 

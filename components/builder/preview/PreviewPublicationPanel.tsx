@@ -8,6 +8,7 @@ import type { PublicationRecap as PublicationRecapData } from "@/lib/memorial/pu
 import { PendingActionLabel } from "../PendingActionLabel";
 import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
+import { OfferChoice } from "./publication/OfferChoice";
 import { OpenGlyph, PublicationInvitation, PublicationStage, Seal } from "./publication/publication-parts";
 import styles from "./publication/publication.module.css";
 
@@ -63,7 +64,7 @@ const ERROR_KEYS = {
   failed: "publish.failed",
 } as const;
 
-type StageMode = "recap" | "verify" | "ready";
+type StageMode = "offer" | "recap" | "verify" | "ready";
 
 const STAGE_TITLE_ID = "publication-stage-title";
 
@@ -94,6 +95,8 @@ export function PreviewPublicationPanel({
 
   useEffect(() => {
     if (stage === "recap" || stage === "ready") confirmButton.current?.focus({ preventScroll: true });
+    // 10-B1 — E opens on its first available choice (the free one, unless it is unavailable).
+    if (stage === "offer") document.querySelector<HTMLButtonElement>("[data-offer-choose]:not(:disabled)")?.focus({ preventScroll: true });
   }, [stage]);
 
   useEffect(() => {
@@ -187,9 +190,14 @@ export function PreviewPublicationPanel({
     }
   }
 
+  // Chef 10, 10-B1 — « E · Le choix de l'offre » s'intercale entre A et C
+  // seulement quand le serveur l'a décrite (activée, première publication
+  // d'un hommage gratuit). Sinon, A ouvre C ou D exactement comme avant.
+  const offerChoice = readiness === "publishable" && publication.accessLevel === "avis" ? publication.offerChoice : undefined;
+
   function openStage() {
     if (outcome === "email_unverified") setOutcome(null);
-    setStage("recap");
+    setStage(offerChoice !== undefined ? "offer" : "recap");
   }
 
   function closeStage() {
@@ -375,7 +383,32 @@ export function PreviewPublicationPanel({
   );
 
   let stageNode = null;
-  if (stage === "recap") {
+  if (stage === "offer" && offerChoice !== undefined) {
+    stageNode = (
+      <PublicationStage
+        language={language}
+        recap={recap}
+        step="offer"
+        labelledBy={STAGE_TITLE_ID}
+        footer={
+          <>
+            <p className={styles.actionNote}>{t("offer.footer")}</p>
+            <div className={styles.actionButtons}>{cancelButton}</div>
+          </>
+        }
+      >
+        <OfferChoice
+          language={language}
+          offer={offerChoice}
+          titleId={STAGE_TITLE_ID}
+          busy={busy}
+          // The free choice opens C — the publication itself is unchanged:
+          // the server re-reads the level in the database when confirming.
+          onChooseFree={() => setStage("recap")}
+        />
+      </PublicationStage>
+    );
+  } else if (stage === "recap") {
     const footerLead = free
       ? t("publish.footerFree")
       : t(publication.premiumTerm === "active" ? "publish.footerComplete" : "publish.footerCompleteNeutral");
