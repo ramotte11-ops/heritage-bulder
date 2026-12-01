@@ -6,7 +6,8 @@
 --
 -- Rétablit exactement l'état V8 de QG 008 / QG 017 : les quatre fonctions
 -- d'éligibilité recalculent de nouveau la fin d'une fenêtre avec le réglage
--- général, et la structure 10-B2 est retirée (free_window_length_v1, les
+-- général, et la structure 10-B2 est retirée (free_window_length_v1, le
+-- garde-fou chef10_b2_ambiguities_v1, les
 -- déclencheurs et colonnes window_length, le réglage distinct de
 -- récupération des brouillons, la fonction de rattrapage).
 --
@@ -489,6 +490,7 @@ grant execute on function public.owner_free_publication_status_v1(uuid) to servi
 grant execute on function public.preview_free_draft_save_v1(uuid, text) to service_role;
 
 drop function public.chef10_b2_backfill_durations_v1();
+drop function public.chef10_b2_ambiguities_v1();
 drop function public.free_window_length_v1(uuid, timestamptz);
 drop trigger memorial_access_events_record_window_length on public.memorial_access_events;
 drop trigger free_publication_waivers_record_window_length on public.free_publication_waivers;

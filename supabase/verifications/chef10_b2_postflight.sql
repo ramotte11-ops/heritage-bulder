@@ -107,7 +107,7 @@ select 'B. schéma', 'les quatre fonctions d''éligibilité lisent la durée pro
 
 union all
 
-select 'C. droits', 'free_window_length_v1 et record_free_window_length_v1 : aucun rôle client ni service_role',
+select 'C. droits', 'free_window_length_v1, record_free_window_length_v1 et chef10_b2_ambiguities_v1 : aucun rôle client ni service_role',
        'aucun',
        case when has_function_privilege('anon', 'public.free_window_length_v1(uuid,timestamptz)', 'execute')
               or has_function_privilege('authenticated', 'public.free_window_length_v1(uuid,timestamptz)', 'execute')
@@ -115,6 +115,9 @@ select 'C. droits', 'free_window_length_v1 et record_free_window_length_v1 : auc
               or has_function_privilege('anon', 'public.record_free_window_length_v1()', 'execute')
               or has_function_privilege('authenticated', 'public.record_free_window_length_v1()', 'execute')
               or has_function_privilege('service_role', 'public.record_free_window_length_v1()', 'execute')
+              or has_function_privilege('anon', 'public.chef10_b2_ambiguities_v1()', 'execute')
+              or has_function_privilege('authenticated', 'public.chef10_b2_ambiguities_v1()', 'execute')
+              or has_function_privilege('service_role', 'public.chef10_b2_ambiguities_v1()', 'execute')
             then 'exécutable' else 'aucun' end,
        case when has_function_privilege('anon', 'public.free_window_length_v1(uuid,timestamptz)', 'execute')
               or has_function_privilege('authenticated', 'public.free_window_length_v1(uuid,timestamptz)', 'execute')
@@ -122,6 +125,9 @@ select 'C. droits', 'free_window_length_v1 et record_free_window_length_v1 : auc
               or has_function_privilege('anon', 'public.record_free_window_length_v1()', 'execute')
               or has_function_privilege('authenticated', 'public.record_free_window_length_v1()', 'execute')
               or has_function_privilege('service_role', 'public.record_free_window_length_v1()', 'execute')
+              or has_function_privilege('anon', 'public.chef10_b2_ambiguities_v1()', 'execute')
+              or has_function_privilege('authenticated', 'public.chef10_b2_ambiguities_v1()', 'execute')
+              or has_function_privilege('service_role', 'public.chef10_b2_ambiguities_v1()', 'execute')
             then 'ECHEC' else 'OK' end
 
 union all
@@ -172,14 +178,30 @@ select 'C. droits', 'réglages : aucun droit client',
 
 union all
 
-select 'D. rattrapage', 'aucune fenêtre ouverte dans le cycle de 12 mois sans durée établie (à arbitrer, jamais attribuée)',
+select 'D. rattrapage', 'aucune fenêtre encore dans ses 15 j sans durée établie (journal, dérogations actives ; jamais attribuée)',
        '0',
-       (select count(*)::text from public.memorial_access_events e, public.memorial_access_settings s
-         where s.id and e.event = 'free.window_opened' and e.window_length is null
-           and e.created_at > now() - s.free_window_cycle),
-       case when (select count(*) from public.memorial_access_events e, public.memorial_access_settings s
-                   where s.id and e.event = 'free.window_opened' and e.window_length is null
-                     and e.created_at > now() - s.free_window_cycle) = 0
+       ((select count(*) from public.memorial_access_events e
+          where e.event = 'free.window_opened' and e.window_length is null
+            and e.created_at + interval '360 hours' > now())
+        + (select count(*) from public.free_publication_waivers w
+            where w.window_opened_at is not null and w.window_length is null
+              and w.consumed_at is null and w.revoked_at is null
+              and w.window_opened_at + interval '360 hours' > now()))::text,
+       case when (select count(*) from public.memorial_access_events e
+                   where e.event = 'free.window_opened' and e.window_length is null
+                     and e.created_at + interval '360 hours' > now())
+               + (select count(*) from public.free_publication_waivers w
+                   where w.window_opened_at is not null and w.window_length is null
+                     and w.consumed_at is null and w.revoked_at is null
+                     and w.window_opened_at + interval '360 hours' > now()) = 0
+            then 'OK' else 'ECHEC' end
+
+union all
+
+select 'D. garde-fou', 'aucune ambiguïté bloquante A1 à A5 (chef10_b2_ambiguities_v1)',
+       '0',
+       (select coalesce(sum(a.nombre), 0)::text from public.chef10_b2_ambiguities_v1() a where a.bloquant),
+       case when (select coalesce(sum(a.nombre), 0) from public.chef10_b2_ambiguities_v1() a where a.bloquant) = 0
             then 'OK' else 'ECHEC' end
 
 union all

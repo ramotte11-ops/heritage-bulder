@@ -23,6 +23,9 @@
 -- restent alignés, les brouillons de remplacement héritent de la durée
 -- historique de leur fenêtre.
 --
+-- 0. Garde-fou bloquant : la migration est refusée, sans RIEN changer
+--    (transaction unique), tant qu'une ambiguïté historique non résolue
+--    compromettrait la cohérence des droits (cas A1 à A5).
 -- A. Réglage distinct pour la récupération des brouillons (168 h).
 -- B. Durée propre de chaque fenêtre : colonnes additives, déclencheurs,
 --    détermination des durées historiques (jamais arbitraire), fonction
@@ -35,7 +38,9 @@
 -- Migration RÉAPPLICABLE : chaque étape est idempotente (après un retour
 -- arrière des paramètres comme après un retour arrière structurel).
 --
--- Simulation préalable, en lecture seule :
+-- Contrôles préalables, en lecture seule :
+--   supabase/verifications/chef10_b2_ambiguites.sql (A1 à A5 : tout
+--     « bloquant » non nul fait refuser la migration)
 --   supabase/verifications/chef10_b2_rattrapage_simulation.sql
 -- Contrôles : supabase/verifications/chef10_b2_preflight.sql,
 --             supabase/verifications/chef10_b2_postflight.sql
@@ -43,6 +48,137 @@
 --   supabase/rollbacks/20261201090000_chef10_b2_parameters.down.sql
 --   supabase/rollbacks/20261201090000_chef10_b2_structure.down.sql
 -- =====================================================================
+
+begin;
+
+-- ---------------------------------------------------------------------
+-- 0. Garde-fou bloquant : ambiguïtés historiques (A1 à A5)
+-- ---------------------------------------------------------------------
+-- La durée d'une fenêtre déjà ouverte n'est jamais attribuée
+-- arbitrairement (B2) ; un brouillon ne suit jamais une autre durée que
+-- celle de sa fenêtre (D). Une situation que ces deux règles ne peuvent
+-- pas rendre cohérente — fenêtre encore dans ses 15 jours sans preuve de
+-- durée ou aux preuves contradictoires, brouillon V8 sans ouverture
+-- journalisée, brouillon dont la fenêtre n'a pas 10 jours établis, fenêtre
+-- prolongée dont un brouillon garderait une autre échéance — ferait
+-- diverger le statut officiel, l'échéance enregistrée et la publication,
+-- notamment après un retour arrière des paramètres. La migration est alors
+-- REFUSÉE, avant toute modification, et la transaction est annulée. Ce
+-- blocage est borné : chaque cas bloquant cesse de l'être au plus 15 jours
+-- après l'ouverture de sa fenêtre, ou plus tôt sur arbitrage du QG.
+-- Même requête, en lecture seule : supabase/verifications/chef10_b2_ambiguites.sql.
+-- La fonction lit window_length par to_jsonb : elle vaut avant comme après
+-- la structure 10-B2 (première application et réapplications).
+create or replace function public.chef10_b2_ambiguities_v1()
+returns table (cas text, bloquant boolean, nombre bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with settings as (
+    select s.free_window_cycle as cycle from public.memorial_access_settings s where s.id
+  ),
+  openings as (
+    -- toute ouverture de fenêtre : journal, et dérogations ouvertes (actives ou non)
+    select e.owner_id, e.created_at as opened, true as active,
+           (to_jsonb(e) ->> 'window_length')::interval as recorded
+      from public.memorial_access_events e
+     where e.event = 'free.window_opened'
+    union all
+    select w.owner_id, w.window_opened_at, (w.consumed_at is null and w.revoked_at is null),
+           (to_jsonb(w) ->> 'window_length')::interval
+      from public.free_publication_waivers w
+     where w.window_opened_at is not null
+  ),
+  windows as (
+    -- durée : celle enregistrée, sinon la preuve unique que la migration établit (B2)
+    select o.owner_id, o.opened, o.active, p.proofs,
+           coalesce(o.recorded, case when p.proofs = 1 then p.proven end) as length
+      from openings o
+      cross join lateral (
+        select count(distinct m.free_publish_until - o.opened) as proofs,
+               min(m.free_publish_until - o.opened) as proven
+          from public.memorials m
+         where m.owner_id = o.owner_id
+           and m.free_anchor_at <= o.opened
+           and m.free_publish_until > o.opened
+           and m.free_publish_until - o.opened in (interval '168 hours', interval '240 hours', interval '360 hours')
+      ) p
+  ),
+  drafts as (
+    -- brouillons gratuits ouverts ou rattrapables, fenêtre non nulle
+    select m.id, m.owner_id, m.free_anchor_at, m.free_publish_until,
+           m.free_publish_until - interval '240 hours' as v8_opened
+      from public.memorials m
+     where m.access_level = 'avis' and m.first_published_at is null and m.status <> 'archived'
+       and m.free_anchor_at is not null and m.free_publish_until > m.free_anchor_at
+  ),
+  v8_drafts as (
+    -- forme V8 (ouverture + 240 h) dont la fin à 15 j n'est pas dépassée
+    select d.* from drafts d
+     where d.v8_opened + interval '360 hours' > now()
+       and (d.v8_opened = d.free_anchor_at
+            or exists (select 1 from openings o where o.owner_id = d.owner_id and o.opened = d.v8_opened))
+  )
+  select 'A1 fenêtre sans aucune preuve de durée, encore dans ses 15 j'::text as cas, true as bloquant,
+         count(*) as nombre
+    from windows w
+   where w.length is null and w.proofs = 0 and w.active and w.opened + interval '360 hours' > now()
+  union all
+  select 'A1 fenêtre sans aucune preuve de durée, close, dans le cycle (sans effet)', false, count(*)
+    from windows w, settings s
+   where w.length is null and w.proofs = 0 and w.opened > now() - s.cycle
+     and not (w.active and w.opened + interval '360 hours' > now())
+  union all
+  select 'A2 fenêtre aux preuves contradictoires, encore dans ses 15 j', true, count(*)
+    from windows w
+   where w.length is null and w.proofs > 1 and w.active and w.opened + interval '360 hours' > now()
+  union all
+  select 'A2 fenêtre aux preuves contradictoires, close, dans le cycle (sans effet)', false, count(*)
+    from windows w, settings s
+   where w.length is null and w.proofs > 1 and w.opened > now() - s.cycle
+     and not (w.active and w.opened + interval '360 hours' > now())
+  union all
+  select 'A3 brouillon au format V8 sans ouverture journalisée à son instant', true, count(*)
+    from v8_drafts d
+   where not exists (select 1 from openings o where o.owner_id = d.owner_id and o.opened = d.v8_opened)
+  union all
+  select 'A4 brouillon au format V8 dont la fenêtre n''a pas une durée établie de 10 j', true, count(*)
+    from v8_drafts d
+   where exists (select 1 from windows w
+                  where w.owner_id = d.owner_id and w.opened = d.v8_opened and w.active
+                    and w.length is distinct from interval '240 hours')
+  union all
+  select 'A5 fenêtre de 10 j à prolonger dont un brouillon ouvert garde une autre échéance', true, count(*)
+    from drafts d
+   where exists (select 1 from windows w
+                  where w.owner_id = d.owner_id and w.active
+                    and w.length = interval '240 hours' and w.opened + interval '360 hours' > now()
+                    and d.free_anchor_at <= w.opened and d.free_publish_until > w.opened
+                    and d.free_publish_until <> w.opened + interval '240 hours');
+$$;
+
+revoke all on function public.chef10_b2_ambiguities_v1() from public, anon, authenticated, service_role;
+
+comment on function public.chef10_b2_ambiguities_v1() is
+  'Chef 10, 10-B2. Ambiguïtés historiques A1 à A5 (nombres de lignes, aucune donnée personnelle). Tout cas bloquant non nul fait refuser la migration 10-B2 et le rattrapage. Réservé au propriétaire du schéma.';
+
+do $$
+declare
+  v_blocking bigint;
+  v_detail text;
+begin
+  select coalesce(sum(a.nombre), 0), string_agg(a.cas || ' = ' || a.nombre, ' ; ' order by a.cas)
+    into v_blocking, v_detail
+    from public.chef10_b2_ambiguities_v1() a
+   where a.bloquant and a.nombre > 0;
+  if v_blocking > 0 then
+    raise exception '10-B2 refused: % unresolved ambiguity(ies) [%]; see supabase/verifications/chef10_b2_ambiguites.sql; nothing changed', v_blocking, v_detail
+      using errcode = 'HD500';
+  end if;
+end;
+$$;
 
 -- ---------------------------------------------------------------------
 -- A. Réglage distinct pour la récupération des brouillons
@@ -663,9 +799,9 @@ comment on column public.memorial_access_settings.free_publish_window is
 -- son ouverture HISTORIQUE) n'est pas dépassée devient une fenêtre de
 -- 360 h — journal et dérogation active. C'est ce qui rend aux adresses,
 -- et donc aux brouillons de remplacement, les 15 jours décidés par la PO.
--- Brouillons jamais publiés : une échéance V8 (ancre + 240 h, l'ancre étant
--- l'ouverture de la fenêtre) devient ancre + 360 h, si elle n'est pas déjà
--- dépassée. Hommages gratuits publiés : conservation V8 (fin publique +
+-- Brouillons jamais publiés : une échéance V8 (ouverture + 240 h) devient
+-- ouverture + 360 h SEULEMENT si la fenêtre ouverte à cet instant a
+-- désormais 360 h enregistrées : un brouillon suit toujours sa fenêtre. Hommages gratuits publiés : conservation V8 (fin publique +
 -- 168 h) -> fin publique + 1 080 h, si elle n'est pas déjà dépassée.
 -- Jamais touchés : fenêtres d'une autre durée (M1-A) ou sans durée établie,
 -- fenêtres nulles, lignes archivées, Premium, ancres, premières
@@ -694,6 +830,10 @@ begin
     raise exception '10-B2 durations are not in force; backfill refused, nothing changed'
       using errcode = 'HD500';
   end if;
+  if exists (select 1 from public.chef10_b2_ambiguities_v1() a where a.bloquant and a.nombre > 0) then
+    raise exception '10-B2 backfill refused: unresolved ambiguities (see chef10_b2_ambiguites.sql); nothing changed'
+      using errcode = 'HD500';
+  end if;
 
   update public.memorial_access_events e
      set window_length = interval '360 hours'
@@ -719,17 +859,20 @@ begin
      and m.free_anchor_at is not null
      and m.free_publish_until > m.free_anchor_at
      and m.free_publish_until - interval '240 hours' + interval '360 hours' > v_now
+     -- le brouillon suit SA fenêtre : prolongé seulement si la fenêtre ouverte
+     -- à cet instant a désormais, enregistrés, ses 15 jours
      and (
-       m.free_publish_until - interval '240 hours' = m.free_anchor_at
-       or exists (
+       exists (
          select 1 from public.memorial_access_events ev
           where ev.owner_id = m.owner_id
             and ev.event = 'free.window_opened'
-            and ev.created_at = m.free_publish_until - interval '240 hours')
+            and ev.created_at = m.free_publish_until - interval '240 hours'
+            and ev.window_length = interval '360 hours')
        or exists (
          select 1 from public.free_publication_waivers w
           where w.owner_id = m.owner_id
-            and w.window_opened_at = m.free_publish_until - interval '240 hours')
+            and w.window_opened_at = m.free_publish_until - interval '240 hours'
+            and w.window_length = interval '360 hours')
      );
   get diagnostics v_drafts = row_count;
 
@@ -752,7 +895,7 @@ $$;
 revoke all on function public.chef10_b2_backfill_durations_v1() from public, anon, authenticated, service_role;
 
 comment on function public.chef10_b2_backfill_durations_v1() is
-  'Chef 10, 10-B2. Rattrapage sur les durées 10-B2 : fenêtres V8 encore dans leurs 15 jours -> 360 h ; brouillons -> ancre historique + 15 j ; hommages gratuits publiés -> fin publique historique + 45 j de conservation privée ; jamais au-delà d''une échéance déjà dépassée. Rejouable. Réservé au propriétaire du schéma.';
+  'Chef 10, 10-B2. Rattrapage sur les durées 10-B2 : fenêtres V8 encore dans leurs 15 jours -> 360 h ; brouillons -> ouverture historique + 15 j, seulement avec leur fenêtre ; refusé si une ambiguïté bloquante subsiste ; hommages gratuits publiés -> fin publique historique + 45 j de conservation privée ; jamais au-delà d''une échéance déjà dépassée. Rejouable. Réservé au propriétaire du schéma.';
 
 do $$
 declare
@@ -763,3 +906,5 @@ begin
     v.windows_extended, v.drafts_extended, v.publications_extended;
 end;
 $$;
+
+commit;

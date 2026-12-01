@@ -13,7 +13,8 @@
 --                free_draft_recovery_until, first_published_at,
 --                free_public_until, free_private_until, updated_at
 --           from public.memorials) to stdout with csv header;
--- Puis : supabase/verifications/chef10_b2_rattrapage_simulation.sql.
+-- Puis : supabase/verifications/chef10_b2_ambiguites.sql (TOTAL bloquant = 0,
+-- sinon la migration sera refusée) et chef10_b2_rattrapage_simulation.sql.
 -- =====================================================================
 
 with s as (select * from public.memorial_access_settings where id)
@@ -62,10 +63,12 @@ select 'B. schéma', 'durée propre des fenêtres encore absente (colonnes windo
 
 union all
 
-select 'B. schéma', 'fonction de rattrapage encore absente',
-       'absente',
-       case when to_regprocedure('public.chef10_b2_backfill_durations_v1()') is null then 'absente' else 'présente' end,
-       case when to_regprocedure('public.chef10_b2_backfill_durations_v1()') is null then 'OK' else 'ECHEC' end
+select 'B. schéma', 'fonctions de rattrapage et de garde-fou encore absentes',
+       'absentes',
+       case when to_regprocedure('public.chef10_b2_backfill_durations_v1()') is null
+             and to_regprocedure('public.chef10_b2_ambiguities_v1()') is null then 'absentes' else 'présente(s)' end,
+       case when to_regprocedure('public.chef10_b2_backfill_durations_v1()') is null
+             and to_regprocedure('public.chef10_b2_ambiguities_v1()') is null then 'OK' else 'ECHEC' end
 
 union all
 
