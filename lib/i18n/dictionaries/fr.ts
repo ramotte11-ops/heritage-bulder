@@ -763,9 +763,9 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "firstSave.title": "Votre hommage est sauvegardé",
   "firstSave.body": "Vous pouvez revenir pour poursuivre sa création.",
   "firstSave.freeTitle": "Votre publication gratuite",
-  "firstSave.freeBody": "Vous disposez de 10 jours à compter de cette sauvegarde pour publier gratuitement votre avis.",
+  "firstSave.freeBody": "Vous disposez de 15 jours à compter de cette sauvegarde pour publier gratuitement votre hommage.",
   "firstSave.prepTitle": "Votre temps de préparation",
-  "firstSave.prepBody": "Votre brouillon reste disponible pendant 45 jours pour préparer votre hommage complet, à votre rythme.",
+  "firstSave.prepBody": "Votre brouillon reste disponible pendant 45 jours pour préparer votre hommage, à votre rythme.",
   "firstSave.dismiss": "J'ai compris",
   "publish.freeAccountWarning":
     "En publiant cet hommage gratuitement, vous utilisez la publication gratuite de votre compte pour douze mois.",

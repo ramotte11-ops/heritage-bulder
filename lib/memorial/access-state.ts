@@ -11,10 +11,11 @@ import type { Language } from "@/config/languages";
  * the database, at the database's clock, under the memorial's lock —
  * never from this result, and never from the browser's clock (R2).
  *
- * B14: deadlines are real durations from their event. Since QG 008 (V8):
- * 10 days = 240 h to publish for free, 45 days = 1080 h of preparation,
- * 45 days = 1080 h of public visibility, 7 days = 168 h of recovery after
- * each expiry. Nothing here rounds them to the end of a day. They are
+ * B14: deadlines are real durations from their event. Since 10-B2
+ * (Chef 10): 15 days = 360 h to publish for free, 45 days = 1080 h of
+ * preparation then 7 days = 168 h of draft recovery, 45 days = 1080 h of
+ * public visibility then 45 days = 1080 h of private keeping. The function
+ * only reads the stored deadlines; it never assumes these values. Nothing here rounds them to the end of a day. They are
  * shown in Paris time, so across a DST change the displayed hour moves by
  * one while the duration stays exact.
  *
@@ -31,8 +32,8 @@ import type { Language } from "@/config/languages";
  * - E4 — published, inside an optional correction window (none is set
  *        while L06 is open, so a publication goes straight to E5);
  * - E5 — published and publicly visible;
- * - E6 — public visibility over, recovery period running (7 days);
- * - E7 — publication recovery period over;
+ * - E6 — public visibility over, private keeping running (45 days since 10-B2);
+ * - E7 — private keeping over;
  * - EC — complete level (every Etsy memorial, every upgraded one).
  *
  * `inconsistent` is returned, never guessed around, when the deadlines a
@@ -58,7 +59,7 @@ export interface MemorialAccessDeadlines {
   freeAnchorAt: string | null;
   freePublishUntil: string | null;
   freeDraftUntil: string | null;
-  /** QG 008 — `memorials.free_draft_recovery_until` (free_draft_until + 7 d). */
+  /** QG 008 / 10-B2 — `memorials.free_draft_recovery_until` (free_draft_until + 7 d, `free_draft_recovery_extension`). */
   freeDraftRecoveryUntil: string | null;
   firstPublishedAt: string | null;
   freeCorrectionsUntil: string | null;

@@ -777,9 +777,9 @@ export const en: Record<TranslationKey, string> = {
   "firstSave.title": "Your tribute is saved",
   "firstSave.body": "You can come back to continue creating it.",
   "firstSave.freeTitle": "Your free publication",
-  "firstSave.freeBody": "You have 10 days from this save to publish your notice for free.",
+  "firstSave.freeBody": "You have 15 days from this save to publish your tribute for free.",
   "firstSave.prepTitle": "Your preparation time",
-  "firstSave.prepBody": "Your draft remains available for 45 days to prepare your complete tribute, at your own pace.",
+  "firstSave.prepBody": "Your draft remains available for 45 days to prepare your tribute, at your own pace.",
   "firstSave.dismiss": "Understood",
   "publish.freeAccountWarning":
     "By publishing this tribute for free, you use your account's free publication for twelve months.",

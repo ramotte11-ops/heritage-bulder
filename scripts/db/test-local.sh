@@ -2817,10 +2817,12 @@ echo "== HERITAGE Direct M1-A: free / complete access foundation =="
 # --- A. Backfill, settings, D12 (no implicit level) ---
 check "every existing memorial carries an explicit access level" "0" "$($DB -t -A -c "select count(*) from memorials where access_level is null;")"
 check "every fixture right declares its level explicitly" "0" "$($DB -t -A -c "select count(*) from entitlements where access_level is null;")"
-# QG 008: the V8 values (10 d, 45 d, no correction window, 45 d, 7 d
-# recovery, 12-month quota and cycle, 6 published photos, no avis cap).
-check "settings hold the V8 durations (240 h, 1080 h, none, 1080 h, 168 h) and quotas" \
-  "240:00:00|1080:00:00|-|1080:00:00|168:00:00|1 year|1 year|1|1|6|-" \
+# QG 008, durations 10-B2 (Chef 10): 15 d free window, 45 d preparation,
+# no correction window, 45 d public, 45 d private keeping after the public
+# end, 12-month quota and cycle, 6 published photos, no avis cap; drafts
+# keep their 7 d recovery through the separate setting.
+check "settings hold the 10-B2 durations (360 h, 1080 h, none, 1080 h, 1080 h) and quotas" \
+  "360:00:00|1080:00:00|-|1080:00:00|1080:00:00|1 year|1 year|1|1|6|-" \
   "$($DB -t -A -c "select free_publish_window || '|' || free_draft_retention || '|' || coalesce(free_correction_window::text, '-') || '|' || free_public_duration || '|' || free_private_extension || '|' || free_publication_quota_window || '|' || free_window_cycle || '|' || free_publications_per_owner || '|' || free_active_drafts_per_owner || '|' || avis_gallery_limit || '|' || coalesce(avis_gallery_rows_cap::text, '-') from memorial_access_settings;")"
 
 M1A_OWNER=$($DB -t -A -c "insert into owners (auth_user_id, email) values (gen_random_uuid(), 'm1a-owner@example.test') returning id;")
@@ -2878,7 +2880,7 @@ check "B6: the refusal writes nothing" "$M1A_RIGHTS_BEFORE" "$($DB -t -A -c "sel
 check "a foreign owner cannot anchor the draft" "refused" "$(svc "select outcome from anchor_free_memorial_v1('$M1A_FREE_MEM','$M1A_OTHER');")"
 check "a complete memorial has no free anchor" "not_free" "$(svc "select outcome from anchor_free_memorial_v1('$M1A_ETSY_MEM','$M1A_OWNER');")"
 check "the first confirmation anchors the draft" "anchored" "$(svc "select outcome from anchor_free_memorial_v1('$M1A_FREE_MEM','$M1A_OWNER');")"
-check "B14: real durations from the anchor (10 days, 45 days, +7 days recovery), never rounded" "240|1080|1248" \
+check "B14: real durations from the anchor (15 days, 45 days, +7 days recovery), never rounded" "360|1080|1248" \
   "$($DB -t -A -c "select extract(epoch from (free_publish_until - free_anchor_at))::bigint / 3600 || '|' || extract(epoch from (free_draft_until - free_anchor_at))::bigint / 3600 || '|' || extract(epoch from (free_draft_recovery_until - free_anchor_at))::bigint / 3600 from memorials where id='$M1A_FREE_MEM';")"
 M1A_ANCHOR=$($DB -t -A -c "select free_anchor_at || '|' || free_publish_until || '|' || free_draft_until from memorials where id='$M1A_FREE_MEM';")
 check "a second confirmation never moves the anchor" "already_anchored" "$(svc "select outcome from anchor_free_memorial_v1('$M1A_FREE_MEM','$M1A_OWNER');")"
@@ -2926,14 +2928,14 @@ M1A_LATE_MEM=$(svc "select memorial_id from create_free_memorial_v1('$M1A_LATE_O
 svc "select outcome from anchor_free_memorial_v1('$M1A_LATE_MEM','$M1A_LATE_OWNER');" >/dev/null
 $DB -c "update memorials set free_anchor_at = now() - interval '11 days', free_publish_until = now() - interval '1 day', free_draft_until = now() + interval '34 days' where id='$M1A_LATE_MEM';" >/dev/null
 m1a_ready "$M1A_LATE_MEM" "m1a-late"
-svc_expect_error "after the 10-day window the free publication is refused" "$(m1a_publish_sql "$M1A_LATE_MEM" "$M1A_LATE_OWNER" m1a-late)" "free publication window closed"
+svc_expect_error "after the free window the free publication is refused" "$(m1a_publish_sql "$M1A_LATE_MEM" "$M1A_LATE_OWNER" m1a-late)" "free publication window closed"
 check "the draft stays editable-state draft/ready and unpublished" "ready|true" "$($DB -t -A -c "select status || '|' || (first_published_at is null) from memorials where id='$M1A_LATE_MEM';")"
 
 # F3. Within the window: published, deadlines posed from the real first publication.
 m1a_ready "$M1A_FREE_MEM" "m1a-free"
 M1A_FIRST=$(m1a_publish "$M1A_FREE_MEM" "$M1A_OWNER" m1a-free)
 check "a free publication inside the window succeeds" "published" "$($DB -t -A -c "select status from memorials where id='$M1A_FREE_MEM';")"
-check "B14: no correction window (L06), 45 days public, 7 days recovery, real durations from the first publication" "-|1080|168" \
+check "B14: no correction window (L06), 45 days public, 45 days private keeping (10-B2), real durations from the first publication" "-|1080|1080" \
   "$($DB -t -A -c "select coalesce(free_corrections_until::text, '-') || '|' || extract(epoch from (free_public_until - first_published_at))::bigint / 3600 || '|' || extract(epoch from (free_private_until - free_public_until))::bigint / 3600 from memorials where id='$M1A_FREE_MEM';")"
 check "the deadlines start at the exact first publication" "$M1A_FIRST" "$($DB -t -A -c "select first_published_at from memorials where id='$M1A_FREE_MEM';")"
 check "the first free publication is journaled" "1" "$($DB -t -A -c "select count(*) from memorial_access_events where memorial_id='$M1A_FREE_MEM' and event='free.first_published';")"
@@ -3010,13 +3012,13 @@ $DB -c "update memorials set status='archived' where id='$M1A_BYP_D1';" >/dev/nu
 M1A_BYP_D2=$(svc "select outcome || '|' || memorial_id from create_free_memorial_v1('$M1A_BYP_OWNER','intemporel','light');")
 check "inside the window, an abandoned draft may be replaced" "created" "$(echo "$M1A_BYP_D2" | cut -d'|' -f1)"
 M1A_BYP_D2=$(echo "$M1A_BYP_D2" | cut -d'|' -f2)
-check "the replacement inherits the address's anchor: no new 10 days" "anchored|t" "$(svc "select outcome from anchor_free_memorial_v1('$M1A_BYP_D2','$M1A_BYP_OWNER');")|$($DB -t -A -c "select (a.free_anchor_at = b.free_anchor_at and a.free_publish_until = b.free_publish_until and a.free_draft_until = b.free_draft_until) from memorials a, memorials b where a.id='$M1A_BYP_D1' and b.id='$M1A_BYP_D2';")"
+check "the replacement inherits the address's anchor: no new 15 days" "anchored|t" "$(svc "select outcome from anchor_free_memorial_v1('$M1A_BYP_D2','$M1A_BYP_OWNER');")|$($DB -t -A -c "select (a.free_anchor_at = b.free_anchor_at and a.free_publish_until = b.free_publish_until and a.free_draft_until = b.free_draft_until) from memorials a, memorials b where a.id='$M1A_BYP_D1' and b.id='$M1A_BYP_D2';")"
 check "the window is opened once per cycle" "1" "$($DB -t -A -c "select count(*) from memorial_access_events where owner_id='$M1A_BYP_OWNER' and event='free.window_opened';")"
 
-m1a_age "$M1A_BYP_OWNER" '10 days'
+m1a_age "$M1A_BYP_OWNER" '15 days'
 $DB -c "update memorials set status='archived' where id='$M1A_BYP_D2';" >/dev/null
 M1A_BYP_D3=$(svc "select outcome || '|' || memorial_id from create_free_memorial_v1('$M1A_BYP_OWNER','intemporel','light');")
-check "after the 10 days, the Builder is never blocked: a new draft is created" "created" "$(echo "$M1A_BYP_D3" | cut -d'|' -f1)"
+check "after the 15 days (10-B2), the Builder is never blocked: a new draft is created" "created" "$(echo "$M1A_BYP_D3" | cut -d'|' -f1)"
 M1A_BYP_D3=$(echo "$M1A_BYP_D3" | cut -d'|' -f2)
 check "outside the window, it is anchored with NO free window and no new window is opened" "anchored_without_free_publication|1|t" \
   "$(svc "select outcome from anchor_free_memorial_v1('$M1A_BYP_D3','$M1A_BYP_OWNER');")|$($DB -t -A -c "select count(*) from memorial_access_events where owner_id='$M1A_BYP_OWNER' and event='free.window_opened';")|$($DB -t -A -c "select free_publish_until = free_anchor_at from memorials where id='$M1A_BYP_D3';")"
@@ -3049,7 +3051,7 @@ check "renewal waits until the last free publication is 12 months old (draft cre
   "$(echo "$M1A_PUB_D2" | cut -d'|' -f1)|$(svc "select outcome from anchor_free_memorial_v1('$(echo "$M1A_PUB_D2" | cut -d'|' -f2)','$M1A_PUB_OWNER');")"
 M1A_PUB_D2=$(echo "$M1A_PUB_D2" | cut -d'|' -f2)
 $DB -c "update memorial_access_events set created_at = created_at - interval '6 days' where owner_id='$M1A_PUB_OWNER' and event='free.first_published';" >/dev/null
-check "then the SAME draft receives the new cycle's 10-day window, its preparation unchanged" "free_window_opened|240|t" \
+check "then the SAME draft receives the new cycle's 15-day window (10-B2), its preparation unchanged" "free_window_opened|360|t" \
   "$(svc "select outcome from anchor_free_memorial_v1('$M1A_PUB_D2','$M1A_PUB_OWNER');")|$($DB -t -A -c "select round(extract(epoch from (free_publish_until - now())) / 3600) from memorials where id='$M1A_PUB_D2';")|$($DB -t -A -c "select free_draft_until = free_anchor_at + interval '1080 hours' from memorials where id='$M1A_PUB_D2';")"
 
 # Concurrency: two drafts confirmed at the same instant open ONE window.
@@ -3069,6 +3071,8 @@ done
 wait
 check "two simultaneous confirmations: both anchored, no error" "anchored anchored|0 0" "$(cat "$M1A_CONC_A"/1.out "$M1A_CONC_A"/2.out | grep -v '^$' | tr '\n' ' ' | sed 's/ $//')|$(cat "$M1A_CONC_A"/1.rc "$M1A_CONC_A"/2.rc | tr '\n' ' ' | sed 's/ $//')"
 check "two simultaneous confirmations open exactly one window, shared" "1|1" "$($DB -t -A -c "select (select count(*) from memorial_access_events where owner_id='$M1A_RACE2_OWNER' and event='free.window_opened') || '|' || count(distinct free_anchor_at) from memorials where id in ('$M1A_RACE2_A','$M1A_RACE2_B');")"
+check "10-B2: the shared window carries ONE recorded length (15 days), and both drafts end with it" "360|t" \
+  "$($DB -t -A -c "select extract(epoch from max(window_length))::bigint / 3600 from memorial_access_events where owner_id='$M1A_RACE2_OWNER' and event='free.window_opened';")|$($DB -t -A -c "select bool_and(m.free_publish_until = e.created_at + e.window_length) from memorials m, memorial_access_events e where m.id in ('$M1A_RACE2_A','$M1A_RACE2_B') and e.owner_id = m.owner_id and e.event = 'free.window_opened';")"
 
 # Owner = verified e-mail address.
 expect_error "a second account cannot take the same e-mail address, whatever its case" \
@@ -3135,7 +3139,7 @@ $DB -c "update memorial_drafts set content='{\"gallery\":{\"items\":[$M1A_SEVEN_
 check "a complete draft is not limited to six" "7" "$($DB -t -A -c "select jsonb_array_length(content->'gallery'->'items') from memorial_drafts where memorial_id='$M1A_COMPLETE_MEM';")"
 
 # F8. QG guarantee: an existing free draft stays editable until A+45,
-# even once free publication ended at A+10 — the replacement draft too.
+# even once free publication ended at A+15 (10-B2) — the replacement draft too.
 M1A_KEEP_OWNER=$($DB -t -A -c "insert into owners (auth_user_id, email) values (gen_random_uuid(), 'm1a-keep@example.test') returning id;")
 M1A_KEEP_D1=$(svc "select memorial_id from create_free_memorial_v1('$M1A_KEEP_OWNER','intemporel','light');")
 svc "select outcome from anchor_free_memorial_v1('$M1A_KEEP_D1','$M1A_KEEP_OWNER');" >/dev/null
@@ -3155,7 +3159,7 @@ m1a_edit() {
   # $1 memorial, $2 owner, $3 text -> new revision
   svc "select revision from commit_memorial_draft_edit_v1('$1','$2',(select revision from memorial_drafts where memorial_id='$1'),'ready',null,'{\"hero\":{\"displayName\":\"Avis\",\"photo\":null},\"personWords\":{\"text\":\"$3\"}}','content.saved',array['content.personWords.text']);"
 }
-for age in '11 days' '33 days'; do
+for age in '16 days' '28 days'; do
   m1a_age "$M1A_KEEP_OWNER" "$age"
   M1A_KEEP_T=$($DB -t -A -c "select round(extract(epoch from (now() - free_anchor_at)) / 86400) from memorials where id='$M1A_KEEP';")
   M1A_KEEP_REV=$($DB -t -A -c "select revision from memorial_drafts where memorial_id='$M1A_KEEP';")
@@ -3166,7 +3170,7 @@ for age in '11 days' '33 days'; do
   check "A+$M1A_KEEP_T: the draft stays the owner's one active free draft (B6)" "free_draft_limit" "$(svc "select outcome from create_free_memorial_v1('$M1A_KEEP_OWNER','intemporel','light');")"
   svc_expect_error "A+$M1A_KEEP_T: only the free publication is closed" "$(m1a_publish_current_sql "$M1A_KEEP" "$M1A_KEEP_OWNER" m1a-keep)" "free publication window closed"
 done
-check "A+44: its deadlines are still the original ones (A+10, A+45)" "240|1080" "$($DB -t -A -c "select extract(epoch from (free_publish_until - free_anchor_at))::bigint / 3600 || '|' || extract(epoch from (free_draft_until - free_anchor_at))::bigint / 3600 from memorials where id='$M1A_KEEP';")"
+check "A+44: its deadlines are still the original ones (A+15, A+45)" "360|1080" "$($DB -t -A -c "select extract(epoch from (free_publish_until - free_anchor_at))::bigint / 3600 || '|' || extract(epoch from (free_draft_until - free_anchor_at))::bigint / 3600 from memorials where id='$M1A_KEEP';")"
 check "A+44: the draft can still be upgraded to complete and published" "upgraded|published" "$(svc "select outcome from upgrade_memorial_access_v1('$M1A_KEEP','$M1A_KEEP_OWNER','direct_payment','pay-m1a-keep');")|$(svc "$(m1a_publish_current_sql "$M1A_KEEP" "$M1A_KEEP_OWNER" m1a-keep)" >/dev/null; $DB -t -A -c "select status from memorials where id='$M1A_KEEP';")"
 
 # --- H. upgrade_memorial_access_v1: same memorial, nothing lost ---
@@ -3290,26 +3294,26 @@ q8_published_count() {
 Q8_HERO='{"hero":{"displayName":"Avis","photo":null}}'
 ADMIN_Q8=$($DB -t -A -c "select gen_random_uuid();")
 
-# --- Q1. J10: the free publication window, at its exact boundary ---
+# --- Q1. J15 (10-B2; J10 under V8): the free publication window, at its exact boundary ---
 Q8_J10A_OWNER=$(q8_owner q8-j10-before)
 Q8_J10A=$(q8_draft "$Q8_J10A_OWNER"); q8_anchor "$Q8_J10A" "$Q8_J10A_OWNER" >/dev/null
 q8_ready "$Q8_J10A" q8-j10-before "$Q8_HERO"
-m1a_age "$Q8_J10A_OWNER" '239 hours 59 minutes'
+m1a_age "$Q8_J10A_OWNER" '359 hours 59 minutes'
 svc "$(q8_v2_sql "$Q8_J10A" "$Q8_J10A_OWNER" q8-j10-before avis "$Q8_HERO")" >/dev/null
-check "J10 - 1 min: the free publication succeeds" "published" "$(q8_status "$Q8_J10A")"
+check "J15 - 1 min: the free publication succeeds" "published" "$(q8_status "$Q8_J10A")"
 
 Q8_J10B_OWNER=$(q8_owner q8-j10-at)
 Q8_J10B=$(q8_draft "$Q8_J10B_OWNER"); q8_anchor "$Q8_J10B" "$Q8_J10B_OWNER" >/dev/null
 q8_ready "$Q8_J10B" q8-j10-at "$Q8_HERO"
-m1a_age "$Q8_J10B_OWNER" '240 hours'
-svc_expect_error "J10 exactly: the free publication is refused by the server" \
+m1a_age "$Q8_J10B_OWNER" '360 hours'
+svc_expect_error "J15 exactly: the free publication is refused by the server" \
   "$(q8_v2_sql "$Q8_J10B" "$Q8_J10B_OWNER" q8-j10-at avis "$Q8_HERO")" "free publication window closed"
-check "J10: the refusal leaves the draft unpublished and consumes no quota" "ready|0|0" \
+check "J15: the refusal leaves the draft unpublished and consumes no quota" "ready|0|0" \
   "$(q8_status "$Q8_J10B")|$(q8_published_count "$Q8_J10B_OWNER")|$($DB -t -A -c "select count(*) from memorial_published_snapshots where memorial_id='$Q8_J10B';")"
 Q8_J10B_REV=$($DB -t -A -c "select revision from memorial_drafts where memorial_id='$Q8_J10B';")
-check "J10: the draft itself is still saved after the window (45-day preparation)" "$((Q8_J10B_REV + 1))" \
+check "J15: the draft itself is still saved after the window (45-day preparation)" "$((Q8_J10B_REV + 1))" \
   "$(m1a_edit "$Q8_J10B" "$Q8_J10B_OWNER" "Apres J10")"
-check "J10: the complete offer remains reachable on the same draft" "upgraded" \
+check "J15: the complete offer remains reachable on the same draft" "upgraded" \
   "$(svc "select outcome from upgrade_memorial_access_v1('$Q8_J10B','$Q8_J10B_OWNER','direct_payment','pay-q8-j10');")"
 
 # --- Q2. J45: preparation, recovery, and no reset by a new draft ---
@@ -3366,7 +3370,7 @@ check "avis: short condolences allowed once the family enabled them" "t" "$(q8_a
 check "avis: enriched contributions refused even if enabled (complete only)" "f|f" "$(q8_anon_msg "$Q8_PUB" testimonial)|$(q8_anon_msg "$Q8_PUB" memory_message)"
 check "avis: symbolic gestures are accepted (V8 §6, free and complete)" "recorded" \
   "$(svc "select outcome from record_symbolic_offering_v1('q8-public','bougie',gen_random_uuid());")"
-check "visibility is 45 days from the effective publication, recovery 7 days after" "1080|168" \
+check "visibility is 45 days from the effective publication, private keeping 45 days after (10-B2)" "1080|1080" \
   "$($DB -t -A -c "select extract(epoch from (free_public_until - first_published_at))::bigint / 3600 || '|' || extract(epoch from (free_private_until - free_public_until))::bigint / 3600 from memorials where id='$Q8_PUB';")"
 as_anon "insert into messages (memorial_id, message_type, author_name, content, visible) values ('$Q8_PUB','condolence','Un proche','Pensees.', true);" >/dev/null 2>&1 || true
 as_anon "insert into messages (memorial_id, message_type, author_name, content) values ('$Q8_PUB','testimonial','Un proche','Souvenir.');" >/dev/null 2>&1 || true
@@ -3409,7 +3413,7 @@ $DB -c "update memorials set status='archived' where id='$(echo "$Q8_QUOTA_EARLY
 m1a_age "$Q8_QUOTA_OWNER" '2 days'
 Q8_QUOTA_2=$(svc "select outcome || '|' || memorial_id from create_free_memorial_v1('$Q8_QUOTA_OWNER','intemporel','light');")
 check "12 months + 1 day (rolling): a new free draft is possible" "created" "$(echo "$Q8_QUOTA_2" | cut -d'|' -f1)"
-check "and it opens a fresh 10-day window" "anchored|240" \
+check "and it opens a fresh 15-day window (10-B2)" "anchored|360" \
   "$(q8_anchor "$(echo "$Q8_QUOTA_2" | cut -d'|' -f2)" "$Q8_QUOTA_OWNER")|$($DB -t -A -c "select extract(epoch from (free_publish_until - free_anchor_at))::bigint / 3600 from memorials where id='$(echo "$Q8_QUOTA_2" | cut -d'|' -f2)' and free_anchor_at > now() - interval '1 minute';")"
 
 # --- Q5. Premium content can be prepared, never published for free ---
@@ -3489,7 +3493,7 @@ check "W1: one active waiver per address" "active_waiver_exists" "$(q8_grant "$Q
 check "W1: a reference cannot serve two addresses" "reference_conflict" "$(q8_grant "$Q8_QUOTA_OWNER" q8-w-ref-1)"
 check "W1: the grant is audited once, without personal data" "1|free_publication_waiver.granted|owner" \
   "$($DB -t -A -c "select count(*) || '|' || max(action) || '|' || max(target_type) from admin_audit_events where target_id='$Q8_W_OWNER';")"
-check "W1: with the waiver, the SAME draft receives a new 10-day window, now" "free_window_opened|240" \
+check "W1: with the waiver, the SAME draft receives a new 15-day window (10-B2), now" "free_window_opened|360" \
   "$(q8_anchor "$Q8_W2" "$Q8_W_OWNER")|$($DB -t -A -c "select round(extract(epoch from (free_publish_until - now())) / 3600) from memorials where id='$Q8_W2';")"
 check "W1: anchoring does not consume the waiver" "true|false" \
   "$($DB -t -A -c "select (window_opened_at is not null) || '|' || (consumed_at is not null) from free_publication_waivers where reference='q8-w-ref-1';")"
@@ -3628,7 +3632,10 @@ check "qg008 preflight on the M1-A state: zero ECHEC" "0|t" \
 # grant (insert on messages to anon, Mission 002 RLS tests) is lifted
 # inside a rolled-back transaction while it runs.
 q8_postflight() {
-  $DB -t -A -c "begin;" -c "revoke insert on table messages from anon;" "$@" -f "$REPO_ROOT/supabase/verifications/qg008_lot1_postflight.sql" -c "rollback;" 2>&1
+  # 10-B2 changed two V8 durations on purpose; the QG 008 file grades the V8
+  # rules, so they are put back inside the rolled-back transaction (the
+  # 10-B2 postflight grades the new values).
+  $DB -t -A -c "begin;" -c "revoke insert on table messages from anon;" -c "update memorial_access_settings set free_publish_window = interval '240 hours', free_private_extension = interval '168 hours';" "$@" -f "$REPO_ROOT/supabase/verifications/qg008_lot1_postflight.sql" -c "rollback;" 2>&1
 }
 Q8_POST=$(q8_postflight)
 check "qg008 postflight: zero ECHEC on the final state" "0" "$(echo "$Q8_POST" | grep -c "ECHEC" || true)"
@@ -3707,7 +3714,7 @@ L2_FIRST=$(l2_begin "$L2_OWNER" "$L2_KEY_A" dark "'es'")
 L2_MEM=$(echo "$L2_FIRST" | cut -d'|' -f2)
 check "Lot 2: the first durable save creates and anchors ONE draft" "created|started|anchored" \
   "$(echo "$L2_FIRST" | cut -d'|' -f1)|$(echo "$L2_FIRST" | cut -d'|' -f3)|$(echo "$L2_FIRST" | cut -d'|' -f4)"
-check "Lot 2: the 45 days start at this durable save (anchor = now), 10 days for free publication only" "t|1080|240" \
+check "Lot 2: the 45 days start at this durable save (anchor = now), 15 days for free publication only (10-B2)" "t|1080|360" \
   "$($DB -t -A -c "select free_anchor_at > now() - interval '1 minute' from memorials where id='$L2_MEM';")|$($DB -t -A -c "select extract(epoch from (free_draft_until - free_anchor_at))::bigint / 3600 || '|' || extract(epoch from (free_publish_until - free_anchor_at))::bigint / 3600 from memorials where id='$L2_MEM';")"
 check "Lot 2: the draft belongs to the verified owner, at level avis, in the family's language and ambiance" "avis|draft|es|dark|true" \
   "$($DB -t -A -c "select access_level || '|' || status || '|' || language || '|' || skin_variant || '|' || (owner_id='$L2_OWNER') from memorials where id='$L2_MEM';")"
@@ -3902,7 +3909,7 @@ check "Lot 3: ... after every refusal the memorial is still draft with no snapsh
 IFS='|' read -r L3_LATE_OWNER L3_LATE <<<"$(l3_avis l3-late)"
 L3_LATE_HERO=$(l2_media "$L3_LATE" "$L3_LATE_OWNER" hero ready)
 l3_set_draft "$L3_LATE" "$(l3_hero "$L3_LATE_HERO")"
-m1a_age "$L3_LATE_OWNER" '240 hours 1 minute'
+m1a_age "$L3_LATE_OWNER" '360 hours 1 minute'
 svc_expect_error "Lot 3: window closed -> HD410 from the V8 trigger" "$(l3_v3_sql "$L3_LATE" "$L3_LATE_OWNER" l3-late "$(l3_hero "$L3_LATE_HERO")")" "free publication window closed"
 check "Lot 3: ... rolled back entirely: still draft (never ready), no snapshot" "draft|true|0" "$(l3_state "$L3_LATE")"
 IFS='|' read -r L3_G7_OWNER L3_G7 <<<"$(l3_avis l3-g7)"
@@ -4070,7 +4077,7 @@ l3_set_draft "$L4_R" "$(l3_hero null)"
 L4_R_SLUG=$(l4_expected "$L4_R")
 svc_expect_error "Lot 3 v4: no Hero photo -> HD422 (v3 unchanged)" "$(l4_sql "$L4_R" "$L4_R_OWNER" null "$(l3_hero null)")" "hero photo required"
 check "Lot 3 v4: ... rolled back entirely: slug still NULL, draft, no snapshot" "NULL|draft|true|0" "$(l4_slug "$L4_R")|$(l3_state "$L4_R")"
-m1a_age "$L4_R_OWNER" '240 hours 1 minute'
+m1a_age "$L4_R_OWNER" '360 hours 1 minute'
 L4_R_HERO=$(l2_media "$L4_R" "$L4_R_OWNER" hero ready)
 l3_set_draft "$L4_R" "$(l3_hero "$L4_R_HERO")"
 svc_expect_error "Lot 3 v4: free window closed -> HD410, refused" "$(l4_sql "$L4_R" "$L4_R_OWNER" null "$(l3_hero "$L4_R_HERO")")" "free publication window closed"
@@ -4771,10 +4778,10 @@ check "QG 017: that save is anchored without free publication, on the common dea
 # --- Window closed, nothing published: shared deadline, no free window -----
 G7_B=$(q8_owner g7-b)
 G7_B1=$(l2_begin "$G7_B" "$(g7_key)" light null | cut -d'|' -f2)
-m1a_age "$G7_B" '11 days'
+m1a_age "$G7_B" '16 days'
 G7_BD=$(g7_deadlines "$G7_B1")
 G7_BK=$(g7_key)
-check "QG 017: after the 10-day window, the preview offers no free publication and the SAME preparation deadline" \
+check "QG 017: after the 15-day window (10-B2), the preview offers no free publication and the SAME preparation deadline" \
   "create|1|3|-|-|$(echo "$G7_BD" | cut -d'|' -f2)" "$(g7_preview "$G7_B" "$G7_BK")"
 G7_B2=$(l2_begin "$G7_B" "$G7_BK" light null | cut -d'|' -f2)
 check "QG 017: the new draft gets no free window and does not extend the common deadline; the first is unchanged" \
@@ -4887,7 +4894,7 @@ check "QG 017 A2 (2): ... the same date on every draft" "1" \
 # --- 3. Window elapsed, nothing published ------------------------------------
 A2_EXP=$(q8_owner a2-expired)
 l2_begin "$A2_EXP" "$(g7_key)" light null >/dev/null
-m1a_age "$A2_EXP" '11 days'
+m1a_age "$A2_EXP" '16 days'
 A2_EXP_RENEW=$($DB -t -A -c "select free_period_end_v1(max(created_at), (select free_window_cycle from memorial_access_settings where id)) from memorial_access_events where owner_id='$A2_EXP' and event='free.window_opened';")
 check "QG 017 A2 (3): window elapsed, nothing published — expired, renewal at the end of the window cycle" \
   "expired|unavailable|-|false|0|false|$A2_EXP_RENEW|scheduled|1|3" "$(a2_status "$A2_EXP")"
@@ -6175,6 +6182,420 @@ check "R2: album pages and photo renewals carry the premium marker and preserve 
     select media->>'requires_term_recheck' from read_public_contributions_v2('$F1_ACTIVE_FREE_SLUG',24,null,null,array['photo']);
     select media->>'requires_term_recheck' from read_public_contributions_by_ids_v1('$F1_FREE_SLUG',array['$F2_PREMIUM_PHOTO'::uuid]);
     select media->>'requires_term_recheck' from read_public_contributions_by_ids_v1('$F1_ACTIVE_FREE_SLUG',array['$F2_FREE_PHOTO'::uuid]);" -c 'rollback;' | paste -sd'|')"
+
+# =====================================================================
+# Chef 10 — 10-B2 : durées et cycle de vie, rattrapage sécurisé
+# =====================================================================
+# A dedicated throwaway database is brought to the state JUST BEFORE the
+# 10-B2 migration, filled with one case of each kind (drafts and free
+# publications at every point of their life, a zero window, an inherited
+# anchor, an archived draft, an M1-A window, a window of unprovable
+# length, a waiver, a Premium memorial), simulated, migrated, then graded:
+# each window's own recorded length, the backfill and its idempotence,
+# what it must never touch, the exact limits, privileges, and both
+# rollbacks (commercial parameters, then full structure) with a family at
+# J12, replacements, second drafts, waivers and re-application.
+echo ""
+echo "== Chef 10 — 10-B2: durations, per-window length, lifecycle and safe backfill =="
+B2_MIGRATION="20261201090000_chef10_b2_durations_lifecycle.sql"
+B2_DB_NAME="heritage_b2_backfill_test"
+$PSQL -d postgres -c "create database $B2_DB_NAME template $STANDINS_DB;" >/dev/null
+for f in "$MIGRATIONS_DIR"/*.sql; do
+  [ "$(basename "$f")" = "$B2_MIGRATION" ] && break
+  $PSQL -d $B2_DB_NAME -f "$f" >/dev/null 2>&1
+done
+B2_MAIN_DB="$DB"
+DB="$PSQL -d $B2_DB_NAME"
+# Same QG 004-B bench fixture as the main database (outside public).
+$DB -q <<'SQL'
+create schema bench_fixture;
+create function bench_fixture.autoverify_owner() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.auth_user_id is not null then
+    insert into public.owner_email_verifications (owner_id, auth_user_id, email_normalized, method)
+    values (new.id, new.auth_user_id, lower(btrim(new.email)), 'email_otp')
+    on conflict (owner_id) do update
+       set auth_user_id = excluded.auth_user_id, email_normalized = excluded.email_normalized;
+  end if;
+  return new;
+end;
+$$;
+create trigger zz_bench_autoverify_owner after insert or update of auth_user_id on public.owners
+  for each row execute function bench_fixture.autoverify_owner();
+SQL
+
+b2_owner() { $DB -t -A -c "insert into owners (auth_user_id, email) values (gen_random_uuid(), '$1@example.test') returning id;"; }
+b2_draft() { svc "select memorial_id from create_free_memorial_v1('$1','intemporel','light');"; }
+b2_anchor() { svc "select outcome from anchor_free_memorial_v1('$1','$2');"; }
+b2_hours() { $DB -t -A -c "select extract(epoch from ($2))::bigint / 3600 from memorials where id='$1';"; }
+b2_win() {
+  # $1 owner — recorded lengths of the owner's window openings, oldest first (hours or "null")
+  $DB -t -A -c "select coalesce(string_agg(coalesce((extract(epoch from window_length)::bigint / 3600)::text, 'null'), ',' order by created_at), '-') from memorial_access_events where owner_id='$1' and event='free.window_opened';"
+}
+b2_status() {
+  # $1 owner, $2 draft — official status, and whether its date is the draft's stored deadline
+  $DB -t -A -c "select s.free_status || '|' || s.window_status || '|' || coalesce((s.window_until = m.free_publish_until)::text, 'no date') from owner_free_publication_status_v1('$1') s, memorials m where m.id='$2';"
+}
+b2_grant() { svc "select outcome from grant_free_publication_waiver_v1('$1','$B2_ADMIN','$2','Deuxieme deces dans la famille');"; }
+b2_shift_all() {
+  # $1 interval — moves EVERY owner's free history back in time (the whole clock moves forward)
+  local o
+  for o in $($DB -t -A -c "select id from owners;"); do m1a_age "$o" "$1"; done
+  $DB -c "update free_publication_waivers set granted_at = granted_at - interval '$1', window_opened_at = window_opened_at - interval '$1';" >/dev/null
+}
+B2_ADMIN=$($DB -t -A -c "select gen_random_uuid();")
+
+check "10-B2 pre-state: the preflight grades the V8 state (zero ECHEC)" "0" \
+  "$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_preflight.sql" 2>&1 | grep -c "ECHEC" || true)"
+
+# D1 — a fresh draft, window of 10 days still open.
+B2_O1=$(b2_owner b2-d1); B2_D1=$(b2_draft "$B2_O1"); b2_anchor "$B2_D1" "$B2_O1" >/dev/null
+# D2 — anchored 12 days ago: closed under V8, open under 10-B2.
+B2_O2=$(b2_owner b2-d2); B2_D2=$(b2_draft "$B2_O2"); b2_anchor "$B2_D2" "$B2_O2" >/dev/null; m1a_age "$B2_O2" '12 days'
+# D3 — anchored 16 days ago: closed under both.
+B2_O3=$(b2_owner b2-d3); B2_D3=$(b2_draft "$B2_O3"); b2_anchor "$B2_D3" "$B2_O3" >/dev/null; m1a_age "$B2_O3" '16 days'
+# D4 — a zero window: the address already used its free publication (P4b).
+B2_O4=$(b2_owner b2-d4); B2_P4B=$(b2_draft "$B2_O4"); b2_anchor "$B2_P4B" "$B2_O4" >/dev/null
+m1a_ready "$B2_P4B" "b2-quota"; m1a_publish "$B2_P4B" "$B2_O4" b2-quota >/dev/null
+B2_D4=$(b2_draft "$B2_O4")
+check "10-B2 fixture: the second draft of a used address is anchored without free window" "anchored_without_free_publication" "$(b2_anchor "$B2_D4" "$B2_O4")"
+# D5 — a replacement draft inherits the address's anchor (3 days ago).
+B2_O5=$(b2_owner b2-d5); B2_D5A=$(b2_draft "$B2_O5"); b2_anchor "$B2_D5A" "$B2_O5" >/dev/null; m1a_age "$B2_O5" '3 days'
+B2_D5B=$(b2_draft "$B2_O5"); b2_anchor "$B2_D5B" "$B2_O5" >/dev/null
+check "10-B2 fixture: the replacement inherits the address's anchor and window" "true|true" \
+  "$($DB -t -A -c "select (a.free_anchor_at = b.free_anchor_at)::text || '|' || (a.free_publish_until = b.free_publish_until)::text from memorials a, memorials b where a.id='$B2_D5A' and b.id='$B2_D5B';")"
+# D6 — an archived draft, anchored 2 days ago.
+B2_O6=$(b2_owner b2-d6); B2_D6=$(b2_draft "$B2_O6"); b2_anchor "$B2_D6" "$B2_O6" >/dev/null; m1a_age "$B2_O6" '2 days'
+$DB -c "update memorials set status='archived' where id='$B2_D6';" >/dev/null
+# D7 — a window of the M1-A length (7 days), still open.
+B2_O7=$(b2_owner b2-d7); B2_D7=$(b2_draft "$B2_O7"); b2_anchor "$B2_D7" "$B2_O7" >/dev/null
+$DB -c "update memorials set free_publish_until = free_anchor_at + interval '168 hours' where id='$B2_D7';" >/dev/null
+# DU — a window whose length no deadline proves (200 h), 13 months ago: it must stay unknown.
+B2_OU=$(b2_owner b2-unknown); B2_DU=$(b2_draft "$B2_OU"); b2_anchor "$B2_DU" "$B2_OU" >/dev/null
+$DB -c "update memorials set free_publish_until = free_anchor_at + interval '200 hours' where id='$B2_DU';" >/dev/null
+m1a_age "$B2_OU" '13 months'
+# A1 (closed) — a window of the 12-month cycle that no deadline proves (200 h), opened 20 days ago:
+# closed whatever its length, reported "sans effet", its length never attributed.
+B2_OA=$(b2_owner b2-a1-closed); B2_DA=$(b2_draft "$B2_OA"); b2_anchor "$B2_DA" "$B2_OA" >/dev/null
+$DB -c "update memorials set free_publish_until = free_anchor_at + interval '200 hours' where id='$B2_DA';" >/dev/null
+m1a_age "$B2_OA" '20 days'
+# P1..P4 — free publications at each point of their life.
+b2_published() {
+  # $1 label, $2 age — a free tribute published, then moved back in time
+  local o m
+  o=$(b2_owner "$1"); m=$(b2_draft "$o"); b2_anchor "$m" "$o" >/dev/null
+  m1a_ready "$m" "$1"; m1a_publish "$m" "$o" "$1" >/dev/null
+  [ "$2" != "0" ] && m1a_age "$o" "$2"
+  echo "$m"
+}
+B2_P1=$(b2_published b2-p1 0)           # still public
+B2_P2=$(b2_published b2-p2 '50 days')   # public ended 5 d ago, V8 private keeping running
+B2_P3=$(b2_published b2-p3 '55 days')   # V8 keeping over 3 d ago, new one still running
+B2_P4=$(b2_published b2-p4 '100 days')  # even the new keeping ended 10 d ago
+# W — a waiver window opened under V8: the address published (WP), then a waiver opens a window for WD.
+B2_OW=$(b2_owner b2-waiver); B2_WP=$(b2_draft "$B2_OW"); b2_anchor "$B2_WP" "$B2_OW" >/dev/null
+m1a_ready "$B2_WP" "b2-waiver-pub"; m1a_publish "$B2_WP" "$B2_OW" b2-waiver-pub >/dev/null
+check "10-B2 fixture: the waiver is granted under V8" "granted" "$(b2_grant "$B2_OW" b2-w-ref-1)"
+B2_WD=$(b2_draft "$B2_OW")
+check "10-B2 fixture: the waiver opens a 10-day window under V8" "anchored|240" \
+  "$(b2_anchor "$B2_WD" "$B2_OW")|$(b2_hours "$B2_WD" "free_publish_until - free_anchor_at")"
+# P5 — a Premium memorial (Etsy).
+B2_O9=$(b2_owner b2-premium)
+B2_ETSY_ENT=$($DB -t -A -c "insert into entitlements (access_level, source, offer_id, external_order_id) values ('complet','etsy','intemporel','b2-etsy-order') returning id;")
+B2_PREMIUM=$(svc "select memorial_id from redeem_entitlement('$B2_ETSY_ENT','$B2_O9','person','intemporel','light');")
+# A contribution on a free publication, to prove it survives.
+$DB -c "insert into messages (memorial_id, message_type, author_name, content) values ('$B2_P2','condolence','Un proche','Pensées.');" >/dev/null 2>&1 || true
+
+check "10-B2 fixture: V8 shapes before the migration (D2 closed, P2 keeping 7 d)" "false|168" \
+  "$($DB -t -A -c "select (free_publish_until > now())::text from memorials where id='$B2_D2';")|$(b2_hours "$B2_P2" "free_private_until - free_public_until")"
+
+B2_SIM_BEFORE=$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_rattrapage_simulation.sql" 2>&1)
+echo "$B2_SIM_BEFORE" | sed 's/^/    simulation: /'
+check "10-B2 simulation (read only): 9 windows, 5 draft deadlines and 5 publications to extend, case by case" \
+  "B1 brouillon, fenêtre de 10 j encore ouverte|prolongé : ancre historique + 15 j|4,B2 brouillon, 10 j dépassés mais pas 15|prolongé : ancre historique + 15 j|1,B3 brouillon, 15 j dépassés|inchangé|1,B4 brouillon sans droit gratuit (fenêtre nulle)|inchangé|1,B5 brouillon, fenêtre d'une autre forme (M1-A)|inchangé|3,B7 brouillon archivé|inchangé|1,C1 hommage Premium (jamais touché)|inchangé|1,F1 fenêtre de 10 j encore dans ses 15 j|prolongée : ouverture historique + 15 j|8,F1 fenêtre de 10 j encore dans ses 15 j (dérogation)|prolongée : ouverture historique + 15 j|1,F2 fenêtre de 10 j au-delà de 15 j|inchangé|4,F3 fenêtre d'une autre durée (M1-A)|inchangé|1,F5 fenêtre de durée non établie (jamais attribuée)|inchangé|2,P1 hommage gratuit encore public|prolongé : fin publique historique + 45 j|3,P2 conservation privée de 7 j en cours|prolongé : fin publique historique + 45 j|1,P3 7 j terminés, nouvelle échéance non dépassée|prolongé : fin publique historique + 45 j|1,P4 nouvelle échéance (fin publique + 45 j) déjà dépassée|inchangé|1,TOTAL à prolonger||19" \
+  "$(echo "$B2_SIM_BEFORE" | paste -sd',')"
+B2_SIM_RO=$($DB -t -A -c "select md5(string_agg(row(id, free_publish_until, free_private_until, updated_at)::text, ',' order by id)) from memorials;")
+$DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_rattrapage_simulation.sql" >/dev/null 2>&1
+check "10-B2 simulation changes nothing" "$B2_SIM_RO" \
+  "$($DB -t -A -c "select md5(string_agg(row(id, free_publish_until, free_private_until, updated_at)::text, ',' order by id)) from memorials;")"
+
+# Ambiguities A1 to A5 (official read-only verification) and the blocking guard.
+B2_AMB_FILE="$REPO_ROOT/supabase/verifications/chef10_b2_ambiguites.sql"
+b2_amb() { $DB -t -A -f "$B2_AMB_FILE" 2>&1; }
+b2_amb_line() { b2_amb | grep "^$1" | grep "|$2|" | cut -d'|' -f3; }
+check "ambiguities before the migration: the closed A1 window is reported without effect; nothing blocks" "6|1|TOTAL bloquant|t|0" \
+  "$(b2_amb | grep -c '|t|0$')|$(b2_amb_line 'A1 ' f)|$(b2_amb | grep '^TOTAL')"
+b2_dump() {
+  # $1 database — fingerprint of its whole schema and data (fails loudly if pg_dump fails)
+  local dump
+  dump=$("$PG_BINDIR/pg_dump" -h "$SOCKET_DIR" -U postgres -d "$1") || { echo "pg_dump-failed-$RANDOM$RANDOM"; return 0; }
+  # pg_dump >= 16.10 frames the dump with a random \restrict key: drop those two lines only
+  printf '%s' "$dump" | grep -v '^\\\(un\)\?restrict ' | md5sum | cut -d' ' -f1
+}
+b2_refused() {
+  # $1 label, $2 database holding blocking ambiguities — the migration must refuse and leave the dump identical
+  local before out
+  before=$(b2_dump "$2")
+  out=$($PSQL -d "$2" -v ON_ERROR_STOP=1 -f "$MIGRATIONS_DIR/$B2_MIGRATION" 2>&1 || true)
+  check "$1: the migration is refused, nothing changed (identical dump)" "1|$before" \
+    "$(echo "$out" | grep -c '10-B2 refused: ' || true)|$(b2_dump "$2")"
+}
+b2_extra_draft() {
+  # $1 owner, $2 sibling draft, $3 hours — a second avis draft in the sibling's window, ending at opening + $3
+  local m
+  m=$(m1a_avis_draft "$1")
+  $DB -c "update memorials n set free_anchor_at = s.free_anchor_at, free_publish_until = s.free_anchor_at + interval '$3 hours', free_draft_until = s.free_draft_until from memorials s where s.id='$2' and n.id='$m';" >/dev/null
+  echo "$m"
+}
+b2_case() {
+  # $1 database name — a copy of the pre-migration state; DB now points to it
+  $PSQL -d postgres -c "create database $1 template $B2_DB_NAME;" >/dev/null
+  DB="$PSQL -d $1"
+}
+b2_case_end() { DB="$PSQL -d $B2_DB_NAME"; $PSQL -d postgres -c "drop database $1;" >/dev/null; }
+
+# A1 (blocking) — dedicated case: a window opened today that no deadline proves.
+b2_case heritage_b2_a1
+B2_X=$(b2_owner b2-a1-open); B2_XD=$(b2_draft "$B2_X"); b2_anchor "$B2_XD" "$B2_X" >/dev/null
+$DB -c "update memorials set free_publish_until = free_anchor_at + interval '200 hours' where id='$B2_XD';" >/dev/null
+check "A1: a window still within 15 days without any proof of length blocks (verification)" "1|1" "$(b2_amb_line 'A1 ' t)|$(b2_amb | grep '^TOTAL' | cut -d'|' -f3)"
+b2_refused "A1" heritage_b2_a1
+check "A1: after the refusal, no 10-B2 object exists and the V8 settings are intact" "true|240:00:00|0" \
+  "$($DB -t -A -c "select (to_regprocedure('public.chef10_b2_ambiguities_v1()') is null and to_regprocedure('public.free_window_length_v1(uuid,timestamptz)') is null and to_regprocedure('public.chef10_b2_backfill_durations_v1()') is null)::text || '|' || free_publish_window from memorial_access_settings;")|$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_preflight.sql" 2>&1 | grep -c ECHEC || true)"
+b2_case_end heritage_b2_a1
+
+# A2 + A4 — contradictory proofs (240 h and 168 h): the V8 draft's window has no established 10 days.
+b2_case heritage_b2_a2
+B2_X=$(b2_owner b2-a2); B2_XD=$(b2_draft "$B2_X"); b2_anchor "$B2_XD" "$B2_X" >/dev/null
+b2_extra_draft "$B2_X" "$B2_XD" 168 >/dev/null
+check "A2 and A4: contradictory proofs block (verification: A2 1, A4 1, total 2)" "1|1|2" \
+  "$(b2_amb_line 'A2 ' t)|$(b2_amb_line 'A4 ' t)|$(b2_amb | grep '^TOTAL' | cut -d'|' -f3)"
+b2_refused "A2/A4" heritage_b2_a2
+b2_case_end heritage_b2_a2
+
+# A3 — a V8 draft whose window opening was never journaled.
+b2_case heritage_b2_a3
+B2_X=$(b2_owner b2-a3); B2_XD=$(b2_draft "$B2_X"); b2_anchor "$B2_XD" "$B2_X" >/dev/null
+$DB -c "delete from memorial_access_events where owner_id='$B2_X' and event='free.window_opened';" >/dev/null
+check "A3: a V8 draft without journaled opening blocks (verification)" "1|1" "$(b2_amb_line 'A3 ' t)|$(b2_amb | grep '^TOTAL' | cut -d'|' -f3)"
+b2_refused "A3" heritage_b2_a3
+b2_case_end heritage_b2_a3
+
+# A5 — a 10-day window to extend while one of its open drafts keeps another deadline (100 h).
+b2_case heritage_b2_a5
+B2_X=$(b2_owner b2-a5); B2_XD=$(b2_draft "$B2_X"); b2_anchor "$B2_XD" "$B2_X" >/dev/null
+b2_extra_draft "$B2_X" "$B2_XD" 100 >/dev/null
+check "A5: a window to extend with a draft keeping another deadline blocks (verification)" "1|1" "$(b2_amb_line 'A5 ' t)|$(b2_amb | grep '^TOTAL' | cut -d'|' -f3)"
+b2_refused "A5" heritage_b2_a5
+b2_case_end heritage_b2_a5
+DB="$PSQL -d $B2_DB_NAME"
+
+# What the backfill must never touch: everything but the deadlines it is allowed to move.
+b2_frozen() {
+  $DB -t -A -c "select md5(string_agg(row(id, owner_id, entitlement_id, status, slug, access_level, access_level_changed_at, first_published_at, free_anchor_at, free_draft_until, free_draft_recovery_until, free_public_until, free_corrections_until, complete_started_at, complete_until, complete_recovery_until, complete_archive_until, complete_pending_publication, created_at, updated_at)::text, ',' order by id)) from memorials;"
+}
+b2_others() {
+  $DB -t -A -c "select (select count(*) || ':' || coalesce(md5(string_agg(row(m.*)::text, ',' order by m.id)), '-') from messages m) || '|' || (select count(*) || ':' || coalesce(md5(string_agg(row(s.*)::text, ',' order by s.memorial_id)), '-') from memorial_published_snapshots s) || '|' || (select count(*) || ':' || coalesce(md5(string_agg(row(d.*)::text, ',' order by d.memorial_id)), '-') from memorial_drafts d) || '|' || (select count(*) || ':' || coalesce(md5(string_agg(row(e.id, e.memorial_id, e.owner_id, e.event, e.from_level, e.to_level, e.source, e.external_reference, e.created_at)::text, ',' order by e.id)), '-') from memorial_access_events e) || '|' || (select count(*) || ':' || coalesce(md5(string_agg(row(w.id, w.owner_id, w.reference, w.granted_at, w.window_opened_at, w.consumed_at, w.revoked_at)::text, ',' order by w.id)), '-') from free_publication_waivers w) || '|' || (select count(*) from entitlements) || '|' || (select count(*) from media);"
+}
+B2_FROZEN_BEFORE=$(b2_frozen); B2_OTHERS_BEFORE=$(b2_others)
+B2_DEADLINES_BEFORE=$($DB -t -A -c "select string_agg(id || '=' || coalesce(free_publish_until::text, '-') || '/' || coalesce(free_private_until::text, '-'), ',' order by id) from memorials where id in ('$B2_D3','$B2_D4','$B2_D6','$B2_D7','$B2_DU','$B2_P4','$B2_PREMIUM');")
+
+B2_APPLY=$($PSQL -d $B2_DB_NAME -v ON_ERROR_STOP=1 -f "$MIGRATIONS_DIR/$B2_MIGRATION" 2>&1; echo "exit=$?")
+check "10-B2 migration applies and reports its backfill (9 windows, 5 drafts, 5 publications)" "1|exit=0" \
+  "$(echo "$B2_APPLY" | grep -c "10-B2 backfill: 9 window(s) extended to 15 days, 5 draft deadline(s) extended to 15 days, 5 free publication(s) given 45 days of private keeping" || true)|$(echo "$B2_APPLY" | tail -1)"
+check "the migration changed nothing but the allowed deadlines and window lengths: anchors, first publications, public ends, recoveries, Premium terms, updated_at, journal, waivers, drafts, snapshots, contributions, rights and media are byte-identical" "$B2_FROZEN_BEFORE|$B2_OTHERS_BEFORE" "$(b2_frozen)|$(b2_others)"
+check "10-B2 postflight: zero ECHEC after the migration" "0" \
+  "$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_postflight.sql" 2>&1 | grep -c "ECHEC" || true)"
+check "10-B2 postflight grades every expected control (20 OK)" "20" \
+  "$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_postflight.sql" 2>&1 | grep -c "|OK$" || true)"
+check "10-B2 preflight now refuses to migrate again from scratch (the V8 state is gone)" "1" \
+  "$( [ "$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_preflight.sql" 2>&1 | grep -c "ECHEC" || true)" -gt 0 ] && echo 1 || echo 0)"
+check "the postflight flags an open window whose length is unknown (never silently attributed)" "1" \
+  "$($DB -t -A -c "begin;" -c "update memorial_access_events set window_length = null where owner_id='$B2_O1' and event='free.window_opened';" -f "$REPO_ROOT/supabase/verifications/chef10_b2_postflight.sql" -c "rollback;" 2>&1 | grep "sans durée établie" | grep -c "ECHEC" || true)"
+
+check "after the migration: the official verification and the migration's own guard give the same answer" \
+  "$(b2_amb | grep -v '^TOTAL')" "$($DB -t -A -c "select cas, bloquant, nombre from chef10_b2_ambiguities_v1() order by 1, 2;")"
+check "after the migration: nothing blocks; the closed A1 window keeps an unknown length (never attributed)" "TOTAL bloquant|t|0|1|null" \
+  "$(b2_amb | grep '^TOTAL')|$(b2_amb_line 'A1 ' f)|$(b2_win "$B2_OA")"
+# Each window's own length.
+check "windows: 10 days still within 15 -> 360 h; past 15 days -> 240 h kept; M1-A -> 168 h; unprovable -> null" "360|240|168|null" \
+  "$(b2_win "$B2_O1")|$(b2_win "$B2_O3")|$(b2_win "$B2_O7")|$(b2_win "$B2_OU")"
+check "the waiver's window keeps its own length too (journal and waiver: 15 days)" "360,360|360" \
+  "$(b2_win "$B2_OW")|$($DB -t -A -c "select extract(epoch from window_length)::bigint / 3600 from free_publication_waivers where owner_id='$B2_OW';")"
+check "the waiver's draft ends with its window; the official status agrees" "360|window_open|waiver_inherit|true" \
+  "$(b2_hours "$B2_WD" "free_publish_until - free_anchor_at")|$(b2_status "$B2_OW" "$B2_WD")"
+# Drafts.
+check "D1: a 10-day window becomes 15 days from its historical anchor" "360" "$(b2_hours "$B2_D1" "free_publish_until - free_anchor_at")"
+check "D2: beyond 10 days but within 15, the draft is eligible again (anchor unchanged)" "360|true|already_anchored" \
+  "$(b2_hours "$B2_D2" "free_publish_until - free_anchor_at")|$($DB -t -A -c "select (free_publish_until > now())::text from memorials where id='$B2_D2';")|$(b2_anchor "$B2_D2" "$B2_O2")"
+check "D2: the official status agrees with its stored deadline" "window_open|inherit|true" "$(b2_status "$B2_O2" "$B2_D2")"
+check "D2: its free publication now succeeds, with 45 days of private keeping" "published|1080|1080" \
+  "$(m1a_ready "$B2_D2" b2-d2; m1a_publish "$B2_D2" "$B2_O2" b2-d2 >/dev/null; $DB -t -A -c "select status from memorials where id='$B2_D2';")|$(b2_hours "$B2_D2" "free_public_until - first_published_at")|$(b2_hours "$B2_D2" "free_private_until - free_public_until")"
+check "D3: beyond 15 days, nothing reopens" "240" "$(b2_hours "$B2_D3" "free_publish_until - free_anchor_at")"
+m1a_ready "$B2_D3" b2-d3
+svc_expect_error "D3: a draft past 15 days cannot be published for free" "$(m1a_publish_sql "$B2_D3" "$B2_O3" b2-d3)" "free publication window closed"
+check "D4: a zero window stays a zero window and gains no free right; the quota is not reset" "0|used|1" \
+  "$(b2_hours "$B2_D4" "free_publish_until - free_anchor_at")|$(svc "select free_status from owner_free_publication_status_v1('$B2_O4');")|$($DB -t -A -c "select count(*) from memorial_access_events where owner_id='$B2_O4' and event='free.first_published';")"
+check "D5: the inherited anchor is preserved; both drafts get the same 15-day window" "true|true|360" \
+  "$($DB -t -A -c "select (a.free_anchor_at = b.free_anchor_at)::text || '|' || (a.free_publish_until = b.free_publish_until)::text from memorials a, memorials b where a.id='$B2_D5A' and b.id='$B2_D5B';")|$(b2_hours "$B2_D5A" "free_publish_until - free_anchor_at")"
+check "D5: the stored deadline and the address's official status agree" "window_open|inherit|true" "$(b2_status "$B2_O5" "$B2_D5A")"
+check "D6, D7, D3, D4, DU, P4, Premium: deadlines untouched" "$B2_DEADLINES_BEFORE" \
+  "$($DB -t -A -c "select string_agg(id || '=' || coalesce(free_publish_until::text, '-') || '/' || coalesce(free_private_until::text, '-'), ',' order by id) from memorials where id in ('$B2_D3','$B2_D4','$B2_D6','$B2_D7','$B2_DU','$B2_P4','$B2_PREMIUM');")"
+# Publications.
+check "P1, P2, P3: 45 days of private keeping from the HISTORICAL public end" "1080|1080|1080" \
+  "$(b2_hours "$B2_P1" "free_private_until - free_public_until")|$(b2_hours "$B2_P2" "free_private_until - free_public_until")|$(b2_hours "$B2_P3" "free_private_until - free_public_until")"
+check "P4: a keeping whose new end is already past is never reopened" "168" "$(b2_hours "$B2_P4" "free_private_until - free_public_until")"
+check "Premium: no free deadline, its 06-F term untouched" "true|true" \
+  "$($DB -t -A -c "select (free_private_until is null and free_publish_until is null)::text || '|' || (complete_started_at is null)::text from memorials where id='$B2_PREMIUM';")"
+
+# Idempotence and privileges.
+B2_FROZEN_POST=$(b2_frozen); B2_OTHERS_POST=$(b2_others)
+B2_LENGTHS_POST=$($DB -t -A -c "select md5(string_agg(coalesce(window_length::text,'-'), ',' order by id)) from memorial_access_events;")
+check "a second backfill extends nothing more" "0|0|0" "$($DB -t -A -c "select windows_extended || '|' || drafts_extended || '|' || publications_extended from chef10_b2_backfill_durations_v1();")"
+check "after the second backfill every column is byte-identical" "$B2_FROZEN_POST|$B2_OTHERS_POST|$B2_LENGTHS_POST" \
+  "$(b2_frozen)|$(b2_others)|$($DB -t -A -c "select md5(string_agg(coalesce(window_length::text,'-'), ',' order by id)) from memorial_access_events;")"
+check "after the migration, the simulation finds nothing left to extend" "TOTAL à prolonger||0" \
+  "$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_rattrapage_simulation.sql" 2>&1 | grep '^TOTAL')"
+check "backfill, guard, window-length and recording functions are refused to anon, authenticated and service_role" "false|false|false|false|false|false|false|false|false|false|false|false" \
+  "$($DB -t -A -c "select string_agg(has_function_privilege(r, f, 'execute')::text, '|' order by f, r) from unnest(array['anon','authenticated','service_role']) r, unnest(array['public.chef10_b2_ambiguities_v1()','public.chef10_b2_backfill_durations_v1()','public.free_window_length_v1(uuid,timestamptz)','public.record_free_window_length_v1()']) f;")"
+svc_expect_error "service_role cannot run the backfill" "select * from chef10_b2_backfill_durations_v1();" "permission denied"
+check "the journal, the waivers and the settings stay closed to anon and authenticated (RLS on, no grant)" "false|false|false|false|false|false|true|true" \
+  "$($DB -t -A -c "select has_table_privilege('anon','public.memorial_access_events','select')::text || '|' || has_table_privilege('authenticated','public.memorial_access_events','select')::text || '|' || has_table_privilege('anon','public.free_publication_waivers','select')::text || '|' || has_table_privilege('authenticated','public.free_publication_waivers','select')::text || '|' || has_table_privilege('anon','public.memorial_access_settings','select')::text || '|' || has_table_privilege('authenticated','public.memorial_access_settings','select')::text || '|' || (select relrowsecurity from pg_class where oid='public.memorial_access_events'::regclass)::text || '|' || (select relrowsecurity from pg_class where oid='public.free_publication_waivers'::regclass)::text;")"
+
+# A blocking ambiguity appearing after the migration (A4: a V8-shaped draft in a 15-day window)
+# makes the replayable backfill refuse too, before any change.
+B2_OX=$(b2_owner b2-a4-after); B2_DX=$(b2_draft "$B2_OX"); b2_anchor "$B2_DX" "$B2_OX" >/dev/null
+$DB -c "update memorials set free_publish_until = free_anchor_at + interval '240 hours' where id='$B2_DX';" >/dev/null
+B2_DUMP_BEFORE=$(b2_dump $B2_DB_NAME)
+check "after the migration, an A4 draft makes the backfill refuse, nothing changed (identical dump)" "1|$B2_DUMP_BEFORE" \
+  "$($DB -t -A -c "select * from chef10_b2_backfill_durations_v1();" 2>&1 | grep -c 'backfill refused: unresolved ambiguities' || true)|$(b2_dump $B2_DB_NAME)"
+check "the postflight reports the blocking ambiguity" "1" \
+  "$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_postflight.sql" 2>&1 | grep 'D. garde-fou' | grep -c ECHEC || true)"
+$DB -c "update memorials set status='archived' where id='$B2_DX';" >/dev/null
+
+# New windows after the migration: their own 15 days; exact limits.
+B2_OL=$(b2_owner b2-limit-a); B2_DLA=$(b2_draft "$B2_OL"); b2_anchor "$B2_DLA" "$B2_OL" >/dev/null
+check "a new window: 15 days recorded; a new draft: 15 days to publish, 45 of preparation, 7 more of recovery" "360|360|1080|168" \
+  "$(b2_win "$B2_OL")|$(b2_hours "$B2_DLA" "free_publish_until - free_anchor_at")|$(b2_hours "$B2_DLA" "free_draft_until - free_anchor_at")|$(b2_hours "$B2_DLA" "free_draft_recovery_until - free_draft_until")"
+m1a_age "$B2_OL" '14 days 23 hours 59 minutes'; m1a_ready "$B2_DLA" b2-limit-a
+check "one minute before 15 days, the free publication succeeds" "published" \
+  "$(m1a_publish "$B2_DLA" "$B2_OL" b2-limit-a >/dev/null; $DB -t -A -c "select status from memorials where id='$B2_DLA';")"
+B2_OM=$(b2_owner b2-limit-b); B2_DLB=$(b2_draft "$B2_OM"); b2_anchor "$B2_DLB" "$B2_OM" >/dev/null
+m1a_age "$B2_OM" '15 days'; m1a_ready "$B2_DLB" b2-limit-b
+svc_expect_error "at exactly 15 days, the free publication is refused" "$(m1a_publish_sql "$B2_DLB" "$B2_OM" b2-limit-b)" "free publication window closed"
+check "at exactly 15 days, the official status says expired" "expired" "$(svc "select free_status from owner_free_publication_status_v1('$B2_OM');")"
+
+# =============== Rollbacks ===============
+B2_OLD_DOWN="$REPO_ROOT/supabase/rollbacks/20261201090000_chef10_b2_durations_lifecycle.down.sql"
+B2_PARAMS_DOWN="$REPO_ROOT/supabase/rollbacks/20261201090000_chef10_b2_parameters.down.sql"
+B2_STRUCT_DOWN="$REPO_ROOT/supabase/rollbacks/20261201090000_chef10_b2_structure.down.sql"
+B2_SETTINGS=$($DB -t -A -c "select free_publish_window || '/' || free_private_extension from memorial_access_settings;")
+check "the former (incoherent) rollback is neutralized: it refuses and changes nothing" "1|$B2_SETTINGS" \
+  "$($PSQL -d $B2_DB_NAME -v ON_ERROR_STOP=1 -f "$B2_OLD_DOWN" 2>&1 | grep -c 'neutralized' || true)|$($DB -t -A -c "select free_publish_window || '/' || free_private_extension from memorial_access_settings;")"
+check "the structure rollback refuses while the 10-B2 parameters are in force, and changes nothing" "1|$B2_SETTINGS" \
+  "$($PSQL -d $B2_DB_NAME -v ON_ERROR_STOP=1 -f "$B2_STRUCT_DOWN" 2>&1 | grep -c 'apply 20261201090000_chef10_b2_parameters.down.sql first' || true)|$($DB -t -A -c "select free_publish_window || '/' || free_private_extension from memorial_access_settings;")"
+
+# Families living under 10-B2 when the parameters roll back (each 12 days into its window).
+B2_RF=$(b2_owner b2-rb-family); B2_RFD=$(b2_draft "$B2_RF"); b2_anchor "$B2_RFD" "$B2_RF" >/dev/null
+B2_RR=$(b2_owner b2-rb-replace); B2_RRA=$(b2_draft "$B2_RR"); b2_anchor "$B2_RRA" "$B2_RR" >/dev/null
+B2_RH=$(b2_owner b2-rb-second); B2_RHA=$(b2_draft "$B2_RH"); b2_anchor "$B2_RHA" "$B2_RH" >/dev/null
+B2_RJ=$(b2_owner b2-rb-j15a); B2_RJD=$(b2_draft "$B2_RJ"); b2_anchor "$B2_RJD" "$B2_RJ" >/dev/null
+B2_RK=$(b2_owner b2-rb-j15b); B2_RKD=$(b2_draft "$B2_RK"); b2_anchor "$B2_RKD" "$B2_RK" >/dev/null
+B2_RW=$(b2_owner b2-rb-waiver); B2_RWP=$(b2_draft "$B2_RW"); b2_anchor "$B2_RWP" "$B2_RW" >/dev/null
+m1a_ready "$B2_RWP" "b2-rb-waiver-pub"; m1a_publish "$B2_RWP" "$B2_RW" b2-rb-waiver-pub >/dev/null
+b2_grant "$B2_RW" b2-rb-w-ref >/dev/null
+B2_RWD=$(b2_draft "$B2_RW"); b2_anchor "$B2_RWD" "$B2_RW" >/dev/null
+for o in "$B2_RF" "$B2_RR" "$B2_RH" "$B2_RW"; do m1a_age "$o" '12 days'; done
+$DB -c "update free_publication_waivers set granted_at = granted_at - interval '12 days', window_opened_at = window_opened_at - interval '12 days' where owner_id='$B2_RW';" >/dev/null
+m1a_age "$B2_RJ" '359 hours 59 minutes'; m1a_age "$B2_RK" '360 hours'
+
+$PSQL -d postgres -c "create database heritage_b2_params template $B2_DB_NAME;" >/dev/null
+DB="$PSQL -d heritage_b2_params"
+check "the parameters rollback applies" "0" "$($PSQL -d heritage_b2_params -v ON_ERROR_STOP=1 -f "$B2_PARAMS_DOWN" >/dev/null 2>&1; echo $?)"
+check "after the parameters rollback: V8 durations for the future, the structure kept, drafts' recovery 7 days" "240:00:00|168:00:00|168:00:00|false|true" \
+  "$($DB -t -A -c "select free_publish_window || '|' || free_private_extension || '|' || free_draft_recovery_extension || '|' || (to_regprocedure('public.free_window_length_v1(uuid,timestamptz)') is null)::text || '|' || exists (select 1 from pg_attribute where attrelid='public.memorial_access_events'::regclass and attname='window_length' and not attisdropped)::text from memorial_access_settings;")"
+check "J12 after rollback: the stored 15-day deadline, an open window and the official status all agree" "360|true|window_open|inherit|true" \
+  "$(b2_hours "$B2_RFD" "free_publish_until - free_anchor_at")|$($DB -t -A -c "select (free_publish_until > now())::text from memorials where id='$B2_RFD';")|$(b2_status "$B2_RF" "$B2_RFD")"
+m1a_ready "$B2_RFD" "b2-rb-family"
+check "J12 after rollback: the free publication really succeeds, consuming the quota once" "published|1|used" \
+  "$(m1a_publish "$B2_RFD" "$B2_RF" b2-rb-family >/dev/null; $DB -t -A -c "select status from memorials where id='$B2_RFD';")|$($DB -t -A -c "select count(*) from memorial_access_events where owner_id='$B2_RF' and event='free.first_published';")|$(svc "select free_status from owner_free_publication_status_v1('$B2_RF');")"
+$DB -c "update memorials set status='archived' where id='$B2_RRA';" >/dev/null
+B2_RRB=$(b2_draft "$B2_RR")
+check "J12 after rollback: a replacement inherits the historical window (same anchor, 15 days), no new anchor" "anchored|true|360|window_open|inherit|true" \
+  "$(b2_anchor "$B2_RRB" "$B2_RR")|$($DB -t -A -c "select (a.free_anchor_at = b.free_anchor_at)::text from memorials a, memorials b where a.id='$B2_RRA' and b.id='$B2_RRB';")|$(b2_hours "$B2_RRB" "free_publish_until - free_anchor_at")|$(b2_status "$B2_RR" "$B2_RRB")"
+check "J12 after rollback: the replacement opens no new window" "1" "$($DB -t -A -c "select count(*) from memorial_access_events where owner_id='$B2_RR' and event='free.window_opened';")"
+B2_RHB=$(b2_draft "$B2_RH")
+check "J12 after rollback: a second draft (first kept) inherits the same 15-day window" "anchored|360|360|true" \
+  "$(b2_anchor "$B2_RHB" "$B2_RH")|$(b2_hours "$B2_RHB" "free_publish_until - free_anchor_at")|$(b2_hours "$B2_RHA" "free_publish_until - free_anchor_at")|$($DB -t -A -c "select (a.free_publish_until = b.free_publish_until)::text from memorials a, memorials b where a.id='$B2_RHA' and b.id='$B2_RHB';")"
+check "J12 after rollback: the waiver window keeps its 15 days and the status agrees" "360|window_open|waiver_inherit|true" \
+  "$($DB -t -A -c "select extract(epoch from window_length)::bigint / 3600 from free_publication_waivers where owner_id='$B2_RW';")|$(b2_status "$B2_RW" "$B2_RWD")"
+m1a_ready "$B2_RJD" b2-rb-j15a
+check "after rollback, one minute before the recorded 15 days: published" "published" \
+  "$(m1a_publish "$B2_RJD" "$B2_RJ" b2-rb-j15a >/dev/null; $DB -t -A -c "select status from memorials where id='$B2_RJD';")"
+m1a_ready "$B2_RKD" b2-rb-j15b
+svc_expect_error "after rollback, at exactly 15 days: refused" "$(m1a_publish_sql "$B2_RKD" "$B2_RK" b2-rb-j15b)" "free publication window closed"
+check "after rollback, at exactly 15 days: the official status says expired" "expired" "$(svc "select free_status from owner_free_publication_status_v1('$B2_RK');")"
+B2_RN=$(b2_owner b2-rb-new); B2_RND=$(b2_draft "$B2_RN")
+check "after rollback, a NEW family gets a 10-day window, recorded, and a coherent status" "anchored|240|240|window_open|inherit|true" \
+  "$(b2_anchor "$B2_RND" "$B2_RN")|$(b2_win "$B2_RN")|$(b2_hours "$B2_RND" "free_publish_until - free_anchor_at")|$(b2_status "$B2_RN" "$B2_RND")"
+m1a_ready "$B2_RND" b2-rb-new; m1a_publish "$B2_RND" "$B2_RN" b2-rb-new >/dev/null
+check "after rollback, a NEW publication is kept 7 days; P2's 45 days already given are kept" "168|1080" \
+  "$(b2_hours "$B2_RND" "free_private_until - free_public_until")|$(b2_hours "$B2_P2" "free_private_until - free_public_until")"
+B2_RV=$(b2_owner b2-rb-new-waiver); B2_RVP=$(b2_draft "$B2_RV"); b2_anchor "$B2_RVP" "$B2_RV" >/dev/null
+m1a_ready "$B2_RVP" b2-rb-new-waiver; m1a_publish "$B2_RVP" "$B2_RV" b2-rb-new-waiver >/dev/null
+b2_grant "$B2_RV" b2-rb-new-w-ref >/dev/null; B2_RVD=$(b2_draft "$B2_RV"); b2_anchor "$B2_RVD" "$B2_RV" >/dev/null
+check "after rollback, a NEW waiver window is recorded at 10 days" "240|240" \
+  "$($DB -t -A -c "select extract(epoch from window_length)::bigint / 3600 from free_publication_waivers where owner_id='$B2_RV';")|$(b2_hours "$B2_RVD" "free_publish_until - free_anchor_at")"
+check "after rollback, a new draft's recovery is still 7 days" "168" "$(b2_hours "$B2_RND" "free_draft_recovery_until - free_draft_until")"
+check "after rollback, the deadlines given under 10-B2 are kept (D1 15 days, P2 45 days)" "360|1080" \
+  "$(b2_hours "$B2_D1" "free_publish_until - free_anchor_at")|$(b2_hours "$B2_P2" "free_private_until - free_public_until")"
+
+# Re-application after the parameters rollback.
+$PSQL -d postgres -c "create database heritage_b2_reapply template heritage_b2_params;" >/dev/null
+check "after the parameters rollback, the migration re-applies cleanly (postflight zero ECHEC)" "0|0" \
+  "$($PSQL -d heritage_b2_reapply -v ON_ERROR_STOP=1 -f "$MIGRATIONS_DIR/$B2_MIGRATION" >/dev/null 2>&1; echo $?)|$($PSQL -d heritage_b2_reapply -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_postflight.sql" 2>&1 | grep -c "ECHEC" || true)"
+check "re-applied: the 10-day windows opened meanwhile get their 15 days (PO backfill), nothing else moves twice" "360|360|0|0|0" \
+  "$($PSQL -d heritage_b2_reapply -t -A -c "select extract(epoch from max(window_length))::bigint / 3600 from memorial_access_events where owner_id='$B2_RN' and event='free.window_opened';")|$($PSQL -d heritage_b2_reapply -t -A -c "select extract(epoch from window_length)::bigint / 3600 from free_publication_waivers where owner_id='$B2_RV';")|$($PSQL -d heritage_b2_reapply -t -A -c "select windows_extended || '|' || drafts_extended || '|' || publications_extended from chef10_b2_backfill_durations_v1();")"
+$PSQL -d postgres -c "drop database heritage_b2_reapply;" >/dev/null
+$PSQL -d postgres -c "create database heritage_b2_reapply_refused template heritage_b2_params;" >/dev/null
+DB="$PSQL -d heritage_b2_reapply_refused"
+B2_OY=$(b2_owner b2-a3-rollback); B2_DY=$(b2_draft "$B2_OY"); b2_anchor "$B2_DY" "$B2_OY" >/dev/null
+$DB -c "delete from memorial_access_events where owner_id='$B2_OY' and event='free.window_opened';" >/dev/null
+check "after the parameters rollback, an A3 draft is reported as blocking" "1" "$(b2_amb_line 'A3 ' t)"
+b2_refused "re-application after the parameters rollback, with an A3 draft" heritage_b2_reapply_refused
+DB="$PSQL -d heritage_b2_params"
+$PSQL -d postgres -c "drop database heritage_b2_reapply_refused;" >/dev/null
+
+# Structure rollback: refused while a window depends on its recorded length; bounded.
+check "the structure rollback is refused while a 15-day window is open, and changes nothing" "1|true" \
+  "$($PSQL -d heritage_b2_params -v ON_ERROR_STOP=1 -f "$B2_STRUCT_DOWN" 2>&1 | grep -c 'still depend on their recorded length' || true)|$($DB -t -A -c "select (to_regprocedure('public.free_window_length_v1(uuid,timestamptz)') is not null)::text;")"
+b2_shift_all '16 days'
+B2_RC=$(b2_owner b2-rb-continuous); B2_RCD=$(b2_draft "$B2_RC"); b2_anchor "$B2_RCD" "$B2_RC" >/dev/null
+check "a family that keeps creating drafts after the parameters rollback (10-day window, open now) never blocks it" "240|true" \
+  "$(b2_win "$B2_RC")|$($DB -t -A -c "select (free_publish_until > now())::text from memorials where id='$B2_RCD';")"
+check "15 days after the parameters rollback at most, the structure rollback applies" "0" \
+  "$($PSQL -d heritage_b2_params -v ON_ERROR_STOP=1 -f "$B2_STRUCT_DOWN" >/dev/null 2>&1; echo $?)"
+check "after the structure rollback: the exact V8 state (preflight zero ECHEC)" "0" \
+  "$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_preflight.sql" 2>&1 | grep -c "ECHEC" || true)"
+check "after the structure rollback: the four functions read the general setting again; the continuing family's status agrees" "4|window_open|inherit|true" \
+  "$($DB -t -A -c "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('free_window_status_v1','anchor_free_memorial_v1','owner_free_publication_status_v1','preview_free_draft_save_v1') and p.prosrc like '%v_settings.free_publish_window%' and p.prosrc not like '%free_window_length_v1%';")|$(b2_status "$B2_RC" "$B2_RCD")"
+check "after the structure rollback: the V8 privileges are back, exactly (service_role on the three entry points only)" "false|false|true|false|false|true|false|false|true|false|false|false|false|false|false" \
+  "$($DB -t -A -c "select string_agg(has_function_privilege(r, f, 'execute')::text, '|' order by o, r) from unnest(array['public.anchor_free_memorial_v1(uuid,uuid)','public.owner_free_publication_status_v1(uuid)','public.preview_free_draft_save_v1(uuid,text)','public.free_window_status_v1(uuid,timestamptz)','public.memorials_derive_free_recovery_v1()']) with ordinality as x(f, o), unnest(array['anon','authenticated','service_role']) r;")"
+check "after the structure rollback: deadlines already given are never shortened (D1 15 days, P2 45 days)" "360|1080" \
+  "$(b2_hours "$B2_D1" "free_publish_until - free_anchor_at")|$(b2_hours "$B2_P2" "free_private_until - free_public_until")"
+B2_SR=$(b2_owner b2-sr-new); B2_SRD=$(b2_draft "$B2_SR"); b2_anchor "$B2_SRD" "$B2_SR" >/dev/null
+check "after the structure rollback: a new draft has 10 days and a 7-day recovery" "240|168" \
+  "$(b2_hours "$B2_SRD" "free_publish_until - free_anchor_at")|$(b2_hours "$B2_SRD" "free_draft_recovery_until - free_draft_until")"
+check "after the structure rollback, the 10-B2 migration re-applies cleanly (postflight zero ECHEC, second backfill 0|0|0)" "0|0|0|0|0" \
+  "$($PSQL -d heritage_b2_params -v ON_ERROR_STOP=1 -f "$MIGRATIONS_DIR/$B2_MIGRATION" >/dev/null 2>&1; echo $?)|$($DB -t -A -f "$REPO_ROOT/supabase/verifications/chef10_b2_postflight.sql" 2>&1 | grep -c "ECHEC" || true)|$($DB -t -A -c "select windows_extended || '|' || drafts_extended || '|' || publications_extended from chef10_b2_backfill_durations_v1();")"
+check "re-applied after the structure rollback: the open 10-day window gets its 15 days, history proven again" "360|360" \
+  "$(b2_win "$B2_RC")|$(b2_hours "$B2_RCD" "free_publish_until - free_anchor_at")"
+
+DB="$PSQL -d $B2_DB_NAME"
+$PSQL -d postgres -c "drop database heritage_b2_params;" >/dev/null
+DB="$B2_MAIN_DB"
+$PSQL -d postgres -c "drop database $B2_DB_NAME;" >/dev/null
 
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then
