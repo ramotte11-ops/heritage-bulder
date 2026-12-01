@@ -27,7 +27,7 @@ const draft: MemorialAccessDeadlines = {
 const anchored: MemorialAccessDeadlines = {
   ...draft,
   freeAnchorAt: iso(A),
-  freePublishUntil: iso(A + 240 * HOUR),
+  freePublishUntil: iso(A + 360 * HOUR),
   freeDraftUntil: iso(A + 1080 * HOUR),
   freeDraftRecoveryUntil: iso(A + 1248 * HOUR),
 };
@@ -38,7 +38,7 @@ const published: MemorialAccessDeadlines = {
   // QG 008: no correction window while L06 is open.
   freeCorrectionsUntil: null,
   freePublicUntil: iso(P + 1080 * HOUR),
-  freePrivateUntil: iso(P + 1248 * HOUR),
+  freePrivateUntil: iso(P + 2160 * HOUR),
 };
 
 const at = (ms: number) => new Date(ms);
@@ -57,16 +57,16 @@ describe("resolveMemorialAccessState", () => {
     expect(resolveMemorialAccessState(draft, at(A))).toEqual({ state: "E0" });
   });
 
-  it("E1 from the anchor up to, but excluding, A+240h (J10)", () => {
+  it("E1 from the anchor up to, but excluding, A+360h (J15)", () => {
     expect(resolveMemorialAccessState(anchored, at(A))).toEqual({
       state: "E1",
-      until: iso(A + 240 * HOUR),
+      until: iso(A + 360 * HOUR),
     });
-    expect(resolveMemorialAccessState(anchored, at(A + 240 * HOUR - 1)).state).toBe("E1");
+    expect(resolveMemorialAccessState(anchored, at(A + 360 * HOUR - 1)).state).toBe("E1");
   });
 
-  it("E2 exactly at A+240h — no rounding to the end of the day", () => {
-    expect(resolveMemorialAccessState(anchored, at(A + 240 * HOUR))).toEqual({
+  it("E2 exactly at A+360h — no rounding to the end of the day", () => {
+    expect(resolveMemorialAccessState(anchored, at(A + 360 * HOUR))).toEqual({
       state: "E2",
       until: iso(A + 1080 * HOUR),
     });
@@ -85,7 +85,7 @@ describe("resolveMemorialAccessState", () => {
     });
   });
 
-  it("without a correction window, a publication is E5 until P+1080h, then 7 days of E6, then E7", () => {
+  it("without a correction window, a publication is E5 until P+1080h, then 45 days of E6 (10-B2), then E7", () => {
     expect(resolveMemorialAccessState(published, at(P))).toEqual({
       state: "E5",
       until: iso(P + 1080 * HOUR),
@@ -93,11 +93,11 @@ describe("resolveMemorialAccessState", () => {
     expect(resolveMemorialAccessState(published, at(P + 1080 * HOUR - 1)).state).toBe("E5");
     expect(resolveMemorialAccessState(published, at(P + 1080 * HOUR))).toEqual({
       state: "E6",
-      until: iso(P + 1248 * HOUR),
+      until: iso(P + 2160 * HOUR),
     });
-    expect(resolveMemorialAccessState(published, at(P + 1248 * HOUR))).toEqual({
+    expect(resolveMemorialAccessState(published, at(P + 2160 * HOUR))).toEqual({
       state: "E7",
-      since: iso(P + 1248 * HOUR),
+      since: iso(P + 2160 * HOUR),
     });
   });
 

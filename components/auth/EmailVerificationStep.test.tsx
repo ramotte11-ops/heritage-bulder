@@ -127,10 +127,24 @@ describe("FirstSaveNotice (QG 004-B)", () => {
     expect(screen.getByText("Votre hommage est sauvegardé")).toBeTruthy();
     expect(screen.getByText("Vous pouvez revenir pour poursuivre sa création.")).toBeTruthy();
     expect(screen.getByText("Votre publication gratuite")).toBeTruthy();
-    expect(screen.getByText("Vous disposez de 10 jours à compter de cette sauvegarde pour publier gratuitement votre avis.")).toBeTruthy();
+    expect(screen.getByText("Vous disposez de 15 jours à compter de cette sauvegarde pour publier gratuitement votre hommage.")).toBeTruthy();
     expect(screen.getByText("Votre temps de préparation")).toBeTruthy();
-    expect(screen.getByText("Votre brouillon reste disponible pendant 45 jours pour préparer votre hommage complet, à votre rythme.")).toBeTruthy();
+    expect(screen.getByText("Votre brouillon reste disponible pendant 45 jours pour préparer votre hommage, à votre rythme.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: fr("firstSave.dismiss") }));
     expect(screen.queryByText("Votre hommage est sauvegardé")).toBeNull();
+  });
+
+  it("10-B2: 15 days to publish for free, the tribute (never « avis ») in FR, EN and ES", () => {
+    for (const [language, free, prep] of [
+      ["en", "You have 15 days from this save to publish your tribute for free.", "Your draft remains available for 45 days to prepare your tribute, at your own pace."],
+      ["es", "Dispone de 15 días a partir de este guardado para publicar gratuitamente su homenaje.", "Su borrador sigue disponible durante 45 días para preparar su homenaje, a su ritmo."],
+    ] as const) {
+      render(<FirstSaveNotice language={language} />);
+      expect(screen.getByText(free)).toBeTruthy();
+      expect(screen.getByText(prep)).toBeTruthy();
+      cleanup();
+    }
+    render(<FirstSaveNotice language="fr" />);
+    expect(document.body.textContent).not.toMatch(/10 jours|votre avis|hommage complet/);
   });
 });

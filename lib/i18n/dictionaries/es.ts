@@ -767,9 +767,9 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "firstSave.title": "Su homenaje está guardado",
   "firstSave.body": "Puede volver para continuar su creación.",
   "firstSave.freeTitle": "Su publicación gratuita",
-  "firstSave.freeBody": "Dispone de 10 días a partir de este guardado para publicar gratuitamente su aviso.",
+  "firstSave.freeBody": "Dispone de 15 días a partir de este guardado para publicar gratuitamente su homenaje.",
   "firstSave.prepTitle": "Su tiempo de preparación",
-  "firstSave.prepBody": "Su borrador sigue disponible durante 45 días para preparar su homenaje completo, a su ritmo.",
+  "firstSave.prepBody": "Su borrador sigue disponible durante 45 días para preparar su homenaje, a su ritmo.",
   "firstSave.dismiss": "Entendido",
   "publish.freeAccountWarning":
     "Al publicar este homenaje gratuitamente, utiliza la publicación gratuita de su cuenta durante doce meses.",
