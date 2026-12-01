@@ -9,9 +9,11 @@
 -- lignes « prolongé » à 0).
 --
 -- Ne modifie RIEN. Ne lit aucune donnée personnelle : uniquement des
--- nombres de lignes par cas. Même prédicat que
+-- nombres de lignes par cas. Mêmes prédicats que
 -- public.chef10_b2_backfill_durations_v1() ; l'instant de référence est
--- now(), comme pour le rattrapage.
+-- now(), comme pour le rattrapage. La durée d'une fenêtre est celle
+-- enregistrée (après migration) ou celle que la migration établira (avant),
+-- par la même preuve unique ; sinon « non établie ».
 -- =====================================================================
 
 with drafts as (
@@ -74,7 +76,48 @@ publication_cases as (
          end as action
     from publications
 ),
+windows as (
+  select '' as genre, e.created_at as opened, true as active,
+         coalesce((to_jsonb(e) ->> 'window_length')::interval,
+                  (select case when count(distinct m.free_publish_until - e.created_at) = 1
+                               then min(m.free_publish_until - e.created_at) end
+                     from public.memorials m
+                    where m.owner_id = e.owner_id and m.free_anchor_at <= e.created_at
+                      and m.free_publish_until > e.created_at
+                      and m.free_publish_until - e.created_at in (interval '168 hours', interval '240 hours', interval '360 hours'))) as length
+    from public.memorial_access_events e
+   where e.event = 'free.window_opened'
+  union all
+  select ' (dérogation)', w.window_opened_at, (w.consumed_at is null and w.revoked_at is null),
+         coalesce((to_jsonb(w) ->> 'window_length')::interval,
+                  (select case when count(distinct m.free_publish_until - w.window_opened_at) = 1
+                               then min(m.free_publish_until - w.window_opened_at) end
+                     from public.memorials m
+                    where m.owner_id = w.owner_id and m.free_anchor_at <= w.window_opened_at
+                      and m.free_publish_until > w.window_opened_at
+                      and m.free_publish_until - w.window_opened_at in (interval '168 hours', interval '240 hours', interval '360 hours')))
+    from public.free_publication_waivers w
+   where w.window_opened_at is not null
+),
+window_cases as (
+  select case
+           when not active then 'F6 fenêtre consommée ou révoquée'
+           when length is null then 'F5 fenêtre de durée non établie (jamais attribuée)'
+           when length = interval '240 hours' and opened + interval '360 hours' > now() then 'F1 fenêtre de 10 j encore dans ses 15 j'
+           when length = interval '240 hours' then 'F2 fenêtre de 10 j au-delà de 15 j'
+           when length = interval '360 hours' then 'F4 fenêtre déjà de 15 j'
+           else 'F3 fenêtre d''une autre durée (M1-A)'
+         end || genre as cas,
+         case
+           when active and length = interval '240 hours' and opened + interval '360 hours' > now()
+             then 'prolongée : ouverture historique + 15 j'
+           else 'inchangé'
+         end as action
+    from windows
+),
 all_cases as (
+  select cas, action from window_cases
+  union all
   select cas, action from draft_cases
   union all
   select cas, action from publication_cases

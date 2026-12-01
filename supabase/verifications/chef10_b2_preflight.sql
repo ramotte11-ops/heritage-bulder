@@ -49,6 +49,19 @@ select 'B. schéma', 'réglage distinct de récupération des brouillons encore 
 
 union all
 
+select 'B. schéma', 'durée propre des fenêtres encore absente (colonnes window_length, free_window_length_v1)',
+       'absente',
+       case when exists (select 1 from pg_attribute where attrelid = 'public.memorial_access_events'::regclass and attname = 'window_length' and not attisdropped)
+              or exists (select 1 from pg_attribute where attrelid = 'public.free_publication_waivers'::regclass and attname = 'window_length' and not attisdropped)
+              or to_regprocedure('public.free_window_length_v1(uuid,timestamptz)') is not null
+            then 'présente' else 'absente' end,
+       case when exists (select 1 from pg_attribute where attrelid = 'public.memorial_access_events'::regclass and attname = 'window_length' and not attisdropped)
+              or exists (select 1 from pg_attribute where attrelid = 'public.free_publication_waivers'::regclass and attname = 'window_length' and not attisdropped)
+              or to_regprocedure('public.free_window_length_v1(uuid,timestamptz)') is not null
+            then 'ECHEC' else 'OK' end
+
+union all
+
 select 'B. schéma', 'fonction de rattrapage encore absente',
        'absente',
        case when to_regprocedure('public.chef10_b2_backfill_durations_v1()') is null then 'absente' else 'présente' end,
