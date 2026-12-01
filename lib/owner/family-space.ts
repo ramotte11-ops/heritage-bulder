@@ -20,6 +20,7 @@ export type FamilyTributeState =
   | "editing"
   /** Published, but the free notice's public period has ended. */
   | "no_longer_visible"
+  | "voluntarily_withdrawn"
   | "archived";
 
 export interface FamilyTribute {

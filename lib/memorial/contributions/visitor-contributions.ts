@@ -109,10 +109,21 @@ function fromDeposit(result: DepositResult): VisitorDepositResult {
   }
 }
 
-/** Ouverture de la fenêtre de dépôt : un jeton signé pour cet hommage. */
-export function openContributionForm(deps: Pick<VisitorContributionDeps, "secrets" | "now">, slug: unknown): { status: "ready"; formToken: string } | VisitorFailure {
+/** Only issue a form token for a currently visible tribute. The deposit RPC
+ * still checks visibility when a previously issued token is submitted. */
+export async function openContributionForm(
+  deps: Pick<VisitorContributionDeps, "secrets" | "now"> & {
+    repository: Pick<ContributionRepository, "findPublicMemorialId">;
+  },
+  slug: unknown,
+): Promise<{ status: "ready"; formToken: string } | VisitorFailure> {
   if (!isPublicSlugShape(slug)) return REFUSED;
   if (deps.secrets === null) return UNAVAILABLE;
+  try {
+    if (await deps.repository.findPublicMemorialId(slug) === null) return REFUSED;
+  } catch {
+    return UNAVAILABLE;
+  }
   return { status: "ready", formToken: issueFormToken(deps.secrets, slug, deps.now()) };
 }
 

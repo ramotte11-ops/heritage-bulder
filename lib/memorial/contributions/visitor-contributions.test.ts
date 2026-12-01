@@ -99,11 +99,22 @@ function setup(over: { repo?: Partial<ContributionRepository>; media?: Media | n
 const TEXT = { slug: SLUG, type: "condolence", authorName: "Marie", text: "Toutes nos pensées.", formToken: token() };
 
 describe("M8-E2 — ouverture du formulaire", () => {
-  it("jeton signé pour l'hommage ; sans secret : indisponible ; slug forgé : refusé", () => {
-    const { deps } = setup();
-    expect(openContributionForm(deps, SLUG)).toMatchObject({ status: "ready", formToken: expect.stringMatching(/^v1\./) });
-    expect(openContributionForm({ ...deps, secrets: null }, SLUG)).toEqual({ status: "unavailable" });
-    expect(openContributionForm(deps, "../etc")).toEqual({ status: "refused" });
+  it("signe seulement après la lecture publique ; sans secret ou slug valide, ne consulte pas la base", async () => {
+    const { deps, repository } = setup();
+    expect(await openContributionForm(deps, SLUG)).toMatchObject({ status: "ready", formToken: expect.stringMatching(/^v1\./) });
+    expect(await openContributionForm({ ...deps, secrets: null }, SLUG)).toEqual({ status: "unavailable" });
+    expect(await openContributionForm(deps, "../etc")).toEqual({ status: "refused" });
+    expect(repository.findPublicMemorialId).toHaveBeenCalledExactlyOnceWith(SLUG);
+  });
+
+  it("un hommage devenu indisponible ne reçoit plus de jeton", async () => {
+    const { deps } = setup({ repo: { findPublicMemorialId: async () => null } });
+    expect(await openContributionForm(deps, SLUG)).toEqual({ status: "refused" });
+  });
+
+  it("ferme le formulaire si la lecture publique échoue", async () => {
+    const { deps } = setup({ repo: { findPublicMemorialId: async () => { throw new Error("offline"); } } });
+    expect(await openContributionForm(deps, SLUG)).toEqual({ status: "unavailable" });
   });
 });
 
