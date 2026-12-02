@@ -48,7 +48,7 @@ describe("SupabaseOwnedMemorialListRepository.listOwnedMemorials", () => {
     await new SupabaseOwnedMemorialListRepository(client).listOwnedMemorials("owner-1");
 
     expect(memorialsQuery.select).toHaveBeenCalledWith(
-      "id, created_at, language, status, slug, access_level, free_public_until, first_published_at, free_publish_until, free_draft_until, complete_until, complete_pending_publication, voluntarily_withdrawn_at, publication_visibility_revision",
+      "id, created_at, language, status, slug, access_level, free_public_until, first_published_at, free_publish_until, free_draft_until, complete_until, complete_pending_publication, voluntarily_withdrawn_at, publication_visibility_revision, permanently_deleted_at, free_private_until, free_draft_recovery_until",
     );
     expect(memorialsQuery.eq).toHaveBeenCalledWith("owner_id", "owner-1");
     expect(memorialsQuery.order).toHaveBeenCalledWith("created_at", { ascending: true });

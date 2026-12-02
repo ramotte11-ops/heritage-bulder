@@ -6603,6 +6603,10 @@ $PSQL -d postgres -c "drop database $B2_DB_NAME;" >/dev/null
 echo "== 11-B: concurrent withdrawal, republication, activation, conversion and A15 =="
 source "$REPO_ROOT/scripts/db/voluntary-withdrawal-races.sh"
 
+echo "== 11-C: permanent deletion and restartable purge =="
+$DB -f "$REPO_ROOT/scripts/db/permanent-deletion-contract.sql"
+source "$REPO_ROOT/scripts/db/permanent-deletion-races.sh"
+
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then
   exit 1

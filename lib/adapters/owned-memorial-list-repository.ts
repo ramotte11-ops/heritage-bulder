@@ -1,4 +1,5 @@
 import type { Language } from "@/config/languages";
+import type { DeletionKind } from "@/lib/owner/memorial-deletion";
 
 /**
  * Builder continuity mission — the narrowest contract for the one
@@ -18,6 +19,7 @@ import type { Language } from "@/config/languages";
  */
 export interface OwnedMemorialSummary {
   id: string;
+  deletion?: DeletionKind;
   /** The Hero's display name (T03) when one has been entered — a label
    * only, `null` until then. Never used for any decision. */
   displayName: string | null;

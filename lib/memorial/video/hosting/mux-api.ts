@@ -64,6 +64,11 @@ export interface MuxApi {
   listAssets(input: { page: number; limit: number }): Promise<MuxAssetSummary[]>;
 }
 
+export interface MuxDeletionInventory {
+  listDirectUploads(input: { page: number; limit: number }): Promise<{ uploadId: string; videoId: string | null }[]>;
+  listAssetsFromUpload(uploadId: string): Promise<string[]>;
+}
+
 export interface MuxAssetSummary {
   id: string;
   /** Création chez Mux, en millisecondes ; `null` si illisible. */
@@ -95,7 +100,7 @@ export function muxSignedPlaybackId(asset: unknown): string | null {
   return signed ? (signed.id as string) : null;
 }
 
-export function createMuxApi(options: { tokenId: string; tokenSecret: string; fetch?: FetchLike; now?: () => number }): MuxApi {
+export function createMuxApi(options: { tokenId: string; tokenSecret: string; fetch?: FetchLike; now?: () => number }): MuxApi & MuxDeletionInventory {
   const doFetch: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
   const now = options.now ?? Date.now;
   const authorization = `Basic ${Buffer.from(`${options.tokenId}:${options.tokenSecret}`).toString("base64")}`;
@@ -121,7 +126,34 @@ export function createMuxApi(options: { tokenId: string; tokenSecret: string; fe
     return json.data as Record<string, unknown>;
   }
 
+  async function entries(operation: string, path: string): Promise<Record<string, unknown>[]> {
+    const response = await call(operation, "GET", path);
+    const json = (await response.json().catch(() => null)) as { data?: unknown } | null;
+    if (!response.ok || !Array.isArray(json?.data) || json.data.some((row) => row === null || typeof row !== "object")) {
+      throw new MuxApiError(operation, response.status);
+    }
+    return json.data as Record<string, unknown>[];
+  }
+
   return {
+    async listDirectUploads({ page, limit }) {
+      const rows = await entries("list_uploads", `/video/v1/uploads?limit=${limit}&page=${page}`);
+      return rows.map((row) => {
+        if (typeof row.id !== "string" || typeof row.new_asset_settings !== "object" || row.new_asset_settings === null) {
+          throw new MuxApiError("list_uploads", null);
+        }
+        const passthrough = (row.new_asset_settings as { passthrough?: unknown }).passthrough;
+        return { uploadId: row.id, videoId: typeof passthrough === "string" ? passthrough : null };
+      });
+    },
+
+    async listAssetsFromUpload(uploadId) {
+      const rows = await entries("list_upload_assets", `/video/v1/assets?limit=100&upload_id=${encodeURIComponent(uploadId)}`);
+      return rows.map((row) => {
+        if (typeof row.id !== "string" || row.upload_id !== uploadId) throw new MuxApiError("list_upload_assets", null);
+        return row.id;
+      });
+    },
     async createDirectUpload({ videoId, corsOrigin, mp4Fallback }) {
       const timeoutSeconds = 3600;
       const d = await data(

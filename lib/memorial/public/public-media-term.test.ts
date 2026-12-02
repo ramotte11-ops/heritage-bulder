@@ -66,6 +66,14 @@ describe("public Storage signatures", () => {
     expect(await issue()).toBe(signedUrl(EXP));
     expect(sign).toHaveBeenCalledWith();
   });
+
+  it("discards a signed URL if deletion closes the homage while the provider responds", async () => {
+    const { rpc, issue } = setup(() => DEADLINE - 5_000, null);
+    rpc.mockResolvedValueOnce({ data: [{ complete_until: null }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
+    expect(await issue()).toBeNull();
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("media signatures before migration", () => {
@@ -74,9 +82,8 @@ describe("media signatures before migration", () => {
 
   function legacy(probeError: unknown, visible: unknown = [{ memorial_id: "synthetic" }], termError = missingRpc) {
     const select = vi.fn(async () => ({ data: visible, error: null }));
-    const rpc = vi.fn()
-      .mockResolvedValueOnce({ data: null, error: termError })
-      .mockReturnValueOnce({ select });
+    const rpc = vi.fn((name: string) => name === "read_public_media_term_v1"
+      ? Promise.resolve({ data: null, error: termError }) : { select });
     const limit = vi.fn(async () => ({ data: null, error: probeError }));
     const from = vi.fn(() => ({ select: () => ({ eq: () => ({ limit }) }) }));
     return { client: { rpc, from } as never, rpc, from, select };

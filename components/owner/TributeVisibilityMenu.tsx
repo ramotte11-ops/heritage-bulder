@@ -4,6 +4,7 @@ import { useId, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
+import { TributeDeletionDialog, type TributeDeletionControl, type TributeDeletionDialogHandle } from "./TributeDeletionDialog";
 import styles from "./FamilySpace.module.css";
 
 export type TributeVisibilityControl = {
@@ -15,34 +16,36 @@ export function TributeVisibilityMenu({
   language,
   name,
   control,
+  deletion,
 }: {
   language: Language;
   name: string;
-  control: TributeVisibilityControl;
+  control?: TributeVisibilityControl;
+  deletion?: TributeDeletionControl;
 }) {
-  const { operation, submitAction } = control;
   const router = useRouter();
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const deletionDialog = useRef<TributeDeletionDialogHandle>(null);
   const inFlight = useRef(false);
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [refreshing, refresh] = useTransition();
   const [error, setError] = useState<"expired" | "unavailable" | null>(null);
   const pending = submitting || refreshing;
-  const restore = operation === "restore";
+  const restore = control?.operation === "restore";
   const action = translate(language, restore ? "owner.restoreAction" : "owner.withdrawAction");
   const confirm = translate(language, restore ? "owner.restoreAction" : "owner.withdrawConfirm");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (inFlight.current || pending) return;
+    if (!control || inFlight.current || pending) return;
     inFlight.current = true;
     setSubmitting(true);
     setError(null);
     try {
-      const result = await submitAction();
+      const result = await control.submitAction();
       if (result === "confirmed") {
         dialog.current?.close();
         refresh(() => router.refresh());
@@ -89,14 +92,18 @@ export function TributeVisibilityMenu({
       </button>
       {open && (
         <div className={styles.visibilityActions} id={`${id}-actions`}>
-          <button type="button" className={styles.visibilityOption} onClick={() => {
+          {control && <button type="button" className={styles.visibilityOption} onClick={() => {
             setOpen(false);
             setError(null);
             dialog.current?.showModal();
-          }}>{action}</button>
+          }}>{action}</button>}
+          {deletion && <button type="button" className={styles.visibilityOption} onClick={() => {
+            setOpen(false);
+            deletionDialog.current?.open();
+          }}>{translate(language, deletion.kind === "draft" ? "owner.deleteDraftAction" : "owner.deleteAction")}</button>}
         </div>
       )}
-      <dialog
+      {control && <dialog
         ref={dialog}
         className={styles.visibilityDialog}
         aria-labelledby={`${id}-title`}
@@ -120,7 +127,9 @@ export function TributeVisibilityMenu({
             </button>
           </div>
         </form>
-      </dialog>
+      </dialog>}
+      {deletion && <TributeDeletionDialog control={deletion} name={name} language={language} ref={deletionDialog}
+        returnFocus={() => trigger.current?.focus()} />}
     </div>
   );
 }

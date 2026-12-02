@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MemorialOwnershipRepository } from "@/lib/adapters/memorial-ownership-repository";
 import { isMissingPremiumColumn } from "./premium-schema";
+import { isMissingDeletionColumn } from "./deletion-schema";
 
 /**
  * SERVER ONLY. Reads `memorials.owner_id` with the service-role client
@@ -27,6 +28,7 @@ import { isMissingPremiumColumn } from "./premium-schema";
 
 interface MemorialOwnerRow {
   owner_id: string;
+  permanently_deleted_at?: string | null;
 }
 
 export class SupabaseMemorialOwnershipRepository implements MemorialOwnershipRepository {
@@ -43,21 +45,23 @@ export class SupabaseMemorialOwnershipRepository implements MemorialOwnershipRep
     // here, not an error — the caller collapses it into the same opaque
     // refusal as "somebody else's memorial".
     // PostgreSQL evaluates the recovery deadline against its own clock.
-    const readOwner = () => this.client
+    const readOwner = (columns: string) => this.client
       .from("memorials")
-      .select("owner_id")
+      .select(columns)
       .eq("id", memorialId);
-    const checked = await readOwner()
+    const withRecovery = (columns: string) => readOwner(columns)
       .or("complete_recovery_until.is.null,complete_recovery_until.gt.now")
       .maybeSingle<MemorialOwnerRow>();
-    const { data, error } = isMissingPremiumColumn(checked.error, "complete_recovery_until")
-      ? await readOwner().maybeSingle<MemorialOwnerRow>()
-      : checked;
+    const checked = await withRecovery("owner_id, permanently_deleted_at");
+    const compatible = isMissingDeletionColumn(checked.error) ? await withRecovery("owner_id") : checked;
+    const { data, error } = isMissingPremiumColumn(compatible.error, "complete_recovery_until")
+      ? await readOwner("owner_id").maybeSingle<MemorialOwnerRow>()
+      : compatible;
 
     // Rethrown rather than turned into `null`: an authorization check
     // must never read a failure as a fact. See the port's docstring.
     if (error) throw error;
-    if (!data) return null;
+    if (!data || data.permanently_deleted_at != null) return null;
 
     // A row with no owner cannot exist (`memorials.owner_id` is NOT
     // NULL), but an empty string would compare equal to nothing useful
