@@ -7,6 +7,7 @@ import { isPublicSlugShape } from "@/lib/memorial/public/read-public-memorial";
 import { isMemorialPublicationEntitled, isMemorialPubliclyVisible } from "@/lib/memorial/public/public-visibility";
 import { isLanguage } from "@/config/languages";
 import { isMissingPremiumColumn } from "./premium-schema";
+import { isMissingDeletionColumn } from "./deletion-schema";
 
 interface MemorialListRow {
   id: string;
@@ -23,6 +24,9 @@ interface MemorialListRow {
   first_published_at?: unknown;
   free_publish_until?: unknown;
   free_draft_until?: unknown;
+  free_draft_recovery_until?: unknown;
+  free_private_until?: unknown;
+  permanently_deleted_at?: unknown;
 }
 
 /** QG 016 / M4 — `memorials` columns this list reads. The last ones are
@@ -91,6 +95,19 @@ function ownerVisibilityOf(row: MemorialListRow, now: Date): OwnedMemorialSummar
   };
 }
 
+function deletionKindOf(row: MemorialListRow, now: Date): OwnedMemorialSummary["deletion"] {
+  if (row.permanently_deleted_at !== null) return undefined;
+  if (row.first_published_at === null) {
+    const until = storedInstant(row.free_draft_recovery_until);
+    if ((row.status === "draft" || row.status === "ready") && (until === null || Date.parse(until) > now.getTime())) return "draft";
+  }
+  if (storedInstant(row.first_published_at) !== null) {
+    const until = storedInstant(row.free_private_until);
+    if (row.access_level !== "avis" || until === null || Date.parse(until) > now.getTime()) return "published";
+  }
+  return undefined;
+}
+
 /**
  * Builder continuity mission. Must be constructed with the SESSION-scoped
  * client (lib/supabase/server-client.ts's `createServerSupabaseClient()`),
@@ -130,14 +147,17 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
       .order("created_at", { ascending: true })
       .returns<MemorialListRow[]>();
     const premiumColumns = `${MEMORIAL_LIST_COLUMNS}, complete_until, complete_pending_publication`;
-    const checked = await readMemorials(`${premiumColumns}, voluntarily_withdrawn_at, publication_visibility_revision`);
+    const withdrawalColumns = `${premiumColumns}, voluntarily_withdrawn_at, publication_visibility_revision`;
+    const deletionColumns = `${withdrawalColumns}, permanently_deleted_at, free_private_until, free_draft_recovery_until`;
+    const current = await readMemorials(deletionColumns);
+    const checked = isMissingDeletionColumn(current.error) ? await readMemorials(withdrawalColumns) : current;
     const compatible = isMissingWithdrawalSchema(checked.error) ? await readMemorials(premiumColumns) : checked;
     const { data, error } = isMissingPremiumColumn(compatible.error, "complete_until")
       ? await readMemorials(MEMORIAL_LIST_COLUMNS)
       : compatible;
 
     if (error) throw error;
-    const rows = data ?? [];
+    const rows = (data ?? []).filter((row) => row.permanently_deleted_at == null);
     if (rows.length === 0) return [];
 
     const names = new Map<string, string | null>();
@@ -164,6 +184,7 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
     const now = this.now();
     return rows.map((row) => {
       const visibility = ownerVisibilityOf(row, now);
+      const deletion = deletionKindOf(row, now);
       return {
         id: row.id,
         displayName: names.get(row.id) ?? null,
@@ -172,6 +193,7 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
         publicSlug: isMemorialPubliclyVisible(visibilityColumns(row), now) && isPublicSlugShape(row.slug) ? row.slug : null,
         freeDeadlines: freeDeadlinesOf(row),
         ...(visibility === undefined ? {} : { visibility }),
+        ...(deletion === undefined ? {} : { deletion }),
       };
     });
   }

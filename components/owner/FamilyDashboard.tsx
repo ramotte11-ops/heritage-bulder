@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { changeTributeVisibilityAction } from "@/app/owner/visibility-actions";
+import { changeMemorialDeletionAction } from "@/app/owner/deletion-actions";
 import type { Language } from "@/config/languages";
 import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publication-status-repository";
 import { translate, translateWith } from "@/lib/i18n/translate";
@@ -16,6 +17,7 @@ import {
 } from "./FamilyFeatures";
 import { FamilyShell } from "./FamilyShell";
 import { TributeCard } from "./TributeCard";
+import { FamilyDeletionNotice } from "./TributeDeletionDialog";
 import styles from "./FamilySpace.module.css";
 
 const DATE_LOCALES: Record<Language, string> = { fr: "fr-FR", en: "en-GB", es: "es-ES" };
@@ -112,6 +114,7 @@ export function FamilyDashboard({
     return text === "" ? "" : `?${text}`;
   };
   const mayCreate = canCreateTribute(publication);
+  const deletionEnabled = process.env.HERITAGE_MEMORIAL_DELETION === "enabled";
 
   const createEntry = (
     <div className={styles.create}>
@@ -136,6 +139,7 @@ export function FamilyDashboard({
       title={translate(language, "owner.spaceTitle")}
       homeHref={`/owner${query({})}`}
     >
+      <FamilyDeletionNotice language={language}>
       {view.status === "error" ? (
         <p role="alert" className={styles.alert}>
           {translate(language, "owner.loadFailed")}
@@ -181,6 +185,10 @@ export function FamilyDashboard({
                     photo={view.photos.get(tribute.id) ?? null}
                     language={language}
                     notes={tributeNotes(tribute, publication, language, now)}
+                    deletion={deletionEnabled && tribute.deletion ? {
+                      kind: tribute.deletion,
+                      act: changeMemorialDeletionAction.bind(null, tribute.id, tribute.deletion, language),
+                    } : undefined}
                     visibility={tribute.visibilityAction && {
                       operation: tribute.visibilityAction.operation,
                       submitAction: changeTributeVisibilityAction.bind(
@@ -229,6 +237,7 @@ export function FamilyDashboard({
           </div>
         </>
       ) : null}
+      </FamilyDeletionNotice>
     </FamilyShell>
   );
 }

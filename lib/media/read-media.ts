@@ -76,11 +76,19 @@ export async function createMediaReadUrl(
   }
 
   try {
+    // The provider cannot participate in the database transaction. Avoid
+    // disclosing the result if access closes while the URL is being issued.
+    if ((await authorizeMemorialAccess(deps, actor, input.memorialId)).status !== "granted") {
+      return mediaFailure("access_denied");
+    }
     const readUrl = await deps.objectStore.createReadUrl({
       path: media.storagePath,
       expiresInSeconds: MEDIA_READ_URL_TTL_SECONDS,
     });
 
+    if ((await authorizeMemorialAccess(deps, actor, input.memorialId)).status !== "granted") {
+      return mediaFailure("access_denied");
+    }
     return mediaSuccess({
       media,
       readUrl,

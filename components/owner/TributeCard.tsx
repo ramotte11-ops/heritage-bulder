@@ -8,6 +8,7 @@ import type { FamilyTribute, FamilyTributeState } from "@/lib/owner/family-space
 import type { FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
 import { ArrowIcon, CheckIcon, EmptyPhotoOrnament, PencilIcon } from "./FamilyIcons";
 import { TributeVisibilityMenu, type TributeVisibilityControl } from "./TributeVisibilityMenu";
+import type { TributeDeletionControl } from "./TributeDeletionDialog";
 import styles from "./FamilySpace.module.css";
 
 const STATE_LABELS: Record<FamilyTributeState, TranslationKey> = {
@@ -39,6 +40,7 @@ export function TributeCard({
   language,
   notes,
   visibility,
+  deletion,
 }: {
   tribute: FamilyTribute;
   photo: FamilyTributePhoto | null;
@@ -46,6 +48,7 @@ export function TributeCard({
   /** Discreet real deadlines of this tribute, already worded. */
   notes: readonly { kind: "publish" | "draft"; text: string }[];
   visibility?: TributeVisibilityControl;
+  deletion?: TributeDeletionControl;
 }) {
   const name = tribute.displayName ?? translate(language, "owner.defaultName");
   const builderPath = `/builder/${encodeURIComponent(tribute.id)}`;
@@ -54,7 +57,8 @@ export function TributeCard({
 
   return (
     <article className={styles.card} data-tribute={tribute.id} data-tribute-state={tribute.state}>
-      {visibility && canManageVisibility && <TributeVisibilityMenu control={visibility} language={language} name={name} />}
+      {((visibility && canManageVisibility) || deletion) &&
+        <TributeVisibilityMenu control={canManageVisibility ? visibility : undefined} deletion={deletion} language={language} name={name} />}
       <div className={styles.print}>
         <div className={styles.printPaper}>
           <div className={styles.window}>

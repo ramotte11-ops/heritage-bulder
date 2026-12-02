@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import handler, { config } from "../../netlify/functions/media-sweep.mjs";
 import { createServerMediaEngineDeps } from "./server-media-engine";
 import { runScheduledMediaSweep } from "./scheduled-media-sweep";
+import { runScheduledMemorialDeletionPurge } from "../owner/server-memorial-deletion-purge";
 
 vi.mock("./server-media-engine", () => ({ createServerMediaEngineDeps: vi.fn(() => ({})) }));
 vi.mock("./scheduled-media-sweep", { spy: true });
+vi.mock("../owner/server-memorial-deletion-purge", () => ({ runScheduledMemorialDeletionPurge: vi.fn() }));
 
 const request = new Request("https://example.invalid", { method: "POST" });
 const production = { deploy: { context: "production", published: true } };
@@ -28,9 +30,25 @@ describe("point d'entrée Netlify du nettoyage des photos abandonnées", () => {
 
   it("est inerte dans les previews et les déploiements non publiés", async () => {
     vi.stubEnv("HERITAGE_MEDIA_SWEEP_MODE", "apply");
+    vi.stubEnv("HERITAGE_MEMORIAL_DELETION", "enabled");
     expect((await handler(request, { deploy: { context: "deploy-preview", published: true } })).status).toBe(204);
     expect((await handler(request, { deploy: { context: "production", published: false } })).status).toBe(204);
     expect(createServerMediaEngineDeps).not.toHaveBeenCalled();
+    expect(runScheduledMemorialDeletionPurge).not.toHaveBeenCalled();
+  });
+
+  it("laisse le balayage existant s'exécuter si la purge 11-C échoue", async () => {
+    vi.stubEnv("HERITAGE_MEDIA_SWEEP_MODE", "dry-run");
+    vi.stubEnv("HERITAGE_MEMORIAL_DELETION", "enabled");
+    vi.mocked(runScheduledMemorialDeletionPurge).mockRejectedValueOnce(new Error("détail privé"));
+    vi.mocked(runScheduledMediaSweep).mockResolvedValueOnce({
+      mode: "dry-run", examined: 0, reclaimable: 0, blockedLifecycle: 0, skipped: 0, reclaimed: 0,
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    expect((await handler(request, production)).status).toBe(500);
+    expect(runScheduledMediaSweep).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledExactlyOnceWith("memorial-deletion-purge failed");
   });
 
   it.each(["dry-run", "apply"] as const)("transmet %s avec un lot borné et journalise les compteurs", async (mode) => {

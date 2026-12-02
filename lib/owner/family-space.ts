@@ -35,6 +35,7 @@ export interface FamilyTribute {
   /** Only while the public page would answer (decided upstream). */
   publicSlug: string | null;
   visibilityAction?: { operation: "withdraw" | "restore"; revision: number };
+  deletion?: OwnedMemorialSummary["deletion"];
   freeDeadlines: { publishUntil: string | null; draftUntil: string | null } | null;
 }
 
@@ -94,6 +95,7 @@ export function buildFamilyTributes(
       photo: detail?.photo ?? null,
       publicSlug: withdrawn ? null : memorial.publicSlug,
       freeDeadlines: memorial.freeDeadlines ?? null,
+      ...(memorial.deletion === undefined ? {} : { deletion: memorial.deletion }),
       ...(visibility && activeAction
         ? { visibilityAction: { operation: withdrawn ? "restore" : "withdraw", revision: visibility.revision } as const }
         : {}),

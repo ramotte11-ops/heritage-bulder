@@ -33,7 +33,10 @@ export async function signPublicStorageRead(input: {
 }): Promise<string | null> {
   const deadline = await readPublicMediaTerm(input.client, input.slug);
   if (deadline === undefined) return null;
-  if (deadline === null) return input.sign();
+  if (deadline === null) {
+    const url = await input.sign();
+    return url !== null && await readPublicMediaTerm(input.client, input.slug) === null ? url : null;
+  }
 
   const now = input.now ?? Date.now;
   const ttl = Math.min(MEDIA_READ_URL_TTL_SECONDS, Math.floor((deadline - now()) / 1000));
@@ -41,6 +44,7 @@ export async function signPublicStorageRead(input: {
 
   const url = await input.sign(ttl);
   if (url === null) return null;
+  if (await readPublicMediaTerm(input.client, input.slug) !== deadline) return null;
   // Storage computes a relative TTL on its own clock. Only return its URL if
   // the token it issued actually expires within the contract.
   try {

@@ -78,16 +78,19 @@ describe("SupabaseMemorialOwnershipRepository", () => {
     expect(builder.maybeSingle).toHaveBeenCalledTimes(1);
   });
 
-  it("reads memorials.owner_id and nothing else", async () => {
+  it("reads ownership and the terminal marker without reading any content", async () => {
     const { repo, log } = repository({ data: { owner_id: "owner-a" }, error: null });
 
     await repo.findOwnerIdForMemorial("memorial-a");
 
     expect(log.from).toEqual(["memorials"]);
-    // One column. An authorization read must not be able to return
-    // content it has not established a right to.
-    expect(log.select).toEqual(["owner_id"]);
+    expect(log.select).toEqual(["owner_id, permanently_deleted_at"]);
     expect(log.or).toEqual(["complete_recovery_until.is.null,complete_recovery_until.gt.now"]);
+  });
+
+  it("cannot authorize a permanently deleted memorial", async () => {
+    const { repo } = repository({ data: { owner_id: "owner-a", permanently_deleted_at: "2026-12-02T10:00:00Z" }, error: null });
+    expect(await repo.findOwnerIdForMemorial("memorial-a")).toBeNull();
   });
 
   it("filters by exact id equality — never a pattern operator", async () => {
