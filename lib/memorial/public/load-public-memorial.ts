@@ -68,13 +68,11 @@ export async function loadPublicMemorial(slug: unknown, deps: LoadPublicMemorial
   const sign = deps.sign ?? createStorageSigner(deps.client);
   const resolveMedia = createPublicSnapshotMediaResolver(
     memorial.media,
-    memorial.accessLevel === "complet"
-      ? (path) => signPublicStorageRead({
-        client: deps.client,
-        slug: memorial.slug,
-        sign: (ttl) => ttl === undefined ? sign(path) : sign(path, ttl),
-      })
-      : sign,
+    (path) => signPublicStorageRead({
+      client: deps.client,
+      slug: memorial.slug,
+      sign: (ttl) => ttl === undefined ? sign(path) : sign(path, ttl),
+    }),
   );
   const assembled = await assembleMemorial(
     { skin: memorial.skin, skinVariant: variant.variant, language: memorial.language, content },

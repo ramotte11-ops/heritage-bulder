@@ -46,6 +46,18 @@ describe("tributeState — the real status, fail closed", () => {
 const SUMMARY = { id: "a", displayName: "Jeanne", createdAt: "2026-01-01T00:00:00.000Z", language: "fr" as const, publicSlug: null };
 
 describe("buildFamilyTributes", () => {
+  it("keeps a withdrawn tribute private after expiry and hides the restore action", () => {
+    const [active, expired] = buildFamilyTributes([
+      { ...SUMMARY, publicSlug: "stale-slug", visibility: { withdrawn: true, revision: 1, entitled: true } },
+      { ...SUMMARY, id: "expired", visibility: { withdrawn: true, revision: 1, entitled: false } },
+    ], new Map());
+    expect(active).toMatchObject({
+      state: "voluntarily_withdrawn", publicSlug: null, visibilityAction: { operation: "restore", revision: 1 },
+    });
+    expect(expired).toMatchObject({ state: "voluntarily_withdrawn", publicSlug: null });
+    expect(expired.visibilityAction).toBeUndefined();
+  });
+
   it("keeps the list's order and enriches each tribute from ITS OWN details", () => {
     const tributes = buildFamilyTributes(
       [SUMMARY, { ...SUMMARY, id: "b", displayName: null, publicSlug: "slug-b" }],

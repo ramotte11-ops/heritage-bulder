@@ -34,6 +34,7 @@ export interface FamilyTribute {
   photo: HeroPhoto | null;
   /** Only while the public page would answer (decided upstream). */
   publicSlug: string | null;
+  visibilityAction?: { operation: "withdraw" | "restore"; revision: number };
   freeDeadlines: { publishUntil: string | null; draftUntil: string | null } | null;
 }
 
@@ -81,15 +82,21 @@ export function buildFamilyTributes(
 ): FamilyTribute[] {
   return memorials.map((memorial) => {
     const detail = details.get(memorial.id);
+    const visibility = memorial.visibility;
+    const withdrawn = visibility?.withdrawn === true;
+    const activeAction = visibility?.entitled && (withdrawn || memorial.publicSlug !== null);
     return {
       id: memorial.id,
       displayName: memorial.displayName,
       language: memorial.language,
-      state: tributeState(detail?.status, memorial.publicSlug),
+      state: withdrawn ? "voluntarily_withdrawn" : tributeState(detail?.status, memorial.publicSlug),
       years: tributeYears(detail?.birth ?? null, detail?.death ?? null),
       photo: detail?.photo ?? null,
-      publicSlug: memorial.publicSlug,
+      publicSlug: withdrawn ? null : memorial.publicSlug,
       freeDeadlines: memorial.freeDeadlines ?? null,
+      ...(visibility && activeAction
+        ? { visibilityAction: { operation: withdrawn ? "restore" : "withdraw", revision: visibility.revision } as const }
+        : {}),
     };
   });
 }

@@ -42,13 +42,13 @@ const M1 = { id: "11111111-1111-4111-8111-111111111111", created_at: "2026-09-20
 const M2 = { id: "22222222-2222-4222-8222-222222222222", created_at: "2026-09-21T10:00:00.000Z", ...DRAFT_COLUMNS };
 
 describe("SupabaseOwnedMemorialListRepository.listOwnedMemorials", () => {
-  it("filters memorials by the given owner, reads id/created_at plus the four visibility columns only, oldest first", async () => {
+  it("filters memorials by the given owner and reads the fields needed for owner actions, oldest first", async () => {
     const { client, memorialsQuery } = fakeClient({ data: [M1], error: null });
 
     await new SupabaseOwnedMemorialListRepository(client).listOwnedMemorials("owner-1");
 
     expect(memorialsQuery.select).toHaveBeenCalledWith(
-      "id, created_at, language, status, slug, access_level, free_public_until, first_published_at, free_publish_until, free_draft_until, complete_until",
+      "id, created_at, language, status, slug, access_level, free_public_until, first_published_at, free_publish_until, free_draft_until, complete_until, complete_pending_publication, voluntarily_withdrawn_at, publication_visibility_revision",
     );
     expect(memorialsQuery.eq).toHaveBeenCalledWith("owner_id", "owner-1");
     expect(memorialsQuery.order).toHaveBeenCalledWith("created_at", { ascending: true });

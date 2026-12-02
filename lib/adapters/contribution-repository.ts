@@ -18,7 +18,7 @@ import type { ContributionTextType, ContributionType } from "@/config/contributi
 
 export type ContributionStatus = "pending" | "published" | "hidden" | "rejected";
 
-export type DepositOutcome = "published" | "pending" | "duplicate" | "rate_limited" | "refused";
+export type DepositOutcome = "published" | "pending" | "duplicate" | "rate_limited" | "refused" | "withdrawn";
 
 export interface DepositResult {
   outcome: DepositOutcome;

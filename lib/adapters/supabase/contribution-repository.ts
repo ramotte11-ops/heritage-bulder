@@ -48,10 +48,12 @@ interface DepositRow {
 
 function toDeposit(data: unknown): DepositResult {
   const row = rowsOf<DepositRow>(data)[0];
-  const outcome = pick<DepositOutcome>(["published", "pending", "duplicate", "rate_limited", "refused"], row?.outcome, "refused");
+  const outcome = pick<DepositOutcome>(["published", "pending", "duplicate", "rate_limited", "refused", "withdrawn"], row?.outcome, "refused");
   return {
     outcome,
-    contributionId: outcome === "refused" || outcome === "rate_limited" ? null : (row?.contribution_id ?? null),
+    contributionId: outcome === "refused" || outcome === "rate_limited" || outcome === "withdrawn"
+      ? null
+      : (row?.contribution_id ?? null),
     status: statusOf(row?.contribution_status),
   };
 }

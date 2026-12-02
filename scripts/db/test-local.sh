@@ -234,6 +234,9 @@ done
 echo "== 08-C: published snapshot update contract =="
 $DB -f "$REPO_ROOT/scripts/db/republication-contract.sql"
 
+echo "== 11-B: voluntary withdrawal after 10-B2 =="
+$DB -f "$REPO_ROOT/scripts/db/voluntary-withdrawal-contract.sql"
+
 # Nothing is granted here. Everything a role can do from this point on
 # was decided by supabase/migrations/ — which is the entire point of
 # Mission 013C. The privilege assertions immediately below run before
@@ -6596,6 +6599,9 @@ DB="$PSQL -d $B2_DB_NAME"
 $PSQL -d postgres -c "drop database heritage_b2_params;" >/dev/null
 DB="$B2_MAIN_DB"
 $PSQL -d postgres -c "drop database $B2_DB_NAME;" >/dev/null
+
+echo "== 11-B: concurrent withdrawal, republication, activation, conversion and A15 =="
+source "$REPO_ROOT/scripts/db/voluntary-withdrawal-races.sh"
 
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then

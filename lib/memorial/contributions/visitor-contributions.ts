@@ -249,11 +249,11 @@ export async function finishContributionPhoto(
       return { status: "invalid", field: "photo" };
     }
     await deps.photoStore.replace({ path: storagePath, bytes: processed.bytes, contentType: processed.mimeType });
-    const result = fromDeposit(await finalize({ mimeType: processed.mimeType, sizeBytes: processed.sizeBytes, width: processed.width, height: processed.height }));
-    // Refus de la base (catégorie désactivée entre-temps, hommage fermé…) :
-    // la photo n'a pas de message et ne doit pas rester stockée.
-    if (result.status === "refused") await discard();
-    return result;
+    const result = await finalize({ mimeType: processed.mimeType, sizeBytes: processed.sizeBytes, width: processed.width, height: processed.height });
+    // Le retrait conserve cette réservation. Les autres refus conservent
+    // le traitement des envois qui ne peuvent pas devenir une contribution.
+    if (result.outcome === "refused") await discard();
+    return fromDeposit(result);
   } catch {
     return UNAVAILABLE;
   }

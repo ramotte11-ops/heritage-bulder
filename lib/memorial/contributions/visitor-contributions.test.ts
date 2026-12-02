@@ -234,6 +234,21 @@ describe("M8-E2 — photographie : traitement et finalisation (O5)", () => {
     return r.photoTicket;
   }
 
+  it("garde la réservation et ses octets si l'hommage est retiré pendant la finalisation", async () => {
+    const { deps, objects } = setup({
+      stored: await exifJpeg(64, 64),
+      repo: {
+        finalizePhoto: vi.fn(async () => ({ outcome: "withdrawn" as const, contributionId: null, status: null })),
+      },
+    });
+    const ticket = await started(deps);
+    expect(await finishContributionPhoto(deps, {
+      slug: SLUG, mediaId: MEDIA, photoTicket: ticket, authorName: "Paul", formToken: token(),
+    })).toEqual({ status: "refused" });
+    expect(deps.mediaSecurityRepository.reservePendingCleanup).not.toHaveBeenCalled();
+    expect(objects.has(PATH)).toBe(true);
+  });
+
   it("le fichier brut est remplacé par la version nettoyée AVANT la finalisation ; la base reçoit les mesures du fichier final", async () => {
     const raw = await exifJpeg(4032, 3024, 6);
     const { deps, repository, objects } = setup({ stored: raw });

@@ -32,9 +32,7 @@ export function createVisitorContributionDeps(): VisitorContributionDeps {
   return {
     repository: new SupabaseContributionRepository(client),
     objectStore: new SupabaseMediaObjectStore(client),
-    signPublicPhoto: (slug, path, requiresTermRecheck) => requiresTermRecheck
-      ? signPublicStorageRead({ client, slug, sign: (ttl) => signStorage(path, ttl) })
-      : signStorage(path),
+    signPublicPhoto: (slug, path) => signPublicStorageRead({ client, slug, sign: (ttl) => signStorage(path, ttl) }),
     mediaRepository: new SupabaseMediaRepository(client),
     mediaSecurityRepository: new SupabaseMediaSecurityRepository(client),
     photoStore: new SupabaseContributionPhotoStore(client),

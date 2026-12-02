@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { changeTributeVisibilityAction } from "@/app/owner/visibility-actions";
 import type { Language } from "@/config/languages";
 import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publication-status-repository";
 import { translate, translateWith } from "@/lib/i18n/translate";
@@ -180,6 +181,12 @@ export function FamilyDashboard({
                     photo={view.photos.get(tribute.id) ?? null}
                     language={language}
                     notes={tributeNotes(tribute, publication, language, now)}
+                    visibility={tribute.visibilityAction && {
+                      operation: tribute.visibilityAction.operation,
+                      submitAction: changeTributeVisibilityAction.bind(
+                        null, tribute.id, tribute.visibilityAction.operation, tribute.visibilityAction.revision,
+                      ),
+                    }}
                   />
                 </li>
               ))}

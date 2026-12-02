@@ -3,11 +3,12 @@
  * right now, as the public page `/hommage/[slug]` would answer?
  *
  * A strict TypeScript MIRROR of the SQL rule `memorial_publicly_visible_v1`
- * (supabase/migrations/20261127214203_premium_term_foundation.sql),
+ * (supabase/migrations/20261201100000_chef11_11b_voluntary_withdrawal.sql),
  * the very rule `read_public_memorial_v1` (QG 016 / M1) applies:
  *
  *   status = 'published'
- *   AND ((access_level = 'complet' AND (legacy OR now < complete_until))
+ *   AND voluntarily_withdrawn_at IS NULL
+ *   AND ((access_level = 'complet' AND NOT complete_pending_publication AND (legacy OR now < complete_until))
  *        OR (access_level = 'avis'
  *            AND free_public_until IS NOT NULL
  *            AND now < free_public_until))
@@ -33,6 +34,8 @@ export interface PublicVisibilityColumns {
   accessLevel: unknown;
   freePublicUntil: unknown;
   completeUntil?: unknown;
+  completePendingPublication?: unknown;
+  voluntarilyWithdrawnAt?: unknown;
 }
 
 /**
@@ -54,9 +57,10 @@ function instant(value: unknown): number | null {
   return Number.isNaN(time) ? null : time;
 }
 
-export function isMemorialPubliclyVisible(columns: PublicVisibilityColumns, now: Date): boolean {
+export function isMemorialPublicationEntitled(columns: PublicVisibilityColumns, now: Date): boolean {
   if (columns.status !== "published") return false;
   if (columns.accessLevel === "complet") {
+    if (columns.completePendingPublication != null && columns.completePendingPublication !== false) return false;
     if (columns.completeUntil == null) return true;
     const until = instant(columns.completeUntil);
     return until !== null && now.getTime() < until;
@@ -66,4 +70,8 @@ export function isMemorialPubliclyVisible(columns: PublicVisibilityColumns, now:
   const at = now.getTime();
   if (until === null || Number.isNaN(at)) return false;
   return at < until;
+}
+
+export function isMemorialPubliclyVisible(columns: PublicVisibilityColumns, now: Date): boolean {
+  return columns.voluntarilyWithdrawnAt == null && isMemorialPublicationEntitled(columns, now);
 }
