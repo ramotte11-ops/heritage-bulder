@@ -858,7 +858,7 @@ export const en: Record<TranslationKey, string> = {
   "publish.freeReserved": "Other features, such as video, are reserved for the complete tribute.",
   "publish.freeQuota": "Each account has one free publication per 12-month period.",
   "publish.recapAfter": "After publication",
-  "publish.recapLocked": "At present, once the tribute is published, your loved one's portrait (name, dates, phrase, main photo and framing), the ambiance, the announcement choice and the ceremony details can no longer be changed online.",
+  "publish.recapLocked": "After publication, the name, dates of birth and death, language, and announcement choice stay locked. You can prepare a new ambiance, edit the main photo or family phrase, and correct practical details of an announced ceremony. Your changes go live after you confirm them in the preview.",
   "publish.shareTitle": "Sharing and passing on this tribute",
   "publish.shareLink": "After publication, you will be able to share this tribute through its link.",
   "publish.shareQr": "HERITAGE will also offer a QR code leading to the tribute. It could, for example, be reproduced on a memorial plaque, a remembrance card or a medium suited to a place of remembrance.",

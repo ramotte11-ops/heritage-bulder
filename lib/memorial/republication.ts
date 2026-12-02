@@ -22,6 +22,7 @@ export interface RepublicationBasis {
   language: Language;
   skin: Skin;
   skinVariant: SkinVariant;
+  publishedSkinVariant?: SkinVariant;
   slug: string;
   firstPublishedAt: string;
   publishedAt: string;
@@ -57,11 +58,28 @@ function copyField(target: Record<string, unknown>, source: Record<string, unkno
   else delete target[key];
 }
 
+function objectFields(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
 function withPublishedLocks(content: MemorialContent, published: MemorialContent): MemorialContent {
   const result: Record<string, unknown> = { ...content };
   const current = content as Record<string, unknown>;
   const old = published as Record<string, unknown>;
-  for (const key of ["hero", "ceremony", "contributions"]) copyField(result, published, key);
+  const hero = { ...objectFields(old.hero) };
+  for (const key of ["shortPhrase", "photo"]) copyField(hero, objectFields(current.hero), key);
+  result.hero = hero;
+  copyField(result, old, "ceremony");
+  if (objectFields(objectFields(old.guidedFlow).A04).answer === "yes" &&
+      old.ceremony !== null && typeof old.ceremony === "object" && !Array.isArray(old.ceremony)) {
+    const ceremony = { ...objectFields(old.ceremony) };
+    for (const key of ["date", "time", "venueName", "address", "access", "note"]) {
+      copyField(ceremony, objectFields(current.ceremony), key);
+    }
+    result.ceremony = ceremony;
+  }
+  if (!Object.hasOwn(old, "deathNotice") || old.deathNotice === null) copyField(result, old, "deathNotice");
+  copyField(result, old, "contributions");
   const flow = { ...(current.guidedFlow as Record<string, unknown> | undefined) };
   for (const key of ["T04", "T05", "T06", "T07", "T08", "A00", "A04", "A05", "A06", "A07", "A08", "A14", "A15"]) {
     copyField(flow, (old.guidedFlow as Record<string, unknown> | undefined) ?? {}, key);
@@ -93,8 +111,9 @@ function effectiveContent(
   basis: RepublicationBasis,
   content: MemorialContent,
   videos: Record<string, VideoVersion>,
+  skinVariant = basis.skinVariant,
 ) {
-  const { renderable, archived } = composeMemorial({ skin: basis.skin, skinVariant: basis.skinVariant, content });
+  const { renderable, archived } = composeMemorial({ skin: basis.skin, skinVariant, content });
   const sections = [
     ...renderable.map((id) => ({ id, archived: false })),
     ...archived.map((id) => ({ id, archived: true })),
@@ -146,8 +165,9 @@ export function planRepublication(
     }
   }
   const videoVersions = Object.fromEntries(Object.entries(versions).map(([id, { version }]) => [id, version]));
-  const changed = canonicalJson(effectiveContent(basis, content, versions)) !==
-    canonicalJson(effectiveContent(basis, basis.published, videoPlaybackAvailable ? basis.publicVideos : {}));
+  const publishedVariant = basis.publishedSkinVariant ?? basis.skinVariant;
+  const changed = basis.skinVariant !== publishedVariant || canonicalJson(effectiveContent(basis, content, versions)) !==
+    canonicalJson(effectiveContent(basis, basis.published, videoPlaybackAvailable ? basis.publicVideos : {}, publishedVariant));
   let state: RepublicationState = changed ? "ready" : "unchanged";
   if (!photosReady) state = "mediaUnavailable";
   if (videoIssue) state = videoIssue;
@@ -159,7 +179,7 @@ export function planRepublication(
     videoVersions,
     digest: createHash("sha256").update(canonicalJson({
       content, videoVersions, revision: basis.revision, publishedAt: basis.publishedAt,
-      accessLevel: basis.accessLevel, language: basis.language, skin: basis.skin, skinVariant: basis.skinVariant,
+      accessLevel: basis.accessLevel, language: basis.language, skin: basis.skin, skinVariant: basis.skinVariant, publishedVariant,
       slug: basis.slug, firstPublishedAt: basis.firstPublishedAt,
     })).digest("hex"),
   };

@@ -221,6 +221,18 @@ const contentTargets = new Set<string>(MEMORIAL_CONTENT_EDIT_TARGETS);
 const mediaTargets = new Set<string>(MEMORIAL_MEDIA_EDIT_TARGETS);
 const configurationTargets = new Set<string>(MEMORIAL_CONFIGURATION_EDIT_TARGETS);
 const visibilityTargets = new Set<string>(MEMORIAL_VISIBILITY_EDIT_TARGETS);
+const postPublicationHeroTargets = new Set([
+  "hero.shortPhrase", "hero.photo.mediaId", "hero.photo.crop",
+  "guidedFlow.T05", "guidedFlow.T06", "guidedFlow.T07", "guidedFlow.T08",
+]);
+const postPublicationCeremonyTargets = new Set([
+  "ceremony.date", "ceremony.time", "ceremony.venueName", "ceremony.address", "ceremony.access", "ceremony.note",
+  "guidedFlow.A05", "guidedFlow.A06", "guidedFlow.A07", "guidedFlow.A08",
+]);
+
+export function isPracticalCeremonyEdit(target: string): boolean {
+  return postPublicationCeremonyTargets.has(target);
+}
 
 function deny(reason: MemorialEditDenyReason): MemorialEditDecision {
   return { decision: "DENY", reason };
@@ -253,7 +265,7 @@ function decideKnownMutation(
   if (mutation.kind === "configuration") {
     if (!configurationTargets.has(mutation.target)) return deny("unknown_mutation_target");
     if (phase === "before") return allow("pre_publication_edit");
-    return deny(mutation.target === "language" ? "language_after_publication_unresolved" : "hero_locked_after_publication");
+    return mutation.target === "skinVariant" ? allow("post_publication_content_edit") : deny("language_after_publication_unresolved");
   }
 
   if (mutation.kind === "media") {
@@ -261,7 +273,7 @@ function decideKnownMutation(
     if (phase === "before") return allow("pre_publication_edit");
     return mutation.target.startsWith("gallery.")
       ? allow("post_publication_gallery_media_edit")
-      : deny("hero_locked_after_publication");
+      : allow("post_publication_content_edit");
   }
 
   if (mutation.kind === "contribution") {
@@ -275,10 +287,10 @@ function decideKnownMutation(
   if (phase === "before") return allow("pre_publication_edit");
 
   const domain = CONTENT_DOMAIN[mutation.target as MemorialContentEditTarget];
-  if (domain === "hero") return deny("hero_locked_after_publication");
+  if (domain === "hero" && !postPublicationHeroTargets.has(mutation.target)) return deny("hero_locked_after_publication");
   if (domain === "deathNoticePresence") return deny("death_notice_presence_after_publication_unresolved");
   if (domain === "ceremony") {
-    if (context.locks.ceremony === "closed") return deny("ceremony_closed");
+    if (context.locks.ceremony === "closed" || !isPracticalCeremonyEdit(mutation.target)) return deny("ceremony_closed");
     if (context.locks.ceremony === "unknown") return deny("ceremony_lock_unknown");
   }
   return allow("post_publication_content_edit");

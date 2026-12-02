@@ -1,5 +1,5 @@
 import type { HostedVideoRepository, HostedVideoRow, ReconcileRow, ReserveOutcome } from "./hosted-video-repository";
-import type { MuxApi } from "./mux-api";
+import { MuxApiError, type MuxApi, type MuxDeletionInventory } from "./mux-api";
 import type { HostedVideoEventInput } from "./mux-webhook";
 import { signedVideoPlayback, type SignedPlaybackKey } from "./mux-playback";
 
@@ -17,7 +17,7 @@ import { signedVideoPlayback, type SignedPlaybackKey } from "./mux-playback";
 
 export interface HostedVideoServiceDeps {
   repository: HostedVideoRepository;
-  mux: MuxApi;
+  mux: MuxApi & Pick<MuxDeletionInventory, "listAssetsFromUpload">;
   playbackKey: SignedPlaybackKey;
   corsOrigin: string;
   /** Demander un MP4 720p à Mux (coût supplémentaire ; décision PO). */
@@ -47,6 +47,28 @@ const STATE: Record<HostedVideoRow["status"], HostedVideoState> = {
 };
 
 export function createHostedVideoService(deps: HostedVideoServiceDeps) {
+  async function retireVideoObject(row: { uploadId: string | null; assetId: string | null }): Promise<boolean> {
+    let assetId = row.assetId;
+    if (row.uploadId !== null && assetId === null) {
+      try {
+        let upload = await deps.mux.getUpload(row.uploadId);
+        if (upload.status === "waiting") {
+          await deps.mux.cancelUpload(row.uploadId);
+          upload = await deps.mux.getUpload(row.uploadId);
+        }
+        assetId = upload.assetId;
+        if (upload.status === "waiting" || upload.status === "unknown" ||
+            (upload.status === "asset_created" && assetId === null)) return false;
+      } catch (error) {
+        if (!(error instanceof MuxApiError) || error.httpStatus !== 404) throw error;
+        const relatedAssets = await deps.mux.listAssetsFromUpload(row.uploadId);
+        for (const relatedAsset of relatedAssets) await deps.mux.deleteAsset(relatedAsset);
+      }
+    }
+    if (assetId !== null) await deps.mux.deleteAsset(assetId);
+    return true;
+  }
+
   async function deleteAssetQuietly(assetId: string | null): Promise<boolean> {
     if (assetId === null) return true;
     try {
@@ -94,8 +116,7 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
     const base = { videoId: row.videoId, uploadId: row.uploadId, assetId: row.assetId, playbackId: null, durationMs: null };
     {
       if (row.status === "deletion_requested" || row.status === "rejected" || row.status === "errored" || row.status === "cancelled") {
-        if (row.uploadId !== null && row.assetId === null) await deps.mux.cancelUpload(row.uploadId).catch(() => {});
-        if (row.assetId !== null) await deps.mux.deleteAsset(row.assetId);
+        if (!await retireVideoObject(row)) return false;
         await deps.repository.confirmDeleted(row.videoId);
         return true;
       }
@@ -151,7 +172,7 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
   async function releaseSuperseded(memorialId: string | null, limit = 50): Promise<number> {
     const rows = await deps.repository.releaseSuperseded({ memorialId, limit });
     for (const row of rows) {
-      if (await deleteAssetQuietly(row.assetId)) await deps.repository.confirmDeleted(row.videoId);
+      if (await retireVideoObject(row).catch(() => false)) await deps.repository.confirmDeleted(row.videoId);
     }
     return rows.length;
   }
@@ -207,14 +228,13 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
      */
     handleEvent,
 
-    /** Retrait d'une vidéo : la base d'abord (audit, plus de lecture), puis Mux. */
+    /** Retrait d'une vidéo. La base conserve les versions encore référencées. */
     async removeVideo(input: { ownerId: string; memorialId: string; draftVideoId: string }): Promise<"removed" | "pending_cleanup" | "refused"> {
       const removal = await deps.repository.requestRemoval(input);
       if (removal.refused) return "refused";
       let complete = true;
       for (const row of removal.rows) {
-        if (row.uploadId !== null && row.assetId === null) await deps.mux.cancelUpload(row.uploadId).catch(() => {});
-        const deleted = await deleteAssetQuietly(row.assetId);
+        const deleted = await retireVideoObject(row).catch(() => false);
         if (deleted) await deps.repository.confirmDeleted(row.videoId);
         else complete = false;
       }

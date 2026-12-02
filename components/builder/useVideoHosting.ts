@@ -212,16 +212,17 @@ export function useVideoHosting({ hosting, items, registry, transfers, pollMs = 
       await transfers.cancel(draftVideoId, hosting);
       await refresh();
     },
-    /** Retrait : arrêt de l'envoi et suppression côté hébergeur avant de retirer du brouillon. */
+    /** Retrait : confirmer la décision serveur avant de retirer du brouillon. */
     async remove(draftVideoId: string): Promise<boolean> {
-      transfers.forget(draftVideoId);
-      if (hosting === undefined || mode === "local") return true;
-      try {
-        await hosting.remove(draftVideoId);
-      } catch {
-        return false;
+      if (hosting !== undefined && mode !== "local") {
+        try {
+          if ((await hosting.remove(draftVideoId)).status === "unavailable") return false;
+        } catch {
+          return false;
+        }
       }
-      await refresh();
+      transfers.forget(draftVideoId);
+      if (hosting !== undefined && mode !== "local") await refresh();
       return true;
     },
   };

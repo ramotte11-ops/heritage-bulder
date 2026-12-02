@@ -14,15 +14,11 @@ describe("lockedJourneyScreens", () => {
   });
 
   it.each(["published", "editing"] as const)(
-    "%s: the Hero, the death-notice choice and the ceremony are locked — the rest stays editable",
+    "%s: the identity, the death-notice choice and an unannounced ceremony stay locked",
     (status) => {
       expect(lockedJourneyScreens({ status })).toEqual([
         "identity",
         "announcementChoice",
-        "phrase",
-        "photo",
-        "crop",
-        "reveal",
         "ceremonyMoment",
         "ceremonyDateTime",
         "ceremonyVenue",
@@ -33,6 +29,12 @@ describe("lockedJourneyScreens", () => {
     },
   );
 
+  it("unlocks only practical fields of a ceremony already announced", () => {
+    expect(lockedJourneyScreens({ status: "published", ceremonyAnnounced: true })).toEqual([
+      "identity", "announcementChoice", "ceremonyMoment", "ceremonyProgramme",
+    ]);
+  });
+
   it("archived: everything is locked (the policy's archived_restricted)", () => {
     expect(lockedJourneyScreens({ status: "archived" })).toEqual([...JOURNEY_SCREEN_IDS]);
   });
@@ -42,7 +44,7 @@ describe("lockedJourneyScreens", () => {
     expect(authorizeMemorialEdit(context, [{ kind: "content", target: "guidedFlow.A00" }]).decision).toBe("DENY");
     expect(authorizeMemorialEdit(context, [{ kind: "content", target: "hero.displayName" }]).decision).toBe("DENY");
     expect(authorizeMemorialEdit(context, [{ kind: "content", target: "ceremony.date" }]).decision).toBe("DENY");
-    expect(authorizeMemorialEdit(context, [{ kind: "configuration", target: "skinVariant" }]).decision).toBe("DENY");
+    expect(authorizeMemorialEdit(context, [{ kind: "configuration", target: "skinVariant" }]).decision).toBe("ALLOW");
     expect(authorizeMemorialEdit(context, [{ kind: "content", target: "traditions.entries" }]).decision).toBe("ALLOW");
     expect(authorizeMemorialEdit(context, [{ kind: "content", target: "deathNotice.announcementText" }]).decision).toBe("ALLOW");
     expect(authorizeMemorialEdit(context, [{ kind: "content", target: "gallery.items" }]).decision).toBe("ALLOW");

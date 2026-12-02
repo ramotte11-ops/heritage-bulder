@@ -588,7 +588,10 @@ describe("PreviewPublicationPanel — 05-R2-B interface C, the free tribute", ()
 
     expect(dialog.querySelector("[data-publication-recap-share]")!.textContent).toContain("QR code");
     expect(dialog.querySelector("[data-publication-recap-locks]")!.textContent).toContain(
-      "l'ambiance, le choix de l'annonce et les informations de la cérémonie ne peuvent plus être modifiés en ligne",
+      "le nom, les dates de naissance et de décès, la langue et le choix de l’annonce restent verrouillés",
+    );
+    expect(dialog.querySelector("[data-publication-recap-locks]")!.textContent).toContain(
+      "Vos changements deviennent publics après confirmation dans l’aperçu.",
     );
     expect(dialog.textContent).not.toMatch(/republi|dix ans|archiv/i);
     expect(dialog.textContent).toContain("Hommage gratuit · visible 45 jours");

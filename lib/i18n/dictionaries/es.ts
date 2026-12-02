@@ -848,7 +848,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "publish.freeReserved": "Otras posibilidades, como el vídeo, están reservadas al homenaje completo.",
   "publish.freeQuota": "Cada cuenta dispone de una publicación gratuita por periodo de 12 meses.",
   "publish.recapAfter": "Después de la publicación",
-  "publish.recapLocked": "Por ahora, una vez publicado el homenaje, el retrato de su ser querido (nombre, fechas, frase, foto principal y encuadre), el ambiente, la elección del anuncio y la información de la ceremonia ya no pueden modificarse en línea.",
+  "publish.recapLocked": "Una vez publicado el homenaje, el nombre, las fechas de nacimiento y fallecimiento, el idioma y la elección del anuncio quedan bloqueados. Podrá preparar un ambiente nuevo, modificar la foto principal o la frase familiar y corregir los datos prácticos de una ceremonia ya anunciada. Los cambios se publican tras confirmarlos en la vista previa.",
   "publish.shareTitle": "Compartir y transmitir este homenaje",
   "publish.shareLink": "Tras la publicación, podrá compartir este homenaje mediante su enlace.",
   "publish.shareQr": "HERITAGE también ofrecerá un código QR que lleve al homenaje. Podrá reproducirse, por ejemplo, en una placa conmemorativa, una tarjeta de recuerdo o un soporte adecuado para un lugar de recogimiento.",

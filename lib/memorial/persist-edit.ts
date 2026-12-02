@@ -4,6 +4,8 @@ import type {
 } from "@/lib/adapters/memorial-edit-repository";
 import {
   authorizeMemorialEdit,
+  isPracticalCeremonyEdit,
+  type CeremonyEditLock,
   type MemorialMutationClaim,
 } from "./edit-authorization";
 import type { MemorialContent } from "@/types/memorial";
@@ -13,15 +15,13 @@ export interface VerifiedMemorialOwner {
   ownerId: string;
 }
 
-function authorize(snapshot: MemorialEditSnapshot, mutations: readonly MemorialMutationClaim[]): void {
+function authorize(snapshot: MemorialEditSnapshot, mutations: readonly MemorialMutationClaim[], ceremony: CeremonyEditLock = "unknown"): void {
   const decision = authorizeMemorialEdit(
     {
       actor: "owner",
       status: snapshot.status,
       firstPublicationExists: snapshot.firstPublishedAt !== null,
-      // No durable ceremony-closure fact exists yet. Security V1 must
-      // therefore refuse ceremony content after publication.
-      locks: { ceremony: "unknown" },
+      locks: { ceremony },
     },
     mutations,
   );
@@ -52,7 +52,12 @@ export async function commitAuthorizedDraftEdit(input: {
     return { updatedAt: input.snapshot.draft.updatedAt, revision: input.snapshot.draft.revision };
   }
 
-  authorize(input.snapshot, input.mutations);
+  const checksCeremony = input.snapshot.firstPublishedAt !== null &&
+    input.mutations.some(({ kind, target }) => kind === "content" && isPracticalCeremonyEdit(target));
+  const announced = checksCeremony
+    ? await input.repository.isCeremonyAnnounced?.(input.access.memorialId, input.access.ownerId)
+    : undefined;
+  authorize(input.snapshot, input.mutations, announced === true ? "open" : announced === false ? "closed" : "unknown");
 
   const result = await input.repository.commitDraft({
     memorialId: input.access.memorialId,

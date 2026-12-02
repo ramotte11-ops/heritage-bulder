@@ -112,4 +112,31 @@ describe("M8-E3/E4 — tâche de nettoyage des médias abandonnés (préparée, 
     expect(engine.objectStore.objects.has(gallery.storagePath)).toBe(true);
     expect(engine.mediaRepository.rows.has(contribution.mediaId)).toBe(false);
   });
+
+  it("affiche les photos détachées en dry-run et reprend une suppression Storage interrompue en apply", async () => {
+    const engine = createTestEngine();
+    const photo = await abandoned(engine, "gallery");
+    const mediaRepository = Object.assign(engine.mediaRepository, {
+      async findPostPublicationCleanup() {
+        const row = engine.mediaRepository.rows.get(photo.mediaId);
+        return row ? [row] : [];
+      },
+    });
+    const deps = { ...engine, mediaRepository };
+    engine.advance(PAST_SAFE);
+    expect(await runScheduledMediaSweep(deps, { mode: "dry-run" })).toEqual({
+      mode: "dry-run", ...ZERO, examined: 1, reclaimable: 1,
+    });
+    expect(engine.mediaSecurityRepository.hasPendingCleanupClaim(photo.mediaId)).toBe(false);
+    engine.objectStore.failOn.removeByPrefix = new Error("storage unavailable");
+    const first = await runScheduledMediaSweep(deps, { mode: "apply" });
+    expect(first.reclaimed).toBe(0);
+    expect(engine.mediaSecurityRepository.hasPendingCleanupClaim(photo.mediaId)).toBe(true);
+    expect(engine.objectStore.objects.has(photo.storagePath)).toBe(true);
+    delete engine.objectStore.failOn.removeByPrefix;
+    const retry = await runScheduledMediaSweep(deps, { mode: "apply" });
+    expect(retry.reclaimed).toBe(1);
+    expect(engine.mediaRepository.rows.has(photo.mediaId)).toBe(false);
+    expect(engine.objectStore.objects.has(photo.storagePath)).toBe(false);
+  });
 });

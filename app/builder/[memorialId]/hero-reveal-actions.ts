@@ -49,8 +49,8 @@ import type { ConfigurationSaveResponse } from "@/lib/builder/draft-revision";
  * `commitPageE` (lib/builder/guided-flow/hero-step.ts) + `saveDraftAction`
  * once it resolves — never before, and never if it rejects.
  *
- * Security V1 supersedes Mission 035's earlier post-publication note:
- * ambiance is part of the Hero and is now refused after first publication.
+ * The published snapshot retains its own ambiance until the family
+ * confirms republication.
  */
 export async function saveSkinVariantAction(
   memorialId: string,

@@ -106,8 +106,8 @@ export async function cancelVideoUploadAction(memorialId: string, videoId: strin
 /**
  * Retrait d'une vidéo hébergée (retrait ou remplacement abandonné) : permis
  * au propriétaire quelle que soit l'offre — retirer ne publie rien.
- * `pending_cleanup` : la vidéo n'est plus lisible ; la suppression chez
- * l'hébergeur sera reprise par la réconciliation.
+ * La version publique peut rester lisible jusqu'à la republication.
+ * La réconciliation reprend les suppressions chez l'hébergeur.
  */
 export async function removeHostedVideoAction(memorialId: string, draftVideoId: string): Promise<{ status: "removed" | "pending_cleanup" | "unavailable" }> {
   if (typeof draftVideoId !== "string" || !DRAFT_VIDEO_ID.test(draftVideoId)) throw new Error(REFUSED);

@@ -90,12 +90,12 @@ describe("saveSkinVariantAction — Security V1 lot 2", () => {
     );
   });
 
-  it("refuses the Hero ambiance after first publication", async () => {
+  it("saves the next private ambiance after first publication through the same CAS", async () => {
     load.mockResolvedValue(snapshot("published"));
-    await expect(saveSkinVariantAction("memorial-a", "dark")).rejects.toThrow(
-      "hero_locked_after_publication",
+    await expect(saveSkinVariantAction("memorial-a", "dark")).resolves.toBeUndefined();
+    expect(commitConfiguration).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedStatus: "published", target: "skinVariant", expectedValue: "light", value: "dark" }),
     );
-    expect(commitConfiguration).not.toHaveBeenCalled();
   });
 
   it.each(["system", "xx", "", "LIGHT", "dark ", "auto"])(

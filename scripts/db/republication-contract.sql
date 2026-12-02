@@ -26,9 +26,9 @@ declare
   free_hero uuid := gen_random_uuid();
   free_content jsonb;
 begin
-  assert not has_function_privilege('anon', 'public.read_memorial_republication_v1(uuid,uuid)', 'EXECUTE');
-  assert not has_function_privilege('authenticated', 'public.commit_memorial_republication_v1(uuid,uuid,jsonb,jsonb,jsonb)', 'EXECUTE');
-  assert has_function_privilege('service_role', 'public.commit_memorial_republication_v1(uuid,uuid,jsonb,jsonb,jsonb)', 'EXECUTE');
+  assert not has_function_privilege('anon', 'public.read_memorial_republication_v1(uuid,uuid)', 'EXECUTE'), 'anonymous read ACL';
+  assert not has_function_privilege('authenticated', 'public.commit_memorial_republication_v1(uuid,uuid,jsonb,jsonb,jsonb)', 'EXECUTE'), 'authenticated write ACL';
+  assert has_function_privilege('service_role', 'public.commit_memorial_republication_v1(uuid,uuid,jsonb,jsonb,jsonb)', 'EXECUTE'), 'service write ACL';
 
   insert into public.owners (auth_user_id, email) values (auth_test, '08c-complete@example.test') returning id into owner_id_test;
   perform public.record_owner_email_verification_v1(auth_test, '08c-complete@example.test', 'email_otp');
@@ -41,7 +41,7 @@ begin
     (new_photo, mem, owner_id_test, mem||'/'||new_photo||'/original.webp', 'photo','gallery','ready','image/webp',100);
 
   original := jsonb_build_object('hero',jsonb_build_object('photo',jsonb_build_object('mediaId',hero))) ||
-    '{"ceremony":{"date":"2026-10-02"},"guidedFlow":{"A00":{"status":"completed","answer":"yes"}},"personWords":{"text":"Ancien"},"contributions":{"features":{"condolences":true,"stories":true,"photos":true}},"video":{"items":[{"id":"v-one","title":"Vidéo","durationSeconds":12}]}}';
+    '{"deathNotice":{"announcementText":"Avis initial"},"ceremony":{"date":"2026-10-02"},"guidedFlow":{"A00":{"status":"completed","answer":"yes"}},"personWords":{"text":"Ancien"},"contributions":{"features":{"condolences":true,"stories":true,"photos":true}},"video":{"items":[{"id":"v-one","title":"Vidéo","durationSeconds":12}]}}';
   update public.memorial_drafts set content = original where memorial_id = mem;
   insert into public.memorial_videos (memorial_id, owner_id, draft_video_id, status, verified_duration_ms, mux_asset_id, mux_playback_id)
   values (mem, owner_id_test, 'v-one', 'ready', 12000, '08c-asset-old', '08c-play-old') returning id into first_video;
@@ -49,7 +49,7 @@ begin
 
   select to_jsonb(m) into row_before from public.memorials m where m.id = mem;
   select published_at into public_at from public.memorial_published_snapshots where memorial_id = mem;
-  assert (select playback_id from public.read_public_memorial_videos_v1('08c-complete')) = '08c-play-old';
+  assert (select playback_id from public.read_public_memorial_videos_v1('08c-complete')) = '08c-play-old', 'initial public video';
   insert into public.messages (memorial_id, message_type, author_name, content, status, visible, published_at)
     values (mem,'testimonial','Un proche','Souvenir conservé','published',true,clock_timestamp()) returning id into msg;
   perform public.set_contribution_categories_v1(owner_id_test, mem, true, false, true, 0);
