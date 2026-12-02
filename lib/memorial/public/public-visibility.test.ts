@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { isMemorialPubliclyVisible } from "./public-visibility";
+import { isMemorialPublicationEntitled, isMemorialPubliclyVisible } from "./public-visibility";
 
 /**
  * QG 016 / M4 — the TypeScript mirror of `memorial_publicly_visible_v1`:
@@ -80,6 +80,24 @@ describe("isMemorialPubliclyVisible — the avis deadline, exactly as SQL `now <
 });
 
 describe("isMemorialPubliclyVisible — fails closed", () => {
+  it("keeps the owner's withdrawal independent of both term calculations", () => {
+    for (const accessLevel of ["avis", "complet"]) {
+      const columns = {
+        status: "published", accessLevel, freePublicUntil: FUTURE, completeUntil: FUTURE,
+        voluntarilyWithdrawnAt: PAST, completePendingPublication: false,
+      };
+      expect(isMemorialPublicationEntitled(columns, NOW)).toBe(true);
+      expect(isMemorialPubliclyVisible(columns, NOW)).toBe(false);
+      expect(isMemorialPubliclyVisible({ ...columns, voluntarilyWithdrawnAt: null }, NOW)).toBe(true);
+      expect(isMemorialPublicationEntitled({ ...columns, completeUntil: PAST, freePublicUntil: PAST }, NOW)).toBe(false);
+    }
+  });
+
+  it("refuses a Premium contract pending publication even when it has no deadline", () => {
+    expect(isMemorialPubliclyVisible({
+      status: "published", accessLevel: "complet", freePublicUntil: null, completePendingPublication: true,
+    }, NOW)).toBe(false);
+  });
   it("applies the premium deadline at the exact cutoff", () => {
     const columns = {
       status: "published", accessLevel: "complet", freePublicUntil: null,

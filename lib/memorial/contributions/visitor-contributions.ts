@@ -109,10 +109,21 @@ function fromDeposit(result: DepositResult): VisitorDepositResult {
   }
 }
 
-/** Ouverture de la fenêtre de dépôt : un jeton signé pour cet hommage. */
-export function openContributionForm(deps: Pick<VisitorContributionDeps, "secrets" | "now">, slug: unknown): { status: "ready"; formToken: string } | VisitorFailure {
+/** Only issue a form token for a currently visible tribute. The deposit RPC
+ * still checks visibility when a previously issued token is submitted. */
+export async function openContributionForm(
+  deps: Pick<VisitorContributionDeps, "secrets" | "now"> & {
+    repository: Pick<ContributionRepository, "findPublicMemorialId">;
+  },
+  slug: unknown,
+): Promise<{ status: "ready"; formToken: string } | VisitorFailure> {
   if (!isPublicSlugShape(slug)) return REFUSED;
   if (deps.secrets === null) return UNAVAILABLE;
+  try {
+    if (await deps.repository.findPublicMemorialId(slug) === null) return REFUSED;
+  } catch {
+    return UNAVAILABLE;
+  }
   return { status: "ready", formToken: issueFormToken(deps.secrets, slug, deps.now()) };
 }
 
@@ -238,11 +249,11 @@ export async function finishContributionPhoto(
       return { status: "invalid", field: "photo" };
     }
     await deps.photoStore.replace({ path: storagePath, bytes: processed.bytes, contentType: processed.mimeType });
-    const result = fromDeposit(await finalize({ mimeType: processed.mimeType, sizeBytes: processed.sizeBytes, width: processed.width, height: processed.height }));
-    // Refus de la base (catégorie désactivée entre-temps, hommage fermé…) :
-    // la photo n'a pas de message et ne doit pas rester stockée.
-    if (result.status === "refused") await discard();
-    return result;
+    const result = await finalize({ mimeType: processed.mimeType, sizeBytes: processed.sizeBytes, width: processed.width, height: processed.height });
+    // Le retrait conserve cette réservation. Les autres refus conservent
+    // le traitement des envois qui ne peuvent pas devenir une contribution.
+    if (result.outcome === "refused") await discard();
+    return fromDeposit(result);
   } catch {
     return UNAVAILABLE;
   }

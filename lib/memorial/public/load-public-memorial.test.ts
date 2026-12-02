@@ -90,8 +90,8 @@ describe("loadPublicMemorial", () => {
     expect(fake.sign).not.toHaveBeenCalled();
   });
 
-  it("withholds premium snapshot photos when authorization closes between the read and signing", async () => {
-    const fake = deps([row({ access_level: "complet" })], []);
+  it.each(["avis", "complet"])("withholds %s snapshot photos when authorization closes between the read and signing", async (accessLevel) => {
+    const fake = deps([row({ access_level: accessLevel })], []);
     expect(await loadPublicMemorial(SLUG, fake.deps)).toEqual({ status: "unavailable" });
     expect(fake.rpc).toHaveBeenCalledWith("read_public_media_term_v1", { p_slug: SLUG });
     expect(fake.sign).not.toHaveBeenCalled();

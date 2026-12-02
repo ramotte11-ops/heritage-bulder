@@ -4,7 +4,7 @@ import type {
   OwnedMemorialSummary,
 } from "@/lib/adapters/owned-memorial-list-repository";
 import { isPublicSlugShape } from "@/lib/memorial/public/read-public-memorial";
-import { isMemorialPubliclyVisible } from "@/lib/memorial/public/public-visibility";
+import { isMemorialPublicationEntitled, isMemorialPubliclyVisible } from "@/lib/memorial/public/public-visibility";
 import { isLanguage } from "@/config/languages";
 import { isMissingPremiumColumn } from "./premium-schema";
 
@@ -17,6 +17,9 @@ interface MemorialListRow {
   access_level: unknown;
   free_public_until: unknown;
   complete_until?: unknown;
+  complete_pending_publication?: unknown;
+  voluntarily_withdrawn_at?: unknown;
+  publication_visibility_revision?: unknown;
   first_published_at?: unknown;
   free_publish_until?: unknown;
   free_draft_until?: unknown;
@@ -58,21 +61,34 @@ function toLabel(value: unknown): string | null {
 }
 
 /**
- * QG 016 / M4 — the slug to link to, only while the public page would
- * answer: publicly visible (mirror of `memorial_publicly_visible_v1`) AND
- * a slug of the shape publication produces. Fails closed.
+ * The owner list applies the same publication terms as the public reader.
  */
-function publicSlugOf(row: MemorialListRow, now: Date): string | null {
-  const visible = isMemorialPubliclyVisible(
-    {
-      status: row.status,
-      accessLevel: row.access_level,
-      freePublicUntil: row.free_public_until,
-      completeUntil: row.complete_until,
-    },
-    now,
-  );
-  return visible && isPublicSlugShape(row.slug) ? row.slug : null;
+function visibilityColumns(row: MemorialListRow) {
+  return {
+    status: row.status,
+    accessLevel: row.access_level,
+    freePublicUntil: row.free_public_until,
+    completeUntil: row.complete_until,
+    completePendingPublication: row.complete_pending_publication,
+    voluntarilyWithdrawnAt: row.voluntarily_withdrawn_at,
+  };
+}
+
+function isMissingWithdrawalSchema(error: { code?: string; message?: string } | null): boolean {
+  return error?.code === "42703" &&
+    /\b(?:voluntarily_withdrawn_at|publication_visibility_revision)\b/u.test(error.message ?? "");
+}
+
+function ownerVisibilityOf(row: MemorialListRow, now: Date): OwnedMemorialSummary["visibility"] {
+  const revision = row.publication_visibility_revision;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 ||
+      row.voluntarily_withdrawn_at === undefined || row.status !== "published" ||
+      storedInstant(row.first_published_at) === null || !isPublicSlugShape(row.slug)) return undefined;
+  return {
+    withdrawn: row.voluntarily_withdrawn_at !== null,
+    revision,
+    entitled: isMemorialPublicationEntitled(visibilityColumns(row), now),
+  };
 }
 
 /**
@@ -87,11 +103,9 @@ function publicSlugOf(row: MemorialListRow, now: Date): string | null {
  * No new grant, no new policy, no migration:
  *
  *   1. `memorials` — `id, created_at`, plus (QG 016 / M4) `status, slug,
- *      access_level, free_public_until` to decide the « Voir mon hommage »
- *      link — filtered by the server-resolved `owner_id` AND by RLS
- *      (`owner_id = current_owner_id()`): two independent locks on the
- *      same fact. The four extra columns never leave this class: only
- *      `publicSlug` (or `null`) does.
+ *      access_level, free_public_until` and the visibility revision to decide
+ *      the public link and owner actions. Filtered by the server-resolved
+ *      `owner_id` and by RLS (`owner_id = current_owner_id()`).
  *   2. `memorial_drafts` — the Hero's `displayName` only, extracted
  *      server-side by PostgREST (`content->hero->>displayName`), never
  *      the draft content itself.
@@ -115,10 +129,12 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: true })
       .returns<MemorialListRow[]>();
-    const checked = await readMemorials(`${MEMORIAL_LIST_COLUMNS}, complete_until`);
-    const { data, error } = isMissingPremiumColumn(checked.error, "complete_until")
+    const premiumColumns = `${MEMORIAL_LIST_COLUMNS}, complete_until, complete_pending_publication`;
+    const checked = await readMemorials(`${premiumColumns}, voluntarily_withdrawn_at, publication_visibility_revision`);
+    const compatible = isMissingWithdrawalSchema(checked.error) ? await readMemorials(premiumColumns) : checked;
+    const { data, error } = isMissingPremiumColumn(compatible.error, "complete_until")
       ? await readMemorials(MEMORIAL_LIST_COLUMNS)
-      : checked;
+      : compatible;
 
     if (error) throw error;
     const rows = data ?? [];
@@ -146,13 +162,17 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
     }
 
     const now = this.now();
-    return rows.map((row) => ({
-      id: row.id,
-      displayName: names.get(row.id) ?? null,
-      createdAt: row.created_at,
-      language: typeof row.language === "string" && isLanguage(row.language) ? row.language : null,
-      publicSlug: publicSlugOf(row, now),
-      freeDeadlines: freeDeadlinesOf(row),
-    }));
+    return rows.map((row) => {
+      const visibility = ownerVisibilityOf(row, now);
+      return {
+        id: row.id,
+        displayName: names.get(row.id) ?? null,
+        createdAt: row.created_at,
+        language: typeof row.language === "string" && isLanguage(row.language) ? row.language : null,
+        publicSlug: isMemorialPubliclyVisible(visibilityColumns(row), now) && isPublicSlugShape(row.slug) ? row.slug : null,
+        freeDeadlines: freeDeadlinesOf(row),
+        ...(visibility === undefined ? {} : { visibility }),
+      };
+    });
   }
 }

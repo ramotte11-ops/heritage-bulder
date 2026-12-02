@@ -31,6 +31,8 @@ export interface OwnedMemorialSummary {
    * an expired free notice, an `editing` or `archived` memorial, any
    * unreadable column. Drives the « Voir mon hommage » link only. */
   publicSlug: string | null;
+  /** Present only when the owner-facing schema supports voluntary withdrawal. */
+  visibility?: { withdrawn: boolean; revision: number; entitled: boolean };
   /** The real stored deadlines of an unpublished free tribute. Past dates
    * are preserved for the account-authorized per-tribute reminder.
    * `null` otherwise. They never decide the account's free right. */

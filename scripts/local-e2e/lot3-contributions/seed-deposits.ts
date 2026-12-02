@@ -21,11 +21,11 @@ const browser = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function tokens(slug: string, n: number) {
-  const list = Array.from({ length: n }, () => {
-    const r = openContributionForm(deps, slug);
+  const list = await Promise.all(Array.from({ length: n }, async () => {
+    const r = await openContributionForm(deps, slug);
     if (r.status !== "ready") throw new Error(`form: ${r.status}`);
     return r.formToken;
-  });
+  }));
   await wait(3500); // Q3: a form token is honoured after 3 s
   return list;
 }

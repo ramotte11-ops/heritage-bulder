@@ -7,6 +7,7 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import type { FamilyTribute, FamilyTributeState } from "@/lib/owner/family-space";
 import type { FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
 import { ArrowIcon, CheckIcon, EmptyPhotoOrnament, PencilIcon } from "./FamilyIcons";
+import { TributeVisibilityMenu, type TributeVisibilityControl } from "./TributeVisibilityMenu";
 import styles from "./FamilySpace.module.css";
 
 const STATE_LABELS: Record<FamilyTributeState, TranslationKey> = {
@@ -14,6 +15,7 @@ const STATE_LABELS: Record<FamilyTributeState, TranslationKey> = {
   published: "owner.statePublished",
   editing: "owner.stateEditing",
   no_longer_visible: "owner.stateNoLongerVisible",
+  voluntarily_withdrawn: "owner.stateWithdrawn",
   archived: "owner.stateArchived",
 };
 
@@ -36,19 +38,23 @@ export function TributeCard({
   photo,
   language,
   notes,
+  visibility,
 }: {
   tribute: FamilyTribute;
   photo: FamilyTributePhoto | null;
   language: Language;
   /** Discreet real deadlines of this tribute, already worded. */
   notes: readonly { kind: "publish" | "draft"; text: string }[];
+  visibility?: TributeVisibilityControl;
 }) {
   const name = tribute.displayName ?? translate(language, "owner.defaultName");
   const builderPath = `/builder/${encodeURIComponent(tribute.id)}`;
   const published = tribute.state === "published" && tribute.publicSlug !== null;
+  const canManageVisibility = visibility?.operation === "withdraw" ? published : tribute.state === "voluntarily_withdrawn";
 
   return (
     <article className={styles.card} data-tribute={tribute.id} data-tribute-state={tribute.state}>
+      {visibility && canManageVisibility && <TributeVisibilityMenu control={visibility} language={language} name={name} />}
       <div className={styles.print}>
         <div className={styles.printPaper}>
           <div className={styles.window}>
