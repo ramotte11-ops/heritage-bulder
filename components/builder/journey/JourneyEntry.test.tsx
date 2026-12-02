@@ -1084,26 +1084,26 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     expect(ceremony.textContent).not.toContain("Vous n'avez pas encore décidé");
   });
 
-  it("after publication: no « Revoir » on locked screens (Hero, A00, ceremony), said so; editable rubriques keep it", () => {
+  it("after publication: identity, A00 and an unannounced ceremony stay locked", () => {
     renderPanel(withA00(fullAnnouncement(), "no"), { locks: lockedJourneyScreens({ status: "published" }) });
     openPanel();
     for (const title of ["Votre proche", "L'annonce de décès", "La cérémonie", "Traditions & repères", "Quelques mots sur la personne", "Vos souvenirs en images"]) {
       openBlock(title);
     }
-    for (const id of ["identity", "announcementChoice", "reveal", "ceremonyMoment", "ceremonyDateTime"]) {
+    for (const id of ["identity", "announcementChoice", "ceremonyMoment", "ceremonyDateTime"]) {
       const row = document.querySelector(`[data-screen="${id}"]`) as HTMLElement;
       expect(within(row).queryByRole("button")).toBeNull();
       expect(row.textContent).toContain("Ne peut plus être modifiée depuis la publication.");
     }
     // A00 locked: no « Modifier mon choix » that would end in a refused save.
     expect(within(block("L'annonce de décès")).queryByRole("button", { name: /Modifier mon choix/ })).toBeNull();
-    for (const id of ["traditions", "personSheet"]) {
+    for (const id of ["reveal", "traditions", "personSheet"]) {
       const row = document.querySelector(`[data-screen="${id}"]`) as HTMLElement;
       expect(within(row).getByRole("button", { name: /Revoir/ })).toBeTruthy();
     }
   });
 
-  it("after publication: « Changer l'ambiance » is not offered either (T08 locked)", () => {
+  it("after publication: « Changer l'ambiance » opens the private T08 revision", async () => {
     render(
       <RouteJourneyProvider
         language="fr"
@@ -1113,7 +1113,8 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
         <ChangeAmbianceLink />
       </RouteJourneyProvider>,
     );
-    expect(screen.queryByRole("button", { name: "Changer l'ambiance" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Changer l'ambiance" }));
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=person&apercu=1"));
   });
 
   it.each([

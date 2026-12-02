@@ -99,4 +99,5 @@ export interface MediaRepository {
    * rows, which by definition hold no usable family content.
    */
   findExpiredPending(input: { olderThan: Date; limit: number; purpose?: MediaPurpose }): Promise<Media[]>;
+  findPostPublicationCleanup?(limit: number): Promise<Media[]>;
 }

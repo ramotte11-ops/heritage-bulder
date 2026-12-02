@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createHostedVideoService } from "./hosted-video-service";
 import type { HostedVideoRepository, HostedVideoRow } from "./hosted-video-repository";
-import type { MuxApi } from "./mux-api";
+import { MuxApiError, type MuxApi, type MuxDeletionInventory } from "./mux-api";
 
 /**
  * VID-07 — orchestration, avec un dépôt et une API Mux SIMULÉS. Les règles de
@@ -33,7 +33,9 @@ function repo(overrides: Partial<HostedVideoRepository> = {}): HostedVideoReposi
   };
 }
 
-function mux(overrides: Partial<MuxApi> = {}): MuxApi {
+type CleanupMux = MuxApi & Pick<MuxDeletionInventory, "listAssetsFromUpload">;
+
+function mux(overrides: Partial<CleanupMux> = {}): CleanupMux {
   return {
     createDirectUpload: vi.fn(async () => ({ uploadId: "up-1", url: "https://upload.example/up-1", expiresAt: "2026-11-25T13:00:00.000Z" })),
     getUpload: vi.fn(async () => ({ status: "waiting" as const, assetId: null })),
@@ -41,6 +43,7 @@ function mux(overrides: Partial<MuxApi> = {}): MuxApi {
     getAsset: vi.fn(async () => null),
     deleteAsset: vi.fn(async () => {}),
     listAssets: vi.fn(async () => []),
+    listAssetsFromUpload: vi.fn(async () => []),
     ...overrides,
   };
 }
@@ -143,7 +146,9 @@ describe("VID-07 — retrait et annulation", () => {
       { videoId: "a", uploadId: "up-a", assetId: null, previousStatus: "uploading" as const },
       { videoId: "b", uploadId: "up-b", assetId: "as-b", previousStatus: "ready" as const },
     ];
-    const { r, m, s } = service(repo({ requestRemoval: vi.fn(async () => ({ refused: false, rows })) }));
+    const getUpload = vi.fn<MuxApi["getUpload"]>().mockResolvedValueOnce({ status: "waiting", assetId: null })
+      .mockResolvedValueOnce({ status: "cancelled", assetId: null });
+    const { r, m, s } = service(repo({ requestRemoval: vi.fn(async () => ({ refused: false, rows })) }), mux({ getUpload }));
     await expect(s.removeVideo({ ownerId: "o", memorialId: "m", draftVideoId: "v-a" })).resolves.toBe("removed");
     expect(m.cancelUpload).toHaveBeenCalledWith("up-a");
     expect(m.deleteAsset).toHaveBeenCalledWith("as-b");
@@ -165,6 +170,19 @@ describe("VID-07 — retrait et annulation", () => {
     await expect(s.removeVideo({ ownerId: "x", memorialId: "m", draftVideoId: "v-a" })).resolves.toBe("refused");
     expect(m.deleteAsset).not.toHaveBeenCalled();
     expect(m.cancelUpload).not.toHaveBeenCalled();
+  });
+
+  it("retries removal when the upload disappeared and the asset inventory is temporarily unavailable", async () => {
+    const getUpload = vi.fn<MuxApi["getUpload"]>().mockRejectedValue(new MuxApiError("get_upload", 404));
+    const listAssetsFromUpload = vi.fn<CleanupMux["listAssetsFromUpload"]>()
+      .mockRejectedValueOnce(new Error("provider unavailable")).mockResolvedValueOnce(["late-asset"]);
+    const { r, m, s } = service(repo(), mux({ getUpload, listAssetsFromUpload }));
+    const candidate = { ...row({ status: "deletion_requested", assetId: null }), memorialId: "m" };
+    await expect(s.reconcileOne(candidate)).rejects.toThrow("provider unavailable");
+    expect(r.confirmDeleted).not.toHaveBeenCalled();
+    await expect(s.reconcileOne(candidate)).resolves.toBe("applied");
+    expect(m.deleteAsset).toHaveBeenCalledWith("late-asset");
+    expect(r.confirmDeleted).toHaveBeenCalledWith(candidate.videoId);
   });
 
   it("annulation : la base d'abord, puis l'envoi chez Mux", async () => {

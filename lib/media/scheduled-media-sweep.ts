@@ -6,8 +6,8 @@ import { isPathWithinMemorial } from "./media-path";
 import { cleanupPendingMedia } from "./cleanup-pending-media";
 
 /**
- * M8-E3/E4 — nettoyage planifié des réservations photo des proches.
- * Dossier de mise en service : docs/contributions-medias-abandonnes.md.
+ * Nettoyage planifié des réservations photo des proches et des photos Hero
+ * ou Galerie détachées après publication.
  *
  * Par défaut la tâche est inerte. `dry-run` lit et compte ;
  * seul HERITAGE_MEDIA_SWEEP_MODE=apply autorise le nettoyage.
@@ -16,18 +16,16 @@ import { cleanupPendingMedia } from "./cleanup-pending-media";
  * (`cleanupPendingMedia`, celle de `sweepAbandonedUploads`), sans second
  * mécanisme.
  *
- * Sécurité du nettoyage (revue M8-E4) :
- *  - seules les lignes `contribution` et `pending` sont vues (jamais un média `ready`, donc
- *    jamais une photo publiée ou en cours d'examen par la famille) ;
+ * Sécurité du nettoyage :
+ *  - les réservations des proches sont lues en `pending`. Les autres photos
+ *    proviennent de la file 11-D, filtrée par la base sur les références
+ *    privées et publiques et les préfixes partagés ;
  *  - seulement au-delà de 3 h (MEDIA_PENDING_TTL_MS, plus long que la
  *    permission d'envoi de 2 h), PLUS une marge d'horloge de 15 min : un
  *    écart entre l'heure du serveur applicatif et celle de la base ne peut pas
  *    faire réclamer une réservation encore en cours ;
- *  - la réclamation (reserve_pending_media_cleanup_v1) exclut toute
- *    finalisation concurrente, côté base ;
- *  - un hommage archivé, un Hero après publication, un état incohérent : la
- *    base refuse la réclamation ; rien n'est supprimé. Ces lignes sont
- *    COMPTÉES à part (`blockedLifecycle`) pour décision QG, jamais forcées ;
+ *  - la réclamation (reserve_pending_media_cleanup_v1) revérifie les
+ *    références et exclut une finalisation concurrente, côté base ;
  *  - un chemin hors de son hommage ou un hommage introuvable : ignoré et
  *    compté (`skipped`), jamais supprimé.
  * Journal : des nombres seulement.
@@ -45,7 +43,7 @@ export function readMediaSweepMode(env: Record<string, string | undefined> = pro
 
 export interface MediaSweepReport {
   mode: MediaSweepMode;
-  /** Réservations expirées vues (au plus `limit`). */
+  /** Réservations et photos détachées vues, avec une limite par lot. */
   examined: number;
   /** Nettoyables : la base accepterait la réclamation. */
   reclaimable: number;
@@ -98,19 +96,24 @@ export async function runScheduledMediaSweep(
   const cutoff = new Date(safe.now().getTime() - MEDIA_PENDING_TTL_MS);
   const expired = await deps.mediaRepository.findExpiredPending({ olderThan: cutoff, limit, purpose: "contribution" });
   const { candidates, ...counts } = await classify(safe, expired);
-  if (options.mode === "dry-run") return { mode: "dry-run", examined: expired.length, ...counts, reclaimed: 0 };
+  const postPublication = await deps.mediaRepository.findPostPublicationCleanup?.(limit) ?? [];
+  const queued = postPublication.filter((media) => isPathWithinMemorial(media.storagePath, media.memorialId));
+  const examined = expired.length + postPublication.length;
+  counts.reclaimable += queued.length;
+  counts.skipped += postPublication.length - queued.length;
+  if (options.mode === "dry-run") return { mode: "dry-run", examined, ...counts, reclaimed: 0 };
   // `apply` : la primitive existante du balayage (réclamation, octets, ligne),
   // appliquée aux seules lignes récupérables ; une ligne bloquée n'est jamais
   // soumise, même si une couche inférieure venait à l'accepter.
   let reclaimed = 0;
-  for (const media of candidates) {
+  for (const media of [...candidates, ...queued]) {
     try {
       if (await cleanupPendingMedia(safe, media, { createdBefore: cutoff })) reclaimed += 1;
     } catch {
       continue;
     }
   }
-  return { mode: "apply", examined: expired.length, ...counts, reclaimed };
+  return { mode: "apply", examined, ...counts, reclaimed };
 }
 
 /** La ligne de journal, sans aucune donnée identifiante. */

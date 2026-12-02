@@ -49,6 +49,14 @@ export class SupabaseMemorialEditRepository implements MemorialEditRepository {
     private readonly writeClient: SupabaseClient,
   ) {}
 
+  async isCeremonyAnnounced(memorialId: string, ownerId: string): Promise<boolean> {
+    const { data, error } = await this.writeClient.rpc("memorial_announced_ceremony_v1", {
+      p_memorial_id: memorialId, p_owner_id: ownerId,
+    });
+    if (error) throw error;
+    return data === true;
+  }
+
   async load(memorialId: string): Promise<MemorialEditSnapshot | null> {
     const [memorialResult, draftResult] = await Promise.all([
       this.readClient

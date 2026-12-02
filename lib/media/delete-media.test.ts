@@ -325,7 +325,7 @@ describe("deleteMedia — signed upload permission quarantine", () => {
 });
 
 describe("deleteMedia — Security V1 publication lifecycle", () => {
-  it("refuses Hero retirement after first publication without touching Storage or the row", async () => {
+  it("leaves Hero retirement to the sweep after publication without touching Storage or the row", async () => {
     const engine = createTestEngine();
     const media = await readyMedia(engine, MEMORIAL_A, OWNER_A, "hero");
     engine.mediaSecurityRepository.snapshots.set(MEMORIAL_A, {
@@ -334,7 +334,7 @@ describe("deleteMedia — Security V1 publication lifecycle", () => {
 
     expect(await deleteMedia(engine, ownerActor(OWNER_A), {
       memorialId: MEMORIAL_A, mediaId: media.mediaId,
-    })).toEqual({ ok: false, code: "access_denied" });
+    })).toEqual({ ok: true, value: { removed: false, retained: "referenced" } });
     expect(engine.objectStore.objects.has(media.storagePath)).toBe(true);
     expect(engine.mediaRepository.rows.has(media.mediaId)).toBe(true);
   });

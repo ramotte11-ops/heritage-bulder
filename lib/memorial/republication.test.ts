@@ -58,8 +58,7 @@ describe("republication plan", () => {
   it("keeps locked fields and A15 even in an unrelated republication, and ignores progress-only edits", () => {
     const basis = fixture();
     let draft = change(basis.draft, "contributions", { features: { condolences: false, stories: true, photos: false } });
-    draft = change(draft, "hero", { displayName: "Locked" });
-    draft = change(draft, "ceremony", { date: "2030-01-01" });
+    draft = change(draft, "hero", { ...draft.hero, displayName: "Locked" });
     expect(planRepublication({ ...basis, draft, revision: 29 })?.state).toBe("unchanged");
     const updated = planRepublication({ ...basis, draft: change(draft, "personWords", { text: "Récit enrichi." }) });
     expect(updated?.state).toBe("ready");
@@ -69,6 +68,24 @@ describe("republication plan", () => {
     const hidden = setSectionVisibility(draft, "ceremony", false, "intemporel");
     if (!hidden.ok) throw new Error(hidden.reason);
     expect(planRepublication({ ...basis, draft: hidden.content })?.state).toBe("ready");
+  });
+
+  it("binds a private ambiance, Hero and existing ceremony to the publication confirmation", () => {
+    const basis = fixture();
+    const replacementPhoto = photo(99);
+    const hero = { ...basis.draft.hero, shortPhrase: "Toujours avec nous",
+      photo: { mediaId: replacementPhoto, crop: { focalX: 0.3, focalY: 0.6, zoom: 1.2 } } };
+    const raw = basis.draft as Record<string, Record<string, unknown>>;
+    const flows = { ...raw.guidedFlow, A04: { status: "completed", answer: "yes" } };
+    const previous = { ...basis.published, guidedFlow: flows, ceremony: { date: "2026-10-02", venueName: "Chapelle" } } as MemorialContent;
+    const draft = { ...basis.draft, guidedFlow: flows, hero, ceremony: { date: "2026-10-03", venueName: "Salle" } } as MemorialContent;
+    const current = { ...basis, draft, published: previous, skinVariant: "dark", publishedSkinVariant: "light",
+      photos: { ...basis.photos, [replacementPhoto]: "hero" } } as RepublicationBasis;
+    expect(planRepublication(current)).toMatchObject({
+      state: "ready", content: { hero, ceremony: { date: "2026-10-03", venueName: "Salle" } },
+    });
+    expect(planRepublication({ ...current, skinVariant: "light" })?.digest).not.toBe(planRepublication(current)?.digest);
+    expect(previous.hero).not.toEqual(hero);
   });
 
   it("preserves the public free selection and publishes only changes to selected photos", () => {

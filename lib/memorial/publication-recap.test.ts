@@ -141,17 +141,10 @@ describe("describePublicationRecap — complete tribute", () => {
 });
 
 describe("05-R1 — the recap's sentences match the implemented rules", () => {
-  it("« ne peuvent plus être modifiés » lists exactly the screens locked after publication today", () => {
-    // Portrait = identity (name, dates), phrase, photo, crop; ambiance = reveal;
-    // announcement choice; ceremony (provisional lock: `ceremony: "unknown"`).
-    // If this list changes, publish.recapLocked must change with it.
+  it("the recap follows the locked identity and the availability of ceremony corrections", () => {
     expect(lockedJourneyScreens({ status: "published" })).toEqual([
       "identity",
       "announcementChoice",
-      "phrase",
-      "photo",
-      "crop",
-      "reveal",
       "ceremonyMoment",
       "ceremonyDateTime",
       "ceremonyVenue",
@@ -159,6 +152,8 @@ describe("05-R1 — the recap's sentences match the implemented rules", () => {
       "ceremonyProgramme",
       "ceremonyNote",
     ]);
+    expect(lockedJourneyScreens({ status: "published", ceremonyAnnounced: true })).toContain("ceremonyMoment");
+    expect(lockedJourneyScreens({ status: "published", ceremonyAnnounced: true })).not.toContain("ceremonyDateTime");
   });
 
   it("45 days, 12 months and one free publication: the database settings are never changed after their seed", () => {

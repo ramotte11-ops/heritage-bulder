@@ -40,6 +40,7 @@ export interface ConfigurationEditCommit {
 
 export interface MemorialEditRepository {
   load(memorialId: string): Promise<MemorialEditSnapshot | null>;
+  isCeremonyAnnounced?(memorialId: string, ownerId: string): Promise<boolean>;
   commitDraft(input: DraftEditCommit): Promise<{ updatedAt: string; revision: number }>;
   commitConfiguration(input: ConfigurationEditCommit): Promise<void>;
 }

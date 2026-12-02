@@ -4,6 +4,7 @@ import { resumeBuilderSession } from "@/lib/builder/resume-session";
 import { SupabaseMemorialConfigRepository } from "@/lib/adapters/supabase/memorial-config-repository";
 import { SupabaseDraftRepository } from "@/lib/adapters/supabase/draft-repository";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
+import { createSupabaseMemorialEditRepository } from "@/lib/adapters/supabase/memorial-edit-repository";
 import type { ReactElement } from "react";
 import type { MemorialContent } from "@/types/memorial";
 import { LanguageStep } from "@/components/builder/LanguageStep";
@@ -419,11 +420,17 @@ export default async function BuilderMemorialPage({
   const memorialLanguage = resumed.memorial.language;
   const initialDraft = resumed.draft;
   let activeReviewingSection: JourneySection | null = null;
-  // Chef 03 / O04 — screens the server would refuse to save now (after
-  // publication: the Hero, A00, the ceremony — Security V1, read, never
-  // relaxed). « Mon parcours » never offers them for revision, and a
-  // `?etape=` naming one is ignored like any other inaccessible screen.
-  const journeyLocks = lockedJourneyScreens({ status: resumed.memorial.status });
+  const status = resumed.memorial.status;
+  let ceremonyAnnounced = false;
+  if (status === "published" || status === "editing") {
+    try {
+      ceremonyAnnounced = await createSupabaseMemorialEditRepository(supabase)
+        .isCeremonyAnnounced(access.memorialId, access.ownerId);
+    } catch {
+      // The correction screens require a confirmed public ceremony.
+    }
+  }
+  const journeyLocks = lockedJourneyScreens({ status, ceremonyAnnounced });
   const memorialSkinVariant = resumed.memorial.skinVariant;
   const memorialSkinId = resumed.memorial.skin;
   const saveVisibility = saveSectionVisibilityAction.bind(null, access.memorialId);

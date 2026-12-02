@@ -230,7 +230,8 @@ export function VideoStep({
   async function remove(id: string) {
     setConfirmRemove(null);
     setFeedback(null);
-    // Premium : la vidéo est d'abord retirée chez l'hébergeur ; un échec la laisse en place.
+    // Premium : le serveur confirme le retrait du brouillon. La version
+    // publiée peut encore être utilisée jusqu'à la republication.
     if (hosted.mode !== "local") {
       setRemoving(id);
       const removed = await hosted.remove(id);

@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES, MEDIA_PENDING_TTL_MS } from "@/config/media";
 import { finalizeMediaUpload, reserveMediaUpload } from "./upload-lifecycle";
 import { sweepAbandonedUploads } from "./orphan-sweep";
-import { MediaStorageBudgetReachedError } from "@/lib/adapters/media-security-repository";
+import { MediaSecurityDeniedError, MediaStorageBudgetReachedError } from "@/lib/adapters/media-security-repository";
 import {
   ADMIN_NON_OWNER,
   AUTHENTICATED_NON_OWNER,
@@ -1032,7 +1032,7 @@ describe("finalizeMediaUpload — expectedPurpose (dette D1)", () => {
 });
 
 describe("Security V1 — publication lifecycle", () => {
-  it("locks every Hero reservation after the first publication while keeping Gallery open", async () => {
+  it("allows private Hero and Gallery reservations after the first publication", async () => {
     const engine = createTestEngine();
     engine.mediaSecurityRepository.snapshots.set(MEMORIAL_A, {
       status: "published",
@@ -1040,9 +1040,9 @@ describe("Security V1 — publication lifecycle", () => {
       draftRevision: 4,
     });
 
-    expect(await reserveMediaUpload(engine, ownerActor(OWNER_A), {
+    expect((await reserveMediaUpload(engine, ownerActor(OWNER_A), {
       memorialId: MEMORIAL_A, purpose: "hero", declaredMimeType: "image/jpeg",
-    })).toEqual({ ok: false, code: "access_denied" });
+    })).ok).toBe(true);
 
     expect((await reserveMediaUpload(engine, ownerActor(OWNER_A), {
       memorialId: MEMORIAL_A, purpose: "gallery", declaredMimeType: "image/jpeg",
@@ -1057,6 +1057,7 @@ describe("Security V1 — publication lifecycle", () => {
       firstPublishedAt: "2026-10-19T10:00:00.000Z",
       draftRevision: 1,
     });
+    vi.spyOn(engine.mediaRepository, "markReady").mockRejectedValueOnce(new MediaSecurityDeniedError());
 
     expect(await finalizeMediaUpload(engine, ownerActor(OWNER_A), {
       memorialId: MEMORIAL_A, mediaId: reserved.mediaId,

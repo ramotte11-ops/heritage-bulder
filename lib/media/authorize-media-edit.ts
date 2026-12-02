@@ -8,6 +8,7 @@ export interface AuthorizedMediaEdit {
   memorialId: string;
   ownerId: string;
   draftRevision: number;
+  firstPublicationExists: boolean;
 }
 
 export function mediaTarget(purpose: MediaPurpose, operation: "reserve" | "finalize" | "retire"): MemorialMediaEditTarget | null {
@@ -37,6 +38,9 @@ export async function authorizeMediaEdit(
     [{ kind: "media", target }],
   );
   return decision.decision === "ALLOW"
-    ? { memorialId: access.memorialId, ownerId: access.ownerId, draftRevision: snapshot.draftRevision }
+    ? {
+      memorialId: access.memorialId, ownerId: access.ownerId, draftRevision: snapshot.draftRevision,
+      firstPublicationExists: snapshot.firstPublishedAt !== null,
+    }
     : null;
 }

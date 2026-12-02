@@ -3450,8 +3450,8 @@ describe("BuilderMemorialPage — granted access", () => {
       it("a published memorial: the review starts on the first editable screen and never opens a locked one", async () => {
         resumeWith(REAL_DRAFT, { ...PAST_EVERYTHING, status: "published" });
         const raw = await callPageRaw(MEMORIAL_ID, { parcours: "revue" });
-        expect(snapshotOf(raw)).toMatchObject({ revising: "announcementText", review: true });
-        expect(raw.props.children.type).toBe(DeathNoticeAnnouncementStep);
+        expect(snapshotOf(raw)).toMatchObject({ revising: "phrase", review: true });
+        expect(raw.props.children.type).toBe(HeroPhraseStep);
         const afterNotice = await callPageRaw(MEMORIAL_ID, { parcours: "revue", apres: "announcementPreview" });
         expect(["traditions", "personSheet"]).toContain(snapshotOf(afterNotice).revising);
       });
@@ -3495,7 +3495,7 @@ describe("BuilderMemorialPage — granted access", () => {
 
       it("never a locked screen after publication, whatever ?apres= says", async () => {
         resumeWith(REAL_DRAFT, { ...PAST_EVERYTHING, status: "published" });
-        const locked = ["identity", "announcementChoice", "phrase", "photo", "crop", "reveal", "ceremonyMoment"];
+        const locked = ["identity", "announcementChoice", "ceremonyMoment"];
         for (const apres of ["nope", "identity", "reveal", "announcementPreview", "ceremonyMoment", "gallery"]) {
           const shown = reviewedOf(await callPageRaw(MEMORIAL_ID, { parcours: "revue", apres }));
           expect(locked).not.toContain(shown);
@@ -3527,7 +3527,7 @@ describe("BuilderMemorialPage — granted access", () => {
     describe("Chef 03 / O04 — after publication, no revision the server would refuse", () => {
       const PUBLISHED: StoredMemorialConfig = { ...PAST_EVERYTHING, status: "published" };
 
-      it.each(["identity", "announcementChoice", "phrase", "reveal", "ceremonyMoment"])(
+      it.each(["identity", "announcementChoice", "ceremonyMoment"])(
         "?etape=%s is ignored on a published memorial: the current screen is shown, the screen reads locked",
         async (etape) => {
           resumeWith(REAL_DRAFT, PUBLISHED);
@@ -3544,6 +3544,8 @@ describe("BuilderMemorialPage — granted access", () => {
         ["traditions", TraditionsStep],
         ["personSheet", PersonSheetStep],
         ["announcementText", DeathNoticeAnnouncementStep],
+        ["phrase", HeroPhraseStep],
+        ["reveal", HeroRevealStep],
       ] as const)("?etape=%s still reopens on a published memorial (editable after publication)", async (etape, component) => {
         resumeWith(REAL_DRAFT, PUBLISHED);
         expect((await callPage(MEMORIAL_ID, { etape })).type).toBe(component);

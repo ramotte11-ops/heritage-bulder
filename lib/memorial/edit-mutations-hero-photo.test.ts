@@ -106,20 +106,20 @@ describe("hero.photo — rights before and after publication", () => {
     expect(decide(DRAFT, stored, next)).toMatchObject({ decision: "ALLOW" });
   });
 
-  it("after publication: the absent ↔ null transition stays locked like any Hero photo change", () => {
+  it("after publication: normalizing absent to null is private and the name stays locked", () => {
     expect(decide(PUBLISHED, { hero: HERO_NO_PHOTO_KEY }, { hero: { ...HERO_NO_PHOTO_KEY, photo: null } }))
-      .toMatchObject({ decision: "DENY", reason: "hero_locked_after_publication", mutation: { target: "hero.photo.mediaId" } });
+      .toMatchObject({ decision: "ALLOW" });
     expect(decide(PUBLISHED, {}, written(writeDisplayName(c({}), "Jeanne"))))
       .toMatchObject({ decision: "DENY", reason: "hero_locked_after_publication" });
   });
 
-  it("after publication: no photo can be added, substituted, removed or re-cropped", () => {
+  it("after publication: the Builder may change the private photo or crop", () => {
     const none = { hero: { ...HERO_NO_PHOTO_KEY, photo: null } };
     const withA = { hero: { ...HERO_NO_PHOTO_KEY, photo: PHOTO_A } };
     const withB = { hero: { ...HERO_NO_PHOTO_KEY, photo: { ...PHOTO_A, mediaId: "media-b" } } };
     const recropped = { hero: { ...HERO_NO_PHOTO_KEY, photo: { ...PHOTO_A, crop: { focalX: 0.4, focalY: 0.5, zoom: 1 } } } };
     for (const [stored, submitted] of [[none, withA], [withA, withB], [withA, none], [withA, { hero: HERO_NO_PHOTO_KEY }], [withA, recropped]]) {
-      expect(decide(PUBLISHED, stored, submitted)).toMatchObject({ decision: "DENY", reason: "hero_locked_after_publication" });
+      expect(decide(PUBLISHED, stored, submitted)).toMatchObject({ decision: "ALLOW" });
     }
   });
 

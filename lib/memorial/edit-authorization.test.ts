@@ -81,19 +81,20 @@ describe("Security V1 edit authorization — post-publication domains", () => {
     content("hero.displayName"),
     content("hero.birth"),
     content("hero.death"),
-    content("hero.shortPhrase"),
-    content("hero.photo.mediaId"),
-    content("hero.photo.crop"),
-    content("guidedFlow.T08"),
-    configuration("skinVariant"),
-    media("hero.reserve"),
-    media("hero.finalize"),
-    media("hero.retire"),
-  ])("locks every family Hero mutation ($target)", (mutation) => {
+    content("guidedFlow.T04"),
+  ])("locks the published Hero identity ($target)", (mutation) => {
     expect(authorizeMemorialEdit(afterPublication, [mutation])).toMatchObject({
       decision: "DENY",
       reason: "hero_locked_after_publication",
     });
+  });
+
+  it.each([
+    content("hero.shortPhrase"), content("hero.photo.mediaId"), content("hero.photo.crop"),
+    content("guidedFlow.T08"), configuration("skinVariant"), media("hero.reserve"),
+    media("hero.finalize"), media("hero.retire"),
+  ])("allows explicitly authorized Hero preparation ($target)", (mutation) => {
+    expect(authorizeMemorialEdit(afterPublication, [mutation]).decision).toBe("ALLOW");
   });
 
   it.each([

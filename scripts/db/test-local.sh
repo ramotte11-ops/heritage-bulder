@@ -1065,14 +1065,12 @@ OWNER_C_MEMORIALS=$($DB -t -A -c "select count(*) from memorials where owner_id 
 check "one owner legitimately holds several memorials (1 purchase = 1 right = 1 memorial, not 1 owner = 1 memorial)" "4" "$OWNER_C_MEMORIALS"
 
 echo ""
-echo "== Mission 029B: skin_variant is a memorials-only, offer/Etsy-free column =="
+echo "== Mission 029B / 11-D: draft and snapshot ambiance, independent from offers and Etsy =="
 
-# Section 5/8/14/16 doctrine, proved structurally rather than merely
-# argued: skin_variant exists on memorials alone, and touches no other
-# table's shape, no RLS/policy, no grant.
-
-SKIN_VARIANT_ELSEWHERE=$($DB -t -A -c "select count(*) from information_schema.columns where table_schema = 'public' and column_name = 'skin_variant' and table_name <> 'memorials';")
-check "skin_variant exists on memorials only — never entitlements, owners, or any Etsy mapping" "0" "$SKIN_VARIANT_ELSEWHERE"
+# The snapshot owns the public value. No entitlement, owner or sales
+# mapping carries an ambiance.
+SKIN_VARIANT_TABLES=$($DB -t -A -c "select string_agg(table_name, '|' order by table_name) from information_schema.columns where table_schema = 'public' and column_name = 'skin_variant';")
+check "skin_variant exists on memorials and the public snapshot only" "memorial_published_snapshots|memorials" "$SKIN_VARIANT_TABLES"
 
 OFFER_ID_ON_MEMORIALS=$($DB -t -A -c "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'memorials' and column_name in ('offer_id','listing_id','channel');")
 check "memorials carries no offer_id/listing_id/channel column for skin_variant to depend on" "0" "$OFFER_ID_ON_MEMORIALS"
@@ -2513,10 +2511,10 @@ svc_expect_error \
   "Hero reserved before publication cannot finalize after publication" \
   "select * from finalize_memorial_media_upload_v1('$M3_MEM','$PUB_OWNER','$M3_HERO','hero','image/jpeg',100,1200,1600);" \
   "media finalization lifecycle refused"
-svc_expect_error \
-  "Hero cannot reserve after first publication" \
-  "select * from reserve_memorial_media_upload_v1('$M3_MEM','$PUB_OWNER','$M3_POST_HERO','$M3_MEM/$M3_POST_HERO/original.jpg','hero','image/jpeg');" \
-  "media reservation lifecycle refused"
+check "11-D: an owner can reserve a new private Hero after publication" "$M3_POST_HERO" \
+  "$(svc "select id from reserve_memorial_media_upload_v1('$M3_MEM','$PUB_OWNER','$M3_POST_HERO','$M3_MEM/$M3_POST_HERO/original.jpg','hero','image/jpeg');")"
+check "11-D: the private Hero can finalize without replacing the snapshot" "ready" \
+  "$(svc "select status from finalize_memorial_media_upload_v1('$M3_MEM','$PUB_OWNER','$M3_POST_HERO','hero','image/jpeg',100,1200,1600);")"
 M3_POST_GALLERY=$(svc "select gen_random_uuid();")
 check "Gallery remains reservable after publication" "$M3_POST_GALLERY" "$(svc "select id from reserve_memorial_media_upload_v1('$M3_MEM','$PUB_OWNER','$M3_POST_GALLERY','$M3_MEM/$M3_POST_GALLERY/original.jpg','gallery','image/jpeg');")"
 check "Gallery remains finalizable after publication" "ready" "$(svc "select status from finalize_memorial_media_upload_v1('$M3_MEM','$PUB_OWNER','$M3_POST_GALLERY','gallery','image/jpeg',100,1200,1600);")"
@@ -3900,7 +3898,12 @@ L3_GALLERY_AS_HERO=$(l2_media "$L3_NP" "$L3_NP_OWNER" gallery ready)
 l3_set_draft "$L3_NP" "$(l3_hero "$L3_GALLERY_AS_HERO")"
 svc_expect_error "Lot 3: a gallery media used as Hero -> HD422" "$(l3_v3_sql "$L3_NP" "$L3_NP_OWNER" l3-no-photo "$(l3_hero "$L3_GALLERY_AS_HERO")")" "hero photo required"
 L3_FOREIGN_HERO=$(l2_media "$L3_OK" "$L3_OK_OWNER" hero ready)
-l3_set_draft "$L3_NP" "$(l3_hero "$L3_FOREIGN_HERO")"
+L3_FOREIGN_WRITE="update memorial_drafts set content='$(l3_hero "$L3_FOREIGN_HERO")' where memorial_id='$L3_NP';"
+L3_FOREIGN_ERROR=$($DB -c "$L3_FOREIGN_WRITE" 2>&1 || true)
+check "11-D: an attempt to attach another memorial's photo fails at the draft" "1" \
+  "$(grep -c 'photo reference unavailable' <<<"$L3_FOREIGN_ERROR" || true)"
+# Stage a legacy foreign reference to test the first-publication guard independently.
+$DB -c "begin; set local session_replication_role=replica; $L3_FOREIGN_WRITE commit;" >/dev/null
 svc_expect_error "Lot 3: another memorial's Hero photo -> HD422" "$(l3_v3_sql "$L3_NP" "$L3_NP_OWNER" l3-no-photo "$(l3_hero "$L3_FOREIGN_HERO")")" "hero photo required"
 L3_NP_HERO=$(l2_media "$L3_NP" "$L3_NP_OWNER" hero ready)
 l3_set_draft "$L3_NP" "$(l3_hero "$L3_NP_HERO")"
@@ -6052,7 +6055,7 @@ $DB -c "update memorial_published_snapshots set content = jsonb_set(content, '{v
 check "VID-09: republished WITHOUT the slot -> its kept old version is released; the public page has 2 souvenirs" "1|deletion_requested|2" \
   "$(svc "select count(*) from release_superseded_memorial_videos_v1('$V9_PUB', 50);")|$($DB -t -A -c "select status from memorial_videos where id='$V9_B1';")|$(svc "select count(*) from read_public_memorial_videos_v1('vid09-pub');")"
 V9_C2=$(v7_ready "$V9_PUB" "v-c" 100000)
-check "VID-09: the family removes a replaced slot -> all its versions leave at once (old, new, refused; removal is immediate, as in VID-07)" "3|1" \
+check "VID-09/11-D: removing a replaced slot touches no provider object while the public copy still refers to it" "0|2" \
   "$(svc "select count(*) from request_memorial_video_removal_v1('$V7_OWNER','$V9_PUB','v-c');")|$(svc "select count(*) from read_public_memorial_videos_v1('vid09-pub');")"
 check "VID-09: an unpublished memorial's replacement still deletes the old version at once (no needless storage)" "deletion_requested" \
   "$(V9_DR=$(v7_complet_draft "$V7_OWNER"); V9_D1=$(v7_ready "$V9_DR" "v-z" 1000); v7_ready "$V9_DR" "v-z" 2000 >/dev/null; $DB -t -A -c "select status from memorial_videos where id='$V9_D1';")"
@@ -6606,6 +6609,10 @@ source "$REPO_ROOT/scripts/db/voluntary-withdrawal-races.sh"
 echo "== 11-C: permanent deletion and restartable purge =="
 $DB -f "$REPO_ROOT/scripts/db/permanent-deletion-contract.sql"
 source "$REPO_ROOT/scripts/db/permanent-deletion-races.sh"
+
+echo "== 11-D: private post-publication edits and media cleanup =="
+$DB -f "$REPO_ROOT/scripts/db/post-publication-media-contract.sql"
+source "$REPO_ROOT/scripts/db/post-publication-media-races.sh"
 
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then

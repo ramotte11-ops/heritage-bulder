@@ -78,10 +78,13 @@ export async function deleteMedia(
     return mediaFailure("storage_unavailable");
   }
 
-  // A pending upload is not usable and cannot be referenced by a published
-  // memorial. Once the current lifecycle authorization has passed it can use
-  // the existing idempotent cleanup path without a ready-media retirement
-  // lease. In particular, a pending Hero is still refused after publication.
+  // The SQL queue tracks detached Hero and Gallery photographs from both
+  // snapshots. Leave a ready Hero untouched until the sweep checks both.
+  if (media.purpose === "hero" && media.status === "ready" && authorized.firstPublicationExists) {
+    return mediaSuccess({ removed: false, retained: "referenced" });
+  }
+
+  // A pending upload still uses the existing idempotent cleanup path.
   if (media.status === "pending") {
     return await cleanupPendingMedia(deps, media)
       ? mediaSuccess({ removed: true })

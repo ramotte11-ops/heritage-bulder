@@ -373,10 +373,11 @@ describe("VID-07 — A16 premium : du fichier choisi à la vidéo conservée", (
     await waitFor(() => expect(hostingState()).toBe("ready"));
   });
 
-  it("retrait : la vidéo est retirée chez l'hébergeur AVANT d'être retirée du brouillon ; un échec la laisse en place", async () => {
+  it.each(["refused", "unavailable"] as const)("retrait %s : un échec laisse la vidéo dans le brouillon", async (failure) => {
     const server = fakeServer();
     server.rows().push(server.view("v-7", { state: "ready", durationSeconds: 40, durationVerified: true, playback: null }));
-    const failing = { ...server.actions, remove: vi.fn(async () => Promise.reject(new Error("Video hosting refused."))) };
+    const failing = { ...server.actions, remove: vi.fn<VideoHostingActions["remove"]>(async () =>
+      failure === "unavailable" ? { status: "unavailable" } : Promise.reject(new Error("Video hosting refused."))) };
     setup({ server, hosting: failing, content: withVideos([{ id: "v-7", title: "Mariage", durationSeconds: 40 }]) });
     await waitFor(() => expect(hostingState()).toBe("ready"));
     fireEvent.click(within(row()).getByRole("button", { name: t("videoStep.remove") }));

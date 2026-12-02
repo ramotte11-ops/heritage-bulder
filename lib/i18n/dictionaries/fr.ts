@@ -844,7 +844,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "publish.freeReserved": "D'autres possibilités, comme la vidéo, sont réservées à l'hommage complet.",
   "publish.freeQuota": "Chaque compte dispose d'une publication gratuite par période de 12 mois.",
   "publish.recapAfter": "Après la publication",
-  "publish.recapLocked": "À ce jour, une fois l'hommage publié, le portrait de votre proche (nom, dates, phrase, photo principale et cadrage), l'ambiance, le choix de l'annonce et les informations de la cérémonie ne peuvent plus être modifiés en ligne.",
+  "publish.recapLocked": "Après publication, le nom, les dates de naissance et de décès, la langue et le choix de l’annonce restent verrouillés. Vous pourrez préparer une nouvelle ambiance, modifier la photo ou la phrase familiale et corriger les informations pratiques d’une cérémonie déjà annoncée. Vos changements deviennent publics après confirmation dans l’aperçu.",
   "publish.shareTitle": "Partager et transmettre cet hommage",
   "publish.shareLink": "Après publication, vous pourrez partager cet hommage grâce à son lien.",
   "publish.shareQr": "HERITAGE proposera également un QR code menant à l'hommage. Il pourra notamment être reproduit sur une plaque commémorative, une carte souvenir ou un support adapté à un lieu de recueillement.",

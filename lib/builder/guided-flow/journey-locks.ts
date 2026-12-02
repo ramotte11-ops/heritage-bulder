@@ -13,10 +13,7 @@ import { JOURNEY_SCREEN_IDS, type JourneyLocks, type JourneyScreenId } from "./j
  * — the very function `saveDraftAction` and the media and configuration
  * actions apply — fed with the same lifecycle facts they use
  * (lib/memorial/persist-edit.ts): the owner, the memorial's status, and
- * `ceremony: "unknown"` (no durable ceremony-closure fact exists yet, so
- * the ceremony is refused after publication). Nothing here relaxes,
- * bypasses or duplicates a rule: the navigation only stops promising what
- * the server would refuse. The server keeps refusing on its own.
+ * whether a ceremony is already announced in the published snapshot.
  *
  * Each screen is described by the writes its own « Continuer » performs:
  * its Guided Flow record and the matter it edits. A screen is locked when
@@ -51,6 +48,7 @@ const SCREEN_MUTATIONS: Readonly<Record<JourneyScreenId, readonly MemorialMutati
 /** The lifecycle facts the Builder route already holds (`memorials.status`). */
 export interface JourneyLockFacts {
   status: MemorialStatus;
+  ceremonyAnnounced?: boolean;
 }
 
 /**
@@ -66,7 +64,7 @@ export function lockedJourneyScreens(facts: JourneyLockFacts): JourneyLocks {
     actor: "owner" as const,
     status: facts.status,
     firstPublicationExists,
-    locks: { ceremony: "unknown" as const },
+    locks: { ceremony: facts.ceremonyAnnounced === true ? "open" as const : "closed" as const },
   };
   return JOURNEY_SCREEN_IDS.filter(
     (id) => authorizeMemorialEdit(context, SCREEN_MUTATIONS[id]).decision === "DENY",
