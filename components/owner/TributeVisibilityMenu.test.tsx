@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FamilyTribute } from "@/lib/owner/family-space";
 import { TributeCard } from "./TributeCard";
@@ -20,7 +20,7 @@ const tribute: FamilyTribute = {
 };
 
 function openWithdrawal() {
-  const trigger = screen.getByRole("button", { name: "Visibilité de l’hommage de Camille Durand" });
+  const trigger = screen.getByRole("button", { name: "Gérer l’hommage de Camille Durand" });
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole("button", { name: "Retirer de la publication" }));
   return within(screen.getByRole("dialog", { name: "Rendre votre hommage privé ?" }));
@@ -47,14 +47,14 @@ describe("tribute visibility controls", () => {
   it("only offers actions enabled by the server, on the matching card", () => {
     const submitAction = vi.fn(async () => "confirmed" as const);
     const { rerender } = render(<TributeCard tribute={tribute} photo={null} language="fr" notes={[]} />);
-    expect(screen.queryByRole("button", { name: /Visibilité/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Gérer l’hommage/ })).toBeNull();
     rerender(<TributeCard tribute={{ ...tribute, state: "in_preparation", publicSlug: null }} photo={null} language="fr" notes={[]} visibility={{ operation: "withdraw", submitAction }} />);
-    expect(screen.queryByRole("button", { name: /Visibilité/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Gérer l’hommage/ })).toBeNull();
     rerender(<TributeCard tribute={{ ...tribute, state: "voluntarily_withdrawn" }} photo={null} language="fr" notes={[]} visibility={{ operation: "restore", submitAction }} />);
     expect(screen.getByText("Privé")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Voir l’hommage" })).toBeNull();
     expect(screen.getAllByRole("link").some((link) => link.getAttribute("href") === "/builder/tribute")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: /Visibilité/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Gérer l’hommage/ }));
     fireEvent.click(screen.getByRole("button", { name: "Remettre en ligne" }));
     expect(screen.getByRole("dialog", { name: "Remettre votre hommage en ligne ?" })).toBeTruthy();
   });
@@ -62,7 +62,7 @@ describe("tribute visibility controls", () => {
   it("closes on Escape or cancel and restores focus without submitting", () => {
     const submitAction = vi.fn(async () => "confirmed" as const);
     render(<TributeCard tribute={tribute} photo={null} language="fr" notes={[]} visibility={{ operation: "withdraw", submitAction }} />);
-    const trigger = screen.getByRole("button", { name: /Visibilité/ });
+    const trigger = screen.getByRole("button", { name: /Gérer l’hommage/ });
     fireEvent.click(trigger);
     fireEvent.keyDown(screen.getByRole("button", { name: "Retirer de la publication" }), { key: "Escape" });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -83,10 +83,12 @@ describe("tribute visibility controls", () => {
     fireEvent.submit(form);
     expect(submitAction).toHaveBeenCalledTimes(1);
     expect(refresh).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toBe("");
     expect(button.hasAttribute("disabled")).toBe(true);
     await act(async () => confirm("confirmed"));
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Votre hommage est désormais privé.");
   });
 
   it.each([
@@ -98,6 +100,41 @@ describe("tribute visibility controls", () => {
     fireEvent.click(openWithdrawal().getByRole("button", { name: "Rendre privé" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(message);
     expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.getByRole("article").getAttribute("data-tribute-state")).toBe("published");
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["fr", "Gérer l’hommage de Camille Durand", "Remettre en ligne", "La dernière version publiée de votre hommage est de nouveau en ligne."],
+    ["en", "Manage the tribute to Camille Durand", "Put back online", "Your last published tribute is back online."],
+    ["es", "Gestionar el homenaje a Camille Durand", "Volver a mostrar en línea", "La última versión publicada de tu homenaje vuelve a estar en línea."],
+  ] as const)("announces confirmed restoration in %s and keeps focus through a card refresh", async (language, name, action, message) => {
+    const submitAction = vi.fn(async () => "confirmed" as const);
+    const { rerender } = render(<TributeCard tribute={{ ...tribute, state: "voluntarily_withdrawn" }}
+      photo={null} language={language} notes={[]} visibility={{ operation: "restore", submitAction }} />);
+    const trigger = screen.getByRole("button", { name });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: action })));
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(screen.getByRole("status").textContent).toBe(message);
+    expect(document.activeElement).toBe(trigger);
+    rerender(<TributeCard tribute={tribute} photo={null} language={language} notes={[]}
+      visibility={{ operation: "withdraw", submitAction }} />);
+    expect(screen.getByRole("button", { name })).toBe(trigger);
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.getByRole("status").textContent).toBe(message);
+  });
+
+  it("uses the card link as a focus fallback if the refreshed card offers no more actions", async () => {
+    const submitAction = vi.fn(async () => "confirmed" as const);
+    const { rerender } = render(<TributeCard tribute={tribute} photo={null} language="fr" notes={[]}
+      visibility={{ operation: "withdraw", submitAction }} />);
+    const confirm = openWithdrawal().getByRole("button", { name: "Rendre privé" });
+    await act(async () => fireEvent.click(confirm));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Gérer l’hommage de Camille Durand" }));
+    rerender(<TributeCard tribute={{ ...tribute, state: "voluntarily_withdrawn" }} photo={null} language="fr" notes={[]} />);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "Reprendre l’atelier" })));
   });
 });

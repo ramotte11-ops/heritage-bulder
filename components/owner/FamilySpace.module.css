@@ -537,6 +537,104 @@
   margin-block-start: 0.75rem;
 }
 
+.visibilityDialogTitle {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  border-radius: 0.2rem;
+  overflow-wrap: anywhere;
+}
+
+.visibilityDialogTitle:focus {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 0.2rem;
+}
+
+.visibilityField {
+  display: grid;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+
+.visibilityField input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--family-ink-soft);
+  border-radius: 0.375rem;
+  color-scheme: light;
+  background-color: var(--family-print);
+  color: var(--family-ink);
+  caret-color: currentColor;
+  font: inherit;
+  font-size: max(1em, 1rem);
+}
+
+.visibilityField input:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
+.visibilityField input[aria-invalid="true"] {
+  border-color: var(--heritage-state-error-text);
+}
+
+.visibilityField input:disabled {
+  background-color: var(--family-card-bottom);
+}
+
+.visibilityRecovery {
+  justify-self: start;
+  min-block-size: 2rem;
+  padding: 0.125rem 0;
+  border: 0;
+  background: transparent;
+}
+
+.visibilityRecovery:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.visibilityError {
+  color: var(--heritage-state-error-text);
+}
+
+.visibilityAnnouncement {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.visibilityPending {
+  margin: 0;
+  padding: 0 1.25rem 1rem;
+  color: var(--family-ink-soft);
+  font-size: 0.875rem;
+}
+
+.visibilityFeedback {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  inline-size: max-content;
+  max-inline-size: min(16rem, 75vw);
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--family-ink-soft);
+  border-radius: 0.5rem;
+  background-color: var(--family-print);
+  color: var(--family-ink);
+  font-size: 0.875rem;
+}
+
 .visibilityDialogButtons {
   display: flex;
   flex-wrap: wrap;

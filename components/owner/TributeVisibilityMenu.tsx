@@ -1,10 +1,10 @@
 "use client";
 
-import { useId, useRef, useState, useTransition, type FormEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
-import { TributeDeletionDialog, type TributeDeletionControl, type TributeDeletionDialogHandle } from "./TributeDeletionDialog";
+import { familyManagementText, TributeDeletionDialog, type TributeDeletionControl, type TributeDeletionDialogHandle } from "./TributeDeletionDialog";
 import styles from "./FamilySpace.module.css";
 
 export type TributeVisibilityControl = {
@@ -26,6 +26,7 @@ export function TributeVisibilityMenu({
   const router = useRouter();
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const refreshedCard = useRef<HTMLElement | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const deletionDialog = useRef<TributeDeletionDialogHandle>(null);
   const inFlight = useRef(false);
@@ -35,8 +36,20 @@ export function TributeVisibilityMenu({
   const [error, setError] = useState<"expired" | "unavailable" | null>(null);
   const pending = submitting || refreshing;
   const restore = control?.operation === "restore";
+  const [success, setSuccess] = useState<TributeVisibilityControl["operation"] | null>(null);
   const action = translate(language, restore ? "owner.restoreAction" : "owner.withdrawAction");
   const confirm = translate(language, restore ? "owner.restoreAction" : "owner.withdrawConfirm");
+
+  useLayoutEffect(() => () => {
+    const previousTrigger = trigger.current;
+    const card = refreshedCard.current;
+    if (!previousTrigger || !card || document.activeElement !== previousTrigger) return;
+    queueMicrotask(() => {
+      if (!previousTrigger.isConnected && document.activeElement === document.body) {
+        card.querySelector<HTMLAnchorElement>("a[href]")?.focus();
+      }
+    });
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,7 +60,10 @@ export function TributeVisibilityMenu({
     try {
       const result = await control.submitAction();
       if (result === "confirmed") {
+        refreshedCard.current = trigger.current?.closest("article") ?? null;
+        setSuccess(control.operation);
         dialog.current?.close();
+        trigger.current?.focus();
         refresh(() => router.refresh());
       } else {
         setError(result === "expired" ? "expired" : "unavailable");
@@ -82,7 +98,11 @@ export function TributeVisibilityMenu({
         aria-expanded={open}
         aria-controls={open ? `${id}-actions` : undefined}
         aria-disabled={pending || undefined}
-        onClick={() => { if (!pending) setOpen(!open); }}
+        onClick={() => {
+          if (pending) return;
+          setSuccess(null);
+          setOpen(!open);
+        }}
       >
         <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <circle cx="4" cy="10" r="1.5" />
@@ -90,6 +110,10 @@ export function TributeVisibilityMenu({
           <circle cx="16" cy="10" r="1.5" />
         </svg>
       </button>
+      {(control || success) &&
+        <p className={success ? styles.visibilityFeedback : styles.visibilityAnnouncement} role="status">
+          {success && familyManagementText(language, success === "restore" ? "owner.restoreSuccess" : "owner.withdrawSuccess")}
+        </p>}
       {open && (
         <div className={styles.visibilityActions} id={`${id}-actions`}>
           {control && <button type="button" className={styles.visibilityOption} onClick={() => {

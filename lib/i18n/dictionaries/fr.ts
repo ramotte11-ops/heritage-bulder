@@ -1,4 +1,21 @@
 import type { TranslationKey } from "../keys";
+import type { enFamilyManagement } from "./en";
+
+export const frFamilyManagement: Record<keyof typeof enFamilyManagement, string> = {
+  "owner.deleteOpening": "Ouverture de la confirmation…",
+  "owner.deleteSending": "Envoi du code…",
+  "owner.deleteVerifying": "Vérification du code…",
+  "owner.deleteOpenError": "Impossible d’ouvrir la confirmation. Recommencez ou fermez cette fenêtre.",
+  "owner.deleteSendError": "L’envoi du code n’a pas pu être confirmé. Réessayez dans un instant.",
+  "owner.deleteVerifyError": "Le code est peut-être incorrect ou expiré. Vérifiez le code, demandez-en un nouveau ou recommencez.",
+  "owner.deleteVerifyUnavailable": "Le code n’a pas pu être vérifié. Réessayez dans un instant.",
+  "owner.deleteResendError": "Le renvoi est momentanément indisponible. Réessayez plus tard, ou utilisez le code déjà reçu s’il est encore valide.",
+  "owner.deleteResent": "Un nouveau code a été envoyé.",
+  "owner.deleteConfirmError": "La suppression n’a pas pu être confirmée. Recommencez ou vérifiez votre espace famille.",
+  "owner.deleteRestart": "Recommencer",
+  "owner.withdrawSuccess": "Votre hommage est désormais privé.",
+  "owner.restoreSuccess": "La dernière version publiée de votre hommage est de nouveau en ligne.",
+};
 
 /**
  * French dictionary.
@@ -589,7 +606,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "owner.stateNoLongerVisible": "N’est plus visible",
   "owner.stateArchived": "Archivé",
   "owner.stateWithdrawn": "Privé",
-  "owner.visibilityMenu": "Visibilité de l’hommage de {name}",
+  "owner.visibilityMenu": "Gérer l’hommage de {name}",
   "owner.withdrawAction": "Retirer de la publication",
   "owner.withdrawTitle": "Rendre votre hommage privé ?",
   "owner.withdrawText": "Votre hommage ne sera plus accessible publiquement. Vos souvenirs et les contributions de vos proches seront conservés. Vous pourrez remettre votre hommage en ligne selon vos droits disponibles.",
@@ -617,7 +634,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "owner.deleteFinalText": "Vous êtes sur le point de supprimer définitivement cet hommage.",
   "owner.deleteFinalWarning": "Cette décision ne pourra pas être annulée.",
   "owner.deleteConfirmDraft": "Supprimer",
-  "owner.deletePending": "Traitement en cours…",
+  "owner.deletePending": "Confirmation de la suppression…",
   "owner.deleteError": "La demande n’a pas abouti. Vérifiez le code ou recommencez si la confirmation a expiré.",
   "owner.deleteLimited": "Attendez avant de réessayer.",
   "owner.deleteSuccess": "La suppression a été confirmée. L’accès est fermé et la purge des fichiers peut encore être en cours.",

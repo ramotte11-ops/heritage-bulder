@@ -1,5 +1,21 @@
 import type { TranslationKey } from "../keys";
 
+export const enFamilyManagement = {
+  "owner.deleteOpening": "Opening the confirmation…",
+  "owner.deleteSending": "Sending the code…",
+  "owner.deleteVerifying": "Checking the code…",
+  "owner.deleteOpenError": "The confirmation could not be opened. Start again or close this window.",
+  "owner.deleteSendError": "We could not confirm that the code was sent. Try again in a moment.",
+  "owner.deleteVerifyError": "The code may be incorrect or expired. Check your code, request a new one, or start again.",
+  "owner.deleteVerifyUnavailable": "The code could not be checked. Try again in a moment.",
+  "owner.deleteResendError": "A new code could not be sent right now. Wait and try again, or use the code you already received if it is still valid.",
+  "owner.deleteResent": "A new code has been sent.",
+  "owner.deleteConfirmError": "Deletion could not be confirmed. Start again or check your family space.",
+  "owner.deleteRestart": "Start over",
+  "owner.withdrawSuccess": "Your tribute is now private.",
+  "owner.restoreSuccess": "Your last published tribute is back online.",
+};
+
 /**
  * The canonical English dictionary — Mission 022's fallback of last
  * resort (see `lib/i18n/translate.ts`).
@@ -603,7 +619,7 @@ export const en: Record<TranslationKey, string> = {
   "owner.stateNoLongerVisible": "No longer visible",
   "owner.stateArchived": "Archived",
   "owner.stateWithdrawn": "Private",
-  "owner.visibilityMenu": "Visibility of the tribute to {name}",
+  "owner.visibilityMenu": "Manage the tribute to {name}",
   "owner.withdrawAction": "Take offline",
   "owner.withdrawTitle": "Make your tribute private?",
   "owner.withdrawText": "Your tribute will no longer be publicly accessible. Your memories and your loved ones’ contributions will be kept. You can put your tribute back online if your access still allows it.",
@@ -631,7 +647,7 @@ export const en: Record<TranslationKey, string> = {
   "owner.deleteFinalText": "You are about to permanently delete this tribute.",
   "owner.deleteFinalWarning": "This decision cannot be undone.",
   "owner.deleteConfirmDraft": "Delete",
-  "owner.deletePending": "Processing…",
+  "owner.deletePending": "Confirming deletion…",
   "owner.deleteError": "The request could not be completed. Check the code or start again if the confirmation expired.",
   "owner.deleteLimited": "Wait before trying again.",
   "owner.deleteSuccess": "Deletion was confirmed. Access is closed and file cleanup may still be in progress.",
