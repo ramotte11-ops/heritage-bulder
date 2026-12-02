@@ -1,0 +1,45 @@
+# HERITAGE 10-SEC-01 — validation Windows PONCTUELLE (proposition, non versionnée sur main).
+# À placer UNIQUEMENT sur une branche temporaire dédiée, jamais sur main :
+# aucun workflow permanent n'est modifié. Ne lit aucun secret, n'a aucun
+# environnement, jeton en lecture seule, aucun déploiement. Dépôt public :
+# runners GitHub standard gratuits.
+name: windows-deps-check
+on:
+  push:
+    branches: [chef10/10-sec-01-windows-check]
+permissions:
+  contents: read
+concurrency:
+  group: windows-deps-check
+  cancel-in-progress: true
+jobs:
+  windows:
+    name: Windows · Node 24 · dépendances
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Versions
+        shell: bash
+        run: node -v && npm -v
+      - name: Installation reproductible (npm ci)
+        run: npm ci
+      - name: Verrouillage inchangé
+        shell: bash
+        run: git diff --exit-code -- package-lock.json package.json
+      - name: Audit complet
+        run: npm audit
+      - name: Audit production
+        run: npm audit --omit=dev
+      - name: Lint
+        run: npm run lint
+      - name: Test ciblé du correctif cross-spawn (fichiers batch)
+        run: node .github/heritage-checks/cross-spawn-windows-check.mjs
+      - name: Verrouillage toujours inchangé
+        shell: bash
+        run: git status --porcelain && git diff --exit-code
