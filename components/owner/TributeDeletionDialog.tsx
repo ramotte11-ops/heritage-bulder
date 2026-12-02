@@ -4,6 +4,9 @@ import { createContext, useContext, useEffect, useId, useImperativeHandle, useRe
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
+import { enFamilyManagement } from "@/lib/i18n/dictionaries/en";
+import { esFamilyManagement } from "@/lib/i18n/dictionaries/es";
+import { frFamilyManagement } from "@/lib/i18n/dictionaries/fr";
 import { ACCOUNT_CODE_PATTERN } from "@/lib/auth/account-state";
 import { deletionConfirmationWord, matchesDeletionWord, type DeletionAction, type DeletionKind } from "@/lib/owner/memorial-deletion";
 import styles from "./FamilySpace.module.css";
@@ -25,6 +28,34 @@ export function FamilyDeletionNotice({ language, children }: { language: Languag
 export interface TributeDeletionControl { kind: DeletionKind; act: DeletionAction }
 export interface TributeDeletionDialogHandle { open: () => void }
 
+type DeletionRequest = "open" | "send" | "verify" | "resend" | "confirm";
+type DeletionRequestError = DeletionRequest | "verifyUnavailable" | "limited";
+
+type FamilyManagementKey = keyof typeof enFamilyManagement;
+const familyManagementDictionaries = {
+  en: enFamilyManagement, es: esFamilyManagement, fr: frFamilyManagement,
+} satisfies Record<Language, Record<FamilyManagementKey, string>>;
+
+export function familyManagementText(language: Language, key: FamilyManagementKey): string {
+  return familyManagementDictionaries[language][key];
+}
+
+const pendingText = {
+  open: "owner.deleteOpening",
+  send: "owner.deleteSending",
+  verify: "owner.deleteVerifying",
+  resend: "owner.deleteSending",
+} as const;
+
+const errorText = {
+  open: "owner.deleteOpenError",
+  send: "owner.deleteSendError",
+  verify: "owner.deleteVerifyError",
+  verifyUnavailable: "owner.deleteVerifyUnavailable",
+  resend: "owner.deleteResendError",
+  confirm: "owner.deleteConfirmError",
+} as const;
+
 export function TributeDeletionDialog({ control, name, language, ref, returnFocus }: {
   control: TributeDeletionControl;
   name: string;
@@ -37,66 +68,95 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
   const announce = useContext(DeletionNotice);
   const dialog = useRef<HTMLDialogElement>(null);
   const stepFocus = useRef<HTMLHeadingElement>(null);
+  const wordInput = useRef<HTMLInputElement>(null);
+  const codeInput = useRef<HTMLInputElement>(null);
+  const restartButton = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
   const deleted = useRef(false);
   const [intent, setIntent] = useState<string>();
   const [step, setStep] = useState<"warning" | "identity" | "final">("warning");
   const [word, setWord] = useState("");
   const [code, setCode] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"limited" | "failed" | null>(null);
+  const [resent, setResent] = useState(false);
+  const [request, setRequest] = useState<DeletionRequest | null>(null);
+  const [error, setError] = useState<DeletionRequestError | null>(null);
+  const pending = request !== null;
   const draft = control.kind === "draft";
   const tr = (key: Parameters<typeof translate>[1]) => translate(language, key);
 
   useEffect(() => { if (step !== "warning") stepFocus.current?.focus(); }, [step]);
 
-  async function perform(task: () => Promise<void>) {
+  useEffect(() => {
+    if (pending) return;
+    if (error === "open" || error === "confirm") restartButton.current?.focus();
+    else if (error && step === "identity") codeInput.current?.focus();
+    else if (error) wordInput.current?.focus();
+    else if (resent) codeInput.current?.focus();
+  }, [error, pending, resent, step]);
+
+  async function perform(operation: DeletionRequest, task: () => Promise<void>) {
     if (inFlight.current) return;
     inFlight.current = true;
-    setPending(true);
+    setRequest(operation);
     setError(null);
-    try { await task(); } catch { setError("failed"); }
-    finally { inFlight.current = false; setPending(false); }
+    setResent(false);
+    stepFocus.current?.focus();
+    try { await task(); }
+    catch { setError(operation === "verify" ? "verifyUnavailable" : operation); }
+    finally { inFlight.current = false; setRequest(null); }
+  }
+
+  function start() {
+    if (inFlight.current) return;
+    setIntent(undefined);
+    setStep("warning");
+    setWord("");
+    setCode("");
+    void perform("open", async () => {
+      const answer = await control.act("open");
+      if (answer.outcome === "opened") setIntent(answer.intent);
+      else setError("open");
+    });
   }
 
   useImperativeHandle(ref, () => ({
     open() {
       if (inFlight.current || !dialog.current || dialog.current.open) return;
       deleted.current = false;
-      setIntent(undefined);
-      setStep("warning");
-      setWord("");
-      setCode("");
       announce(false);
       dialog.current.showModal();
-      void perform(async () => {
-        const answer = await control.act("open");
-        if (answer.outcome === "opened") setIntent(answer.intent);
-        else setError("failed");
-      });
+      start();
     },
   }));
 
-  async function send() {
+  async function send(operation: "send" | "resend") {
     const reply = await control.act("send", intent, word);
     if (reply.outcome === "sent") {
       setCode("");
       setStep("identity");
+      if (operation === "resend") setResent(true);
     } else {
-      setError(reply.outcome === "limited" ? "limited" : "failed");
+      setError(reply.outcome === "limited" ? "limited" : operation);
     }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!intent || primaryDisabled) return;
-    void perform(async () => {
-      if (!draft && step === "warning") return send();
+    const operation = step === "identity" ? "verify" : !draft && step === "warning" ? "send" : "confirm";
+    void perform(operation, async () => {
+      if (operation === "send") return send("send");
       if (step === "identity") {
         const reply = await control.act("verify", intent, code);
-        setCode("");
-        if (reply.outcome === "verified") setStep("final");
-        else setError(reply.outcome === "limited" ? "limited" : "failed");
+        if (reply.outcome === "verified") {
+          setCode("");
+          setStep("final");
+        } else if (reply.outcome === "refused") {
+          setCode("");
+          setError("verify");
+        } else {
+          setError(reply.outcome === "limited" ? "limited" : "verifyUnavailable");
+        }
         return;
       }
       const reply = await control.act("confirm", intent);
@@ -105,17 +165,19 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
         dialog.current?.close();
         announce(true);
         router.refresh();
-      } else setError("failed");
+      } else setError("confirm");
     });
   }
 
-  const primaryDisabled = pending || intent === undefined ||
+  const primaryDisabled = pending || intent === undefined || error === "confirm" ||
     (!draft && step === "warning" && !matchesDeletionWord(language, word)) ||
     (step === "identity" && !ACCOUNT_CODE_PATTERN.test(code));
   const title = draft ? "owner.deleteDraftTitle" : step === "warning" ? "owner.deleteTitle"
     : step === "identity" ? "owner.deleteCheck" : "owner.deleteFinalTitle";
-  const primary = pending ? "owner.deletePending" : draft ? "owner.deleteConfirmDraft"
+  const primary = draft ? "owner.deleteConfirmDraft"
     : step === "final" ? "owner.deleteAction" : "owner.deleteContinue";
+  const canRestart = error === "open" || error === "confirm" || step === "identity";
+  const errorId = `${id}-error`;
 
   return (
     <dialog
@@ -131,7 +193,7 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
       }}
     >
       <form className={styles.visibilityDialogContent} onSubmit={submit} aria-busy={pending || undefined}>
-        <h3 ref={stepFocus} tabIndex={-1} id={`${id}-title`}>{tr(title)}</h3>
+        <h3 className={styles.visibilityDialogTitle} ref={stepFocus} tabIndex={-1} id={`${id}-title`}>{tr(title)}</h3>
         <div id={`${id}-warning`}>
           <p><strong>{name}</strong></p>
           {step === "warning" && <>
@@ -145,22 +207,32 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
           </>}
         </div>
         {!draft && step === "warning" && (
-          <label>
+          <label className={styles.visibilityField}>
             {translateWith(language, "owner.deleteWord", { word: deletionConfirmationWord(language) })}
-            <input autoComplete="off" maxLength={20} value={word} disabled={pending} onChange={(event) => setWord(event.target.value)} />
+            <input ref={wordInput} autoComplete="off" maxLength={20} value={word} disabled={pending}
+              onChange={(event) => setWord(event.target.value)} />
           </label>
         )}
         {step === "identity" && <>
-          <label>
+          <label className={styles.visibilityField}>
             {tr("owner.deleteCode")}
-            <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
-              disabled={pending} onChange={(event) => setCode(event.target.value)} />
+            <input ref={codeInput} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+              aria-invalid={error === "verify" || undefined} aria-describedby={error === "verify" ? errorId : undefined}
+              disabled={pending} onChange={(event) => {
+                setCode(event.target.value);
+                if (error === "verify") setError(null);
+              }} />
           </label>
-          <button type="button" className={styles.textLink} disabled={pending} onClick={() => void perform(send)}>
+          <button type="button" className={`${styles.textLink} ${styles.visibilityRecovery}`}
+            disabled={pending} onClick={() => void perform("resend", () => send("resend"))}>
             {tr("owner.deleteResend")}
           </button>
         </>}
-        {error && <p role="alert">{tr(error === "limited" ? "owner.deleteLimited" : "owner.deleteError")}</p>}
+        {error && <p className={styles.visibilityError} id={errorId} role="alert">
+          {error === "limited" ? tr("owner.deleteLimited") : familyManagementText(language, errorText[error])}
+        </p>}
+        {canRestart && <button type="button" ref={restartButton} className={`${styles.textLink} ${styles.visibilityRecovery}`}
+          disabled={pending} onClick={start}>{familyManagementText(language, "owner.deleteRestart")}</button>}
         <div className={styles.visibilityDialogButtons}>
           <button type="button" className={styles.pill} autoFocus disabled={pending} onClick={() => dialog.current?.close()}>
             {tr("owner.visibilityCancel")}
@@ -170,6 +242,11 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
           </button>
         </div>
       </form>
+      <p className={request || resent ? styles.visibilityPending : styles.visibilityAnnouncement} role="status">
+        {request === "confirm" ? tr("owner.deletePending")
+          : request ? familyManagementText(language, pendingText[request])
+          : resent ? familyManagementText(language, "owner.deleteResent") : ""}
+      </p>
     </dialog>
   );
 }
