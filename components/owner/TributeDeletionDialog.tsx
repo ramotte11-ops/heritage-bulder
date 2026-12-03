@@ -8,8 +8,9 @@ import { enFamilyManagement } from "@/lib/i18n/dictionaries/en";
 import { esFamilyManagement } from "@/lib/i18n/dictionaries/es";
 import { frFamilyManagement } from "@/lib/i18n/dictionaries/fr";
 import { ACCOUNT_CODE_PATTERN } from "@/lib/auth/account-state";
-import { claimFamilyDeletionNotice } from "@/app/owner/deletion-actions";
-import { deletionConfirmationWord, matchesDeletionWord, type DeletionAction, type DeletionKind } from "@/lib/owner/memorial-deletion";
+import { claimFamilyDeletionNotice, readFamilyDeletionResults } from "@/app/owner/deletion-actions";
+import { deletionConfirmationWord, matchesDeletionWord, type DeletionAction, type DeletionKind,
+  type FamilyDeletionResult } from "@/lib/owner/memorial-deletion";
 import styles from "./FamilySpace.module.css";
 
 const DeletionNotice = createContext<(visible: boolean) => void>(() => undefined);
@@ -18,6 +19,7 @@ export function FamilyDeletionNotice({ language, recover = false, children }: {
   language: Language; recover?: boolean; children: ReactNode;
 }) {
   const [confirmed, setConfirmed] = useState(0);
+  const [results, setResults] = useState<FamilyDeletionResult[] | null>(null);
   const notice = useRef<HTMLParagraphElement>(null);
   const checked = useRef(false);
   useEffect(() => {
@@ -27,10 +29,23 @@ export function FamilyDeletionNotice({ language, recover = false, children }: {
       if (visible) setConfirmed((count) => count + 1);
     }).catch(() => undefined);
   }, [recover]);
+  useEffect(() => {
+    if (!recover) return;
+    let active = true;
+    void readFamilyDeletionResults().then((rows) => { if (active) setResults(rows); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [recover, confirmed]);
   useEffect(() => { if (confirmed > 0) notice.current?.focus(); }, [confirmed]);
   return (
     <DeletionNotice.Provider value={(visible) => setConfirmed((count) => visible ? count + 1 : 0)}>
       {confirmed > 0 && <p role="status" tabIndex={-1} ref={notice}>{translate(language, "owner.deleteSuccess")}</p>}
+      {recover && results && results.length > 0 && <details>
+        <summary>{familyManagementText(language, "owner.deletionResults")}</summary>
+        <ul>{results.map((result) => <li key={result.operationId}>
+          <time dateTime={result.requestedAt}>{new Date(result.requestedAt).toLocaleString(language)}</time>
+          {" — "}{familyManagementText(language, result.finalizedAt ? "owner.deletionResultClosed" : "owner.deletionResultPending")}
+        </li>)}</ul>
+      </details>}
       {children}
     </DeletionNotice.Provider>
   );

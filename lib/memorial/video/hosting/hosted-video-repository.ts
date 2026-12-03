@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HostedVideoEventInput } from "./mux-webhook";
+import { runOrdinaryCleanup } from "@/lib/media/ordinary-cleanup";
 
 /**
  * SERVER ONLY. VID-07 — accès aux vidéos hébergées : uniquement par les RPC
@@ -79,6 +80,7 @@ export interface RemovalRow {
 }
 
 export interface HostedVideoRepository {
+  runOrdinaryCleanup(videoId: string, remove: () => Promise<void>): Promise<boolean>;
   reserve(input: { ownerId: string; memorialId: string; draftVideoId: string; declaredDurationMs: number | null }): Promise<{ outcome: ReserveOutcome; videoId: string | null }>;
   attachUpload(input: { videoId: string; uploadId: string; expiresAt: string }): Promise<"attached" | "not_found" | "not_reserved" | "invalid">;
   failUpload(input: { videoId: string; reason: "upload_failed" | "hosting_unavailable" }): Promise<void>;
@@ -120,6 +122,9 @@ export function createSupabaseHostedVideoRepository(client: SupabaseClient): Hos
   }
 
   return {
+    runOrdinaryCleanup(videoId, remove) {
+      return runOrdinaryCleanup(client, { videoId }, remove);
+    },
     async reserve({ ownerId, memorialId, draftVideoId, declaredDurationMs }) {
       const row = rowsOf<{ outcome: ReserveOutcome; video_id: string | null }>(
         await rpc("reserve_memorial_video_upload_v1", {

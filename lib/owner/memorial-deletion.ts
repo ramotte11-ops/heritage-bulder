@@ -8,6 +8,8 @@ export type DeletionReply =
 
 export type DeletionAction = (operation: DeletionOperation, intent?: string, value?: string) => Promise<DeletionReply>;
 
+export type FamilyDeletionResult = { operationId: string; requestedAt: string; finalizedAt: string | null };
+
 const confirmationWords: Record<Language, string> = { fr: "SUPPRIMER", en: "DELETE", es: "ELIMINAR" };
 
 export function deletionConfirmationWord(language: Language): string {

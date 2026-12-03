@@ -139,7 +139,7 @@ export function FamilyDashboard({
       title={translate(language, "owner.spaceTitle")}
       homeHref={`/owner${query({})}`}
     >
-      <FamilyDeletionNotice language={language} recover={deletionEnabled && isOwner}>
+      <FamilyDeletionNotice language={language} recover={isOwner}>
       {view.status === "error" ? (
         <p role="alert" className={styles.alert}>
           {translate(language, "owner.loadFailed")}

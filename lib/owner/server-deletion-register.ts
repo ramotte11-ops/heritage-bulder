@@ -1,17 +1,23 @@
 import { createServiceRoleSupabaseClient } from "../supabase/service-role-client";
-import { deletionKey, deletionUuid, registerNextDeletion, type DeletionReceipt } from "./deletion-ledger";
+import { DeletionReceiptConflict, registerNextDeletion, type DeletionReceipt } from "./deletion-ledger";
+import { deletionRegisterConfiguration } from "./deletion-register-configuration";
 import { netlifyDeletionRegister } from "./netlify-deletion-register";
 
 export async function resumeNextMemorialDeletion(): Promise<string | null> {
-  const epoch = process.env.HERITAGE_DELETION_REGISTER_EPOCH;
-  if (!deletionUuid(epoch)) throw new Error("Deletion register epoch unavailable");
+  const configuration = deletionRegisterConfiguration();
+  if (!configuration) throw new Error("Deletion register configuration unavailable");
+  const { epoch, digest, key } = configuration;
   const repository = createServiceRoleSupabaseClient();
   const deadline = AbortSignal.timeout(10_000);
-  return registerNextDeletion({
+  let claimed: string | null = null;
+  try { return await registerNextDeletion({
     async claim(p_epoch) {
-      const { data, error } = await repository.rpc("claim_memorial_deletion_receipt_v1", { p_epoch }).abortSignal(deadline);
+      const { data, error } = await repository.rpc("claim_memorial_deletion_receipt_v2",
+        { p_epoch, p_configuration: digest }).abortSignal(deadline);
       if (error) throw new Error("Deletion claim unavailable");
-      return data as (DeletionReceipt & { envelope: string | null }) | null;
+      const operation = data as (DeletionReceipt & { envelope: string | null }) | null;
+      claimed = operation?.id ?? null;
+      return operation;
     },
     async seal(p_id, p_envelope) {
       const { data, error } = await repository.rpc("seal_memorial_deletion_receipt_v1", { p_id, p_envelope }).abortSignal(deadline);
@@ -19,9 +25,23 @@ export async function resumeNextMemorialDeletion(): Promise<string | null> {
       return data;
     },
     async finish(p_epoch, p_id, p_digest) {
-      const { data, error } = await repository.rpc("finish_memorial_deletion_receipt_v1", { p_epoch, p_id, p_digest }).abortSignal(deadline);
+      const { data, error } = await repository.rpc("finish_memorial_deletion_receipt_v2",
+        { p_epoch, p_configuration: digest, p_id, p_digest }).abortSignal(deadline);
       if (error) throw new Error("Deletion finalization unavailable");
       return data === true;
     },
-  }, netlifyDeletionRegister(process.env, deadline), epoch, deletionKey(process.env.HERITAGE_DELETION_RECEIPT_KEY));
+  }, netlifyDeletionRegister(process.env, deadline), epoch, key); }
+  catch (error) {
+    if (claimed) {
+      try {
+        await repository.rpc("record_memorial_deletion_receipt_failure_v1", {
+          p_epoch: epoch, p_configuration: digest, p_id: claimed,
+          p_failure: error instanceof DeletionReceiptConflict ? "conflict" : "unavailable",
+        }).abortSignal(AbortSignal.timeout(2000));
+      } catch {
+        // The attempt timestamp is durable even if PostgreSQL cannot record the reason now.
+      }
+    }
+    throw error;
+  }
 }

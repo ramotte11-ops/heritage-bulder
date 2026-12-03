@@ -15,6 +15,9 @@ export const frFamilyManagement: Record<keyof typeof enFamilyManagement, string>
   "owner.deleteRestart": "Recommencer",
   "owner.deleteQueued": "Votre demande est en attente. Cet hommage est inaccessible.",
   "owner.deleteCheckStatus": "Vérifier l’état",
+  "owner.deletionResults": "État des demandes de suppression",
+  "owner.deletionResultPending": "En attente",
+  "owner.deletionResultClosed": "Suppression confirmée",
   "owner.withdrawSuccess": "Votre hommage est désormais privé.",
   "owner.restoreSuccess": "La dernière version publiée de votre hommage est de nouveau en ligne.",
 };

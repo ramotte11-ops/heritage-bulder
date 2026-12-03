@@ -16,6 +16,7 @@ const NOW = Date.parse("2026-11-25T12:00:00.000Z");
 
 function repo(overrides: Partial<HostedVideoRepository> = {}): HostedVideoRepository {
   return {
+    runOrdinaryCleanup: vi.fn(async (_id, remove) => { await remove(); return true; }),
     reserve: vi.fn(async () => ({ outcome: "reserved" as const, videoId: "vid-1" })),
     attachUpload: vi.fn(async () => "attached" as const),
     failUpload: vi.fn(async () => {}),
@@ -113,9 +114,30 @@ describe("VID-07 — demande d'envoi", () => {
     await expect(s.requestUpload({ ownerId: "o", memorialId: "m", draftVideoId: "v-a", declaredDurationSeconds: 10 })).resolves.toEqual({ status: "unavailable" });
     expect(m.cancelUpload).toHaveBeenCalledWith("up-1");
   });
+
+  it("diffère l'annulation d'un envoi rattaché tardivement pendant une fermeture préparée", async () => {
+    const { r, m, s } = service(repo({
+      attachUpload: vi.fn(async () => "not_reserved" as const), runOrdinaryCleanup: vi.fn(async () => false),
+    }));
+    await expect(s.requestUpload({ ownerId: "o", memorialId: "m", draftVideoId: "v-a", declaredDurationSeconds: 10 }))
+      .resolves.toEqual({ status: "unavailable" });
+    expect(r.runOrdinaryCleanup).toHaveBeenCalledWith("vid-1", expect.any(Function));
+    expect(m.cancelUpload).not.toHaveBeenCalled();
+  });
 });
 
 describe("VID-07 — notifications et nettoyage", () => {
+  it("diffère les décisions de nettoyage déjà émises si la fermeture a été préparée entre-temps", async () => {
+    const { r, m, s } = service(repo({
+      runOrdinaryCleanup: vi.fn(async () => false),
+      applyEvent: vi.fn(async () => ({ outcome: "rejected" as const, videoId: "vid-2", assetToDelete: "as-2", supersededAsset: "as-1" })),
+    }));
+    await s.handleEvent({ eventId: "e", type: "asset_ready", videoId: "vid-2", uploadId: null, assetId: "as-2", playbackId: "pb", durationMs: 250000 });
+    await expect(s.reconcileOne({ videoId: "vid-2", memorialId: "m", status: "deletion_requested",
+      uploadId: null, assetId: "as-2", uploadExpiresAt: null })).resolves.toBe("waiting");
+    expect(m.deleteAsset).not.toHaveBeenCalled();
+    expect(r.confirmDeleted).not.toHaveBeenCalled();
+  });
   it("vidéo refusée (600 s dépassées une fois mesurée) : son asset est supprimé, puis la suppression confirmée", async () => {
     const { r, m, s } = service(repo({ applyEvent: vi.fn(async () => ({ outcome: "rejected" as const, videoId: "vid-2", assetToDelete: "as-2", supersededAsset: null })) }));
     await s.handleEvent({ eventId: "e", type: "asset_ready", videoId: "vid-2", uploadId: null, assetId: "as-2", playbackId: "pb", durationMs: 250000 });

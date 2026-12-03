@@ -135,6 +135,14 @@ describe("restauration et verrou", () => {
     expect(heritageTrafficAllowed({ NODE_ENV: "production" })).toBe(false);
   });
 
+  it("refuse une borne déduite de la sauvegarde et une borne signée d'un autre incident", async () => {
+    const f = restoreFixture();
+    const untrusted = Buffer.from(JSON.stringify({ epoch, incident, rank: 2, digest: deletionDigest(f.objects.get(2)!) })).toString("base64url");
+    await expect(verifyDeletionRestore(f.register, key, publicKey, untrusted, incident)).rejects.toThrow("Unverified");
+    await expect(verifyDeletionRestore(f.register, key, publicKey, f.token, epoch)).rejects.toThrow("Invalid independent");
+    expect(f.register.read).not.toHaveBeenCalled();
+  });
+
   it("exige un permis distinct, signé et lié à l'incident et à la cible", () => {
     const target = "https://fixture.supabase.co";
     const env = { NODE_ENV: "production", HERITAGE_RECOVERY_INCIDENT: incident,
@@ -143,6 +151,11 @@ describe("restauration et verrou", () => {
     const release = signDeletionEvidence(privateKey, "release", payload);
     expect(heritageTrafficAllowed(env)).toBe(false);
     expect(heritageTrafficAllowed({ ...env, HERITAGE_RECOVERY_RELEASE: release })).toBe(true);
+    const [payloadBytes, signature] = release.split(".");
+    const tampered = `${payloadBytes}.${signature[0] === "A" ? "B" : "A"}${signature.slice(1)}`;
+    expect(heritageTrafficAllowed({ ...env, HERITAGE_RECOVERY_RELEASE: tampered })).toBe(false);
+    expect(heritageTrafficAllowed({ ...env, HERITAGE_RECOVERY_RELEASE: release, HERITAGE_RECOVERY_OPERATOR_PUBLIC_KEY: undefined })).toBe(false);
+    expect(heritageTrafficAllowed({ ...env, HERITAGE_RECOVERY_RELEASE: release, NEXT_PUBLIC_SUPABASE_URL: undefined })).toBe(false);
     expect(heritageTrafficAllowed({ ...env, HERITAGE_RECOVERY_RELEASE: release, HERITAGE_RECOVERY_INCIDENT: epoch })).toBe(false);
     expect(heritageTrafficAllowed({ ...env, HERITAGE_RECOVERY_RELEASE: release, NEXT_PUBLIC_SUPABASE_URL: "https://another.supabase.co" })).toBe(false);
     expect(heritageTrafficAllowed({ ...env, HERITAGE_RECOVERY_RELEASE: signDeletionEvidence(privateKey, "cut", payload) })).toBe(false);

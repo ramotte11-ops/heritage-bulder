@@ -14,6 +14,9 @@ export const enFamilyManagement = {
   "owner.deleteRestart": "Start over",
   "owner.deleteQueued": "Your request is pending. This tribute is inaccessible.",
   "owner.deleteCheckStatus": "Check status",
+  "owner.deletionResults": "Deletion request status",
+  "owner.deletionResultPending": "Pending",
+  "owner.deletionResultClosed": "Deletion confirmed",
   "owner.withdrawSuccess": "Your tribute is now private.",
   "owner.restoreSuccess": "Your last published tribute is back online.",
 };

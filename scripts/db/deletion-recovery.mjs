@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { deletionKey, deletionUuid, readDeletionEvidence, registerNextDeletion, signDeletionEvidence,
+import { deletionDigest, deletionKey, deletionUuid, emptyDeletionDigest, openDeletionReceipt, readDeletionEvidence, registerNextDeletion, signDeletionEvidence,
   verifyDeletionRestore } from "../../lib/owner/deletion-ledger.ts";
+import { deletionRegisterConfiguration } from "../../lib/owner/deletion-register-configuration.ts";
 import { netlifyDeletionRegister } from "../../lib/owner/netlify-deletion-register.ts";
 
 function needed(name) {
@@ -48,21 +49,60 @@ async function main() {
   const target = projectUrl(needed("HERITAGE_RECOVERY_TARGET"));
   const epoch = needed("HERITAGE_DELETION_REGISTER_EPOCH");
   if (!deletionUuid(epoch)) throw new Error("Invalid register epoch");
-  if (command === "settle" || command === "cut") {
+  if (command === "qualify") {
+    if (needed("HERITAGE_RECOVERY_ACCESS_VERIFIED") !== incident) throw new Error("Provider qualification must be verified");
+    const config = deletionRegisterConfiguration();
+    if (!config) throw new Error("Missing register configuration");
+    const tip = JSON.parse(runSql(target, `select jsonb_build_object('rank',last_rank,'digest',last_digest)
+      from public.memorial_deletion_register where singleton and epoch=${sqlLiteral(epoch)} and not exists(
+        select from public.memorial_deletion_operations where finalized_at is null);`));
+    if (!Number.isSafeInteger(tip.rank) || tip.rank < 0 || tip.rank === Number.MAX_SAFE_INTEGER) throw new Error("Invalid rank");
+    const register = netlifyDeletionRegister();
+    let seen = emptyDeletionDigest;
+    if (tip.rank > 0) {
+      const envelope = await register.read(epoch, tip.rank);
+      if (envelope === null) throw new Error("Missing confirmed receipt");
+      openDeletionReceipt(config.key, epoch, tip.rank, envelope);
+      seen = deletionDigest(envelope);
+    }
+    if (seen !== tip.digest || await register.read(epoch, tip.rank + 1) !== null) throw new Error("Unverified register head");
+    if (runSql(target, `select public.qualify_memorial_deletion_register_v1(${[epoch,config.digest].map(sqlLiteral).join(",")});`) !== "t") {
+      throw new Error("Register qualification refused");
+    }
+    process.stdout.write(JSON.stringify({ qualified: true, rank: tip.rank }) + "\n");
+    return;
+  }
+  if (command === "settle" || command === "cut" || command === "resolve") {
     const source = projectUrl(needed("HERITAGE_RECOVERY_SOURCE"));
     if (needed("HERITAGE_RECOVERY_SOURCE_FROZEN") !== incident) throw new Error("Source ingress freeze must be verified");
+    if (command === "resolve") {
+      const config = deletionRegisterConfiguration();
+      if (!config) throw new Error("Missing register configuration");
+      const head = JSON.parse(runSql(source, `select jsonb_build_object('id',id,'rank',rank,'envelope',envelope)
+        from public.memorial_deletion_operations where finalized_at is null and receipt_failure='conflict' limit 1;`));
+      if (!deletionUuid(head.id) || openDeletionReceipt(config.key, epoch, head.rank, head.envelope).id !== head.id ||
+          await netlifyDeletionRegister().read(epoch, head.rank) !== head.envelope) throw new Error("Register conflict persists");
+      const parameters = [epoch,config.digest,head.id,deletionDigest(head.envelope)].map(sqlLiteral).join(",");
+      if (runSql(source, `select public.resolve_memorial_deletion_receipt_conflict_v1(${parameters});`) !== "t") {
+        throw new Error("Register conflict resolution refused");
+      }
+      process.stdout.write(JSON.stringify({ resolved: true, rank: head.rank }) + "\n");
+      return;
+    }
     if (command === "settle") {
+      const config = deletionRegisterConfiguration();
+      if (!config) throw new Error("Missing register configuration");
       const resumed = await registerNextDeletion({
         async claim(value) {
-          return JSON.parse(runSql(source, `select coalesce(public.claim_memorial_deletion_receipt_v1(${sqlLiteral(value)}),'null');`));
+          return JSON.parse(runSql(source, `select coalesce(public.claim_memorial_deletion_receipt_v2(${[value,config.digest].map(sqlLiteral).join(",")}), 'null');`));
         },
         async seal(id, envelope) {
           return runSql(source, `select public.seal_memorial_deletion_receipt_v1(${sqlLiteral(id)},${sqlLiteral(envelope)});`);
         },
         async finish(value, id, digest) {
-          return runSql(source, `select public.finish_memorial_deletion_receipt_v1(${[value,id,digest].map(sqlLiteral).join(",")});`) === "t";
+          return runSql(source, `select public.finish_memorial_deletion_receipt_v2(${[value,config.digest,id,digest].map(sqlLiteral).join(",")});`) === "t";
         },
-      }, netlifyDeletionRegister(), epoch, deletionKey(process.env.HERITAGE_DELETION_RECEIPT_KEY));
+      }, netlifyDeletionRegister(), epoch, config.key);
       process.stdout.write(JSON.stringify({ resumed: resumed !== null }) + "\n");
       return;
     }
@@ -72,7 +112,7 @@ async function main() {
     return;
   }
   if (command !== "replay" && command !== "inventory" && command !== "release") {
-    throw new Error("Expected settle, cut, replay, inventory or release");
+    throw new Error("Expected qualify, settle, resolve, cut, replay, inventory or release");
   }
   const publicKey = needed("HERITAGE_RECOVERY_OPERATOR_PUBLIC_KEY");
   const signedCut = readFileSync(needed("HERITAGE_RECOVERY_CUT_FILE"), "utf8").trim();

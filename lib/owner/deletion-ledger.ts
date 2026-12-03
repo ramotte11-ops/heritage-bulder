@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, sign, verify } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, randomBytes, sign, verify } from "node:crypto";
 
 export const emptyDeletionDigest = "0".repeat(64);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -24,6 +24,8 @@ export interface DeletionReceiptRepository {
   seal(id: string, envelope: string): Promise<string>;
   finish(epoch: string, id: string, digest: string): Promise<boolean>;
 }
+
+export class DeletionReceiptConflict extends Error {}
 
 export interface DeletionCut {
   epoch: string;
@@ -95,25 +97,37 @@ export async function registerNextDeletion(
   const operation = await repository.claim(epoch);
   if (!operation) return null;
   const envelope = operation.envelope ?? await repository.seal(operation.id, sealDeletionReceipt(key, epoch, operation));
-  const receipt = openDeletionReceipt(key, epoch, operation.rank, envelope);
-  if (JSON.stringify(receipt) !== JSON.stringify(receiptFields(operation))) throw new Error("Deletion receipt mismatch");
+  let receipt: DeletionReceipt;
+  try {
+    receipt = openDeletionReceipt(key, epoch, operation.rank, envelope);
+  } catch {
+    throw new DeletionReceiptConflict("Stored deletion receipt cannot be authenticated");
+  }
+  if (JSON.stringify(receipt) !== JSON.stringify(receiptFields(operation))) throw new DeletionReceiptConflict("Deletion receipt mismatch");
   // A lost write acknowledgement is retried using the stored bytes. Only
   // an exact strong read authorizes finalizing the operation.
   await register.add(epoch, operation.rank, envelope);
-  if (await register.read(epoch, operation.rank) !== envelope) throw new Error("Deletion receipt unverified");
+  const stored = await register.read(epoch, operation.rank);
+  if (stored === null) throw new Error("Deletion receipt unverified");
+  if (stored !== envelope) throw new DeletionReceiptConflict("Deletion receipt unverified: external record differs");
   if (!await repository.finish(epoch, operation.id, deletionDigest(envelope))) throw new Error("Deletion finalization unavailable");
   return operation.id;
 }
 
 export function signDeletionEvidence(privateKey: string, domain: "cut" | "release", payload: unknown): string {
+  const key = createPrivateKey(privateKey);
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("Invalid recovery signing key");
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${encoded}.${sign(null, Buffer.from(`heritage:${domain}:v1:${encoded}`), privateKey).toString("base64url")}`;
+  return `${encoded}.${sign(null, Buffer.from(`heritage:${domain}:v1:${encoded}`), key).toString("base64url")}`;
 }
 
 export function readDeletionEvidence(publicKey: string, domain: "cut" | "release", token: string): unknown {
   if (token.length > 8192) throw new Error("Invalid recovery evidence");
   const match = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(token);
-  if (!match || !verify(null, Buffer.from(`heritage:${domain}:v1:${match[1]}`), publicKey, Buffer.from(match[2], "base64url"))) {
+  const key = createPublicKey(publicKey);
+  const signature = Buffer.from(match?.[2] ?? "", "base64url");
+  if (!match || key.asymmetricKeyType !== "ed25519" || signature.toString("base64url") !== match[2]
+      || !verify(null, Buffer.from(`heritage:${domain}:v1:${match[1]}`), key, signature)) {
     throw new Error("Unverified recovery evidence");
   }
   return JSON.parse(Buffer.from(match[1], "base64url").toString("utf8"));

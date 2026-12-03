@@ -16,7 +16,9 @@ const pageSize = 100;
  * at the beginning, so removals never shift unseen entries past an offset.
  * The existing cleanup claim remains open until a fresh listing proves empty.
  */
-export async function clearScheduledPhotoPrefix(bucket: PrefixBucket, prefix: string): Promise<void> {
+export async function clearScheduledPhotoPrefix(
+  bucket: PrefixBucket, prefix: string, remove: PrefixBucket["remove"] = (paths) => bucket.remove(paths),
+): Promise<void> {
   const [memorialId, mediaId, extra] = prefix.split("/");
   if (!isMediaIdentifier(memorialId) || !isMediaIdentifier(mediaId) || extra !== undefined) {
     throw new Error("Unrecognized cleanup prefix");
@@ -37,7 +39,7 @@ export async function clearScheduledPhotoPrefix(bucket: PrefixBucket, prefix: st
     throw new Error("Unrecognized cleanup object");
   }
   if (entries.length > 0) {
-    const { error } = await bucket.remove(entries.map(({ name }) => `${prefix}/${name}`));
+    const { error } = await remove(entries.map(({ name }) => `${prefix}/${name}`));
     if (error) throw new Error("Cleanup removal failed");
   }
   if ((await list()).length > 0) throw new Error("Cleanup prefix still contains objects");

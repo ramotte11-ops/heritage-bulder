@@ -5,8 +5,9 @@ import { isLanguage } from "@/config/languages";
 import { ACCOUNT_CODE_PATTERN } from "@/lib/auth/account-state";
 import { getHeritageActor } from "@/lib/auth/heritage-session";
 import { isMediaIdentifier } from "@/lib/media/media-path";
-import { matchesDeletionWord, type DeletionReply } from "@/lib/owner/memorial-deletion";
+import { matchesDeletionWord, type DeletionReply, type FamilyDeletionResult } from "@/lib/owner/memorial-deletion";
 import { resumeNextMemorialDeletion } from "@/lib/owner/server-deletion-register";
+import { deletionRegisterConfiguration } from "@/lib/owner/deletion-register-configuration";
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
@@ -28,6 +29,21 @@ export async function claimFamilyDeletionNotice(): Promise<boolean> {
     return actor.audience === "owner" && await claimNotice(actor);
   } catch {
     return false;
+  }
+}
+
+export async function readFamilyDeletionResults(operationId?: unknown): Promise<FamilyDeletionResult[] | null> {
+  if (!heritageTrafficAllowed() || (operationId !== undefined && !isMediaIdentifier(operationId))) return null;
+  try {
+    const actor = await getHeritageActor();
+    if (actor.audience !== "owner") return null;
+    const { data, error } = await createServiceRoleSupabaseClient().rpc("read_memorial_deletion_results_v1", {
+      p_owner: actor.owner.id, p_auth: actor.identity.id, p_id: operationId ?? null,
+    });
+    if (error || !Array.isArray(data)) return null;
+    return data.map((row) => ({ operationId: row.operation_id, requestedAt: row.prepared_at, finalizedAt: row.finalized_at }));
+  } catch {
+    return null;
   }
 }
 
@@ -57,16 +73,15 @@ export async function changeMemorialDeletionAction(
     if (kind === "published" && email === null) return refused;
     const db = createServiceRoleSupabaseClient();
     const identity = { p_owner_id: actor.owner.id, p_auth_user_id: actor.identity.id };
+    const configuration = operation === "confirm" ? deletionRegisterConfiguration() : null;
+    if (operation === "confirm" && !configuration) return unavailable;
     async function run(step: string, attempt: number | null = null) {
-      const { data, error } = await db.rpc("owner_memorial_deletion_v1", {
-        p_memorial_id: memorialId,
-        ...identity,
-        p_kind: kind,
-        p_operation: step,
-        p_intent: intent ?? null,
-        p_email: email,
-        p_attempt: attempt,
-      });
+      const request = { p_memorial_id: memorialId, ...identity, p_kind: kind, p_intent: intent ?? null, p_email: email };
+      const { data, error } = step === "prepare" && configuration
+        ? await db.rpc("prepare_memorial_deletion_v2", {
+          ...request, p_epoch: configuration.epoch, p_configuration: configuration.digest,
+        })
+        : await db.rpc("owner_memorial_deletion_v1", { ...request, p_operation: step, p_attempt: attempt });
       if (error || !data || typeof data !== "object") throw new Error("Deletion request unavailable");
       return data as { outcome: string; intent?: unknown; attempt?: unknown };
     }

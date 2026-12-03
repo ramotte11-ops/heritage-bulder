@@ -9,7 +9,7 @@ vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ auth: { signInWithOtp: mocks.send, verifyOtp: mocks.verify } }),
 }));
 
-import { changeMemorialDeletionAction as action } from "./deletion-actions";
+import { changeMemorialDeletionAction as action, readFamilyDeletionResults } from "./deletion-actions";
 
 const memorial = "9dc4284c-262b-4980-a56e-6634af22b31c";
 const intent = "a02536c2-9fb5-4db8-a50d-bc259abc1a37";
@@ -19,6 +19,10 @@ const answer = (outcome: string, extra = {}) => ({ data: { outcome, ...extra }, 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("HERITAGE_MEMORIAL_DELETION", "enabled");
+  vi.stubEnv("HERITAGE_DELETION_REGISTER_EPOCH", memorial);
+  vi.stubEnv("HERITAGE_DELETION_BLOBS_SITE", intent);
+  vi.stubEnv("HERITAGE_DELETION_BLOBS_TOKEN", "local-fixture");
+  vi.stubEnv("HERITAGE_DELETION_RECEIPT_KEY", "a".repeat(64));
   mocks.actor.mockResolvedValue(owner);
 });
 
@@ -72,5 +76,27 @@ describe("owner deletion action", () => {
     expect(await action(memorial, "published", "fr", "confirm", intent)).toEqual({ outcome: "alreadyConfirmed" });
     expect(mocks.send).not.toHaveBeenCalled();
     expect(mocks.verify).not.toHaveBeenCalled();
+  });
+
+  it("refuses preparation when the register environment is incomplete", async () => {
+    vi.stubEnv("HERITAGE_DELETION_BLOBS_TOKEN", "");
+    expect(await action(memorial, "draft", "fr", "confirm", intent)).toEqual({ outcome: "unavailable" });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.resume).not.toHaveBeenCalled();
+  });
+
+  it("reads a consumed or lost result with owner authorization and no OTP or notice", async () => {
+    const time = "2026-01-01T01:00:00Z";
+    mocks.rpc.mockResolvedValue({ data: [{ operation_id: intent, prepared_at: time, finalized_at: time }], error: null });
+    expect(await readFamilyDeletionResults(intent)).toEqual([{ operationId: intent, requestedAt: time, finalizedAt: time }]);
+    expect(await readFamilyDeletionResults(intent)).toHaveLength(1);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("read_memorial_deletion_results_v1", {
+      p_owner: owner.owner.id, p_auth: owner.identity.id, p_id: intent,
+    });
+    mocks.actor.mockResolvedValue({ audience: "visitor" });
+    expect(await readFamilyDeletionResults(intent)).toBeNull();
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.verify).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
   });
 });

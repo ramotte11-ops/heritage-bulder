@@ -15,6 +15,9 @@ export const esFamilyManagement: Record<keyof typeof enFamilyManagement, string>
   "owner.deleteRestart": "Volver a empezar",
   "owner.deleteQueued": "Tu solicitud está pendiente. No se puede acceder a este homenaje.",
   "owner.deleteCheckStatus": "Consultar estado",
+  "owner.deletionResults": "Estado de las solicitudes de eliminación",
+  "owner.deletionResultPending": "Pendiente",
+  "owner.deletionResultClosed": "Eliminación confirmada",
   "owner.withdrawSuccess": "Tu homenaje es ahora privado.",
   "owner.restoreSuccess": "La última versión publicada de tu homenaje vuelve a estar en línea.",
 };
