@@ -1,4 +1,4 @@
-import { createServerMediaEngineDeps } from "../../lib/media/server-media-engine";
+import { createServerScheduledMediaSweepDeps } from "../../lib/media/server-scheduled-media-sweep";
 import { formatMediaSweepReport, readMediaSweepMode, runScheduledMediaSweep } from "../../lib/media/scheduled-media-sweep";
 import { runScheduledMemorialDeletionPurge } from "../../lib/owner/server-memorial-deletion-purge";
 
@@ -25,7 +25,7 @@ export default async function handler(_request: Request, context: SweepContext):
   }
   if (mode !== "off") {
     try {
-      const report = await runScheduledMediaSweep(createServerMediaEngineDeps(), { mode, limit: 25 });
+      const report = await runScheduledMediaSweep(createServerScheduledMediaSweepDeps(), { mode, limit: 25 });
       console.info(formatMediaSweepReport(report));
     } catch {
       failed = true;

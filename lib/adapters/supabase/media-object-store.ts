@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MEDIA_BUCKET } from "@/config/media";
 import type { MediaObjectStore } from "@/lib/adapters/media-object-store";
+import { clearScheduledPhotoPrefix } from "@/lib/media/scheduled-media-prefix";
 
 /**
  * SERVER ONLY. Supabase Storage implementation of MediaObjectStore.
@@ -124,34 +125,7 @@ export class SupabaseMediaObjectStore implements MediaObjectStore {
   }
 
   async removeByPrefix(input: { prefix: string }): Promise<void> {
-    // Storage has no "delete by prefix" primitive: `remove()` takes
-    // explicit paths. So the directory is listed first, then its
-    // contents are removed by name.
-    const { data, error } = await this.bucket.list(input.prefix);
-
-    if (error) {
-      // Nothing there is a successful no-op — this is what makes
-      // deletion idempotent, and it is relied on by both deleteMedia
-      // and the sweep.
-      if (isNotFound(error)) return;
-      throw error;
-    }
-
-    const entries = data ?? [];
-    if (entries.length === 0) return;
-
-    // One media directory holds the original today and, later, its
-    // derivatives (Missions 033/047) as flat siblings. Listing by
-    // prefix rather than deleting the one known path is what stops
-    // those future files from becoming orphans the day they appear.
-    const paths = entries.map((entry) => `${input.prefix}/${entry.name}`);
-
-    const { error: removeError } = await this.bucket.remove(paths);
-
-    if (removeError) {
-      if (isNotFound(removeError)) return;
-      throw removeError;
-    }
+    await clearScheduledPhotoPrefix(this.bucket, input.prefix);
   }
 
   async createReadUrls(input: { paths: readonly string[]; expiresInSeconds: number }): Promise<Map<string, string>> {

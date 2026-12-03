@@ -67,6 +67,8 @@ export interface MuxApi {
 export interface MuxDeletionInventory {
   listDirectUploads(input: { page: number; limit: number }): Promise<{ uploadId: string; videoId: string | null }[]>;
   listAssetsFromUpload(uploadId: string): Promise<string[]>;
+  getDeletionUpload(uploadId: string): Promise<(MuxUploadState & { videoId: string | null }) | null>;
+  getDeletionAsset(assetId: string): Promise<{ videoId: string | null; uploadId: string | null } | null>;
 }
 
 export interface MuxAssetSummary {
@@ -154,6 +156,26 @@ export function createMuxApi(options: { tokenId: string; tokenSecret: string; fe
         return row.id;
       });
     },
+
+    async getDeletionUpload(uploadId) {
+      const response = await call("get_deletion_upload", "GET", `/video/v1/uploads/${encodeURIComponent(uploadId)}`);
+      if (response.status === 404) return null;
+      const d = await data("get_deletion_upload", response);
+      if (d.id !== uploadId) throw new MuxApiError("get_deletion_upload", null);
+      const settings = d.new_asset_settings as { passthrough?: unknown } | null;
+      return { ...uploadState(d), videoId: typeof settings?.passthrough === "string" ? settings.passthrough : null };
+    },
+
+    async getDeletionAsset(assetId) {
+      const response = await call("get_deletion_asset", "GET", `/video/v1/assets/${encodeURIComponent(assetId)}`);
+      if (response.status === 404) return null;
+      const d = await data("get_deletion_asset", response);
+      if (d.id !== assetId) throw new MuxApiError("get_deletion_asset", null);
+      return {
+        videoId: typeof d.passthrough === "string" ? d.passthrough : null,
+        uploadId: typeof d.upload_id === "string" ? d.upload_id : null,
+      };
+    },
     async createDirectUpload({ videoId, corsOrigin, mp4Fallback }) {
       const timeoutSeconds = 3600;
       const d = await data(
@@ -177,12 +199,7 @@ export function createMuxApi(options: { tokenId: string; tokenSecret: string; fe
 
     async getUpload(uploadId) {
       const d = await data("get_upload", await call("get_upload", "GET", `/video/v1/uploads/${encodeURIComponent(uploadId)}`));
-      const status = d.status;
-      const known = ["waiting", "asset_created", "errored", "cancelled", "timed_out"] as const;
-      return {
-        status: (known as readonly unknown[]).includes(status) ? (status as MuxUploadState["status"]) : "unknown",
-        assetId: typeof d.asset_id === "string" ? d.asset_id : null,
-      };
+      return uploadState(d);
     },
 
     async cancelUpload(uploadId) {
@@ -221,5 +238,13 @@ export function createMuxApi(options: { tokenId: string; tokenSecret: string; fe
         return [{ id, createdAtMs: Number.isFinite(seconds) ? seconds * 1000 : null }];
       });
     },
+  };
+}
+
+function uploadState(d: Record<string, unknown>): MuxUploadState {
+  const known = ["waiting", "asset_created", "errored", "cancelled", "timed_out"] as const;
+  return {
+    status: (known as readonly unknown[]).includes(d.status) ? d.status as MuxUploadState["status"] : "unknown",
+    assetId: typeof d.asset_id === "string" ? d.asset_id : null,
   };
 }

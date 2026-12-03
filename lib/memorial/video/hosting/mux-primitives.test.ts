@@ -159,6 +159,19 @@ describe("VID-07 — client de l'API Mux (doubles de fetch)", () => {
     const fetch = vi.fn(async () => json(200, { data: { status: "ready", duration: 12.04, tracks: [{ type: "video", duration: 12, max_frame_rate: 25 }], playback_ids: [{ id: "s", policy: "signed" }] } }));
     await expect(createMuxApi({ tokenId: "i", tokenSecret: "s", fetch }).getAsset("a")).resolves.toEqual({ status: "ready", durationMs: 12000, signedPlaybackId: "s" });
   });
+
+  it("lecture de purge : vérifie l’identité exacte retournée par Mux", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(json(200, { data: { id: "upload", new_asset_settings: { passthrough: "video" }, status: "asset_created", asset_id: "asset" } }))
+      .mockResolvedValueOnce(json(200, { data: { id: "asset", passthrough: "video", upload_id: "upload" } }))
+      .mockResolvedValueOnce(json(200, { data: { id: "different-asset", passthrough: "video", upload_id: "upload" } }))
+      .mockResolvedValueOnce(json(404, {}));
+    const api = createMuxApi({ tokenId: "i", tokenSecret: "s", fetch });
+    await expect(api.getDeletionUpload("upload")).resolves.toEqual({ videoId: "video", status: "asset_created", assetId: "asset" });
+    await expect(api.getDeletionAsset("asset")).resolves.toEqual({ videoId: "video", uploadId: "upload" });
+    await expect(api.getDeletionAsset("asset")).rejects.toBeInstanceOf(MuxApiError);
+    await expect(api.getDeletionUpload("upload")).resolves.toBeNull();
+  });
 });
 
 describe("VID-07 — configuration", () => {

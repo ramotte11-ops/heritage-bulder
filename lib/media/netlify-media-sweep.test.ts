@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import handler, { config } from "../../netlify/functions/media-sweep.mjs";
-import { createServerMediaEngineDeps } from "./server-media-engine";
+import { createServerScheduledMediaSweepDeps } from "./server-scheduled-media-sweep";
 import { runScheduledMediaSweep } from "./scheduled-media-sweep";
 import { runScheduledMemorialDeletionPurge } from "../owner/server-memorial-deletion-purge";
 
-vi.mock("./server-media-engine", () => ({ createServerMediaEngineDeps: vi.fn(() => ({})) }));
+vi.mock("./server-scheduled-media-sweep", () => ({ createServerScheduledMediaSweepDeps: vi.fn(() => ({})) }));
 vi.mock("./scheduled-media-sweep", { spy: true });
 vi.mock("../owner/server-memorial-deletion-purge", () => ({ runScheduledMemorialDeletionPurge: vi.fn() }));
 
@@ -24,7 +24,7 @@ describe("point d'entrée Netlify du nettoyage des photos abandonnées", () => {
       vi.stubEnv("HERITAGE_MEDIA_SWEEP_MODE", mode);
       expect((await handler(request, production)).status).toBe(204);
     }
-    expect(createServerMediaEngineDeps).not.toHaveBeenCalled();
+    expect(createServerScheduledMediaSweepDeps).not.toHaveBeenCalled();
     expect(runScheduledMediaSweep).not.toHaveBeenCalled();
   });
 
@@ -33,7 +33,7 @@ describe("point d'entrée Netlify du nettoyage des photos abandonnées", () => {
     vi.stubEnv("HERITAGE_MEMORIAL_DELETION", "enabled");
     expect((await handler(request, { deploy: { context: "deploy-preview", published: true } })).status).toBe(204);
     expect((await handler(request, { deploy: { context: "production", published: false } })).status).toBe(204);
-    expect(createServerMediaEngineDeps).not.toHaveBeenCalled();
+    expect(createServerScheduledMediaSweepDeps).not.toHaveBeenCalled();
     expect(runScheduledMemorialDeletionPurge).not.toHaveBeenCalled();
   });
 
@@ -56,7 +56,7 @@ describe("point d'entrée Netlify du nettoyage des photos abandonnées", () => {
     vi.mocked(runScheduledMediaSweep).mockResolvedValueOnce({ mode, examined: 1, reclaimable: 1, blockedLifecycle: 0, skipped: 0, reclaimed: 0 });
     const log = vi.spyOn(console, "info").mockImplementation(() => {});
     expect((await handler(request, production)).status).toBe(204);
-    expect(runScheduledMediaSweep).toHaveBeenCalledWith(vi.mocked(createServerMediaEngineDeps).mock.results[0].value, { mode, limit: 25 });
+    expect(runScheduledMediaSweep).toHaveBeenCalledWith(vi.mocked(createServerScheduledMediaSweepDeps).mock.results[0].value, { mode, limit: 25 });
     expect(log).toHaveBeenCalledWith(`media-sweep mode=${mode} examined=1 reclaimable=1 blocked=0 skipped=0 reclaimed=0`);
   });
 

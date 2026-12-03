@@ -266,67 +266,37 @@ describe("readObjectHead", () => {
 });
 
 describe("removeByPrefix", () => {
-  it("removes every object in the media directory", async () => {
-    // Future derivatives are siblings under the same prefix; deleting
-    // only `original.jpg` would orphan them.
-    const { objectStore, log } = store({
-      list: {
-        data: [{ name: "original.jpg" }, { name: "hero-1200.webp" }, { name: "thumb.webp" }],
-        error: null,
-      },
+  const prefix = "9dc4284c-262b-4980-a56e-6634af22b31c/a02536c2-9fb5-4db8-a50d-bc259abc1a37";
+
+  it("removes all flat variants and checks the prefix again", async () => {
+    const { objectStore, log, bucketApi } = store({ list: { data: [], error: null } });
+    bucketApi.list.mockResolvedValueOnce({
+      data: ["original.jpg", "hero-1200.webp", "album-960.webp"].map((name) => ({ id: name, name })),
+      error: null,
     });
 
-    await objectStore.removeByPrefix({ prefix: "memorial-a/media-1" });
+    await objectStore.removeByPrefix({ prefix });
 
-    expect(log.list).toEqual(["memorial-a/media-1"]);
-    expect(log.remove[0]).toEqual([
-      "memorial-a/media-1/original.jpg",
-      "memorial-a/media-1/hero-1200.webp",
-      "memorial-a/media-1/thumb.webp",
-    ]);
+    expect(bucketApi.list.mock.calls.map(([path]) => path)).toEqual([prefix, prefix]);
+    expect(log.remove).toEqual([["original.jpg", "hero-1200.webp", "album-960.webp"].map((name) => prefix + "/" + name)]);
   });
 
-  it("is a successful no-op when the directory is empty", async () => {
-    // What makes deletion and the sweep idempotent.
+  it("is idempotent on a verified empty inventory", async () => {
     const { objectStore, log } = store({ list: { data: [], error: null } });
-
-    await expect(
-      objectStore.removeByPrefix({ prefix: "memorial-a/media-1" }),
-    ).resolves.toBeUndefined();
+    await expect(objectStore.removeByPrefix({ prefix })).resolves.toBeUndefined();
+    expect(log.list).toEqual([prefix, prefix]);
     expect(log.remove).toHaveLength(0);
   });
 
-  it("is a successful no-op when the directory does not exist", async () => {
-    const { objectStore } = store({
-      list: { data: null, error: { statusCode: "404", message: "Not found" } },
-    });
-
-    await expect(
-      objectStore.removeByPrefix({ prefix: "memorial-a/media-1" }),
-    ).resolves.toBeUndefined();
+  it.each([404, 500])("keeps an uncertain listing open on HTTP %s", async (statusCode) => {
+    const { objectStore, log } = store({ list: { data: null, error: { statusCode } } });
+    await expect(objectStore.removeByPrefix({ prefix })).rejects.toThrow("Unverified cleanup listing");
+    expect(log.remove).toHaveLength(0);
   });
 
-  it("propagates a genuine failure so the caller keeps the row", async () => {
-    // A swallowed error here would let deleteMedia remove the row and
-    // orphan the object.
-    const { objectStore } = store({
-      list: { data: null, error: { statusCode: 500, message: "internal error" } },
-    });
-
-    await expect(
-      objectStore.removeByPrefix({ prefix: "memorial-a/media-1" }),
-    ).rejects.toBeTruthy();
-  });
-
-  it("never removes anything outside the prefix it was given", async () => {
-    const { objectStore, log } = store({
-      list: { data: [{ name: "original.jpg" }], error: null },
-    });
-
-    await objectStore.removeByPrefix({ prefix: "memorial-a/media-1" });
-
-    for (const path of log.remove[0]) {
-      expect(path.startsWith("memorial-a/media-1/")).toBe(true);
-    }
+  it("never removes an unexpected nested or foreign key", async () => {
+    const { objectStore, log } = store({ list: { data: [{ id: "x", name: "../foreign.jpg" }], error: null } });
+    await expect(objectStore.removeByPrefix({ prefix })).rejects.toThrow("Unrecognized cleanup object");
+    expect(log.remove).toHaveLength(0);
   });
 });

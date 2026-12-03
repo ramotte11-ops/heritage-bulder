@@ -237,6 +237,10 @@ $DB -f "$REPO_ROOT/scripts/db/republication-contract.sql"
 echo "== 11-B: voluntary withdrawal after 10-B2 =="
 $DB -f "$REPO_ROOT/scripts/db/voluntary-withdrawal-contract.sql"
 
+echo "== 11-E.3-A: guarded purge and combined photo cleanup =="
+$DB -f "$REPO_ROOT/scripts/db/purge-hardening-contract.sql"
+$DB -f "$REPO_ROOT/scripts/db/purge-consolidation-contract.sql"
+
 # Nothing is granted here. Everything a role can do from this point on
 # was decided by supabase/migrations/ — which is the entire point of
 # Mission 013C. The privilege assertions immediately below run before

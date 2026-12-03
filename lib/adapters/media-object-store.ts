@@ -93,12 +93,9 @@ export interface MediaObjectStore {
   readObjectHead(input: { path: string; byteCount: number }): Promise<Uint8Array | null>;
 
   /**
-   * Remove every object under `prefix`. Idempotent — removing nothing
-   * is a success.
-   *
-   * A prefix rather than a path so that a media's future derivatives
-   * (Missions 033/047) are removed with it automatically, and cannot
-   * survive the row that referenced them.
+   * Remove objects under a media prefix, including variants. Success proves
+   * the prefix empty. A partial or uncertain result rejects so that the
+   * caller keeps the cleanup claim and retries from the first page.
    */
   removeByPrefix(input: { prefix: string }): Promise<void>;
 
