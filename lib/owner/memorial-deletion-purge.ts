@@ -24,8 +24,8 @@ export type DeletionVideoPurgeResult = "clear" | "mux_pending" | "mux_inventory_
 
 export interface DeletionPurgeDeps {
   claim(): Promise<DeletionPurgeClaim | null>;
-  clearStorage(memorialId: string): Promise<"empty" | "pending" | "unsafe">;
-  clearVideos(references: readonly DeletionVideoReference[]): Promise<DeletionVideoPurgeResult>;
+  clearStorage(memorialId: string, claim: DeletionPurgeClaim): Promise<"empty" | "pending" | "unsafe">;
+  clearVideos(references: readonly DeletionVideoReference[], claim: DeletionPurgeClaim): Promise<DeletionVideoPurgeResult>;
   finish(claim: DeletionPurgeClaim, result: DeletionPurgeResult): Promise<boolean>;
 }
 
@@ -42,13 +42,13 @@ async function clearClaim(deps: DeletionPurgeDeps, claim: DeletionPurgeClaim): P
   if (claim.storage_shared) return "storage_shared";
   if (!claim.storage_due) return "storage_pending";
   try {
-    const storage = await deps.clearStorage(claim.memorial_id);
+    const storage = await deps.clearStorage(claim.memorial_id, claim);
     if (storage !== "empty") return storage === "unsafe" ? "storage_shared" : "storage_pending";
   } catch {
     return "storage_unavailable";
   }
   try {
-    const mux = await deps.clearVideos(claim.videos);
+    const mux = await deps.clearVideos(claim.videos, claim);
     if (mux !== "clear") return mux;
   } catch {
     return "mux_unavailable";

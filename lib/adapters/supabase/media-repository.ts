@@ -101,6 +101,14 @@ function toMedia(row: MediaRow): Media {
 export class SupabaseMediaRepository implements MediaRepository {
   constructor(private readonly client: SupabaseClient) {}
 
+  async findPrePublicationCleanup(limit: number): Promise<Media[]> {
+    const { data, error } = await this.client.rpc("list_prepublication_detached_photos_v1", { p_limit: limit })
+      .overrideTypes<MediaRow[], { merge: false }>();
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error("Invalid pre-publication photo cleanup result");
+    return data.map(toMedia);
+  }
+
   async findPostPublicationCleanup(limit: number): Promise<Media[]> {
     const { data, error } = await this.client.rpc("list_post_publication_photos_v1", { p_limit: limit }).overrideTypes<MediaRow[], { merge: false }>();
     if (error?.code === "PGRST202" && error.message.includes("list_post_publication_photos_v1")) return [];

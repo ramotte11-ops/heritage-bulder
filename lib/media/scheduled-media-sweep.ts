@@ -6,8 +6,9 @@ import { isPathWithinMemorial } from "./media-path";
 import { cleanupPendingMedia } from "./cleanup-pending-media";
 
 /**
- * Nettoyage planifié des réservations photo des proches et des photos Hero
- * ou Galerie détachées après publication.
+ * Nettoyage planifié des réservations photo des proches, des photos Hero
+ * ou Galerie détachées après publication et des réservations abandonnées
+ * avant première publication.
  *
  * Par défaut la tâche est inerte. `dry-run` lit et compte ;
  * seul HERITAGE_MEDIA_SWEEP_MODE=apply autorise le nettoyage.
@@ -17,9 +18,10 @@ import { cleanupPendingMedia } from "./cleanup-pending-media";
  * mécanisme.
  *
  * Sécurité du nettoyage :
- *  - les réservations des proches sont lues en `pending`. Les autres photos
- *    proviennent de la file 11-D, filtrée par la base sur les références
- *    privées et publiques et les préfixes partagés ;
+ *  - les réservations des proches sont lues en `pending`. La file 11-D garde
+ *    ses places et les réservations avant publication prennent les places
+ *    restantes. Toutes les suppressions revérifient les références avant
+ *    d'atteindre le fournisseur ;
  *  - seulement au-delà de 3 h (MEDIA_PENDING_TTL_MS, plus long que la
  *    permission d'envoi de 2 h), PLUS une marge d'horloge de 15 min : un
  *    écart entre l'heure du serveur applicatif et celle de la base ne peut pas
@@ -55,6 +57,11 @@ export interface MediaSweepReport {
   reclaimed: number;
 }
 
+type ScheduledMediaSweepDeps = MediaEngineDeps & {
+  findPrePublicationCleanup?(limit: number): Promise<Media[]>;
+  cleanupPrePublicationPhoto?(media: Media, createdBefore: Date, now: () => Date): Promise<boolean>;
+};
+
 /** Même règle que reserve_pending_media_cleanup_v1 (migration 20261019130000). */
 export function cleanupLifecycleAllows(memorial: MediaSecuritySnapshot, purpose: string): boolean {
   if (memorial.status === "archived") return false;
@@ -85,7 +92,7 @@ async function classify(deps: MediaEngineDeps, expired: Media[]): Promise<Pick<M
 }
 
 export async function runScheduledMediaSweep(
-  deps: MediaEngineDeps,
+  deps: ScheduledMediaSweepDeps,
   options: { mode: MediaSweepMode; limit?: number },
 ): Promise<MediaSweepReport> {
   const limit = Math.min(Math.max(options.limit ?? 100, 1), 500);
@@ -98,8 +105,31 @@ export async function runScheduledMediaSweep(
   const { candidates, ...counts } = await classify(safe, expired);
   const postPublication = await deps.mediaRepository.findPostPublicationCleanup?.(limit) ?? [];
   const queued = postPublication.filter((media) => isPathWithinMemorial(media.storagePath, media.memorialId));
-  const examined = expired.length + postPublication.length;
+  const remainingPhotoSlots = Math.max(0, limit - postPublication.length);
+  const early: Media[] = [];
+  if (deps.cleanupPrePublicationPhoto && remainingPhotoSlots > 0) {
+    const detached = await deps.findPrePublicationCleanup?.(remainingPhotoSlots) ?? [];
+    const queuedIds = new Set(postPublication.map((media) => media.id));
+    for (const media of detached) {
+      if (early.length >= remainingPhotoSlots) break;
+      if (queuedIds.has(media.id) || !isPathWithinMemorial(media.storagePath, media.memorialId)) continue;
+      early.push(media);
+      queuedIds.add(media.id);
+    }
+    const pendingSlots = remainingPhotoSlots - early.length;
+    const pending = pendingSlots === 0 ? [] : (await Promise.all((["hero", "gallery"] as const).map((purpose) =>
+      deps.mediaRepository.findExpiredPending({ olderThan: cutoff, limit: pendingSlots, purpose }),
+    ))).flat().sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    for (const media of pending) {
+      if (queuedIds.has(media.id)) continue;
+      const memorial = await deps.mediaSecurityRepository.load({ memorialId: media.memorialId, ownerId: media.ownerId });
+      if (memorial?.firstPublishedAt === null && cleanupLifecycleAllows(memorial, media.purpose)) early.push(media);
+      if (early.length >= remainingPhotoSlots) break;
+    }
+  }
+  const examined = expired.length + postPublication.length + early.length;
   counts.reclaimable += queued.length;
+  counts.reclaimable += early.length;
   counts.skipped += postPublication.length - queued.length;
   if (options.mode === "dry-run") return { mode: "dry-run", examined, ...counts, reclaimed: 0 };
   // `apply` : la primitive existante du balayage (réclamation, octets, ligne),
@@ -109,6 +139,13 @@ export async function runScheduledMediaSweep(
   for (const media of [...candidates, ...queued]) {
     try {
       if (await cleanupPendingMedia(safe, media, { createdBefore: cutoff })) reclaimed += 1;
+    } catch {
+      continue;
+    }
+  }
+  for (const media of early) {
+    try {
+      if (await deps.cleanupPrePublicationPhoto?.(media, cutoff, safe.now)) reclaimed += 1;
     } catch {
       continue;
     }

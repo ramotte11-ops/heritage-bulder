@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MEDIA_PENDING_TTL_MS } from "@/config/media";
 import { reserveMediaUpload } from "./upload-lifecycle";
 import { JPEG_BYTES, MEMORIAL_A, OWNER_A, createTestEngine, ownerActor } from "./test-fixtures";
@@ -138,5 +138,51 @@ describe("M8-E3/E4 — tâche de nettoyage des médias abandonnés (préparée, 
     expect(retry.reclaimed).toBe(1);
     expect(engine.mediaRepository.rows.has(photo.mediaId)).toBe(false);
     expect(engine.objectStore.objects.has(photo.storagePath)).toBe(false);
+  });
+
+  it("offre les places photo restantes aux réservations avant publication avec la même fenêtre", async () => {
+    const engine = createTestEngine();
+    const earlier = await abandoned(engine, "gallery");
+    engine.advance(1);
+    const neverUploaded = await reserveMediaUpload(engine, ownerActor(OWNER_A), {
+      memorialId: MEMORIAL_A, purpose: "hero", declaredMimeType: "image/jpeg",
+    });
+    expect(neverUploaded.ok).toBe(true);
+    const cleanupPrePublicationPhoto = vi.fn(async () => true);
+    const deps = { ...engine, cleanupPrePublicationPhoto };
+    engine.advance(MEDIA_PENDING_TTL_MS);
+    expect(await runScheduledMediaSweep(deps, { mode: "apply", limit: 1 })).toEqual({ mode: "apply", ...ZERO });
+    engine.advance(SWEEP_CLOCK_MARGIN_MS + 1000);
+    expect(await runScheduledMediaSweep(deps, { mode: "dry-run", limit: 1 })).toMatchObject({ examined: 1, reclaimed: 0 });
+    expect(cleanupPrePublicationPhoto).not.toHaveBeenCalled();
+    expect(await runScheduledMediaSweep(deps, { mode: "apply", limit: 1 })).toMatchObject({ examined: 1, reclaimed: 1 });
+    expect(cleanupPrePublicationPhoto).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: earlier.mediaId }), expect.any(Date), expect.any(Function),
+    );
+    engine.mediaSecurityRepository.snapshots.set(MEMORIAL_A, {
+      status: "editing", firstPublishedAt: "2026-09-01T00:00:00Z", draftRevision: 3,
+    });
+    expect(await runScheduledMediaSweep(deps, { mode: "apply", limit: 1 })).toEqual({ mode: "apply", ...ZERO });
+    expect(cleanupPrePublicationPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it("réserve les places restantes aux retraits persistés et déduplique la file photo", async () => {
+    const engine = createTestEngine();
+    const detached = await abandoned(engine, "gallery");
+    const orphan = await abandoned(engine, "gallery");
+    const ready = (id: string) => {
+      const row = { ...engine.mediaRepository.rows.get(id)!, status: "ready" as const, sizeBytes: 100 };
+      engine.mediaRepository.rows.set(id, row);
+      return row;
+    };
+    const savedRemoval = ready(detached.mediaId);
+    ready(orphan.mediaId);
+    engine.advance(PAST_SAFE);
+    const deps = {
+      ...engine, findPrePublicationCleanup: vi.fn(async () => [savedRemoval, savedRemoval]),
+      cleanupPrePublicationPhoto: vi.fn(async () => true),
+    };
+    expect(await runScheduledMediaSweep(deps, { mode: "apply", limit: 2 })).toMatchObject({ examined: 1, reclaimed: 1 });
+    expect(deps.cleanupPrePublicationPhoto).toHaveBeenCalledExactlyOnceWith(savedRemoval, expect.any(Date), expect.any(Function));
   });
 });
