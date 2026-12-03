@@ -97,6 +97,15 @@ vc_holds() {
                 v.deleted_at,v.deletion_verified_at,v.updated_at,s.video_late_asset_window,make_interval(secs => s.video_upload_timeout_seconds));"
 }
 vc_exp() { vc_q "select coalesce(to_char(upload_expires_at at time zone 'UTC','YYYY-MM-DD HH24:MI:SS.US'),'-') from memorial_videos where id='$1';"; }
+# 10-B3-C+D-R2 : claims ONE row for a known holder (same ordering trick).
+VC_HOLDER=$(vc_q "select gen_random_uuid();")
+vc_claim_as() {
+  local stamp
+  stamp=$(vc_q "select updated_at from memorial_videos where id='$2';")
+  vc_q "update memorial_videos set updated_at=timestamptz '2000-01-01' where id='$2';" >/dev/null
+  vc_q "select count(*) from claim_memorial_videos_for_reconcile_v1('$1', now(), 1, 600) c where c.video_id='$2';"
+  vc_q "update memorial_videos set updated_at='$stamp' where id='$2';" >/dev/null
+}
 # Claims ONE row, put first in the claim order (updated_at in the past), and reports whether it was this row.
 vc_claim_one() {
   vc_q "update memorial_videos set updated_at=timestamptz '2000-01-01' where id='$1';" >/dev/null
@@ -122,7 +131,13 @@ for fn in "public.reserve_memorial_video_upload_v1(uuid,uuid,text,integer)" "pub
   check "10-B3-C S17: $fn executable by service_role only, SECURITY DEFINER, empty search_path" "false|false|true|true|true" \
     "$(vc_q "select has_function_privilege('anon','$fn','EXECUTE')||'|'||has_function_privilege('authenticated','$fn','EXECUTE')||'|'||has_function_privilege('service_role','$fn','EXECUTE')||'|'||p.prosecdef||'|'||(p.proconfig @> array['search_path=\"\"']) from pg_proc p where p.oid='$fn'::regprocedure;")"
 done
-for fn in "public.memorial_video_holds_provider_resource_v1(uuid,text,text,text,timestamptz,timestamptz,timestamptz,timestamptz,interval,interval)" "public.guard_video_composition_v1()" "public.video_composition_count_v1(jsonb)"; do
+for fn in "public.read_memorial_video_mux_scan_v1(uuid,uuid)" "public.save_memorial_video_mux_scan_v1(uuid,uuid,jsonb)" "public.record_memorial_video_upload_v1(uuid,uuid,text)" "public.confirm_memorial_video_absent_v1(uuid,uuid)"; do
+  check "10-B3-C+D-R2 S17: $fn executable by service_role only, SECURITY DEFINER, empty search_path" "false|false|true|true|true" \
+    "$(vc_q "select has_function_privilege('anon','$fn','EXECUTE')||'|'||has_function_privilege('authenticated','$fn','EXECUTE')||'|'||has_function_privilege('service_role','$fn','EXECUTE')||'|'||p.prosecdef||'|'||(p.proconfig @> array['search_path=\"\"']) from pg_proc p where p.oid='$fn'::regprocedure;")"
+done
+check "10-B3-C+D-R2 S17: the inventory checkpoints are reachable by no role (RLS on, no privilege)" "t|false|false|false" \
+  "$(vc_q "select relrowsecurity from pg_class where oid='public.memorial_video_mux_scans'::regclass;")|$(vc_q "select has_table_privilege('anon','public.memorial_video_mux_scans','SELECT')||'|'||has_table_privilege('authenticated','public.memorial_video_mux_scans','SELECT')||'|'||has_table_privilege('service_role','public.memorial_video_mux_scans','SELECT');")"
+for fn in "public.memorial_video_holds_provider_resource_v1(uuid,text,text,text,timestamptz,timestamptz,timestamptz,timestamptz,interval,interval)" "public.guard_video_composition_v1()" "public.video_composition_count_v1(jsonb)" "public.memorial_video_ambiguous_claim_v1(uuid,uuid)"; do
   check "10-B3-C S17: internal $fn executable by no role" "false|false|false" \
     "$(vc_q "select has_function_privilege('anon','$fn','EXECUTE')||'|'||has_function_privilege('authenticated','$fn','EXECUTE')||'|'||has_function_privilege('service_role','$fn','EXECUTE');")"
 done
@@ -264,16 +279,64 @@ vc_q "select confirm_memorial_video_deleted_v1('$VC_L7');" >/dev/null
 check "10-B3-C+D-R1: ... the late asset's deletion confirmed -> released again; the same event replayed changes nothing" "0|duplicate|0" \
   "$(vc_holds "$VC_L7")|$(vc_ev upload_asset_created "$VC_L7" null "reconcile:$VC_L7:asset_created" | cut -d'|' -f1)|$(vc_holds "$VC_L7")"
 
-# Lost provider response: the upload may exist at Mux, its address was never delivered.
+# --- 10-B3-C+D-R2. Ambiguous creation (lost provider response): never released on time alone
 VC_L9=$(vc_res "$VC_L" v-9 1000); VC_L9="${VC_L9##*|}"
 vc_q "select fail_memorial_video_upload_v1('$VC_L9','hosting_unavailable');" >/dev/null
-check "10-B3-C+D-R1: lost response (created at Mux, no id stored) -> errored, counted for the upload timeout + window" "errored|hosting_unavailable|1" \
+check "10-B3-C+D-R2: lost response (created at Mux, no id stored) -> errored, counted" "errored|hosting_unavailable|1" \
   "$(vc_status "$VC_L9")|$(vc_holds "$VC_L9")"
-vc_q "update memorial_videos set updated_at = now() - interval '29 hours' where id='$VC_L9';" >/dev/null
-check "10-B3-C+D-R1: ... still counted 29 h later (6 h + 24 h not elapsed)" "1" "$(vc_holds "$VC_L9")"
 vc_q "update memorial_videos set updated_at = now() - interval '31 hours' where id='$VC_L9';" >/dev/null
-check "10-B3-C+D-R1: ... released after 6 h + 24 h (no address ever delivered); a late asset counts again and is deleted" "0|delete_asset|as-$VC_L9|-|1|errored|hosting_unavailable" \
-  "$(vc_holds "$VC_L9")|$(vc_ev upload_asset_created "$VC_L9" null)|$(vc_holds "$VC_L9")|$(vc_status "$VC_L9")"
+check "10-B3-C+D-R2: ... STILL counted after 6 h + 24 h without reconciliation (30 h = minimal surveillance, never a proof)" "1" "$(vc_holds "$VC_L9")"
+check "10-B3-C+D-R2: the ambiguous row is offered to the reconciliation by BOTH the claim and the historical list (symmetry)" "1|1" \
+  "$(vc_q "select count(*) from list_memorial_videos_to_reconcile_v1(now() + interval '1 day', 200) l where l.video_id='$VC_L9';")|$(vc_claim_as "$VC_HOLDER" "$VC_L9")"
+check "10-B3-C+D-R2: under lease -> ambiguous, no checkpoint yet; another holder -> not_claimed" "ambiguous||not_claimed" \
+  "$(vc_q "select outcome||'|'||coalesce(checkpoint::text,'') from read_memorial_video_mux_scan_v1('$VC_HOLDER','$VC_L9');")|$(vc_q "select outcome from read_memorial_video_mux_scan_v1(gen_random_uuid(),'$VC_L9');")"
+check "10-B3-C+D-R2: incomplete inventory -> checkpoint saved and read back, nothing confirmed, still counted" "saved|4|1|f" \
+  "$(vc_q "select save_memorial_video_mux_scan_v1('$VC_HOLDER','$VC_L9','{\"page\":4}'::jsonb);")|$(vc_q "select checkpoint->>'page' from read_memorial_video_mux_scan_v1('$VC_HOLDER','$VC_L9');")|$(vc_holds "$VC_L9")|$(vc_q "select deleted_at is not null from memorial_videos where id='$VC_L9';")"
+VC_L10=$(vc_res "$VC_L" v-10 1000); VC_L10="${VC_L10##*|}"; vc_attach "$VC_L10" "now() + interval '6 hours'"
+check "10-B3-C+D-R2: an upload found by passthrough but already known to ANOTHER row -> conflict, nothing written" "conflict|-" \
+  "$(vc_q "select record_memorial_video_upload_v1('$VC_HOLDER','$VC_L9','up-$VC_L10');")|$(vc_q "select coalesce(mux_upload_id,'-') from memorial_videos where id='$VC_L9';")"
+check "10-B3-C+D-R2: malformed provider id -> invalid" "invalid" "$(vc_q "select record_memorial_video_upload_v1('$VC_HOLDER','$VC_L9','up/../x');")"
+check "10-B3-C+D-R2: upload found and verified -> recorded (upper-bound deadline = failure + 6 h), status kept, checkpoint dropped, still counted" "recorded|up-found-$VC_L9|t|errored|hosting_unavailable|0|1" \
+  "$(vc_q "select record_memorial_video_upload_v1('$VC_HOLDER','$VC_L9','up-found-$VC_L9');")|$(vc_q "select mux_upload_id from memorial_videos where id='$VC_L9';")|$(vc_q "select abs(extract(epoch from (upload_expires_at - (now() - interval '31 hours' + interval '6 hours')))) < 120 from memorial_videos where id='$VC_L9';")|$(vc_status "$VC_L9")|$(vc_q "select count(*) from memorial_video_mux_scans where video_id='$VC_L9';")|$(vc_holds "$VC_L9")"
+check "10-B3-C+D-R2: ... the row is no longer ambiguous (absence can no longer be confirmed) and follows the ordinary path" "not_ambiguous|1" \
+  "$(vc_q "select confirm_memorial_video_absent_v1('$VC_HOLDER','$VC_L9');")|$(vc_q "select count(*) from list_memorial_videos_to_reconcile_v1(now() + interval '1 day', 200) l where l.video_id='$VC_L9' and l.upload_id is not null;")"
+vc_q "select confirm_memorial_video_deleted_v1('$VC_L9');" >/dev/null   # ordinary path: upload verified at Mux, no asset
+check "10-B3-C+D-R2: ... cleanup proven and window after its last possible deadline elapsed -> released" "0" "$(vc_holds "$VC_L9")"
+
+VC_A=$(vc_unpublished b3cd-ambiguous)   # a memorial of its own: VC_L is full (6 places)
+VC_L11=$(vc_res "$VC_A" v-11 1000); VC_L11="${VC_L11##*|}"
+vc_q "select cancel_memorial_video_upload_v1('$(vc_owner "$VC_A")','$VC_A','$VC_L11');" >/dev/null   # cancelled while the creation was in flight
+vc_q "update memorial_videos set updated_at = now() - interval '31 hours' where id='$VC_L11';" >/dev/null
+check "10-B3-C+D-R2: cancellation during an ambiguous creation -> cancelled, still counted after 31 h" "cancelled|upload_cancelled|1" \
+  "$(vc_status "$VC_L11")|$(vc_holds "$VC_L11")"
+check "10-B3-C+D-R2: absence cannot be confirmed without the lease" "not_claimed|1" \
+  "$(vc_q "select confirm_memorial_video_absent_v1('$VC_HOLDER','$VC_L11');")|$(vc_holds "$VC_L11")"
+vc_claim_as "$VC_HOLDER" "$VC_L11" >/dev/null
+vc_q "update memorial_videos set reconcile_claimed_until = now() - interval '1 second' where id='$VC_L11';" >/dev/null
+check "10-B3-C+D-R2: an EXPIRED lease proves nothing either (interrupted worker)" "not_claimed" \
+  "$(vc_q "select confirm_memorial_video_absent_v1('$VC_HOLDER','$VC_L11');")"
+vc_claim_as "$VC_HOLDER" "$VC_L11" >/dev/null
+check "10-B3-C+D-R2: memorial permanently deleted meanwhile -> closed, nothing confirmed (left to the 11-C purge)" "closed" \
+  "$($DB -t -A -c "begin;" -c "set local session_replication_role = replica;" -c "update memorials set status = 'archived', permanently_deleted_at = now() where id='$VC_A';" -c "set local session_replication_role = origin;" -c "select confirm_memorial_video_absent_v1('$VC_HOLDER','$VC_L11');" -c "rollback;" | grep -E '^(closed|confirmed|not_claimed|ambiguous)$')"
+check "10-B3-C+D-R2: complete inventory without any upload -> absence confirmed (cancelled kept, deleted_at set), still counted during the minimal surveillance" "confirmed|cancelled|upload_cancelled|t|1" \
+  "$(vc_q "select confirm_memorial_video_absent_v1('$VC_HOLDER','$VC_L11');")|$(vc_status "$VC_L11")|$(vc_q "select deleted_at is not null from memorial_videos where id='$VC_L11';")|$(vc_holds "$VC_L11")"
+vc_q "update memorial_videos set updated_at = now() - interval '31 hours', reconcile_claimed_until = null where id='$VC_L11';" >/dev/null
+check "10-B3-C+D-R2: proof AND surveillance elapsed -> released; no longer offered to the reconciliation" "0|0|0" \
+  "$(vc_holds "$VC_L11")|$(vc_claim_one "$VC_L11")|$(vc_q "select count(*) from list_memorial_videos_to_reconcile_v1(now() + interval '1 day', 200) l where l.video_id='$VC_L11';")"
+check "10-B3-C+D-R2: a late asset after the proof -> delete_asset, no resurrection, counted and reconciled again" "delete_asset|as-$VC_L11|-|cancelled|upload_cancelled|1|1" \
+  "$(vc_ev upload_asset_created "$VC_L11" null)|$(vc_status "$VC_L11")|$(vc_holds "$VC_L11")|$(vc_claim_one "$VC_L11")"
+
+VC_L12=$(vc_res "$VC_A" v-12 1000); VC_L12="${VC_L12##*|}"
+VC_L12_REM=$(vc_q "select count(*) from request_memorial_video_removal_v1('$(vc_owner "$VC_A")','$VC_A','v-12');")
+check "10-B3-C+D-R2: removal of a reservation whose creation is ambiguous (11-D marks it deleted WITHOUT any Mux check) -> still counted, reconciled even 31 h later" "1|deleted|t|f|1|1" \
+  "$VC_L12_REM|$(vc_q "select status from memorial_videos where id='$VC_L12';")|$(vc_q "select deleted_at is not null from memorial_videos where id='$VC_L12';")|$(vc_q "select deletion_verified_at is not null from memorial_videos where id='$VC_L12';")|$(vc_q "update memorial_videos set updated_at = now() - interval '31 hours' where id='$VC_L12';" >/dev/null; vc_holds "$VC_L12")|$(vc_claim_as "$VC_HOLDER" "$VC_L12")"
+check "10-B3-C+D-R2: ... absence verified -> confirmed, still deleted, released once the surveillance has elapsed" "confirmed|deleted|t|1|0" \
+  "$(vc_q "select confirm_memorial_video_absent_v1('$VC_HOLDER','$VC_L12');")|$(vc_q "select status from memorial_videos where id='$VC_L12';")|$(vc_q "select deletion_verified_at is not null from memorial_videos where id='$VC_L12';")|$(vc_holds "$VC_L12")|$(vc_q "update memorial_videos set updated_at = now() - interval '31 hours' where id='$VC_L12';" >/dev/null; vc_holds "$VC_L12")"
+VC_L13=$(vc_res "$VC_A" v-13 1000); VC_L13="${VC_L13##*|}"
+vc_q "select count(*) from request_memorial_video_removal_v1('$(vc_owner "$VC_A")','$VC_A','v-13');" >/dev/null
+vc_claim_as "$VC_HOLDER" "$VC_L13" >/dev/null
+check "10-B3-C+D-R2: removed reservation whose upload IS found at Mux -> recorded, the unverified deletion is withdrawn (deletion_requested, deleted_at null), counted" "recorded|deletion_requested|f|1" \
+  "$(vc_q "select record_memorial_video_upload_v1('$VC_HOLDER','$VC_L13','up-found-$VC_L13');")|$(vc_q "select status from memorial_videos where id='$VC_L13';")|$(vc_q "select deleted_at is not null from memorial_videos where id='$VC_L13';")|$(vc_holds "$VC_L13")"
 
 # Saturation by expired uploads, effective release after proof.
 VC_SAT=$(vc_unpublished b3cd-sat)
@@ -285,6 +348,23 @@ check "10-B3-C+D-R1 saturation: two expired uploads without proof fill the physi
 vc_q "select confirm_memorial_video_deleted_v1('$VC_S1');" >/dev/null
 check "10-B3-C+D-R1 saturation: one cleanup proven (window elapsed) -> exactly one admission possible again, the guard full again" "1|reserved|2" \
   "$(vc_occ "$VC_SAT" | cut -d'|' -f2)|$(vc_res "$VC_SAT" v-1 1000 | cut -d'|' -f1)|$(vc_occ "$VC_SAT" | cut -d'|' -f2)"
+vc_settings "$VC_DEFAULTS"
+
+# Saturation by ambiguous creations: time never frees a place; a proven absence does.
+VC_SA=$(vc_unpublished b3cd-sat-amb)
+vc_settings "complete_video_slots=1, video_physical_rows_cap=2"
+for k in 1 2; do
+  VC_SA_ID=$(vc_res "$VC_SA" v-1 1000); VC_SA_ID="${VC_SA_ID##*|}"
+  vc_q "select fail_memorial_video_upload_v1('$VC_SA_ID','hosting_unavailable');" >/dev/null
+  vc_q "update memorial_videos set updated_at = now() - interval '40 hours' where id='$VC_SA_ID';" >/dev/null
+done
+check "10-B3-C+D-R2 saturation: two ambiguous creations 40 h old fill the guard -> refused_physical_cap, nothing deleted" "refused_physical_cap|2|2" \
+  "$(vc_res "$VC_SA" v-1 1000 | cut -d'|' -f1)|$(vc_occ "$VC_SA" | cut -d'|' -f2)|$(vc_q "select count(*) from memorial_videos where memorial_id='$VC_SA';")"
+vc_claim_as "$VC_HOLDER" "$VC_SA_ID" >/dev/null
+vc_q "select confirm_memorial_video_absent_v1('$VC_HOLDER','$VC_SA_ID');" >/dev/null
+vc_q "update memorial_videos set updated_at = now() - interval '31 hours' where id='$VC_SA_ID';" >/dev/null
+check "10-B3-C+D-R2 saturation: one absence proven (surveillance elapsed) -> exactly one admission again" "1|reserved|2" \
+  "$(vc_occ "$VC_SA" | cut -d'|' -f2)|$(vc_res "$VC_SA" v-1 1000 | cut -d'|' -f1)|$(vc_occ "$VC_SA" | cut -d'|' -f2)"
 vc_settings "$VC_DEFAULTS"
 
 # --- S14. Draft composition guard (HD417) -------------------------------------

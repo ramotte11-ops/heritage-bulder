@@ -64,7 +64,12 @@ export interface ReconcileRow {
 /** VID-08 — ligne réservée par une exécution de la réconciliation globale. */
 export interface ClaimedReconcileRow extends ReconcileRow {
   attempts: number;
+  /** 10-B3-C+D-R2 — détenteur du bail (exigé par les fonctions des créations ambiguës). */
+  holder?: string;
 }
+
+/** 10-B3-C+D-R2 — état d'une ligne à création ambiguë, sous bail. */
+export type AmbiguousClaimOutcome = "ambiguous" | "not_claimed" | "not_ambiguous" | "closed" | "not_found" | "invalid";
 
 export interface RemovalRow {
   videoId: string;
@@ -91,6 +96,13 @@ export interface HostedVideoRepository {
   knownAssets(assetIds: readonly string[]): Promise<Set<string>>;
   /** VID-09 — anciennes versions devenues inutiles (remplaçante publiée) : passées en suppression demandée. */
   releaseSuperseded(input: { memorialId: string | null; limit: number }): Promise<RemovalRow[]>;
+  /** 10-B3-C+D-R2 — point de contrôle de l'inventaire par passthrough (sous bail). */
+  readMuxScan(input: { holder: string; videoId: string }): Promise<{ outcome: AmbiguousClaimOutcome; checkpoint: unknown }>;
+  saveMuxScan(input: { holder: string; videoId: string; checkpoint: unknown }): Promise<AmbiguousClaimOutcome | "saved">;
+  /** 10-B3-C+D-R2 — envoi retrouvé et vérifié : inscrit sur la ligne ambiguë. */
+  recordUpload(input: { holder: string; videoId: string; uploadId: string }): Promise<AmbiguousClaimOutcome | "recorded" | "conflict">;
+  /** 10-B3-C+D-R2 — inventaire complet sans envoi : preuve d'absence. */
+  confirmAbsent(input: { holder: string; videoId: string }): Promise<AmbiguousClaimOutcome | "confirmed">;
 }
 
 function rowsOf<T>(data: unknown): T[] {
@@ -209,7 +221,27 @@ export function createSupabaseHostedVideoRepository(client: SupabaseClient): Hos
         assetId: typeof r.asset_id === "string" ? r.asset_id : null,
         uploadExpiresAt: typeof r.upload_expires_at === "string" ? r.upload_expires_at : null,
         attempts: Number(r.attempts ?? 0),
+        holder,
       }));
+    },
+
+    async readMuxScan({ holder, videoId }) {
+      const row = rowsOf<{ outcome: AmbiguousClaimOutcome; checkpoint: unknown }>(
+        await rpc("read_memorial_video_mux_scan_v1", { p_holder: holder, p_video_id: videoId }),
+      )[0];
+      return { outcome: row?.outcome ?? "invalid", checkpoint: row?.checkpoint ?? null };
+    },
+
+    async saveMuxScan({ holder, videoId, checkpoint }) {
+      return (await rpc("save_memorial_video_mux_scan_v1", { p_holder: holder, p_video_id: videoId, p_checkpoint: checkpoint ?? null })) as AmbiguousClaimOutcome | "saved";
+    },
+
+    async recordUpload({ holder, videoId, uploadId }) {
+      return (await rpc("record_memorial_video_upload_v1", { p_holder: holder, p_video_id: videoId, p_upload_id: uploadId })) as AmbiguousClaimOutcome | "recorded" | "conflict";
+    },
+
+    async confirmAbsent({ holder, videoId }) {
+      return (await rpc("confirm_memorial_video_absent_v1", { p_holder: holder, p_video_id: videoId })) as AmbiguousClaimOutcome | "confirmed";
     },
 
     async finishReconcile({ holder, videoId, result }) {

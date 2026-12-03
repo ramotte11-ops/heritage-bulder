@@ -145,6 +145,8 @@ begin
              -- preuve de nettoyage (deleted_at) : la ressource recompte et la
              -- réconciliation la reprend tant que sa suppression n'est pas confirmée.
              deleted_at = case when v.status='deleted' or v.mux_asset_id is null then null else v.deleted_at end,
+             -- 10-B3-C+D-R2 : une absence vérifiée ne vaut plus pour cet asset nouveau.
+             deletion_verified_at = case when v.mux_asset_id is null then null else v.deletion_verified_at end,
              updated_at = now()
        where v.id = v_row.id;
       v_outcome := 'delete_asset';

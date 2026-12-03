@@ -483,7 +483,7 @@ export const en: Record<TranslationKey, string> = {
   "videoStep.replaceRoom": "To replace it, choose a video of up to {duration}",
   "videoStep.reselectNotice": "Some videos are no longer available on this device, for example after the page was closed or reloaded. Their titles and order are kept: simply select them again.",
   "videoStep.errorTooLarge": "This file is too large: a video can be up to {gigabytes} GB. Please choose a smaller version of this video.",
-  "videoStep.refusedPhysicalCap": "Previous versions of your videos are still being deleted. Please try again in a few minutes.",
+  "videoStep.refusedPhysicalCap": "Some of your previous videos are still being processed. You can continue preparing your tribute and try again later.",
   "contributionsScene.title": "Contributions from loved ones",
   "contributionsScene.subtitle": "Memories, thoughts and words of love shared by family and friends in memory of {name}.",
   "contributionsScene.subtitleNoName": "Memories, thoughts and words of love shared by family and friends in their memory.",

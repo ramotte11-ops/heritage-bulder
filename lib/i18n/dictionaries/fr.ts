@@ -469,7 +469,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "videoStep.replaceRoom": "Pour la remplacer : une vidéo de {duration} au plus",
   "videoStep.reselectNotice": "Certaines vidéos ne sont plus disponibles sur cet appareil, par exemple après la fermeture ou le rechargement de la page. Leurs titres et leur ordre sont bien gardés : il suffit de les sélectionner de nouveau.",
   "videoStep.errorTooLarge": "Ce fichier est trop volumineux : une vidéo peut peser jusqu'à {gigabytes} Go. Choisissez une version plus légère de cette vidéo.",
-  "videoStep.refusedPhysicalCap": "D'anciennes versions de vos vidéos sont encore en cours de suppression. Réessayez dans quelques minutes.",
+  "videoStep.refusedPhysicalCap": "Certaines de vos vidéos précédentes sont encore en cours de traitement. Vous pouvez continuer à préparer votre hommage et réessayer ultérieurement.",
   "contributionsScene.title": "Contributions des proches",
   "contributionsScene.subtitle": "Souvenirs, pensées et mots d’amour partagés par la famille et les amis en mémoire {ofName}.",
   "contributionsScene.subtitleNoName": "Souvenirs, pensées et mots d’amour partagés par la famille et les amis en sa mémoire.",

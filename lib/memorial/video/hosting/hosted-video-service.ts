@@ -1,4 +1,5 @@
-import type { HostedVideoRepository, HostedVideoRow, ReconcileRow, ReserveOutcome } from "./hosted-video-repository";
+import { findUnknownUploads } from "@/lib/owner/memorial-deletion-mux";
+import type { ClaimedReconcileRow, HostedVideoRepository, HostedVideoRow, ReconcileRow, ReserveOutcome } from "./hosted-video-repository";
 import { MuxApiError, type MuxApi, type MuxDeletionInventory } from "./mux-api";
 import type { HostedVideoEventInput } from "./mux-webhook";
 import { signedVideoPlayback, type SignedPlaybackKey } from "./mux-playback";
@@ -17,7 +18,7 @@ import { signedVideoPlayback, type SignedPlaybackKey } from "./mux-playback";
 
 export interface HostedVideoServiceDeps {
   repository: HostedVideoRepository;
-  mux: MuxApi & Pick<MuxDeletionInventory, "listAssetsFromUpload">;
+  mux: MuxApi & Pick<MuxDeletionInventory, "listAssetsFromUpload" | "listDirectUploads" | "getDeletionUpload">;
   playbackKey: SignedPlaybackKey;
   corsOrigin: string;
   /** Demander un MP4 720p à Mux (coût supplémentaire ; décision PO). */
@@ -48,6 +49,9 @@ const STATE: Record<HostedVideoRow["status"], HostedVideoState> = {
 
 export function createHostedVideoService(deps: HostedVideoServiceDeps) {
   async function retireVideoObject(row: { uploadId: string | null; assetId: string | null }): Promise<boolean> {
+    // 10-B3-C+D-R2 : ni envoi ni asset connus = création possiblement ambiguë ;
+    // rien n'est prouvé ici, la réconciliation la rapproche (resolveAmbiguousCreation).
+    if (row.uploadId === null && row.assetId === null) return false;
     let assetId = row.assetId;
     if (row.uploadId !== null && assetId === null) {
       try {
@@ -112,9 +116,51 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
     }
   }
 
-  async function reconcileRowStrict(row: ReconcileRow): Promise<boolean> {
+  /**
+   * 10-B3-C+D-R2 — création ambiguë (ligne terminale ou en suppression
+   * demandée, sans envoi ni asset connus) : rapprochement chez Mux, sous le
+   * bail de la réconciliation globale seulement.
+   *  1. inventaire des envois par passthrough (PR #154, reprise par point de
+   *     contrôle, double parcours) ; incomplet ou ambigu → rien n'est prouvé ;
+   *  2. aucun envoi pour cette ligne dans un inventaire COMPLET → preuve
+   *     d'absence (confirm_memorial_video_absent_v1) ;
+   *  3. un envoi trouvé : relu chez Mux (passthrough identique), ses assets
+   *     ne doivent être connus d'AUCUNE ligne HERITAGE, puis il est inscrit
+   *     sur la ligne et suit le chemin ordinaire (annulation, suppression de
+   *     l'asset, confirmation). Toute incohérence → l'état incertain reste.
+   * Renvoie `true` si un progrès a été enregistré.
+   */
+  async function resolveAmbiguousCreation(row: ReconcileRow & { holder?: string }): Promise<boolean> {
+    const holder = row.holder;
+    if (holder === undefined) return false; // hors bail : jamais de preuve
+    const scan = await deps.repository.readMuxScan({ holder, videoId: row.videoId });
+    if (scan.outcome !== "ambiguous") return false;
+    const inventory = await findUnknownUploads(deps.mux, new Set([row.videoId]), scan.checkpoint);
+    if (!inventory.complete) {
+      await deps.repository.saveMuxScan({ holder, videoId: row.videoId, checkpoint: inventory.checkpoint });
+      return false;
+    }
+    const matches = inventory.matches.filter((match) => match.videoId === row.videoId);
+    if (matches.length === 0) return (await deps.repository.confirmAbsent({ holder, videoId: row.videoId })) === "confirmed";
+    if (matches.length !== 1) return false;
+    const uploadId = matches[0]!.uploadId;
+    const upload = await deps.mux.getDeletionUpload(uploadId);
+    if (upload === null || upload.videoId !== row.videoId) return false;
+    const related = await deps.mux.listAssetsFromUpload(uploadId);
+    const assets = [...new Set([...related, ...(upload.assetId === null ? [] : [upload.assetId])])];
+    if (related.length >= 100 || (await deps.repository.knownAssets(assets)).size > 0) return false;
+    if ((await deps.repository.recordUpload({ holder, videoId: row.videoId, uploadId })) !== "recorded") return false;
+    if (await retireVideoObject({ uploadId, assetId: null })) await deps.repository.confirmDeleted(row.videoId);
+    return true;
+  }
+
+  async function reconcileRowStrict(row: ReconcileRow | ClaimedReconcileRow): Promise<boolean> {
     const base = { videoId: row.videoId, uploadId: row.uploadId, assetId: row.assetId, playbackId: null, durationMs: null };
     {
+      if ((row.status === "deletion_requested" || row.status === "rejected" || row.status === "errored" || row.status === "cancelled" || row.status === "deleted") &&
+          row.uploadId === null && row.assetId === null) {
+        return resolveAmbiguousCreation(row);
+      }
       if (row.status === "deletion_requested" || row.status === "rejected" || row.status === "errored" || row.status === "cancelled") {
         if (!await retireVideoObject(row)) return false;
         await deps.repository.confirmDeleted(row.videoId);

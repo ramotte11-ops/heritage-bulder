@@ -45,10 +45,15 @@ function freshScan(previousDigest: string | null = null): MuxPurgeCheckpoint {
   return { page: 0, first: "", boundary: "", digest: "", matches: [], previousDigest };
 }
 
-type Inventory = { complete: true; matches: Match[] } |
+export type Inventory = { complete: true; matches: Match[] } |
   { complete: false; checkpoint: MuxPurgeCheckpoint | null };
 
-async function findUnknownUploads(mux: VideoPurgeApi, unknown: ReadonlySet<string>, saved: unknown): Promise<Inventory> {
+/**
+ * Inventaire des envois Mux par passthrough (identifiant de ligne). Aussi
+ * réutilisé, tel quel, par la réconciliation des créations ambiguës d'un
+ * hommage actif (10-B3-C+D-R2) : lecture seule, aucune suppression ici.
+ */
+export async function findUnknownUploads(mux: Pick<MuxDeletionInventory, "listDirectUploads">, unknown: ReadonlySet<string>, saved: unknown): Promise<Inventory> {
   const checkpoint = suppliedCheckpoint(saved);
   const scan = checkpoint ? { ...checkpoint, matches: [...checkpoint.matches] } : freshScan();
   if (scan.matches.some(({ videoId }) => !unknown.has(videoId))) return { complete: false, checkpoint: null };
