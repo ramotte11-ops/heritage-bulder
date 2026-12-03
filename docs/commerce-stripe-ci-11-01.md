@@ -43,8 +43,27 @@ S'y ajoutent :
 - un contrôle de l'expiration concurrente d'un paiement sur un hommage fermé ;
 - les contrôles SQL `C1B CI-11-01` de `commerce-contract.sh` : proposable ou non selon l'intention, la confirmation et l'hommage complet.
 
+## Clarification Chef 10 (10-C.1-B-R1) — deux états à ne pas confondre
+
+**A — Intention de suppression non finalisée.** C'est le contrat historique, vérifié par le cas 3 : un paiement qui gagne la course peut accorder les droits. L'intention devient périmée, et la famille doit la renouveler. L'implémentation actuelle applique ce contrat.
+
+**B — Préparation durable de la fermeture définitive (B.5).** Contrat **cible**, non intégré dans cette mission :
+- aucun droit Premium ne doit être accordé ;
+- le paiement est conservé, rapproché et signalé pour remboursement **après validation PO** ;
+- aucune résurrection.
+
+Le cas 3 décrit l'état A et ne vaut pas pour l'état B.
+
+Points d'adaptation pour B, sans modifier les contrats du Chef 11 ni intégrer B.5 ou B.6 ici :
+- `commerce_checkout_offerable_v1` : non proposable. R1 assure que ce contrôle précède **toute** remise d'URL, réutilisation comprise.
+- La revendication du rapprochement : `must_expire`.
+- Le rejeu : fermé.
+- `commerce_decide_grant_v1` : `held` ou refus avec incident de remboursement, comme le cas 4, sans droit.
+
+**CI-11-01 reste ouverte.**
+
 ## À trancher à la recette commune
 
-1. **Cas 3** : règle d'attribution pendant l'état « préparé » de B.5.
+1. **Cas 3** : l'état A garde le contrat actuel. Pour l'état B, la cible (aucun droit, paiement conservé, remboursement après validation PO) reste à implémenter au branchement de B.5.
 2. Lequel des états B.5 vaut fermeture pour `offerable`, pour la revendication (`must_expire`) et pour le rejeu.
 3. Fusion des scénarios dans `test-local.sh` avec les suites B.5 et B.6.

@@ -3,7 +3,7 @@ import { createCheckoutService, type CheckoutService } from "./checkout-service"
 import { createSupabaseCommerceRepository } from "./commerce-repository";
 import { readCommerceCheckoutConfig, readCommerceReconcileConfig, readCommerceWebhookConfig } from "./config";
 import { createPaymentSync } from "./payment-sync";
-import { DEFAULT_RECONCILE_LIMITS, runCommerceReconcile, type ReconcileSummary } from "./reconcile";
+import { DEFAULT_RECONCILE_LIMITS, createRunClock, runCommerceReconcile, type ReconcileSummary } from "./reconcile";
 import { createStripeProvider } from "./stripe-provider";
 import { handleStripeWebhook, type WebhookResponse } from "./webhook";
 
@@ -70,15 +70,20 @@ export async function scheduledCommerceReconcile(env: Env = process.env): Promis
   if (read.status === "incomplete") reportIncompleteCommerce("reconcile", read.invalid);
   if (read.status !== "configured") return { status: "disabled" };
   const { config } = read;
+  // R2 : une seule horloge pour l'exécution ET pour le délai de chaque requête Stripe.
+  const limits = { ...DEFAULT_RECONCILE_LIMITS, deadlineMs: config.deadlineMs };
+  const clock = createRunClock(Date.now, limits);
   const summary = await runCommerceReconcile(
     {
-      provider: createStripeProvider({ apiKey: config.restrictedKey }),
+      provider: createStripeProvider({ apiKey: config.restrictedKey, requestTimeoutMs: clock.callTimeoutMs }),
       repository: createSupabaseCommerceRepository(createServiceRoleSupabaseClient(), config.environment),
       environment: config.environment,
       now: Date.now,
       log: (event) => console.info(JSON.stringify(event)),
+      clock,
+      absenceProofTrusted: config.absenceProofTrusted,
     },
-    DEFAULT_RECONCILE_LIMITS,
+    limits,
   );
   return { status: "ran", summary };
 }

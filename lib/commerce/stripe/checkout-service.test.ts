@@ -80,10 +80,50 @@ describe("checkout service (B2)", () => {
     expect([orderId, url, expiresAt]).toEqual([ORDER, `https://checkout.stripe.com/c/pay/${sessionId}`, new Date((NOW + 7200) * 1000).toISOString()]);
     expect(fake.session(sessionId).clientReferenceId).toBe(ORDER);
   });
-  it("reuses an open session without calling Stripe to create", async () => {
-    const { fake, service } = setup({ outcome: "reuse", orderId: ORDER, checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_Old" });
-    expect(await service.startCheckout({ ownerId: OWNER, memorialId: MEMORIAL })).toEqual({ status: "redirect", checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_Old" });
+  it("reuses an open session without calling Stripe to create, after the LAST offerable check (R1)", async () => {
+    const { fake, repository, service } = setup({ outcome: "reuse", orderId: ORDER, checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_Old" });
+    expect(await service.startCheckout({ ownerId: OWNER, memorialId: MEMORIAL })).toEqual({ status: "redirect", checkoutUrl: "https://checkout.stripe.com/c/pay/from-db" });
     expect(fake.calls.createCheckoutSession ?? 0).toBe(0);
+    expect(repository.calls).toEqual(["beginCheckout", "checkoutOfferable"]);
+  });
+  it.each(["memorial_closed", "already_complete", "incident_open", "deletion_pending"])(
+    "R1: a reused session no longer offerable (%s) is never handed out; it is expired and re-read",
+    async (reason) => {
+      const timeline = { paymentState: "open", checkoutSessionId: "cs_test_Reused", createStartedAt: "", lastCreateAttemptAt: "", requestedExpiresAt: "", replayDeadline: "" };
+      const { fake, service, synced } = setup(
+        { outcome: "reuse", orderId: ORDER, checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_Reused" },
+        { checkoutOfferable: async () => ({ offerable: false, reason, checkoutUrl: null }), readOrderTimeline: async () => timeline },
+      );
+      fake.seedSession({ id: "cs_test_Reused" });
+      expect(await service.startCheckout({ ownerId: OWNER, memorialId: MEMORIAL })).toEqual({ status: "refused", reason });
+      expect(fake.session("cs_test_Reused").status).toBe("expired");
+      expect(synced).toEqual(["cs_test_Reused:offer_withdrawn"]);
+    },
+  );
+  it("R1: if the payment won the race, the expiry fails and the re-read applies the payment; nothing is erased", async () => {
+    const timeline = { paymentState: "open", checkoutSessionId: "cs_test_Won", createStartedAt: "", lastCreateAttemptAt: "", requestedExpiresAt: "", replayDeadline: "" };
+    const { fake, repository, service, synced } = setup(
+      { outcome: "reuse", orderId: ORDER, checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_Won" },
+      { checkoutOfferable: async () => ({ offerable: false, reason: "memorial_closed", checkoutUrl: null }), readOrderTimeline: async () => timeline },
+    );
+    fake.seedSession({ id: "cs_test_Won" });
+    fake.pay("cs_test_Won");
+    expect(await service.startCheckout({ ownerId: OWNER, memorialId: MEMORIAL })).toEqual({ status: "refused", reason: "memorial_closed" });
+    expect(fake.session("cs_test_Won").status).toBe("complete");
+    expect(synced).toEqual(["cs_test_Won:offer_withdrawn"]);
+    expect(repository.calls).not.toContain("markCreateFailed");
+  });
+  it("R1: an expiry that cannot reach Stripe still never hands out the URL, and still re-reads", async () => {
+    const timeline = { paymentState: "open", checkoutSessionId: "cs_test_Net", createStartedAt: "", lastCreateAttemptAt: "", requestedExpiresAt: "", replayDeadline: "" };
+    const { fake, service, synced } = setup(
+      { outcome: "reuse", orderId: ORDER, checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_Net" },
+      { checkoutOfferable: async () => ({ offerable: false, reason: "incident_open", checkoutUrl: null }), readOrderTimeline: async () => timeline },
+    );
+    fake.seedSession({ id: "cs_test_Net" });
+    fake.inject("expireCheckoutSession", new PaymentProviderError("ambiguous", "network", null));
+    expect(await service.startCheckout({ ownerId: OWNER, memorialId: MEMORIAL })).toEqual({ status: "refused", reason: "incident_open" });
+    expect(fake.session("cs_test_Net").status).toBe("open");
+    expect(synced).toEqual(["cs_test_Net:offer_withdrawn"]);
   });
   it("a definitive refusal on the first call is a proven failure", async () => {
     const { fake, repository, service } = setup(create);

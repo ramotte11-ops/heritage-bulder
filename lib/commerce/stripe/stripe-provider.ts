@@ -36,6 +36,11 @@ export interface StripeProviderOptions {
   apiKey: string;
   /** Tests seulement : client HTTP simulé (aucune connexion). */
   httpClient?: Stripe.HttpClient;
+  /**
+   * R2 — délai de CHAQUE requête, évalué à son départ (temps restant d'une
+   * exécution bornée). Absent : 20 s.
+   */
+  requestTimeoutMs?: () => number;
 }
 
 export function createStripeClient(options: StripeProviderOptions): Stripe {
@@ -178,13 +183,15 @@ function refundOf(refund: Stripe.Refund): ProviderRefund {
 
 export function createStripeProvider(options: StripeProviderOptions): PaymentProvider {
   const stripe = createStripeClient(options);
+  const timed = (extra: Stripe.RequestOptions = {}): Stripe.RequestOptions =>
+    options.requestTimeoutMs ? { ...extra, timeout: Math.max(1, Math.min(REQUEST_TIMEOUT_MS, Math.floor(options.requestTimeoutMs()))) } : extra;
 
   return {
     async retrievePrice(reference: PriceReference) {
       if ("priceId" in reference) {
-        return priceOf(await call(() => stripe.prices.retrieve(reference.priceId, { expand: ["product"] })));
+        return priceOf(await call(() => stripe.prices.retrieve(reference.priceId, { expand: ["product"] }, timed())));
       }
-      const list = await call(() => stripe.prices.list({ lookup_keys: [reference.lookupKey], active: true, limit: 2, expand: ["data.product"] }));
+      const list = await call(() => stripe.prices.list({ lookup_keys: [reference.lookupKey], active: true, limit: 2, expand: ["data.product"] }, timed()));
       if (list.data.length !== 1) throw new PaymentProviderError("definitive", list.data.length === 0 ? "price_not_found" : "price_ambiguous");
       return priceOf(list.data[0]);
     },
@@ -194,7 +201,7 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
         if (!CHECKOUT_CREATE_PARAM_KEYS.has(key)) throw new PaymentProviderError("definitive", "unexpected_create_param");
       }
       const created = await call(() =>
-        stripe.checkout.sessions.create(params as Stripe.Checkout.SessionCreateParams, { idempotencyKey }),
+        stripe.checkout.sessions.create(params as Stripe.Checkout.SessionCreateParams, timed({ idempotencyKey })),
       );
       return {
         id: created.id,
@@ -206,11 +213,11 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
     },
 
     async retrieveCheckoutSession(sessionId) {
-      return sessionOf(await call(() => stripe.checkout.sessions.retrieve(sessionId, { expand: SESSION_EXPAND })));
+      return sessionOf(await call(() => stripe.checkout.sessions.retrieve(sessionId, { expand: SESSION_EXPAND }, timed())));
     },
 
     async expireCheckoutSession(sessionId) {
-      await call(() => stripe.checkout.sessions.expire(sessionId));
+      await call(() => stripe.checkout.sessions.expire(sessionId, {}, timed()));
     },
 
     async listCheckoutSessions({ createdGte, createdLte, startingAfter, limit }) {
@@ -219,7 +226,7 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
           created: { gte: createdGte, lte: createdLte },
           limit: Math.max(1, Math.min(100, limit)),
           ...(startingAfter ? { starting_after: startingAfter } : {}),
-        }),
+        }, timed()),
       );
       return {
         hasMore: page.has_more,
@@ -236,20 +243,20 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
     },
 
     async retrievePaymentIntent(paymentIntentId) {
-      return paymentIntentOf(await call(() => stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge"] })));
+      return paymentIntentOf(await call(() => stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge"] }, timed())));
     },
 
     async retrieveRefund(refundId) {
-      return refundOf(await call(() => stripe.refunds.retrieve(refundId)));
+      return refundOf(await call(() => stripe.refunds.retrieve(refundId, {}, timed())));
     },
 
     async listRefundsForCharge(chargeId, startingAfter) {
-      const page = await call(() => stripe.refunds.list({ charge: chargeId, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) }));
+      const page = await call(() => stripe.refunds.list({ charge: chargeId, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) }, timed()));
       return { refunds: page.data.map(refundOf), hasMore: page.has_more };
     },
 
     async retrieveDispute(disputeId) {
-      const dispute = await call(() => stripe.disputes.retrieve(disputeId));
+      const dispute = await call(() => stripe.disputes.retrieve(disputeId, {}, timed()));
       return {
         id: dispute.id,
         status: dispute.status,

@@ -74,6 +74,15 @@ describe("commerce configuration — closed by default", () => {
     const custom = readCommerceCheckoutConfig({ ...checkoutEnv, HERITAGE_CHECKOUT_PRICE_ID: undefined, HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY: "unit_key", HERITAGE_CHECKOUT_EXPECTED_AMOUNT: "12900" });
     expect(custom.status === "configured" && custom.config).toMatchObject({ price: { lookupKey: "unit_key" }, expectedAmountCents: 12_900 });
   });
+  it("R2/R3: reconciliation budget 20 s by default, 5 to 25 s; absence proof untrusted unless explicitly 'trusted'", () => {
+    const env = { ...base, HERITAGE_COMMERCE_RECONCILE: "enabled" };
+    expect(readCommerceReconcileConfig(env)).toEqual({ status: "configured", config: { environment: "test", restrictedKey: KEY, deadlineMs: 20_000, absenceProofTrusted: false } });
+    expect(readCommerceReconcileConfig({ ...env, HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS: "25", HERITAGE_COMMERCE_ABSENCE_PROOF: "trusted" })).toMatchObject({ config: { deadlineMs: 25_000, absenceProofTrusted: true } });
+    for (const bad of ["4", "26", "30", "20.5", "x"]) {
+      expect(readCommerceReconcileConfig({ ...env, HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS: bad })).toEqual({ status: "incomplete", invalid: ["HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS"] });
+    }
+    expect(readCommerceReconcileConfig({ ...env, HERITAGE_COMMERCE_ABSENCE_PROOF: "true" })).toEqual({ status: "incomplete", invalid: ["HERITAGE_COMMERCE_ABSENCE_PROOF"] });
+  });
   it("builds the runtime only when configured and enabled", () => {
     expect(commerceCheckoutRuntime(checkoutEnv)).not.toBeNull();
     expect(providerFactory).toHaveBeenCalledWith({ apiKey: KEY });

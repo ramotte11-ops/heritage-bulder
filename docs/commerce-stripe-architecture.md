@@ -144,3 +144,70 @@ Les quatre migrations acceptées ne sont pas modifiées. Ajouts ciblés :
 5. **Orphelins** : `next_check_at` et `check_attempts` sur `commerce_payments`, et `claim_commerce_orphan_payments_v1` (SKIP LOCKED, borné).
 
 Ordre des verrous I1 inchangé. Droits : service_role seulement, SECURITY DEFINER, `search_path` vide.
+
+## Consolidation 10-C.1-B-R1
+
+### R1 — dernier contrôle avant toute remise d'URL
+
+`checkout-service.ts:offer()` est désormais le **seul** chemin qui remet une URL à la famille, que la session vienne d'être créée ou qu'elle soit **réutilisée** (`reuse`).
+
+L'URL remise est celle que `commerce_checkout_offerable_v1` confirme à cet instant, jamais celle de la décision SQL initiale. Une session qui n'est plus proposable est traitée ainsi :
+- pas d'URL ;
+- `readOrderTimeline` donne l'identifiant de la session ;
+- expiration chez Stripe ;
+- **relecture**.
+
+Si le paiement a gagné la course, Stripe refuse l'expiration et la relecture applique l'encaissement selon le contrat : `refused_deleted` et P1, ou `held`. Un échec d'expiration n'efface rien : la commande reste ouverte, et le rapprochement l'expire ensuite (`must_expire`).
+
+La fenêtre entre ce contrôle et un paiement chez Stripe ne peut pas être supprimée. Les paiements tardifs restent traités par B4 et B6.
+
+### R2 — budget de durée du rapprochement
+
+Deux budgets se complètent :
+
+| Budget | Valeur | Rôle |
+|---|---|---|
+| Appels | 120 | Nombre total d'appels Stripe par exécution |
+| Durée globale | 20 s par défaut, 5 à 25 s (`HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS`) | Fonction planifiée Netlify : 30 s, H-NETLIFY |
+| Réserve finale | 4 s | Jamais entamée par une opération nouvelle : laisse finir les écritures en cours |
+| Délai par appel | au plus 8 s, et au plus le temps restant hors réserve | Transmis au SDK (`timeout` par requête, annulation réelle par `AbortSignal`) et imposé aussi par une course |
+| Plancher de départ | 1,5 s | En deçà, aucun appel ni aucune opération n'est commencé |
+
+Aucune opération nouvelle n'est commencée après l'échéance : commande, événement, orphelin, page d'inventaire, appel.
+
+Une opération interrompue n'est jamais classée définitivement :
+- un appel coupé est classé `ambiguous` (il a pu s'exécuter chez Stripe) ;
+- un événement est clos en `retry` ;
+- un inventaire est incomplet.
+
+Les éléments revendiqués mais non traités sont repris à l'expiration de leur bail :
+- événements : durée de l'exécution + 30 s ;
+- commandes : `next_reconcile_at` ;
+- orphelins : `next_check_at`.
+
+Le bilan indique `stoppedBy` : `time_budget`, `call_budget` ou rien. Aucune tâche planifiée n'est créée.
+
+### R3 — preuve d'absence
+
+Quatre conditions distinctes, toutes requises :
+
+1. **Couverture de la fenêtre** : [création − 6 min, maintenant − 5 min]. Les 5 dernières minutes ne sont jamais lues (délai d'indexation). La fenêtre doit être close au moins 6 min après la dernière tentative.
+2. **Exhaustivité technique du parcours** : jusqu'à `has_more = false`. Le parcours est incomplet dès qu'apparaît l'un de ces faits : erreur, budget, page vide annonçant une suite, curseur répété, objet en double, objet hors fenêtre ou de l'autre mode, limite de pages.
+3. **Cohérence** : un **second parcours** complet doit rendre exactement le même ensemble. Sinon l'inventaire est contradictoire (objet apparu ou disparu).
+4. **Garantie fournisseur** : Stripe ne documente ni l'ordre ni l'exhaustivité de `checkout.sessions.list` par fenêtre de création (H-INV). Tant qu'elle n'est pas levée, une absence en **live** n'est jamais soumise comme complète. La commande reste bloquée, reprise, et signalée : incident `creation_unresolved` après un jour. En **test**, sans argent réel, l'absence cohérente est retenue. `HERITAGE_COMMERCE_ABSENCE_PROOF=trusted` ne s'active que sur GO PO.
+
+Toute session de la commande trouvée par l'un ou l'autre parcours, même expirée, est appliquée, et il n'y a alors jamais de preuve d'absence.
+
+### R4 — observations financières désordonnées
+
+`observed_at` n'est **pas** une date Stripe : aucune n'est fournie pour un changement de statut. C'est l'instant où HERITAGE **émet** la lecture, une borne inférieure de l'état lu ; il était auparavant pris à l'arrivée de la réponse.
+
+Le contrat SQL est explicite (migration `20261210095000_chef10_c1b_r1_financial_observations.sql`) :
+- une observation **plus ancienne** que l'état connu n'écrase rien. Elle reste un fait du journal, une seule fois ;
+- une observation plus récente ne change le statut que par une **évolution légitime** (`commerce_financial_transition_ok_v1`, fermeture transitive du cycle de vie, H-STATUS). Sinon : `reread`, rien n'est écrit, l'application relit plus tard. L'événement passe en `retry`, puis en `intervention` au-delà du nombre d'essais ;
+- un montant changé : `reread` ;
+- une date future est refusée.
+
+Conséquences :
+- **pas de double comptabilisation** : le journal est unique par objet et statut, et le recalcul est inchangé ;
+- **décisions d'administration protégées** : les états qu'elles lisent ne régressent plus.

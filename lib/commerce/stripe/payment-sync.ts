@@ -54,6 +54,16 @@ function failure(error: unknown): SyncOutcome {
   throw error;
 }
 
+/**
+ * R4 : `deferred` (paiement encore inconnu) et `reread` (observation qui
+ * contredirait un état plus récent) ne sont JAMAIS un traitement définitif.
+ */
+function recordedOutcome(outcome: string): SyncOutcome {
+  if (outcome === "deferred") return { result: "deferred", code: "payment_unknown" };
+  if (outcome === "reread") return { result: "retry", code: "observation_conflict" };
+  return { result: "applied", code: null };
+}
+
 const merge = (outcomes: readonly SyncOutcome[]): SyncOutcome => {
   for (const level of ["retry", "deferred"] as const) {
     const found = outcomes.find((outcome) => outcome.result === level);
@@ -78,11 +88,12 @@ export function createPaymentSync({ provider, repository, environment, now }: Pa
   }
 
   async function recordRefundObject(refundId: string): Promise<SyncOutcome> {
+    // R4 : l'observation est datée AVANT la lecture (borne inférieure de l'état lu).
+    const at = observedAt();
     const refund = await provider.retrieveRefund(refundId);
     const payload = normalizeRefund(refund);
     if (payload === null) return { result: "noop", code: "not_a_payment" };
-    const recorded = await repository.recordRefund(payload, observedAt());
-    return recorded.outcome === "deferred" ? { result: "deferred", code: "payment_unknown" } : { result: "applied", code: null };
+    return recordedOutcome((await repository.recordRefund(payload, at)).outcome);
   }
 
   async function syncRefund(refundId: string): Promise<SyncOutcome> {
@@ -99,12 +110,12 @@ export function createPaymentSync({ provider, repository, environment, now }: Pa
       const outcomes: SyncOutcome[] = [];
       let startingAfter: string | undefined;
       for (let page = 0; page < MAX_REFUND_PAGES; page += 1) {
+        const at = observedAt();
         const { refunds, hasMore } = await provider.listRefundsForCharge(chargeId, startingAfter);
         for (const refund of refunds) {
           const payload = normalizeRefund(refund);
           if (payload === null) continue;
-          const recorded = await repository.recordRefund(payload, observedAt());
-          outcomes.push(recorded.outcome === "deferred" ? { result: "deferred", code: "payment_unknown" } : { result: "applied", code: null });
+          outcomes.push(recordedOutcome((await repository.recordRefund(payload, at)).outcome));
         }
         if (!hasMore || refunds.length === 0) return merge(outcomes);
         startingAfter = refunds[refunds.length - 1].id;
@@ -118,19 +129,20 @@ export function createPaymentSync({ provider, repository, environment, now }: Pa
 
   async function syncDispute(disputeId: string, eventType: string | null): Promise<SyncOutcome> {
     try {
+      const at = observedAt();
       const dispute = await provider.retrieveDispute(disputeId);
       const normalized = normalizeDispute(dispute);
       if (normalized === null) return { result: "noop", code: "not_a_payment" };
       const movements = new Set(normalized.fundsMovements);
       if (eventType === "charge.dispute.funds_withdrawn") movements.add("withdrawn");
       if (eventType === "charge.dispute.funds_reinstated") movements.add("reinstated");
-      const at = observedAt();
-      const first = await repository.recordDispute(normalized.payload, at, null);
-      if (first.outcome === "deferred") return { result: "deferred", code: "payment_unknown" };
+      const first = recordedOutcome((await repository.recordDispute(normalized.payload, at, null)).outcome);
+      if (first.result !== "applied") return first;
+      const outcomes: SyncOutcome[] = [first];
       for (const movement of ["withdrawn", "reinstated"] as const) {
-        if (movements.has(movement)) await repository.recordDispute(normalized.payload, at, movement);
+        if (movements.has(movement)) outcomes.push(recordedOutcome((await repository.recordDispute(normalized.payload, at, movement)).outcome));
       }
-      return { result: "applied", code: null };
+      return merge(outcomes);
     } catch (error) {
       return failure(error);
     }

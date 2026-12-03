@@ -710,9 +710,35 @@ check "C1B B6: the orphan claim is bounded, leases by postponing (5 min backoff)
   "$(svc "select count(*) from claim_commerce_orphan_payments_v1('test',1);")|$(cm_q "select count(*) from commerce_payments where role<>'orphan' and check_attempts>0;")|$(cm_q "select count(*) from commerce_payments where role='orphan' and check_attempts=1;")|$(cm_q "select bool_and(next_check_at between now() + interval '4 minutes' and now() + interval '6 minutes') from commerce_payments where role='orphan' and check_attempts=1;")"
 check "C1B B6: a second claim takes the remaining orphans only" "$((CM_ORPH_DUE - 1))" "$(svc "select count(*) from claim_commerce_orphan_payments_v1('test',100);")"
 
+echo "-- C1B-R1-R4 : observations financières désordonnées (10-C.1-B-R1)"
+check "C1B R4: the transition helper is internal (no client role, not even service_role)" "0" \
+  "$(cm_q "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace, unnest(array['anon','authenticated','service_role']) r
+            where n.nspname='public' and p.proname='commerce_financial_transition_ok_v1' and has_function_privilege(r, p.oid, 'execute');")"
+CM_MR4=$(cm_draft c1b-r4); CM_OR4=$(cm_open "$CM_MR4"); cm_apply "$CM_OR4" complete paid >/dev/null
+CM_PIR4=$(cm_q "select payment_intent_id from commerce_orders where id='$CM_OR4';")
+cm_rf() { # $1 status, $2 observed_at expression, $3 amount -> outcome|observation-or-reason
+  svc "select (r->>'outcome')||'|'||coalesce(r->>'observation', r->>'reason') from (select record_commerce_refund_v1('test','{\"object_id\":\"re_C1bR4\",\"payment_intent_id\":\"$CM_PIR4\",\"amount\":${3:-4000},\"currency\":\"eur\",\"status\":\"$1\"}'::jsonb,$2) r) t;"
+}
+cm_rstate() { cm_q "select f.status||'|'||p.financial_state||'|'||p.amount_refunded||'|'||p.amount_refund_pending from commerce_financial_objects f join commerce_payments p on p.id=f.payment_id where f.stripe_object_id='re_C1bR4';"; }
+check "C1B R4: pending then succeeded (later observation): the legitimate evolution is applied" "applied|new|applied|new|succeeded|partially_refunded|4000|0" \
+  "$(cm_rf pending "now() - interval '10 minutes'")|$(cm_rf succeeded "now() - interval '5 minutes'")|$(cm_rstate)"
+check "C1B R4: an OLDER observation arriving late never overwrites (fact kept in the ledger once)" "applied|older|succeeded|partially_refunded|4000|0|2" \
+  "$(cm_rf pending "now() - interval '20 minutes'")|$(cm_rstate)|$(cm_q "select count(*) from commerce_ledger_entries where stripe_object_id='re_C1bR4';")"
+check "C1B R4: a NEWER observation that would regress (stale read) is not applied: reread requested" "reread|status_regression|succeeded|partially_refunded|4000|0" \
+  "$(cm_rf pending "now() - interval '1 minute'")|$(cm_rstate)"
+check "C1B R4: a changed amount is never applied: reread requested" "reread|amount_changed|succeeded" \
+  "$(cm_rf succeeded "now()" 5000)|$(cm_rstate | cut -d'|' -f1)"
+check "C1B R4: a succeeded refund that later fails is a legitimate evolution: no longer counted" "applied|new|failed|collected|0|0" \
+  "$(cm_rf failed "now()")|$(cm_rstate)"
+check "C1B R4: replaying the same observation is idempotent; an observation dated in the future is refused" "applied|0|1" \
+  "$(cm_rf failed "now()" | cut -d'|' -f1)|$(cm_q "select count(*) - 3 from commerce_ledger_entries where stripe_object_id='re_C1bR4';")|$(cm_err "select record_commerce_refund_v1('test','{\"object_id\":\"re_C1bR4\",\"payment_intent_id\":\"$CM_PIR4\",\"amount\":4000,\"currency\":\"eur\",\"status\":\"failed\"}'::jsonb, now() + interval '1 hour');" | grep -c 'invalid commerce financial object')"
+cm_du() { svc "select (r->>'outcome')||'|'||coalesce(r->>'observation', r->>'reason') from (select record_commerce_dispute_v1('test','{\"object_id\":\"du_C1bR4\",\"payment_intent_id\":\"$CM_PIR4\",\"amount\":11900,\"currency\":\"eur\",\"status\":\"$1\"}'::jsonb,$2) r) t;"; }
+check "C1B R4: dispute lost then an older needs_response, then a stale newer under_review, then a legitimate appeal" "applied|new|applied|older|reread|status_regression|applied|new|appeal_needs_response|disputed" \
+  "$(cm_du lost "now() - interval '3 minutes'")|$(cm_du needs_response "now() - interval '9 minutes'")|$(cm_du under_review "now() - interval '2 minutes'")|$(cm_du appeal_needs_response "now() - interval '1 minute'")|$(cm_q "select f.status||'|'||p.financial_state from commerce_financial_objects f join commerce_payments p on p.id=f.payment_id where f.stripe_object_id='du_C1bR4';")"
+
 echo "-- C1B-E2E : orchestration Stripe simulée de bout en bout sur le contrat SQL (10-C.1-B, CI-11-01)"
 # Hommages brouillons, propriétaires à adresse vérifiée : un par scénario.
-CM_E2E_MEMS=$(for i in $(seq 1 26); do cm_draft "c1b-e2e$i"; done | tr '\n' ' ')
+CM_E2E_MEMS=$(for i in $(seq 1 32); do cm_draft "c1b-e2e$i"; done | tr '\n' ' ')
 CM_E2E_NODE="${COMMERCE_E2E_NODE:-node}"
 COMMERCE_E2E_PSQL="$DB" COMMERCE_E2E_MEMORIALS="$CM_E2E_MEMS" "$CM_E2E_NODE" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types \
   --import "$REPO_ROOT/scripts/db/commerce-e2e/loader.mjs" "$REPO_ROOT/scripts/db/commerce-e2e/run.ts" >"$CM_DIR/e2e.out" 2>"$CM_DIR/e2e.err" || true
@@ -726,6 +752,6 @@ done <"$CM_DIR/e2e.out"
 # Le SDK Stripe s'annonce sur stderr quand il détecte Claude Code (CLAUDECODE) : ni erreur ni donnée, exclu.
 grep -v -e '^$' -e '^<claude-code-hint ' "$CM_DIR/e2e.err" >"$CM_DIR/e2e.err.real" || true
 [ -s "$CM_DIR/e2e.err.real" ] && sed 's/^/  [stderr] /' "$CM_DIR/e2e.err.real" | head -n 5
-check "C1B E2E: the runner produced all its 45 checks, without error output" "45|0" "$CM_E2E_CHECKS|$(wc -l <"$CM_DIR/e2e.err.real" | tr -d ' ')"
+check "C1B E2E: the runner produced all its 52 checks, without error output" "52|0" "$CM_E2E_CHECKS|$(wc -l <"$CM_DIR/e2e.err.real" | tr -d ' ')"
 
 $DB -c "drop schema c1a_bench cascade;" >/dev/null

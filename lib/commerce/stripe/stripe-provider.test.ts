@@ -148,6 +148,19 @@ describe("Stripe adapter (offline)", () => {
     expect(classifyStripeError(new Error("x"))).toMatchObject({ kind: "ambiguous", code: "unexpected" });
   });
 
+  it("R2: applies the remaining-time budget as the SDK timeout of each request (ambiguous when cut)", async () => {
+    // Comme le vrai fetch : ne répond jamais, mais respecte le signal d'annulation.
+    const fetchFn = ((_input: string | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)))) as typeof fetch;
+    let budget = 80;
+    const provider = createStripeProvider({ apiKey: "rk_test_UnitOnly000000", httpClient: Stripe.createFetchHttpClient(fetchFn), requestTimeoutMs: () => budget });
+    const started = Date.now();
+    await expect(provider.retrieveRefund("re_Unit")).rejects.toMatchObject({ kind: "ambiguous" });
+    expect(Date.now() - started).toBeLessThan(2_000);
+    budget = 0;
+    await expect(provider.retrieveRefund("re_Unit")).rejects.toMatchObject({ kind: "ambiguous" });
+  });
+
   it("reads dispute fund movements from its balance transactions", async () => {
     const { provider } = fakeStripe(() => ({ status: 200, body: { id: "du_Unit", object: "dispute", status: "lost", amount: 11900, currency: "eur", payment_intent: "pi_Unit", charge: "ch_Unit", balance_transactions: [{ amount: -11900 }, { amount: 11900 }] } }));
     expect(await provider.retrieveDispute("du_Unit")).toEqual({ id: "du_Unit", status: "lost", amount: 11900, currency: "eur", paymentIntentId: "pi_Unit", chargeId: "ch_Unit", fundsMovements: [-11900, 11900] });

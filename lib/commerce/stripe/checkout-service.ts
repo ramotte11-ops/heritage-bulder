@@ -85,17 +85,31 @@ export function createCheckoutService({ config, provider, repository, sync }: Ch
   const successUrl = `${config.siteOrigin}/owner/commerce/retour?session_id={CHECKOUT_SESSION_ID}`;
   const cancelUrl = (memorialId: string) => `${config.siteOrigin}/owner/commerce/annule?memorial=${memorialId}`;
 
-  async function offer(orderId: string, sessionId: string): Promise<StartCheckoutResult> {
+  /**
+   * R1 — DERNIER contrôle avant toute remise d'URL, sur TOUS les chemins
+   * (création, réutilisation) : entre la décision SQL initiale et la remise,
+   * l'hommage peut avoir été fermé, converti, ou un incident bloquant
+   * ouvert. Non proposable : aucune URL n'est remise ; la session est
+   * expirée chez Stripe puis RELUE, de sorte qu'un paiement qui aurait gagné
+   * la course est appliqué selon le contrat (refused_deleted, held…). Un échec
+   * d'expiration n'efface rien : la commande reste ouverte et la reprise la
+   * traitera. La fenêtre entre ce contrôle et le paiement chez Stripe ne peut
+   * pas être supprimée : les paiements tardifs restent traités par B4/B6.
+   */
+  async function offer(orderId: string, knownSessionId: string | null): Promise<StartCheckoutResult> {
     const offerable = await repository.checkoutOfferable(orderId);
     if (offerable.offerable && offerable.checkoutUrl) return { status: "redirect", checkoutUrl: offerable.checkoutUrl };
-    // Fermée entre-temps (suppression, incident…) : jamais proposée, expirée.
+    const refused: StartCheckoutResult = { status: "refused", reason: offerable.reason ?? "not_offerable" };
+    const sessionId = knownSessionId ?? (await repository.readOrderTimeline(orderId))?.checkoutSessionId ?? null;
+    if (sessionId === null) return refused;
     try {
       await provider.expireCheckoutSession(sessionId);
     } catch {
-      // Déjà terminée ou injoignable : la reprise l'expirera (must_expire).
+      // Déjà terminée (payée, expirée) ou injoignable : la relecture tranche ;
+      // sinon la reprise s'en charge. Rien n'est effacé.
     }
     await sync.syncSession(sessionId, "offer_withdrawn");
-    return { status: "refused", reason: offerable.reason ?? "not_offerable" };
+    return refused;
   }
 
   async function create(orderId: string, idempotencyKey: string, params: Record<string, unknown>, firstCall: boolean): Promise<StartCheckoutResult> {
@@ -154,7 +168,8 @@ export function createCheckoutService({ config, provider, repository, sync }: Ch
           case "create":
             return await create(begun.orderId, begun.idempotencyKey, begun.createParams, true);
           case "reuse":
-            return { status: "redirect", checkoutUrl: begun.checkoutUrl };
+            // Jamais l'URL de la décision initiale : celle confirmée au dernier contrôle.
+            return await offer(begun.orderId, null);
           case "in_progress":
             return { status: "in_progress", reason: begun.reason };
           case "refused":

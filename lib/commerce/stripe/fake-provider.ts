@@ -61,6 +61,7 @@ export class FakeStripe implements PaymentProvider {
   private readonly disputes = new Map<string, ProviderDispute>();
   private readonly injected = new Map<Method, Injected[]>();
   private readonly hooks = new Map<Method, Array<() => Promise<void> | void>>();
+  private readonly pageAlterations: Array<(page: { sessions: ProviderSessionSummary[]; hasMore: boolean }) => { sessions: ProviderSessionSummary[]; hasMore: boolean }> = [];
 
   constructor(options: { livemode?: boolean; nowSeconds?: number } = {}) {
     this.livemode = options.livemode ?? false;
@@ -214,6 +215,14 @@ export class FakeStripe implements PaymentProvider {
       };
     });
   }
+  /** Recule la date de création d'une session (cohérence avec une horloge de commande reculée). */
+  backdate(sessionId: string, seconds: number): void {
+    this.update(sessionId, (session) => ({ ...session, created: session.created - seconds }));
+  }
+  /** Altère la PROCHAINE page d'inventaire renvoyée (curseur répété, objet en double…). */
+  alterNextPage(change: (page: { sessions: ProviderSessionSummary[]; hasMore: boolean }) => { sessions: ProviderSessionSummary[]; hasMore: boolean }): void {
+    this.pageAlterations.push(change);
+  }
   expireNow(sessionId: string): void {
     this.update(sessionId, (session) => ({ ...session, status: "expired" }));
   }
@@ -316,6 +325,7 @@ export class FakeStripe implements PaymentProvider {
   async listCheckoutSessions(query: { createdGte: number; createdLte: number; startingAfter?: string; limit: number }) {
     const injected = this.take("listCheckoutSessions");
     if (injected) throw injected.error;
+    await this.inFlight("listCheckoutSessions");
     const all = [...this.sessions.values()]
       .map((stored) => stored.session)
       .filter((session) => session.created >= query.createdGte && session.created <= query.createdLte)
@@ -332,7 +342,9 @@ export class FakeStripe implements PaymentProvider {
       clientReferenceId: session.clientReferenceId,
       metadataOrderId: session.metadata.heritage_order_id ?? null,
     }));
-    return { sessions, hasMore: start + page.length < all.length };
+    const result = { sessions, hasMore: start + page.length < all.length };
+    const alteration = this.pageAlterations.shift();
+    return alteration ? alteration(result) : result;
   }
 
   async retrievePaymentIntent(paymentIntentId: string) {
@@ -347,7 +359,10 @@ export class FakeStripe implements PaymentProvider {
     if (injected) throw injected.error;
     const refund = this.refunds.get(refundId);
     if (!refund) throw new PaymentProviderError("definitive", "resource_missing", 404);
-    return { ...refund };
+    // État lu MAINTENANT ; la réponse peut arriver plus tard (action « en vol »).
+    const snapshot = { ...refund };
+    await this.inFlight("retrieveRefund");
+    return snapshot;
   }
 
   async listRefundsForCharge(chargeId: string, startingAfter?: string) {
@@ -364,6 +379,8 @@ export class FakeStripe implements PaymentProvider {
     if (injected) throw injected.error;
     const dispute = this.disputes.get(disputeId);
     if (!dispute) throw new PaymentProviderError("definitive", "resource_missing", 404);
-    return { ...dispute, fundsMovements: [...dispute.fundsMovements] };
+    const snapshot = { ...dispute, fundsMovements: [...dispute.fundsMovements] };
+    await this.inFlight("retrieveDispute");
+    return snapshot;
   }
 }

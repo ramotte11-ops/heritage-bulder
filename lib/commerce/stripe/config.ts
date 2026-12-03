@@ -99,10 +99,24 @@ export function readCommerceCheckoutConfig(env: Env = process.env): ConfigRead<C
   return { status: "configured", config: { ...base, price, productId, expectedAmountCents, siteOrigin } };
 }
 
-export function readCommerceReconcileConfig(env: Env = process.env): ConfigRead<CommerceBaseConfig> {
+/** R2 — durée d'une exécution du rapprochement : 20 s par défaut, de 5 à 25 s (fonction planifiée Netlify : 30 s). */
+export const DEFAULT_RECONCILE_BUDGET_SECONDS = 20;
+
+export interface CommerceReconcileConfig extends CommerceBaseConfig {
+  deadlineMs: number;
+  /** R3 — preuve d'absence retenue en LIVE (GO PO, H-INV levée). Défaut : non. */
+  absenceProofTrusted: boolean;
+}
+
+export function readCommerceReconcileConfig(env: Env = process.env): ConfigRead<CommerceReconcileConfig> {
   if (env.HERITAGE_COMMERCE_RECONCILE !== "enabled") return { status: "disabled" };
   const invalid: string[] = [];
   const base = readBase(env, invalid);
-  if (base === null) return { status: "incomplete", invalid };
-  return { status: "configured", config: base };
+  const budgetText = env.HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS ?? "";
+  const budget = budgetText === "" ? DEFAULT_RECONCILE_BUDGET_SECONDS : /^[0-9]{1,2}$/.test(budgetText) ? Number(budgetText) : NaN;
+  if (!(budget >= 5 && budget <= 25)) invalid.push("HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS");
+  const proof = env.HERITAGE_COMMERCE_ABSENCE_PROOF ?? "";
+  if (proof !== "" && proof !== "trusted") invalid.push("HERITAGE_COMMERCE_ABSENCE_PROOF");
+  if (base === null || invalid.length > 0) return { status: "incomplete", invalid };
+  return { status: "configured", config: { ...base, deadlineMs: budget * 1000, absenceProofTrusted: proof === "trusted" } };
 }

@@ -92,7 +92,22 @@ async function access(memorial: string): Promise<string> {
 async function incident(order: string, type: string): Promise<string> {
   return q(`select coalesce(string_agg(priority||':'||state||':'||recommended_action, ',' order by created_at),'-') from commerce_incidents where order_id='${order}' and incident_type='${type}';`);
 }
+const INTERVAL_SECONDS: Record<string, number> = { "3 minutes": 180, "3 hours": 10_800, "1 day": 86_400 };
+/**
+ * Recule l'horloge d'une commande ET, chez le Stripe simulé, la date de
+ * création de ses sessions : les deux vieillissent ensemble, comme en réalité
+ * (l'inventaire R3 ne lit pas les 5 dernières minutes).
+ */
 async function shift(order: string, interval: string): Promise<void> {
+  const seconds = INTERVAL_SECONDS[interval];
+  if (seconds === undefined) throw new Error(`unknown interval ${interval}`);
+  for (const id of fake.sessionIds()) {
+    const session = fake.session(id);
+    if (session.clientReferenceId === order || session.metadata.heritage_order_id === order) fake.backdate(id, seconds);
+  }
+  await shiftOrderOnly(order, interval);
+}
+async function shiftOrderOnly(order: string, interval: string): Promise<void> {
   await q(`set session_replication_role = replica;
     update commerce_orders set create_started_at = create_started_at - interval '${interval}',
       last_create_attempt_at = last_create_attempt_at - interval '${interval}', replay_deadline = replay_deadline - interval '${interval}',
@@ -293,7 +308,8 @@ async function main(): Promise<void> {
   await start(m7);
   const o7 = await orderOf(m7);
   await shift(o7, "3 hours");
-  for (let i = 0; i < 120; i += 1) fake.seedSession({ clientReferenceId: randomUUID(), created: nowSec() - 60 });
+  // Bruit DANS la fenêtre d'inventaire de la commande reculée de 3 h.
+  for (let i = 0; i < 120; i += 1) fake.seedSession({ clientReferenceId: randomUUID(), created: nowSec() - 3 * 3600 + 600 });
   await due(o7);
   await reconcile({ inventoryPages: 1 });
   const afterTruncated = (await state(o7)).split("|")[0];
@@ -598,6 +614,132 @@ async function main(): Promise<void> {
     "CI-11-01 (7): no resurrection: replayed notification and reconciliation leave the deleted memorial deleted, no upgrade",
     "avis|true|avis|true|0|0",
     `${await access(mc4)}|${await access(mc2)}|${await q(`select count(*) from memorial_access_events where memorial_id in ('${mc4}','${mc2}') and event='access.upgraded';`)}|${await q(`select count(*) from commerce_orders where memorial_id in ('${mc4}','${mc2}') and grant_state='granted';`)}`,
+  );
+
+  // ================================================================ 10-C.1-B-R1
+  // R1 — dernier contrôle avant remise, chemin « reuse » : l'état change entre
+  // la décision SQL (réutiliser) et la remise de l'URL.
+  async function reuseRace(memorial: string, between: () => Promise<void>) {
+    let armed = true;
+    const racing = {
+      ...repository,
+      beginCheckout: async (input: Parameters<typeof repository.beginCheckout>[0]) => {
+        const begun = await repository.beginCheckout(input);
+        if (armed && begun.outcome === "reuse") {
+          armed = false;
+          await between();
+        }
+        return begun;
+      },
+    };
+    tick();
+    return createCheckoutService({ config, provider: fake, repository: racing, sync }).startCheckout({ ownerId: await ownerOf(memorial), memorialId: memorial });
+  }
+  const mr1a = nextMemorial();
+  await start(mr1a);
+  const or1a = await orderOf(mr1a);
+  const sr1a = await sessionOf(or1a);
+  const reuseA = await reuseRace(mr1a, async () => {
+    await closeMemorial(mr1a);
+  });
+  check(
+    "C1B-R1 R1: reuse decided, then the memorial is closed before hand-off: no URL, session expired at Stripe, order expired, no rights",
+    "refused:memorial_closed|expired|expired|not_applicable|avis|true",
+    `${reuseA.status}:${"reason" in reuseA ? reuseA.reason : ""}|${fake.session(sr1a).status}|${(await state(or1a)).split("|").slice(0, 2).join("|")}|${await access(mr1a)}`,
+  );
+  const mr1b = nextMemorial();
+  await start(mr1b);
+  const or1b = await orderOf(mr1b);
+  const sr1b = await sessionOf(or1b);
+  const reuseB = await reuseRace(mr1b, async () => {
+    await svc(`select outcome from upgrade_memorial_access_v1('${mr1b}','${await ownerOf(mr1b)}','admin','e2e-reuseB');`);
+  });
+  check(
+    "C1B-R1 R1: reuse decided, then the memorial is converted by another channel: no URL, session expired, no second payment possible",
+    "refused:already_complete|expired|complet",
+    `${reuseB.status}:${"reason" in reuseB ? reuseB.reason : ""}|${fake.session(sr1b).status}|${(await access(mr1b)).split("|")[0]}`,
+  );
+  const mr1c = nextMemorial();
+  await start(mr1c);
+  const or1c = await orderOf(mr1c);
+  const sr1c = await sessionOf(or1c);
+  const reuseC = await reuseRace(mr1c, async () => {
+    fake.pay(sr1c);
+    await closeMemorial(mr1c);
+  });
+  check(
+    "C1B-R1 R1: the payment won the race before the hand-off check: no URL, expiry refused by Stripe, payment applied per contract (refused_deleted, P1)",
+    "refused:memorial_closed|complete|paid|refused_deleted|collected|P1:open:refund_full_payment|avis|true",
+    `${reuseC.status}:${"reason" in reuseC ? reuseC.reason : ""}|${fake.session(sr1c).status}|${await state(or1c)}|${await incident(or1c, "deleted_memorial_payment")}|${await access(mr1c)}`,
+  );
+  const mr1d = nextMemorial();
+  await start(mr1d);
+  const or1d = await orderOf(mr1d);
+  const sr1d = await sessionOf(or1d);
+  fake.inject("expireCheckoutSession", new PaymentProviderError("ambiguous", "network", null));
+  const reuseD = await reuseRace(mr1d, async () => {
+    await closeMemorial(mr1d);
+  });
+  await due(or1d);
+  await reconcile();
+  check(
+    "C1B-R1 R1: the expiry fails (network): no URL, nothing erased; the reconciliation expires the session afterwards",
+    "refused:memorial_closed|1|expired|expired",
+    `${reuseD.status}:${"reason" in reuseD ? reuseD.reason : ""}|${await q(`select count(*) from commerce_orders where id='${or1d}';`)}|${fake.session(sr1d).status}|${(await state(or1d)).split("|")[0]}`,
+  );
+
+  // R2 — exécution coupée par son échéance, puis reprise.
+  const mr2 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("ambiguous", "timeout", null));
+  await start(mr2);
+  const or2 = await orderOf(mr2);
+  await shift(or2, "3 hours");
+  await due(or2);
+  fake.during("listCheckoutSessions", () => new Promise(() => {}));
+  const startedR2 = Date.now();
+  const cut = await reconcile({ deadlineMs: 1_500, writeReserveMs: 300, maxCallMs: 400, minCallMs: 100 });
+  const elapsedR2 = Date.now() - startedR2;
+  const afterCut = (await state(or2)).split("|")[0];
+  await due(or2);
+  await reconcile();
+  check(
+    "C1B-R1 R2: a hanging Stripe call is cut by the run's deadline: the run returns in time, nothing is concluded; the next run resumes and concludes",
+    "true|unknown|create_failed",
+    `${elapsedR2 < 2_500 && cut.absenceProven === 0}|${afterCut}|${(await state(or2)).split("|")[0]}`,
+  );
+
+  // R4 — deux lectures concurrentes d'un remboursement, réponses dans l'ordre inverse.
+  const mr4 = nextMemorial();
+  await start(mr4);
+  const or4 = await orderOf(mr4);
+  const sr4 = await sessionOf(or4);
+  const pir4 = fake.pay(sr4);
+  await deliver(sessionEvent("checkout.session.completed", sr4));
+  const chr4 = fake.session(sr4).paymentIntent!.latestCharge!.id;
+  const rer4 = fake.addRefund({ amount: 3_000, currency: "eur", status: "pending", paymentIntentId: pir4, chargeId: chr4 });
+  let releaseOld!: () => void;
+  fake.during("retrieveRefund", () => new Promise<void>((resolve) => (releaseOld = resolve)));
+  const oldRead = sync.syncRefund(rer4);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  fake.setRefundStatus(rer4, "succeeded");
+  const newRead = await sync.syncRefund(rer4);
+  releaseOld();
+  const oldOutcome = await oldRead;
+  check(
+    "C1B-R1 R4: two concurrent reads answered in reverse order: the late OLD answer never overwrites the newer state",
+    "applied|applied|succeeded|partially_refunded|3000|0|2",
+    `${newRead.result}|${oldOutcome.result}|${await q(`select status from commerce_financial_objects where stripe_object_id='${rer4}';`)}|${await q(`select financial_state||'|'||amount_refunded||'|'||amount_refund_pending from commerce_payments where payment_intent_id='${pir4}';`)}|${await q(`select count(*) from commerce_ledger_entries where stripe_object_id='${rer4}';`)}`,
+  );
+  fake.setRefundStatus(rer4, "pending");
+  const staleEvent = signedEvent("refund.updated", { id: rer4, object: "refund" });
+  const staleEventStatus = await deliver(staleEvent);
+  fake.setRefundStatus(rer4, "succeeded");
+  await q(`set session_replication_role = replica; update stripe_webhook_events set next_attempt_at = now() - interval '1 second' where event_id='${staleEvent.id}';`);
+  await reconcile();
+  check(
+    "C1B-R1 R4: a NEWER read returning a stale regressed state is not applied (500, retry); the next read concludes; the admin-facing state never regressed",
+    "500|processed|succeeded|partially_refunded",
+    `${staleEventStatus}|${await eventState(staleEvent.id)}|${await q(`select status from commerce_financial_objects where stripe_object_id='${rer4}';`)}|${await q(`select financial_state from commerce_payments where payment_intent_id='${pir4}';`)}`,
   );
 
   // ---------------------------------------------------------------- confidentialité
