@@ -6634,6 +6634,9 @@ $DB -f "$REPO_ROOT/scripts/db/photo-publication-500-contract.sql"
 echo "== 10-B3-C+D: video capacity (6 videos, 1 200 s measured, physical guard of 18), lowered settings, withdrawal and deletion =="
 source "$REPO_ROOT/scripts/db/video-capacity-contract.sh"
 
+echo "== 10-C.1-A: commerce foundations (orders, events, ledger, incidents; races, idempotency, test/live isolation) =="
+source "$REPO_ROOT/scripts/db/commerce-contract.sh"
+
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then
   exit 1
