@@ -8,14 +8,25 @@ import { enFamilyManagement } from "@/lib/i18n/dictionaries/en";
 import { esFamilyManagement } from "@/lib/i18n/dictionaries/es";
 import { frFamilyManagement } from "@/lib/i18n/dictionaries/fr";
 import { ACCOUNT_CODE_PATTERN } from "@/lib/auth/account-state";
+import { claimFamilyDeletionNotice } from "@/app/owner/deletion-actions";
 import { deletionConfirmationWord, matchesDeletionWord, type DeletionAction, type DeletionKind } from "@/lib/owner/memorial-deletion";
 import styles from "./FamilySpace.module.css";
 
 const DeletionNotice = createContext<(visible: boolean) => void>(() => undefined);
 
-export function FamilyDeletionNotice({ language, children }: { language: Language; children: ReactNode }) {
+export function FamilyDeletionNotice({ language, recover = false, children }: {
+  language: Language; recover?: boolean; children: ReactNode;
+}) {
   const [confirmed, setConfirmed] = useState(0);
   const notice = useRef<HTMLParagraphElement>(null);
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!recover || checked.current) return;
+    checked.current = true;
+    void claimFamilyDeletionNotice().then((visible) => {
+      if (visible) setConfirmed((count) => count + 1);
+    }).catch(() => undefined);
+  }, [recover]);
   useEffect(() => { if (confirmed > 0) notice.current?.focus(); }, [confirmed]);
   return (
     <DeletionNotice.Provider value={(visible) => setConfirmed((count) => visible ? count + 1 : 0)}>
@@ -80,6 +91,7 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
   const [resent, setResent] = useState(false);
   const [request, setRequest] = useState<DeletionRequest | null>(null);
   const [error, setError] = useState<DeletionRequestError | null>(null);
+  const [queued, setQueued] = useState(false);
   const pending = request !== null;
   const draft = control.kind === "draft";
   const tr = (key: Parameters<typeof translate>[1]) => translate(language, key);
@@ -112,6 +124,7 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
     setStep("warning");
     setWord("");
     setCode("");
+    setQueued(false);
     void perform("open", async () => {
       const answer = await control.act("open");
       if (answer.outcome === "opened") setIntent(answer.intent);
@@ -160,12 +173,14 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
         return;
       }
       const reply = await control.act("confirm", intent);
-      if (reply.outcome === "closed") {
+      if (reply.outcome === "closed" || reply.outcome === "alreadyConfirmed") {
         deleted.current = true;
         dialog.current?.close();
-        announce(true);
+        if (reply.outcome === "closed") announce(true);
         router.refresh();
-      } else setError("confirm");
+      } else if (reply.outcome === "pending") {
+        setQueued(true);
+      } else if (!queued) setError("confirm");
     });
   }
 
@@ -189,7 +204,8 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
       onClose={() => {
         if (deleted.current) return;
         returnFocus();
-        if (intent) void control.act("cancel", intent).catch(() => undefined);
+        if (queued) router.refresh();
+        else if (intent) void control.act("cancel", intent).catch(() => undefined);
       }}
     >
       <form className={styles.visibilityDialogContent} onSubmit={submit} aria-busy={pending || undefined}>
@@ -228,6 +244,7 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
             {tr("owner.deleteResend")}
           </button>
         </>}
+        {queued && <p role="status">{familyManagementText(language, "owner.deleteQueued")}</p>}
         {error && <p className={styles.visibilityError} id={errorId} role="alert">
           {error === "limited" ? tr("owner.deleteLimited") : familyManagementText(language, errorText[error])}
         </p>}
@@ -238,7 +255,7 @@ export function TributeDeletionDialog({ control, name, language, ref, returnFocu
             {tr("owner.visibilityCancel")}
           </button>
           <button type="submit" className={`${styles.pill} ${styles.pillPrimary}`} disabled={primaryDisabled}>
-            {tr(primary)}
+            {queued ? familyManagementText(language, "owner.deleteCheckStatus") : tr(primary)}
           </button>
         </div>
       </form>

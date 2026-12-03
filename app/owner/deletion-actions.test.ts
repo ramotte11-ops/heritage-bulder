@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ actor: vi.fn(), rpc: vi.fn(), send: vi.fn(), verify: vi.fn() }));
+const mocks = vi.hoisted(() => ({ actor: vi.fn(), rpc: vi.fn(), send: vi.fn(), verify: vi.fn(), resume: vi.fn() }));
 vi.mock("@/lib/auth/heritage-session", () => ({ getHeritageActor: mocks.actor }));
 vi.mock("@/lib/supabase/service-role-client", () => ({ createServiceRoleSupabaseClient: () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/lib/supabase/env", () => ({ getSupabasePublicEnv: () => ({ url: "http://localhost", anonKey: "fixture" }) }));
+vi.mock("@/lib/owner/server-deletion-register", () => ({ resumeNextMemorialDeletion: mocks.resume }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({ auth: { signInWithOtp: mocks.send, verifyOtp: mocks.verify } }),
 }));
@@ -52,11 +53,24 @@ describe("owner deletion action", () => {
 
   it("records recent proof separately from the explicit final confirmation", async () => {
     mocks.rpc.mockResolvedValueOnce(answer("check", { attempt: 2 })).mockResolvedValueOnce(answer("verified"))
-      .mockResolvedValueOnce(answer("closed"));
+      .mockResolvedValueOnce(answer("pending")).mockResolvedValueOnce(answer("closed"))
+      .mockResolvedValueOnce({ data: true, error: null });
+    mocks.resume.mockResolvedValue(intent);
     mocks.verify.mockResolvedValue({ data: { user: { id: "verified-auth-id", email } }, error: null });
     expect(await action(memorial, "published", "fr", "verify", intent, "654321")).toEqual({ outcome: "verified" });
     expect(mocks.rpc.mock.calls.map((call) => call[1].p_operation)).toEqual(["check", "prove"]);
     expect(mocks.rpc).toHaveBeenLastCalledWith("owner_memorial_deletion_v1", expect.objectContaining({ p_attempt: 2 }));
     expect(await action(memorial, "published", "fr", "confirm", intent)).toEqual({ outcome: "closed" });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("claim_memorial_deletion_family_notice_v1", expect.objectContaining({ p_id: intent }));
+  });
+
+  it("keeps the operation pending during an outage and does not ask for another OTP", async () => {
+    mocks.rpc.mockResolvedValueOnce(answer("pending")).mockResolvedValueOnce(answer("closed"))
+      .mockResolvedValueOnce({ data: false, error: null });
+    mocks.resume.mockRejectedValueOnce(new Error("provider is unavailable"));
+    expect(await action(memorial, "published", "fr", "confirm", intent)).toEqual({ outcome: "pending" });
+    expect(await action(memorial, "published", "fr", "confirm", intent)).toEqual({ outcome: "alreadyConfirmed" });
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.verify).not.toHaveBeenCalled();
   });
 });

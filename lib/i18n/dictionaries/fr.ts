@@ -13,6 +13,8 @@ export const frFamilyManagement: Record<keyof typeof enFamilyManagement, string>
   "owner.deleteResent": "Un nouveau code a été envoyé.",
   "owner.deleteConfirmError": "La suppression n’a pas pu être confirmée. Recommencez ou vérifiez votre espace famille.",
   "owner.deleteRestart": "Recommencer",
+  "owner.deleteQueued": "Votre demande est en attente. Cet hommage est inaccessible.",
+  "owner.deleteCheckStatus": "Vérifier l’état",
   "owner.withdrawSuccess": "Votre hommage est désormais privé.",
   "owner.restoreSuccess": "La dernière version publiée de votre hommage est de nouveau en ligne.",
 };

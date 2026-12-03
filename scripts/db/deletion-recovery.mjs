@@ -1,0 +1,121 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { deletionKey, deletionUuid, readDeletionEvidence, registerNextDeletion, signDeletionEvidence,
+  verifyDeletionRestore } from "../../lib/owner/deletion-ledger.ts";
+import { netlifyDeletionRegister } from "../../lib/owner/netlify-deletion-register.ts";
+
+function needed(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing ${name}`);
+  return value;
+}
+
+function projectUrl(value) {
+  const url = new URL(value);
+  if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(value)) throw new Error("Expected a Supabase project HTTPS origin");
+  return url;
+}
+
+function sqlLiteral(value) {
+  return `'${String(value).replaceAll("'", "''")}'`;
+}
+
+function runSql(project, query) {
+  // A direct connection with certificate verification binds the operator
+  // command to the intended source or restored project. Never log the DSN.
+  const connection = new URL(needed("HERITAGE_RECOVERY_DATABASE_URL"));
+  if (!["postgresql:", "postgres:"].includes(connection.protocol) || connection.hostname !== `db.${project.hostname}`
+    || connection.searchParams.get("sslmode") !== "verify-full") throw new Error("Recovery database connection does not match project");
+  for (const key of connection.searchParams.keys()) {
+    if (key !== "sslmode" && key !== "sslrootcert") throw new Error("Unexpected recovery database connection option");
+  }
+  const password = decodeURIComponent(connection.password);
+  connection.password = "";
+  const args = ["-X", "-qAtw", "-v", "ON_ERROR_STOP=1", "--dbname", connection.toString()];
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)));
+  const { status, error, stdout } = spawnSync("psql", args, {
+    env: { ...env, PGPASSWORD: password, PGOPTIONS: "-c standard_conforming_strings=on" },
+    input: query, encoding: "utf8", maxBuffer: 1024 * 1024,
+  });
+  if (error || status !== 0) throw new Error("Operator SQL step failed");
+  return stdout.trim();
+}
+
+async function main() {
+  const command = process.argv[2];
+  const incident = needed("HERITAGE_RECOVERY_INCIDENT");
+  if (!deletionUuid(incident)) throw new Error("Invalid incident");
+  const target = projectUrl(needed("HERITAGE_RECOVERY_TARGET"));
+  const epoch = needed("HERITAGE_DELETION_REGISTER_EPOCH");
+  if (!deletionUuid(epoch)) throw new Error("Invalid register epoch");
+  if (command === "settle" || command === "cut") {
+    const source = projectUrl(needed("HERITAGE_RECOVERY_SOURCE"));
+    if (needed("HERITAGE_RECOVERY_SOURCE_FROZEN") !== incident) throw new Error("Source ingress freeze must be verified");
+    if (command === "settle") {
+      const resumed = await registerNextDeletion({
+        async claim(value) {
+          return JSON.parse(runSql(source, `select coalesce(public.claim_memorial_deletion_receipt_v1(${sqlLiteral(value)}),'null');`));
+        },
+        async seal(id, envelope) {
+          return runSql(source, `select public.seal_memorial_deletion_receipt_v1(${sqlLiteral(id)},${sqlLiteral(envelope)});`);
+        },
+        async finish(value, id, digest) {
+          return runSql(source, `select public.finish_memorial_deletion_receipt_v1(${[value,id,digest].map(sqlLiteral).join(",")});`) === "t";
+        },
+      }, netlifyDeletionRegister(), epoch, deletionKey(process.env.HERITAGE_DELETION_RECEIPT_KEY));
+      process.stdout.write(JSON.stringify({ resumed: resumed !== null }) + "\n");
+      return;
+    }
+    const privateKey = readFileSync(needed("HERITAGE_RECOVERY_OPERATOR_PRIVATE_KEY_FILE"), "utf8");
+    const state = JSON.parse(runSql(source, `select public.freeze_memorial_deletion_register_v1(${sqlLiteral(epoch)});`));
+    process.stdout.write(signDeletionEvidence(privateKey, "cut", { ...state, incident, source: source.origin, target: target.origin }) + "\n");
+    return;
+  }
+  if (command !== "replay" && command !== "inventory" && command !== "release") {
+    throw new Error("Expected settle, cut, replay, inventory or release");
+  }
+  const publicKey = needed("HERITAGE_RECOVERY_OPERATOR_PUBLIC_KEY");
+  const signedCut = readFileSync(needed("HERITAGE_RECOVERY_CUT_FILE"), "utf8").trim();
+  const candidate = readDeletionEvidence(publicKey, "cut", signedCut);
+  if (candidate?.target !== target.origin || candidate?.epoch !== epoch) throw new Error("Cut is for a different recovery target");
+  const { cut, receipts } = await verifyDeletionRestore(netlifyDeletionRegister(), deletionKey(process.env.HERITAGE_DELETION_RECEIPT_KEY),
+    publicKey, signedCut, incident);
+  const scope = [sqlLiteral(incident), sqlLiteral(cut.epoch), String(cut.rank), sqlLiteral(cut.digest)].join(",");
+  if (command === "replay") {
+    // Separate transactions keep the database frozen even if replay rolls back.
+    runSql(target, "update public.memorial_deletion_register set frozen=true where singleton;");
+    runSql(target, `select public.restore_memorial_deletion_register_v1(${scope}, ${sqlLiteral(JSON.stringify(receipts))}::jsonb);`);
+    process.stdout.write(JSON.stringify({ replayed: true, rank: cut.rank }) + "\n");
+    return;
+  }
+  if (command === "inventory") {
+    const candidates = JSON.stringify(receipts.map((receipt) => receipt.memorialId));
+    const absent = new Set(JSON.parse(runSql(target, `
+      select coalesce(jsonb_agg(value), '[]') from jsonb_array_elements_text(${sqlLiteral(candidates)}::jsonb) ids
+      where not exists(select from public.memorials m where m.id=ids.value::uuid);
+    `)));
+    const items = receipts.filter((receipt) => absent.has(receipt.memorialId))
+      .map((receipt) => ({ storagePrefix: `${receipt.memorialId}/`, videoRefs: receipt.videoRefs }));
+    writeFileSync(needed("HERITAGE_RECOVERY_INVENTORY_FILE"), JSON.stringify({ incident, items }) + "\n", { flag: "wx", mode: 0o600 });
+    process.stdout.write(JSON.stringify({ records: items.length }) + "\n");
+    return;
+  }
+  if (needed("HERITAGE_RECOVERY_ACCESS_VERIFIED") !== incident) throw new Error("Recovery access checks must be verified");
+  const privateKey = readFileSync(needed("HERITAGE_RECOVERY_OPERATOR_PRIVATE_KEY_FILE"), "utf8");
+  const release = signDeletionEvidence(privateKey, "release", { incident, target: target.origin, digest: cut.digest,
+    rank: cut.rank, verifiedAt: new Date().toISOString() });
+  readDeletionEvidence(publicKey, "release", release);
+  if (runSql(target, `select public.release_memorial_deletion_register_v1(${scope});`) !== "t") {
+    throw new Error("Database has no matching applied recovery proof");
+  }
+  process.stdout.write(release + "\n");
+}
+
+main().catch((error) => {
+  // The verification may read withdrawn identities. Restrict diagnostics to
+  // the controlled status and never output a provider or database exception.
+  process.stderr.write("Recovery operation blocked. Inspect the incident proof, credentials and database state in the isolated environment.\n");
+  process.stderr.write(JSON.stringify({ restoration: "blocked", reopening: "locked", status: "red" }) + "\n");
+  if (!(error instanceof Error)) process.stderr.write("Unexpected recovery failure.\n");
+  process.exitCode = 1;
+});

@@ -74,9 +74,9 @@ begin
   assert (select first_published_at is null from public.memorials where id=memorial);
 
   intent := (public.owner_memorial_deletion_v1(memorial,family,subject,'open','draft')->>'intent')::uuid;
-  assert public.owner_memorial_deletion_v1(memorial,family,subject,'confirm','draft',intent)->>'outcome'='closed';
+  assert public.confirm_memorial_deletion_fixture(memorial,family,subject,'draft',intent)->>'outcome'='closed';
   intent := (public.owner_memorial_deletion_v1(other_memorial,other_family,other_subject,'open','draft')->>'intent')::uuid;
-  assert public.owner_memorial_deletion_v1(other_memorial,other_family,other_subject,'confirm','draft',intent)->>'outcome'='closed';
+  assert public.confirm_memorial_deletion_fixture(other_memorial,other_family,other_subject,'draft',intent)->>'outcome'='closed';
   update public.memorial_deletion_queue set next_attempt_at=clock_timestamp()-interval '2 minutes',
     storage_check_after=clock_timestamp()-interval '2 minutes' where memorial_id=memorial;
   update public.memorial_deletion_queue set next_attempt_at=clock_timestamp()-interval '1 minute',

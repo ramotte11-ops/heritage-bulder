@@ -70,7 +70,7 @@ begin
   update public.memorial_drafts set content='{}' where memorial_id=other_memorial;
 
   intent := (public.owner_memorial_deletion_v1(memorial,family,subject,'open','draft')->>'intent')::uuid;
-  assert public.owner_memorial_deletion_v1(memorial,family,subject,'confirm','draft',intent)->>'outcome'='closed';
+  assert public.confirm_memorial_deletion_fixture(memorial,family,subject,'draft',intent)->>'outcome'='closed';
   update public.memorial_deletion_queue set storage_check_after=clock_timestamp()-interval '1 minute' where memorial_id=memorial;
   assert not public.scheduled_media_cleanup_prefix_is_safe_v1(memorial,waiting_photo), 'terminal worker owns the prefix now';
 

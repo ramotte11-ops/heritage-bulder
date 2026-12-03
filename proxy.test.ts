@@ -1,6 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
-import { config } from "./proxy";
+import { NextRequest } from "next/server";
+import { config, proxy } from "./proxy";
+
+const refresh = vi.hoisted(() => vi.fn(async () => new Response(null, { status: 204 })));
+vi.mock("@/lib/supabase/proxy-session", () => ({ updateSupabaseSession: refresh }));
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+});
 
 /**
  * Builder continuity mission — the session-refresh perimeter. Asserted
@@ -24,16 +32,25 @@ describe("proxy matcher", () => {
     "/admin",
     "/brouillon/reprise",
     "/brouillon/sauvegarder",
-  ])("refreshes the session for %s", (url) => {
+  ])("refreshes the session for %s", async (url) => {
     expect(matches(url)).toBe(true);
+    await proxy(new NextRequest(`https://heritage.test${url}`));
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
-  it("never runs for the public root", () => {
-    expect(matches("/")).toBe(false);
+  it.each(["/", "/creer", "/pilote/builder-invite"])("covers %s for maintenance without refreshing a session", async (url) => {
+    expect(matches(url)).toBe(true);
+    expect((await proxy(new NextRequest(`https://heritage.test${url}`))).status).toBe(200);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("QG 008 Lot 2: never runs for the guest Builder, which holds no session", () => {
-    expect(matches("/creer")).toBe(false);
-    expect(matches("/pilote/builder-invite")).toBe(false);
+  it.each(["/", "/owner", "/admin", "/api/mux/webhook"])("blocks %s before routing when the release proof is missing", async (url) => {
+    vi.stubEnv("HERITAGE_RECOVERY_INCIDENT", "e09cd9bc-234b-4790-a691-51e642fc9dd9");
+    const request = new NextRequest(`https://heritage.test${url}`, { method: url.startsWith("/api") ? "POST" : "GET" });
+    expect(matches(url)).toBe(true);
+    const result = await proxy(request);
+    expect(result.status).toBe(503);
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

@@ -12,6 +12,8 @@ export const enFamilyManagement = {
   "owner.deleteResent": "A new code has been sent.",
   "owner.deleteConfirmError": "Deletion could not be confirmed. Start again or check your family space.",
   "owner.deleteRestart": "Start over",
+  "owner.deleteQueued": "Your request is pending. This tribute is inaccessible.",
+  "owner.deleteCheckStatus": "Check status",
   "owner.withdrawSuccess": "Your tribute is now private.",
   "owner.restoreSuccess": "Your last published tribute is back online.",
 };

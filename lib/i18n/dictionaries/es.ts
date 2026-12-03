@@ -13,6 +13,8 @@ export const esFamilyManagement: Record<keyof typeof enFamilyManagement, string>
   "owner.deleteResent": "Se ha enviado un nuevo código.",
   "owner.deleteConfirmError": "No se pudo confirmar la eliminación. Vuelve a empezar o revisa tu espacio familiar.",
   "owner.deleteRestart": "Volver a empezar",
+  "owner.deleteQueued": "Tu solicitud está pendiente. No se puede acceder a este homenaje.",
+  "owner.deleteCheckStatus": "Consultar estado",
   "owner.withdrawSuccess": "Tu homenaje es ahora privado.",
   "owner.restoreSuccess": "La última versión publicada de tu homenaje vuelve a estar en línea.",
 };

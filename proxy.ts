@@ -1,5 +1,6 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { updateSupabaseSession } from "@/lib/supabase/proxy-session";
+import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 
 /**
  * Keeps the Supabase Auth session cookie fresh for the pages that
@@ -31,17 +32,16 @@ import { updateSupabaseSession } from "@/lib/supabase/proxy-session";
  * node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/proxy.md.
  */
 export async function proxy(request: NextRequest) {
-  return updateSupabaseSession(request);
+  if (!heritageTrafficAllowed()) {
+    return new NextResponse("Service temporairement indisponible.", { status: 503,
+      headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
+  }
+  const path = request.nextUrl.pathname;
+  const needsSession = /^\/(?:owner|admin|auth|builder|brouillon)(?:\/|$)/.test(path)
+    || path === "/login" || path === "/activate";
+  return needsSession ? updateSupabaseSession(request) : NextResponse.next();
 }
 
 export const config = {
-  matcher: [
-    "/owner/:path*",
-    "/admin/:path*",
-    "/login",
-    "/auth/:path*",
-    "/activate",
-    "/builder/:path*",
-    "/brouillon/:path*",
-  ],
+  matcher: "/((?!_next/static/).*)",
 };

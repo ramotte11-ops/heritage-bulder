@@ -238,6 +238,8 @@ echo "== 11-B: voluntary withdrawal after 10-B2 =="
 $DB -f "$REPO_ROOT/scripts/db/voluntary-withdrawal-contract.sql"
 
 echo "== 11-E.3-A: guarded purge and combined photo cleanup =="
+$DB -f "$REPO_ROOT/scripts/db/deletion-register-fixture.sql"
+$DB -f "$REPO_ROOT/scripts/db/deletion-register-contract.sql"
 $DB -f "$REPO_ROOT/scripts/db/purge-hardening-contract.sql"
 $DB -f "$REPO_ROOT/scripts/db/purge-consolidation-contract.sql"
 
