@@ -31,7 +31,9 @@ export type ReserveOutcome =
   | "refused_in_progress"
   | "refused_too_many"
   | "refused_duration"
-  | "refused_unknown_pending";
+  | "refused_unknown_pending"
+  /** 10-B3-C — garde-fou physique : ressources présumées présentes chez Mux. */
+  | "refused_physical_cap";
 
 export type EventOutcome = "duplicate" | "unknown" | "applied" | "ignored" | "accepted" | "rejected" | "delete_asset" | "invalid";
 

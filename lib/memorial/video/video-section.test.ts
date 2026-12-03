@@ -7,7 +7,7 @@ import { commitA15 } from "@/lib/builder/guided-flow/contributions-step";
 import { commitA16, skipA16 } from "@/lib/builder/guided-flow/video-step";
 import type { HostedVideoView } from "./hosting/hosted-video-types";
 import type { LocalVideoEntry } from "./local-video-registry";
-import { previewVideoItem, publicVideoItems, withPublicVideoPlayback, type PublicVideoPlayback } from "./video-section";
+import { previewVideoItem, publicVideoItems, publicVideoOrder, withPublicVideoPlayback, type PublicVideoPlayback } from "./video-section";
 import type { VideoDraftItem } from "./video-content";
 
 /**
@@ -115,6 +115,30 @@ describe("VID-08 — page publique : seulement ce que le serveur a signé", () =
     expect(kept.map((s) => s.sectionId)).toEqual(["testimonials", "video"]);
     expect((kept[1]!.props as { publicPlayback: unknown }).publicPlayback).toEqual({ "v-a": signed("pb-a") });
     expect(withPublicVideoPlayback(sections, {}).map((s) => s.sectionId)).toEqual(["testimonials"]);
+  });
+
+  it("10-B3-D — vidéos supplémentaires : seulement les siennes, sans aucune adresse ; jamais de rubrique avec ces seules vidéos", () => {
+    const sections = [
+      { sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} },
+      { sectionId: "video", rendererKey: "VideoHommageV1Section", props: { skinVariant: "light", language: "fr", items: ITEMS } },
+    ];
+    const kept = withPublicVideoPlayback(sections, { "v-a": signed("pb-a") }, { "v-b": { durationSeconds: 7 }, "v-zz": { durationSeconds: 1 } });
+    const props = kept[1]!.props as { publicPlayback: unknown; publicDeferred: unknown };
+    expect(props.publicPlayback).toEqual({ "v-a": signed("pb-a") });
+    expect(props.publicDeferred).toEqual({ "v-b": { durationSeconds: 7 } });
+    // Rien de lisible dans la scène : la rubrique n'est pas dessinée, même avec des vidéos supplémentaires annoncées.
+    expect(withPublicVideoPlayback(sections, {}, { "v-b": { durationSeconds: 7 } }).map((s) => s.sectionId)).toEqual(["testimonials"]);
+    // Aucune vidéo supplémentaire : la clé n'est pas posée.
+    expect("publicDeferred" in (withPublicVideoPlayback(sections, { "v-a": signed("pb-a") }, {})[1]!.props as object)).toBe(false);
+  });
+
+  it("10-B3-D — ordre de la copie publiée, rubrique vidéo seulement", () => {
+    const sections = [
+      { sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} },
+      { sectionId: "video", rendererKey: "VideoHommageV1Section", props: { items: ITEMS } },
+    ];
+    expect(publicVideoOrder(sections)).toEqual(ITEMS.map((item) => item.id));
+    expect(publicVideoOrder([sections[0]!])).toEqual([]);
   });
 });
 

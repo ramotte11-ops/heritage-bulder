@@ -20,7 +20,7 @@ import { isVideoFile, openLocalVideo, type LocalVideoHandle } from "@/lib/memori
  * lu par une adresse `blob:` ; elle est libérée dès que la vidéo est retirée
  * ou remplacée, et toutes le sont quand le composant disparaît.
  *
- * Les règles (3 vidéos, 600 s strictes) viennent de
+ * Les règles (6 vidéos, 1 200 s strictes, 10-B3-C) viennent de
  * `lib/memorial/video/video-hommage.ts` : le contrôle fait ici prévient la
  * famille avant tout envoi ; le serveur refera le contrôle lors de l'ajout
  * définitif (offre complète).

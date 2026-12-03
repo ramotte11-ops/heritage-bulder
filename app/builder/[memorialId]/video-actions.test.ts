@@ -97,6 +97,7 @@ describe("VID-07 — requestVideoUploadAction", () => {
 
   it.each([
     ["refused_too_many", "too_many"],
+    ["refused_physical_cap", "physical_cap"],
     ["refused_duration", "duration"],
     ["refused_unknown_pending", "unknown_pending"],
     ["refused_in_progress", "in_progress"],
@@ -104,6 +105,19 @@ describe("VID-07 — requestVideoUploadAction", () => {
   ])("refus de la base %s → %s (sans détail technique)", async (outcome, reason) => {
     service.requestUpload.mockResolvedValue({ status: "refused", reason: outcome });
     await expect(requestVideoUploadAction(MEMORIAL_ID, "v-a", 10)).resolves.toEqual({ status: "refused", reason });
+  });
+
+  it.each([[-1], [1.5], [Number.NaN], [Number.MAX_SAFE_INTEGER + 2]])("10-B3-C — taille déclarée invalide (%s) : refus avant toute lecture", async (size) => {
+    await expect(requestVideoUploadAction(MEMORIAL_ID, "v-a", 10, size)).rejects.toThrow("Video hosting refused.");
+    expect(authorizeMemorialForRequest).not.toHaveBeenCalled();
+  });
+
+  it("10-B3-C — plus de 2 Go DÉCIMAUX déclarés : file_too_large, aucune réservation ni contact avec l'hébergeur ; 2 000 000 000 octets passent", async () => {
+    await expect(requestVideoUploadAction(MEMORIAL_ID, "v-a", 10, 2_000_000_001)).resolves.toEqual({ status: "refused", reason: "file_too_large" });
+    expect(service.requestUpload).not.toHaveBeenCalled();
+    service.requestUpload.mockResolvedValue({ status: "granted", videoId: VIDEO_ROW, uploadUrl: "https://upload.example/u", expiresAt: "x" });
+    await expect(requestVideoUploadAction(MEMORIAL_ID, "v-a", 10, 2_000_000_000)).resolves.toMatchObject({ status: "granted" });
+    expect(service.requestUpload).toHaveBeenCalledTimes(1);
   });
 
   it("aucune réponse ne contient de secret", async () => {

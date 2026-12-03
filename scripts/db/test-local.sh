@@ -5722,6 +5722,11 @@ check "M8-E5: the family sees its own pending count through the counter RPC (6 s
   "$(svc "select pending_stories || '|' || pending_total from count_pending_contributions_v1('$E1_OWNER', '$E5_MEM');")"
 
 echo "== VID-07: hosted memorial videos (20261125090000, NOT applied to any project) =="
+# 10-B3-C+D: the historical VID-07/08/09 contracts are graded under the
+# historical capacity (3 videos, 600 s), now read from memorial_access_settings.
+# Passing them unchanged proves the parameterized functions reproduce the
+# former behaviour exactly; the defaults (6 / 1 200 s) are restored after VID-09.
+$DB -c "update memorial_access_settings set complete_video_slots=3, complete_video_total_ms=600000;" >/dev/null
 V7_MIG="$MIGRATIONS_DIR/20261125090000_vid07_memorial_videos.sql"
 V7_DOWN="$REPO_ROOT/supabase/rollbacks/20261125090000_vid07_memorial_videos.down.sql"
 V7_FNS="public.reserve_memorial_video_upload_v1(uuid,uuid,text,integer) public.attach_memorial_video_upload_v1(uuid,text,timestamptz) public.fail_memorial_video_upload_v1(uuid,text) public.cancel_memorial_video_upload_v1(uuid,uuid,uuid) public.apply_memorial_video_event_v1(text,text,uuid,text,text,text,integer) public.list_memorial_videos_to_reconcile_v1(timestamptz,integer) public.request_memorial_video_removal_v1(uuid,uuid,text) public.confirm_memorial_video_deleted_v1(uuid) public.list_memorial_videos_v1(uuid,uuid) public.read_public_memorial_videos_v1(text)"
@@ -6072,6 +6077,8 @@ for f in "$MIGRATIONS_DIR"/*.sql; do $PSQL -d vid09_down -f "$f" >/dev/null 2>&1
 check "VID-09 rollback: release RPC removed, constraint back without superseded, then the migration re-applies" "0|t|f|0|t" \
   "$($PSQL -d vid09_down -v ON_ERROR_STOP=1 -f "$V9_DOWN" >/dev/null 2>&1; echo $?)|$($PSQL -d vid09_down -t -A -c "select to_regprocedure('public.release_superseded_memorial_videos_v1(uuid,integer)') is null;")|$($PSQL -d vid09_down -t -A -c "select pg_get_constraintdef(oid) like '%superseded%' from pg_constraint where conname='memorial_videos_status_check';")|$($PSQL -d vid09_down -v ON_ERROR_STOP=1 -f "$V9_MIG" >/dev/null 2>&1; echo $?)|$($PSQL -d vid09_down -t -A -c "select pg_get_constraintdef(oid) like '%superseded%' from pg_constraint where conname='memorial_videos_status_check';")"
 $PSQL -d postgres -c "drop database vid09_down;" >/dev/null
+
+$DB -c "update memorial_access_settings set complete_video_slots=6, complete_video_total_ms=1200000;" >/dev/null
 
 echo "== 06-F1: premium publication and recovery =="
 F1_OWNER=$(q8_owner f1-owner)
@@ -6623,6 +6630,9 @@ $DB -f "$REPO_ROOT/scripts/db/photo-capacity-contract.sql"
 $DB -f "$REPO_ROOT/scripts/db/photo-capacity-renewal-contract.sql"
 source "$REPO_ROOT/scripts/db/photo-capacity-races.sh"
 $DB -f "$REPO_ROOT/scripts/db/photo-publication-500-contract.sql"
+
+echo "== 10-B3-C+D: video capacity (6 videos, 1 200 s measured, physical guard of 18), lowered settings, withdrawal and deletion =="
+source "$REPO_ROOT/scripts/db/video-capacity-contract.sh"
 
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then

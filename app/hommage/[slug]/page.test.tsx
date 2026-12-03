@@ -42,6 +42,11 @@ const { MemorialAssembly } = vi.hoisted(() => ({ MemorialAssembly: function Memo
 const { AlbumLotProvider } = vi.hoisted(() => ({ AlbumLotProvider: function AlbumLotProvider() { return null; } }));
 vi.mock("@/components/memorial/gallery/album-lots", () => ({ AlbumLotProvider }));
 vi.mock("./album-actions", () => ({ loadPublicAlbumLotAction: vi.fn() }));
+// 10-B3-D — « Voir plus de vidéos » : the page's provider and its Server Action.
+const { PublicVideoMoreProvider } = vi.hoisted(() => ({ PublicVideoMoreProvider: function PublicVideoMoreProvider() { return null; } }));
+vi.mock("@/components/memorial/video/public-video-more", () => ({ PublicVideoMoreProvider }));
+const { loadMorePublicVideosAction } = vi.hoisted(() => ({ loadMorePublicVideosAction: vi.fn() }));
+vi.mock("./video-actions", () => ({ loadMorePublicVideosAction }));
 vi.mock("@/components/memorial/assembly/MemorialAssembly", () => ({ MemorialAssembly }));
 const { OwnerReturnLink } = vi.hoisted(() => ({ OwnerReturnLink: function OwnerReturnLink() { return null; } }));
 vi.mock("@/components/memorial/navigation/OwnerReturnLink", () => ({ OwnerReturnLink }));
@@ -76,8 +81,8 @@ const { depositSymbolicOffering, signSymbolicOfferingAction } = vi.hoisted(() =>
 }));
 vi.mock("./actions", () => ({ depositSymbolicOffering, signSymbolicOfferingAction }));
 
-const { loadPublicVideoPlayback } = vi.hoisted(() => ({ loadPublicVideoPlayback: vi.fn(async () => ({})) }));
-vi.mock("@/lib/memorial/video/hosting/public-video-playback", () => ({ loadPublicVideoPlayback }));
+const { loadPublicVideoVisit } = vi.hoisted(() => ({ loadPublicVideoVisit: vi.fn(async () => ({ playback: {}, deferred: {} })) }));
+vi.mock("@/lib/memorial/video/hosting/public-video-playback", () => ({ loadPublicVideoVisit }));
 const { default: PublicMemorialPage, metadata } = await import("./page");
 
 const ASSEMBLED = { status: "assembled", language: "fr", skinVariant: "dark", sections: [], archivedSections: [], failures: [] };
@@ -134,7 +139,11 @@ describe("/hommage/[slug]", () => {
     const lots = contributions.props.children as ReactElement<{ load: unknown; children: ReactElement }>;
     expect(lots.type).toBe(AlbumLotProvider);
     expect(typeof lots.props.load).toBe("function");
-    const child = lots.props.children;
+    // 10-B3-D : « Voir plus de vidéos », Server Action liée à CE slug.
+    const more = lots.props.children as ReactElement<{ load: unknown; children: ReactElement }>;
+    expect(more.type).toBe(PublicVideoMoreProvider);
+    expect(typeof more.props.load).toBe("function");
+    const child = more.props.children;
     expect(child.type).toBe(MemorialAssembly);
     expect((child.props as { assembled: unknown }).assembled).toBe(ASSEMBLED);
   });
@@ -169,28 +178,40 @@ describe("/hommage/[slug]", () => {
     const videoSection = { sectionId: "video", rendererKey: "VideoHommageV1Section", props: { skinVariant: "dark", language: "fr", items: [{ id: "v-a", title: "Mariage", durationSeconds: 40 }, { id: "v-b", title: null, durationSeconds: 10 }] } };
     const withVideo = { ...ASSEMBLED, sections: [{ sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} }, videoSection] };
     type Assembled = { sections: { sectionId: string; props: Record<string, unknown> }[] };
-    // <main> → Offrandes → Contributions → Lots de la Galerie (10-B3-B) → MemorialAssembly
-    const assembledOf = (element: ReactElement) => ((contributionsOf(element).props as { children: ReactElement<{ children: ReactElement<{ assembled: Assembled }> }> }).children.props.children.props.assembled);
+    // <main> → Offrandes → Contributions → Lots de la Galerie (10-B3-B) → Vidéos supplémentaires (10-B3-D) → MemorialAssembly
+    const assembledOf = (element: ReactElement) =>
+      (contributionsOf(element).props as { children: ReactElement<{ children: ReactElement<{ children: ReactElement<{ assembled: Assembled }> }> }> }).children.props.children.props.children.props.assembled;
     const signed = { hlsUrl: "https://stream.mux.com/pb.m3u8?token=t", posterUrl: "https://image.mux.com/pb/thumbnail.webp?token=t", mp4Url: null, expiresAt: "2026-11-25T14:00:00.000Z", durationSeconds: 39.9 };
 
     it("no video rubrique in the published copy: nothing is read", async () => {
       loadPublicMemorial.mockResolvedValue(ready());
       await call("slug");
-      expect(loadPublicVideoPlayback).not.toHaveBeenCalled();
+      expect(loadPublicVideoVisit).not.toHaveBeenCalled();
     });
 
     it("the server signs the visit's videos; the rubrique receives only its own, after the Contributions", async () => {
       loadPublicMemorial.mockResolvedValue(ready(withVideo));
-      loadPublicVideoPlayback.mockResolvedValueOnce({ "v-a": signed, "v-other": signed });
+      loadPublicVideoVisit.mockResolvedValueOnce({ playback: { "v-a": signed, "v-other": signed }, deferred: {} });
       const assembled = assembledOf(await call("slug"));
-      expect(loadPublicVideoPlayback).toHaveBeenCalledWith({ slug: "slug", client: { fake: "service-role-client" } });
+      // 10-B3-D : l'ordre de la copie publiée est transmis, pour ne signer que la présentation principale.
+      expect(loadPublicVideoVisit).toHaveBeenCalledWith({ slug: "slug", client: { fake: "service-role-client" }, order: ["v-a", "v-b"] });
       expect(assembled.sections.map((s) => s.sectionId)).toEqual(["testimonials", "video"]);
       expect(assembled.sections[1]!.props.publicPlayback).toEqual({ "v-a": signed });
+      expect(assembled.sections[1]!.props.publicDeferred).toBeUndefined();
+    });
+
+    it("10-B3-D — videos beyond the main presentation reach the rubrique WITHOUT any address (only their duration)", async () => {
+      loadPublicMemorial.mockResolvedValue(ready(withVideo));
+      loadPublicVideoVisit.mockResolvedValueOnce({ playback: { "v-a": signed }, deferred: { "v-b": { durationSeconds: 10 }, "v-other": { durationSeconds: 5 } } });
+      const props = assembledOf(await call("slug")).sections[1]!.props;
+      expect(props.publicPlayback).toEqual({ "v-a": signed });
+      expect(props.publicDeferred).toEqual({ "v-b": { durationSeconds: 10 } });
+      expect(JSON.stringify(props.publicDeferred)).not.toMatch(/https?:|token/);
     });
 
     it("free offer, unconfigured hosting, nothing ready or a read error (empty map): the rubrique is not drawn", async () => {
       loadPublicMemorial.mockResolvedValue(ready(withVideo));
-      loadPublicVideoPlayback.mockResolvedValueOnce({});
+      loadPublicVideoVisit.mockResolvedValueOnce({ playback: {}, deferred: {} });
       expect(assembledOf(await call("slug")).sections.map((s) => s.sectionId)).toEqual(["testimonials"]);
     });
   });

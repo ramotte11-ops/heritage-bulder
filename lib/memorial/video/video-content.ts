@@ -6,6 +6,7 @@ import {
   normalizeVideoTitle,
   VIDEO_HOMMAGE_MAX_TITLE_LENGTH,
 } from "./video-hommage";
+import { VIDEO_DRAFT_STRUCTURAL_MAX } from "./video-capacity";
 
 /**
  * VID-06 — ce que le BROUILLON garde de la rubrique « Des instants pour se
@@ -16,7 +17,7 @@ import {
  *   { "items": [ { "id": "v-…", "title": "Les 80 ans de Mamie", "durationSeconds": 268.4 },
  *                { "id": "v-…", "title": null, "durationSeconds": null } ] }
  *
- *  - L'ORDRE du tableau est l'ordre choisi par la famille (Souvenir 1, 2, 3).
+ *  - L'ORDRE du tableau est l'ordre choisi par la famille (Souvenir 1 à 6).
  *  - `title` : facultatif, 30 caractères au plus, déjà normalisé ; `null`
  *    = intitulé automatique « Souvenir n ».
  *  - `durationSeconds` : la durée lue par le navigateur ; `null` = durée
@@ -79,7 +80,11 @@ export function inspectVideoContent(content: MemorialContent): VideoDraftRead {
   const raw = (content as VideoContentHolder).video;
   if (raw === undefined) return { status: "absent", items: [] };
   if (!isPlainObject(raw) || !Array.isArray(raw.items)) return { status: "corrupted" };
-  if (raw.items.length > VIDEO_HOMMAGE_MAX_VIDEOS) return { status: "corrupted" };
+  // 10-B3-C : seule une liste au-delà du plafond STRUCTUREL est illisible.
+  // Une liste au-delà de la capacité commerciale (réglage abaissé après
+  // coup) reste lisible et publiée telle quelle : `videoDraftCompliance`
+  // la signale `over` et seules ses réductions sont permises (HD417).
+  if (raw.items.length > VIDEO_DRAFT_STRUCTURAL_MAX) return { status: "corrupted" };
   const items: VideoDraftItem[] = [];
   const ids = new Set<string>();
   for (const entry of raw.items) {
@@ -138,7 +143,7 @@ export interface VideoDraftBudget {
   knownSeconds: number;
   /** Vidéos dont la durée est indisponible : jamais comptées comme zéro. */
   unknownCount: number;
-  /** Ce qui reste sur 600 s d'après les durées connues (0 au minimum). */
+  /** Ce qui reste sur 1 200 s d'après les durées connues (0 au minimum). */
   remainingSeconds: number;
   canAddAnother: boolean;
 }
@@ -157,11 +162,12 @@ export function videoDraftBudget(items: readonly Pick<VideoDraftItem, "durationS
 /**
  * Conformité de la sélection aux limites de l'offre :
  *  - `empty` : aucune vidéo ;
- *  - `within` : 3 vidéos au plus, toutes mesurées, 600 s au plus ;
+ *  - `within` : 6 vidéos au plus, toutes mesurées, 1 200 s au plus ;
  *  - `unverified` : au moins une durée indisponible — le cumul ne peut PAS
  *    être déclaré conforme ; il sera vérifié par la mesure de l'hébergeur,
  *    après activation de l'offre complète ;
- *  - `over` : plus de 3 vidéos, ou plus de 600 s mesurées.
+ *  - `over` : plus de 6 vidéos (réglage abaissé après coup), ou plus de
+ *    1 200 s mesurées.
  */
 export type VideoDraftCompliance = "empty" | "within" | "unverified" | "over";
 
@@ -180,8 +186,8 @@ export type VideoDraftAdmission =
 
 /**
  * Une nouvelle vidéo (ou le remplacement de `replacingId`) peut-elle entrer ?
- *  - jamais une quatrième ;
- *  - durée connue : le cumul doit rester ≤ 600 s (600 s exactement passe) ;
+ *  - jamais une septième ;
+ *  - durée connue : le cumul doit rester ≤ 1 200 s (1 200 s exactement passe) ;
  *  - durée indisponible : acceptée, mais SIGNALÉE (`durationVerified:
  *    false`), sauf s'il ne reste plus une seconde — toute vidéo dépasserait.
  */
@@ -190,11 +196,19 @@ export function admitDraftVideo(
   durationSeconds: number | null,
   replacingId?: string,
 ): VideoDraftAdmission {
+  const replaced = replacingId === undefined ? undefined : items.find((item) => item.id === replacingId);
   const others = replacingId === undefined ? items : items.filter((item) => item.id !== replacingId);
-  if (others.length >= VIDEO_HOMMAGE_MAX_VIDEOS) return { ok: false, reason: "too-many-videos" };
+  // 10-B3-C : un remplacement réutilise sa place (jamais refusé pour le
+  // nombre), comme la réservation serveur.
+  if (replaced === undefined && others.length >= VIDEO_HOMMAGE_MAX_VIDEOS) return { ok: false, reason: "too-many-videos" };
   const { remainingSeconds } = videoDraftBudget(others);
   if (durationSeconds === null || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
     return remainingSeconds > 0 ? { ok: true, durationVerified: false } : { ok: false, reason: "no-time-left" };
+  }
+  // Remplacement sans croissance : pas plus long que la vidéo remplacée.
+  if (replaced !== undefined && replaced.durationSeconds !== null
+      && toCountedMilliseconds(durationSeconds) <= toCountedMilliseconds(replaced.durationSeconds)) {
+    return { ok: true, durationVerified: true };
   }
   if (toCountedMilliseconds(durationSeconds) > remainingSeconds * 1000) {
     return remainingSeconds > 0

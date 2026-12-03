@@ -1,3 +1,5 @@
+import { VIDEO_CAPACITY } from "./video-capacity";
+
 /**
  * VID-05A — « Des instants pour se souvenir » : modèle et règles pures.
  *
@@ -8,16 +10,17 @@
  * contrôle serveur — qui reste la seule autorité au moment de l'ajout
  * définitif.
  *
- * Contrat :
- *  - 3 vidéos au maximum ;
- *  - 600 secondes cumulées au maximum, strictement, sans tolérance ;
+ * Contrat (10-B3-C : valeurs lues dans `video-capacity.ts`, miroir des
+ * réglages serveur) :
+ *  - 6 vidéos au maximum ;
+ *  - 1 200 secondes cumulées au maximum, strictement, sans tolérance ;
  *  - titres facultatifs de 30 caractères au plus, espaces compris ;
- *  - sans titre : « Souvenir n », n = position actuelle (1, 2, 3) ;
+ *  - sans titre : « Souvenir n », n = position actuelle (1 à 6) ;
  *  - la première vidéo de la liste est celle affichée par défaut.
  */
 
-export const VIDEO_HOMMAGE_MAX_VIDEOS = 3;
-export const VIDEO_HOMMAGE_MAX_TOTAL_SECONDS = 600;
+export const VIDEO_HOMMAGE_MAX_VIDEOS = VIDEO_CAPACITY.slots;
+export const VIDEO_HOMMAGE_MAX_TOTAL_SECONDS = VIDEO_CAPACITY.totalMs / 1000;
 export const VIDEO_HOMMAGE_MAX_TITLE_LENGTH = 30;
 
 /**
@@ -176,7 +179,7 @@ export type VideoAdmission =
 /**
  * Une vidéo de `durationSeconds` peut-elle rejoindre `items` ?
  * `replacingId` : la vidéo remplacée libère d'abord sa place et son temps.
- * Limite stricte : 600 s pile passe, 600,001 s ne passe pas.
+ * Limite stricte : 1 200 s pile passe, 1 200,001 s ne passe pas.
  */
 export function admitVideo(
   items: readonly Pick<VideoHommageItem, "id" | "durationSeconds">[],

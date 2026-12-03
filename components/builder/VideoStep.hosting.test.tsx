@@ -40,7 +40,8 @@ const DRAFT = {
 } as unknown as MemorialContent;
 const withVideos = (items: unknown[]) => ({ ...DRAFT, video: { items } }) as unknown as MemorialContent;
 
-const t = (key: Parameters<typeof translate>[1]) => translate("fr", key);
+// 10-B3-C — les textes de capacité sont paramétrés (6 vidéos, 20 minutes, 2 Go) ; sans effet sur les autres clés.
+const t = (key: Parameters<typeof translate>[1]) => translateWith("fr", key, { max: 6, minutes: 20, gigabytes: 2 });
 const KEPT = t("videoStep.hostedReady");
 
 /** Double du serveur HERITAGE : lignes par emplacement, comme list_memorial_videos_v1. */
@@ -231,7 +232,7 @@ describe("VID-07 — A16 premium : du fichier choisi à la vidéo conservée", (
     await add("souvenir.mp4", 268.44);
 
     await waitFor(() => expect(hostingState()).toBe("sending"));
-    expect(server.actions.request).toHaveBeenCalledWith("v-1", 268.44);
+    expect(server.actions.request).toHaveBeenCalledWith("v-1", 268.44, 1000);
     const call = uploads.last();
     expect(call.options.url).toMatch(/^https:\/\/upload\.example\//);
     expect(call.options.file.size).toBe(1000);
@@ -322,6 +323,8 @@ describe("VID-07 — A16 premium : du fichier choisi à la vidéo conservée", (
   it.each([
     ["duration", "videoStep.refusedDuration", false],
     ["too_many", "videoStep.refusedTooMany", false],
+    ["physical_cap", "videoStep.refusedPhysicalCap", true],
+    ["file_too_large", "videoStep.errorTooLarge", false],
     ["offer", "videoStep.refusedOffer", false],
     ["unknown_pending", "videoStep.refusedUnknownPending", true],
     ["other", "videoStep.refusedOther", true],
@@ -347,7 +350,7 @@ describe("VID-07 — A16 premium : du fichier choisi à la vidéo conservée", (
     await waitFor(() => expect(hostedNotice()).not.toBeNull());
     await add("a.mp4", null);
     await waitFor(() => expect(uploads.calls).toHaveLength(1));
-    expect(server.actions.request).toHaveBeenCalledWith("v-1", null);
+    expect(server.actions.request).toHaveBeenCalledWith("v-1", null, 1000);
     await act(async () => uploads.last().finish({ status: "done" }));
     server.fail("v-1", failure);
     await waitFor(() => expect(hostingState()).toBe("failed"));
@@ -366,7 +369,7 @@ describe("VID-07 — A16 premium : du fichier choisi à la vidéo conservée", (
 
     await add("nouvelle.mp4", 50, 0);
     await waitFor(() => expect(hostingState()).toBe("sending"));
-    expect(server.actions.request).toHaveBeenLastCalledWith("v-7", 50);
+    expect(server.actions.request).toHaveBeenLastCalledWith("v-7", 50, 1000);
     await act(async () => uploads.last().finish({ status: "done" }));
     expect(hostingState()).toBe("processing");
     server.ready("v-7", 49.8);
@@ -446,7 +449,7 @@ describe("VID-07 — A16 premium : reconnexion et changement d'écran", () => {
     registry.set("v-7", { url: "blob:local/x", metadata: { durationSeconds: 12, width: 1, height: 1, playable: true }, release: vi.fn() }, new Blob([new Uint8Array(10)]));
     const { uploads } = setup({ server, registry, content: withVideos([{ id: "v-7", title: null, durationSeconds: 12 }]) });
     await waitFor(() => expect(uploads.calls).toHaveLength(1));
-    expect(server.actions.request).toHaveBeenCalledWith("v-7", 12);
+    expect(server.actions.request).toHaveBeenCalledWith("v-7", 12, 10);
   });
 
   it("l'envoi continue quand la famille passe à un autre écran du Builder, et l'écran le retrouve au retour", async () => {

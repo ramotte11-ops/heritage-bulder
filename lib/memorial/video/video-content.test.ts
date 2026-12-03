@@ -27,7 +27,7 @@ describe("VID-06 — contenu vidéo du brouillon", () => {
   it.each([
     ["video n'est pas un objet", { video: [] }],
     ["items absent", { video: {} }],
-    ["quatre vidéos", { video: { items: [item("a", 1), item("b", 1), item("c", 1), item("d", 1)] } }],
+    ["vingt et une vidéos (au-delà du plafond structurel)", { video: { items: Array.from({ length: 21 }, (_, i) => item(String(i), 1)) } }],
     ["identifiant invalide", { video: { items: [{ id: "abc", title: null, durationSeconds: 1 }] } }],
     ["identifiant en double", { video: { items: [item("a", 1), item("a", 2)] } }],
     ["durée nulle (jamais zéro)", { video: { items: [{ id: "v-a", title: null, durationSeconds: 0 }] } }],
@@ -38,6 +38,13 @@ describe("VID-06 — contenu vidéo du brouillon", () => {
     ["titre vide (doit être null)", { video: { items: [{ id: "v-a", title: "", durationSeconds: 1 }] } }],
   ])("corrompu : %s", (_label, content) => {
     expect(inspectVideoContent(content as unknown as MemorialContent)).toEqual({ status: "corrupted" });
+  });
+
+  it("10-B3-C : quatre à six vidéos lisibles ; au-delà de la capacité (réglage abaissé plus tard), le brouillon reste lisible, jamais corrompu", () => {
+    for (const n of [4, 6, 7, 20]) {
+      const items = Array.from({ length: n }, (_, i) => item(String(i), 1));
+      expect(inspectVideoContent({ video: { items } } as unknown as MemorialContent)).toEqual({ status: "valid", items });
+    }
   });
 
   it("titre de 30 caractères exactement accepté, émojis comptés comme une personne les compte", () => {
@@ -67,45 +74,58 @@ describe("VID-06 — contenu vidéo du brouillon", () => {
   });
 });
 
-describe("VID-06 — limites : 3 vidéos, 600 s cumulées, aucune limite individuelle", () => {
-  it("une seule vidéo de 10 minutes passe", () => {
-    expect(admitDraftVideo([], 600)).toEqual({ ok: true, durationVerified: true });
+describe("10-B3-C — limites : 6 vidéos, 1 200 s cumulées, aucune limite individuelle", () => {
+  it("une seule vidéo de 20 minutes passe", () => {
+    expect(admitDraftVideo([], 1200)).toEqual({ ok: true, durationVerified: true });
   });
 
-  it("trois vidéos acceptées, la quatrième refusée", () => {
-    const three = [item("a", 60), item("b", 60), item("c", 60)];
-    expect(admitDraftVideo(three.slice(0, 2), 60)).toEqual({ ok: true, durationVerified: true });
-    expect(admitDraftVideo(three, 1)).toEqual({ ok: false, reason: "too-many-videos" });
-    expect(admitDraftVideo(three, null)).toEqual({ ok: false, reason: "too-many-videos" });
+  it("six vidéos acceptées, la septième refusée", () => {
+    const six = ["a", "b", "c", "d", "e", "f"].map((id) => item(id, 60));
+    expect(admitDraftVideo(six.slice(0, 3), 60)).toEqual({ ok: true, durationVerified: true });
+    expect(admitDraftVideo(six.slice(0, 5), 60)).toEqual({ ok: true, durationVerified: true });
+    expect(admitDraftVideo(six, 1)).toEqual({ ok: false, reason: "too-many-videos" });
+    expect(admitDraftVideo(six, null)).toEqual({ ok: false, reason: "too-many-videos" });
   });
 
-  it("cumul inférieur, égal et supérieur à 600 s", () => {
-    const used = [item("a", 400)];
+  it("cumul inférieur, égal et supérieur à 1 200 s", () => {
+    const used = [item("a", 1000)];
     expect(admitDraftVideo(used, 199.999).ok).toBe(true);
     expect(admitDraftVideo(used, 200)).toEqual({ ok: true, durationVerified: true });
     expect(admitDraftVideo(used, 200.001)).toEqual({ ok: false, reason: "too-long", durationSeconds: 200.001, remainingSeconds: 200 });
-    expect(videoDraftCompliance([item("a", 400), item("b", 200)])).toBe("within");
-    expect(videoDraftCompliance([item("a", 400), item("b", 200.001)])).toBe("over");
+    expect(videoDraftCompliance([item("a", 1000), item("b", 200)])).toBe("within");
+    expect(videoDraftCompliance([item("a", 1000), item("b", 200.001)])).toBe("over");
   });
 
   it("plus une seconde disponible : toute vidéo est refusée, même de durée inconnue", () => {
-    expect(admitDraftVideo([item("a", 600)], 1)).toEqual({ ok: false, reason: "no-time-left" });
-    expect(admitDraftVideo([item("a", 600)], null)).toEqual({ ok: false, reason: "no-time-left" });
+    expect(admitDraftVideo([item("a", 1200)], 1)).toEqual({ ok: false, reason: "no-time-left" });
+    expect(admitDraftVideo([item("a", 1200)], null)).toEqual({ ok: false, reason: "no-time-left" });
   });
 
   it("durée indisponible : acceptée mais jamais comptée comme zéro ni déclarée conforme", () => {
     expect(admitDraftVideo([item("a", 100)], null)).toEqual({ ok: true, durationVerified: false });
     const items = [item("a", 100), item("b", null)];
-    expect(videoDraftBudget(items)).toEqual({ count: 2, knownSeconds: 100, unknownCount: 1, remainingSeconds: 500, canAddAnother: true });
+    expect(videoDraftBudget(items)).toEqual({ count: 2, knownSeconds: 100, unknownCount: 1, remainingSeconds: 1100, canAddAnother: true });
     expect(videoDraftCompliance(items)).toBe("unverified");
     expect(videoDraftCompliance([])).toBe("empty");
   });
 
   it("remplacement : la vidéo remplacée ne compte plus", () => {
-    const items = [item("a", 500), item("b", 100)];
-    expect(admitDraftVideo(items, 450, "v-a").ok).toBe(true);
-    expect(admitDraftVideo(items, 501, "v-a")).toEqual({ ok: false, reason: "too-long", durationSeconds: 501, remainingSeconds: 500 });
-    expect(admitDraftVideo([item("a", 1), item("b", 1), item("c", 1)], 5, "v-b").ok).toBe(true);
+    const items = [item("a", 1000), item("b", 100)];
+    expect(admitDraftVideo(items, 1050, "v-a").ok).toBe(true);
+    expect(admitDraftVideo(items, 1101, "v-a")).toEqual({ ok: false, reason: "too-long", durationSeconds: 1101, remainingSeconds: 1100 });
+    const six = ["a", "b", "c", "d", "e", "f"].map((id) => item(id, 1));
+    expect(admitDraftVideo(six, 5, "v-b").ok).toBe(true);
+  });
+
+  it("baisse future des réglages : un remplacement sans croissance reste permis au-delà de la capacité", () => {
+    // Brouillon historique de 7 vidéos (plafond abaissé plus tard) totalisant plus que la capacité.
+    const seven = ["a", "b", "c", "d", "e", "f", "g"].map((id) => item(id, 200));
+    expect(admitDraftVideo(seven, 150, "v-c")).toEqual({ ok: true, durationVerified: true });
+    expect(admitDraftVideo(seven, 200, "v-c")).toEqual({ ok: true, durationVerified: true });
+    // Une croissance (plus longue que la vidéo remplacée, au-delà du cumul) reste refusée.
+    expect(admitDraftVideo(seven, 201, "v-c").ok).toBe(false);
+    // Une nouvelle place reste refusée.
+    expect(admitDraftVideo(seven, 1)).toEqual({ ok: false, reason: "too-many-videos" });
   });
 });
 

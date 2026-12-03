@@ -5,7 +5,8 @@ import type { VideoHommageTexts } from "./texts";
 import styles from "./VideoHommageV1.module.css";
 
 /**
- * VID-05A — les sélecteurs discrets (2 ou 3 vidéos ; jamais pour une seule).
+ * VID-05A — les sélecteurs discrets (2 ou 3 vidéos par scène ; jamais pour une seule).
+ * 10-B3-D : réutilisés tels quels pour les vidéos supplémentaires (« Souvenir 4 » à « Souvenir 6 »).
  *
  * Un bouton par vidéo : icône de lecture, titre (ou « Souvenir n » selon la
  * position actuelle), durée. Le bouton de la vidéo affichée porte
@@ -17,16 +18,19 @@ export function VideoHommageSelectors({
   selectedIndex,
   texts,
   onSelect,
+  offset = 0,
 }: {
   items: readonly VideoHommageItem[];
   selectedIndex: number;
   texts: VideoHommageTexts;
   onSelect(index: number): void;
+  /** 10-B3-D — position de la première vidéo (3 pour les vidéos supplémentaires : « Souvenir 4 »). */
+  offset?: number;
 }) {
   return (
     <ul className={styles.selectors} aria-label={texts.selectorsLabel} data-video-selectors={items.length}>
       {items.map((item, index) => {
-        const title = videoDisplayTitle(item, index, texts.defaultTitle);
+        const title = videoDisplayTitle(item, offset + index, texts.defaultTitle);
         const duration = formatVideoDuration(item.durationSeconds);
         const selected = index === selectedIndex;
         return (
@@ -36,7 +40,7 @@ export function VideoHommageSelectors({
               className={styles.selector}
               aria-pressed={selected}
               aria-label={texts.selectLabel(title, duration)}
-              data-video-selector={index}
+              data-video-selector={offset + index}
               onClick={() => onSelect(index)}
             >
               <span className={styles.selectorIcon} aria-hidden="true">

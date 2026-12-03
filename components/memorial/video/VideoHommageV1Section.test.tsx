@@ -25,6 +25,7 @@ const { VideoPreviewProvider } = await import("./video-preview-host");
 const { createLocalVideoRegistry } = await import("@/lib/memorial/video/local-video-registry");
 const { resetStreamSupportForTests } = await import("./use-stream-playback");
 const { VIDEO_HOMMAGE_TEXTS } = await import("./texts");
+const { PublicVideoMoreProvider } = await import("./public-video-more");
 
 const texts = VIDEO_HOMMAGE_TEXTS.fr;
 const ITEMS = [
@@ -208,5 +209,54 @@ describe("VID-15 — aperçu d'un hommage gratuit : rubrique montrée, « aperç
       const source = readFileSync(path.resolve(import.meta.dirname, file), "utf8");
       expect(source).not.toMatch(/requestVideoUpload|video-transfers|direct-upload|createUpload/);
     }
+  });
+});
+
+describe("10-B3-D — page publique : « Voir plus de vidéos »", () => {
+  const SIX = ["a", "b", "c", "d", "e", "f"].map((id, i) => ({ id: `v-${id}`, title: i === 4 ? "Le mariage" : null, durationSeconds: 30 }));
+  const sign = (id: string) => ({ ...signed, hlsUrl: `https://stream.mux.com/${id}.m3u8?token=t`, expiresAt: "2999-01-01T00:00:00.000Z" });
+  const scene = Object.fromEntries(SIX.slice(0, 3).map((item) => [item.id, sign(item.id)]));
+  const deferred = Object.fromEntries(SIX.slice(3).map((item) => [item.id, { durationSeconds: 30 }]));
+
+  it("avant la demande : aucune action serveur, aucun lecteur ni adresse supplémentaires ; au clic : les seuls identifiants annoncés sont demandés", async () => {
+    const load = vi.fn(async (ids: string[]) => Object.fromEntries(ids.map((id) => [id, sign(id)])));
+    const { container } = render(
+      <PublicVideoMoreProvider load={load}>
+        <VideoHommageV1Section skinVariant="dark" language="fr" items={SIX} publicPlayback={scene} publicDeferred={deferred} />
+      </PublicVideoMoreProvider>,
+    );
+    expect(container.querySelectorAll("video")).toHaveLength(1);
+    expect(container.innerHTML).not.toContain("v-d.m3u8");
+    expect(load).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: texts.showMore })));
+    expect(load).toHaveBeenCalledExactlyOnceWith(["v-d", "v-e", "v-f"]);
+    const region = screen.getByRole("region", { name: texts.moreLabel });
+    expect(region.querySelectorAll("[data-video-selector]")).toHaveLength(3);
+    expect(region.querySelector("video")!.getAttribute("src")).toBe("https://stream.mux.com/v-d.m3u8?token=t");
+    expect(region.querySelector("video")!.getAttribute("preload")).toBe("none");
+  });
+
+  it("droits fermés pendant la demande : le serveur ne signe rien ; message sobre, aucun lecteur supplémentaire", async () => {
+    const load = vi.fn(async () => ({}));
+    const { container } = render(
+      <PublicVideoMoreProvider load={load}>
+        <VideoHommageV1Section skinVariant="light" language="fr" items={SIX} publicPlayback={scene} publicDeferred={deferred} />
+      </PublicVideoMoreProvider>,
+    );
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: texts.showMore })));
+    expect(screen.getByText(texts.moreUnavailable)).toBeTruthy();
+    expect(container.querySelectorAll("video")).toHaveLength(1);
+  });
+
+  it("sans fournisseur ou sans vidéo supplémentaire : aucune action proposée", () => {
+    render(<VideoHommageV1Section skinVariant="light" language="fr" items={SIX} publicPlayback={scene} publicDeferred={deferred} />);
+    expect(screen.queryByRole("button", { name: texts.showMore })).toBeNull();
+    cleanup();
+    render(
+      <PublicVideoMoreProvider load={vi.fn()}>
+        <VideoHommageV1Section skinVariant="light" language="fr" items={SIX} publicPlayback={scene} />
+      </PublicVideoMoreProvider>,
+    );
+    expect(screen.queryByRole("button", { name: texts.showMore })).toBeNull();
   });
 });

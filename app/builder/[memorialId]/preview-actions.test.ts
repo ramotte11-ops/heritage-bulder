@@ -542,7 +542,7 @@ describe("loadMemorialPreviewAction — 10-B1 : le choix de l'offre", () => {
     if (result.status !== "ready") throw new Error("not ready");
     expect(result.publication?.offerChoice).toEqual({
       free: { eligibility: "eligible", galleryLimit: 6 },
-      complete: { price: { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" }, galleryTarget: 50, maxVideos: 3, maxVideoMinutes: 10, acquisition: "unavailable" },
+      complete: { price: { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" }, galleryTarget: 50, maxVideos: 6, maxVideoMinutes: 20, acquisition: "unavailable" },
     });
     // Nothing else moves: same level, same fingerprint, same publication readiness.
     expect(result.publication).toMatchObject({ accessLevel: "avis", readiness: "publishable" });

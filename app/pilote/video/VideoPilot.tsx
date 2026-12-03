@@ -9,6 +9,7 @@ import {
   formatVideoDuration,
   videoHommageBudget,
   VIDEO_HOMMAGE_MAX_TITLE_LENGTH,
+  VIDEO_HOMMAGE_MAX_VIDEOS,
   type VideoHommageItem,
   type VideoHommageStatus,
 } from "@/lib/memorial/video/video-hommage";
@@ -17,8 +18,8 @@ import {
  * VID-05A — commandes du banc d'essai. Le panneau sert seulement à piloter
  * la rubrique ; il ne préfigure pas l'interface du futur Builder.
  */
-const EXAMPLE_TITLES = ["Son dernier anniversaire", null, "Les vacances en famille"] as const;
-const EXAMPLE_DURATIONS = [268, 131, 201] as const;
+const EXAMPLE_TITLES = ["Son dernier anniversaire", null, "Les vacances en famille", null, "Le mariage", "Au jardin"] as const;
+const EXAMPLE_DURATIONS = [268, 131, 201, 95, 142, 74] as const;
 
 function examples(count: number, status: VideoHommageStatus): VideoHommageItem[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -39,7 +40,7 @@ function refusal(result: LocalVideoAddResult): string | null {
     case "duration-unknown":
       return "La durée de cette vidéo n'a pas pu être lue.";
     case "too-many-videos":
-      return "Trois vidéos au maximum.";
+      return `${VIDEO_HOMMAGE_MAX_VIDEOS} vidéos au maximum.`;
     case "too-long":
       return `Cette vidéo dure ${formatVideoDuration(result.durationSeconds)}. Il reste ${formatVideoDuration(result.remainingSeconds)}.`;
   }
@@ -99,7 +100,7 @@ export function VideoPilot({
           <input type="file" accept="video/*" onChange={onAdd} disabled={!budget.canAddAnother} data-pilot-add="" />
         </label>
         <span data-pilot-budget="">
-          {budget.count} / 3 vidéos · temps restant {formatVideoDuration(budget.remainingSeconds)}
+          {budget.count} / {VIDEO_HOMMAGE_MAX_VIDEOS} vidéos · temps restant {formatVideoDuration(budget.remainingSeconds)}
         </span>
         {message !== null && (
           <strong role="alert" data-pilot-message="">
