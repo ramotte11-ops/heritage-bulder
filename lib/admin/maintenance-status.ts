@@ -18,6 +18,7 @@ type RegisterQueue = {
   lastAttemptAt: string | null;
   lastFailureAt: string | null;
   ordinaryCleanupRunning: number;
+  ordinaryCleanupUncertain: number;
   oldestOrdinaryCleanupAt: string | null;
 };
 export interface MaintenanceStatus {
@@ -37,20 +38,22 @@ function unverified<T>(): MaintenanceObservation<T> {
 
 export function maintenanceStatus(input: {
   observedAt: string;
-  counts?: Counts;
+  counts?: unknown;
   recovery: "unverified" | "locked" | "open";
   release?: { rank: number; verifiedAt: string };
   register?: MaintenanceStatus["register"];
   registerQueue?: RegisterQueue;
   backups?: MaintenanceStatus["backups"];
 }): MaintenanceStatus {
-  const { observedAt, counts, recovery } = input;
+  const { observedAt, recovery } = input;
+  const counts = readCounts(input.counts);
   return {
     observedAt,
     backups: input.backups ?? unverified(),
     register: input.register ?? unverified(),
     registerQueue: input.registerQueue ? {
-      status: input.registerQueue.conflicts > 0 ? "red" : input.registerQueue.pending > 0 ? "orange" : "green",
+      status: input.registerQueue.conflicts > 0 || input.registerQueue.ordinaryCleanupUncertain > 0 ? "red"
+        : input.registerQueue.pending > 0 || input.registerQueue.ordinaryCleanupRunning > 0 ? "orange" : "green",
       verifiedAt: observedAt, value: input.registerQueue,
     } : unverified(),
     recoveryCut: input.release ? { status: "green", verifiedAt: input.release.verifiedAt,
@@ -80,10 +83,12 @@ export async function observeDeletionRegister(
   const row = value as Record<string, unknown> | null;
   const counts = readCounts(value);
   const rank = count(row?.rank) && row.rank < Number.MAX_SAFE_INTEGER ? row.rank : null;
-  const anomalies = row && counts && count(row.registerFailures) && count(row.registerConflicts) && count(row.ordinaryCleanupRunning) ? {
+  const anomalies = row && counts && count(row.registerFailures) && count(row.registerConflicts)
+      && count(row.ordinaryCleanupRunning) && count(row.ordinaryCleanupUncertain) ? {
     pending: counts.pending, failures: row.registerFailures, conflicts: row.registerConflicts,
     oldestPendingAt: date(row.oldestPendingAt), lastAttemptAt: date(row.lastAttemptAt), lastFailureAt: date(row.lastFailureAt),
-    ordinaryCleanupRunning: row.ordinaryCleanupRunning, oldestOrdinaryCleanupAt: date(row.oldestOrdinaryCleanupAt),
+    ordinaryCleanupRunning: row.ordinaryCleanupRunning, ordinaryCleanupUncertain: row.ordinaryCleanupUncertain,
+    oldestOrdinaryCleanupAt: date(row.oldestOrdinaryCleanupAt),
   } : undefined;
   function observation(state: RegisterState, status: MaintenanceColor) {
     return { register: { status, verifiedAt: observedAt, value: { state, confirmedRank: rank } }, registerQueue: anomalies };
@@ -115,23 +120,19 @@ export async function readAdminMaintenanceStatus(): Promise<MaintenanceStatus | 
   const release = heritageRecoveryRelease() ?? undefined;
   const recovery = release ? "open" : heritageTrafficAllowed() ? "unverified" : "locked";
   const observedAt = new Date().toISOString();
-  let counts: Counts | undefined;
+  let registerStatus: unknown = null;
   let live: Awaited<ReturnType<typeof observeDeletionRegister>> | undefined;
   if (recovery !== "locked") {
     const config = deletionRegisterConfiguration();
-    let registerStatus: unknown = null;
     try {
       const { data, error } = await createServiceRoleSupabaseClient().rpc("read_memorial_deletion_register_status_v1",
         { p_epoch: config?.epoch ?? null, p_configuration: config?.digest ?? null }).abortSignal(AbortSignal.timeout(3000));
-      if (!error) {
-        registerStatus = data;
-        counts = readCounts(data);
-      }
+      if (!error) registerStatus = data;
     } catch {
       // The registry observation reports an unavailable lookup.
     }
     live = await observeDeletionRegister(registerStatus, observedAt,
       config ? () => netlifyDeletionRegister(process.env, AbortSignal.timeout(3500)) : null, config?.epoch);
   }
-  return maintenanceStatus({ observedAt, counts, recovery, release, ...live });
+  return maintenanceStatus({ observedAt, counts: registerStatus, recovery, release, ...live });
 }

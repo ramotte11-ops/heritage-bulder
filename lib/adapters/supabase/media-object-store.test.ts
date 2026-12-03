@@ -72,8 +72,8 @@ function store(responses: {
   };
 
   const rpc = vi.fn(async (name: string) => ({
-    data: name === "begin_ordinary_memorial_cleanup_v1" && responses.cleanupAllowed !== false
-      ? "87abbc00-d835-4e02-b1ae-14ba02eb8dd9" : null,
+    data: name === "begin_ordinary_memorial_cleanup_v2" && responses.cleanupAllowed !== false
+      ? "87abbc00-d835-4e02-b1ae-14ba02eb8dd9" : name === "finish_ordinary_memorial_cleanup_v2" ? true : null,
     error: null,
   }));
   const client = { rpc, storage: { from: (bucket: string) => { log.bucket.push(bucket); return bucketApi; } } };
@@ -281,11 +281,31 @@ describe("removeByPrefix", () => {
     });
     await expect(objectStore.removeByPrefix({ prefix })).rejects.toThrow("Ordinary photo cleanup is unverified");
     await expect(objectStore.removeObject({ path: `${prefix}/album.jpg` })).rejects.toThrow("Ordinary photo cleanup is unverified");
-    expect(rpc).toHaveBeenLastCalledWith("begin_ordinary_memorial_cleanup_v1", { p_memorial_id: memorial, p_video_id: null });
+    expect(rpc).toHaveBeenLastCalledWith("begin_ordinary_memorial_cleanup_v2", {
+      p_memorial_id: memorial, p_video_id: null, p_operation: "storage-remove", p_resources: [`${prefix}/album.jpg`],
+    });
     expect(bucketApi.list.mock.invocationCallOrder[0]).toBeLessThan(rpc.mock.invocationCallOrder[0]!);
     expect(bucketApi.remove).not.toHaveBeenCalled();
   });
   const prefix = "9dc4284c-262b-4980-a56e-6634af22b31c/a02536c2-9fb5-4db8-a50d-bc259abc1a37";
+
+  it.each([
+    [{ name: "StorageUnknownError" }, "mark_ordinary_memorial_cleanup_uncertain_v1"],
+    [{ name: "StorageApiError", status: 503 }, "mark_ordinary_memorial_cleanup_uncertain_v1"],
+    [{ name: "StorageApiError", status: 403, code: "AccessDenied" }, "finish_ordinary_memorial_cleanup_v2"],
+  ] as const)("classifies Storage response %j after dispatch", async (error, lastRpc) => {
+    const { objectStore, rpc, log } = store({ remove: { data: null, error } });
+    const path = `${prefix}/original.jpg`;
+    await expect(objectStore.removeObject({ path })).rejects.toBeDefined();
+    expect(log.remove).toEqual([[path]]);
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["begin_ordinary_memorial_cleanup_v2", lastRpc]);
+  });
+
+  it("retains the admission if Storage returns a malformed success payload", async () => {
+    const { objectStore, rpc } = store({ remove: { data: null, error: null } });
+    await expect(objectStore.removeObject({ path: `${prefix}/original.jpg` })).rejects.toThrow("acknowledgement malformed");
+    expect(rpc).toHaveBeenLastCalledWith("mark_ordinary_memorial_cleanup_uncertain_v1", expect.any(Object));
+  });
 
   it("removes all flat variants and checks the prefix again", async () => {
     const { objectStore, log, bucketApi, rpc } = store({ list: { data: [], error: null } });

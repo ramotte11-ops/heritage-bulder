@@ -4,7 +4,7 @@ import { deletionDigest } from "../owner/deletion-ledger";
 
 const observedAt = "2026-01-01T18:00:00Z";
 const epoch = "82e76043-64c1-4909-b6d1-97d9c0f6f313";
-const row = { pending: 0, purging: 0, purged: 5, anomalies: 0, registerFailures: 0, registerConflicts: 0, ordinaryCleanupRunning: 0,
+const row = { pending: 0, purging: 0, purged: 5, anomalies: 0, registerFailures: 0, registerConflicts: 0, ordinaryCleanupRunning: 0, ordinaryCleanupUncertain: 0,
   qualified: true, frozen: false, rank: 5, digest: deletionDigest("fixture"), headSealed: false };
 
 it("signale un verrou bloqué en rouge et des mesures indisponibles en gris", () => {
@@ -14,6 +14,19 @@ it("signale un verrou bloqué en rouge et des mesures indisponibles en gris", ()
   expect(status.backups).toMatchObject({ status: "grey", value: null });
   expect(status.register).toMatchObject({ status: "grey", value: null });
   expect(status.deletions).toMatchObject({ status: "grey", value: null });
+});
+
+it.each([[0, "orange"], [1, "red"]] as const)("signale les admissions conservées sans exposer de dossier, incertaines=%i", async (uncertain, color) => {
+  const fixture = { ...row, ordinaryCleanupRunning: 1, ordinaryCleanupUncertain: uncertain, oldestOrdinaryCleanupAt: observedAt,
+    id: "private-admission", resources: ["private-path"] };
+  const observation = await observeDeletionRegister(fixture, observedAt,
+    () => ({ read: async (_epoch, rank) => rank === 5 ? "fixture" : null }), epoch);
+  const status = maintenanceStatus({ observedAt, recovery: "open", counts: fixture, ...observation });
+  expect(status.registerQueue).toMatchObject({ status: color, value: {
+    ordinaryCleanupRunning: 1, ordinaryCleanupUncertain: uncertain, oldestOrdinaryCleanupAt: observedAt,
+  } });
+  expect(JSON.stringify(status)).not.toMatch(/private-admission|private-path/);
+  expect(status.deletions.status).toBe("green");
 });
 
 it("affiche la borne signée et la restauration historique sans créditer l’état courant", () => {

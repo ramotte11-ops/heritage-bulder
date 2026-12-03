@@ -27,7 +27,7 @@ import type { VisitorContributionDeps } from "./visitor-contributions";
  */
 
 export function createVisitorContributionDeps(): VisitorContributionDeps {
-  const client = createServiceRoleSupabaseClient();
+  const client = createServiceRoleSupabaseClient({ confirmStorageDeletion: true });
   const signStorage = createStorageSigner(client);
   return {
     repository: new SupabaseContributionRepository(client),
@@ -44,7 +44,7 @@ export function createVisitorContributionDeps(): VisitorContributionDeps {
 }
 
 export function createFamilyContributionDeps(): FamilyContributionDeps {
-  const client = createServiceRoleSupabaseClient();
+  const client = createServiceRoleSupabaseClient({ confirmStorageDeletion: true });
   return {
     repository: new SupabaseContributionRepository(client),
     createReader: async () => new SupabaseFamilyContributionReader(await createServerSupabaseClient()),

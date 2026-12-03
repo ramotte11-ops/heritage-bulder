@@ -4,6 +4,7 @@ import { deletionDigest, deletionKey, deletionUuid, emptyDeletionDigest, openDel
   verifyDeletionRestore } from "../../lib/owner/deletion-ledger.ts";
 import { deletionRegisterConfiguration } from "../../lib/owner/deletion-register-configuration.ts";
 import { netlifyDeletionRegister } from "../../lib/owner/netlify-deletion-register.ts";
+import { cleanupScopeSha256, ordinaryCleanupProof, verifyOrdinaryCleanupProof } from "../../lib/media/ordinary-cleanup-proof.mjs";
 
 function needed(name) {
   const value = process.env[name];
@@ -44,6 +45,10 @@ function runSql(project, query) {
 
 async function main() {
   const command = process.argv[2];
+  if (["inspect-cleanups", "attest-cleanup", "resolve-cleanup"].includes(command)) {
+    cleanupAdmissions(command, projectUrl(needed("HERITAGE_RECOVERY_TARGET")), process.argv[3]);
+    return;
+  }
   const incident = needed("HERITAGE_RECOVERY_INCIDENT");
   if (!deletionUuid(incident)) throw new Error("Invalid incident");
   const target = projectUrl(needed("HERITAGE_RECOVERY_TARGET"));
@@ -149,6 +154,40 @@ async function main() {
     throw new Error("Database has no matching applied recovery proof");
   }
   process.stdout.write(release + "\n");
+}
+
+function cleanupAdmissions(command, project, execution) {
+  if ((execution !== undefined || command !== "inspect-cleanups") && !deletionUuid(execution)) throw new Error("Invalid admission");
+  if (command === "inspect-cleanups") {
+    const filter = execution === undefined ? "" : `where id=${sqlLiteral(execution)}`;
+    const records = JSON.parse(runSql(project, `select coalesce(jsonb_agg(a order by a.started_at,a.id),'[]')
+      from (select id,operation,resources,started_at,uncertain_at from public.memorial_ordinary_cleanup_executions
+      ${filter} order by started_at,id limit 25) a;`));
+    const items = records.map((record) => ({ ...record, scopeSha256: record.operation === null ? null : cleanupScopeSha256(record) }));
+    writeFileSync(needed("HERITAGE_RECOVERY_INVENTORY_FILE"), JSON.stringify(items) + "\n", { flag: "wx", mode: 0o600 });
+    process.stdout.write(JSON.stringify({ records: items.length }) + "\n");
+    return;
+  }
+  const admission = JSON.parse(runSql(project, `select row_to_json(a) from
+    (select id,operation,resources from public.memorial_ordinary_cleanup_executions where id=${sqlLiteral(execution)}) a;`));
+  const evidence = readFileSync(needed("HERITAGE_RECOVERY_CLEANUP_EVIDENCE_FILE"));
+  if (evidence.length > 65_536) throw new Error("Cleanup evidence is too large");
+  if (command === "attest-cleanup") {
+    const proof = ordinaryCleanupProof(project.origin, admission, evidence);
+    const privateKey = readFileSync(needed("HERITAGE_RECOVERY_OPERATOR_PRIVATE_KEY_FILE"), "utf8");
+    process.stdout.write(signDeletionEvidence(privateKey, "ordinary-cleanup", proof) + "\n");
+    return;
+  }
+  const publicKey = needed("HERITAGE_RECOVERY_OPERATOR_PUBLIC_KEY");
+  const token = readFileSync(needed("HERITAGE_RECOVERY_CLEANUP_PROOF_FILE"), "utf8").trim();
+  const proof = verifyOrdinaryCleanupProof(publicKey, token, project.origin, admission, evidence);
+  const parameters = [execution, admission.operation].map(sqlLiteral).join(",");
+  const resources = admission.resources.map(sqlLiteral).join(",");
+  const evidenceParameters = [proof.result, proof.evidenceSha256].map(sqlLiteral).join(",");
+  if (runSql(project, `select public.resolve_ordinary_memorial_cleanup_v1(${parameters},array[${resources}],${evidenceParameters});`) !== "t") {
+    throw new Error("Cleanup resolution refused");
+  }
+  process.stdout.write(JSON.stringify({ resolved: true }) + "\n");
 }
 
 main().catch((error) => {

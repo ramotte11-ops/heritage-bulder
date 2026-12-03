@@ -1,4 +1,4 @@
-# HERITAGE — fermeture définitive et restauration 11-E.3-B.6
+# HERITAGE — fermeture définitive et restauration 11-E.3-B.7-R1
 
 ## Contrat et limites
 
@@ -12,7 +12,7 @@ Le projet Supabase restauré ne fournit aucune preuve de fraîcheur pour le regi
 
 ## Mise en place à valider avant ouverture
 
-- Appliquer hors trafic les migrations `20261205100000_chef11_11e3b5_deletion_register.sql`, `20261205101000_chef11_11e3b5_verified_recovery.sql` et `20261205102000_chef11_11e3b6_deletion_consolidation.sql`, dans cet ordre. Initialiser l’époque une seule fois avec `initialize_memorial_deletion_register_v1`, après constat opérateur de l’absence de fermetures historiques hors registre. Un historique préexistant impose un rapprochement et une importation validés avant activation.
+- Appliquer hors trafic et après arrêt des anciens processus de nettoyage les migrations `20261205100000_chef11_11e3b5_deletion_register.sql`, `20261205101000_chef11_11e3b5_verified_recovery.sql`, `20261205102000_chef11_11e3b6_deletion_consolidation.sql` et `20261205103000_chef11_11e3b7_r7_cleanup_acknowledgement.sql`, dans cet ordre. Initialiser l’époque une seule fois avec `initialize_memorial_deletion_register_v1`, après constat opérateur de l’absence de fermetures historiques hors registre. Un historique préexistant impose un rapprochement et une importation validés avant activation.
 - Séparer la clé AES-256-GCM et la clé privée Ed25519 opérateur. La clé de signature privée reste hors du runtime et des copies à restaurer. Conserver la clé de déchiffrement de toute époque admissible. Valider le plan de rotation et de récupération avant la première fermeture réelle. La clé publique, l’identifiant d’incident et le permis signé sont des paramètres opérationnels hors du dump PostgreSQL.
 - Qualifier Netlify Blobs Pro sur données de recette, dans la région configurée `eu-central-1`. Vérifier création conditionnelle concurrente, lecture forte, durée de vie du magasin, droit minimum du jeton, capacité de récupération, absence d’accès des previews ou anciens déploiements, latence, crédits et quota. Garder les identifiants uniquement côté serveur et dans le contexte autorisé.
 - Après ces contrôles, exécuter `qualify` sur la base isolée pour enregistrer l’empreinte qui lie époque, magasin, région, site, clé de chiffrement et jeton. L’outil vérifie en lecture forte le rang confirmé et le rang suivant. Toute rotation des paramètres requiert une nouvelle qualification avec ingress suspendu, file réglée et confirmation de la capacité d’écriture.
@@ -50,7 +50,24 @@ L’écriture du permis est hors sauvegarde. Sans cette étape contrôlée, le s
 
 En cas d’erreur temporaire avec une configuration qualifiée, le worker reprend au rang existant. Une divergence mémorisée exige une analyse suivie de `resolve` sous gel de l’ingress. Cette commande authentifie le reçu déjà scellé et exige les mêmes octets chez le fournisseur. Si les octets diffèrent toujours, conserver la fermeture en attente et suivre le circuit incident. Ne jamais écraser ou renuméroter un reçu.
 
-Les appels destructifs Storage et Mux du nettoyage ordinaire prennent une admission PostgreSQL qui reste active pendant l’appel fournisseur. Une préparation est suspendue si une admission existe déjà. Toute nouvelle admission est refusée entre la préparation de la fermeture et sa finalisation. Une interruption du processus peut laisser un marqueur dans `memorial_ordinary_cleanup_executions`. L’opérateur suspend les tâches et la circulation, vérifie la fin de l’appel et rapproche ses effets avant de retirer le marqueur connu. Il n’existe pas d’expiration automatique. Le balayage générique des actifs Mux orphelins reste désactivé et devra être qualifié séparément avant tout raccordement.
+## Admissions Storage et Mux à résoudre
+
+Chaque admission durable porte l’opération et les références exactes de la requête fournisseur. Une seule admission peut être ouverte pour un même hommage. Une admission bloque sa préparation de fermeture jusqu’à règlement. Entre préparation et finalisation, la garde PostgreSQL refuse aussi toute nouvelle admission pour cet hommage. Les autres hommages continuent leur parcours. Le balayage générique des actifs Mux orphelins reste désactivé.
+
+L’application libère l’admission après un résultat terminal confirmé ou un refus explicite qui exclut l’effet de cette requête. Une réponse perdue, un délai client dépassé, un résultat accepté mais non terminé ou une réponse mal formée conserve la ligne. Le processus signale l’incertitude quand il peut encore écrire dans la base. Une interruption brutale laisse une admission visible avec sa date de début. L’ancienneté sert à déclencher l’examen opérateur. La durée écoulée, un HTTP 404 constaté après coup et l’absence d’un événement dans les journaux ne suffisent pas à eux seuls à lever le blocage.
+
+1. Utiliser la base et le contexte opérateur autorisés avec `HERITAGE_RECOVERY_TARGET` et la connexion TLS directe existante. Exécuter `inspect-cleanups` avec l’identifiant d’admission quand il est connu. Sans identifiant, la commande exporte les 25 plus anciennes admissions dans le fichier privé `HERITAGE_RECOVERY_INVENTORY_FILE`. Vérifier l’opération, les références exactes et l’empreinte `scopeSha256`. Le résultat contient des références techniques privées.
+2. Identifier le processus à l’origine de la requête et vérifier qu’il a cessé toute émission pour cette admission. Rapprocher la requête exacte avec le fournisseur sur le bon environnement. Obtenir une preuve de fin de traitement ou un refus définitif qui exclut tout effet distant. Pour une suppression Storage par lot, couvrir toutes les clés et vérifier le risque de réécriture par les liens émis. Pour Mux, distinguer la suppression d’un actif de l’annulation du téléversement qui peut le produire. Conserver l’admission si le fournisseur ne peut pas établir cette preuve. Traiter les lignes héritées sans périmètre dans le circuit incident avec des traces complémentaires.
+3. Renseigner le fichier privé `HERITAGE_RECOVERY_CLEANUP_EVIDENCE_FILE` avec `target` (origine Supabase), `execution` (identifiant exact), `scopeSha256` (empreinte issue de l’inventaire), `executionQuiesced` (vrai après vérification), `result` (`terminal` ou `refused`) et `providerEvidence` (constat précis et référence à la preuve conservée sous accès opérateur). Après contrôle, signer ce fichier avec `attest-cleanup` et la clé privée Ed25519 déjà prévue. Le fichier et sa signature appartiennent au dossier privé de l’incident.
+4. Indiquer le fichier signé dans `HERITAGE_RECOVERY_CLEANUP_PROOF_FILE`. Exécuter `resolve-cleanup` pour la même admission. L’outil vérifie la signature avec la clé publique, la cible, le périmètre lu en base et l’empreinte exacte du fichier de preuve avant la suppression du seul marqueur correspondant. Autoriser ensuite la famille à reprendre sa demande. Le service applicatif peut enregistrer un résultat incertain, mais seul le circuit base opérateur peut le résoudre.
+
+```sh
+node scripts/db/deletion-recovery.mjs inspect-cleanups "$ADMISSION_ID"
+node scripts/db/deletion-recovery.mjs attest-cleanup "$ADMISSION_ID" > /chemin/prive/admission.proof
+node scripts/db/deletion-recovery.mjs resolve-cleanup "$ADMISSION_ID"
+```
+
+La recette réelle doit confirmer les accusés de réception synchrones et les refus définitifs pour les versions et environnements qualifiés de Storage et Mux. Elle doit également exercer le rapprochement avec le fournisseur après réponse perdue. L’attestation opérateur lie une preuve examinée au périmètre exact. Le logiciel vérifie ce lien et la signature. [Contrat Supabase Storage](https://supabase.com/docs/reference/javascript/file-buckets-remove) · [Suppression d’actif Mux](https://www.mux.com/docs/api-reference/video/assets#delete-an-asset) · [Annulation d’envoi Mux](https://www.mux.com/docs/api-reference/video/direct-uploads#cancel-a-direct-upload)
 
 ## Contrat Chef 12
 
@@ -61,7 +78,7 @@ Les appels destructifs Storage et Mux du nettoyage ordinaire prennent une admiss
 | `restoration` | Dernière restauration vérifiée par le permis correspondant à l’incident et à la cible actuels. |
 | `recoveryCut` | Rang de reprise attesté et date de vérification du permis. |
 | `register` | Observation actuelle de la configuration, du gel et de la tête lue fortement chez le fournisseur. Le vert atteste la lecture de la tête avec une file vide. La capacité d’écriture reste un contrôle opérateur. |
-| `registerQueue` | Dossiers pendants, échecs, divergences, dates des tentatives et des blocages. Le nombre d’admissions ordinaires et la plus ancienne aident l’exploitation à détecter une interruption. |
+| `registerQueue` | Dossiers pendants, échecs, divergences et dates de blocage. Une admission ouverte rend la file orange, y compris si le processus a été interrompu avant de signaler son erreur. Une admission marquée incertaine rend la file rouge. Seuls le nombre et la date la plus ancienne sont exposés. |
 | `deletions` | Purges ouvertes, terminées et anomalies de purge. |
 | `backups` | Gris tant qu’aucune preuve fournisseur vérifiée n’est raccordée. |
 | `reopening` | Verrou de réouverture et contrôle du permis. |

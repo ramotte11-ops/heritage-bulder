@@ -16,7 +16,7 @@ const NOW = Date.parse("2026-11-25T12:00:00.000Z");
 
 function repo(overrides: Partial<HostedVideoRepository> = {}): HostedVideoRepository {
   return {
-    runOrdinaryCleanup: vi.fn(async (_id, remove) => { await remove(); return true; }),
+    runOrdinaryCleanup: vi.fn(async (_id, _operation, _resource, remove) => { await remove(); return true; }),
     reserve: vi.fn(async () => ({ outcome: "reserved" as const, videoId: "vid-1" })),
     attachUpload: vi.fn(async () => "attached" as const),
     failUpload: vi.fn(async () => {}),
@@ -121,7 +121,7 @@ describe("VID-07 — demande d'envoi", () => {
     }));
     await expect(s.requestUpload({ ownerId: "o", memorialId: "m", draftVideoId: "v-a", declaredDurationSeconds: 10 }))
       .resolves.toEqual({ status: "unavailable" });
-    expect(r.runOrdinaryCleanup).toHaveBeenCalledWith("vid-1", expect.any(Function));
+    expect(r.runOrdinaryCleanup).toHaveBeenCalledWith("vid-1", "mux-cancel-upload", "up-1", expect.any(Function));
     expect(m.cancelUpload).not.toHaveBeenCalled();
   });
 });

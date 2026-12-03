@@ -3,7 +3,7 @@ import { MEDIA_BUCKET } from "@/config/media";
 import type { MediaObjectStore } from "@/lib/adapters/media-object-store";
 import { clearScheduledPhotoPrefix } from "@/lib/media/scheduled-media-prefix";
 import { isMediaIdentifier } from "@/lib/media/media-path";
-import { runOrdinaryCleanup } from "@/lib/media/ordinary-cleanup";
+import { OrdinaryCleanupRefused, runOrdinaryCleanup } from "@/lib/media/ordinary-cleanup";
 
 /**
  * SERVER ONLY. Supabase Storage implementation of MediaObjectStore.
@@ -153,12 +153,17 @@ export class SupabaseMediaObjectStore implements MediaObjectStore {
   private async removeOrdinaryObjects(path: string, paths: string[], allowAbsent: boolean): Promise<void> {
     const [memorialId] = path.split("/");
     if (!isMediaIdentifier(memorialId)) throw new Error("Unrecognized cleanup memorial");
-    const removed = await runOrdinaryCleanup(this.client, { memorialId }, async () => {
-      const { error } = await this.bucket.remove(paths);
-      if (error && !(allowAbsent && isNotFound(error))) {
+    const removed = await runOrdinaryCleanup(this.client, { memorialId, operation: "storage-remove", resources: paths }, async () => {
+      const { data, error } = await this.bucket.remove(paths);
+      if (error) {
+        if (error.name === "StorageApiError" && "code" in error) {
+          if (allowAbsent && error.status === 404 && error.code === "NoSuchKey") return;
+          if (error.status === 403 && error.code === "AccessDenied") throw new OrdinaryCleanupRefused("Storage deletion refused");
+        }
         if (!allowAbsent) throw new Error("Cleanup removal failed");
         throw error;
       }
+      if (!Array.isArray(data)) throw new Error("Storage deletion acknowledgement malformed");
     });
     if (!removed) throw new Error("Ordinary photo cleanup is unverified");
   }

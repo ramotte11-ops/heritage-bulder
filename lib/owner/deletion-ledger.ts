@@ -114,14 +114,16 @@ export async function registerNextDeletion(
   return operation.id;
 }
 
-export function signDeletionEvidence(privateKey: string, domain: "cut" | "release", payload: unknown): string {
+type DeletionEvidenceDomain = "cut" | "release" | "ordinary-cleanup";
+
+export function signDeletionEvidence(privateKey: string, domain: DeletionEvidenceDomain, payload: unknown): string {
   const key = createPrivateKey(privateKey);
   if (key.asymmetricKeyType !== "ed25519") throw new Error("Invalid recovery signing key");
   const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${encoded}.${sign(null, Buffer.from(`heritage:${domain}:v1:${encoded}`), key).toString("base64url")}`;
 }
 
-export function readDeletionEvidence(publicKey: string, domain: "cut" | "release", token: string): unknown {
+export function readDeletionEvidence(publicKey: string, domain: DeletionEvidenceDomain, token: string): unknown {
   if (token.length > 8192) throw new Error("Invalid recovery evidence");
   const match = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(token);
   const key = createPublicKey(publicKey);

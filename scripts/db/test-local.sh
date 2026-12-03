@@ -240,6 +240,7 @@ $DB -f "$REPO_ROOT/scripts/db/voluntary-withdrawal-contract.sql"
 echo "== 11-E.3-A: guarded purge and combined photo cleanup =="
 $DB -f "$REPO_ROOT/scripts/db/deletion-register-fixture.sql"
 $DB -f "$REPO_ROOT/scripts/db/deletion-register-contract.sql"
+$DB -f "$REPO_ROOT/scripts/db/ordinary-cleanup-ack-contract.sql"
 $PSQL -d postgres -c "create database heritage_register_concurrency template $DB_NAME;"
 DB_REGISTER="$PSQL -d heritage_register_concurrency"
 prepare_for_family() {

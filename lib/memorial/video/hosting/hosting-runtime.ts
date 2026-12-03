@@ -45,7 +45,7 @@ export function videoHostingRuntime(env: Readonly<Record<string, string | undefi
   const { config } = read;
   const service = createHostedVideoService({
     repository: createSupabaseHostedVideoRepository(createServiceRoleSupabaseClient()),
-    mux: createMuxApi({ tokenId: config.apiTokenId, tokenSecret: config.apiTokenSecret }),
+    mux: createMuxApi({ tokenId: config.apiTokenId, tokenSecret: config.apiTokenSecret, confirmOrdinaryCleanup: true }),
     playbackKey: { keyId: config.signingKeyId, privateKeyPem: config.signingPrivateKeyPem },
     corsOrigin: config.corsOrigin,
     mp4Fallback: env.HERITAGE_VIDEO_MP4_FALLBACK === "enabled",
