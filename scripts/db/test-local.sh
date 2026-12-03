@@ -238,6 +238,61 @@ echo "== 11-B: voluntary withdrawal after 10-B2 =="
 $DB -f "$REPO_ROOT/scripts/db/voluntary-withdrawal-contract.sql"
 
 echo "== 11-E.3-A: guarded purge and combined photo cleanup =="
+$DB -f "$REPO_ROOT/scripts/db/deletion-register-fixture.sql"
+$DB -f "$REPO_ROOT/scripts/db/deletion-register-contract.sql"
+$DB -f "$REPO_ROOT/scripts/db/ordinary-cleanup-ack-contract.sql"
+$PSQL -d postgres -c "create database heritage_register_concurrency template $DB_NAME;"
+DB_REGISTER="$PSQL -d heritage_register_concurrency"
+prepare_for_family() {
+  local family="$1"
+  $DB_REGISTER <<SQL
+begin;
+do \$test\$
+declare
+  subject uuid := gen_random_uuid();
+  owner_id uuid;
+  memorial uuid;
+  intent uuid;
+begin
+  insert into public.owners(auth_user_id,email) values(subject,'b6-concurrent-$family@example.test') returning id into owner_id;
+  select memorial_id into memorial from public.begin_guest_draft_transfer_v1(owner_id,gen_random_uuid()::text,0,'light','fr');
+  intent := (public.owner_memorial_deletion_v1(memorial,owner_id,subject,'open','draft')->>'intent')::uuid;
+  assert public.prepare_memorial_deletion_v2(memorial,owner_id,subject,'draft',intent,null,
+    '9b1df332-5e14-4bf1-8c30-2a9619af9905',repeat('a',64))->>'outcome'='pending';
+end;
+\$test\$;
+select pg_sleep(0.5);
+commit;
+SQL
+}
+prepare_for_family first & register_first=$!
+prepare_for_family second & register_second=$!
+wait "$register_first"
+wait "$register_second"
+$DB_REGISTER <<'SQL'
+do $test$
+declare
+  epoch constant uuid := '9b1df332-5e14-4bf1-8c30-2a9619af9905';
+  fingerprint constant text := repeat('a',64);
+  first_receipt jsonb;
+  envelope text;
+begin
+  assert (select count(*)=2 from public.memorial_deletion_operations where rank is null and finalized_at is null);
+  assert not exists(select from public.memorial_deletion_queue);
+  first_receipt := public.claim_memorial_deletion_receipt_v2(epoch,fingerprint);
+  assert first_receipt->>'rank'='1';
+  perform public.record_memorial_deletion_receipt_failure_v1(epoch,fingerprint,(first_receipt->>'id')::uuid,'unavailable');
+  assert public.claim_memorial_deletion_receipt_v2(epoch,fingerprint)=first_receipt;
+  assert (select count(*)=1 from public.memorial_deletion_operations where rank is null and finalized_at is null);
+  envelope := public.seal_memorial_deletion_receipt_v1((first_receipt->>'id')::uuid,'fixture:concurrent');
+  assert public.finish_memorial_deletion_receipt_v2(epoch,fingerprint,(first_receipt->>'id')::uuid,encode(sha256(convert_to(envelope,'UTF8')),'hex'));
+  assert public.claim_memorial_deletion_receipt_v2(epoch,fingerprint)->>'rank'='2';
+  assert (select count(*)=1 from public.memorial_deletion_queue);
+  raise notice '11-E.3-B.6: two families, one unresolved rank, retry and second request preserved';
+end;
+$test$;
+SQL
+$PSQL -d postgres -c "drop database heritage_register_concurrency;"
 $DB -f "$REPO_ROOT/scripts/db/purge-hardening-contract.sql"
 $DB -f "$REPO_ROOT/scripts/db/purge-consolidation-contract.sql"
 

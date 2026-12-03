@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MEDIA_BUCKET } from "@/config/media";
 import type { MediaObjectStore } from "@/lib/adapters/media-object-store";
 import { clearScheduledPhotoPrefix } from "@/lib/media/scheduled-media-prefix";
+import { isMediaIdentifier } from "@/lib/media/media-path";
+import { OrdinaryCleanupRefused, runOrdinaryCleanup } from "@/lib/media/ordinary-cleanup";
 
 /**
  * SERVER ONLY. Supabase Storage implementation of MediaObjectStore.
@@ -125,7 +127,10 @@ export class SupabaseMediaObjectStore implements MediaObjectStore {
   }
 
   async removeByPrefix(input: { prefix: string }): Promise<void> {
-    await clearScheduledPhotoPrefix(this.bucket, input.prefix);
+    await clearScheduledPhotoPrefix(this.bucket, input.prefix, async (paths) => {
+      await this.removeOrdinaryObjects(input.prefix, paths, false);
+      return {};
+    });
   }
 
   async createReadUrls(input: { paths: readonly string[]; expiresInSeconds: number }): Promise<Map<string, string>> {
@@ -142,11 +147,25 @@ export class SupabaseMediaObjectStore implements MediaObjectStore {
   }
 
   async removeObject(input: { path: string }): Promise<void> {
-    const { error } = await this.bucket.remove([input.path]);
-    if (error) {
-      if (isNotFound(error)) return;
-      throw error;
-    }
+    await this.removeOrdinaryObjects(input.path, [input.path], true);
+  }
+
+  private async removeOrdinaryObjects(path: string, paths: string[], allowAbsent: boolean): Promise<void> {
+    const [memorialId] = path.split("/");
+    if (!isMediaIdentifier(memorialId)) throw new Error("Unrecognized cleanup memorial");
+    const removed = await runOrdinaryCleanup(this.client, { memorialId, operation: "storage-remove", resources: paths }, async () => {
+      const { data, error } = await this.bucket.remove(paths);
+      if (error) {
+        if (error.name === "StorageApiError" && "code" in error) {
+          if (allowAbsent && error.status === 404 && error.code === "NoSuchKey") return;
+          if (error.status === 403 && error.code === "AccessDenied") throw new OrdinaryCleanupRefused("Storage deletion refused");
+        }
+        if (!allowAbsent) throw new Error("Cleanup removal failed");
+        throw error;
+      }
+      if (!Array.isArray(data)) throw new Error("Storage deletion acknowledgement malformed");
+    });
+    if (!removed) throw new Error("Ordinary photo cleanup is unverified");
   }
 }
 

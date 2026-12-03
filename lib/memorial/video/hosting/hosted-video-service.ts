@@ -48,17 +48,26 @@ const STATE: Record<HostedVideoRow["status"], HostedVideoState> = {
 };
 
 export function createHostedVideoService(deps: HostedVideoServiceDeps) {
-  async function retireVideoObject(row: { uploadId: string | null; assetId: string | null }): Promise<boolean> {
+  function cancelOrdinaryUpload(videoId: string, uploadId: string) {
+    return deps.repository.runOrdinaryCleanup(videoId, "mux-cancel-upload", uploadId, () => deps.mux.cancelUpload(uploadId));
+  }
+
+  function deleteOrdinaryAsset(videoId: string, assetId: string) {
+    return deps.repository.runOrdinaryCleanup(videoId, "mux-delete-asset", assetId, () => deps.mux.deleteAsset(assetId));
+  }
+
+  async function retireVideoObject(row: { videoId: string; uploadId: string | null; assetId: string | null }): Promise<boolean> {
     // 10-B3-C+D-R2 : ni envoi ni asset connus = création possiblement ambiguë ;
     // rien n'est prouvé ici, la réconciliation la rapproche (resolveAmbiguousCreation).
     if (row.uploadId === null && row.assetId === null) return false;
     let assetId = row.assetId;
     if (row.uploadId !== null && assetId === null) {
+      const uploadId = row.uploadId;
       try {
-        let upload = await deps.mux.getUpload(row.uploadId);
+        let upload = await deps.mux.getUpload(uploadId);
         if (upload.status === "waiting") {
-          await deps.mux.cancelUpload(row.uploadId);
-          upload = await deps.mux.getUpload(row.uploadId);
+          if (!await cancelOrdinaryUpload(row.videoId, uploadId)) return false;
+          upload = await deps.mux.getUpload(uploadId);
         }
         assetId = upload.assetId;
         if (upload.status === "waiting" || upload.status === "unknown" ||
@@ -66,20 +75,30 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
       } catch (error) {
         if (!(error instanceof MuxApiError) || error.httpStatus !== 404) throw error;
         const relatedAssets = await deps.mux.listAssetsFromUpload(row.uploadId);
-        for (const relatedAsset of relatedAssets) await deps.mux.deleteAsset(relatedAsset);
+        for (const relatedAsset of relatedAssets) {
+          if (!await deleteOrdinaryAsset(row.videoId, relatedAsset)) return false;
+        }
       }
     }
-    if (assetId !== null) await deps.mux.deleteAsset(assetId);
+    if (assetId !== null) {
+      return deleteOrdinaryAsset(row.videoId, assetId);
+    }
     return true;
   }
 
-  async function deleteAssetQuietly(assetId: string | null): Promise<boolean> {
-    if (assetId === null) return true;
+  async function deleteAssetQuietly(videoId: string | null, assetId: string): Promise<boolean> {
     try {
-      await deps.mux.deleteAsset(assetId);
-      return true;
+      return videoId !== null && await deleteOrdinaryAsset(videoId, assetId);
     } catch {
       return false; // repris par la réconciliation
+    }
+  }
+
+  async function cancelUploadQuietly(videoId: string, uploadId: string): Promise<void> {
+    try {
+      await cancelOrdinaryUpload(videoId, uploadId);
+    } catch {
+      // Repris par la réconciliation.
     }
   }
 
@@ -88,10 +107,10 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
     if (result.assetToDelete !== null) {
       // La base garde l'état visible par la famille (refusée, en échec) ;
       // la confirmation note seulement que l'asset n'existe plus.
-      const deleted = await deleteAssetQuietly(result.assetToDelete);
+      const deleted = await deleteAssetQuietly(result.videoId, result.assetToDelete);
       if (deleted && result.videoId !== null) await deps.repository.confirmDeleted(result.videoId);
     }
-    if (result.supersededAsset !== null) await deleteAssetQuietly(result.supersededAsset);
+    if (result.supersededAsset !== null) await deleteAssetQuietly(result.videoId, result.supersededAsset);
     return result;
   }
 
@@ -150,7 +169,7 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
     const assets = [...new Set([...related, ...(upload.assetId === null ? [] : [upload.assetId])])];
     if (related.length >= 100 || (await deps.repository.knownAssets(assets)).size > 0) return false;
     if ((await deps.repository.recordUpload({ holder, videoId: row.videoId, uploadId })) !== "recorded") return false;
-    if (await retireVideoObject({ uploadId, assetId: null })) await deps.repository.confirmDeleted(row.videoId);
+    if (await retireVideoObject({ videoId: row.videoId, uploadId, assetId: null })) await deps.repository.confirmDeleted(row.videoId);
     return true;
   }
 
@@ -255,7 +274,7 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
       }
       const attached = await deps.repository.attachUpload({ videoId, uploadId: upload.uploadId, expiresAt: upload.expiresAt });
       if (attached !== "attached") {
-        await deps.mux.cancelUpload(upload.uploadId).catch(() => {});
+        await cancelUploadQuietly(videoId, upload.uploadId);
         return { status: "unavailable" };
       }
       return { status: "granted", videoId, uploadUrl: upload.url, expiresAt: upload.expiresAt };
@@ -263,7 +282,7 @@ export function createHostedVideoService(deps: HostedVideoServiceDeps) {
 
     async cancelUpload(input: { ownerId: string; memorialId: string; videoId: string }): Promise<"cancelled" | "ignored" | "refused"> {
       const result = await deps.repository.cancelUpload(input);
-      if (result.outcome === "cancelled" && result.uploadId !== null) await deps.mux.cancelUpload(result.uploadId).catch(() => {});
+      if (result.outcome === "cancelled" && result.uploadId !== null) await cancelUploadQuietly(input.videoId, result.uploadId);
       return result.outcome;
     },
 

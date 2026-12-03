@@ -31,6 +31,8 @@ declare
   scenario text;
   variant integer := 0;
   variant_email text;
+  register_epoch constant uuid := '9b1df332-5e14-4bf1-8c30-2a9619af9905';
+  register_fingerprint constant text := repeat('a',64);
 begin
   assert not has_function_privilege('authenticated','public.owner_memorial_deletion_v1(uuid,uuid,uuid,text,text,uuid,text,integer)','execute');
   assert not has_function_privilege('anon','public.finish_memorial_deletion_purge_v1(uuid,uuid,bigint,text)','execute');
@@ -50,13 +52,13 @@ begin
   intent := (opened->>'intent')::uuid;
   assert intent is not null;
   update public.memorial_drafts set revision=revision+1 where memorial_id=draft_id;
-  assert public.owner_memorial_deletion_v1(draft_id,owner_id_test,auth_id,'confirm','draft',intent)->>'outcome'='refused', 'stale autosave';
+  assert public.prepare_memorial_deletion_v2(draft_id,owner_id_test,auth_id,'draft',intent,null,register_epoch,register_fingerprint)->>'outcome'='refused', 'stale autosave';
   intent := (public.owner_memorial_deletion_v1(draft_id,owner_id_test,auth_id,'open','draft')->>'intent')::uuid;
   update public.memorial_deletion_intents set expires_at=clock_timestamp()-interval '1 second' where id=intent;
-  assert public.owner_memorial_deletion_v1(draft_id,owner_id_test,auth_id,'confirm','draft',intent)->>'outcome'='refused', 'expired intention';
+  assert public.prepare_memorial_deletion_v2(draft_id,owner_id_test,auth_id,'draft',intent,null,register_epoch,register_fingerprint)->>'outcome'='refused', 'expired intention';
   opened := public.owner_memorial_deletion_v1(draft_id,owner_id_test,auth_id,'open','draft');
   intent := (opened->>'intent')::uuid;
-  assert public.owner_memorial_deletion_v1(draft_id,owner_id_test,auth_id,'confirm','draft',intent)->>'outcome'='closed';
+  assert public.confirm_memorial_deletion_fixture(draft_id,owner_id_test,auth_id,'draft',intent)->>'outcome'='closed';
   assert public.owner_memorial_deletion_v1(draft_id,owner_id_test,auth_id,'confirm','draft',intent)->>'outcome'='refused', 'consumed intention';
   assert (select active_free_drafts from public.owner_free_publication_status_v1(owner_id_test))=count_before-1;
   assert (select jsonb_build_array(free_anchor_at,free_publish_until,free_draft_until,free_draft_recovery_until) from public.memorials where id=draft_id)=draft_terms;
@@ -109,7 +111,7 @@ begin
   opened := public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'open','published',null,'11c-owner@example.test');
   intent := (opened->>'intent')::uuid;
   assert intent is not null;
-  assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'confirm','published',intent,'11c-owner@example.test')->>'outcome'='refused';
+  assert public.prepare_memorial_deletion_v2(published_id,owner_id_test,auth_id,'published',intent,'11c-owner@example.test',register_epoch,register_fingerprint)->>'outcome'='refused';
   assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'send','published',intent,'11c-owner@example.test')->>'outcome'='send';
   assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'send','published',intent,'11c-owner@example.test')->>'outcome'='limited';
   attempt := (public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'check','published',intent,'11c-owner@example.test')->>'attempt')::integer;
@@ -117,11 +119,11 @@ begin
   assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'prove','published',intent,'11c-owner@example.test',attempt)->>'outcome'='verified';
   assert exists (select from public.read_public_memorial_v1(slug_test)), 'OTP alone never deletes';
   update public.memorial_deletion_intents set proof_at=clock_timestamp()-interval '5 minutes' where id=intent;
-  assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'confirm','published',intent,'11c-owner@example.test')->>'outcome'='refused', 'expired proof';
+  assert public.prepare_memorial_deletion_v2(published_id,owner_id_test,auth_id,'published',intent,'11c-owner@example.test',register_epoch,register_fingerprint)->>'outcome'='refused', 'expired proof';
   update public.memorial_deletion_intents set proof_at=null where id=intent;
   attempt := (public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'check','published',intent,'11c-owner@example.test')->>'attempt')::integer;
   assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'prove','published',intent,'11c-owner@example.test',attempt)->>'outcome'='verified';
-  assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'confirm','published',intent,'11c-owner@example.test')->>'outcome'='closed';
+  assert public.confirm_memorial_deletion_fixture(published_id,owner_id_test,auth_id,'published',intent,'11c-owner@example.test')->>'outcome'='closed';
   assert not exists (select from public.read_public_memorial_v1(slug_test));
   assert not exists (select from public.read_public_media_term_v1(slug_test));
   assert (select outcome from public.record_symbolic_offering_v1(slug_test,'lys',gen_random_uuid()))='refused';
@@ -206,7 +208,7 @@ begin
     assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'send','published',intent,variant_email)->>'outcome'='send';
     attempt := (public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'check','published',intent,variant_email)->>'attempt')::integer;
     assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'prove','published',intent,variant_email,attempt)->>'outcome'='verified';
-    assert public.owner_memorial_deletion_v1(published_id,owner_id_test,auth_id,'confirm','published',intent,variant_email)->>'outcome'='closed';
+    assert public.confirm_memorial_deletion_fixture(published_id,owner_id_test,auth_id,'published',intent,variant_email)->>'outcome'='closed';
     assert (select count(*) from public.memorials where owner_id=owner_id_test and permanently_deleted_at is null)=0, 'last tribute';
     assert exists (select from public.owners where id=owner_id_test), 'owner account stays';
   end loop;
@@ -230,7 +232,7 @@ begin
   insert into public.memorial_videos(memorial_id,owner_id,draft_video_id)
     select memorial,owner_id_test,'v-volume-fixture-'||n from generate_series(1,6) n;
   intent := (public.owner_memorial_deletion_v1(memorial,owner_id_test,auth_id,'open','draft')->>'intent')::uuid;
-  assert public.owner_memorial_deletion_v1(memorial,owner_id_test,auth_id,'confirm','draft',intent)->>'outcome'='closed';
+  assert public.confirm_memorial_deletion_fixture(memorial,owner_id_test,auth_id,'draft',intent)->>'outcome'='closed';
   update public.memorial_deletion_queue set storage_check_after=clock_timestamp()-interval '1 second'
     where memorial_id=memorial;
   claim := public.claim_memorial_deletion_purge_v1();

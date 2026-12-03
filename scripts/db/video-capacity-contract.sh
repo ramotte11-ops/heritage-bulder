@@ -443,7 +443,7 @@ VC_XR=$(vc_res "$VC_X" v-2 100000); VC_XR="${VC_XR##*|}"   # reserved; its Mux u
 VC_X_OWNER=$(vc_owner "$VC_X"); VC_X_AUTH=$(vc_q "select auth_user_id from owners where id='$VC_X_OWNER';")
 VC_X_INTENT=$(vc_q "select (owner_memorial_deletion_v1('$VC_X','$VC_X_OWNER','$VC_X_AUTH','open','draft')->>'intent');")
 check "10-B3-C S11-B: permanent deletion -> terminal closure" "closed" \
-  "$(vc_q "select owner_memorial_deletion_v1('$VC_X','$VC_X_OWNER','$VC_X_AUTH','confirm','draft','$VC_X_INTENT')->>'outcome';")"
+  "$(vc_q "select confirm_memorial_deletion_fixture('$VC_X','$VC_X_OWNER','$VC_X_AUTH','draft','$VC_X_INTENT')->>'outcome';")"
 check "10-B3-C S11-B: closed -> no new reservation; the 8 provider resources stay counted until the purge is verified" "refused_archived|8" \
   "$(vc_res "$VC_X" v-9 1000 | cut -d'|' -f1)|$(vc_occ "$VC_X" | cut -d'|' -f2)"
 check "10-B3-C+D-R1 S11-B: an upload created during the closure -> not_reserved (no address handed out), upload id kept for the purge, counted" "not_reserved|up-$VC_XR|1|0" \

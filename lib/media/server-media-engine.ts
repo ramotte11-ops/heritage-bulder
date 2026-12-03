@@ -36,7 +36,7 @@ import type { MediaEngineDeps } from "./media-engine";
  * service-role client. See `lib/entitlement/server-only-boundary.test.ts`.
  */
 export function createServerMediaEngineDeps(): MediaEngineDeps {
-  const client = createServiceRoleSupabaseClient();
+  const client = createServiceRoleSupabaseClient({ confirmStorageDeletion: true });
 
   return {
     memorialOwnershipRepository: new SupabaseMemorialOwnershipRepository(client),

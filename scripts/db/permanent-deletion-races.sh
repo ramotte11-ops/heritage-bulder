@@ -15,7 +15,7 @@ run_permanent_deletion_races() {
   dir=$(mktemp -d "$PGDATA_DIR/11c-races.XXXXXXXX")
 
   PGAPPNAME=chef11c-delete $DB -t -A -c "begin; set local role service_role;
-    select owner_memorial_deletion_v1('$draft','$own','$auth','confirm','draft','$intent')->>'outcome';
+    select confirm_memorial_deletion_fixture('$draft','$own','$auth','draft','$intent')->>'outcome';
     select pg_sleep(4); commit;" >"$dir/delete" 2>"$dir/delete.err" &
   deleter=$!
   for waiting in {1..100}; do
@@ -67,7 +67,7 @@ run_published_deletion_races() {
   dir=$(mktemp -d "$PGDATA_DIR/11c-published-races.XXXXXXXX")
 
   PGAPPNAME=chef11c-final $DB -t -A -c "begin; set local role service_role;
-    select owner_memorial_deletion_v1('$memorial','$own','$auth','confirm','published','$intent','11c-published-races@example.test')->>'outcome';
+    select confirm_memorial_deletion_fixture('$memorial','$own','$auth','published','$intent','11c-published-races@example.test')->>'outcome';
     select pg_sleep(5); commit;" >"$dir/delete" 2>"$dir/delete.err" &
   deleter=$!
   for worker in {1..100}; do
@@ -125,7 +125,7 @@ run_activation_deletion_races() {
   activation="redeem_entitlement_with_activation_key('$entitlement','$key','$own','person','intemporel','light')"
   memorial=$(svc "select memorial_id from $activation;")
   intent=$(svc "select owner_memorial_deletion_v1('$memorial','$own','$auth','open','draft')->>'intent';")
-  delete_sql="select owner_memorial_deletion_v1('$memorial','$own','$auth','confirm','draft','$intent')->>'outcome';"
+  delete_sql="select confirm_memorial_deletion_fixture('$memorial','$own','$auth','draft','$intent')->>'outcome';"
   PGAPPNAME=chef11c-activation-first $DB -t -A -c "begin; set local role service_role;
     select outcome from $activation; select pg_sleep(4); commit;" >"$dir/activation-first" 2>"$dir/activation-first.err" &
   leader=$!
@@ -154,7 +154,7 @@ run_activation_deletion_races() {
     values('$own','$entitlement','person','intemporel','light') returning id;")
   activation="redeem_entitlement_with_activation_key('$entitlement','$key','$own','person','intemporel','light')"
   intent=$(svc "select owner_memorial_deletion_v1('$memorial','$own','$auth','open','draft')->>'intent';")
-  delete_sql="select owner_memorial_deletion_v1('$memorial','$own','$auth','confirm','draft','$intent')->>'outcome';"
+  delete_sql="select confirm_memorial_deletion_fixture('$memorial','$own','$auth','draft','$intent')->>'outcome';"
   PGAPPNAME=chef11c-delete-first $DB -t -A -c "begin; set local role service_role;
     $delete_sql select pg_sleep(4); commit;" >"$dir/delete-first" 2>"$dir/delete-first.err" &
   leader=$!

@@ -4,9 +4,11 @@ export type DeletionKind = "draft" | "published";
 export type DeletionOperation = "open" | "send" | "verify" | "confirm" | "cancel";
 export type DeletionReply =
   | { outcome: "opened"; intent: string }
-  | { outcome: "sent" | "verified" | "closed" | "cancelled" | "limited" | "refused" | "unavailable" };
+  | { outcome: "sent" | "verified" | "closed" | "alreadyConfirmed" | "pending" | "cancelled" | "limited" | "refused" | "unavailable" };
 
 export type DeletionAction = (operation: DeletionOperation, intent?: string, value?: string) => Promise<DeletionReply>;
+
+export type FamilyDeletionResult = { operationId: string; requestedAt: string; finalizedAt: string | null };
 
 const confirmationWords: Record<Language, string> = { fr: "SUPPRIMER", en: "DELETE", es: "ELIMINAR" };
 

@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseServiceRoleEnv } from "./env";
+import { MEDIA_BUCKET } from "@/config/media";
+import { withStorageDeleteAcknowledgement } from "@/lib/media/ordinary-cleanup";
 
 /**
  * Server-only Supabase client using the SERVICE ROLE key. This BYPASSES
@@ -14,9 +16,12 @@ import { getSupabaseServiceRoleEnv } from "./env";
  * this client is never constructed from client-side code in the first
  * place.
  */
-export function createServiceRoleSupabaseClient(): SupabaseClient {
+export function createServiceRoleSupabaseClient(options?: { confirmStorageDeletion: boolean }): SupabaseClient {
   const { url, serviceRoleKey } = getSupabaseServiceRoleEnv();
   return createClient(url, serviceRoleKey, {
     auth: { persistSession: false },
+    global: options?.confirmStorageDeletion
+      ? { fetch: withStorageDeleteAcknowledgement(fetch, MEDIA_BUCKET) }
+      : undefined,
   });
 }

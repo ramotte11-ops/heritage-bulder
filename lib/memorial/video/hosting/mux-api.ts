@@ -1,5 +1,6 @@
 import { countedHostedDurationSeconds } from "../video-hommage";
 import { VIDEO_UPLOAD_TIMEOUT_SECONDS } from "../video-capacity";
+import { OrdinaryCleanupRefused } from "@/lib/media/ordinary-cleanup";
 
 /**
  * SERVER ONLY. VID-07 — le client de l'API Mux Video, réduit à ce dont
@@ -103,7 +104,9 @@ export function muxSignedPlaybackId(asset: unknown): string | null {
   return signed ? (signed.id as string) : null;
 }
 
-export function createMuxApi(options: { tokenId: string; tokenSecret: string; fetch?: FetchLike; now?: () => number }): MuxApi & MuxDeletionInventory {
+export function createMuxApi(options: {
+  tokenId: string; tokenSecret: string; fetch?: FetchLike; now?: () => number; confirmOrdinaryCleanup?: boolean;
+}): MuxApi & MuxDeletionInventory {
   const doFetch: FetchLike = options.fetch ?? ((input, init) => fetch(input, init));
   const now = options.now ?? Date.now;
   const authorization = `Basic ${Buffer.from(`${options.tokenId}:${options.tokenSecret}`).toString("base64")}`;
@@ -136,6 +139,13 @@ export function createMuxApi(options: { tokenId: string; tokenSecret: string; fe
       throw new MuxApiError(operation, response.status);
     }
     return json.data as Record<string, unknown>[];
+  }
+
+  function rejectOrdinaryCleanup(response: Response): void {
+    if (response.status === 401 || response.status === 403 ||
+        (response.status === 429 && response.headers.get("x-ratelimit-remaining") === "0")) {
+      throw new OrdinaryCleanupRefused("Mux cleanup refused before processing");
+    }
   }
 
   return {
@@ -205,7 +215,23 @@ export function createMuxApi(options: { tokenId: string; tokenSecret: string; fe
     },
 
     async cancelUpload(uploadId) {
-      const response = await call("cancel_upload", "PUT", `/video/v1/uploads/${encodeURIComponent(uploadId)}/cancel`);
+      const path = `/video/v1/uploads/${encodeURIComponent(uploadId)}`;
+      const response = await call("cancel_upload", "PUT", `${path}/cancel`);
+      if (options.confirmOrdinaryCleanup) {
+        rejectOrdinaryCleanup(response);
+        if (response.status === 404) return;
+        if (response.status === 200) {
+          const result = await data("cancel_upload", response);
+          if (result.id === uploadId && result.status === "cancelled") return;
+        } else if (response.status === 400 || response.status === 409) {
+          const current = await call("get_upload", "GET", path);
+          if (current.status === 200) {
+            const result = await data("get_upload", current);
+            if (result.id === uploadId && ["cancelled", "timed_out", "asset_created", "errored"].some((state) => state === result.status)) return;
+          }
+        }
+        throw new MuxApiError("cancel_upload", response.status);
+      }
       // Déjà terminé, annulé ou expiré : rien à annuler.
       if (!response.ok && response.status !== 404 && response.status !== 400 && response.status !== 409) {
         throw new MuxApiError("cancel_upload", response.status);
@@ -222,6 +248,11 @@ export function createMuxApi(options: { tokenId: string; tokenSecret: string; fe
 
     async deleteAsset(assetId) {
       const response = await call("delete_asset", "DELETE", `/video/v1/assets/${encodeURIComponent(assetId)}`);
+      if (options.confirmOrdinaryCleanup) {
+        rejectOrdinaryCleanup(response);
+        if (response.status === 204 || response.status === 404) return;
+        throw new MuxApiError("delete_asset", response.status);
+      }
       if (!response.ok && response.status !== 404) throw new MuxApiError("delete_asset", response.status);
     },
 

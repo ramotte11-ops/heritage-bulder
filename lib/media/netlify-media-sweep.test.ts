@@ -3,10 +3,12 @@ import handler, { config } from "../../netlify/functions/media-sweep.mjs";
 import { createServerScheduledMediaSweepDeps } from "./server-scheduled-media-sweep";
 import { runScheduledMediaSweep } from "./scheduled-media-sweep";
 import { runScheduledMemorialDeletionPurge } from "../owner/server-memorial-deletion-purge";
+import { resumeNextMemorialDeletion } from "../owner/server-deletion-register";
 
 vi.mock("./server-scheduled-media-sweep", () => ({ createServerScheduledMediaSweepDeps: vi.fn(() => ({})) }));
 vi.mock("./scheduled-media-sweep", { spy: true });
 vi.mock("../owner/server-memorial-deletion-purge", () => ({ runScheduledMemorialDeletionPurge: vi.fn() }));
+vi.mock("../owner/server-deletion-register", () => ({ resumeNextMemorialDeletion: vi.fn(async () => null) }));
 
 const request = new Request("https://example.invalid", { method: "POST" });
 const production = { deploy: { context: "production", published: true } };
@@ -48,7 +50,18 @@ describe("point d'entrée Netlify du nettoyage des photos abandonnées", () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     expect((await handler(request, production)).status).toBe(500);
     expect(runScheduledMediaSweep).toHaveBeenCalledOnce();
+    expect(resumeNextMemorialDeletion).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledExactlyOnceWith("memorial-deletion-purge failed");
+  });
+
+  it("suspend les deux circuits pendant une reprise sans preuve", async () => {
+    vi.stubEnv("HERITAGE_MEDIA_SWEEP_MODE", "apply");
+    vi.stubEnv("HERITAGE_MEMORIAL_DELETION", "enabled");
+    vi.stubEnv("HERITAGE_RECOVERY_INCIDENT", "e09cd9bc-234b-4790-a691-51e642fc9dd9");
+    expect((await handler(request, production)).status).toBe(503);
+    expect(resumeNextMemorialDeletion).not.toHaveBeenCalled();
+    expect(runScheduledMemorialDeletionPurge).not.toHaveBeenCalled();
+    expect(runScheduledMediaSweep).not.toHaveBeenCalled();
   });
 
   it.each(["dry-run", "apply"] as const)("transmet %s avec un lot borné et journalise les compteurs", async (mode) => {
