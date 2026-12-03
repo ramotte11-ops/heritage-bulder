@@ -3,6 +3,9 @@ import type { MediaPurpose, MediaStatus } from "@/config/media";
 import type { MediaRepository } from "@/lib/adapters/media-repository";
 import type { Media } from "@/types/media";
 import {
+  MediaCapacityBusyError,
+  MediaGalleryFullError,
+  MediaPreparedTooLargeError,
   MediaSecurityConflictError,
   MediaSecurityDeniedError,
   MediaStorageBudgetReachedError,
@@ -61,6 +64,9 @@ const MEDIA_COLUMNS =
 
 function throwMutationError(error: { code?: string }): never {
   if (error.code === "HD507") throw new MediaStorageBudgetReachedError();
+  if (error.code === "HD414") throw new MediaGalleryFullError();
+  if (error.code === "HD415") throw new MediaCapacityBusyError();
+  if (error.code === "HD416") throw new MediaPreparedTooLargeError();
   if (error.code === "42501" || error.code === "23514") throw new MediaSecurityDeniedError();
   if (error.code === "40001") throw new MediaSecurityConflictError();
   throw error;

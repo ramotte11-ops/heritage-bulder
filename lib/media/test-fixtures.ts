@@ -502,6 +502,20 @@ export class FakeObjectStore implements MediaObjectStore {
     }
   }
 
+  /** Every grouped signature request (10-B3-B), for assertions. */
+  public groupedSignatures: string[][] = [];
+
+  async createReadUrls(input: { paths: readonly string[]; expiresInSeconds: number }): Promise<Map<string, string>> {
+    this.guard("createReadUrls");
+    this.groupedSignatures.push([...input.paths]);
+    return new Map(input.paths.map((path) => [path, `https://storage.test/signed/${path}?expires=${input.expiresInSeconds}`]));
+  }
+
+  async removeObject(input: { path: string }): Promise<void> {
+    this.guard("removeObject");
+    this.objects.delete(input.path);
+  }
+
   /**
    * Simulate the browser completing an upload, INCLUDING a dishonest
    * one: `bytes` need not match what was declared at reservation.

@@ -2,6 +2,7 @@ import type { MediaObjectStore } from "@/lib/adapters/media-object-store";
 import type { MediaRepository } from "@/lib/adapters/media-repository";
 import type { MemorialOwnershipRepository } from "@/lib/adapters/memorial-ownership-repository";
 import type { MediaSecurityRepository } from "@/lib/adapters/media-security-repository";
+import type { AlbumMediaRepository } from "@/lib/adapters/album-media-repository";
 
 /**
  * Mission 030 — the dependencies every media primitive shares.
@@ -40,4 +41,12 @@ export interface MediaEngineDeps {
    */
   generateMediaId: () => string;
   now: () => Date;
+  /**
+   * 10-B3-A+B — capacity intents and album variants. Optional: without it
+   * the engine behaves exactly as before (no variant permission, no
+   * variant validation), which is also the fail-closed fallback.
+   */
+  albumMediaRepository?: AlbumMediaRepository;
+  /** 10-B3-B — real decoding of an album variant (sharp on the server). */
+  decodeAlbumVariant?: import("./album-variant").VariantDecoder;
 }

@@ -6614,6 +6614,11 @@ echo "== 11-D: private post-publication edits and media cleanup =="
 $DB -f "$REPO_ROOT/scripts/db/post-publication-media-contract.sql"
 source "$REPO_ROOT/scripts/db/post-publication-media-races.sh"
 
+echo "== 10-B3-A+B: photo capacity, replacement intents, album variants and paginated public reads =="
+$DB -f "$REPO_ROOT/scripts/db/photo-capacity-contract.sql"
+$DB -f "$REPO_ROOT/scripts/db/photo-capacity-renewal-contract.sql"
+source "$REPO_ROOT/scripts/db/photo-capacity-races.sh"
+
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then
   exit 1

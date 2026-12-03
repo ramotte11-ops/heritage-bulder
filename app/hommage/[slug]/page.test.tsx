@@ -39,6 +39,9 @@ vi.mock("@/lib/owner/resolve-public-owner-return", () => ({ resolvePublicOwnerRe
 // The real renderers load next/font at import time, which only works under Next's compiler;
 // the route test checks WHICH component is mounted and with WHAT, as app/admin/atelier/preview does.
 const { MemorialAssembly } = vi.hoisted(() => ({ MemorialAssembly: function MemorialAssembly() { return null; } }));
+const { AlbumLotProvider } = vi.hoisted(() => ({ AlbumLotProvider: function AlbumLotProvider() { return null; } }));
+vi.mock("@/components/memorial/gallery/album-lots", () => ({ AlbumLotProvider }));
+vi.mock("./album-actions", () => ({ loadPublicAlbumLotAction: vi.fn() }));
 vi.mock("@/components/memorial/assembly/MemorialAssembly", () => ({ MemorialAssembly }));
 const { OwnerReturnLink } = vi.hoisted(() => ({ OwnerReturnLink: function OwnerReturnLink() { return null; } }));
 vi.mock("@/components/memorial/navigation/OwnerReturnLink", () => ({ OwnerReturnLink }));
@@ -81,7 +84,7 @@ const ASSEMBLED = { status: "assembled", language: "fr", skinVariant: "dark", se
 const MEMORIAL_ID = "d64ad8ab-0c21-4e16-a0cb-e2e48b28d129";
 
 function ready(assembled: unknown = ASSEMBLED) {
-  return { status: "ready", memorialId: MEMORIAL_ID, assembled };
+  return { status: "ready", memorialId: MEMORIAL_ID, assembled, albumVersion: "2026-12-01T10:00:00.123456+00:00" };
 }
 
 function pageChildren(element: ReactElement) {
@@ -127,7 +130,11 @@ describe("/hommage/[slug]", () => {
     // Aucune rubrique Contributions dans cette copie : rien n'est lu, l'hôte reçoit null.
     expect(contributions.props.initial).toBeNull();
     expect(loadPublicContributionsInitial).not.toHaveBeenCalled();
-    const child = contributions.props.children;
+    // 10-B3-B : les lots suivants de la Galerie, Server Action liée à CE slug et à CETTE version.
+    const lots = contributions.props.children as ReactElement<{ load: unknown; children: ReactElement }>;
+    expect(lots.type).toBe(AlbumLotProvider);
+    expect(typeof lots.props.load).toBe("function");
+    const child = lots.props.children;
     expect(child.type).toBe(MemorialAssembly);
     expect((child.props as { assembled: unknown }).assembled).toBe(ASSEMBLED);
   });
@@ -162,8 +169,8 @@ describe("/hommage/[slug]", () => {
     const videoSection = { sectionId: "video", rendererKey: "VideoHommageV1Section", props: { skinVariant: "dark", language: "fr", items: [{ id: "v-a", title: "Mariage", durationSeconds: 40 }, { id: "v-b", title: null, durationSeconds: 10 }] } };
     const withVideo = { ...ASSEMBLED, sections: [{ sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: {} }, videoSection] };
     type Assembled = { sections: { sectionId: string; props: Record<string, unknown> }[] };
-    // <main> → Offrandes → Contributions → MemorialAssembly
-    const assembledOf = (element: ReactElement) => ((contributionsOf(element).props as { children: ReactElement<{ assembled: Assembled }> }).children.props.assembled);
+    // <main> → Offrandes → Contributions → Lots de la Galerie (10-B3-B) → MemorialAssembly
+    const assembledOf = (element: ReactElement) => ((contributionsOf(element).props as { children: ReactElement<{ children: ReactElement<{ assembled: Assembled }> }> }).children.props.children.props.assembled);
     const signed = { hlsUrl: "https://stream.mux.com/pb.m3u8?token=t", posterUrl: "https://image.mux.com/pb/thumbnail.webp?token=t", mp4Url: null, expiresAt: "2026-11-25T14:00:00.000Z", durationSeconds: 39.9 };
 
     it("no video rubrique in the published copy: nothing is read", async () => {

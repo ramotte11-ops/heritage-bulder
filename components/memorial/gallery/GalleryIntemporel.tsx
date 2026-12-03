@@ -11,6 +11,7 @@ import { A13MobileGallery } from "@/components/memorial/gallery/A13MobileGallery
 import { A13DesktopFullAlbum } from "@/components/memorial/album/A13DesktopFullAlbum";
 import { A13MobileFullAlbum } from "@/components/memorial/album/A13MobileFullAlbum";
 import { useMemoryViewer, type ViewerOrigin } from "@/components/memorial/viewer/MemoryViewer";
+import { AlbumDownloadsPausedContext, useAlbumLotApproach, useAlbumLots } from "./album-lots";
 import { solveAlbumMobileGeometry } from "@/lib/memorial/album/album-mobile-layout";
 import styles from "./GalleryIntemporel.module.css";
 
@@ -144,7 +145,11 @@ function revealAlbumMemory(album: HTMLElement, mediaIndex: number): void {
   target.focus({ preventScroll: true });
 }
 
-export function GalleryIntemporel({ media, theme, title, subtitle, language }: GalleryIntemporelProps) {
+export function GalleryIntemporel({ media: received, theme, title, subtitle, language }: GalleryIntemporelProps) {
+  // 10-B3-B — the photographs signed so far; later lots on approach.
+  const lots = useAlbumLots(received);
+  const media = lots.media;
+  const ensureLots = lots.ensure;
   const [view, setView] = useState<View>("gallery");
   const [width, setWidth] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -229,12 +234,16 @@ export function GalleryIntemporel({ media, theme, title, subtitle, language }: G
 
   // Same request as the sections' own: the media, its natural size and caption, the memorial's theme, the origin.
   const openViewer = viewer.open;
+  // 10-B3-B — the Viewer always shows the MAIN photograph; a memory of a
+  // lot not signed yet (or whose URL aged) is signed first, then opened.
   const openMedia = useCallback(
     (mediaIndex: number, origin: ViewerOrigin) => {
-      const m = media[mediaIndex];
-      if (m) openViewer({ mediaId: m.mediaId, src: m.src, alt: m.alt, naturalWidth: m.width, naturalHeight: m.height, caption: m.caption }, theme, origin, language);
+      void ensureLots([mediaIndex]).then((latest) => {
+        const m = latest[mediaIndex];
+        if (m && m.src !== "") openViewer({ mediaId: m.mediaId, src: m.src, alt: m.alt, naturalWidth: m.width, naturalHeight: m.height, caption: m.caption }, theme, origin, language);
+      });
     },
-    [media, openViewer, theme, language],
+    [ensureLots, openViewer, theme, language],
   );
   // The Album's Viewer: the memory it was opened on, whether the family changed since.
   const albumViewer = useRef<{ mediaIndex: number; switched: boolean } | null>(null);
@@ -266,8 +275,10 @@ export function GalleryIntemporel({ media, theme, title, subtitle, language }: G
     if (a.switched && album) revealAlbumMemory(album, a.mediaIndex);
   }, [viewerOpen]);
 
+  useAlbumLotApproach(rootRef, view === "album", lots);
+
   const desktop = desktopDerived(selection);
-  return (
+  const tree = (
     <div
       ref={rootRef}
       data-memorial-gallery=""
@@ -304,4 +315,5 @@ export function GalleryIntemporel({ media, theme, title, subtitle, language }: G
       {viewer.node}
     </div>
   );
+  return <AlbumDownloadsPausedContext.Provider value={viewer.isOpen && view === "album"}>{tree}</AlbumDownloadsPausedContext.Provider>;
 }

@@ -19,6 +19,7 @@ import type { CaptionLayout } from "@/lib/memorial/gallery/caption-layout";
 import { translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, ebGaramondItalic, laBelleAurore } from "@/components/builder/fonts";
 import { DynamicPolaroid } from "./DynamicPolaroid";
+import type { PolaroidPhotoVariant } from "./PolaroidPhoto";
 import styles from "./A13MobileGalleryScene.module.css";
 
 /**
@@ -69,6 +70,8 @@ export interface A13MobileSceneEntry {
   src: string;
   alt: string;
   caption: CaptionLayout | null;
+  /** 10-B3-B — album variant, used only where its native definition suffices. */
+  variant?: PolaroidPhotoVariant | null;
 }
 
 export interface A13MobileSceneCta {
@@ -197,13 +200,14 @@ export function A13MobileGalleryScene({
           />
         ) : null}
         <div className={styles.group} style={{ transform: `translateY(${k(translateY)})` }} data-testid="print-group" data-translate-y={translateY}>
-          {entries.map(({ slot, layout, src, alt, caption }, i) => (
+          {entries.map(({ slot, layout, src, alt, caption, variant }, i) => (
             <DynamicPolaroid
               key={slot.slotId}
               slot={slot}
               layout={layout}
               src={src}
               alt={alt}
+              variant={variant}
               caption={caption}
               captionFontSizePx={captionFontSizePx}
               {...(dark ? { theme } : {})}

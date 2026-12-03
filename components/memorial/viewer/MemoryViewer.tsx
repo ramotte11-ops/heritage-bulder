@@ -221,8 +221,11 @@ function parseShadow(s: string) {
   return { dx: parseFloat(m[1]), dy: parseFloat(m[2]), blur: parseFloat(m[3]), color: m[4] };
 }
 
-async function decodeImage(src: string, timeoutMs: number) {
+async function decodeImage(src: string, timeoutMs: number, priority?: "high") {
   const img = new Image();
+  // 10-B3-B — the photograph the visitor asked for jumps ahead of the
+  // Album prints still downloading (no visual effect).
+  if (priority) img.fetchPriority = priority;
   img.src = src;
   if (typeof img.decode === "function") await Promise.race([img.decode().catch(() => undefined), new Promise((r) => setTimeout(r, timeoutMs))]);
   return img;
@@ -388,7 +391,7 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
     let alive = true;
     void (async () => {
       const tasks: Promise<unknown>[] = [
-        decodeImage(media.src, 2500).then((img) => {
+        decodeImage(media.src, 2500, "high").then((img) => {
           if (img.naturalWidth && img.naturalHeight) natural.current = { w: img.naturalWidth, h: img.naturalHeight };
           photoWhole.current = img.complete && img.naturalWidth > 0;
         }),
@@ -664,6 +667,7 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
               style={{ left: placed!.photoLeft, top: g.photoLocal.y, width: g.photoLocal.w, height: g.photoLocal.h }}
               draggable={false}
               decoding="sync"
+              fetchPriority="high"
               data-viewer-photo-state={photoState}
               onLoad={onPhotoLoad}
               onError={() => setPhotoState("error")}

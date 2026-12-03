@@ -186,6 +186,8 @@ export const en: Record<TranslationKey, string> = {
   "hero.photoErrorInvalidFile": "We couldn't use this photo. Please try another one.",
   "hero.photoErrorStorageBudgetReached":
     "The photo space included with your account's free offer is full. Upgrade to the complete offer or remove some photos.",
+  "hero.photoErrorGalleryFull": "Your gallery already holds 500 photos, the maximum. Remove or replace a photo to add another one.",
+  "hero.photoErrorCapacityBusy": "Earlier photos are still being tidied away. You can keep preparing your tribute, remove photos, or try again a little later.",
   "hero.photoErrorGeneric": "We couldn't add the photo right now. You can try again.",
   "hero.cropTitle": "Adjust your photo",
   "hero.cropSubtitle": "Move and zoom to frame it the way you'd like.",
@@ -393,6 +395,9 @@ export const en: Record<TranslationKey, string> = {
   "galleryStep.removeFailed": "We couldn't remove the photo right now. You can try again.",
   "galleryStep.singleHint": "Add at least one more photo to bring the Gallery into your tribute.",
   "galleryStep.signatureHint": "HERITAGE composes a selection on the main page and brings all your memories together in the Album.",
+  "galleryStep.placesCount": "{count} of {max} photos",
+  "galleryStep.full": "Your gallery holds 500 photos, the maximum. To add one, remove or replace a photo.",
+  "galleryStep.someNotAdded": "{count} photos were not added: the gallery can hold up to 500 photos.",
   "galleryStep.skip": "Skip this step",
   "contributionsStep.title": "Words from your loved ones",
   "contributionsStep.subtitle": "Choose what your loved ones will be able to share in the tribute. You can change your mind while you prepare it.",

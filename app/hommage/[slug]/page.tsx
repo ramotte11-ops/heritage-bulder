@@ -5,6 +5,8 @@ import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembl
 import { OwnerReturnLink } from "@/components/memorial/navigation/OwnerReturnLink";
 import { PublicOfferingsProvider } from "@/components/memorial/symbolic-offerings/v1/offerings-public";
 import { PublicContributionsProvider } from "@/components/memorial/contributions/contributions-host";
+import { AlbumLotProvider } from "@/components/memorial/gallery/album-lots";
+import { loadPublicAlbumLotAction } from "./album-actions";
 import { loadPublicContributionsInitial } from "@/lib/memorial/contributions/visitor-contributions";
 import { createVisitorContributionDeps } from "@/lib/memorial/contributions/server-contributions";
 import { loadPublicMemorial } from "@/lib/memorial/public/load-public-memorial";
@@ -126,7 +128,11 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
         {/* M8-E3 — pages suivantes de l'Album et liens photo renouvelés : Server Actions liées
             à CE slug ; le navigateur ne choisit ni l'hommage ni ce qui est lisible. */}
         <PublicContributionsProvider initial={contributions} loadMore={loadContributions.bind(null, slug)} renewPhotos={renewContributionPhotos.bind(null, slug)} deposit={deposit}>
-          <MemorialAssembly assembled={assembled} />
+          {/* 10-B3-B — lots suivants de la Galerie : Server Action liée à CE slug et à CETTE version
+              publiée ; chaque lot revérifie visibilité, version et terme côté serveur. */}
+          <AlbumLotProvider load={loadPublicAlbumLotAction.bind(null, slug, view.albumVersion)}>
+            <MemorialAssembly assembled={assembled} />
+          </AlbumLotProvider>
         </PublicContributionsProvider>
       </PublicOfferingsProvider>
     </main>

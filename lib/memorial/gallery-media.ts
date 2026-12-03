@@ -126,3 +126,30 @@ export async function retireGalleryMedia(
   }
   return mediaSuccess(deletion.value.removed ? { removed: true } : { removed: false, retained: "alreadyAbsent" });
 }
+
+/**
+ * 10-B3-A — déclare l'intention vérifiable de remplacer une photographie
+ * PRÉSENTE dans la composition (courrier Chef 11, Q3). Rien n'est retiré
+ * ni supprimé : à composition pleine, elle seule admet la réservation de
+ * la nouvelle photographie, qui lui est liée. Sans effet si une place est
+ * libre. Toujours propriété prouvée côté serveur.
+ */
+export async function declareGalleryReplacement(
+  deps: Pick<GalleryMediaDeps, "mediaEngine">,
+  actor: HeritageActor,
+  input: { memorialId: string; mediaId: string },
+): Promise<MediaResult<{ declared: boolean }>> {
+  const access = await authorizeMemorialAccess(deps.mediaEngine, actor, input.memorialId);
+  if (access.status !== "granted") return mediaFailure("access_denied");
+  if (!isMediaIdentifier(input.mediaId)) return mediaSuccess({ declared: false });
+  const repository = deps.mediaEngine.albumMediaRepository;
+  if (repository === undefined) return mediaSuccess({ declared: false });
+  try {
+    await repository.declareGalleryReplacement({ memorialId: access.memorialId, ownerId: access.ownerId, replacedMediaId: input.mediaId });
+    return mediaSuccess({ declared: true });
+  } catch {
+    // Not in the composition, lifecycle closed, contract absent: the
+    // reservation that follows decides (a free place still admits it).
+    return mediaSuccess({ declared: false });
+  }
+}

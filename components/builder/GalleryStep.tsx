@@ -42,6 +42,8 @@ export interface AuthenticatedGalleryStepProps extends GalleryStepCommonProps {
   reserveUpload: (declaredMimeType: string) => Promise<MediaResult<ReservedUpload>>;
   finalizeUpload: (mediaId: string) => Promise<MediaResult<Media>>;
   retirePhoto: (mediaId: string) => Promise<MediaResult<GalleryRetirement>>;
+  /** 10-B3-A — verifiable replacement intent (a full composition admits the replacement). */
+  declareReplacement?: (mediaId: string) => Promise<MediaResult<{ declared: boolean }>>;
 }
 
 interface LocalGalleryStepProps extends GalleryStepCommonProps {
@@ -186,6 +188,7 @@ export function GalleryStep(props: GalleryStepProps) {
             reserveUpload={props.reserveUpload}
             finalizeUpload={props.finalizeUpload}
             retirePhoto={props.retirePhoto}
+            declareReplacement={props.declareReplacement}
           />
         )}
 

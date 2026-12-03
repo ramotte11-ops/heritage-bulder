@@ -154,6 +154,36 @@ export const CANONICAL_IMAGE_EXTENSION: Record<AllowedImageMimeType, string> = {
 export const MAX_MEDIA_BYTES = 15 * 1024 * 1024;
 
 /**
+ * 10-B3-A — plafonds techniques du fichier PRÉPARÉ (après la préparation
+ * du navigateur, `config/photo-profiles.ts`, inchangée), mesurés côté
+ * serveur sur l'objet stocké. Ils ne touchent ni la qualité ni les
+ * dimensions : la préparation vise 350 Ko (galerie) et 700 Ko (Hero) et
+ * le pire cas mesuré du corpus 10-B3-A+B est de 387 Ko et 1,19 Mo. Ils ne
+ * refusent en pratique que ce qui a contourné la préparation. Miroirs des
+ * réglages `memorial_access_settings.gallery_file_max_bytes` et
+ * `hero_file_max_bytes` (contrôle SQL HD416, défense en profondeur).
+ */
+export const GALLERY_PREPARED_MAX_BYTES = 2 * 1024 * 1024;
+export const HERO_PREPARED_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * 10-B3-A — places de galerie (hors Hero) dans la composition du
+ * brouillon, pour toute offre, dès la préparation (arbitrage PO). Miroir
+ * de `memorial_access_settings.complete_gallery_items_cap` (HD414). La
+ * publication gratuite reste limitée à 6 photographies.
+ */
+export const GALLERY_COMPOSITION_CAP = 500;
+
+/**
+ * 10-B3-B — variante d'album : fichier voisin `album-960.webp`, sans
+ * ligne `media`, 960 px au plus grand côté, WebP, plafond de 300 Ko
+ * (miroir de `album_variant_max_bytes`).
+ */
+export const ALBUM_VARIANT_FILE_NAME = "album-960.webp";
+export const ALBUM_VARIANT_MAX_SIDE = 960;
+export const ALBUM_VARIANT_MAX_BYTES = 300 * 1024;
+
+/**
  * How long Supabase Storage keeps a signed upload permission valid.
  *
  * Two hours, decided by the Storage service. `createSignedUploadUrl`

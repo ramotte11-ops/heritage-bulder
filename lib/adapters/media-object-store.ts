@@ -101,4 +101,17 @@ export interface MediaObjectStore {
    * survive the row that referenced them.
    */
   removeByPrefix(input: { prefix: string }): Promise<void>;
+
+  /**
+   * 10-B3-B — remove ONE exact object (an invalid album variant only,
+   * after `album_variant_rejectable_v1` has confirmed that no variant is
+   * recorded for its media). Idempotent. Never used for an original.
+   */
+  removeObject(input: { path: string }): Promise<void>;
+
+  /**
+   * 10-B3-B — ONE grouped signature for several objects (an Album lot):
+   * path -> short-lived signed URL, for the paths Storage could sign.
+   */
+  createReadUrls(input: { paths: readonly string[]; expiresInSeconds: number }): Promise<Map<string, string>>;
 }

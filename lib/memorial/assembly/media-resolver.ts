@@ -36,6 +36,17 @@ export interface ResolvedMedia {
    */
   width?: number | null;
   height?: number | null;
+  /**
+   * 10-B3-B — signed URL of the validated album variant (`album-960.webp`),
+   * or `null`/absent: the main photograph is used.
+   */
+  variantUrl?: string | null;
+  /**
+   * 10-B3-B — Gallery only: the photograph belongs to the copy but is not
+   * signed yet (later lot). `readUrl` is then `""`; the Album signs it
+   * when the visitor approaches it.
+   */
+  deferred?: boolean;
 }
 
 /**

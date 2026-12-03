@@ -20,6 +20,8 @@ import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memoria
 import { translate } from "@/lib/i18n/translate";
 import { createPreviewFlushRegistry, PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
 import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembly";
+import { AlbumLotProvider } from "@/components/memorial/gallery/album-lots";
+import type { AlbumLotLoader } from "@/lib/memorial/gallery/album-lot-types";
 import { OfferingsPreviewProvider } from "@/components/memorial/symbolic-offerings/v1/offerings-preview";
 import { VideoPreviewProvider } from "@/components/memorial/video/video-preview-host";
 import type { VideoHostingLoad } from "@/lib/memorial/video/hosting/hosted-video-types";
@@ -162,6 +164,10 @@ export interface BuilderPreviewHostProps {
    * the video rubrique of the Preview. Absent (guest): the Preview plays
    * only the files still on this device. */
   videoHosting?: () => Promise<VideoHostingLoad>;
+  /** 10-B3-B — the bound `loadOwnerAlbumLotAction` (authenticated Builder):
+   * later lots of the Preview's Album, signed on approach. Absent (guest):
+   * the Preview's photographs are all local. */
+  albumLots?: AlbumLotLoader;
   /** The current Builder screen. */
   children: ReactNode;
 }
@@ -198,6 +204,7 @@ export function BuilderPreviewHost({
   onClosed,
   localJourney,
   footer = null,
+  albumLots,
   videoHosting,
   children,
 }: BuilderPreviewHostProps) {
@@ -399,7 +406,13 @@ export function BuilderPreviewHost({
             {/* VID-08 — what the video rubrique can really play here: local
                 files of this session, or the family's hosted videos. */}
             <VideoPreviewProvider load={videoHosting}>
-              <MemorialAssembly assembled={assembled} />
+              {albumLots ? (
+                <AlbumLotProvider load={albumLots}>
+                  <MemorialAssembly assembled={assembled} />
+                </AlbumLotProvider>
+              ) : (
+                <MemorialAssembly assembled={assembled} />
+              )}
             </VideoPreviewProvider>
           </OfferingsPreviewProvider>
           {/* VID-15 — décision PO : l'aperçu commence par le Hero. « Publier »

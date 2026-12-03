@@ -188,6 +188,8 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "hero.photoErrorInvalidFile": "Nous n'avons pas pu utiliser cette photo. Essayez-en une autre.",
   "hero.photoErrorStorageBudgetReached":
     "L'espace photos de l'offre gratuite de votre compte est plein. Passez à l'offre complète ou retirez des photos.",
+  "hero.photoErrorGalleryFull": "Votre galerie réunit déjà 500 photos, le maximum. Retirez ou remplacez une photo pour en ajouter une autre.",
+  "hero.photoErrorCapacityBusy": "Des photos précédentes sont encore en cours de rangement. Vous pouvez continuer à préparer votre hommage, retirer des photos ou réessayer un peu plus tard.",
   "hero.photoErrorGeneric": "Nous n'avons pas pu ajouter la photo pour le moment. Vous pouvez réessayer.",
   "hero.cropTitle": "Ajustez votre photo",
   "hero.cropSubtitle": "Déplacez et zoomez pour la cadrer comme vous le souhaitez.",
@@ -379,6 +381,9 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "galleryStep.removeFailed": "Nous n'avons pas pu retirer la photo pour le moment. Vous pouvez réessayer.",
   "galleryStep.singleHint": "Ajoutez au moins une autre photo pour faire apparaître la Galerie dans votre hommage.",
   "galleryStep.signatureHint": "HERITAGE compose une sélection sur la page principale et réunit tous vos souvenirs dans l'Album.",
+  "galleryStep.placesCount": "{count} photos sur {max}",
+  "galleryStep.full": "Votre galerie réunit 500 photos, le maximum. Pour en ajouter une, retirez ou remplacez une photo.",
+  "galleryStep.someNotAdded": "{count} photos n'ont pas été ajoutées : la galerie peut réunir jusqu'à 500 photos.",
   "galleryStep.skip": "Passer cette étape",
   "contributionsStep.title": "Les mots de vos proches",
   "contributionsStep.subtitle": "Choisissez ce que vos proches pourront partager dans l’hommage. Vous pourrez changer d’avis tant que vous le préparez.",

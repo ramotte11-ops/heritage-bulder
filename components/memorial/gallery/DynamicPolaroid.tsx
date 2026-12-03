@@ -4,7 +4,7 @@ import type { PolaroidLayout, Rect } from "@/lib/memorial/gallery/dynamic-polaro
 import type { CaptionLayout } from "@/lib/memorial/gallery/caption-layout";
 import type { A13Theme } from "@/config/gallery-a13-dark-material";
 import { darkPrintMaterial } from "@/lib/memorial/gallery/theme-material";
-import { PolaroidPhoto } from "./PolaroidPhoto";
+import { PolaroidPhoto, type PolaroidPhotoVariant } from "./PolaroidPhoto";
 import styles from "./DynamicPolaroid.module.css";
 
 /**
@@ -37,6 +37,8 @@ export interface DynamicPolaroidProps {
   layout: PolaroidLayout;
   src: string;
   alt: string;
+  /** 10-B3-B — the album variant, chosen only where its native definition suffices. */
+  variant?: PolaroidPhotoVariant | null;
   /** Measured caption, or null (absent, or font not yet confirmed). */
   caption: CaptionLayout | null;
   /** QA overlays: reference box, anchor, source photo bounds, ink boxes. */
@@ -108,7 +110,7 @@ function anchorPoint(slot: A13Slot) {
   return { x, y };
 }
 
-export function DynamicPolaroid({ slot, layout, src, alt, caption, qa = false, onActivate, activateLabel, theme = "light", imageLoading, captionFontSizePx }: DynamicPolaroidProps) {
+export function DynamicPolaroid({ slot, layout, src, alt, variant, caption, qa = false, onActivate, activateLabel, theme = "light", imageLoading, captionFontSizePx }: DynamicPolaroidProps) {
   const slotStyle: CSSProperties = {
     left: k(slot.center.x),
     top: k(slot.center.y),
@@ -150,7 +152,7 @@ export function DynamicPolaroid({ slot, layout, src, alt, caption, qa = false, o
         {widened ? <div className={styles.bandWing} style={{ ...box(layout.band), backgroundPosition: `${k(-layout.band.x)} ${k(-layout.band.y)}` }} aria-hidden="true" data-band-wing="" /> : null}
         <div className={styles.window} style={box(layout.window)}>
           {/* Keyed by its source: a new photograph starts hidden again until it is whole. */}
-          <PolaroidPhoto key={src} src={src} alt={alt} style={box(layout.photo)} loading={imageLoading} />
+          <PolaroidPhoto key={src} src={src} alt={alt} style={box(layout.photo)} loading={imageLoading} variant={variant} />
         </div>
         <figcaption className={styles.band} style={box(layout.band)}>
           {caption ? <span className={styles.srOnly}>{caption.lines.map((l) => l.text).join(" ")}</span> : null}

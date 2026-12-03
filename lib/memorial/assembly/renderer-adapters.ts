@@ -346,9 +346,13 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
       try {
         const media = await context.resolveMedia({ mediaId: item.mediaId, purpose: "gallery" });
         if (media === null || media.mediaId !== item.mediaId) return null;
-        if (typeof media.readUrl !== "string" || media.readUrl === "") return null;
+        // 10-B3-B — a photograph of a later lot is kept (its place in the
+        // layout is fixed by its measured dimensions) with no URL yet.
+        const deferred = media.deferred === true && media.readUrl === "";
+        if (!deferred && (typeof media.readUrl !== "string" || media.readUrl === "")) return null;
         if (!isNaturalSide(media.width) || !isNaturalSide(media.height)) return null;
-        return { item, readUrl: media.readUrl, width: media.width, height: media.height };
+        const variantSrc = !deferred && typeof media.variantUrl === "string" && media.variantUrl !== "" ? media.variantUrl : null;
+        return { item, readUrl: deferred ? "" : media.readUrl, variantSrc, width: media.width, height: media.height };
       } catch {
         return null;
       }
@@ -357,9 +361,12 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
   const usable = resolved.filter((entry) => entry !== null);
   if (usable.length < 2) return refuse("mediaUnavailable");
 
-  const media: A13FamilyMedia[] = usable.map(({ item, readUrl, width, height }, index) => ({
+  const media: A13FamilyMedia[] = usable.map(({ item, readUrl, variantSrc, width, height }, index) => ({
     mediaId: item.mediaId,
     src: readUrl,
+    // 10-B3-B — present only with a validated variant: without one, the
+    // runtime receives exactly the historical shape.
+    ...(variantSrc ? { variantSrc } : {}),
     alt: item.caption ?? translateWith(context.language, "memory.position", { index: index + 1, total: usable.length }),
     width,
     height,

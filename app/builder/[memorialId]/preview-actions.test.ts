@@ -87,7 +87,9 @@ const { createOwnerDraftMediaResolver, resolverCalls } = vi.hoisted(() => {
     createOwnerDraftMediaResolver: vi.fn(),
   };
 });
-vi.mock("@/lib/memorial/assembly/owner-draft-media-resolver", () => ({ createOwnerDraftMediaResolver }));
+// 10-B3-B — the Preview resolves through the GROUPED owner resolver; the
+// mock keeps its historical name so every assertion below still applies.
+vi.mock("@/lib/memorial/assembly/owner-draft-batch-resolver", () => ({ createOwnerDraftBatchResolver: createOwnerDraftMediaResolver }));
 
 const { loadMemorialPreviewAction } = await import("./preview-actions");
 
@@ -184,7 +186,7 @@ describe("loadMemorialPreviewAction — the saved draft, assembled for real", ()
   it("resolves the Hero photo through the Owner/draft resolver built for this actor and the authorized id", async () => {
     resumable(fullAnnouncement());
     await loadMemorialPreviewAction("claimed-id");
-    expect(createOwnerDraftMediaResolver).toHaveBeenCalledWith({ fake: "media-engine-deps" }, OWNER_ACTOR, "authorized-id");
+    expect(createOwnerDraftMediaResolver).toHaveBeenCalledWith({ fake: "media-engine-deps" }, OWNER_ACTOR, "authorized-id", { deferGalleryAfter: 60 });
     expect(resolverCalls).toEqual([{ mediaId: FIXTURE_HERO_MEDIA_ID, purpose: "hero" }]);
   });
 
@@ -289,7 +291,7 @@ describe("loadMemorialPreviewAction — read-only by construction", () => {
 
   it("never builds the Preview from anything but assembleMemorial + the Owner/draft resolver", () => {
     expect(CODE).toMatch(/assembleMemorial\(/);
-    expect(CODE).toMatch(/createOwnerDraftMediaResolver\(/);
+    expect(CODE).toMatch(/createOwnerDraftBatchResolver\(/);
     expect(CODE).not.toMatch(/\bMemorialPreview\b|demo-memorials|qg-runtime-demo|composeMemorial/);
   });
 });
@@ -373,7 +375,7 @@ describe("loadMemorialPreviewAction — QG 008 Lot 3: exactly what « Publier »
     resumable(withGallery(8), {}, { accessLevel: "avis" });
     const result = await loadMemorialPreviewAction("claimed-id");
     if (result.status !== "ready") throw new Error("not ready");
-    expect(createOwnerDraftMediaResolver).toHaveBeenCalledWith({ fake: "media-engine-deps" }, OWNER_ACTOR, "authorized-id");
+    expect(createOwnerDraftMediaResolver).toHaveBeenCalledWith({ fake: "media-engine-deps" }, OWNER_ACTOR, "authorized-id", { deferGalleryAfter: 60 });
     const gallery = result.assembled.sections.find((s) => s.rendererKey === "GalleryIntemporel");
     const media = gallery?.rendererKey === "GalleryIntemporel" ? gallery.props.media : [];
     expect(media.map((m) => m.src)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `https://storage.test/signed/${galleryId(n)}`));

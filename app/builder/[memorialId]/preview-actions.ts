@@ -12,7 +12,8 @@ import { resolveSkinVariantRuntime } from "@/lib/memorial/skin-runtime";
 import { assembleMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import { builderPreviewContent, markPreviewOnlySections } from "@/lib/memorial/builder-preview-content";
 import type { MediaResolver } from "@/lib/memorial/assembly/media-resolver";
-import { createOwnerDraftMediaResolver } from "@/lib/memorial/assembly/owner-draft-media-resolver";
+import { createOwnerDraftBatchResolver } from "@/lib/memorial/assembly/owner-draft-batch-resolver";
+import { ALBUM_LOT_SIZE } from "@/lib/memorial/gallery/album-lot-types";
 import {
   computePublicationPreview,
   type PublicationPreviewComputation,
@@ -117,7 +118,8 @@ export async function loadMemorialPreviewAction(
   }
   if (!preview.ok) return { status: "unavailable" };
 
-  const resolveMedia = createOwnerDraftMediaResolver(createServerMediaEngineDeps(), actor, access.memorialId);
+  // 10-B3-B — one grouped signature; Album photographs beyond the first lot are signed on approach.
+  const resolveMedia = createOwnerDraftBatchResolver(createServerMediaEngineDeps(), actor, access.memorialId, { deferGalleryAfter: ALBUM_LOT_SIZE });
   // VID-15 / 10-A — l'aperçu assemble une projection DISTINCTE de celle
   // publiée : en offre gratuite, la rubrique vidéo préparée y est montrée,
   // marquée « aperçu seulement », et la galerie préparée y est entière (les

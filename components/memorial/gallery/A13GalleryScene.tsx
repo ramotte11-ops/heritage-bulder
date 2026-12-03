@@ -8,6 +8,7 @@ import type { Language } from "@/config/languages";
 import { translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, ebGaramondItalic, laBelleAurore } from "@/components/builder/fonts";
 import { DynamicPolaroid } from "./DynamicPolaroid";
+import type { PolaroidPhotoVariant } from "./PolaroidPhoto";
 import styles from "./A13GalleryScene.module.css";
 
 /**
@@ -36,6 +37,8 @@ export interface A13GallerySceneEntry {
   src: string | null;
   alt: string;
   caption: CaptionLayout | null;
+  /** 10-B3-B — album variant, used only where its native definition suffices. */
+  variant?: PolaroidPhotoVariant | null;
 }
 
 /** `CTA_7PLUS_V1` — only ever passed for the G6 Signature 7+ state. */
@@ -130,7 +133,7 @@ export function A13GalleryScene({
           style={{ zIndex: A13_DESKTOP_LAYER_Z.background }}
           draggable={false}
         />
-        {entries.map(({ slot, layout, src, alt, caption }, i) =>
+        {entries.map(({ slot, layout, src, alt, caption, variant }, i) =>
           layout && src ? (
             <DynamicPolaroid
               key={slot.slotId}
@@ -138,6 +141,7 @@ export function A13GalleryScene({
               layout={layout}
               src={src}
               alt={alt}
+              variant={variant}
               caption={caption}
               qa={qa}
               theme={theme}

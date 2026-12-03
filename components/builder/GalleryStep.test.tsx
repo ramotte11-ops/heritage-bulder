@@ -318,7 +318,12 @@ describe("Remplacer — same place, same caption, persist before retire", () => 
     render(<GalleryStep {...p} />);
     fireEvent.change(rows()[0].querySelector<HTMLInputElement>("input[type=file]")!, { target: { files: [file("x.jpg")] } });
     await waitFor(() => expect(within(rows()[0]).getByRole("alert")).toBeTruthy());
-    expect(p.retirePhoto).not.toHaveBeenCalled();
+    // The previous photograph is never retired…
+    expect(p.retirePhoto).not.toHaveBeenCalledWith(m(1));
+    // …and 10-B3-A: the new upload the draft never adopted is released at
+    // once (no orphan reservation holding a commercial place).
+    const [uploaded] = p.finalizeUpload.mock.calls.map((call) => call[0]);
+    expect(p.retirePhoto.mock.calls).toEqual([[uploaded]]);
     expect(rows()[0].querySelector("img")!.getAttribute("src")).toBe(signed(m(1)));
   });
 
@@ -829,5 +834,48 @@ describe("GalleryWorkshop — StrictMode remount and real unmount", () => {
     const created = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.results.map((r) => r.value as string);
     expect(created.length).toBeGreaterThan(0);
     for (const url of created) expect(URL.revokeObjectURL).toHaveBeenCalledWith(url);
+  });
+});
+
+describe("10-B3-A — 500 photographs (Hero excluded), any offer, from the preparation on", () => {
+  // New uploads must not collide with the 500 fixture ids m(1)…m(500).
+  beforeEach(() => {
+    nextMedia = 5000;
+  });
+  it("at 499, choosing three files queues only the last place and says how many were not added", { timeout: 30000 }, async () => {
+    const p = props({ content: contentWith(499), thumbnails: thumbsFor(499) });
+    render(<GalleryStep {...p} />);
+    fireEvent.change(addInput(), { target: { files: [file("a.jpg"), file("b.jpg"), file("c.jpg")] } });
+    await waitFor(() => expect(p.persist).toHaveBeenCalledTimes(1), { timeout: 15000 });
+    expect(p.reserveUpload).toHaveBeenCalledTimes(1);
+    expect(galleryOf(lastPersisted(p.persist))).toHaveLength(500);
+    expect(screen.getByTestId("gallery-not-added").textContent).toBe("2 photos n'ont pas été ajoutées : la galerie peut réunir jusqu'à 500 photos.");
+  });
+
+  it("at 500, adding is disabled with an explicit message; the counter shows 500 / 500; replacing stays possible", () => {
+    const p = props({ content: contentWith(500), thumbnails: thumbsFor(500) });
+    render(<GalleryStep {...p} />);
+    expect(addInput().disabled).toBe(true);
+    expect(screen.getByTestId("gallery-full").textContent).toContain("500 photos, le maximum");
+    expect(screen.getByTestId("gallery-places").textContent).toBe("500 photos sur 500");
+    expect(rows()[0].querySelector<HTMLInputElement>("input[type=file]")!.disabled).toBe(false);
+  });
+
+  it("replacing at 500 declares the verifiable intent BEFORE reserving, and never retires the previous photograph early", { timeout: 30000 }, async () => {
+    const declareReplacement = vi.fn(async () => ({ ok: true as const, value: { declared: true } }));
+    const p = { ...props({ content: contentWith(500), thumbnails: thumbsFor(500) }), declareReplacement };
+    render(<GalleryStep {...p} />);
+    fireEvent.change(rows()[0].querySelector<HTMLInputElement>("input[type=file]")!, { target: { files: [file("x.jpg")] } });
+    await waitFor(() => expect(p.retirePhoto).toHaveBeenCalledWith(m(1)), { timeout: 15000 });
+    expect(declareReplacement).toHaveBeenCalledWith(m(1));
+    expect(declareReplacement.mock.invocationCallOrder[0]).toBeLessThan(p.reserveUpload.mock.invocationCallOrder[0]);
+    // The previous photograph is retired only after the saved draft no longer references it.
+    expect(p.persist.mock.invocationCallOrder[0]).toBeLessThan(p.retirePhoto.mock.invocationCallOrder[0]);
+    expect(galleryOf(lastPersisted(p.persist))).toHaveLength(500);
+  });
+
+  it("below 450 no counter is shown (it appears only when useful)", () => {
+    render(<GalleryStep {...props({ content: contentWith(449), thumbnails: thumbsFor(449) })} />);
+    expect(screen.queryByTestId("gallery-places")).toBeNull();
   });
 });
