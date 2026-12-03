@@ -1,0 +1,629 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import Stripe from "stripe";
+import { createCheckoutService } from "../../../lib/commerce/stripe/checkout-service";
+import { createSupabaseCommerceRepository } from "../../../lib/commerce/stripe/commerce-repository";
+import type { CommerceCheckoutConfig } from "../../../lib/commerce/stripe/config";
+import { FakeStripe } from "../../../lib/commerce/stripe/fake-provider";
+import { createPaymentSync } from "../../../lib/commerce/stripe/payment-sync";
+import { PaymentProviderError } from "../../../lib/commerce/stripe/provider";
+import { runCommerceReconcile, DEFAULT_RECONCILE_LIMITS, type ReconcileLimits } from "../../../lib/commerce/stripe/reconcile";
+import { handleStripeWebhook } from "../../../lib/commerce/stripe/webhook";
+import { createPsql, createPsqlSupabaseClient } from "./psql-client";
+
+/**
+ * 10-C.1-B — recette de bout en bout, SANS Stripe : l'orchestration réelle
+ * (service de création, webhook signé, traitement unifié, rapprochement)
+ * tourne sur l'adaptateur simulé et sur les VRAIES fonctions SQL de la base
+ * jetable. Lancée par scripts/db/commerce-contract.sh ; chaque vérification
+ * est imprimée « CHECK<TAB>description<TAB>attendu<TAB>obtenu ».
+ *
+ * Aucun identifiant, secret ou tarif réel : formes simulées seulement, et un
+ * secret de signature tiré au hasard à chaque exécution.
+ */
+
+const psql = createPsql(required("COMMERCE_E2E_PSQL"));
+const memorials = required("COMMERCE_E2E_MEMORIALS").split(/\s+/).filter(Boolean);
+const ENV = "test" as const;
+const PRICE_ID = "price_SimHeritage";
+const PRODUCT_ID = "prod_SimHeritage";
+const SECRET = `whsec_${randomBytes(24).toString("hex")}`;
+const PREVIOUS_SECRET = `whsec_${randomBytes(24).toString("hex")}`;
+const ACTOR = randomUUID();
+
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`missing ${name}`);
+  return value;
+}
+
+const logs: string[] = [];
+const consoleLog = console.log;
+function check(description: string, expected: string, actual: string): void {
+  consoleLog(`CHECK\t${description}\t${expected}\t${actual}`);
+}
+
+const nowSec = () => Math.floor(Date.now() / 1000);
+const fake = new FakeStripe({ nowSeconds: nowSec() });
+fake.addPrice({ id: PRICE_ID, productId: PRODUCT_ID }, "sim_heritage_lookup");
+fake.addPrice({ id: "price_SimWrongAmount", productId: PRODUCT_ID, unitAmount: 9_900 });
+const tick = () => fake.setNow(nowSec());
+
+const repository = createSupabaseCommerceRepository(createPsqlSupabaseClient(psql), ENV);
+const sync = createPaymentSync({ provider: fake, repository, environment: ENV, now: Date.now });
+const config: CommerceCheckoutConfig = {
+  environment: ENV,
+  restrictedKey: "rk_test_SimulatedOnly0000",
+  price: { priceId: PRICE_ID },
+  productId: PRODUCT_ID,
+  expectedAmountCents: 11_900,
+  siteOrigin: "https://heritage.test",
+};
+const checkout = createCheckoutService({ config, provider: fake, repository, sync });
+
+const q = (sql: string) => psql.query(sql);
+const svc = (sql: string) => psql.service(sql);
+
+let memorialIndex = 0;
+function nextMemorial(): string {
+  const id = memorials[memorialIndex];
+  memorialIndex += 1;
+  if (!id) throw new Error("not enough e2e memorials");
+  return id;
+}
+async function ownerOf(memorial: string): Promise<string> {
+  return q(`select owner_id from memorials where id='${memorial}';`);
+}
+async function start(memorial: string) {
+  tick();
+  return checkout.startCheckout({ ownerId: await ownerOf(memorial), memorialId: memorial });
+}
+async function orderOf(memorial: string): Promise<string> {
+  return q(`select id from commerce_orders where memorial_id='${memorial}' order by created_at desc limit 1;`);
+}
+async function sessionOf(order: string): Promise<string> {
+  return q(`select coalesce(checkout_session_id,'-') from commerce_orders where id='${order}';`);
+}
+async function state(order: string): Promise<string> {
+  return q(`select payment_state||'|'||grant_state||'|'||financial_state from commerce_orders where id='${order}';`);
+}
+async function access(memorial: string): Promise<string> {
+  return q(`select access_level||'|'||(permanently_deleted_at is not null) from memorials where id='${memorial}';`);
+}
+async function incident(order: string, type: string): Promise<string> {
+  return q(`select coalesce(string_agg(priority||':'||state||':'||recommended_action, ',' order by created_at),'-') from commerce_incidents where order_id='${order}' and incident_type='${type}';`);
+}
+async function shift(order: string, interval: string): Promise<void> {
+  await q(`set session_replication_role = replica;
+    update commerce_orders set create_started_at = create_started_at - interval '${interval}',
+      last_create_attempt_at = last_create_attempt_at - interval '${interval}', replay_deadline = replay_deadline - interval '${interval}',
+      requested_expires_at = requested_expires_at - interval '${interval}', session_expires_at = session_expires_at - interval '${interval}',
+      created_at = created_at - interval '${interval}', next_reconcile_at = next_reconcile_at - interval '${interval}'
+     where id = '${order}';`);
+}
+async function deletion(memorial: string, operation: "open" | "confirm", intent?: string): Promise<{ outcome: string; intent: string }> {
+  const owner = await ownerOf(memorial);
+  const auth = await q(`select auth_user_id from owners where id='${owner}';`);
+  const out = await svc(
+    `select (r->>'outcome')||'|'||coalesce(r->>'intent','-') from (select owner_memorial_deletion_v1('${memorial}','${owner}','${auth}','${operation}','draft'${intent ? `,'${intent}'` : ""}) r) t;`,
+  );
+  const [outcome, id] = out.split("|");
+  return { outcome, intent: id };
+}
+async function closeMemorial(memorial: string): Promise<string> {
+  const opened = await deletion(memorial, "open");
+  return (await deletion(memorial, "confirm", opened.intent)).outcome;
+}
+async function reconcile(limits: Partial<ReconcileLimits> = {}) {
+  tick();
+  return runCommerceReconcile(
+    { provider: fake, repository, environment: ENV, now: Date.now, log: (event) => logs.push(JSON.stringify(event)) },
+    { ...DEFAULT_RECONCILE_LIMITS, ...limits },
+  );
+}
+/** Rapprochement limité aux commandes et paiements de la recette en cours. */
+async function park(): Promise<void> {
+  await q(`set session_replication_role = replica;
+    update commerce_orders set next_reconcile_at = now() + interval '100 years';
+    update stripe_webhook_events set next_attempt_at = now() + interval '100 years', lease_until = now() + interval '100 years';
+    update commerce_payments set next_check_at = now() + interval '100 years';`);
+}
+async function due(order: string): Promise<void> {
+  await q(`set session_replication_role = replica; update commerce_orders set next_reconcile_at = now() - interval '1 second' where id='${order}';`);
+}
+
+// --- notifications signées ------------------------------------------------
+let eventSequence = 0;
+function signedEvent(type: string, object: { id: string; object: string }, options: { livemode?: boolean; secret?: string; timestamp?: number; id?: string } = {}) {
+  eventSequence += 1;
+  const id = options.id ?? `evt_Sim${String(eventSequence).padStart(6, "0")}${randomBytes(4).toString("hex")}`;
+  const payload = JSON.stringify({
+    id,
+    object: "event",
+    api_version: "2026-11-18.endive",
+    created: nowSec(),
+    livemode: options.livemode ?? false,
+    type,
+    data: { object },
+  });
+  const header = Stripe.webhooks.generateTestHeaderString({ payload, secret: options.secret ?? SECRET, timestamp: options.timestamp ?? nowSec() });
+  return { id, payload, header };
+}
+async function deliver(event: { payload: string; header: string | null }): Promise<number> {
+  tick();
+  const response = await handleStripeWebhook({ environment: ENV, secrets: [SECRET, PREVIOUS_SECRET], repository, sync, nowMs: Date.now }, event.payload, event.header);
+  return response.status;
+}
+const sessionEvent = (type: string, sessionId: string) => signedEvent(type, { id: sessionId, object: "checkout.session" });
+async function eventState(id: string): Promise<string> {
+  return (await q(`select state from stripe_webhook_events where event_id='${id}';`)) || "-";
+}
+const urlOf = (result: { status: string; checkoutUrl?: string }) => ("checkoutUrl" in result && result.checkoutUrl ? result.checkoutUrl : "-");
+
+async function main(): Promise<void> {
+  // Les journaux des modules ne doivent rien laisser fuir : ils sont capturés.
+  console.log = (...args: unknown[]) => logs.push(args.map(String).join(" "));
+  console.info = console.log;
+  console.warn = console.log;
+  console.error = console.log;
+  await park();
+
+  // ---------------------------------------------------------------- B2 / B4
+  const m1 = nextMemorial();
+  const r1 = await start(m1);
+  const o1 = await orderOf(m1);
+  const s1 = await sessionOf(o1);
+  check("C1B E2E: a checkout is created with the stored parameters and its URL handed back", `redirect|https://checkout.stripe.com/c/pay/${s1}|open`, `${r1.status}|${urlOf(r1)}|${(await state(o1)).split("|")[0]}`);
+  const creates = fake.calls.createCheckoutSession ?? 0;
+  const r1b = await start(m1);
+  check("C1B E2E: a second click reuses the same session, no second creation at Stripe", `redirect|${urlOf(r1)}|${creates}`, `${r1b.status}|${urlOf(r1b)}|${fake.calls.createCheckoutSession ?? 0}`);
+  const stored = await q(`select create_params::text from commerce_orders where id='${o1}';`);
+  const sent = fake.session(s1);
+  check(
+    "C1B E2E: the session at Stripe carries the order reference, absolute expiry and card-only, no currency conversion",
+    `${o1}|${o1}|true|card|false`,
+    `${sent.clientReferenceId}|${sent.metadata.heritage_order_id ?? "-"}|${JSON.parse(stored).expires_at === sent.expiresAt}|${JSON.parse(stored).allowed_payment_method_types.join(",")}|${JSON.parse(stored).adaptive_pricing.enabled}`,
+  );
+  const chargeAt = nowSec() - 30;
+  fake.pay(s1, { chargeCreated: chargeAt });
+  const e1 = sessionEvent("checkout.session.completed", s1);
+  check("C1B E2E: a signed completed event is journaled, re-read at Stripe and grants Premium", "200|paid|granted|collected|complet|false|processed", `${await deliver(e1)}|${await state(o1)}|${await access(m1)}|${await eventState(e1.id)}`);
+  check(
+    "C1B E2E B5: amount collected kept, provider payment date = card charge creation",
+    `11900|eur|${chargeAt}`,
+    await q(`select amount_cents||'|'||currency||'|'||extract(epoch from provider_paid_at)::bigint from commerce_payments where order_id='${o1}' and role='primary';`),
+  );
+  const e1dup = { ...e1 };
+  check(
+    "C1B E2E: the same event delivered again is acknowledged without effect (one ledger entry, one upgrade)",
+    "200|1|1",
+    `${await deliver(e1dup)}|${await q(`select count(*) from commerce_ledger_entries where order_id='${o1}' and entry_type='payment';`)}|${await q(`select count(*) from memorial_access_events where memorial_id='${m1}' and event='access.upgraded';`)}`,
+  );
+  const e1other = sessionEvent("checkout.session.completed", s1);
+  check("C1B E2E: a second distinct event for the same paid session changes nothing", "200|paid|granted|collected|1", `${await deliver(e1other)}|${await state(o1)}|${await q(`select count(*) from commerce_ledger_entries where order_id='${o1}' and entry_type='payment';`)}`);
+
+  // ---------------------------------------------------------------- B3 : signatures
+  const sig = sessionEvent("checkout.session.completed", s1);
+  const before = await q("select count(*) from stripe_webhook_events;");
+  const wrong = signedEvent("checkout.session.completed", { id: s1, object: "checkout.session" }, { secret: `whsec_${randomBytes(24).toString("hex")}` });
+  const stale = signedEvent("checkout.session.completed", { id: s1, object: "checkout.session" }, { timestamp: nowSec() - 301 });
+  const future = signedEvent("checkout.session.completed", { id: s1, object: "checkout.session" }, { timestamp: nowSec() + 301 });
+  const altered = { payload: sig.payload.replace('"livemode":false', '"livemode":false ') , header: sig.header };
+  const liveEvent = signedEvent("checkout.session.completed", { id: s1, object: "checkout.session" }, { livemode: true });
+  const big = { payload: " ".repeat(512 * 1024 + 1), header: sig.header };
+  check(
+    "C1B E2E B3: wrong secret, stale, future, altered body, missing header, wrong environment, oversized: refused, nothing journaled",
+    `401|401|401|401|401|400|413|${before}`,
+    `${await deliver(wrong)}|${await deliver(stale)}|${await deliver(future)}|${await deliver(altered)}|${await deliver({ payload: sig.payload, header: null })}|${await deliver(liveEvent)}|${await deliver(big)}|${await q("select count(*) from stripe_webhook_events;")}`,
+  );
+  const rotated = signedEvent("checkout.session.expired", { id: s1, object: "checkout.session" }, { secret: PREVIOUS_SECRET });
+  check("C1B E2E B3: during a secret rotation the previous secret is still accepted", "200|processed", `${await deliver(rotated)}|${await eventState(rotated.id)}`);
+  const ignored = signedEvent("customer.created", { id: "cus_Sim1", object: "customer" });
+  check("C1B E2E B3: an untracked event type is acknowledged and never processed", "200|0", `${await deliver(ignored)}|${await q(`select count(*) from stripe_webhook_events where event_id='${ignored.id}' and state='processed' and outcome='applied';`)}`);
+
+  // ---------------------------------------------------------------- B2 : tarif
+  const m2 = nextMemorial();
+  const priceCalls = fake.calls.createCheckoutSession ?? 0;
+  const wrongPrice = createCheckoutService({ config: { ...config, price: { priceId: "price_SimWrongAmount" } }, provider: fake, repository, sync });
+  const r2a = await wrongPrice.startCheckout({ ownerId: await ownerOf(m2), memorialId: m2 });
+  fake.inject("retrievePrice", new PaymentProviderError("ambiguous", "api_error", 500));
+  const r2b = await start(m2);
+  const byLookup = createCheckoutService({ config: { ...config, price: { lookupKey: "sim_heritage_lookup" } }, provider: fake, repository, sync });
+  const unknownLookup = createCheckoutService({ config: { ...config, price: { lookupKey: "sim_missing_lookup" } }, provider: fake, repository, sync });
+  const r2c = await unknownLookup.startCheckout({ ownerId: await ownerOf(m2), memorialId: m2 });
+  check(
+    "C1B E2E B2: incoherent price, unavailable price, unknown lookup key: refused before any order or session",
+    `unavailable:price_mismatch|unavailable:price_unavailable|unavailable:price_unavailable|0|${priceCalls}`,
+    `${r2a.status}:${"reason" in r2a ? r2a.reason : ""}|${r2b.status}:${"reason" in r2b ? r2b.reason : ""}|${r2c.status}:${"reason" in r2c ? r2c.reason : ""}|${await q(`select count(*) from commerce_orders where memorial_id='${m2}';`)}|${fake.calls.createCheckoutSession ?? 0}`,
+  );
+  const r2d = await byLookup.startCheckout({ ownerId: await ownerOf(m2), memorialId: m2 });
+  check("C1B E2E B2: the price referenced by lookup key is accepted when conform", "redirect", r2d.status);
+  const stranger = await ownerOf(nextMemorial());
+  const r2e = await checkout.startCheckout({ ownerId: stranger, memorialId: m2 });
+  check("C1B E2E B2: another owner cannot open a checkout for this memorial", "refused", r2e.status);
+
+  // ---------------------------------------------------------------- créations concurrentes
+  const m3 = nextMemorial();
+  const createsBefore = fake.calls.createCheckoutSession ?? 0;
+  const [c1, c2] = await Promise.all([start(m3), start(m3)]);
+  const statuses = [c1.status, c2.status].sort().join(",");
+  check(
+    "C1B E2E: two concurrent clicks give one order and one Stripe session (the other click reuses or waits)",
+    "1|1|true",
+    `${await q(`select count(*) from commerce_orders where memorial_id='${m3}';`)}|${(fake.calls.createCheckoutSession ?? 0) - createsBefore}|${statuses === "redirect,redirect" || statuses === "in_progress,redirect"}`,
+  );
+
+  // ---------------------------------------------------------------- créations ambiguës
+  const m4 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("ambiguous", "connection", null), true);
+  const r4 = await start(m4);
+  const o4 = await orderOf(m4);
+  check("C1B E2E: a lost response (session created, answer lost) leaves the order uncertain and blocking", "in_progress|unknown|refused", `${r4.status}|${(await state(o4)).split("|")[0]}|${(await start(m4)).status === "in_progress" ? "refused" : "offered"}`);
+  const sessionsBefore = fake.sessionIds().length;
+  await shift(o4, "3 minutes");
+  await due(o4);
+  await reconcile();
+  check(
+    "C1B E2E: the reconciliation replays the IDENTICAL request (same key, same parameters): same session, order open",
+    `open|${sessionsBefore}|${o4}`,
+    `${(await state(o4)).split("|")[0]}|${fake.sessionIds().length}|${fake.session(await sessionOf(o4)).clientReferenceId}`,
+  );
+
+  const m5 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("definitive", "parameter_invalid", 400));
+  const r5 = await start(m5);
+  check("C1B E2E: a definitive refusal on the first call is a proven failure, a new attempt is possible", "unavailable|create_failed|redirect", `${r5.status}|${(await state(await orderOf(m5))).split("|")[0]}|${(await start(m5)).status}`);
+
+  // Absence : rien n'a été créé chez Stripe.
+  const m6 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("ambiguous", "timeout", null));
+  await start(m6);
+  const o6 = await orderOf(m6);
+  await shift(o6, "3 hours");
+  await due(o6);
+  const sum6 = await reconcile();
+  check(
+    "C1B E2E B6: no session at Stripe, replay window closed, complete inventory: absence proven, attempt released",
+    "create_failed|true|absence_proven|1",
+    `${(await state(o6)).split("|")[0]}|${await q(`select (absence_proof->>'complete') from commerce_orders where id='${o6}';`)}|${await q(`select create_failure_code from commerce_orders where id='${o6}';`)}|${sum6.absenceProven}`,
+  );
+
+  // Inventaire incomplet, interrompu, en erreur : jamais de libération.
+  const m7 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("ambiguous", "timeout", null));
+  await start(m7);
+  const o7 = await orderOf(m7);
+  await shift(o7, "3 hours");
+  for (let i = 0; i < 120; i += 1) fake.seedSession({ clientReferenceId: randomUUID(), created: nowSec() - 60 });
+  await due(o7);
+  await reconcile({ inventoryPages: 1 });
+  const afterTruncated = (await state(o7)).split("|")[0];
+  fake.inject("listCheckoutSessions", new PaymentProviderError("ambiguous", "connection", null));
+  await due(o7);
+  await reconcile();
+  const afterNetwork = (await state(o7)).split("|")[0];
+  fake.inject("listCheckoutSessions", new PaymentProviderError("temporary", "rate_limited", 429), false);
+  await due(o7);
+  await reconcile({ inventoryPages: 3 });
+  const afterInterrupted = (await state(o7)).split("|")[0];
+  await due(o7);
+  await reconcile({ providerCalls: 1 });
+  const afterBudget = (await state(o7)).split("|")[0];
+  check(
+    "C1B E2E B6: truncated inventory, network error, interrupted pagination, exhausted budget: the attempt stays blocked",
+    "unknown|unknown|unknown|unknown|null",
+    `${afterTruncated}|${afterNetwork}|${afterInterrupted}|${afterBudget}|${await q(`select coalesce(absence_proof::text,'null') from commerce_orders where id='${o7}';`)}`,
+  );
+  await shift(o7, "1 day");
+  fake.inject("listCheckoutSessions", new PaymentProviderError("ambiguous", "connection", null));
+  await due(o7);
+  await reconcile();
+  check("C1B E2E B6: still unproven a day after expiry: an incident is opened, the attempt is never released by time alone", "unknown|P2:open:investigate", `${(await state(o7)).split("|")[0]}|${await incident(o7, "creation_unresolved")}`);
+
+  // Session retrouvée tardivement par l'inventaire ; inventaire contradictoire.
+  const m8 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("ambiguous", "timeout", null), true);
+  await start(m8);
+  const o8 = await orderOf(m8);
+  const late = fake.sessionIds().find((id) => fake.session(id).clientReferenceId === o8)!;
+  fake.pay(late);
+  await shift(o8, "3 hours");
+  await due(o8);
+  await reconcile();
+  check("C1B E2E B6: a session found late by the inventory and paid is applied: Premium granted, no absence proof", "paid|granted|collected|null", `${await state(o8)}|${await q(`select coalesce(absence_proof::text,'null') from commerce_orders where id='${o8}';`)}`);
+
+  const m9 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("ambiguous", "timeout", null));
+  await start(m9);
+  const o9 = await orderOf(m9);
+  const ghostA = fake.seedSession({ clientReferenceId: o9, created: nowSec() - 30 });
+  fake.seedSession({ clientReferenceId: o9, created: nowSec() - 20 });
+  fake.pay(ghostA);
+  await shift(o9, "3 hours");
+  await due(o9);
+  await reconcile();
+  check(
+    "C1B E2E B6: contradictory inventory (two sessions for one order): never an absence proof, the paid one is kept",
+    "false|true",
+    `${(await state(o9)).startsWith("create_failed")}|${(await q(`select count(*) from commerce_payments where payment_intent_id='${fake.session(ghostA).paymentIntentId}';`)) === "1"}`,
+  );
+
+  // ---------------------------------------------------------------- expiration concurrente du paiement
+  const m10 = nextMemorial();
+  await start(m10);
+  const o10 = await orderOf(m10);
+  const s10 = await sessionOf(o10);
+  const closed10 = await closeMemorial(m10);
+  fake.during("expireCheckoutSession", () => {
+    fake.pay(s10);
+  });
+  await due(o10);
+  await reconcile();
+  check(
+    "C1B E2E: expiry requested (memorial closed) while the client pays: the payment wins at Stripe, is recorded, refused_deleted, P1 refund, no resurrection",
+    "closed|paid|refused_deleted|collected|1|P1:open:refund_full_payment|avis|true",
+    `${closed10}|${await state(o10)}|${await q(`select count(*) from commerce_payments where order_id='${o10}';`)}|${await incident(o10, "deleted_memorial_payment")}|${await access(m10)}`,
+  );
+
+  // ---------------------------------------------------------------- paiement différé
+  const m11 = nextMemorial();
+  await start(m11);
+  const o11 = await orderOf(m11);
+  const s11 = await sessionOf(o11);
+  fake.pay(s11, { deferred: true });
+  const e11 = sessionEvent("checkout.session.completed", s11);
+  const st11a = `${await deliver(e11)}|${await state(o11)}`;
+  fake.settleDeferred(s11, true);
+  const e11b = sessionEvent("checkout.session.async_payment_succeeded", s11);
+  check("C1B E2E: deferred payment: completed-but-unpaid is processing without rights; success then grants", "200|processing|pending|none|200|paid|granted|collected", `${st11a}|${await deliver(e11b)}|${await state(o11)}`);
+  const m12 = nextMemorial();
+  await start(m12);
+  const o12 = await orderOf(m12);
+  const s12 = await sessionOf(o12);
+  fake.pay(s12, { deferred: true });
+  await deliver(sessionEvent("checkout.session.completed", s12));
+  fake.settleDeferred(s12, false);
+  const e12 = sessionEvent("checkout.session.async_payment_failed", s12);
+  check("C1B E2E: deferred payment that fails: no rights, nothing collected", "200|failed|not_applicable|none|avis|false", `${await deliver(e12)}|${await state(o12)}|${await access(m12)}`);
+
+  // Désordre : « expired » reçu après le paiement.
+  const m13 = nextMemorial();
+  await start(m13);
+  const o13 = await orderOf(m13);
+  const s13 = await sessionOf(o13);
+  fake.pay(s13);
+  const e13late = sessionEvent("checkout.session.expired", s13);
+  const e13 = sessionEvent("checkout.session.completed", s13);
+  check("C1B E2E: events out of order (expired delivered first) never undo a payment: Stripe is re-read", "200|200|paid|granted|collected", `${await deliver(e13late)}|${await deliver(e13)}|${await state(o13)}`);
+
+  // ---------------------------------------------------------------- interrompu puis repris
+  const m14 = nextMemorial();
+  await start(m14);
+  const o14 = await orderOf(m14);
+  const s14 = await sessionOf(o14);
+  fake.pay(s14);
+  fake.inject("retrieveCheckoutSession", new PaymentProviderError("ambiguous", "connection", null));
+  const e14 = sessionEvent("checkout.session.completed", s14);
+  const first14 = `${await deliver(e14)}|${await eventState(e14.id)}|${(await state(o14)).split("|")[0]}`;
+  await q(`set session_replication_role = replica; update stripe_webhook_events set next_attempt_at = now() - interval '1 second' where event_id='${e14.id}';`);
+  await reconcile();
+  check("C1B E2E: a failed processing is never marked done (500, retry); the resumed event then grants", "500|retry|open|processed|paid|granted|collected", `${first14}|${await eventState(e14.id)}|${await state(o14)}`);
+
+  // ---------------------------------------------------------------- paiement sans commande, excédentaire
+  const orphanSession = fake.seedSession({ clientReferenceId: null, created: nowSec() - 10 });
+  const orphanPi = fake.pay(orphanSession);
+  check(
+    "C1B E2E: a payment with no order is recorded as an orphan, then re-examined by the bounded orphan claim",
+    "200|orphan|11900|1",
+    `${await deliver(sessionEvent("checkout.session.completed", orphanSession))}|${await q(`select role||'|'||amount_cents from commerce_payments where payment_intent_id='${orphanPi}';`)}|${(await reconcile()).orphans}`,
+  );
+  const excessSession = fake.seedSession({ clientReferenceId: o13, metadata: fake.session(s13).metadata, created: nowSec() - 5, lineItems: fake.session(s13).lineItems });
+  const excessPi = fake.pay(excessSession);
+  await deliver(sessionEvent("checkout.session.completed", excessSession));
+  const excessCharge = fake.session(excessSession).paymentIntent!.latestCharge!.id;
+  check("C1B E2E: a second paid session for the same order is an excess payment, the first keeps the rights", "excess|paid|granted|collected", `${await q(`select role from commerce_payments where payment_intent_id='${excessPi}';`)}|${await state(o13)}`);
+  const excessRefund = fake.addRefund({ amount: 11_900, currency: "eur", status: "succeeded", paymentIntentId: excessPi, chargeId: excessCharge });
+  check(
+    "C1B E2E: refunding only the excess payment touches neither the primary payment nor the rights",
+    "200|refunded|collected|paid|granted|collected|complet|false",
+    `${await deliver(signedEvent("refund.created", { id: excessRefund, object: "refund" }))}|${await q(`select financial_state from commerce_payments where payment_intent_id='${excessPi}';`)}|${await q(`select financial_state from commerce_payments where order_id='${o13}' and role='primary';`)}|${await state(o13)}|${await access(m13)}`,
+  );
+
+  // ---------------------------------------------------------------- remboursements
+  const pi1 = fake.session(s1).paymentIntentId!;
+  const ch1 = fake.session(s1).paymentIntent!.latestCharge!.id;
+  const partial = fake.addRefund({ amount: 4_000, currency: "eur", status: "pending", paymentIntentId: pi1, chargeId: ch1 });
+  const st1a = `${await deliver(signedEvent("refund.created", { id: partial, object: "refund" }))}|${(await state(o1)).split("|")[2]}`;
+  fake.setRefundStatus(partial, "succeeded");
+  const st1b = `${await deliver(signedEvent("refund.updated", { id: partial, object: "refund" }))}|${(await state(o1)).split("|")[2]}`;
+  const failed = fake.addRefund({ amount: 1_000, currency: "eur", status: "failed", paymentIntentId: pi1, chargeId: ch1 });
+  const st1c = `${await deliver(signedEvent("refund.failed", { id: failed, object: "refund" }))}|${(await state(o1)).split("|")[2]}`;
+  fake.addRefund({ amount: 7_900, currency: "eur", status: "succeeded", paymentIntentId: pi1, chargeId: ch1 });
+  const st1d = `${await deliver(signedEvent("charge.refunded", { id: ch1, object: "charge" }))}|${(await state(o1)).split("|")[2]}`;
+  check(
+    "C1B E2E: partial pending, partial succeeded, failed, then full refund through charge.refunded",
+    "200|collected|200|partially_refunded|200|partially_refunded|200|refunded",
+    `${st1a}|${st1b}|${st1c}|${st1d}`,
+  );
+  check("C1B E2E: an ordinary refund has no effect on rights (no automatic revocation)", "granted|complet|false|11900", `${(await state(o1)).split("|")[1]}|${await access(m1)}|${await q(`select amount_refunded from commerce_payments where order_id='${o1}' and role='primary';`)}`);
+
+  // Remboursement reçu avant son paiement : différé, puis rattaché.
+  const m15 = nextMemorial();
+  await start(m15);
+  const o15 = await orderOf(m15);
+  const s15 = await sessionOf(o15);
+  const pi15 = fake.pay(s15);
+  const ch15 = fake.session(s15).paymentIntent!.latestCharge!.id;
+  const early = fake.addRefund({ amount: 11_900, currency: "eur", status: "succeeded", paymentIntentId: pi15, chargeId: ch15 });
+  const eEarly = signedEvent("refund.created", { id: early, object: "refund" });
+  const st15a = `${await deliver(eEarly)}|${await eventState(eEarly.id)}`;
+  await deliver(sessionEvent("checkout.session.completed", s15));
+  await q(`set session_replication_role = replica; update stripe_webhook_events set next_attempt_at = now() - interval '1 second' where event_id='${eEarly.id}';`);
+  await reconcile();
+  check("C1B E2E: a refund received before its payment is deferred (500), then attached to the right payment", "500|deferred|processed|refunded|1", `${st15a}|${await eventState(eEarly.id)}|${(await state(o15)).split("|")[2]}|${await q(`select count(*) from commerce_financial_objects where stripe_object_id='${early}' and order_id='${o15}';`)}`);
+
+  // ---------------------------------------------------------------- contestations dans le désordre
+  const m16 = nextMemorial();
+  await start(m16);
+  const o16 = await orderOf(m16);
+  const s16 = await sessionOf(o16);
+  const pi16 = fake.pay(s16);
+  await deliver(sessionEvent("checkout.session.completed", s16));
+  const dispute = fake.addDispute({ amount: 11_900, currency: "eur", status: "lost", paymentIntentId: pi16, chargeId: fake.session(s16).paymentIntent!.latestCharge!.id, fundsMovements: [-11_900] });
+  const closedFirst = signedEvent("charge.dispute.closed", { id: dispute, object: "dispute" });
+  const createdLast = signedEvent("charge.dispute.created", { id: dispute, object: "dispute" });
+  check(
+    "C1B E2E: dispute events out of order (closed before created): final state from Stripe, funds withdrawn once, incident opened",
+    `200|200|lost|1|dispute_lost|true`,
+    `${await deliver(closedFirst)}|${await deliver(createdLast)}|${await q(`select status from commerce_financial_objects where stripe_object_id='${dispute}';`)}|${await q(`select count(*) from commerce_financial_objects where stripe_object_id='${dispute}';`)}|${(await state(o16)).split("|")[2]}|${(await q(`select count(*) from commerce_incidents where order_id='${o16}';`)) !== "0"}`,
+  );
+  fake.setDispute(dispute, { status: "appeal_under_review" });
+  check("C1B E2E: dispute appeal statuses (API 2026-11-18) are accepted", "200|appeal_under_review", `${await deliver(signedEvent("charge.dispute.updated", { id: dispute, object: "dispute" }))}|${await q(`select status from commerce_financial_objects where stripe_object_id='${dispute}';`)}`);
+
+  // ---------------------------------------------------------------- promotion et date de paiement
+  const promo = { promotionCodeId: "promo_SimTen", promotionCodeText: "SIMTEN", couponId: "sim10", amountDiscount: 1_190 };
+  const validUntil = new Date(Date.now() + 4_000).toISOString();
+  await svc(`select authorize_commerce_promotion_v1('test','{"promotion_code_id":"promo_SimTen","coupon_id":"sim10","code_text":"SIMTEN","max_discount_basis_points":1000,"valid_from":"2020-01-01T00:00:00Z","valid_until":"${validUntil}"}'::jsonb,'${ACTOR}');`);
+  const m17 = nextMemorial();
+  await start(m17);
+  const o17 = await orderOf(m17);
+  const s17 = await sessionOf(o17);
+  fake.pay(s17, { promotion: promo, chargeCreated: nowSec() });
+  const m18 = nextMemorial();
+  await start(m18);
+  const o18 = await orderOf(m18);
+  const s18 = await sessionOf(o18);
+  fake.pay(s18, { promotion: promo, paymentMethodType: "sepa_debit" });
+  await new Promise((resolve) => setTimeout(resolve, 5_000));
+  await deliver(sessionEvent("checkout.session.completed", s17));
+  await deliver(sessionEvent("checkout.session.completed", s18));
+  check(
+    "C1B E2E B5: promotion expired after a dated card payment: still authorized (evaluated at the payment date), 10710 collected",
+    "paid|granted|collected|true|10710|true",
+    `${await state(o17)}|${await q(`select discount_authorized||'|'||amount_total from commerce_orders where id='${o17}';`)}|${(await q(`select (provider_paid_at is not null) from commerce_payments where order_id='${o17}';`)) === "t"}`,
+  );
+  check(
+    "C1B E2E B5: no reliable payment date (not a card): the date stays absent, the expired promotion is not authorized, rights held",
+    "t|f|held",
+    `${await q(`select (provider_paid_at is null) from commerce_payments where order_id='${o18}';`)}|${await q(`select discount_authorized from commerce_orders where id='${o18}';`)}|${(await state(o18)).split("|")[1]}`,
+  );
+
+  // ---------------------------------------------------------------- CI-11-01
+  // (1) création admise avant la fermeture, encore en vol quand l'hommage se ferme.
+  const mc1 = nextMemorial();
+  fake.during("createCheckoutSession", async () => {
+    await deletion(mc1, "open");
+  });
+  const rc1 = await start(mc1);
+  const oc1 = await orderOf(mc1);
+  const sc1 = await sessionOf(oc1);
+  check(
+    "CI-11-01 (1): creation in flight when the deletion intent opens: the URL is never handed out, the session is expired at Stripe",
+    "refused:deletion_pending|expired|expired|not_applicable",
+    `${rc1.status}:${"reason" in rc1 ? rc1.reason : ""}|${fake.session(sc1).status}|${(await state(oc1)).split("|")[0]}|${(await state(oc1)).split("|")[1]}`,
+  );
+
+  // (2) session retrouvée après la fermeture définitive.
+  const mc2 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("ambiguous", "timeout", null), true);
+  await start(mc2);
+  const oc2 = await orderOf(mc2);
+  const closed2 = await closeMemorial(mc2);
+  await shift(oc2, "3 hours");
+  await due(oc2);
+  await reconcile();
+  await due(oc2);
+  await reconcile();
+  const sc2 = await sessionOf(oc2);
+  check(
+    "CI-11-01 (2): session found after closure: recorded, expired at Stripe by the reconciliation, never offered, no rights",
+    `closed|expired|expired|not_applicable|avis|true`,
+    `${closed2}|${sc2 === "-" ? "-" : fake.session(sc2).status}|${(await state(oc2)).split("|")[0]}|${(await state(oc2)).split("|")[1]}|${await access(mc2)}`,
+  );
+
+  // (3) paiement pendant l'état préparé (intention ouverte).
+  const mc3 = nextMemorial();
+  await start(mc3);
+  const oc3 = await orderOf(mc3);
+  const sc3 = await sessionOf(oc3);
+  const intent3 = await deletion(mc3, "open");
+  fake.pay(sc3);
+  await deliver(sessionEvent("checkout.session.completed", sc3));
+  check(
+    "CI-11-01 (3): payment while the deletion intent is open (pre-B.5 contract C3): granted, the stale intent is refused and must be renewed",
+    "paid|granted|collected|complet|false|refused",
+    `${await state(oc3)}|${await access(mc3)}|${(await deletion(mc3, "confirm", intent3.intent)).outcome}`,
+  );
+
+  // (4) paiement capturé avant la finalisation, notification traitée après.
+  const mc4 = nextMemorial();
+  await start(mc4);
+  const oc4 = await orderOf(mc4);
+  const sc4 = await sessionOf(oc4);
+  fake.pay(sc4);
+  const closed4 = await closeMemorial(mc4);
+  check(
+    "CI-11-01 (4): payment captured before the registry is finalized, notified after: refused_deleted, P1 full refund recommended",
+    "closed|200|paid|refused_deleted|collected|P1:open:refund_full_payment",
+    `${closed4}|${await deliver(sessionEvent("checkout.session.completed", sc4))}|${await state(oc4)}|${await incident(oc4, "deleted_memorial_payment")}`,
+  );
+
+  // (5) rejeu refusé après la fermeture.
+  const mc5 = nextMemorial();
+  fake.inject("createCheckoutSession", new PaymentProviderError("ambiguous", "timeout", null));
+  await start(mc5);
+  const oc5 = await orderOf(mc5);
+  await closeMemorial(mc5);
+  const createsC5 = fake.calls.createCheckoutSession ?? 0;
+  await shift(oc5, "3 minutes");
+  await due(oc5);
+  await reconcile();
+  check(
+    "CI-11-01 (5): after closure an uncertain creation is never replayed (no new payable session)",
+    `${createsC5}|replay_refused|unknown`,
+    `${fake.calls.createCheckoutSession ?? 0}|${await svc(`select begin_checkout_replay_v1('test','${oc5}')->>'outcome';`)}|${(await state(oc5)).split("|")[0]}`,
+  );
+
+  // (6) traces financières conservées.
+  check(
+    "CI-11-01 (6): financial traces of the deleted memorial are kept (order, payment, ledger) and cannot be removed",
+    "1|1|1|1",
+    `${await q(`select count(*) from commerce_orders where id='${oc4}';`)}|${await q(`select count(*) from commerce_payments where order_id='${oc4}';`)}|${await q(`select count(*) from commerce_ledger_entries where order_id='${oc4}' and entry_type='payment';`)}|${(await q(`select 1 from commerce_orders where id='${oc4}';`)) === "1" && (await deleteRefused(oc4)) ? 1 : 0}`,
+  );
+
+  // (7) aucune résurrection, même après rejeu des notifications et du rapprochement.
+  await deliver(sessionEvent("checkout.session.completed", sc4));
+  await due(oc4);
+  await reconcile();
+  check(
+    "CI-11-01 (7): no resurrection: replayed notification and reconciliation leave the deleted memorial deleted, no upgrade",
+    "avis|true|avis|true|0|0",
+    `${await access(mc4)}|${await access(mc2)}|${await q(`select count(*) from memorial_access_events where memorial_id in ('${mc4}','${mc2}') and event='access.upgraded';`)}|${await q(`select count(*) from commerce_orders where memorial_id in ('${mc4}','${mc2}') and grant_state='granted';`)}`,
+  );
+
+  // ---------------------------------------------------------------- confidentialité
+  const journal = await q("select coalesce(string_agg(row_to_json(w)::text, ' '),'') from stripe_webhook_events w;");
+  const output = logs.join("\n");
+  check(
+    "C1B E2E: no secret, no email, no event body in the journal or in the logs",
+    "false|false|false|false",
+    `${journal.includes(SECRET) || output.includes(SECRET) || output.includes(PREVIOUS_SECRET)}|${/@/.test(journal) || /@/.test(output)}|${journal.includes('"api_version"')}|${output.includes(config.restrictedKey)}`,
+  );
+  consoleLog(`INFO\tprovider calls ${fake.totalCalls()}, log lines ${logs.length}`);
+}
+
+async function deleteRefused(order: string): Promise<boolean> {
+  try {
+    await q(`delete from commerce_orders where id='${order}';`);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+main().then(
+  () => process.exit(0),
+  (error: unknown) => {
+    consoleLog(`CHECK\tC1B E2E runner completed\tok\tcrashed: ${error instanceof Error ? error.message : "unknown"}`);
+    process.exit(1);
+  },
+);

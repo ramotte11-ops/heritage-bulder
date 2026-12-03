@@ -1,0 +1,84 @@
+import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
+import { createCheckoutService, type CheckoutService } from "./checkout-service";
+import { createSupabaseCommerceRepository } from "./commerce-repository";
+import { readCommerceCheckoutConfig, readCommerceReconcileConfig, readCommerceWebhookConfig } from "./config";
+import { createPaymentSync } from "./payment-sync";
+import { DEFAULT_RECONCILE_LIMITS, runCommerceReconcile, type ReconcileSummary } from "./reconcile";
+import { createStripeProvider } from "./stripe-provider";
+import { handleStripeWebhook, type WebhookResponse } from "./webhook";
+
+/**
+ * SERVER ONLY. 10-C.1-B — l'unique point d'assemblage du commerce Stripe :
+ * configuration → client service_role → dépôt SQL → adaptateur Stripe.
+ *
+ * Chaque mécanisme est `null` / « disabled » tant que SA configuration n'est
+ * pas complète ET son interrupteur explicitement « enabled » : aucun
+ * client Stripe n'est alors construit, aucun appel fournisseur n'a lieu.
+ * Configuration demandée mais invalide : les NOMS en cause sont journalisés
+ * une fois par instance, jamais les valeurs.
+ */
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+const reported = new Set<string>();
+export function reportIncompleteCommerce(mechanism: string, invalid: readonly string[], log: (line: string) => void = console.warn): void {
+  const key = `${mechanism}:${[...invalid].sort().join(",")}`;
+  if (reported.has(key)) return;
+  reported.add(key);
+  log(JSON.stringify({ event: "commerce_config_incomplete", mechanism, invalid: [...invalid].sort() }));
+}
+export function resetCommerceReportsForTests(): void {
+  reported.clear();
+}
+
+export interface CommerceWebhookRuntime {
+  handle(rawBody: string, signatureHeader: string | null): Promise<WebhookResponse>;
+}
+
+export function commerceWebhookRuntime(env: Env = process.env): CommerceWebhookRuntime | null {
+  const read = readCommerceWebhookConfig(env);
+  if (read.status === "incomplete") reportIncompleteCommerce("webhook", read.invalid);
+  if (read.status !== "configured") return null;
+  const { config } = read;
+  const repository = createSupabaseCommerceRepository(createServiceRoleSupabaseClient(), config.environment);
+  const provider = createStripeProvider({ apiKey: config.restrictedKey });
+  const sync = createPaymentSync({ provider, repository, environment: config.environment, now: Date.now });
+  return {
+    handle: (rawBody, signatureHeader) =>
+      handleStripeWebhook({ environment: config.environment, secrets: config.webhookSecrets, repository, sync, nowMs: Date.now }, rawBody, signatureHeader),
+  };
+}
+
+export function commerceCheckoutRuntime(env: Env = process.env): CheckoutService | null {
+  const read = readCommerceCheckoutConfig(env);
+  if (read.status === "incomplete") reportIncompleteCommerce("checkout", read.invalid);
+  if (read.status !== "configured") return null;
+  const { config } = read;
+  const repository = createSupabaseCommerceRepository(createServiceRoleSupabaseClient(), config.environment);
+  const provider = createStripeProvider({ apiKey: config.restrictedKey });
+  const sync = createPaymentSync({ provider, repository, environment: config.environment, now: Date.now });
+  return createCheckoutService({ config, provider, repository, sync });
+}
+
+/**
+ * Point d'entrée de la tâche de rapprochement, pour une FUTURE fonction
+ * planifiée. Aucune fonction Netlify ne l'appelle dans ce dépôt (mise en
+ * service : GO PO).
+ */
+export async function scheduledCommerceReconcile(env: Env = process.env): Promise<{ status: "disabled" } | { status: "ran"; summary: ReconcileSummary }> {
+  const read = readCommerceReconcileConfig(env);
+  if (read.status === "incomplete") reportIncompleteCommerce("reconcile", read.invalid);
+  if (read.status !== "configured") return { status: "disabled" };
+  const { config } = read;
+  const summary = await runCommerceReconcile(
+    {
+      provider: createStripeProvider({ apiKey: config.restrictedKey }),
+      repository: createSupabaseCommerceRepository(createServiceRoleSupabaseClient(), config.environment),
+      environment: config.environment,
+      now: Date.now,
+      log: (event) => console.info(JSON.stringify(event)),
+    },
+    DEFAULT_RECONCILE_LIMITS,
+  );
+  return { status: "ran", summary };
+}

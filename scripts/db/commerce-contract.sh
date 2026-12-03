@@ -679,4 +679,53 @@ svc "select outcome from upgrade_memorial_access_v1('$CM_MR6E','$(cm_owner_of "$
 check "C1A R6: a memorial already complete by another channel is never offered a replayed payment" "replay_refused|already_complete" \
   "$(cm_jf "begin_checkout_replay_v1('test','$CM_OR6E')" outcome reason)"
 
+echo "-- C1B-SQL : adaptations additives du contrat (10-C.1-B)"
+check "C1B: 2 new entry points (offerable, orphan claim), SECURITY DEFINER, search_path empty, service_role only" "2|2|0|2" \
+  "$(cm_q "select count(*) || '|' || count(*) filter (where p.prosecdef and p.proconfig @> array['search_path=\"\"']) || '|' ||
+      count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')) || '|' ||
+      count(*) filter (where has_function_privilege('service_role', p.oid, 'execute'))
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('commerce_checkout_offerable_v1','claim_commerce_orphan_payments_v1');")"
+CM_MB1=$(cm_draft c1b-sql1); CM_RB1=$(svc "select $(cm_begin_call "$CM_MB1");"); CM_OB1=$(cm_q "select '$CM_RB1'::jsonb->>'order_id';")
+check "C1B: create parameters pin card only and disable adaptive pricing (no currency conversion); the removed payment_method_types is absent" "[\"card\"]|false|false" \
+  "$(cm_q "select (r#>'{create_params,allowed_payment_method_types}')::text || '|' || (r#>>'{create_params,adaptive_pricing,enabled}') || '|' || ((r->'create_params') ? 'payment_method_types') from (select '$CM_RB1'::jsonb r) x;")"
+check "C1B: create parameters stored = returned, including the new keys" "t" \
+  "$(cm_q "select create_params = '$CM_RB1'::jsonb->'create_params' from commerce_orders where id='$CM_OB1';")"
+check "C1B CI-11-01: offerable refuses an order still being created (no URL yet), an unknown order, the wrong environment" "false|not_open|false|unknown_order|1" \
+  "$(cm_jf "commerce_checkout_offerable_v1('test','$CM_OB1')" offerable reason)|$(cm_jf "commerce_checkout_offerable_v1('test',gen_random_uuid())" offerable reason)|$(cm_err "select commerce_checkout_offerable_v1('live','$CM_OB1');" | grep -c 'commerce environment mismatch')"
+cm_record "$CM_OB1" >/dev/null
+check "C1B CI-11-01: an open session of an open memorial is offerable with its URL" "true|https://checkout.stripe.com/c/pay/$(cm_q "select c1a_bench.sid('$CM_OB1');")" \
+  "$(cm_jf "commerce_checkout_offerable_v1('test','$CM_OB1')" offerable checkout_url)"
+CM_INTB1=$(cm_intent "$CM_MB1")
+check "C1B CI-11-01: once a deletion intent is open the same session is no longer offerable; once confirmed, the memorial is closed" "false|deletion_pending|closed|false|memorial_closed" \
+  "$(cm_jf "commerce_checkout_offerable_v1('test','$CM_OB1')" offerable reason)|$(svc "$(cm_delete_sql "$CM_MB1" confirm "$CM_INTB1");")|$(cm_jf "commerce_checkout_offerable_v1('test','$CM_OB1')" offerable reason)"
+check "C1B CI-11-01: a memorial complete by payment is no longer offerable (already_complete)" "false|already_complete" \
+  "$(cm_jf "commerce_checkout_offerable_v1('test','$CM_O1')" offerable reason)"
+check "C1B: refund.failed is a tracked event type (processed, not ignored)" "process" \
+  "$(cm_jf "record_stripe_event_v1('test','evt_C1bRefundFailed','refund.failed','refund','re_C1bFailed',now(),false)" action)"
+CM_PIB=$(cm_q "select payment_intent_id from commerce_payments where order_id='$CM_O2' and role='primary';")
+check "C1B: dispute appeal statuses are accepted and count as an open dispute; an unknown status is refused" "disputed|1" \
+  "$(cm_q "set role service_role; select record_commerce_dispute_v1('test','{\"object_id\":\"du_C1bAppeal\",\"payment_intent_id\":\"$CM_PIB\",\"amount\":11900,\"currency\":\"eur\",\"status\":\"appeal_needs_response\"}'::jsonb,now());" >/dev/null; cm_q "select financial_state from commerce_payments where payment_intent_id='$CM_PIB';")|$(cm_err "select record_commerce_dispute_v1('test','{\"object_id\":\"du_C1bBad\",\"payment_intent_id\":\"$CM_PIB\",\"amount\":11900,\"currency\":\"eur\",\"status\":\"appealed\"}'::jsonb,now());" | grep -c 'invalid commerce dispute')"
+CM_ORPH_DUE=$(cm_q "select count(*) from commerce_payments where role='orphan' and environment='test' and next_check_at <= now();")
+check "C1B B6: the orphan claim is bounded, leases by postponing (5 min backoff), and never returns a claimed orphan twice" "1|0|1|t" \
+  "$(svc "select count(*) from claim_commerce_orphan_payments_v1('test',1);")|$(cm_q "select count(*) from commerce_payments where role<>'orphan' and check_attempts>0;")|$(cm_q "select count(*) from commerce_payments where role='orphan' and check_attempts=1;")|$(cm_q "select bool_and(next_check_at between now() + interval '4 minutes' and now() + interval '6 minutes') from commerce_payments where role='orphan' and check_attempts=1;")"
+check "C1B B6: a second claim takes the remaining orphans only" "$((CM_ORPH_DUE - 1))" "$(svc "select count(*) from claim_commerce_orphan_payments_v1('test',100);")"
+
+echo "-- C1B-E2E : orchestration Stripe simulée de bout en bout sur le contrat SQL (10-C.1-B, CI-11-01)"
+# Hommages brouillons, propriétaires à adresse vérifiée : un par scénario.
+CM_E2E_MEMS=$(for i in $(seq 1 26); do cm_draft "c1b-e2e$i"; done | tr '\n' ' ')
+CM_E2E_NODE="${COMMERCE_E2E_NODE:-node}"
+COMMERCE_E2E_PSQL="$DB" COMMERCE_E2E_MEMORIALS="$CM_E2E_MEMS" "$CM_E2E_NODE" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types \
+  --import "$REPO_ROOT/scripts/db/commerce-e2e/loader.mjs" "$REPO_ROOT/scripts/db/commerce-e2e/run.ts" >"$CM_DIR/e2e.out" 2>"$CM_DIR/e2e.err" || true
+CM_E2E_CHECKS=0
+while IFS=$'\t' read -r cm_tag cm_desc cm_exp cm_act; do
+  case "$cm_tag" in
+    CHECK) check "$cm_desc" "$cm_exp" "$cm_act"; CM_E2E_CHECKS=$((CM_E2E_CHECKS + 1)) ;;
+    INFO) echo "  [info] $cm_desc" ;;
+  esac
+done <"$CM_DIR/e2e.out"
+# Le SDK Stripe s'annonce sur stderr quand il détecte Claude Code (CLAUDECODE) : ni erreur ni donnée, exclu.
+grep -v -e '^$' -e '^<claude-code-hint ' "$CM_DIR/e2e.err" >"$CM_DIR/e2e.err.real" || true
+[ -s "$CM_DIR/e2e.err.real" ] && sed 's/^/  [stderr] /' "$CM_DIR/e2e.err.real" | head -n 5
+check "C1B E2E: the runner produced all its 45 checks, without error output" "45|0" "$CM_E2E_CHECKS|$(wc -l <"$CM_DIR/e2e.err.real" | tr -d ' ')"
+
 $DB -c "drop schema c1a_bench cascade;" >/dev/null
