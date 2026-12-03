@@ -32,9 +32,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("démonstration locale", () => {
-  it("ajoute des vidéos jusqu'à 600 s et refuse au-delà, sans garder le fichier refusé", async () => {
+  it("ajoute des vidéos jusqu'à 1 200 s et refuse au-delà, sans garder le fichier refusé", async () => {
     const { result } = renderHook(() => useLocalVideoCollection());
-    durations.push(420, 180, 1);
+    durations.push(1020, 180, 1);
     await act(async () => expect((await result.current.add(file())).ok).toBe(true));
     await act(async () => expect((await result.current.add(file())).ok).toBe(true));
     let refused: unknown;

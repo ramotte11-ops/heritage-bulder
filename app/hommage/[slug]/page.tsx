@@ -7,12 +7,14 @@ import { PublicOfferingsProvider } from "@/components/memorial/symbolic-offering
 import { PublicContributionsProvider } from "@/components/memorial/contributions/contributions-host";
 import { AlbumLotProvider } from "@/components/memorial/gallery/album-lots";
 import { loadPublicAlbumLotAction } from "./album-actions";
+import { loadMorePublicVideosAction } from "./video-actions";
+import { PublicVideoMoreProvider } from "@/components/memorial/video/public-video-more";
 import { loadPublicContributionsInitial } from "@/lib/memorial/contributions/visitor-contributions";
 import { createVisitorContributionDeps } from "@/lib/memorial/contributions/server-contributions";
 import { loadPublicMemorial } from "@/lib/memorial/public/load-public-memorial";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
-import { loadPublicVideoPlayback } from "@/lib/memorial/video/hosting/public-video-playback";
-import { withPublicVideoPlayback } from "@/lib/memorial/video/video-section";
+import { loadPublicVideoVisit } from "@/lib/memorial/video/hosting/public-video-playback";
+import { publicVideoOrder, withPublicVideoPlayback } from "@/lib/memorial/video/video-section";
 import { resolvePublicOwnerReturnHref } from "@/lib/owner/resolve-public-owner-return";
 import { depositSymbolicOffering, signSymbolicOfferingAction } from "./actions";
 import { CONTRIBUTIONS_DEPOSIT_PUBLIC_READY } from "@/config/contributions-deposit-readiness";
@@ -89,9 +91,13 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
   // lecture signée 720p de courte durée. Hébergement non configuré, offre
   // gratuite, aucune vidéo prête, erreur : la rubrique n'est pas dessinée.
   // Aucune requête quand la copie publiée ne porte pas la rubrique.
+  // 10-B3-D : seules les trois vidéos de la présentation principale sont
+  // signées ici ; les suivantes (« Voir plus de vidéos ») le sont à la
+  // demande du visiteur, après une nouvelle vérification (video-actions.ts).
   const hasVideoSection = view.assembled.sections.some((s) => s.rendererKey === "VideoHommageV1Section");
-  const assembled = hasVideoSection
-    ? { ...view.assembled, sections: withPublicVideoPlayback(view.assembled.sections, await loadPublicVideoPlayback({ slug, client })) }
+  const videoVisit = hasVideoSection ? await loadPublicVideoVisit({ slug, client, order: publicVideoOrder(view.assembled.sections) }) : null;
+  const assembled = videoVisit !== null
+    ? { ...view.assembled, sections: withPublicVideoPlayback(view.assembled.sections, videoVisit.playback, videoVisit.deferred) }
     : view.assembled;
 
   // M8-E3 — Contributions des proches : les contributions RÉELLES de cette
@@ -131,7 +137,11 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
           {/* 10-B3-B — lots suivants de la Galerie : Server Action liée à CE slug et à CETTE version
               publiée ; chaque lot revérifie visibilité, version et terme côté serveur. */}
           <AlbumLotProvider load={loadPublicAlbumLotAction.bind(null, slug, view.albumVersion)}>
-            <MemorialAssembly assembled={assembled} />
+            {/* 10-B3-D — « Voir plus de vidéos » : Server Action liée à CE slug ; chaque demande
+                revérifie droits, version publiée et échéance côté serveur. */}
+            <PublicVideoMoreProvider load={loadMorePublicVideosAction.bind(null, slug)}>
+              <MemorialAssembly assembled={assembled} />
+            </PublicVideoMoreProvider>
           </AlbumLotProvider>
         </PublicContributionsProvider>
       </PublicOfferingsProvider>

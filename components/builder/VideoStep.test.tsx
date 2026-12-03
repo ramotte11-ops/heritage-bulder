@@ -21,7 +21,7 @@ vi.mock("next/font/google", () => ({
   Allura: () => ({ variable: "--font-heritage-contributions-signature-mock", className: "" }),
 }));
 
-const { VideoStep } = await import("./VideoStep");
+const { VideoStep, VIDEO_CAPACITY_TEXT } = await import("./VideoStep");
 const { createLocalVideoRegistry } = await import("@/lib/memorial/video/local-video-registry");
 
 const DRAFT = {
@@ -31,6 +31,9 @@ const DRAFT = {
 } as unknown as MemorialContent;
 
 const t = (key: Parameters<typeof translate>[1]) => translate("fr", key);
+/** 10-B3-C — textes paramétrés par la capacité de l'offre complète (6 vidéos, 20 minutes, 2 Go). */
+const CAPACITY = { max: 6, minutes: 20, gigabytes: 2 };
+const tc = (key: Parameters<typeof translate>[1], params: Record<string, string | number> = {}) => translateWith("fr", key, { ...CAPACITY, ...params });
 
 /** Fichier factice et sa lecture locale simulée (durée, lisibilité). */
 interface FakeVideo {
@@ -38,9 +41,13 @@ interface FakeVideo {
   type?: string;
   durationSeconds: number | null;
   playable?: boolean;
+  /** Taille déclarée par le navigateur (octets). */
+  size?: number;
 }
-function file({ name, type = "video/mp4" }: FakeVideo): File {
-  return new File(["x"], name, { type });
+function file({ name, type = "video/mp4", size }: FakeVideo): File {
+  const f = new File(["x"], name, { type });
+  if (size !== undefined) Object.defineProperty(f, "size", { value: size });
+  return f;
 }
 
 let opened: Map<string, FakeVideo>;
@@ -151,34 +158,76 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
     expect(preview.querySelector("[data-video-selectors]")).toBeNull();
     expect(preview.querySelector("[data-video-hommage]")?.getAttribute("data-variant")).toBe("light");
     expect(preview.querySelector("video")?.hasAttribute("autoplay")).toBe(false);
-    expect(document.querySelector("[data-video-compliance]")?.textContent).toContain(translateWith("fr", "videoStep.budget", { count: 1, used: "4 min 28 s" }));
+    expect(document.querySelector("[data-video-compliance]")?.textContent).toContain(tc("videoStep.budget", { count: 1, used: "4 min 28 s" }));
+    expect(document.querySelector("[data-video-summary-remaining]")?.textContent).toBe(tc("videoStep.summaryRemaining", { left: 5, remaining: "15 min 31 s" }));
+    expect(document.querySelector("[data-video-summary-state=ready]")?.textContent).toBe(tc("videoStep.summaryReadyLocal", { count: 1 }));
+    expect(document.querySelector("[data-video-reselect-notice]")).toBeNull();
+    // Temps disponible pour un remplacement : le temps restant plus la durée de la vidéo remplacée.
+    expect(rows()[0]!.textContent).toContain(tc("videoStep.replaceRoom", { duration: "20 min" }));
   });
 
-  it("trois vidéos : sélecteurs dans l'aperçu, plus de zone d'ajout, la limite est expliquée", async () => {
+  it("10-B3-C : le sous-titre annonce 6 vidéos et 20 minutes", () => {
+    setup();
+    expect(screen.getByText(tc("videoStep.subtitle"))).toBeTruthy();
+    expect(tc("videoStep.subtitle")).toContain("6 vidéos, 20 minutes");
+    // Les textes lisent le miroir des réglages SQL (video-capacity.test.ts).
+    expect(VIDEO_CAPACITY_TEXT).toEqual(CAPACITY);
+  });
+
+  it("trois vidéos : sélecteurs dans l'aperçu ; l'ajout reste possible jusqu'à six", async () => {
     setup();
     await add({ name: "a.mp4", durationSeconds: 60 });
     await add({ name: "b.mp4", durationSeconds: 60 });
     await add({ name: "c.mp4", durationSeconds: 60 });
     expect(rows()).toHaveLength(3);
     expect(document.querySelectorAll("[data-video-preview] [data-video-selector]")).toHaveLength(3);
-    expect(document.querySelector("[data-video-add]")).toBeNull();
-    expect(screen.getByText(t("videoStep.limitCount"))).toBeTruthy();
+    expect(document.querySelector("[data-video-add]")).not.toBeNull();
+    expect(document.querySelector("[data-video-preview] [data-video-more]")).toBeNull();
   });
 
-  it("cumul égal à 600 s accepté ; supérieur refusé avec la durée restante ; plus de place : explication", async () => {
+  it("10-B3-D : quatre à six vidéos ; l'aperçu garde trois vidéos dans la scène et propose « Voir plus de vidéos » ; six : limite expliquée", async () => {
     setup();
-    await add({ name: "a.mp4", durationSeconds: 400 });
+    for (const name of ["a", "b", "c", "d"]) await add({ name: `${name}.mp4`, durationSeconds: 60 });
+    expect(rows()).toHaveLength(4);
+    const preview = document.querySelector("[data-video-preview]")!;
+    expect(preview.querySelectorAll("[data-video-selector]")).toHaveLength(3);
+    expect(preview.querySelectorAll("video")).toHaveLength(1);
+    expect(within(preview as HTMLElement).getByRole("button", { name: "Voir plus de vidéos" })).toBeTruthy();
+    for (const name of ["e", "f"]) await add({ name: `${name}.mp4`, durationSeconds: 60 });
+    expect(rows()).toHaveLength(6);
+    expect(document.querySelector("[data-video-add]")).toBeNull();
+    expect(screen.getByText(tc("videoStep.limitCount"))).toBeTruthy();
+    fireEvent.click(within(preview as HTMLElement).getByRole("button", { name: "Voir plus de vidéos" }));
+    const region = within(preview as HTMLElement).getByRole("region", { name: "Vidéos supplémentaires" });
+    expect(region.querySelectorAll("[data-video-selector]")).toHaveLength(3);
+    expect(region.querySelector("video")?.getAttribute("src")).toBe("blob:local/d.mp4");
+  });
+
+  it("10-B3-C : un fichier de plus de 2 Go décimaux est refusé avant d'être ouvert ; 2 000 000 000 octets passent", async () => {
+    setup();
+    await add({ name: "lourd.mp4", durationSeconds: 60, size: 2_000_000_001 });
+    expect(screen.getByRole("alert").textContent).toBe(tc("videoStep.errorTooLarge"));
+    expect(screen.getByRole("alert").textContent).toContain("2 Go");
+    expect(handles).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
+    await add({ name: "limite.mp4", durationSeconds: 60, size: 2_000_000_000 });
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("cumul égal à 1 200 s accepté ; supérieur refusé avec la durée restante ; plus de place : explication", async () => {
+    setup();
+    await add({ name: "a.mp4", durationSeconds: 1000 });
     await add({ name: "trop.mp4", durationSeconds: 200.5 });
     expect(rows()).toHaveLength(1);
     expect(screen.getByRole("alert").textContent).toBe(
-      translateWith("fr", "videoStep.errorTooLong", { duration: "3 min 20 s", remaining: "3 min 20 s" }),
+      tc("videoStep.errorTooLong", { duration: "3 min 20 s", remaining: "3 min 20 s" }),
     );
     expect(handles.at(-1)!.release).toHaveBeenCalledTimes(1);
     await add({ name: "juste.mp4", durationSeconds: 200 });
     expect(rows()).toHaveLength(2);
     expect(document.querySelector("[data-video-compliance]")?.getAttribute("data-video-compliance")).toBe("within");
     expect(document.querySelector("[data-video-add]")).toBeNull();
-    expect(screen.getByText(t("videoStep.limitTime"))).toBeTruthy();
+    expect(screen.getByText(tc("videoStep.limitTime"))).toBeTruthy();
   });
 
   it("durée indisponible : la vidéo est gardée, jamais comptée comme zéro, le cumul reste « à vérifier » ; Continuer n'est pas bloqué", async () => {
@@ -187,7 +236,7 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
     await add({ name: "flux.webm", durationSeconds: null });
     expect(rows()).toHaveLength(2);
     expect(rows()[1]!.querySelector("[data-video-duration]")?.getAttribute("data-video-duration")).toBe("unknown");
-    expect(screen.getByText(t("videoStep.budgetUnverified"))).toBeTruthy();
+    expect(screen.getByText(tc("videoStep.budgetUnverified"))).toBeTruthy();
     expect(document.querySelector("[data-video-compliance]")?.getAttribute("data-video-compliance")).toBe("unverified");
     const saved = await continueAndSaved(persist);
     expect((saved.video as { items: { durationSeconds: number | null }[] }).items.map((i) => i.durationSeconds)).toEqual([100, null]);
@@ -244,15 +293,15 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
 
   it("remplacer : même place, même titre, nouvelle durée, ancien fichier libéré ; le remplacement respecte le cumul", async () => {
     setup();
-    await add({ name: "a.mp4", durationSeconds: 500 });
+    await add({ name: "a.mp4", durationSeconds: 1000 });
     await add({ name: "b.mp4", durationSeconds: 100 });
     fireEvent.change(titleInputs()[0]!, { target: { value: "Le mariage" } });
-    await replaceAt(0, { name: "a2.mp4", durationSeconds: 450 });
+    await replaceAt(0, { name: "a2.mp4", durationSeconds: 1050 });
     expect(handles[0]!.release).toHaveBeenCalledTimes(1);
     expect(rows()[0]!.getAttribute("data-video-item")).toBe("v-1");
     expect(titleInputs()[0]!.value).toBe("Le mariage");
     expect(document.querySelector("[data-video-preview] video")?.getAttribute("src")).toBe("blob:local/a2.mp4");
-    await replaceAt(0, { name: "a3.mp4", durationSeconds: 501 });
+    await replaceAt(0, { name: "a3.mp4", durationSeconds: 1101 });
     expect(screen.getByRole("alert").getAttribute("data-video-feedback")).toBe("tooLong");
     expect(document.querySelector("[data-video-preview] video")?.getAttribute("src")).toBe("blob:local/a2.mp4");
   });
@@ -292,6 +341,9 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
     expect(titleInputs().map((i) => i.value)).toEqual(["Son anniversaire", ""]);
     expect(rows().every((r) => r.getAttribute("data-file") === "missing")).toBe(true);
     expect(screen.getAllByText(t("videoStep.fileMissing"))).toHaveLength(2);
+    // 10-B3-C : la famille est informée, sans promesse de conservation locale.
+    expect(document.querySelector("[data-video-reselect-notice]")?.textContent).toBe(t("videoStep.reselectNotice"));
+    expect(document.querySelector("[data-video-summary-state=reselect]")?.textContent).toBe(tc("videoStep.summaryReselect", { count: 2 }));
     expect(document.querySelector("[data-video-preview] video")).toBeNull();
     expect(document.querySelector("[data-video-preview] [role=status]")?.textContent).toBe(
       "Pour revoir cette vidéo, sélectionnez-la à nouveau sur votre appareil.",

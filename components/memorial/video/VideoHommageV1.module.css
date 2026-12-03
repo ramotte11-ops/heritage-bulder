@@ -325,6 +325,99 @@
   }
 }
 
+/* ------------------------------------------- Vidéos supplémentaires (10-B3-D) */
+
+/*
+ * SOUS la scène, jamais dedans : la composition principale et les Masters ne
+ * changent pas. Même papier que le Master affiché, mêmes teintes, mêmes
+ * polices, même cadre de lecteur et mêmes sélecteurs : la suite de la page,
+ * pas une nouvelle rubrique.
+ */
+.more {
+  background: var(--video-paper-mobile);
+  padding: 0 7% 2cqw;
+}
+
+.moreBar {
+  display: flex;
+  justify-content: center;
+  padding: 1cqw 0 3cqw;
+}
+
+.moreToggle {
+  min-height: 2.75rem;
+  padding: 0 1.2em;
+  border: 0;
+  background: transparent;
+  color: var(--video-ink);
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-style: italic;
+  font-size: max(15px, 3.8cqw);
+  line-height: 1.2;
+  text-decoration: underline;
+  text-decoration-color: var(--video-rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  cursor: pointer;
+}
+
+.moreToggle:hover {
+  text-decoration-thickness: 2px;
+}
+
+.moreToggle:focus-visible,
+.moreRetry:focus-visible {
+  outline: 2px solid var(--video-focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.morePanel[hidden] {
+  display: none;
+}
+
+.morePanel {
+  padding-bottom: 6cqw;
+}
+
+.moreStage {
+  display: grid;
+  gap: 4cqw;
+}
+
+/* Mobile : mêmes marges que les sélecteurs de la scène (x 9 % → 89 %). */
+.moreSelectors {
+  padding: 0 2.3%;
+}
+
+.moreMessage {
+  display: grid;
+  justify-items: center;
+  gap: 0.75em;
+  margin: 0;
+  padding: 2cqw 0 4cqw;
+  text-align: center;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-size: max(14px, 3.4cqw);
+  color: var(--video-ink-soft);
+}
+
+.moreMessageText {
+  margin: 0;
+}
+
+.moreRetry {
+  min-height: 2.75rem;
+  padding: 0 1.25em;
+  border: max(1px, 0.25cqw) solid var(--video-pill-border);
+  border-radius: 999px;
+  background: var(--video-pill-fill);
+  color: var(--video-pill-ink);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
 /* -------------------------------------------------------------- Desktop */
 
 @container (min-width: 1024px) {
@@ -426,5 +519,45 @@
   .selector:focus-visible {
     outline-width: max(2px, 0.18cqw);
     outline-offset: max(2px, 0.22cqw);
+  }
+}
+
+@container (min-width: 1024px) {
+  .more {
+    background: var(--video-paper-desktop);
+    padding: 0 6.5% 1.2cqw;
+  }
+
+  .moreBar {
+    padding: 0.4cqw 0 1.6cqw;
+  }
+
+  .moreToggle {
+    font-size: max(15px, 1.7cqw);
+  }
+
+  .morePanel {
+    padding-bottom: 3cqw;
+  }
+
+  /* Mêmes largeurs que la scène : lecteur 46 % et sélecteurs 33 % de la largeur totale (52,9 % et 37,9 % de la zone utile). */
+  .moreStage {
+    grid-template-columns: 52.9% 37.9%;
+    justify-content: start;
+    gap: 0 3%;
+    align-items: start;
+  }
+
+  .moreSelectors {
+    padding: 0;
+  }
+
+  .moreStage[data-layout="player-only"] {
+    grid-template-columns: 55.2%;
+    justify-content: center;
+  }
+
+  .moreMessage {
+    font-size: max(14px, 1.6cqw);
   }
 }

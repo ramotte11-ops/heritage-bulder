@@ -25,6 +25,13 @@ export interface PublicVideoPlayback extends SignedVideoPlaybackView {
 
 export type PublicVideoPlaybackMap = Readonly<Record<string, PublicVideoPlayback>>;
 
+/**
+ * 10-B3-D — vidéos publiées AU-DELÀ de la présentation principale, décrites
+ * sans aucune adresse (ni flux, ni vignette) : elles ne sont signées que sur
+ * demande du visiteur (« Voir plus de vidéos »).
+ */
+export type PublicVideoDeferredMap = Readonly<Record<string, { durationSeconds: number }>>;
+
 function streamSource(playback: SignedVideoPlaybackView): Extract<VideoHommageItem["source"], { kind: "stream" }> {
   return {
     kind: "stream",
@@ -65,12 +72,30 @@ export function previewVideoItem(item: VideoDraftItem, local: LocalVideoEntry | 
  * retirée (jamais de rubrique vide). Les autres rubriques sont rendues telles
  * quelles. Générique sur la forme des sections pour rester sans dépendance.
  */
-export function withPublicVideoPlayback<S extends { rendererKey: string; props: unknown }>(sections: readonly S[], playback: PublicVideoPlaybackMap): S[] {
+export function withPublicVideoPlayback<S extends { rendererKey: string; props: unknown }>(
+  sections: readonly S[],
+  playback: PublicVideoPlaybackMap,
+  deferred?: PublicVideoDeferredMap,
+): S[] {
   return sections.flatMap((section) => {
     if (section.rendererKey !== "VideoHommageV1Section") return [section];
     const props = section.props as { items: readonly VideoDraftItem[] };
-    const own = Object.fromEntries(props.items.flatMap((item) => (Object.prototype.hasOwnProperty.call(playback, item.id) ? [[item.id, playback[item.id]!]] : [])));
+    const own = pick(props.items, playback);
     if (Object.keys(own).length === 0) return [];
-    return [{ ...section, props: { ...props, publicPlayback: own } }];
+    // 10-B3-D — les vidéos supplémentaires de CETTE rubrique, sans adresse.
+    const later = deferred === undefined ? {} : pick(props.items, deferred);
+    if (Object.keys(later).length === 0) return [{ ...section, props: { ...props, publicPlayback: own } }];
+    return [{ ...section, props: { ...props, publicPlayback: own, publicDeferred: later } }];
   });
+}
+
+function pick<T>(items: readonly VideoDraftItem[], map: Readonly<Record<string, T>>): Record<string, T> {
+  return Object.fromEntries(items.flatMap((item) => (Object.prototype.hasOwnProperty.call(map, item.id) ? [[item.id, map[item.id]!]] : [])));
+}
+
+/** 10-B3-D — l'ordre des vidéos de la copie publiée (rubrique vidéo), pour signer d'abord la présentation principale. */
+export function publicVideoOrder(sections: readonly { rendererKey: string; props: unknown }[]): string[] {
+  return sections.flatMap((section) =>
+    section.rendererKey === "VideoHommageV1Section" ? (section.props as { items: readonly VideoDraftItem[] }).items.map((item) => item.id) : [],
+  );
 }

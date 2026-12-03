@@ -15,6 +15,8 @@ import {
   videoMasterSrcSet,
   type VideoMasterLayout,
 } from "./video-masters";
+import { VIDEO_SCENE_SIZE } from "@/lib/memorial/video/video-capacity";
+import { VideoHommageMore, type VideoHommageMoreSource } from "./VideoHommageMore";
 import { VideoHommagePlayer } from "./VideoHommagePlayer";
 import { VideoHommageSelectors } from "./VideoHommageSelectors";
 import styles from "./VideoHommageV1.module.css";
@@ -23,8 +25,18 @@ import styles from "./VideoHommageV1.module.css";
 const SCENE_FONTS = [ebGaramond, ebGaramondItalic].map((font) => font.variable).join(" ");
 
 export interface VideoHommageV1Props {
-  /** Vidéos dans l'ordre choisi par la famille (3 au plus ; les suivantes sont ignorées). */
+  /**
+   * Vidéos dans l'ordre choisi par la famille. Les trois premières forment la
+   * présentation principale (scène du Master) ; les suivantes (aperçu) sont
+   * proposées derrière « Voir plus de vidéos » (10-B3-D).
+   */
   items: readonly VideoHommageItem[];
+  /**
+   * 10-B3-D — page publique : vidéos supplémentaires NON signées, demandées
+   * au serveur seulement si le visiteur les demande. Absent : les vidéos
+   * au-delà de la troisième dans `items` (aperçu).
+   */
+  more?: VideoHommageMoreSource;
   /**
    * Ambiance du mémorial. Depuis la décision PO « Master Light universel »
    * (VID-05B), elle ne change plus la présentation de la rubrique, toujours
@@ -51,7 +63,11 @@ export interface VideoHommageV1Props {
  *  - Desktop (conteneur ≥ 1024 px) : lecteur à gauche, sélecteurs à droite ;
  *  - Mobile : lecteur en partie haute, sélecteurs en dessous ;
  *  - une seule vidéo : lecteur seul, sans sélecteur ;
- *  - deux ou trois vidéos : lecteur et sélecteurs.
+ *  - deux ou trois vidéos : lecteur et sélecteurs ;
+ *  - quatre vidéos ou plus (10-B3-D) : la scène garde les trois premières ;
+ *    une action discrète « Voir plus de vidéos », SOUS la scène, ouvre les
+ *    suivantes à la demande (`VideoHommageMore`). Les Masters, leurs
+ *    proportions et la composition principale ne changent pas.
  *
  * La bascule Mobile / Desktop suit la largeur RÉELLE du conteneur (requête de
  * conteneur à 1024 px, comme les Offrandes) : l'image du Master non affiché
@@ -60,9 +76,11 @@ export interface VideoHommageV1Props {
  * Présentation (VID-05B, décision PO) : Master Light, textes et commandes
  * Light dans les deux ambiances du mémorial (`VIDEO_HOMMAGE_PRESENTATION_VARIANT`).
  */
-export function VideoHommageV1({ items, skinVariant, language, headingLevel = "section", onSourcesExpired }: VideoHommageV1Props) {
+export function VideoHommageV1({ items, more, skinVariant, language, headingLevel = "section", onSourcesExpired }: VideoHommageV1Props) {
   const texts = VIDEO_HOMMAGE_TEXTS[language];
-  const shown = useMemo(() => items.slice(0, 3), [items]);
+  const shown = useMemo(() => items.slice(0, VIDEO_SCENE_SIZE), [items]);
+  const known = useMemo(() => items.slice(VIDEO_SCENE_SIZE), [items]);
+  const extra: VideoHommageMoreSource | null = more !== undefined ? (more.count > 0 ? more : null) : known.length > 0 ? { count: known.length, known } : null;
   const [selectedId, setSelectedId] = useState<string | null>(shown[0]?.id ?? null);
   const [playRequest, setPlayRequest] = useState(0);
 
@@ -96,10 +114,12 @@ export function VideoHommageV1({ items, skinVariant, language, headingLevel = "s
       <section
         className={`${styles.root} ${SCENE_FONTS}`}
         aria-labelledby={headingId}
+        style={extra === null ? undefined : paper}
         data-video-hommage=""
         data-variant={presentation}
         data-memorial-variant={skinVariant}
         data-count={shown.length}
+        data-total={shown.length + (extra?.count ?? 0)}
         data-masters={VIDEO_MASTERS_INSTALLED ? "installed" : "absent"}
       >
         <div className={styles.scene} style={paper}>
@@ -128,6 +148,7 @@ export function VideoHommageV1({ items, skinVariant, language, headingLevel = "s
             </div>
           </div>
         </div>
+        {extra !== null && <VideoHommageMore source={extra} texts={texts} onSourcesExpired={onSourcesExpired} />}
       </section>
     </SkinScope>
   );

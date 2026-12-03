@@ -99,7 +99,7 @@ export function createVideoTransferManager(deps: { upload?: (options: DirectUplo
 
       let granted: { videoId: string; uploadUrl: string };
       try {
-        const result = await input.hosting.request(id, input.declaredDurationSeconds);
+        const result = await input.hosting.request(id, input.declaredDurationSeconds, input.file.size);
         if (!current(id, generation)) return;
         if (result.status !== "granted") {
           write(id, { ...base, phase: "refused", refusal: result.status === "refused" ? result.reason : "other" });

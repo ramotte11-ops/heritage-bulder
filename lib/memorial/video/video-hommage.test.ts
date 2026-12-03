@@ -64,20 +64,23 @@ describe("durées affichées", () => {
   });
 });
 
-describe("limites : 3 vidéos, 600 secondes strictes", () => {
-  it("accepte une répartition libre jusqu'à 600 s pile", () => {
-    expect(admitVideo([], 600).ok).toBe(true);
-    expect(admitVideo([item("a", 420)], 180).ok).toBe(true);
-    expect(admitVideo([item("a", 240), item("b", 240)], 120).ok).toBe(true);
+describe("limites 10-B3-C : 6 vidéos, 1 200 secondes strictes", () => {
+  it("accepte une répartition libre jusqu'à 1 200 s pile", () => {
+    expect(admitVideo([], 1200).ok).toBe(true);
+    expect(admitVideo([item("a", 1020)], 180).ok).toBe(true);
+    expect(admitVideo([item("a", 240), item("b", 240), item("c", 240), item("d", 240)], 240).ok).toBe(true);
   });
 
-  it("refuse 600,001 s : aucune tolérance", () => {
-    expect(admitVideo([], 600.001)).toEqual({ ok: false, reason: "too-long", durationSeconds: 600.001, remainingSeconds: 600 });
-    expect(admitVideo([item("a", 300)], 300.0005).ok).toBe(false);
+  it("refuse 1 200,001 s : aucune tolérance", () => {
+    expect(admitVideo([], 1200.001)).toEqual({ ok: false, reason: "too-long", durationSeconds: 1200.001, remainingSeconds: 1200 });
+    expect(admitVideo([item("a", 600)], 600.0005).ok).toBe(false);
   });
 
-  it("refuse une quatrième vidéo", () => {
-    expect(admitVideo([item("a", 10), item("b", 10), item("c", 10)], 1)).toEqual({ ok: false, reason: "too-many-videos" });
+  it("accepte une quatrième, une cinquième et une sixième vidéo ; refuse une septième", () => {
+    const three = [item("a", 10), item("b", 10), item("c", 10)];
+    expect(admitVideo(three, 1).ok).toBe(true);
+    expect(admitVideo([...three, item("d", 10), item("e", 10)], 1).ok).toBe(true);
+    expect(admitVideo([...three, item("d", 10), item("e", 10), item("f", 10)], 1)).toEqual({ ok: false, reason: "too-many-videos" });
   });
 
   it("refuse une durée inconnue", () => {
@@ -85,27 +88,27 @@ describe("limites : 3 vidéos, 600 secondes strictes", () => {
   });
 
   it("un remplacement libère d'abord la place et le temps de l'ancienne vidéo", () => {
-    const list = [item("a", 400), item("b", 100), item("c", 100)];
-    expect(admitVideo(list, 300).ok).toBe(false);
-    expect(admitVideo(list, 400, "a").ok).toBe(true);
-    expect(admitVideo(list, 400.5, "a").ok).toBe(false);
+    const list = [item("a", 400), item("b", 200), item("c", 200), item("d", 100), item("e", 100), item("f", 100)];
+    expect(admitVideo(list, 100).ok).toBe(false);
+    expect(admitVideo(list, 500, "a").ok).toBe(true);
+    expect(admitVideo(list, 500.5, "a").ok).toBe(false);
   });
 
   it("la suppression rend les minutes", () => {
-    const list = [item("a", 400), item("b", 200)];
+    const list = [item("a", 800), item("b", 400)];
     expect(videoHommageBudget(list).remainingSeconds).toBe(0);
-    expect(videoHommageBudget(removeVideo(list, "a")).remainingSeconds).toBe(400);
+    expect(videoHommageBudget(removeVideo(list, "a")).remainingSeconds).toBe(800);
   });
 
   it("le cumul se calcule sans erreur d'arrondi flottant", () => {
-    const thirds = [item("a", 200.1), item("b", 200.2), item("c", 199.7)];
+    const thirds = [item("a", 400.1), item("b", 400.2), item("c", 399.7)];
     expect(isVideoCollectionWithinLimits(thirds)).toBe(true);
-    expect(isVideoCollectionWithinLimits([...thirds.slice(0, 2), item("c", 199.7001)])).toBe(false);
+    expect(isVideoCollectionWithinLimits([...thirds.slice(0, 2), item("c", 399.7001)])).toBe(false);
   });
 
   it("une vidéo sans durée occupe une place mais pas de temps", () => {
     const budget = videoHommageBudget([item("a", null)]);
-    expect(budget).toMatchObject({ count: 1, usedSeconds: 0, remainingSeconds: 600, canAddAnother: true });
+    expect(budget).toMatchObject({ count: 1, usedSeconds: 0, remainingSeconds: 1200, canAddAnother: true });
   });
 });
 

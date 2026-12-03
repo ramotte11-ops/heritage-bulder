@@ -1,4 +1,5 @@
 import { countedHostedDurationSeconds } from "../video-hommage";
+import { VIDEO_UPLOAD_TIMEOUT_SECONDS } from "../video-capacity";
 
 /**
  * SERVER ONLY. VID-07 — le client de l'API Mux Video, réduit à ce dont
@@ -177,7 +178,8 @@ export function createMuxApi(options: { tokenId: string; tokenSecret: string; fe
       };
     },
     async createDirectUpload({ videoId, corsOrigin, mp4Fallback }) {
-      const timeoutSeconds = 3600;
+      // 10-B3-C+D-R1 : 6 h pour les nouvelles adresses ; la durée renvoyée par Mux fait foi.
+      const timeoutSeconds = VIDEO_UPLOAD_TIMEOUT_SECONDS;
       const d = await data(
         "create_upload",
         await call("create_upload", "POST", "/video/v1/uploads", {

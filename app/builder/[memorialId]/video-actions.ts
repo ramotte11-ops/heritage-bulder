@@ -7,6 +7,7 @@ import { decideVideoUpload } from "@/lib/memorial/video/video-upload-contract";
 import { headers } from "next/headers";
 import { videoHostingRuntime } from "@/lib/memorial/video/hosting/hosting-runtime";
 import { resolveUploadOrigin } from "@/lib/memorial/video/hosting/mux-config";
+import { isVideoFileSizeAdmissible } from "@/lib/memorial/video/video-capacity";
 import type { VideoHostingLoad, VideoUploadRequestResult } from "@/lib/memorial/video/hosting/hosted-video-types";
 
 const DRAFT_VIDEO_ID = /^v-[A-Za-z0-9-]{1,64}$/;
@@ -25,7 +26,8 @@ const REFUSED = "Video hosting refused.";
  *  3. l'offre est lue côté serveur (`memorials.access_level`), jamais
  *     reçue du navigateur ; sans l'offre complète : `unavailable` ;
  *  4. la base revérifie TOUT sous le verrou de l'hommage (propriétaire,
- *     offre, 3 vidéos, 600 s, envois en cours, durée inconnue).
+ *     offre, 6 vidéos, 1 200 s, garde-fou physique, envois en cours, durée
+ *     inconnue) — réglages `memorial_access_settings`, 10-B3-C.
  *
  * Aucune clé Mux ne quitte le serveur : le navigateur ne reçoit qu'une
  * adresse d'envoi à usage unique, ou des adresses de lecture signées et
@@ -63,12 +65,24 @@ export async function requestVideoUploadAction(
   memorialId: string,
   draftVideoId: string,
   declaredDurationSeconds: number | null,
+  declaredSizeBytes?: number,
 ): Promise<VideoUploadRequestResult> {
   if (typeof draftVideoId !== "string" || !DRAFT_VIDEO_ID.test(draftVideoId)) throw new Error(REFUSED);
   if (declaredDurationSeconds !== null && (typeof declaredDurationSeconds !== "number" || !Number.isFinite(declaredDurationSeconds) || declaredDurationSeconds <= 0)) {
     throw new Error(REFUSED);
   }
+  if (declaredSizeBytes !== undefined && (typeof declaredSizeBytes !== "number" || !Number.isSafeInteger(declaredSizeBytes) || declaredSizeBytes < 0)) {
+    throw new Error(REFUSED);
+  }
   const access = await context(memorialId);
+  // 10-B3-C — plafond de 2 Go DÉCIMAUX sur la taille DÉCLARÉE, avant toute
+  // réservation et tout contact avec l'hébergeur. Limite assumée : Mux
+  // n'offre aucun plafond d'envoi et ne restitue pas la taille reçue ; un
+  // client modifié peut donc mentir. Les vraies bornes serveur restent la
+  // durée MESURÉE (1 200 s cumulées) et la limite Mux de 12 h par vidéo.
+  if (declaredSizeBytes !== undefined && !isVideoFileSizeAdmissible(declaredSizeBytes)) {
+    return { status: "refused", reason: "file_too_large" };
+  }
   const runtime = videoHostingRuntime();
   if (runtime === null) return { status: "unavailable" };
   if ((await premiumState(access.memorialId)) !== "complete") return { status: "refused", reason: "offer" };
@@ -88,6 +102,7 @@ export async function requestVideoUploadAction(
     refused_unknown_pending: "unknown_pending",
     refused_in_progress: "in_progress",
     refused_offer: "offer",
+    refused_physical_cap: "physical_cap",
   } as const;
   return { status: "refused", reason: reason[result.reason as keyof typeof reason] ?? "other" };
 }

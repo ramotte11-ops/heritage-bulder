@@ -29,11 +29,15 @@ function repo(overrides: Partial<HostedVideoRepository> = {}): HostedVideoReposi
     finishReconcile: vi.fn(async () => {}),
     knownAssets: vi.fn(async () => new Set<string>()),
     releaseSuperseded: vi.fn(async () => []),
+    readMuxScan: vi.fn(async () => ({ outcome: "ambiguous" as const, checkpoint: null })),
+    saveMuxScan: vi.fn(async () => "saved" as const),
+    recordUpload: vi.fn(async () => "recorded" as const),
+    confirmAbsent: vi.fn(async () => "confirmed" as const),
     ...overrides,
   };
 }
 
-type CleanupMux = MuxApi & Pick<MuxDeletionInventory, "listAssetsFromUpload">;
+type CleanupMux = MuxApi & Pick<MuxDeletionInventory, "listAssetsFromUpload" | "listDirectUploads" | "getDeletionUpload">;
 
 function mux(overrides: Partial<CleanupMux> = {}): CleanupMux {
   return {
@@ -44,6 +48,8 @@ function mux(overrides: Partial<CleanupMux> = {}): CleanupMux {
     deleteAsset: vi.fn(async () => {}),
     listAssets: vi.fn(async () => []),
     listAssetsFromUpload: vi.fn(async () => []),
+    listDirectUploads: vi.fn(async () => []),
+    getDeletionUpload: vi.fn(async () => null),
     ...overrides,
   };
 }
@@ -253,6 +259,222 @@ describe("VID-07 — réconciliation (notification manquée)", () => {
     const { s } = service(repo({ listForOwner: vi.fn(async () => rows) }), mux({ getAsset }));
     await s.refreshForOwner({ ownerId: "o", memorialId: "m" });
     expect(getAsset).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("10-B3-C+D-R1 — adresse d'envoi terminale sans asset : preuve avant libération", () => {
+  const terminal = (status: "cancelled" | "errored" | "rejected") =>
+    ({ videoId: `t-${status}`, memorialId: "m", status, uploadId: "up-t", assetId: null, uploadExpiresAt: "2026-11-25T10:00:00.000Z" });
+  const staleBefore = "2026-11-25T11:58:00.000Z";
+
+  it("envoi expiré chez Mux, aucun asset : la suppression n'est confirmée qu'après lecture de l'état", async () => {
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("cancelled")]) });
+    const m = mux({ getUpload: vi.fn(async () => ({ status: "timed_out" as const, assetId: null })) });
+    const { s } = service(r, m);
+    await expect(s.reconcile({ staleBefore })).resolves.toEqual({ examined: 1, applied: 1 });
+    expect(m.getUpload).toHaveBeenCalledWith("up-t");
+    expect(m.deleteAsset).not.toHaveBeenCalled();
+    expect(r.confirmDeleted).toHaveBeenCalledWith("t-cancelled");
+  });
+
+  it("envoi encore ouvert (annulation locale, échec fournisseur) : annulé chez Mux, revérifié, puis confirmé", async () => {
+    const getUpload = vi.fn()
+      .mockResolvedValueOnce({ status: "waiting" as const, assetId: null })
+      .mockResolvedValueOnce({ status: "cancelled" as const, assetId: null });
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("errored")]) });
+    const m = mux({ getUpload });
+    const { s } = service(r, m);
+    await s.reconcile({ staleBefore });
+    expect(m.cancelUpload).toHaveBeenCalledWith("up-t");
+    expect(getUpload).toHaveBeenCalledTimes(2);
+    expect(r.confirmDeleted).toHaveBeenCalledWith("t-errored");
+  });
+
+  it("annulation non effective chez Mux (toujours en attente) ou état inconnu : RIEN n'est confirmé", async () => {
+    for (const status of ["waiting", "unknown"] as const) {
+      const r = repo({ listToReconcile: vi.fn(async () => [terminal("cancelled")]) });
+      const { s } = service(r, mux({ getUpload: vi.fn(async () => ({ status, assetId: null })) }));
+      await expect(s.reconcile({ staleBefore })).resolves.toEqual({ examined: 1, applied: 0 });
+      expect(r.confirmDeleted).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asset créé par l'envoi après la clôture locale : supprimé chez Mux avant toute confirmation", async () => {
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("rejected")]) });
+    const m = mux({ getUpload: vi.fn(async () => ({ status: "asset_created" as const, assetId: "as-late" })) });
+    const { s } = service(r, m);
+    await s.reconcile({ staleBefore });
+    expect(m.deleteAsset).toHaveBeenCalledWith("as-late");
+    expect(r.confirmDeleted).toHaveBeenCalledWith("t-rejected");
+  });
+
+  it("envoi inconnu de Mux : recherche des assets issus de l'envoi, suppression, puis confirmation", async () => {
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("cancelled")]) });
+    const m = mux({
+      getUpload: vi.fn(async () => { throw new MuxApiError("getUpload", 404); }),
+      listAssetsFromUpload: vi.fn(async () => ["as-x"]),
+    });
+    const { s } = service(r, m);
+    await s.reconcile({ staleBefore });
+    expect(m.listAssetsFromUpload).toHaveBeenCalledWith("up-t");
+    expect(m.deleteAsset).toHaveBeenCalledWith("as-x");
+    expect(r.confirmDeleted).toHaveBeenCalledWith("t-cancelled");
+  });
+
+  it("Mux indisponible : aucune confirmation, la ligne reste à réconcilier", async () => {
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("cancelled")]) });
+    const { s } = service(r, mux({ getUpload: vi.fn(async () => { throw new Error("down"); }) }));
+    await expect(s.reconcile({ staleBefore })).resolves.toEqual({ examined: 1, applied: 0 });
+    expect(r.confirmDeleted).not.toHaveBeenCalled();
+  });
+});
+
+describe("10-B3-C+D-R2 — création ambiguë : rapprochement par passthrough avant toute libération", () => {
+  const ambiguous = (over: Record<string, unknown> = {}) =>
+    ({ videoId: "amb-1", memorialId: "m", status: "errored" as const, uploadId: null, assetId: null, uploadExpiresAt: null, attempts: 0, holder: "h-1", ...over });
+  const page = (rows: { uploadId: string; videoId: string | null }[]) => vi.fn(async () => rows);
+
+  it("hors bail (liste historique, aucun détenteur) : aucun appel Mux, aucune preuve", async () => {
+    const { r, m, s } = service(repo({ listToReconcile: vi.fn(async () => [ambiguous({ holder: undefined })]) }));
+    await expect(s.reconcile({ staleBefore: "2026-11-25T11:58:00.000Z" })).resolves.toEqual({ examined: 1, applied: 0 });
+    expect(m.listDirectUploads).not.toHaveBeenCalled();
+    expect(r.confirmAbsent).not.toHaveBeenCalled();
+    expect(r.confirmDeleted).not.toHaveBeenCalled();
+  });
+
+  it("inventaire complet, aucun envoi pour cette ligne (ressources étrangères ignorées) : preuve d'absence", async () => {
+    const m = mux({ listDirectUploads: page([{ uploadId: "up-other", videoId: "another-row" }, { uploadId: "up-x", videoId: null }]) });
+    const { r, s } = service(repo(), m);
+    await expect(s.reconcileOne(ambiguous())).resolves.toBe("applied");
+    expect(r.confirmAbsent).toHaveBeenCalledWith({ holder: "h-1", videoId: "amb-1" });
+    expect(m.cancelUpload).not.toHaveBeenCalled();
+    expect(m.deleteAsset).not.toHaveBeenCalled();
+    expect(r.recordUpload).not.toHaveBeenCalled();
+  });
+
+  it("réservation retirée et marquée supprimée SANS vérification : rapprochée comme les autres", async () => {
+    const m = mux({ listDirectUploads: page([]) });
+    const { r, s } = service(repo(), m);
+    await expect(s.reconcileOne(ambiguous({ status: "deleted" }))).resolves.toBe("applied");
+    expect(m.listDirectUploads).toHaveBeenCalled();
+    expect(r.confirmAbsent).toHaveBeenCalledWith({ holder: "h-1", videoId: "amb-1" });
+  });
+
+  it("inventaire incomplet (plusieurs pages) : point de contrôle sauvegardé, RIEN n'est confirmé", async () => {
+    let n = 0;
+    const full = vi.fn(async () => Array.from({ length: 100 }, () => ({ uploadId: `up-${(n += 1)}`, videoId: "foreign" })));
+    const { r, s } = service(repo(), mux({ listDirectUploads: full }));
+    await expect(s.reconcileOne(ambiguous())).resolves.toBe("waiting");
+    expect(r.saveMuxScan).toHaveBeenCalledWith(expect.objectContaining({ holder: "h-1", videoId: "amb-1", checkpoint: expect.objectContaining({ page: 4 }) }));
+    expect(r.confirmAbsent).not.toHaveBeenCalled();
+  });
+
+  it("envoi retrouvé et encore ouvert : vérifié, inscrit, annulé chez Mux, relu, puis confirmé", async () => {
+    const getUpload = vi.fn()
+      .mockResolvedValueOnce({ status: "waiting" as const, assetId: null })
+      .mockResolvedValueOnce({ status: "cancelled" as const, assetId: null });
+    const m = mux({
+      listDirectUploads: page([{ uploadId: "up-amb", videoId: "amb-1" }]),
+      getDeletionUpload: vi.fn(async () => ({ status: "waiting" as const, assetId: null, videoId: "amb-1" })),
+      getUpload,
+    });
+    const { r, s } = service(repo(), m);
+    await expect(s.reconcileOne(ambiguous())).resolves.toBe("applied");
+    expect(r.recordUpload).toHaveBeenCalledWith({ holder: "h-1", videoId: "amb-1", uploadId: "up-amb" });
+    expect(m.cancelUpload).toHaveBeenCalledWith("up-amb");
+    expect(r.confirmDeleted).toHaveBeenCalledWith("amb-1");
+    expect(r.confirmAbsent).not.toHaveBeenCalled();
+  });
+
+  it("envoi retrouvé, déjà expiré sans asset : inscrit puis confirmé, sans annulation ni suppression", async () => {
+    const m = mux({
+      listDirectUploads: page([{ uploadId: "up-amb", videoId: "amb-1" }]),
+      getDeletionUpload: vi.fn(async () => ({ status: "timed_out" as const, assetId: null, videoId: "amb-1" })),
+      getUpload: vi.fn(async () => ({ status: "timed_out" as const, assetId: null })),
+    });
+    const { r, s } = service(repo(), m);
+    await expect(s.reconcileOne(ambiguous())).resolves.toBe("applied");
+    expect(r.recordUpload).toHaveBeenCalledWith({ holder: "h-1", videoId: "amb-1", uploadId: "up-amb" });
+    expect(m.cancelUpload).not.toHaveBeenCalled();
+    expect(m.deleteAsset).not.toHaveBeenCalled();
+    expect(r.confirmDeleted).toHaveBeenCalledWith("amb-1");
+  });
+
+  it("asset né de l'envoi retrouvé : supprimé chez Mux avant la confirmation", async () => {
+    const m = mux({
+      listDirectUploads: page([{ uploadId: "up-amb", videoId: "amb-1" }]),
+      getDeletionUpload: vi.fn(async () => ({ status: "asset_created" as const, assetId: "as-amb", videoId: "amb-1" })),
+      listAssetsFromUpload: vi.fn(async () => ["as-amb"]),
+      getUpload: vi.fn(async () => ({ status: "asset_created" as const, assetId: "as-amb" })),
+    });
+    const { r, s } = service(repo(), m);
+    await s.reconcileOne(ambiguous({ status: "cancelled" }));
+    expect(m.deleteAsset).toHaveBeenCalledWith("as-amb");
+    expect(r.confirmDeleted).toHaveBeenCalledWith("amb-1");
+  });
+
+  it("correspondance douteuse (passthrough relu différent, envoi disparu entre-temps) : rien n'est inscrit ni supprimé", async () => {
+    for (const reread of [{ status: "waiting" as const, assetId: null, videoId: "someone-else" }, null]) {
+      const m = mux({ listDirectUploads: page([{ uploadId: "up-amb", videoId: "amb-1" }]), getDeletionUpload: vi.fn(async () => reread) });
+      const { r, s } = service(repo(), m);
+      await expect(s.reconcileOne(ambiguous())).resolves.toBe("waiting");
+      expect(r.recordUpload).not.toHaveBeenCalled();
+      expect(r.confirmAbsent).not.toHaveBeenCalled();
+      expect(m.cancelUpload).not.toHaveBeenCalled();
+      expect(m.deleteAsset).not.toHaveBeenCalled();
+    }
+  });
+
+  it("deux envois portent le même passthrough : correspondance ambiguë, état incertain conservé", async () => {
+    const m = mux({ listDirectUploads: page([{ uploadId: "up-a", videoId: "amb-1" }, { uploadId: "up-b", videoId: "amb-1" }]) });
+    const { r, s } = service(repo(), m);
+    await expect(s.reconcileOne(ambiguous())).resolves.toBe("waiting");
+    expect(r.confirmAbsent).not.toHaveBeenCalled();
+    expect(r.recordUpload).not.toHaveBeenCalled();
+  });
+
+  it("média encore référencé : un asset de l'envoi connu d'HERITAGE bloque tout (aucune inscription, aucune suppression)", async () => {
+    const m = mux({
+      listDirectUploads: page([{ uploadId: "up-amb", videoId: "amb-1" }]),
+      getDeletionUpload: vi.fn(async () => ({ status: "asset_created" as const, assetId: "as-used", videoId: "amb-1" })),
+      listAssetsFromUpload: vi.fn(async () => ["as-used"]),
+    });
+    const { r, s } = service(repo({ knownAssets: vi.fn(async () => new Set(["as-used"])) }), m);
+    await expect(s.reconcileOne(ambiguous())).resolves.toBe("waiting");
+    expect(r.recordUpload).not.toHaveBeenCalled();
+    expect(m.deleteAsset).not.toHaveBeenCalled();
+  });
+
+  it("la base refuse (bail perdu, hommage clos, ligne plus ambiguë, envoi déjà connu) : aucune action chez Mux", async () => {
+    for (const outcome of ["not_claimed", "closed", "not_ambiguous"] as const) {
+      const m = mux({ listDirectUploads: page([]) });
+      const { r, s } = service(repo({ readMuxScan: vi.fn(async () => ({ outcome, checkpoint: null })) }), m);
+      await expect(s.reconcileOne(ambiguous())).resolves.toBe("waiting");
+      expect(m.listDirectUploads).not.toHaveBeenCalled();
+      expect(r.confirmAbsent).not.toHaveBeenCalled();
+    }
+    const m = mux({
+      listDirectUploads: page([{ uploadId: "up-amb", videoId: "amb-1" }]),
+      getDeletionUpload: vi.fn(async () => ({ status: "waiting" as const, assetId: null, videoId: "amb-1" })),
+    });
+    const { r, s } = service(repo({ recordUpload: vi.fn(async () => "conflict" as const) }), m);
+    await expect(s.reconcileOne(ambiguous())).resolves.toBe("waiting");
+    expect(m.cancelUpload).not.toHaveBeenCalled();
+    expect(r.confirmDeleted).not.toHaveBeenCalled();
+  });
+
+  it("Mux indisponible pendant l'inventaire : l'erreur remonte, rien n'est confirmé", async () => {
+    const { r, s } = service(repo(), mux({ listDirectUploads: vi.fn(async () => { throw new MuxApiError("list_uploads", 503); }) }));
+    await expect(s.reconcileOne(ambiguous())).rejects.toBeInstanceOf(MuxApiError);
+    expect(r.confirmAbsent).not.toHaveBeenCalled();
+  });
+
+  it("retrait d'une vidéo dont la création est ambiguë : jamais confirmé sur place, laissé à la réconciliation", async () => {
+    const r = repo({ requestRemoval: vi.fn(async () => ({ refused: false, rows: [{ videoId: "amb-1", uploadId: null, assetId: null, previousStatus: "reserved" as const }] })) });
+    const { m, s } = service(r);
+    await expect(s.removeVideo({ ownerId: "o", memorialId: "m", draftVideoId: "v-a" })).resolves.toBe("pending_cleanup");
+    expect(r.confirmDeleted).not.toHaveBeenCalled();
+    expect(m.listDirectUploads).not.toHaveBeenCalled();
   });
 });
 

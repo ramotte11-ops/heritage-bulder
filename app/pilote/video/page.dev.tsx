@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { isLanguage, type Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
+import { VIDEO_HOMMAGE_MAX_VIDEOS } from "@/lib/memorial/video/video-hommage";
 import { VideoPilot } from "./VideoPilot";
 
 /**
@@ -18,7 +19,7 @@ import { VideoPilot } from "./VideoPilot";
  *
  *   variant  light | dark
  *   w        largeur du conteneur en px CSS (Desktop dès w ≥ 1024)
- *   n        0 à 3 vidéos d'exemple sans fichier (mise en page)
+ *   n        0 à 6 vidéos d'exemple sans fichier (mise en page ; 4 à 6 : « Voir plus de vidéos »)
  *   state    état des vidéos d'exemple : preparing | error | local-unavailable
  *   lang     fr (défaut) | en | es
  */
@@ -35,7 +36,7 @@ export default async function VideoHommagePilotPage({
   const lang = one("lang");
   const language: Language = lang !== undefined && isLanguage(lang) ? lang : "fr";
   const width = Number(one("w")) || null;
-  const count = Math.max(0, Math.min(3, Number(one("n") ?? "0") || 0));
+  const count = Math.max(0, Math.min(VIDEO_HOMMAGE_MAX_VIDEOS, Number(one("n") ?? "0") || 0));
   const requestedState = one("state");
   const state = requestedState === "error" || requestedState === "local-unavailable" ? requestedState : "preparing";
 

@@ -97,8 +97,8 @@ describe("10-B1 — qui voit l'interface E", () => {
       complete: {
         price: { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" },
         galleryTarget: COMPLETE_OFFER_GALLERY_TARGET,
-        maxVideos: 3,
-        maxVideoMinutes: 10,
+        maxVideos: 6,
+        maxVideoMinutes: 20,
         acquisition: "unavailable",
       },
     });

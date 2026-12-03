@@ -87,9 +87,10 @@ describe("« Des instants pour se souvenir »", () => {
     expect(buttons[1]!.getAttribute("aria-label")).toBe("Lire Souvenir 2, 2 min 11 s");
   });
 
-  it("ignore une quatrième vidéo éventuelle", () => {
-    render(<VideoHommageV1 items={[...three, video("d", null, 10)]} skinVariant="light" language="fr" />);
-    expect(screen.getAllByRole("button")).toHaveLength(3);
+  it("trois vidéos : aucune action « Voir plus de vidéos »", () => {
+    const { container } = render(<VideoHommageV1 items={three} skinVariant="light" language="fr" />);
+    expect(screen.queryByRole("button", { name: "Voir plus de vidéos" })).toBeNull();
+    expect(container.querySelector("[data-video-more]")).toBeNull();
   });
 
   it("première vidéo sélectionnée, aucune lecture automatique", () => {
@@ -249,5 +250,89 @@ describe("« Des instants pour se souvenir »", () => {
     render(<VideoHommageV1 items={three} skinVariant="light" language="en" headingLevel="page" />);
     expect(screen.getByRole("heading", { level: 1, name: "Moments to remember" })).toBeTruthy();
     expect(screen.getAllByRole("button")[1]!.textContent).toContain("Memory 2");
+  });
+});
+
+describe("10-B3-D — « Voir plus de vidéos »", () => {
+  const six = [...three, video("d", null, 61), video("e", "Le mariage", 75), video("f", null, 12)];
+
+  it("quatre vidéos : la scène garde les trois premières ; une action discrète, sous la scène, rien de monté avant la demande", () => {
+    const { container } = render(<VideoHommageV1 items={six.slice(0, 4)} skinVariant="light" language="fr" />);
+    const root = container.querySelector("[data-video-hommage]")!;
+    expect(root.getAttribute("data-count")).toBe("3");
+    expect(root.getAttribute("data-total")).toBe("4");
+    const scene = container.querySelector("[data-video-hommage] > div")!;
+    expect(scene.querySelectorAll("[data-video-selector]")).toHaveLength(3);
+    expect(scene.querySelector("[data-video-more]")).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Voir plus de vidéos" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    // Aucun lecteur, aucune vignette, aucune source supplémentaire avant la demande.
+    expect(container.querySelectorAll("video")).toHaveLength(1);
+    expect(container.innerHTML).not.toContain("blob:heritage/d");
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it("à la demande : la quatrième vidéo s'affiche, lecteur seul, sans lecture automatique ; refermer la démonte", () => {
+    const { container } = render(<VideoHommageV1 items={six.slice(0, 4)} skinVariant="light" language="fr" />);
+    fireEvent.click(screen.getByRole("button", { name: "Voir plus de vidéos" }));
+    const region = screen.getByRole("region", { name: "Vidéos supplémentaires" });
+    expect(region.querySelector("video")!.getAttribute("src")).toBe("blob:heritage/d");
+    expect(region.querySelector("video")!.getAttribute("aria-label")).toBe("Vidéo : Souvenir 4");
+    expect(region.querySelector("[data-video-selectors]")).toBeNull();
+    expect(play).not.toHaveBeenCalled();
+    const close = screen.getByRole("button", { name: "Masquer les vidéos supplémentaires" });
+    expect(close.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(close);
+    expect(container.querySelectorAll("video")).toHaveLength(1);
+  });
+
+  it("six vidéos : trois sélecteurs supplémentaires numérotés 4 à 6 ; un clic lance la vidéo choisie", () => {
+    render(<VideoHommageV1 items={six} skinVariant="dark" language="fr" />);
+    fireEvent.click(screen.getByRole("button", { name: "Voir plus de vidéos" }));
+    const region = screen.getByRole("region", { name: "Vidéos supplémentaires" });
+    const labels = within(within(region).getByRole("list")).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(labels).toEqual(["Lire Souvenir 4, 1 min 1 s", "Lire Le mariage, 1 min 15 s", "Lire Souvenir 6, 12 s"]);
+    expect(play).not.toHaveBeenCalled();
+    fireEvent.click(within(region).getByRole("button", { name: "Lire Le mariage, 1 min 15 s" }));
+    expect(region.querySelector("video")!.getAttribute("src")).toBe("blob:heritage/e");
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it("page publique : rien n'est demandé avant le clic ; la demande est faite une fois, puis les vidéos sont proposées", async () => {
+    let resolve: (items: VideoHommageItem[]) => void = () => {};
+    const load = vi.fn(() => new Promise<VideoHommageItem[]>((r) => (resolve = r)));
+    const { container } = render(<VideoHommageV1 items={three} more={{ count: 3, load }} skinVariant="light" language="en" />);
+    expect(container.querySelector("[data-video-hommage]")!.getAttribute("data-total")).toBe("6");
+    expect(load).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "See more videos" }));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Preparing videos…")).toBeTruthy();
+    await act(async () => resolve(six.slice(3)));
+    expect(screen.getByRole("region", { name: "Additional videos" }).querySelector("video")!.getAttribute("src")).toBe("blob:heritage/d");
+    // Refermer puis rouvrir ne redemande rien.
+    fireEvent.click(screen.getByRole("button", { name: "Hide additional videos" }));
+    fireEvent.click(screen.getByRole("button", { name: "See more videos" }));
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it("page publique : droits fermés pendant la demande -> message sobre, aucune vidéo ; « Réessayer » redemande", async () => {
+    const load = vi.fn(async () => null as VideoHommageItem[] | null);
+    const { container } = render(<VideoHommageV1 items={three} more={{ count: 2, load }} skinVariant="light" language="es" />);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Ver más vídeos" })));
+    expect(screen.getByText("Estos vídeos no se pueden mostrar en este momento.")).toBeTruthy();
+    expect(container.querySelectorAll("video")).toHaveLength(1);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Reintentar" })));
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("page publique : une réponse arrivée après le démontage n'est jamais appliquée", async () => {
+    let resolve: (items: VideoHommageItem[]) => void = () => {};
+    const load = vi.fn(() => new Promise<VideoHommageItem[]>((r) => (resolve = r)));
+    const { unmount } = render(<VideoHommageV1 items={three} more={{ count: 1, load }} skinVariant="light" language="fr" />);
+    fireEvent.click(screen.getByRole("button", { name: "Voir plus de vidéos" }));
+    unmount();
+    await act(async () => resolve(six.slice(3, 4)));
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

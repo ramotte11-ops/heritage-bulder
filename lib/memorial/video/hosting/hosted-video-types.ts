@@ -37,7 +37,12 @@ export interface HostedVideoView {
 /** Ouverture de l'étape A16 : hébergement indisponible (préparation locale) ou vidéos de la famille. */
 export type VideoHostingLoad = { status: "unavailable" } | { status: "available"; videos: HostedVideoView[] };
 
-export type VideoUploadRefusalReason = "too_many" | "duration" | "unknown_pending" | "in_progress" | "offer" | "other";
+/**
+ * 10-B3-C : `file_too_large` — taille DÉCLARÉE au-delà de 2 Go décimaux ;
+ * `physical_cap` — trop d'anciennes versions encore en cours de suppression
+ * chez l'hébergeur (garde-fou physique) : réessayer plus tard.
+ */
+export type VideoUploadRefusalReason = "too_many" | "duration" | "unknown_pending" | "in_progress" | "offer" | "file_too_large" | "physical_cap" | "other";
 
 export type VideoUploadRequestResult =
   | { status: "granted"; videoId: string; uploadUrl: string; expiresAt: string }
@@ -51,7 +56,8 @@ export type VideoUploadRequestResult =
  */
 export interface VideoHostingActions {
   load(): Promise<VideoHostingLoad>;
-  request(draftVideoId: string, declaredDurationSeconds: number | null): Promise<VideoUploadRequestResult>;
+  /** `declaredSizeBytes` : taille du fichier lue par le navigateur (déclarative, jamais une preuve). */
+  request(draftVideoId: string, declaredDurationSeconds: number | null, declaredSizeBytes?: number): Promise<VideoUploadRequestResult>;
   cancel(videoId: string): Promise<{ status: "cancelled" | "ignored" | "unavailable" }>;
   remove(draftVideoId: string): Promise<{ status: "removed" | "pending_cleanup" | "unavailable" }>;
 }

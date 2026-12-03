@@ -24,6 +24,7 @@ import {
 } from "@/lib/memorial/video/video-content";
 import {
   VIDEO_HOMMAGE_MAX_TITLE_LENGTH,
+  VIDEO_HOMMAGE_MAX_TOTAL_SECONDS,
   VIDEO_HOMMAGE_MAX_VIDEOS,
   countCharacters,
   limitVideoTitleInput,
@@ -46,6 +47,22 @@ import screenStyles from "./BuilderScreen.module.css";
 import styles from "./VideoStep.module.css";
 import { useVideoHosting, type HostedItemStatus } from "./useVideoHosting";
 import { previewVideoItem } from "@/lib/memorial/video/video-section";
+import { VIDEO_CAPACITY } from "@/lib/memorial/video/video-capacity";
+import type { TranslationKey } from "@/lib/i18n/keys";
+
+/**
+ * 10-B3-C — les chiffres des messages viennent de la capacité (miroir des
+ * réglages serveur), jamais d'un texte : 6 vidéos, 20 minutes, 2 Go.
+ */
+export const VIDEO_CAPACITY_TEXT = Object.freeze({
+  max: VIDEO_HOMMAGE_MAX_VIDEOS,
+  minutes: VIDEO_HOMMAGE_MAX_TOTAL_SECONDS / 60,
+  gigabytes: VIDEO_CAPACITY.fileMaxBytes / 1_000_000_000,
+});
+
+function capacityText(language: Language, key: TranslationKey, params: Readonly<Record<string, string | number>> = {}): string {
+  return translateWith(language, key, { ...VIDEO_CAPACITY_TEXT, ...params });
+}
 
 export interface VideoStepProps {
   language: Language;
@@ -73,6 +90,7 @@ type Feedback =
   | { kind: "notVideo" }
   | { kind: "unreadable" }
   | { kind: "tooMany" }
+  | { kind: "tooLarge" }
   | { kind: "noTimeLeft" }
   | { kind: "tooLong"; duration: number; remaining: number }
   | { kind: "notPlayable" }
@@ -103,9 +121,9 @@ export function spokenVideoDuration(seconds: number): string {
  * préparation. Après une fermeture ou un rechargement, chaque vidéo se
  * présente « à sélectionner de nouveau » ; ses informations sont intactes.
  *
- * Limites (contrat VID-02, reprises de `video-content.ts`) : 3 vidéos,
- * 600 s cumulées, aucun plafond individuel, titre facultatif de 30
- * caractères. Une durée illisible n'est jamais comptée comme zéro : la vidéo
+ * Limites (10-B3-C, reprises de `video-capacity.ts`, miroir des réglages
+ * serveur) : 6 vidéos, 1 200 s cumulées, 2 Go par fichier (taille déclarée),
+ * aucun plafond individuel de durée, titre facultatif de 30 caractères. Une durée illisible n'est jamais comptée comme zéro : la vidéo
  * est gardée, et le cumul affiché « à vérifier » tant qu'il ne peut pas être
  * confirmé. « Continuer » n'est jamais bloqué.
  */
@@ -163,6 +181,19 @@ export function VideoStep({
   const budget = videoDraftBudget(items);
   const compliance = videoDraftCompliance(items);
   const timeLeft = budget.remainingSeconds > 0;
+  // 10-B3-C — ce que la famille doit voir d'un coup d'œil : prêtes, en cours,
+  // à sélectionner de nouveau (fichier absent de cet appareil).
+  const summary = items.reduce(
+    (acc, item) => {
+      const status = hosted.statusOf(item.id);
+      const onDevice = registry.get(item.id) !== null;
+      if (status?.kind === "ready" || (hosted.mode !== "hosted" && onDevice)) acc.ready += 1;
+      else if (status?.kind === "preparing" || status?.kind === "sending" || status?.kind === "processing") acc.processing += 1;
+      else if (!onDevice && hosted.playbackOf(item.id) === null && status?.kind !== "failed") acc.reselect += 1;
+      return acc;
+    },
+    { ready: 0, processing: 0, reselect: 0 },
+  );
 
   function writeItems(next: readonly VideoDraftItem[]) {
     setContent((current) => writeVideoItems(current, next));
@@ -174,6 +205,12 @@ export function VideoStep({
     setConfirmRemove(null);
     if (!isVideoFile(file)) {
       setFeedback({ kind: "notVideo" });
+      return;
+    }
+    // 10-B3-C — 2 Go décimaux au plus, vérifiés avant même d'ouvrir le
+    // fichier (le serveur le revérifie avant toute réservation).
+    if (file.size > VIDEO_CAPACITY.fileMaxBytes) {
+      setFeedback({ kind: "tooLarge" });
       return;
     }
     setOpening(replacingId ?? "new");
@@ -319,7 +356,7 @@ export function VideoStep({
     >
       <div className={styles.copy}>
         <h1 className={styles.title}>{translate(language, "videoStep.title")}</h1>
-        <p className={styles.subtitle}>{translate(language, "videoStep.subtitle")}</p>
+        <p className={styles.subtitle}>{capacityText(language, "videoStep.subtitle")}</p>
       </div>
 
       <form
@@ -383,6 +420,11 @@ export function VideoStep({
                         ? translate(language, "videoStep.durationUnknown")
                         : translateWith(language, "videoStep.duration", { duration: spokenVideoDuration(item.durationSeconds) })}
                     </p>
+                    {item.durationSeconds !== null && (
+                      <p className={styles.hint} data-video-replace-room="">
+                        {translateWith(language, "videoStep.replaceRoom", { duration: spokenVideoDuration(budget.remainingSeconds + item.durationSeconds) })}
+                      </p>
+                    )}
                     {fileState === "missing" && <p className={styles.state}>{translate(language, "videoStep.fileMissing")}</p>}
                     {entry !== null && !entry.metadata.playable && <p className={styles.state}>{translate(language, "videoStep.notPlayable")}</p>}
                     {hostStatus !== null && (
@@ -473,18 +515,42 @@ export function VideoStep({
 
         {items.length === 0 && addInput(translate(language, "videoStep.addFirst"), true)}
         {items.length > 0 && budget.canAddAnother && timeLeft && addInput(translate(language, "videoStep.add"), false)}
-        {items.length >= VIDEO_HOMMAGE_MAX_VIDEOS && <p className={styles.hint}>{translate(language, "videoStep.limitCount")}</p>}
+        {items.length >= VIDEO_HOMMAGE_MAX_VIDEOS && <p className={styles.hint}>{capacityText(language, "videoStep.limitCount")}</p>}
         {items.length > 0 && items.length < VIDEO_HOMMAGE_MAX_VIDEOS && !timeLeft && (
-          <p className={styles.hint}>{translate(language, "videoStep.limitTime")}</p>
+          <p className={styles.hint}>{capacityText(language, "videoStep.limitTime")}</p>
         )}
 
         {items.length > 0 && (
-          <div className={styles.budget} role="status" data-video-compliance={compliance}>
+          <div className={styles.budget} role="status" data-video-compliance={compliance} data-video-summary="">
             <p>
-              {translateWith(language, "videoStep.budget", { count: budget.count, used: spokenVideoDuration(budget.knownSeconds) })}
+              {capacityText(language, "videoStep.budget", { count: budget.count, used: spokenVideoDuration(budget.knownSeconds) })}
             </p>
-            {compliance === "unverified" && <p className={styles.unverified}>{translate(language, "videoStep.budgetUnverified")}</p>}
+            <p data-video-summary-remaining="">
+              {translateWith(language, "videoStep.summaryRemaining", {
+                left: Math.max(0, VIDEO_HOMMAGE_MAX_VIDEOS - budget.count),
+                remaining: spokenVideoDuration(budget.remainingSeconds),
+              })}
+            </p>
+            <ul className={styles.summaryStates} data-video-summary-states="">
+              {summary.ready > 0 && (
+                <li data-video-summary-state="ready">
+                  {translateWith(language, hosted.mode === "hosted" ? "videoStep.summaryReady" : "videoStep.summaryReadyLocal", { count: summary.ready })}
+                </li>
+              )}
+              {summary.processing > 0 && (
+                <li data-video-summary-state="processing">{translateWith(language, "videoStep.summaryProcessing", { count: summary.processing })}</li>
+              )}
+              {summary.reselect > 0 && (
+                <li data-video-summary-state="reselect">{translateWith(language, "videoStep.summaryReselect", { count: summary.reselect })}</li>
+              )}
+            </ul>
+            {compliance === "unverified" && <p className={styles.unverified}>{capacityText(language, "videoStep.budgetUnverified")}</p>}
           </div>
+        )}
+        {summary.reselect > 0 && (
+          <p className={styles.hint} data-video-reselect-notice="">
+            {translate(language, "videoStep.reselectNotice")}
+          </p>
         )}
 
         {feedback !== null && (
@@ -538,11 +604,13 @@ function feedbackText(language: Language, feedback: Feedback): string {
     case "unreadable":
       return translate(language, "videoStep.errorUnreadable");
     case "tooMany":
-      return translate(language, "videoStep.limitCount");
+      return capacityText(language, "videoStep.limitCount");
+    case "tooLarge":
+      return capacityText(language, "videoStep.errorTooLarge");
     case "noTimeLeft":
-      return translate(language, "videoStep.limitTime");
+      return capacityText(language, "videoStep.limitTime");
     case "tooLong":
-      return translateWith(language, "videoStep.errorTooLong", {
+      return capacityText(language, "videoStep.errorTooLong", {
         duration: spokenVideoDuration(feedback.duration),
         remaining: spokenVideoDuration(feedback.remaining),
       });
@@ -559,6 +627,8 @@ const REFUSAL_KEYS = {
   unknown_pending: "videoStep.refusedUnknownPending",
   in_progress: "videoStep.refusedInProgress",
   offer: "videoStep.refusedOffer",
+  file_too_large: "videoStep.errorTooLarge",
+  physical_cap: "videoStep.refusedPhysicalCap",
   other: "videoStep.refusedOther",
 } as const;
 
@@ -642,14 +712,14 @@ function HostingState({
     case "failed":
       return (
         <p className={styles.error} role="alert" data-video-hosting="failed" data-video-failure={status.failure}>
-          {translate(language, FAILURE_KEYS[status.failure])}
+          {capacityText(language, FAILURE_KEYS[status.failure])}
         </p>
       );
     case "refused":
       return (
         <div className={styles.hosting} data-video-hosting="refused" data-video-refusal={status.reason}>
           <p className={styles.error} role="alert">
-            {translate(language, REFUSAL_KEYS[status.reason])}
+            {capacityText(language, REFUSAL_KEYS[status.reason])}
           </p>
           {status.canResume && <div className={styles.actions}>{resume}</div>}
         </div>

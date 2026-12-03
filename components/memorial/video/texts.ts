@@ -31,6 +31,18 @@ export interface VideoHommageTexts {
   reload: string;
   /** VID-15 — aperçu d'un hommage gratuit : mention discrète, hors du Master. */
   requiresComplete: string;
+  /** 10-B3-D — action discrète, à partir de quatre vidéos (libellé FR retenu par la PO). */
+  showMore: string;
+  /** 10-B3-D — refermer les vidéos supplémentaires. */
+  showLess: string;
+  /** 10-B3-D — nom accessible de la zone des vidéos supplémentaires. */
+  moreLabel: string;
+  /** 10-B3-D — préparation des vidéos supplémentaires (demande au serveur). */
+  moreLoading: string;
+  /** 10-B3-D — vidéos supplémentaires indisponibles (droits fermés, échéance, réseau). */
+  moreUnavailable: string;
+  /** 10-B3-D — nouvelle demande après un échec. */
+  moreRetry: string;
 }
 
 function spokenDuration(duration: string | null, minutes: string, seconds: string): string {
@@ -56,6 +68,12 @@ export const VIDEO_HOMMAGE_TEXTS: Record<Language, VideoHommageTexts> = {
     expired: "Le lien de lecture de cette vidéo a expiré.",
     reload: "Recharger la vidéo",
     requiresComplete: "Aperçu : cette rubrique sera publiée avec l'hommage complet.",
+    showMore: "Voir plus de vidéos",
+    showLess: "Masquer les vidéos supplémentaires",
+    moreLabel: "Vidéos supplémentaires",
+    moreLoading: "Préparation des vidéos…",
+    moreUnavailable: "Ces vidéos ne peuvent pas être affichées pour le moment.",
+    moreRetry: "Réessayer",
   },
   en: {
     title: "Moments to remember",
@@ -72,6 +90,12 @@ export const VIDEO_HOMMAGE_TEXTS: Record<Language, VideoHommageTexts> = {
     expired: "The playback link for this video has expired.",
     reload: "Reload the video",
     requiresComplete: "Preview: this section is published with the full tribute.",
+    showMore: "See more videos",
+    showLess: "Hide additional videos",
+    moreLabel: "Additional videos",
+    moreLoading: "Preparing videos…",
+    moreUnavailable: "These videos cannot be shown right now.",
+    moreRetry: "Try again",
   },
   es: {
     title: "Momentos para recordar",
@@ -88,5 +112,11 @@ export const VIDEO_HOMMAGE_TEXTS: Record<Language, VideoHommageTexts> = {
     expired: "El enlace de reproducción de este vídeo ha caducado.",
     reload: "Volver a cargar el vídeo",
     requiresComplete: "Vista previa: esta sección se publica con el homenaje completo.",
+    showMore: "Ver más vídeos",
+    showLess: "Ocultar los vídeos adicionales",
+    moreLabel: "Vídeos adicionales",
+    moreLoading: "Preparando los vídeos…",
+    moreUnavailable: "Estos vídeos no se pueden mostrar en este momento.",
+    moreRetry: "Reintentar",
   },
 };

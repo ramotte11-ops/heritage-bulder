@@ -36,7 +36,7 @@ export type VideoHostingMode = "local" | "checking" | "hosted";
 
 export const DEFAULT_HOSTING_POLL_MS = 8000;
 
-const RETRYABLE_REFUSALS: readonly VideoUploadRefusalReason[] = ["unknown_pending", "in_progress", "other"];
+const RETRYABLE_REFUSALS: readonly VideoUploadRefusalReason[] = ["unknown_pending", "in_progress", "physical_cap", "other"];
 const FINAL_FAILURES = ["over_total_duration", "too_many_videos", "duration_unavailable", "asset_errored"] as const;
 
 const latestView = latestHostedView;

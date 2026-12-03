@@ -123,21 +123,37 @@ describe("VID-07 — client de l'API Mux (doubles de fetch)", () => {
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
   it("envoi direct : origine du site, passthrough, lecture signée, Master 1080p, aucun MP4 par défaut", async () => {
-    const fetch = vi.fn(async () => json(201, { data: { id: "up-1", url: "https://storage.example/upload", timeout: 3600 } }));
+    const fetch = vi.fn(async () => json(201, { data: { id: "up-1", url: "https://storage.example/upload", timeout: 21600 } }));
     const api = createMuxApi({ tokenId: "id", tokenSecret: "secret", fetch, now: () => 0 });
     await expect(api.createDirectUpload({ videoId: "row-1", corsOrigin: "https://heritage.example", mp4Fallback: false })).resolves.toEqual({
       uploadId: "up-1",
       url: "https://storage.example/upload",
-      expiresAt: new Date(3600 * 1000).toISOString(),
+      expiresAt: new Date(21600 * 1000).toISOString(),
     });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.mux.com/video/v1/uploads");
     expect((init.headers as Record<string, string>).authorization).toBe(`Basic ${Buffer.from("id:secret").toString("base64")}`);
     expect(JSON.parse(String(init.body))).toEqual({
       cors_origin: "https://heritage.example",
-      timeout: 3600,
+      timeout: 21600,
       new_asset_settings: { passthrough: "row-1", playback_policies: ["signed"], video_quality: "basic", max_resolution_tier: "1080p" },
     });
+  });
+
+  it("10-B3-C+D-R1 : 6 h demandées ; la durée RENVOYÉE par Mux fait foi pour l'échéance", async () => {
+    const now = () => 1_000_000;
+    const call = async (data: Record<string, unknown>) => {
+      const fetch = vi.fn(async () => json(201, { data: { id: "up", url: "https://x", ...data } }));
+      const result = await createMuxApi({ tokenId: "i", tokenSecret: "s", fetch, now }).createDirectUpload({ videoId: "r", corsOrigin: "https://o", mp4Fallback: false });
+      expect(JSON.parse(String((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body)).timeout).toBe(21600);
+      return Date.parse(result.expiresAt) - now();
+    };
+    // Mux confirme 6 h.
+    expect(await call({ timeout: 21600 })).toBe(21600 * 1000);
+    // Mux renvoie une durée différente (plus courte) : c'est elle qui est propagée, jamais la valeur demandée.
+    expect(await call({ timeout: 3600 })).toBe(3600 * 1000);
+    // Durée absente de la réponse : la valeur demandée.
+    expect(await call({})).toBe(21600 * 1000);
   });
 
   it("MP4 720p seulement sur demande explicite", async () => {

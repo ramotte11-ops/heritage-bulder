@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readPublicMemorialVideos } from "./public-video-playback";
+import { loadMorePublicVideos, loadPublicVideoVisit, readPublicMemorialVideos } from "./public-video-playback";
 
 /** VID-07 — lecture publique : seulement ce que la base autorise, toujours signé. */
 
@@ -56,5 +56,78 @@ describe("VID-07 — lecture publique signée", () => {
   it("refuses a stale candidate when its fresh database authorization is empty", async () => {
     const c = client([VIDEO], null, []);
     await expect(readPublicMemorialVideos({ client: c, slug: "x", key, now: () => 0, mp4Available: true })).resolves.toEqual([]);
+  });
+});
+
+describe("10-B3-D — signature à la demande des vidéos supplémentaires", () => {
+  const ENV = {
+    HERITAGE_VIDEO_HOSTING: "enabled",
+    MUX_TOKEN_ID: "id",
+    MUX_TOKEN_SECRET: "secret",
+    MUX_WEBHOOK_SECRET: "wh",
+    MUX_SIGNING_KEY_ID: "k",
+    MUX_SIGNING_KEY_PRIVATE: Buffer.from(pem, "utf8").toString("base64"),
+    NEXT_PUBLIC_SITE_URL: "https://hommages.example",
+  };
+  const row = (id: string, ms = 60_000) => ({ draft_video_id: id, playback_id: `pb-${id}`, verified_duration_ms: ms });
+  const SIX = ["v-1", "v-2", "v-3", "v-4", "v-5", "v-6"];
+  const urls = (value: unknown) => JSON.stringify(value).match(/https:\/\/[^"]+/g) ?? [];
+
+  it("visite : seules les trois premières vidéos DANS L'ORDRE PUBLIÉ sont signées ; les suivantes, décrites sans adresse", async () => {
+    // La base rend les vidéos dans un ordre quelconque : c'est l'ordre de la copie publiée qui décide.
+    const c = client([row("v-6"), row("v-2"), row("v-4", 75_000), row("v-1"), row("v-5"), row("v-3")]);
+    const visit = await loadPublicVideoVisit({ slug: "s", client: c, order: SIX, env: ENV, now: () => 0 });
+    expect(Object.keys(visit.playback)).toEqual(["v-1", "v-2", "v-3"]);
+    expect(visit.deferred).toEqual({ "v-4": { durationSeconds: 75 }, "v-5": { durationSeconds: 60 }, "v-6": { durationSeconds: 60 } });
+    // Aucune adresse (flux, vignette, MP4) pour les vidéos 4 à 6.
+    expect(urls(visit).some((u) => /pb-v-[456]/.test(u))).toBe(false);
+    expect(urls(visit.deferred)).toEqual([]);
+  });
+
+  it("visite : une vidéo autorisée absente de la copie publiée n'est ni signée ni décrite ; trois vidéos ou moins : rien de différé", async () => {
+    const c = client([row("v-1"), row("v-x"), row("v-2")]);
+    const visit = await loadPublicVideoVisit({ slug: "s", client: c, order: ["v-1", "v-2"], env: ENV, now: () => 0 });
+    expect(Object.keys(visit.playback)).toEqual(["v-1", "v-2"]);
+    expect(visit.deferred).toEqual({});
+  });
+
+  it("visite : hébergement non configuré, rien d'autorisé, échéance dépassée ou erreur : aucune vidéo, rien d'annoncé", async () => {
+    const empty = { playback: {}, deferred: {} };
+    await expect(loadPublicVideoVisit({ slug: "s", client: client(SIX.map((id) => row(id))), order: SIX, env: {}, now: () => 0 })).resolves.toEqual(empty);
+    await expect(loadPublicVideoVisit({ slug: "s", client: client([]), order: SIX, env: ENV, now: () => 0 })).resolves.toEqual(empty);
+    const ended = client(SIX.map((id) => row(id)), null, [{ complete_until: new Date(deadline).toISOString() }]);
+    await expect(loadPublicVideoVisit({ slug: "s", client: ended, order: SIX, env: ENV, now: () => deadline })).resolves.toEqual(empty);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(loadPublicVideoVisit({ slug: "s", client: client(null, { message: "secret detail" }), order: SIX, env: ENV, now: () => 0 })).resolves.toEqual(empty);
+    expect(spy).toHaveBeenCalledWith("Video: public read unavailable");
+    spy.mockRestore();
+  });
+
+  it("demande : les droits sont RELUS ; seules les vidéos demandées ET autorisées à cet instant sont signées", async () => {
+    const c = client([row("v-1"), row("v-4"), row("v-5")]);
+    const more = await loadMorePublicVideos({ slug: "s", client: c, ids: ["v-4", "v-5", "v-6"], env: ENV, now: () => 0 });
+    expect(c.rpc).toHaveBeenCalledWith("read_public_memorial_videos_v1", { p_slug: "s" });
+    expect(c.rpc).toHaveBeenCalledWith("read_public_media_term_v1", { p_slug: "s" });
+    expect(Object.keys(more)).toEqual(["v-4", "v-5"]);
+    expect(more["v-4"]!.hlsUrl).toMatch(/^https:\/\/stream\.mux\.com\/pb-v-4\.m3u8\?token=/);
+  });
+
+  it("demande : droits fermés pendant la visite (retrait, offre, suppression), échéance atteinte : rien n'est signé", async () => {
+    await expect(loadMorePublicVideos({ slug: "s", client: client([]), ids: ["v-4"], env: ENV, now: () => 0 })).resolves.toEqual({});
+    await expect(loadMorePublicVideos({ slug: "s", client: client([row("v-4")], null, []), ids: ["v-4"], env: ENV, now: () => 0 })).resolves.toEqual({});
+    const ended = client([row("v-4")], null, [{ complete_until: new Date(deadline).toISOString() }]);
+    await expect(loadMorePublicVideos({ slug: "s", client: ended, ids: ["v-4"], env: ENV, now: () => deadline })).resolves.toEqual({});
+  });
+
+  it.each([
+    ["aucun identifiant", []],
+    ["plus de six identifiants", ["a", "b", "c", "d", "e", "f", "g"]],
+    ["identifiant non textuel", [42]],
+    ["identifiant vide", [""]],
+    ["doublon", ["v-4", "v-4"]],
+  ])("demande invalide (%s) : rien n'est lu ni signé", async (_label, ids) => {
+    const c = client([row("v-4")]);
+    await expect(loadMorePublicVideos({ slug: "s", client: c, ids: ids as unknown[], env: ENV, now: () => 0 })).resolves.toEqual({});
+    expect(c.rpc).not.toHaveBeenCalled();
   });
 });

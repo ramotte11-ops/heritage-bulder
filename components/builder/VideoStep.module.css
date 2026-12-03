@@ -346,6 +346,22 @@
   margin: 0;
 }
 
+/* 10-B3-C — états des vidéos (prêtes, en cours, à sélectionner de nouveau). */
+.summaryStates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--heritage-space-xs) var(--heritage-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--heritage-text-secondary);
+}
+
+.summaryStates:empty {
+  display: none;
+}
+
 .unverified {
   font-size: 0.8125rem;
   color: var(--heritage-text-secondary);

@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import type { VideoDraftItem } from "@/lib/memorial/video/video-content";
-import { publicVideoItems, type PublicVideoPlaybackMap } from "@/lib/memorial/video/video-section";
+import { publicVideoItems, type PublicVideoDeferredMap, type PublicVideoPlaybackMap } from "@/lib/memorial/video/video-section";
+import { usePublicVideoMore, type PublicVideoMoreLoader } from "./public-video-more";
+import type { VideoHommageMoreSource } from "./VideoHommageMore";
 import { VideoHommageV1 } from "./VideoHommageV1";
 import { useVideoPreviewHost } from "./video-preview-host";
 import { VIDEO_HOMMAGE_TEXTS } from "./texts";
@@ -22,6 +24,13 @@ export interface VideoHommageV1SectionProps {
    */
   publicPlayback?: PublicVideoPlaybackMap;
   /**
+   * 10-B3-D — page publique : les vidéos publiées au-delà de la présentation
+   * principale, SANS adresse (ni flux ni vignette). Signées seulement si le
+   * visiteur les demande (« Voir plus de vidéos »), après une nouvelle
+   * vérification serveur.
+   */
+  publicDeferred?: PublicVideoDeferredMap;
+  /**
    * VID-15 — aperçu du Builder d'un hommage en offre gratuite : la rubrique
    * est montrée pour être découverte, mais ne sera publiée qu'avec l'hommage
    * complet. Une mention discrète le dit, HORS du Master. Jamais posé sur la
@@ -37,15 +46,17 @@ export interface VideoHommageV1SectionProps {
  * artistique. Rien à lire réellement : rien n'est dessiné (jamais de lecteur
  * vide ni de fausse vidéo publiée).
  */
-export function VideoHommageV1Section({ skinVariant, language, items, publicPlayback, requiresCompleteOffer = false }: VideoHommageV1SectionProps) {
+export function VideoHommageV1Section({ skinVariant, language, items, publicPlayback, publicDeferred, requiresCompleteOffer = false }: VideoHommageV1SectionProps) {
   const host = useVideoPreviewHost();
   const router = useRouter();
+  const loadMore = usePublicVideoMore();
 
   if (publicPlayback !== undefined) {
     const shown = publicVideoItems(items, publicPlayback);
     if (shown.length === 0) return null;
     // Jetons expirés (visite longue) : la page publique, jamais mise en cache, signe de nouvelles adresses.
-    return <VideoHommageV1 items={shown} skinVariant={skinVariant} language={language} onSourcesExpired={() => router.refresh()} />;
+    const more = publicMore(items, publicDeferred, loadMore);
+    return <VideoHommageV1 items={shown} more={more} skinVariant={skinVariant} language={language} onSourcesExpired={() => router.refresh()} />;
   }
 
   if (host === null) return null;
@@ -61,4 +72,20 @@ export function VideoHommageV1Section({ skinVariant, language, items, publicPlay
       {rubrique}
     </>
   );
+}
+
+/**
+ * 10-B3-D — les vidéos supplémentaires de la page publique : annoncées par
+ * leur nombre, signées seulement à la demande du visiteur. Une vidéo que le
+ * serveur ne signe plus (droits fermés, version retirée, échéance) est
+ * simplement absente ; aucune : « indisponible ».
+ */
+function publicMore(items: readonly VideoDraftItem[], deferred: PublicVideoDeferredMap | undefined, load: PublicVideoMoreLoader | null): VideoHommageMoreSource | undefined {
+  if (deferred === undefined || load === null) return undefined;
+  const wanted = items.filter((item) => Object.prototype.hasOwnProperty.call(deferred, item.id));
+  if (wanted.length === 0) return undefined;
+  return {
+    count: wanted.length,
+    load: async () => publicVideoItems(wanted, await load(wanted.map((item) => item.id))),
+  };
 }
