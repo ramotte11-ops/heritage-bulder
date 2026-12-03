@@ -473,7 +473,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "videoStep.summaryReselect": "Por seleccionar de nuevo: {count}",
   "videoStep.replaceRoom": "Para reemplazarlo: un vídeo de {duration} como máximo",
   "videoStep.reselectNotice": "Algunos vídeos ya no están disponibles en este dispositivo, por ejemplo tras cerrar o recargar la página. Sus títulos y su orden se conservan: basta con seleccionarlos de nuevo.",
-  "videoStep.errorTooLarge": "Este archivo es demasiado pesado: un vídeo puede ocupar hasta {gigabytes} GB. Elija una versión más ligera de este vídeo.",
+  "videoStep.errorTooLarge": "Este archivo es demasiado grande: un vídeo puede ocupar hasta {gigabytes} GB. Elija una versión más ligera de este vídeo.",
   "videoStep.refusedPhysicalCap": "Las versiones anteriores de sus vídeos aún se están eliminando. Vuelva a intentarlo en unos minutos.",
   "contributionsScene.title": "Contribuciones de los seres queridos",
   "contributionsScene.subtitle": "Recuerdos, pensamientos y palabras de amor compartidos por la familia y los amigos en memoria de {name}.",

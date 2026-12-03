@@ -138,7 +138,8 @@ begin
     from public.memorial_videos v
    where v.memorial_id = p_memorial_id
      and public.memorial_video_holds_provider_resource_v1(v.memorial_id, v.status, v.mux_asset_id, v.mux_upload_id,
-           v.upload_expires_at, v.deleted_at, v.deletion_verified_at, v_settings.video_late_asset_window);
+           v.upload_expires_at, v.deleted_at, v.deletion_verified_at, v.updated_at,
+           v_settings.video_late_asset_window, make_interval(secs => v_settings.video_upload_timeout_seconds));
   if v_physical + 1 > v_settings.video_physical_rows_cap then
     return query select 'refused_physical_cap'::text, null::uuid;
     return;

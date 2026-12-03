@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { isVideoFileSizeAdmissible, VIDEO_CAPACITY, VIDEO_DRAFT_STRUCTURAL_MAX, VIDEO_SCENE_SIZE } from "./video-capacity";
+import { isVideoFileSizeAdmissible, VIDEO_CAPACITY, VIDEO_DRAFT_STRUCTURAL_MAX, VIDEO_SCENE_SIZE, VIDEO_UPLOAD_TIMEOUT_SECONDS } from "./video-capacity";
 import { VIDEO_HOMMAGE_MAX_TOTAL_SECONDS, VIDEO_HOMMAGE_MAX_VIDEOS } from "./video-hommage";
 
 /**
@@ -23,6 +23,13 @@ describe("10-B3-C — capacité vidéo : SQL et TypeScript identiques", () => {
     expect(Number(sqlDefault("complete_video_total_ms"))).toBe(VIDEO_CAPACITY.totalMs);
     expect(Number(sqlDefault("video_physical_rows_cap"))).toBe(VIDEO_CAPACITY.physicalResources);
     expect(Number(sqlDefault("video_file_max_bytes"))).toBe(VIDEO_CAPACITY.fileMaxBytes);
+    expect(Number(sqlDefault("video_upload_timeout_seconds"))).toBe(VIDEO_UPLOAD_TIMEOUT_SECONDS);
+  });
+
+  it("R1 : délai d'envoi de 6 h, dans la plage Mux, distinct du bail de réconciliation", () => {
+    expect(VIDEO_UPLOAD_TIMEOUT_SECONDS).toBe(21_600);
+    expect(MIGRATION).toContain("video_upload_timeout_seconds between 60 and 604800");
+    expect(MIGRATION).toContain("add column video_late_asset_window interval not null default interval '24 hours'");
   });
 
   it("décisions PO : 6 vidéos, 20 minutes, 18 ressources, 2 Go décimaux", () => {

@@ -306,11 +306,11 @@ describe("10-B3-D — « Voir plus de vidéos »", () => {
     expect(load).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "See more videos" }));
     expect(load).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Preparing the videos…")).toBeTruthy();
+    expect(screen.getByText("Preparing videos…")).toBeTruthy();
     await act(async () => resolve(six.slice(3)));
     expect(screen.getByRole("region", { name: "Additional videos" }).querySelector("video")!.getAttribute("src")).toBe("blob:heritage/d");
     // Refermer puis rouvrir ne redemande rien.
-    fireEvent.click(screen.getByRole("button", { name: "Hide the additional videos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide additional videos" }));
     fireEvent.click(screen.getByRole("button", { name: "See more videos" }));
     expect(load).toHaveBeenCalledTimes(1);
     expect(play).not.toHaveBeenCalled();
@@ -322,7 +322,7 @@ describe("10-B3-D — « Voir plus de vidéos »", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Ver más vídeos" })));
     expect(screen.getByText("Estos vídeos no se pueden mostrar en este momento.")).toBeTruthy();
     expect(container.querySelectorAll("video")).toHaveLength(1);
-    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Intentar de nuevo" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Reintentar" })));
     expect(load).toHaveBeenCalledTimes(2);
   });
 

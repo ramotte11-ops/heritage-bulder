@@ -35,6 +35,15 @@ export const VIDEO_CAPACITY = Object.freeze({
  */
 export const VIDEO_DRAFT_STRUCTURAL_MAX = 20;
 
+/**
+ * 10-B3-C+D-R1 — `video_upload_timeout_seconds` : délai demandé à Mux pour une
+ * NOUVELLE adresse d'envoi direct (6 h, décision PO ; Mux accepte 60 à
+ * 604 800 s). `upload_expires_at` reste la durée RENVOYÉE par Mux ; une
+ * adresse déjà délivrée n'est jamais prolongée. Distinct du bail technique de
+ * réconciliation (`p_claim_seconds`, au plus 3 600 s).
+ */
+export const VIDEO_UPLOAD_TIMEOUT_SECONDS = 21_600;
+
 /** Taille déclarée admissible (octets entiers, positifs, au plus 2 Go décimaux). */
 export function isVideoFileSizeAdmissible(bytes: number): boolean {
   return Number.isSafeInteger(bytes) && bytes > 0 && bytes <= VIDEO_CAPACITY.fileMaxBytes;

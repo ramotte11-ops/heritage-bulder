@@ -256,6 +256,73 @@ describe("VID-07 — réconciliation (notification manquée)", () => {
   });
 });
 
+describe("10-B3-C+D-R1 — adresse d'envoi terminale sans asset : preuve avant libération", () => {
+  const terminal = (status: "cancelled" | "errored" | "rejected") =>
+    ({ videoId: `t-${status}`, memorialId: "m", status, uploadId: "up-t", assetId: null, uploadExpiresAt: "2026-11-25T10:00:00.000Z" });
+  const staleBefore = "2026-11-25T11:58:00.000Z";
+
+  it("envoi expiré chez Mux, aucun asset : la suppression n'est confirmée qu'après lecture de l'état", async () => {
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("cancelled")]) });
+    const m = mux({ getUpload: vi.fn(async () => ({ status: "timed_out" as const, assetId: null })) });
+    const { s } = service(r, m);
+    await expect(s.reconcile({ staleBefore })).resolves.toEqual({ examined: 1, applied: 1 });
+    expect(m.getUpload).toHaveBeenCalledWith("up-t");
+    expect(m.deleteAsset).not.toHaveBeenCalled();
+    expect(r.confirmDeleted).toHaveBeenCalledWith("t-cancelled");
+  });
+
+  it("envoi encore ouvert (annulation locale, échec fournisseur) : annulé chez Mux, revérifié, puis confirmé", async () => {
+    const getUpload = vi.fn()
+      .mockResolvedValueOnce({ status: "waiting" as const, assetId: null })
+      .mockResolvedValueOnce({ status: "cancelled" as const, assetId: null });
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("errored")]) });
+    const m = mux({ getUpload });
+    const { s } = service(r, m);
+    await s.reconcile({ staleBefore });
+    expect(m.cancelUpload).toHaveBeenCalledWith("up-t");
+    expect(getUpload).toHaveBeenCalledTimes(2);
+    expect(r.confirmDeleted).toHaveBeenCalledWith("t-errored");
+  });
+
+  it("annulation non effective chez Mux (toujours en attente) ou état inconnu : RIEN n'est confirmé", async () => {
+    for (const status of ["waiting", "unknown"] as const) {
+      const r = repo({ listToReconcile: vi.fn(async () => [terminal("cancelled")]) });
+      const { s } = service(r, mux({ getUpload: vi.fn(async () => ({ status, assetId: null })) }));
+      await expect(s.reconcile({ staleBefore })).resolves.toEqual({ examined: 1, applied: 0 });
+      expect(r.confirmDeleted).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asset créé par l'envoi après la clôture locale : supprimé chez Mux avant toute confirmation", async () => {
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("rejected")]) });
+    const m = mux({ getUpload: vi.fn(async () => ({ status: "asset_created" as const, assetId: "as-late" })) });
+    const { s } = service(r, m);
+    await s.reconcile({ staleBefore });
+    expect(m.deleteAsset).toHaveBeenCalledWith("as-late");
+    expect(r.confirmDeleted).toHaveBeenCalledWith("t-rejected");
+  });
+
+  it("envoi inconnu de Mux : recherche des assets issus de l'envoi, suppression, puis confirmation", async () => {
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("cancelled")]) });
+    const m = mux({
+      getUpload: vi.fn(async () => { throw new MuxApiError("getUpload", 404); }),
+      listAssetsFromUpload: vi.fn(async () => ["as-x"]),
+    });
+    const { s } = service(r, m);
+    await s.reconcile({ staleBefore });
+    expect(m.listAssetsFromUpload).toHaveBeenCalledWith("up-t");
+    expect(m.deleteAsset).toHaveBeenCalledWith("as-x");
+    expect(r.confirmDeleted).toHaveBeenCalledWith("t-cancelled");
+  });
+
+  it("Mux indisponible : aucune confirmation, la ligne reste à réconcilier", async () => {
+    const r = repo({ listToReconcile: vi.fn(async () => [terminal("cancelled")]) });
+    const { s } = service(r, mux({ getUpload: vi.fn(async () => { throw new Error("down"); }) }));
+    await expect(s.reconcile({ staleBefore })).resolves.toEqual({ examined: 1, applied: 0 });
+    expect(r.confirmDeleted).not.toHaveBeenCalled();
+  });
+});
+
 describe("VID-09 — remplacement d'une vidéo publiée", () => {
   it("remplaçante acceptée alors que l'ancienne est publiée : la base la garde (aucun asset rendu), rien n'est supprimé chez Mux", async () => {
     const { m, s } = service(repo({ applyEvent: vi.fn(async () => ({ outcome: "accepted" as const, videoId: "new", assetToDelete: null, supersededAsset: null })) }));

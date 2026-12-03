@@ -89,11 +89,25 @@ vc_republish() {
             where v.memorial_id='$1' and v.status='ready'));" >/dev/null
 }
 vc_settings() { $DB -c "update memorial_access_settings set $*;" >/dev/null; }
-VC_DEFAULTS="complete_video_slots=6, complete_video_total_ms=1200000, video_physical_rows_cap=18, video_file_max_bytes=2000000000, video_late_asset_window=interval '24 hours'"
+VC_DEFAULTS="complete_video_slots=6, complete_video_total_ms=1200000, video_physical_rows_cap=18, video_file_max_bytes=2000000000, video_late_asset_window=interval '24 hours', video_upload_timeout_seconds=21600"
+# 10-B3-C+D-R1 : the provider-resource predicate of ONE row, with the in-force settings.
+vc_holds() {
+  vc_q "select count(*) from memorial_videos v, memorial_access_settings s where s.id and v.id='$1'
+          and memorial_video_holds_provider_resource_v1(v.memorial_id,v.status,v.mux_asset_id,v.mux_upload_id,v.upload_expires_at,
+                v.deleted_at,v.deletion_verified_at,v.updated_at,s.video_late_asset_window,make_interval(secs => s.video_upload_timeout_seconds));"
+}
+vc_exp() { vc_q "select coalesce(to_char(upload_expires_at at time zone 'UTC','YYYY-MM-DD HH24:MI:SS.US'),'-') from memorial_videos where id='$1';"; }
+# Claims ONE row, put first in the claim order (updated_at in the past), and reports whether it was this row.
+vc_claim_one() {
+  vc_q "update memorial_videos set updated_at=timestamptz '2000-01-01' where id='$1';" >/dev/null
+  vc_q "select count(*) from claim_memorial_videos_for_reconcile_v1(gen_random_uuid(), now(), 1, 600) c where c.video_id='$1';"
+}
 
 # --- S15. Settings: values, bounds, no administrative path ------------------
-check "10-B3-C S15: settings 6 videos | 1 200 000 ms | 18 resources | 2 000 000 000 bytes (decimal) | 24 h" "6|1200000|18|2000000000|24:00:00" \
-  "$(vc_q "select complete_video_slots||'|'||complete_video_total_ms||'|'||video_physical_rows_cap||'|'||video_file_max_bytes||'|'||video_late_asset_window from memorial_access_settings;")"
+check "10-B3-C S15: settings 6 videos | 1 200 000 ms | 18 resources | 2 000 000 000 bytes (decimal) | 24 h | upload 21 600 s" "6|1200000|18|2000000000|24:00:00|21600" \
+  "$(vc_q "select complete_video_slots||'|'||complete_video_total_ms||'|'||video_physical_rows_cap||'|'||video_file_max_bytes||'|'||video_late_asset_window||'|'||video_upload_timeout_seconds from memorial_access_settings;")"
+check "10-B3-C+D-R1 S15: upload timeout outside the Mux range (59 s, 604 801 s) is refused" "refused|refused" \
+  "$($DB -c "update memorial_access_settings set video_upload_timeout_seconds=59;" >/dev/null 2>&1 && echo accepted || echo refused)|$($DB -c "update memorial_access_settings set video_upload_timeout_seconds=604801;" >/dev/null 2>&1 && echo accepted || echo refused)"
 check "10-B3-C S15: out-of-bounds settings are refused (0 slots; physical cap under twice the slots)" "refused|refused" \
   "$($DB -c "update memorial_access_settings set complete_video_slots=0;" >/dev/null 2>&1 && echo accepted || echo refused)|$($DB -c "update memorial_access_settings set video_physical_rows_cap=11;" >/dev/null 2>&1 && echo accepted || echo refused)"
 check "10-B3-C S15: no client and not service_role may write the settings" "false|false|false" \
@@ -104,11 +118,11 @@ check "10-B3-C S16: no capacity literal left in the in-force reservation and fin
   "$(vc_q "select pg_get_functiondef('public.reserve_memorial_video_upload_v1'::regproc) ~ '> 3\M'")|$(vc_q "select pg_get_functiondef('public.reserve_memorial_video_upload_v1'::regproc) like '%600000%'")|$(vc_q "select pg_get_functiondef('public.apply_memorial_video_event_v1'::regproc) ~ '> 3\M'")|$(vc_q "select pg_get_functiondef('public.apply_memorial_video_event_v1'::regproc) like '%600000%'")"
 check "10-B3-C S16: the 11-C terminal closure and the 11-D late-asset branch are still in the final acceptance" "t|t|t" \
   "$(vc_q "select pg_get_functiondef('public.apply_memorial_video_event_v1'::regproc) like '%permanently_deleted_at is not null%'")|$(vc_q "select pg_get_functiondef('public.apply_memorial_video_event_v1'::regproc) like '%inventory_revision=inventory_revision+1%'")|$(vc_q "select pg_get_functiondef('public.apply_memorial_video_event_v1'::regproc) like '%v_outcome := ''delete_asset''%'")"
-for fn in "public.reserve_memorial_video_upload_v1(uuid,uuid,text,integer)" "public.apply_memorial_video_event_v1(text,text,uuid,text,text,text,integer)" "public.read_memorial_video_occupancy_v1(uuid)"; do
+for fn in "public.reserve_memorial_video_upload_v1(uuid,uuid,text,integer)" "public.apply_memorial_video_event_v1(text,text,uuid,text,text,text,integer)" "public.read_memorial_video_occupancy_v1(uuid)" "public.claim_memorial_videos_for_reconcile_v1(uuid,timestamptz,integer,integer)"; do
   check "10-B3-C S17: $fn executable by service_role only, SECURITY DEFINER, empty search_path" "false|false|true|true|true" \
     "$(vc_q "select has_function_privilege('anon','$fn','EXECUTE')||'|'||has_function_privilege('authenticated','$fn','EXECUTE')||'|'||has_function_privilege('service_role','$fn','EXECUTE')||'|'||p.prosecdef||'|'||(p.proconfig @> array['search_path=\"\"']) from pg_proc p where p.oid='$fn'::regprocedure;")"
 done
-for fn in "public.memorial_video_holds_provider_resource_v1(uuid,text,text,text,timestamptz,timestamptz,timestamptz,interval)" "public.guard_video_composition_v1()" "public.video_composition_count_v1(jsonb)"; do
+for fn in "public.memorial_video_holds_provider_resource_v1(uuid,text,text,text,timestamptz,timestamptz,timestamptz,timestamptz,interval,interval)" "public.guard_video_composition_v1()" "public.video_composition_count_v1(jsonb)"; do
   check "10-B3-C S17: internal $fn executable by no role" "false|false|false" \
     "$(vc_q "select has_function_privilege('anon','$fn','EXECUTE')||'|'||has_function_privilege('authenticated','$fn','EXECUTE')||'|'||has_function_privilege('service_role','$fn','EXECUTE');")"
 done
@@ -201,20 +215,77 @@ vc_q "select confirm_memorial_video_deleted_v1('$VC_FIRST_DEL');" >/dev/null
 check "10-B3-C recovery: one deletion confirmed -> exactly one admission possible again" "17|reserved|refused_physical_cap" \
   "$(vc_occ "$VC_R" | cut -d'|' -f2)|$(vc_res "$VC_R" v-1 100000 | cut -d'|' -f1)|$(vc_res "$VC_R" v-2 100000 | cut -d'|' -f1)"
 
-# --- Late-discovered asset ----------------------------------------------------
+# --- 10-B3-C+D-R1. 6 h uploads, expiry, late assets: no release on time alone
 VC_L=$(vc_unpublished b3cd-late)
-VC_L1=$(vc_res "$VC_L" v-1 1000); VC_L1="${VC_L1##*|}"
-vc_attach "$VC_L1" "now() - interval '2 days'"
-vc_res "$VC_L" v-2 1000 >/dev/null   # the expired upload is cancelled by this reservation
-check "10-B3-C late asset: an upload expired beyond the late-asset window holds no provider resource" "cancelled|upload_expired|0" \
-  "$(vc_status "$VC_L1")|$(vc_q "select count(*) from memorial_videos v where v.id='$VC_L1' and memorial_video_holds_provider_resource_v1(v.memorial_id,v.status,v.mux_asset_id,v.mux_upload_id,v.upload_expires_at,v.deleted_at,v.deletion_verified_at,interval '24 hours');")"
-check "10-B3-C late asset: the asset discovered afterwards (reconciliation event) -> delete_asset, and it counts again until confirmed" "delete_asset|as-$VC_L1|-|1|0" \
-  "$(vc_ev upload_asset_created "$VC_L1" null "reconcile:$VC_L1:asset_created")|$(vc_q "select count(*) from memorial_videos v where v.id='$VC_L1' and memorial_video_holds_provider_resource_v1(v.memorial_id,v.status,v.mux_asset_id,v.mux_upload_id,v.upload_expires_at,v.deleted_at,v.deletion_verified_at,interval '24 hours');")|$(vc_q "select confirm_memorial_video_deleted_v1('$VC_L1');" >/dev/null; vc_q "select count(*) from memorial_videos v where v.id='$VC_L1' and memorial_video_holds_provider_resource_v1(v.memorial_id,v.status,v.mux_asset_id,v.mux_upload_id,v.upload_expires_at,v.deleted_at,v.deletion_verified_at,interval '24 hours');")"
-VC_L3=$(vc_res "$VC_L" v-3 1000); VC_L3="${VC_L3##*|}"
-vc_attach "$VC_L3" "now() - interval '1 hour'"
-vc_q "select cancel_memorial_video_upload_v1('$(vc_owner "$VC_L")','$VC_L','$VC_L3');" >/dev/null
-check "10-B3-C late asset: a cancelled upload still inside the late-asset window keeps counting (an asset may still appear)" "1" \
-  "$(vc_q "select count(*) from memorial_videos v where v.id='$VC_L3' and memorial_video_holds_provider_resource_v1(v.memorial_id,v.status,v.mux_asset_id,v.mux_upload_id,v.upload_expires_at,v.deleted_at,v.deletion_verified_at,interval '24 hours');")"
+VC_L1=$(vc_res "$VC_L" v-1 1000); VC_L1="${VC_L1##*|}"; vc_attach "$VC_L1" "now() + interval '5 hours'"   # 6 h upload, 1 h elapsed
+VC_L2=$(vc_res "$VC_L" v-2 1000); VC_L2="${VC_L2##*|}"; vc_attach "$VC_L2" "now() + interval '1 hour'"    # 6 h upload, 5 h elapsed
+VC_LH=$(vc_res "$VC_L" v-h 1000); VC_LH="${VC_LH##*|}"; vc_attach "$VC_LH" "now() + interval '20 minutes'" # HISTORICAL 1 h permission
+VC_L1_EXP=$(vc_exp "$VC_L1"); VC_L2_EXP=$(vc_exp "$VC_L2"); VC_LH_EXP=$(vc_exp "$VC_LH")
+vc_res "$VC_L" v-3 1000 >/dev/null   # runs the expiry sweep of this memorial
+check "10-B3-C+D-R1: active 6 h uploads after 1 h and after 5 h survive the expiry sweep, deadlines untouched" "uploading|-|uploading|-|t|t" \
+  "$(vc_status "$VC_L1")|$(vc_status "$VC_L2")|$([ "$VC_L1_EXP" = "$(vc_exp "$VC_L1")" ] && echo t || echo f)|$([ "$VC_L2_EXP" = "$(vc_exp "$VC_L2")" ] && echo t || echo f)"
+check "10-B3-C+D-R1: a historical 1 h permission keeps its own deadline (never extended to 6 h) and stays usable until then" "uploading|-|t" \
+  "$(vc_status "$VC_LH")|$([ "$VC_LH_EXP" = "$(vc_exp "$VC_LH")" ] && echo t || echo f)"
+check "10-B3-C+D-R1: active uploads are counted as provider resources and as commercial places" "1|1|1|4|4" \
+  "$(vc_holds "$VC_L1")|$(vc_holds "$VC_L2")|$(vc_holds "$VC_LH")|$(vc_occ "$VC_L" | cut -d'|' -f2)|$(vc_occ "$VC_L" | cut -d'|' -f3)"
+vc_q "update memorial_videos set upload_expires_at = now() - interval '10 minutes' where id='$VC_LH';" >/dev/null   # its 1 h elapsed
+VC_L4=$(vc_res "$VC_L" v-4 1000); VC_L4="${VC_L4##*|}"; vc_attach "$VC_L4" "now() - interval '1 minute'"   # 6 h elapsed
+vc_res "$VC_L" v-5 1000 >/dev/null
+check "10-B3-C+D-R1: expiry after 6 h (and of the historical 1 h permission) -> cancelled upload_expired; the active ones untouched" "cancelled|upload_expired|cancelled|upload_expired|uploading|-" \
+  "$(vc_status "$VC_L4")|$(vc_status "$VC_LH")|$(vc_status "$VC_L1")"
+check "10-B3-C+D-R1: an expired upload without proof of cleanup keeps counting (no release on the deadline alone)" "1|1" \
+  "$(vc_holds "$VC_L4")|$(vc_holds "$VC_LH")"
+VC_L6=$(vc_res "$VC_L" v-6 1000); VC_L6="${VC_L6##*|}"; vc_attach "$VC_L6" "now() + interval '5 hours'"
+VC_L6_EXP=$(vc_exp "$VC_L6")
+check "10-B3-C+D-R1: voluntary cancellation before expiry -> cancelled upload_cancelled, deadline unchanged, still counted until proof" "cancelled|cancelled|upload_cancelled|t|1" \
+  "$(vc_q "select outcome from cancel_memorial_video_upload_v1('$(vc_owner "$VC_L")','$VC_L','$VC_L6');")|$(vc_status "$VC_L6")|$([ "$VC_L6_EXP" = "$(vc_exp "$VC_L6")" ] && echo t || echo f)|$(vc_holds "$VC_L6")"
+
+# Reconciliation: terminal upload without asset -> claimed, verified at Mux (simulated), confirmed.
+VC_L7=$(vc_res "$VC_L" v-7 1000); VC_L7="${VC_L7##*|}"; vc_attach "$VC_L7" "now() - interval '2 days'"
+vc_res "$VC_L" v-8 1000 >/dev/null   # the expired upload is cancelled by this reservation
+check "10-B3-C+D-R1: an upload expired 2 days ago (beyond the 24 h window) without proof still counts" "cancelled|upload_expired|1" \
+  "$(vc_status "$VC_L7")|$(vc_holds "$VC_L7")"
+check "10-B3-C+D-R1: the reconciliation claims the terminal upload-only row; a second claim during the lease does not" "1|0" \
+  "$(vc_claim_one "$VC_L7")|$(vc_q "select count(*) from claim_memorial_videos_for_reconcile_v1(gen_random_uuid(), now(), 100, 600) c where c.video_id='$VC_L7';")"
+check "10-B3-C+D-R1: the historical VID-07 reconciliation list offers the same row" "1" \
+  "$(vc_q "select count(*) from list_memorial_videos_to_reconcile_v1(now() + interval '1 day', 200) l where l.video_id='$VC_L7';")"
+vc_q "update memorial_videos set reconcile_claimed_until = now() - interval '1 second' where id='$VC_L7';" >/dev/null   # interrupted worker: lease over
+check "10-B3-C+D-R1: interrupted reconciliation (lease expired, nothing confirmed) -> claimed again, still counted" "1|1" \
+  "$(vc_claim_one "$VC_L7")|$(vc_holds "$VC_L7")"
+vc_q "select confirm_memorial_video_deleted_v1('$VC_L7');" >/dev/null   # Mux upload verified timed_out/cancelled, no asset
+vc_q "update memorial_videos set reconcile_claimed_until = null where id='$VC_L7';" >/dev/null
+check "10-B3-C+D-R1: proof of cleanup AND window elapsed -> released, no longer claimed; the row stays (family sees why)" "0|0|cancelled|upload_expired" \
+  "$(vc_holds "$VC_L7")|$(vc_claim_one "$VC_L7")|$(vc_status "$VC_L7")"
+vc_q "select confirm_memorial_video_deleted_v1('$VC_L4');" >/dev/null
+check "10-B3-C+D-R1: proof of cleanup but window NOT elapsed (expired 1 min ago) -> still counted (minimal surveillance)" "1" "$(vc_holds "$VC_L4")"
+check "10-B3-C+D-R1: event AFTER the 24 h window on a released row -> delete_asset, no resurrection, counted and reconciled again" "delete_asset|as-$VC_L7|-|cancelled|upload_expired|1|1" \
+  "$(vc_ev upload_asset_created "$VC_L7" null "reconcile:$VC_L7:asset_created")|$(vc_status "$VC_L7")|$(vc_holds "$VC_L7")|$(vc_claim_one "$VC_L7")"
+vc_q "select confirm_memorial_video_deleted_v1('$VC_L7');" >/dev/null
+check "10-B3-C+D-R1: ... the late asset's deletion confirmed -> released again; the same event replayed changes nothing" "0|duplicate|0" \
+  "$(vc_holds "$VC_L7")|$(vc_ev upload_asset_created "$VC_L7" null "reconcile:$VC_L7:asset_created" | cut -d'|' -f1)|$(vc_holds "$VC_L7")"
+
+# Lost provider response: the upload may exist at Mux, its address was never delivered.
+VC_L9=$(vc_res "$VC_L" v-9 1000); VC_L9="${VC_L9##*|}"
+vc_q "select fail_memorial_video_upload_v1('$VC_L9','hosting_unavailable');" >/dev/null
+check "10-B3-C+D-R1: lost response (created at Mux, no id stored) -> errored, counted for the upload timeout + window" "errored|hosting_unavailable|1" \
+  "$(vc_status "$VC_L9")|$(vc_holds "$VC_L9")"
+vc_q "update memorial_videos set updated_at = now() - interval '29 hours' where id='$VC_L9';" >/dev/null
+check "10-B3-C+D-R1: ... still counted 29 h later (6 h + 24 h not elapsed)" "1" "$(vc_holds "$VC_L9")"
+vc_q "update memorial_videos set updated_at = now() - interval '31 hours' where id='$VC_L9';" >/dev/null
+check "10-B3-C+D-R1: ... released after 6 h + 24 h (no address ever delivered); a late asset counts again and is deleted" "0|delete_asset|as-$VC_L9|-|1|errored|hosting_unavailable" \
+  "$(vc_holds "$VC_L9")|$(vc_ev upload_asset_created "$VC_L9" null)|$(vc_holds "$VC_L9")|$(vc_status "$VC_L9")"
+
+# Saturation by expired uploads, effective release after proof.
+VC_SAT=$(vc_unpublished b3cd-sat)
+vc_settings "complete_video_slots=1, video_physical_rows_cap=2"
+VC_S1=$(vc_res "$VC_SAT" v-1 1000); VC_S1="${VC_S1##*|}"; vc_attach "$VC_S1" "now() - interval '2 days'"
+VC_S2=$(vc_res "$VC_SAT" v-1 1000); VC_S2="${VC_S2##*|}"; vc_attach "$VC_S2" "now() - interval '2 days'"
+check "10-B3-C+D-R1 saturation: two expired uploads without proof fill the physical guard -> refused_physical_cap, nothing deleted" "refused_physical_cap|2|2" \
+  "$(vc_res "$VC_SAT" v-1 1000 | cut -d'|' -f1)|$(vc_occ "$VC_SAT" | cut -d'|' -f2)|$(vc_q "select count(*) from memorial_videos where memorial_id='$VC_SAT';")"
+vc_q "select confirm_memorial_video_deleted_v1('$VC_S1');" >/dev/null
+check "10-B3-C+D-R1 saturation: one cleanup proven (window elapsed) -> exactly one admission possible again, the guard full again" "1|reserved|2" \
+  "$(vc_occ "$VC_SAT" | cut -d'|' -f2)|$(vc_res "$VC_SAT" v-1 1000 | cut -d'|' -f1)|$(vc_occ "$VC_SAT" | cut -d'|' -f2)"
+vc_settings "$VC_DEFAULTS"
 
 # --- S14. Draft composition guard (HD417) -------------------------------------
 VC_G=$(vc_unpublished b3cd-draft)
@@ -287,13 +358,16 @@ check "10-B3-C S11-A: restoration -> the last authorised snapshot is public agai
 # --- S11-B. Permanent deletion: closure, inventory, purge, late events -------
 VC_X=$(vc_unpublished b3cd-delete)
 for i in 1 2 3 4 5 6; do vc_ready "$VC_X" "v-$i" 100000 >/dev/null; done
-VC_XP=$(vc_res "$VC_X" v-1 100000); VC_XP="${VC_XP##*|}"; vc_attach "$VC_XP"   # an upload still in flight
+VC_XP=$(vc_res "$VC_X" v-1 100000); VC_XP="${VC_XP##*|}"; vc_attach "$VC_XP" "now() + interval '6 hours'"   # a 6 h upload still in flight
+VC_XR=$(vc_res "$VC_X" v-2 100000); VC_XR="${VC_XR##*|}"   # reserved; its Mux upload will answer after the closure
 VC_X_OWNER=$(vc_owner "$VC_X"); VC_X_AUTH=$(vc_q "select auth_user_id from owners where id='$VC_X_OWNER';")
 VC_X_INTENT=$(vc_q "select (owner_memorial_deletion_v1('$VC_X','$VC_X_OWNER','$VC_X_AUTH','open','draft')->>'intent');")
 check "10-B3-C S11-B: permanent deletion -> terminal closure" "closed" \
   "$(vc_q "select owner_memorial_deletion_v1('$VC_X','$VC_X_OWNER','$VC_X_AUTH','confirm','draft','$VC_X_INTENT')->>'outcome';")"
-check "10-B3-C S11-B: closed -> no new reservation; the 7 provider resources stay counted until the purge is verified" "refused_archived|7" \
+check "10-B3-C S11-B: closed -> no new reservation; the 8 provider resources stay counted until the purge is verified" "refused_archived|8" \
   "$(vc_res "$VC_X" v-9 1000 | cut -d'|' -f1)|$(vc_occ "$VC_X" | cut -d'|' -f2)"
+check "10-B3-C+D-R1 S11-B: an upload created during the closure -> not_reserved (no address handed out), upload id kept for the purge, counted" "not_reserved|up-$VC_XR|1|0" \
+  "$(vc_q "select attach_memorial_video_upload_v1('$VC_XR','up-$VC_XR', now() + interval '6 hours');")|$(vc_q "select mux_upload_id from memorial_videos where id='$VC_XR';")|$(vc_holds "$VC_XR")|$(vc_claim_one "$VC_XR")"
 # Isolation: other suites leave purges queued in the same database; this
 # memorial is put first in the claim order (next_attempt_at in the past)
 # without touching any other row.
@@ -301,20 +375,22 @@ vc_q "update memorial_deletion_queue set storage_check_after=clock_timestamp()-i
 VC_CLAIM=$(vc_q "select claim_memorial_deletion_purge_v1()::text;")
 check "10-B3-C S11-B: inventory -> the purge claim lists the provider objects of this memorial (in batches)" "$VC_X|4|true" \
   "$(echo "$VC_CLAIM" | python3 -c 'import json,sys; c=json.load(sys.stdin); print(c["memorial_id"]+"|"+str(len(c["videos"]))+"|"+str(c["videos_more"]).lower())')"
-check "10-B3-C S11-B: interrupted purge (Mux unavailable) -> nothing marked verified, all still counted" "t|7" \
-  "$(vc_q "select finish_memorial_deletion_purge_v1('$VC_X',($(printf "'%s'" "$VC_CLAIM")::jsonb->>'claim')::uuid,0,'mux_unavailable');")|$(vc_occ "$VC_X" | cut -d'|' -f2)"
+check "10-B3-C S11-B: interrupted purge (Mux unavailable) -> nothing marked verified, all still counted" "t|8" \
+  "$(vc_q "select finish_memorial_deletion_purge_v1('$VC_X',($(printf "'%s'" "$VC_CLAIM")::jsonb->>'claim')::uuid,$(vc_q "select inventory_revision from memorial_deletion_queue where memorial_id='$VC_X';"),'mux_unavailable');")|$(vc_occ "$VC_X" | cut -d'|' -f2)"
 check "10-B3-C S11-B: a late asset_ready after closure -> ignored; the video never comes back to life; inventory reopened" "ignored|-|-|uploading|t" \
   "$(vc_ev asset_ready "$VC_XP" 100000)|$(vc_q "select status from memorial_videos where id='$VC_XP';")|$(vc_q "select completed_at is null from memorial_deletion_queue where memorial_id='$VC_X';")"
 vc_q "update memorial_deletion_queue set next_attempt_at=timestamptz '2000-01-01', claim_id=null, claim_until=null where memorial_id='$VC_X';" >/dev/null
-for k in 1 2 3; do
+for k in 1 2 3 4 5; do
   VC_CLAIM=$(vc_q "select coalesce(claim_memorial_deletion_purge_v1()::text,'null');")
   [ "$VC_CLAIM" = "null" ] && break
   VC_REV=$(vc_q "select inventory_revision from memorial_deletion_queue where memorial_id='$VC_X';")
   vc_q "select finish_memorial_deletion_purge_v1('$VC_X',($(printf "'%s'" "$VC_CLAIM")::jsonb->>'claim')::uuid,$VC_REV,'finished');" >/dev/null
   vc_q "update memorial_deletion_queue set next_attempt_at=timestamptz '2000-01-01' where memorial_id='$VC_X';" >/dev/null
 done
-check "10-B3-C S11-B: purge resumed to completion -> every provider object verified, none left counted; no video playable" "0|0|t" \
-  "$(vc_occ "$VC_X" | cut -d'|' -f2)|$(vc_q "select count(*) from memorial_videos where memorial_id='$VC_X' and status in ('ready','superseded');")|$(vc_q "select completed_at is not null from memorial_deletion_queue where memorial_id='$VC_X';")"
+check "10-B3-C S11-B: purge resumed to completion -> every provider object verified; only the upload created during the closure (6 h deadline + 24 h surveillance) still counted; no video playable" "1|1|0|0|t" \
+  "$(vc_occ "$VC_X" | cut -d'|' -f2)|$(vc_holds "$VC_XR")|$(vc_q "select count(*) from memorial_videos where memorial_id='$VC_X' and deletion_verified_at is null;")|$(vc_q "select count(*) from memorial_videos where memorial_id='$VC_X' and status in ('ready','superseded');")|$(vc_q "select completed_at is not null from memorial_deletion_queue where memorial_id='$VC_X';")"
+vc_q "update memorial_videos set upload_expires_at = now() - interval '25 hours' where id='$VC_XR';" >/dev/null   # its last deadline + 24 h elapsed
+check "10-B3-C+D-R1 S11-B: purge verified AND surveillance elapsed -> nothing left counted" "0" "$(vc_occ "$VC_X" | cut -d'|' -f2)"
 check "10-B3-C S11-B: an event after the completed purge -> ignored; no resurrection" "ignored|0" \
   "$(vc_ev asset_ready "$VC_XP" 100000 | cut -d'|' -f1)|$(vc_q "select count(*) from memorial_videos where memorial_id='$VC_X' and status in ('ready','superseded');")"
 

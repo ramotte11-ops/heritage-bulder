@@ -11,7 +11,11 @@
 --    le verrou de l'hommage déjà pris en tête de fonction ;
 --  * un remplacement sans croissance (même créneau, durée mesurée au plus
 --    égale à celle de la version qu'il remplace) n'est jamais rejeté pour
---    capacité, y compris après une baisse des réglages.
+--    capacité, y compris après une baisse des réglages ;
+--  * (R1) branche « asset arrivé pour une vidéo qui n'est plus voulue » :
+--    un asset NOUVEAU sur une ligne refusée, en échec ou annulée remet
+--    deleted_at à nul (la preuve de nettoyage ne vaut plus) — la ressource
+--    recompte et la réconciliation la reprend jusqu'à suppression confirmée.
 -- Intacts : journal d'idempotence, fermeture terminale 11-C (événements
 -- tardifs ignorés et inventaire de purge rouvert), conservation des
 -- anciennes versions publiques (VID-09), suppression des assets arrivés
@@ -137,7 +141,10 @@ begin
       update public.memorial_videos v
          set mux_asset_id = coalesce(v.mux_asset_id, p_asset_id),
              status = case when v.status='deleted' then 'deletion_requested' else v.status end,
-             deleted_at = case when v.status='deleted' then null else v.deleted_at end,
+             -- 10-B3-C+D-R1 : un asset NOUVEAU sur une ligne terminale annule la
+             -- preuve de nettoyage (deleted_at) : la ressource recompte et la
+             -- réconciliation la reprend tant que sa suppression n'est pas confirmée.
+             deleted_at = case when v.status='deleted' or v.mux_asset_id is null then null else v.deleted_at end,
              updated_at = now()
        where v.id = v_row.id;
       v_outcome := 'delete_asset';
