@@ -94,8 +94,14 @@ export function createOwnerDraftBatchResolver(
     }
   }
 
-  return (request) =>
-    new Promise<ResolvedMedia | null>((resolve) => {
+  // The same media asked twice within this resolver's life (the
+  // publication checks the Hero, then assembles it) is answered once.
+  const answered = new Map<string, Promise<ResolvedMedia | null>>();
+  return (request) => {
+    const key = `${request.purpose}:${request.mediaId}`;
+    const known = answered.get(key);
+    if (known !== undefined) return known;
+    const answer = new Promise<ResolvedMedia | null>((resolve) => {
       queue.push({ request, resolve });
       if (!scheduled) {
         scheduled = true;
@@ -104,6 +110,9 @@ export function createOwnerDraftBatchResolver(
         setTimeout(() => void flush(), 0);
       }
     });
+    answered.set(key, answer);
+    return answer;
+  };
 }
 
 /**

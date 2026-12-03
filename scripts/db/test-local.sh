@@ -6618,6 +6618,7 @@ echo "== 10-B3-A+B: photo capacity, replacement intents, album variants and pagi
 $DB -f "$REPO_ROOT/scripts/db/photo-capacity-contract.sql"
 $DB -f "$REPO_ROOT/scripts/db/photo-capacity-renewal-contract.sql"
 source "$REPO_ROOT/scripts/db/photo-capacity-races.sh"
+$DB -f "$REPO_ROOT/scripts/db/photo-publication-500-contract.sql"
 
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then

@@ -4,7 +4,7 @@ import { createSupabaseMemorialPublicationRepository } from "@/lib/adapters/supa
 import { authorizeMemorialAccess } from "@/lib/auth/memorial-access";
 import { getHeritageActor } from "@/lib/auth/heritage-session";
 import type { HeritageActor } from "@/lib/auth/heritage-actor";
-import { createOwnerDraftMediaResolver } from "@/lib/memorial/assembly/owner-draft-media-resolver";
+import { createOwnerDraftBatchResolver } from "@/lib/memorial/assembly/owner-draft-batch-resolver";
 import type { MediaResolver } from "@/lib/memorial/assembly/media-resolver";
 import { createServerMediaEngineDeps } from "@/lib/media/server-media-engine";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
@@ -70,7 +70,11 @@ export async function publishMemorialForCurrentOwner(
         createServiceRoleSupabaseClient(),
       ),
       publicationRepository: createSupabaseMemorialPublicationRepository(readClient),
-      resolveMedia: createOwnerDraftMediaResolver(mediaEngine, actor, memorialId),
+      // 10-B3-A+B-R1 — one ownership proof, one read of the memorial's ready
+      // media, ONE grouped signature (Storage still proves every object
+      // exists), ownership proven again. Validation only: the signature is
+      // never an authorization — the transactional commit decides.
+      resolveMedia: createOwnerDraftBatchResolver(mediaEngine, actor, memorialId),
     },
     actor,
     { memorialId, expectedRevision, gallerySelection },
@@ -130,7 +134,11 @@ export async function publishFromPreviewForCurrentOwner(
         createServiceRoleSupabaseClient(),
       ),
       publicationRepository: createSupabaseMemorialPublicationRepository(readClient),
-      resolveMedia: createOwnerDraftMediaResolver(mediaEngine, actor, memorialId),
+      // 10-B3-A+B-R1 — one ownership proof, one read of the memorial's ready
+      // media, ONE grouped signature (Storage still proves every object
+      // exists), ownership proven again. Validation only: the signature is
+      // never an authorization — the transactional commit decides.
+      resolveMedia: createOwnerDraftBatchResolver(mediaEngine, actor, memorialId),
       isOwnerEmailVerified: (ownerId) => createEmailVerificationStore().isOwnerVerified(ownerId),
     },
     actor,
