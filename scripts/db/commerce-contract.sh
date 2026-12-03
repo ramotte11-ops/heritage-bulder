@@ -130,7 +130,7 @@ check "C1A: a test database cannot be removed nor switched live then back to tes
   "$($DB -c "delete from commerce_settings;" 2>&1 | grep -c 'cannot be removed' || true)|$($DB -c "begin; update commerce_settings set environment='live'; update commerce_settings set environment='test'; rollback;" 2>&1 | grep -c 'never returns to test' || true)"
 check "C1A: the wrong environment is refused (HC403)" "1" \
   "$(cm_err "select $(cm_begin_call "$(cm_draft c1a-env)" | sed "s/('test'/('live'/");" | grep -c 'commerce environment mismatch')"
-check "C1A: 8 commerce tables, RLS enabled on all, no privilege for anon, authenticated or service_role" "8|8|0" \
+check "C1A: 9 commerce tables (R1: commerce_payments), RLS enabled on all, no privilege for anon, authenticated or service_role" "9|9|0" \
   "$(cm_q "select count(*) || '|' || count(*) filter (where c.relrowsecurity) || '|' || count(*) filter (where exists (
       select 1 from unnest(array['anon','authenticated','service_role']) r, unnest(array['select','insert','update','delete','truncate','references','trigger']) p
        where has_table_privilege(r, c.oid, p)))
@@ -140,14 +140,14 @@ check "C1A: identity sequences of the journals are closed to every client role" 
   "$(cm_q "select count(*) from pg_class s join pg_namespace n on n.oid = s.relnamespace, unnest(array['anon','authenticated','service_role']) r
             where n.nspname = 'public' and s.relkind = 'S' and (s.relname like 'commerce\_%') and has_sequence_privilege(r, s.oid, 'usage');")"
 CM_ENTRY="begin_checkout_order_v1 record_checkout_session_v1 mark_checkout_order_unknown_v1 mark_checkout_create_failed_v1 begin_checkout_replay_v1 resolve_checkout_order_absent_v1 apply_checkout_session_v1 decide_held_commerce_order_v1 claim_checkout_orders_for_reconcile_v1 read_checkout_order_for_owner_v1 record_stripe_event_v1 claim_stripe_event_v1 claim_stripe_events_v1 finish_stripe_event_v1 record_commerce_refund_v1 record_commerce_dispute_v1 resolve_commerce_incident_v1 authorize_commerce_promotion_v1 revoke_commerce_promotion_v1 read_commerce_incidents_v1 read_commerce_order_admin_v1"
-CM_INTERNAL="commerce_require_environment_v1 commerce_check_payload_v1 commerce_open_incident_v1 commerce_set_order_states_v1 commerce_memorial_checkout_block_v1 commerce_lock_order_v1 commerce_decide_grant_v1 commerce_recompute_financial_v1 commerce_record_financial_object_v1 guard_commerce_settings_v1 guard_commerce_append_only_v1 guard_commerce_order_immutables_v1"
+CM_INTERNAL="commerce_require_environment_v1 commerce_check_payload_v1 commerce_open_incident_v1 commerce_set_order_states_v1 commerce_memorial_checkout_block_v1 commerce_lock_order_v1 commerce_decide_grant_v1 commerce_recompute_financial_v1 commerce_record_financial_object_v1 guard_commerce_settings_v1 guard_commerce_append_only_v1 guard_commerce_order_immutables_v1 commerce_open_incident_v2 commerce_record_payment_v1 commerce_recompute_payment_v1 commerce_payment_incompatibility_v1 guard_commerce_payment_v1"
 cm_in() { local w out=""; for w in $1; do out="${out:+$out,}'$w'"; done; echo "$out"; }
 check "C1A: 21 entry points, SECURITY DEFINER, search_path empty, service_role only" "21|21|0|21" \
   "$(cm_q "select count(*) || '|' || count(*) filter (where p.prosecdef and p.proconfig @> array['search_path=\"\"']) || '|' ||
       count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')) || '|' ||
       count(*) filter (where has_function_privilege('service_role', p.oid, 'execute'))
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ($(cm_in "$CM_ENTRY"));")"
-check "C1A: 12 internal helpers executable by no client role, not even service_role" "12|0" \
+check "C1A: 17 internal helpers (R1: +5) executable by no client role, not even service_role" "17|0" \
   "$(cm_q "select count(*) || '|' || count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ($(cm_in "$CM_INTERNAL"));")"
 check "C1A: anon and authenticated cannot read an order nor open a checkout" "1|1|1" \
@@ -216,8 +216,10 @@ CM_M5D=$(cm_draft c1a-s5d); CM_O5D=$(cm_open "$CM_M5D"); CM_S5D=$(cm_session "$C
 for t in 1 2 3; do PGAPPNAME=c1a-par-$t $DB -t -A -c "set role service_role; select r->>'grant_state' from (select apply_checkout_session_v1('test','$CM_S5D'::jsonb,'parallel') r) t;" >"$PGDATA_DIR/c1a-par-$t" 2>&1 & done; wait
 check "C1A I6: webhook, return page and reconciliation apply the same payment in parallel: one grant, one ledger entry" "granted|1|1|0" \
   "$(sort -u "$PGDATA_DIR"/c1a-par-? | tr '\n' ' ' | sed 's/ $//')|$(cm_q "select count(*) from commerce_ledger_entries where order_id='$CM_O5D';")|$(cm_q "select count(*) from memorial_access_events where memorial_id='$CM_M5D' and event='access.upgraded';")|$(grep -c ERROR "$PGDATA_DIR"/c1a-par-? | awk -F: '{s+=$2} END {print s}')"
-check "C1A I8: a second paid session for the same order: no grant, payment kept in ledger, P1 incident" "session_conflict|2|P1:open:true:investigate" \
-  "$(cm_jf "apply_checkout_session_v1('test','$(cm_session "$CM_O5D" complete paid '{"id":"cs_test_SecondBench","payment_intent_id":"pi_SecondBench"}')'::jsonb,'bench')" outcome)|$(cm_q "select count(*) from commerce_ledger_entries where order_id='$CM_O5D';")|$(cm_q "select coalesce(string_agg(priority||':'||state||':'||blocks_new_checkout||':'||recommended_action, ','),'-') from commerce_incidents where order_id='$CM_O5D' and incident_type='session_conflict';")"
+# R1 (attendu corrigé par 10-C.1-A-R1) : le second encaissement est un paiement
+# excédentaire rattaché, avec son PROPRE incident visant CE paiement.
+check "C1A I8/R1: a second paid session for the same order: no grant, excess payment attached, its own P2 refund incident" "session_conflict|2|excess:collected|P2:open:true:refund_full_payment:excess" \
+  "$(cm_jf "apply_checkout_session_v1('test','$(cm_session "$CM_O5D" complete paid '{"id":"cs_test_SecondBench","payment_intent_id":"pi_SecondBench"}')'::jsonb,'bench')" outcome)|$(cm_q "select count(*) from commerce_ledger_entries where order_id='$CM_O5D';")|$(cm_q "select role||':'||financial_state from commerce_payments where payment_intent_id='pi_SecondBench';")|$(cm_q "select coalesce(string_agg(i.priority||':'||i.state||':'||i.blocks_new_checkout||':'||i.recommended_action||':'||p.role, ','),'-') from commerce_incidents i join commerce_payments p on p.id=i.payment_id where i.order_id='$CM_O5D' and i.incident_type='excess_payment';")"
 
 echo "-- C1A-2 : créations concurrentes et double paiement (R-B)"
 CM_M4=$(cm_draft c1a-s4); CM_DIR=$(mktemp -d "$PGDATA_DIR/c1a.XXXXXXXX")
@@ -363,8 +365,11 @@ check "C1A F: a revoked code no longer activates" "paid|held" "$(cm_apply "$CM_O
 CM_M9G=$(cm_draft c1a-s9g); CM_O9G=$(cm_open "$CM_M9G")
 check "C1A A5: no_payment_required never activates: held, blocking, no ledger" "no_charge|held|in_progress|P2:open:true:verify_payment|0" \
   "$(cm_apply "$CM_O9G" complete no_payment_required '{"amount_discount":11900,"amount_total":0,"discount_count":1,"promotion_code_id":"promo_BenchSixty","promotion_code_text":"BENCHSIXTY","coupon_id":"bench60"}')|$(cm_begin "$CM_M9G" "" outcome)|$(cm_incident "$CM_O9G" no_payment_required)|$(cm_q "select count(*) from commerce_ledger_entries where order_id='$CM_O9G';")"
-check "C1A A: a PO grant on a no-charge order goes through the engine with source admin" "granted|1" \
-  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_O9G','grant','$CM_ACTOR','gift_validated')" grant_state)|$(cm_q "select count(*) from memorial_access_events where memorial_id='$CM_M9G' and source='admin';")"
+# R4 (attendu corrigé par 10-C.1-A-R1) : aucun Premium Stripe sans paiement.
+check "C1A R4: a PO grant on a no-charge order is refused: still held, no rights, audited" "still_held|no_payment|0|avis|1" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_O9G','grant','$CM_ACTOR','gift_validated')" outcome reason)|$(cm_q "select count(*) from memorial_access_events where memorial_id='$CM_M9G' and event='access.upgraded';")|$(cm_q "select access_level from memorials where id='$CM_M9G';")|$(cm_q "select count(*) from admin_audit_events where target_id='$CM_O9G' and action='commerce.held_grant_blocked';")"
+check "C1A R4: refusing it closes the order without rights, traceably, and frees the memorial" "refused_mismatch|resolved:refused_nothing_collected|create" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_O9G','refuse','$CM_ACTOR','no_gift_via_stripe')" grant_state)|$(cm_q "select state||':'||decision from commerce_incidents where order_id='$CM_O9G' and incident_type='no_payment_required';")|$(cm_begin "$CM_M9G" "" outcome)"
 
 echo "-- C1A-6 : paiement et suppression (R-C, contrat C)"
 CM_M10A=$(cm_draft c1a-s10a); CM_INT10A=$(cm_intent "$CM_M10A")
@@ -510,5 +515,168 @@ check "C1A: the open-incident list is ordered by priority and returns only open/
   "$(svc "select bool_and(state in ('open','awaiting_po')) from read_commerce_incidents_v1('test');")|$(svc "select count(*) from read_commerce_incidents_v1('test') where state in ('resolved','dismissed');")"
 check "C1A: the admin order view carries transitions and ledger, never the checkout URL nor create params" "found|true|true|false|false" \
   "$(svc "select (r->>'outcome')||'|'||(jsonb_array_length(r->'transitions')>0)||'|'||(jsonb_array_length(r->'ledger')>0)||'|'||(r->'order' ? 'checkout_url')||'|'||(r->'order' ? 'create_params') from (select read_commerce_order_admin_v1('test','$CM_O1') r) t;")"
+
+# ---------------------------------------------------------------------
+# 10-C.1-A-R1 : consolidation transactionnelle (réserves R1 à R6)
+# ---------------------------------------------------------------------
+cm_pay() { cm_q "select coalesce(string_agg(role||':'||amount_cents||':'||currency||':'||financial_state, ',' order by recorded_at),'-') from commerce_payments where $1;"; }
+cm_pi() { cm_q "select payment_intent_id from commerce_orders where id='$1';"; }
+cm_fin() {
+  # $1 kind refund|dispute, $2 object, $3 pi, $4 amount, $5 currency, $6 status -> outcome|financial_state|payment_role
+  local fn=record_commerce_refund_v1; [ "$1" = dispute ] && fn=record_commerce_dispute_v1
+  cm_jf "$fn('test','{\"object_id\":\"$2\",\"payment_intent_id\":\"$3\",\"amount\":$4,\"currency\":\"$5\",\"status\":\"$6\"}'::jsonb,now())" outcome financial_state payment_role
+}
+cm_iid() { cm_q "select id from commerce_incidents where incident_type='$1' and subject_ref='$2';"; }
+cm_resolve() { cm_jf "resolve_commerce_incident_v1('test','$1','resolved','$CM_ACTOR','$2'${3:+,'$3'})" outcome ${4:-state}; }
+cm_ts() { cm_q "select to_json($1)#>>'{}' from commerce_orders where id='$2';"; }
+
+echo "-- C1A-R1 : plusieurs encaissements pour une commande (R1)"
+CM_MR1=$(cm_draft c1a-r1); CM_OR1=$(cm_open "$CM_MR1"); cm_apply "$CM_OR1" complete paid >/dev/null
+CM_SR1=$(cm_session "$CM_OR1" complete paid '{"id":"cs_test_ReOneExcess","payment_intent_id":"pi_ReOneExcess"}')
+check "C1A R1: an excess payment is attached to the order as 'excess'; the legitimate purchase stays primary and granted" "session_conflict|primary:11900:eur:collected,excess:11900:eur:collected|granted|complet" \
+  "$(cm_jf "apply_checkout_session_v1('test','$CM_SR1'::jsonb,'bench')" outcome)|$(cm_pay "order_id='$CM_OR1'")|$(cm_state "$CM_OR1" | cut -d'|' -f2)|$(cm_q "select access_level from memorials where id='$CM_MR1';")"
+check "C1A R1: replaying the excess session records nothing twice (one payment, one ledger fact)" "1|1" \
+  "$(cm_jf "apply_checkout_session_v1('test','$CM_SR1'::jsonb,'bench')" outcome >/dev/null; cm_q "select count(*) from commerce_payments where payment_intent_id='pi_ReOneExcess';")|$(cm_q "select count(*) from commerce_ledger_entries where stripe_object_id='pi_ReOneExcess';")"
+CM_IR1=$(cm_iid excess_payment pi_ReOneExcess)
+check "C1A R1: the excess incident cannot close before ITS payment is refunded" "refused|refund_not_verified" \
+  "$(cm_resolve "$CM_IR1" refunded_excess re_ReOneExcess reason)"
+check "C1A R1: a refund of the excess payment is attached to it; the order's purchase is untouched" "applied|refunded|excess|collected|0|granted" \
+  "$(cm_fin refund re_ReOneExcess pi_ReOneExcess 11900 eur succeeded)|$(cm_state "$CM_OR1" | cut -d'|' -f3)|$(cm_q "select amount_refunded from commerce_orders where id='$CM_OR1';")|$(cm_state "$CM_OR1" | cut -d'|' -f2)"
+check "C1A R1: a refund of the LEGITIMATE purchase is never accepted as proof for the excess incident" "refused|refund_not_verified" \
+  "$(cm_fin refund re_ReOneLegit "$(cm_pi "$CM_OR1")" 100 eur pending >/dev/null; cm_q "set session_replication_role = replica; update commerce_financial_objects set status='succeeded' where stripe_object_id='re_ReOneLegit';" >/dev/null; CM_IR1B=$(cm_iid excess_payment pi_ReOneExcess); cm_resolve "$CM_IR1B" refunded_excess re_ReOneLegit reason)"
+check "C1A R1: the excess incident closes on its own refund, without refunding the purchase; Premium untouched" "updated|resolved|complet|primary:11900:eur:collected" \
+  "$(cm_resolve "$CM_IR1" refunded_excess re_ReOneExcess)|$(cm_q "select access_level from memorials where id='$CM_MR1';")|$(cm_pay "order_id='$CM_OR1' and role='primary'")"
+CM_SR1B=$(cm_session "$CM_OR1" complete paid '{"id":"cs_test_ReOneExcessB","payment_intent_id":"pi_ReOneExcessB"}')
+cm_jf "apply_checkout_session_v1('test','$CM_SR1B'::jsonb,'bench')" outcome >/dev/null
+check "C1A R1: a dispute on an excess payment is tied to THAT payment; the order's financial state is unchanged" "applied|disputed|excess|collected|1" \
+  "$(cm_fin dispute du_ReOneExcessB pi_ReOneExcessB 11900 eur needs_response)|$(cm_state "$CM_OR1" | cut -d'|' -f3)|$(cm_q "select count(*) from commerce_financial_objects f join commerce_payments p on p.id=f.payment_id where f.stripe_object_id='du_ReOneExcessB' and p.payment_intent_id='pi_ReOneExcessB' and f.order_id='$CM_OR1';")"
+check "C1A R1: an unpaid conflicting session still opens a plain session_conflict incident, no payment" "session_conflict|1|0" \
+  "$(cm_jf "apply_checkout_session_v1('test','$(cm_session "$CM_OR1" open unpaid '{"id":"cs_test_ReOneOpen"}')'::jsonb,'bench')" outcome)|$(cm_q "select count(*) from commerce_incidents where incident_type='session_conflict' and subject_ref='cs_test_ReOneOpen';")|$(cm_q "select count(*) from commerce_payments where checkout_session_id='cs_test_ReOneOpen';")"
+
+echo "-- C1A-R2 : encaissements orphelins (R2)"
+CM_SR2=$(cm_session "$CM_O1" complete paid '{"id":"cs_test_ReTwoOrphan","client_reference_id":null,"payment_intent_id":"pi_ReTwoOrphan","currency":"usd","amount_subtotal":13000,"amount_total":13000}')
+check "C1A R2: an orphan payment keeps durable proof: provider id, REAL amount and currency (never EUR), environment" "unknown_order|orphan:13000:usd:collected|test|payment:13000:usd" \
+  "$(cm_jf "apply_checkout_session_v1('test','$CM_SR2'::jsonb,'bench')" outcome)|$(cm_pay "payment_intent_id='pi_ReTwoOrphan'")|$(cm_q "select environment from commerce_payments where payment_intent_id='pi_ReTwoOrphan';")|$(cm_q "select entry_type||':'||amount_cents||':'||currency from commerce_ledger_entries where stripe_object_id='pi_ReTwoOrphan';")"
+check "C1A R2: the orphan has a P1 incident targeting the payment, creates no order, no memorial, no right" "P1:open:false:investigate|0|0" \
+  "$(cm_q "select priority||':'||state||':'||blocks_new_checkout||':'||recommended_action from commerce_incidents i join commerce_payments p on p.id=i.payment_id where i.incident_type='orphan_session' and p.payment_intent_id='pi_ReTwoOrphan';")|$(cm_q "select count(*) from commerce_orders where checkout_session_id='cs_test_ReTwoOrphan';")|$(cm_q "select count(*) from memorial_access_events where external_reference='stripe:cs_test_ReTwoOrphan';")"
+check "C1A R2: replaying the orphan never counts it twice" "unknown_order|1|1" \
+  "$(cm_jf "apply_checkout_session_v1('test','$CM_SR2'::jsonb,'bench')" outcome)|$(cm_q "select count(*) from commerce_payments where payment_intent_id='pi_ReTwoOrphan';")|$(cm_q "select count(*) from commerce_ledger_entries where stripe_object_id='pi_ReTwoOrphan';")"
+check "C1A R2: a refund of an orphan is kept in its real currency and attached to it" "applied|refunded|orphan|usd" \
+  "$(cm_fin refund re_ReTwoOrphan pi_ReTwoOrphan 13000 usd succeeded)|$(cm_q "select currency from commerce_ledger_entries where stripe_object_id='re_ReTwoOrphan';")"
+check "C1A R2: the orphan incident closes only once refunded (or reconciled)" "updated|resolved" \
+  "$(cm_resolve "$(cm_iid orphan_session pi_ReTwoOrphan)" orphan_refunded re_ReTwoOrphan)"
+CM_MR2=$(cm_draft c1a-r2); CM_OR2=$(cm_begin "$CM_MR2" "" order_id)
+CM_SR2B=$(cm_session "$CM_OR2" complete paid '{"client_reference_id":null}')
+CM_PIR2=$(echo "$CM_SR2B" | sed 's/.*"payment_intent_id": "\([^"]*\)".*/\1/')
+check "C1A R2: a paid session arriving before its order is identifiable is an orphan, no right" "unknown_order|orphan:11900:eur:collected|avis" \
+  "$(cm_jf "apply_checkout_session_v1('test','$CM_SR2B'::jsonb,'bench')" outcome)|$(cm_pay "payment_intent_id='$CM_PIR2'")|$(cm_q "select access_level from memorials where id='$CM_MR2';")"
+check "C1A R2: the orphan incident cannot close while neither reconciled nor refunded" "refused|orphan_not_reconciled_nor_refunded" \
+  "$(cm_resolve "$(cm_iid orphan_session "$CM_PIR2")" reconciled "" reason)"
+cm_record "$CM_OR2" >/dev/null
+check "C1A R2: later reconciliation by session attaches the SAME payment as primary: one payment, one ledger fact, granted" "paid|granted|primary:11900:eur:collected|1|1|t" \
+  "$(cm_jf "apply_checkout_session_v1('test','$CM_SR2B'::jsonb,'bench')" payment_state grant_state)|$(cm_pay "payment_intent_id='$CM_PIR2'")|$(cm_q "select count(*) from commerce_payments where order_id='$CM_OR2';")|$(cm_q "select count(*) from commerce_ledger_entries where stripe_object_id='$CM_PIR2';")|$(cm_q "select reconciled_at is not null from commerce_payments where payment_intent_id='$CM_PIR2';")"
+check "C1A R2: once reconciled, the orphan incident can be closed" "updated|resolved" \
+  "$(cm_resolve "$(cm_iid orphan_session "$CM_PIR2")" reconciled)"
+CM_MR2C=$(cm_draft c1a-r2c); CM_OR2C=$(cm_begin "$CM_MR2C" "" order_id)
+CM_SR2C=$(cm_session "$CM_OR2C" complete paid '{"client_reference_id":null}')
+CM_PIR2C=$(echo "$CM_SR2C" | sed 's/.*"payment_intent_id": "\([^"]*\)".*/\1/')
+cm_jf "apply_checkout_session_v1('test','$CM_SR2C'::jsonb,'bench')" outcome >/dev/null
+cm_fin refund re_ReTwoEarly "$CM_PIR2C" 11900 eur pending >/dev/null
+cm_record "$CM_OR2C" >/dev/null
+check "C1A R2/R3: an orphan refunded before reconciliation never grants once attached: held, refund kept on the order" "paid|held|P2:open:true:verify_payment|11900|avis" \
+  "$(cm_jf "apply_checkout_session_v1('test','$CM_SR2C'::jsonb,'bench')" payment_state grant_state)|$(cm_incident "$CM_OR2C" financial_incompatibility)|$(cm_q "select amount_refund_pending from commerce_orders where id='$CM_OR2C';")|$(cm_q "select access_level from memorials where id='$CM_MR2C';")"
+check "C1A R2: a payment proof is immutable and never deleted" "1|1" \
+  "$($DB -c "update commerce_payments set amount_cents=1 where payment_intent_id='pi_ReTwoOrphan';" 2>&1 | grep -c '^ERROR:.*immutable' || true)|$($DB -c "delete from commerce_payments where payment_intent_id='pi_ReTwoOrphan';" 2>&1 | grep -c '^ERROR:.*never deleted' || true)"
+check "C1A R2: a paid session without payment proof (no payment intent) is refused, nothing recorded" "1" \
+  "$(cm_err "select apply_checkout_session_v1('test','$(cm_session "$CM_O1" complete paid '{"id":"cs_test_ReTwoNoProof","client_reference_id":null,"payment_intent_id":null}')'::jsonb,'bench');" | grep -c 'without payment proof')"
+
+echo "-- C1A-R3 : décision sur une commande suspendue, paiement incompatible (R3)"
+cm_held() { local m o; m=$(cm_draft "$1"); o=$(cm_open "$m"); cm_apply "$o" complete paid "$2" >/dev/null; echo "$o"; }
+CM_OR3A=$(cm_held c1a-r3a '{"price_id":"price_Other"}')
+cm_fin refund re_ReThreeA "$(cm_pi "$CM_OR3A")" 11900 eur succeeded >/dev/null
+check "C1A R3: a fully refunded payment blocks a 'grant' decision: still held, audited, no right" "still_held|refund_recorded|held|avis|1" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_OR3A','grant','$CM_ACTOR','po_review')" outcome reason grant_state)|$(cm_q "select access_level from memorials m join commerce_orders o on o.memorial_id=m.id where o.id='$CM_OR3A';")|$(cm_q "select count(*) from admin_audit_events where target_id='$CM_OR3A' and action='commerce.held_grant_blocked' and context->>'reason'='refund_recorded';")"
+CM_OR3B=$(cm_held c1a-r3b '{"price_id":"price_Other"}')
+cm_fin refund re_ReThreeB "$(cm_pi "$CM_OR3B")" 500 eur pending >/dev/null
+check "C1A R3: even a pending partial refund blocks the grant" "still_held|refund_recorded" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_OR3B','grant','$CM_ACTOR','po_review')" outcome reason)"
+CM_OR3C=$(cm_held c1a-r3c '{"price_id":"price_Other"}')
+cm_fin dispute du_ReThreeC "$(cm_pi "$CM_OR3C")" 11900 eur needs_response >/dev/null
+check "C1A R3: an open dispute blocks the grant (distinct reason)" "still_held|disputed" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_OR3C','grant','$CM_ACTOR','po_review')" outcome reason)"
+cm_fin dispute du_ReThreeC "$(cm_pi "$CM_OR3C")" 11900 eur lost >/dev/null
+check "C1A R3: a lost dispute blocks the grant (distinct reason)" "still_held|dispute_lost" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_OR3C','grant','$CM_ACTOR','po_review')" outcome reason)"
+CM_OR3D=$(cm_held c1a-r3d '{"amount_subtotal":9900,"amount_total":9900}')
+check "C1A R3: an insufficient payment blocks the grant (distinct reason)" "still_held|insufficient_payment" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_OR3D','grant','$CM_ACTOR','po_review')" outcome reason)"
+CM_OR3E=$(cm_held c1a-r3e '{"currency":"usd"}')
+check "C1A R3: a payment in another currency is kept as such and blocks the grant" "usd|still_held|currency_mismatch" \
+  "$(cm_q "select currency from commerce_payments where order_id='$CM_OR3E';")|$(cm_jf "decide_held_commerce_order_v1('test','$CM_OR3E','grant','$CM_ACTOR','po_review')" outcome reason)"
+check "C1A R3: arbitration stays possible: refusing a blocked order recommends refunding what is left" "refused_mismatch|awaiting_po:refund_full_payment" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_OR3D','refuse','$CM_ACTOR','insufficient')" grant_state)|$(cm_q "select state||':'||recommended_action from commerce_incidents where order_id='$CM_OR3D' and incident_type='payment_mismatch';")"
+CM_OR3F=$(cm_held c1a-r3f '{"price_id":"price_Other"}')
+check "C1A R3: a compatible held payment can still be granted after review (control)" "decided|granted|complet" \
+  "$(cm_jf "decide_held_commerce_order_v1('test','$CM_OR3F','grant','$CM_ACTOR','po_review')" outcome grant_state)|$(cm_q "select access_level from memorials m join commerce_orders o on o.memorial_id=m.id where o.id='$CM_OR3F';")"
+check "C1A R3: no automatic revocation: a refund AFTER a legitimate grant leaves the right in place" "refunded|granted|complet" \
+  "$(cm_fin refund re_ReThreeF "$(cm_pi "$CM_OR3F")" 11900 eur succeeded | cut -d'|' -f2)|$(cm_state "$CM_OR3F" | cut -d'|' -f2)|$(cm_q "select access_level from memorials m join commerce_orders o on o.memorial_id=m.id where o.id='$CM_OR3F';")"
+
+echo "-- C1A-R4 : aucun Premium Stripe sans paiement légitime (R4)"
+check "C1A R4: the Stripe engine never wrote a non-payment source (no 'admin' grant from a Stripe order)" "0" \
+  "$(cm_q "select count(*) from memorial_access_events where external_reference like 'stripe:%' and source <> 'direct_payment';")"
+
+echo "-- C1A-R5 : promotion évaluée à la date du paiement (R5)"
+CM_DR5='{"amount_discount":1190,"amount_total":10710,"discount_count":1,"promotion_code_id":"promo_BenchRFive","promotion_code_text":"BENCHRFIVE","coupon_id":"benchr5"}'
+cm_jf "authorize_commerce_promotion_v1('test','{\"promotion_code_id\":\"promo_BenchRFive\",\"coupon_id\":\"benchr5\",\"code_text\":\"BENCHRFIVE\",\"max_discount_basis_points\":1000,\"valid_from\":\"2020-01-01T00:00:00Z\"}'::jsonb,'$CM_ACTOR')" outcome >/dev/null
+CM_MR5A=$(cm_draft c1a-r5a); CM_OR5A=$(cm_open "$CM_MR5A")
+CM_MR5B=$(cm_draft c1a-r5b); CM_OR5B=$(cm_open "$CM_MR5B")
+CM_MR5C=$(cm_draft c1a-r5c); CM_OR5C=$(cm_open "$CM_MR5C")
+CM_MR5D=$(cm_draft c1a-r5d); CM_OR5D=$(cm_open "$CM_MR5D")
+CM_MR5E=$(cm_draft c1a-r5e); CM_OR5E=$(cm_open "$CM_MR5E")
+CM_PAIDR5A=$(cm_ts create_started_at "$CM_OR5A")
+check "C1A R5: before revocation, without a provider date, the code is valid over the whole possible window -> granted" "paid|granted" \
+  "$(cm_apply "$CM_OR5D" complete paid "$CM_DR5")"
+cm_jf "revoke_commerce_promotion_v1('test','promo_BenchRFive','$CM_ACTOR')" outcome >/dev/null
+cm_q "select record_stripe_event_v1('test','evt_BenchRFive','checkout.session.completed','checkout.session',c1a_bench.sid('$CM_OR5A'),now(),false);" >/dev/null
+CM_OVR5A=$(echo "$CM_DR5" | sed "s/}\$/,\"payment_confirmed_at\":\"$CM_PAIDR5A\"}/")
+check "C1A R5: paid BEFORE the revocation, processed after: attribution kept (provider date), granted" "paid|granted|t|t" \
+  "$(cm_jf "apply_checkout_session_v1('test','$(cm_session "$CM_OR5A" complete paid "$CM_OVR5A")'::jsonb,'evt_BenchRFive')" payment_state grant_state)|$(cm_q "select discount_authorized from commerce_orders where id='$CM_OR5A';")|$(cm_q "select provider_paid_at = '$CM_PAIDR5A'::timestamptz and paid_at > provider_paid_at from commerce_orders where id='$CM_OR5A';")"
+check "C1A R5: three distinct dates: provider payment, event reception (from the event journal), processing" "t|t" \
+  "$(cm_q "select payment_event_received_at = (select received_at from stripe_webhook_events where event_id='evt_BenchRFive') from commerce_orders where id='$CM_OR5A';")|$(cm_q "select paid_at >= payment_event_received_at from commerce_orders where id='$CM_OR5A';")"
+check "C1A R5: without a provider date the revoked code is arbitrated (held), and no date is invented" "paid|held|P2:open:true:verify_payment|t|t" \
+  "$(cm_apply "$CM_OR5B" complete paid "$CM_DR5")|$(cm_incident "$CM_OR5B" unauthorized_discount)|$(cm_q "select provider_paid_at is null and payment_event_received_at is null from commerce_orders where id='$CM_OR5B';")|$(cm_q "select paid_at is not null from commerce_orders where id='$CM_OR5B';")"
+CM_OVR5C=$(echo "$CM_DR5" | sed "s/}\$/,\"payment_confirmed_at\":\"$(cm_q "select to_json(clock_timestamp())#>>'{}';")\"}/")
+check "C1A R5: paid AFTER the revocation -> held" "paid|held" \
+  "$(cm_apply "$CM_OR5C" complete paid "$CM_OVR5C")"
+CM_OVR5E=$(echo "$CM_DR5" | sed "s/}\$/,\"payment_confirmed_at\":\"2020-06-01T00:00:00Z\"}/")
+check "C1A R5: an implausible provider date (before the order existed) is no proof -> held as mismatch" "paid|held|P2:open:true:verify_payment" \
+  "$(cm_apply "$CM_OR5E" complete paid "$CM_OVR5E")|$(cm_incident "$CM_OR5E" payment_mismatch)"
+check "C1A R5: the provider date of a paid order is immutable" "1" \
+  "$($DB -c "update commerce_orders set provider_paid_at = now() where id='$CM_OR5A';" 2>&1 | grep -c '^ERROR:.*immutable' || true)"
+
+echo "-- C1A-R6 : priorité des incidents bloquants, rejeux après suppression (R6)"
+CM_MR6=$(cm_draft c1a-r6); CM_OR6A=$(cm_open "$CM_MR6"); cm_apply "$CM_OR6A" expired unpaid >/dev/null
+CM_OR6B=$(cm_open "$CM_MR6")
+cm_apply "$CM_OR6A" complete paid '{"price_id":"price_Other"}' >/dev/null
+cm_jf "decide_held_commerce_order_v1('test','$CM_OR6A','refuse','$CM_ACTOR','mismatch')" grant_state >/dev/null
+check "C1A R6: an open session is NEVER reused while a blocking financial incident is open" "open|refused|incident_open|0" \
+  "$(cm_state "$CM_OR6B" | cut -d'|' -f1)|$(cm_begin "$CM_MR6" "" outcome reason)|$(cm_q "select count(*) from commerce_orders where memorial_id='$CM_MR6' and id not in ('$CM_OR6A','$CM_OR6B');")"
+check "C1A R6: the reconciliation claim flags that open session for expiry" "open|true" \
+  "$(svc "select payment_state||'|'||must_expire from claim_checkout_orders_for_reconcile_v1('test',100) where order_id='$CM_OR6B';")"
+CM_MR6D=$(cm_draft c1a-r6d); CM_OR6D=$(cm_begin "$CM_MR6D" "" order_id)
+cm_jf "mark_checkout_order_unknown_v1('test','$CM_OR6D','timeout')" payment_state >/dev/null
+CM_INT6D=$(cm_intent "$CM_MR6D"); svc "$(cm_delete_sql "$CM_MR6D" confirm "$CM_INT6D");" >/dev/null
+check "C1A R6: after permanent deletion an ambiguous creation is never replayed (no new payable session)" "replay_refused|memorial_closed|unknown|0" \
+  "$(cm_jf "begin_checkout_replay_v1('test','$CM_OR6D')" outcome reason payment_state)|$(cm_q "select create_attempts - 1 from commerce_orders where id='$CM_OR6D';")"
+cm_shift "$CM_OR6D" '3 minutes'
+check "C1A R6: the claim still returns it for reconciliation by inventory, replay closed, memorial deleted" "unknown|true|false" \
+  "$(svc "select payment_state||'|'||memorial_deleted||'|'||replay_open from claim_checkout_orders_for_reconcile_v1('test',100) where order_id='$CM_OR6D';")"
+check "C1A R6: a session found PAID after deletion is reconciled without resurrection (refused_deleted, P1 refund)" "paid|refused_deleted|P1:open:true:refund_full_payment|1" \
+  "$(cm_apply "$CM_OR6D" complete paid)|$(cm_incident "$CM_OR6D" deleted_memorial_payment)|$(cm_q "select count(*) from memorials where id='$CM_MR6D' and permanently_deleted_at is not null;")"
+CM_MR6E=$(cm_draft c1a-r6e); CM_OR6E=$(cm_begin "$CM_MR6E" "" order_id)
+cm_jf "mark_checkout_order_unknown_v1('test','$CM_OR6E','timeout')" payment_state >/dev/null
+svc "select outcome from upgrade_memorial_access_v1('$CM_MR6E','$(cm_owner_of "$CM_MR6E")','admin','bench-admin-r6e');" >/dev/null
+check "C1A R6: a memorial already complete by another channel is never offered a replayed payment" "replay_refused|already_complete" \
+  "$(cm_jf "begin_checkout_replay_v1('test','$CM_OR6E')" outcome reason)"
 
 $DB -c "drop schema c1a_bench cascade;" >/dev/null
