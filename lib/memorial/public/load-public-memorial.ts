@@ -6,9 +6,12 @@ import { AVIS_SNAPSHOT_KEYS } from "@/lib/memorial/publication-policy";
 import { resolveSkinVariantRuntime } from "@/lib/memorial/skin-runtime";
 import { assembleMemorial, type AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import type { MemorialContent } from "@/types/memorial";
-import { readPublicMemorial } from "./read-public-memorial";
+import { readPublicMemorial, type PublicMemorialMedia, type PublicMemorialRecord } from "./read-public-memorial";
+import { GALLERY_LOT_SIZE, signPublicPathsGrouped, variantPathFor } from "./public-gallery-lots";
+import { inspectGallery } from "@/lib/memorial/gallery-content";
+import type { MediaResolver } from "@/lib/memorial/assembly/media-resolver";
 import { signPublicStorageRead } from "./public-media-term";
-import { createPublicSnapshotMediaResolver, createStorageSigner, type SignStoragePath } from "./public-snapshot-media-resolver";
+import { createPublicSnapshotMediaResolver, type SignStoragePath } from "./public-snapshot-media-resolver";
 
 /**
  * QG 016 / M2 — everything the public page `/hommage/[slug]` needs, in one
@@ -31,7 +34,13 @@ import { createPublicSnapshotMediaResolver, createStorageSigner, type SignStorag
  */
 
 export type PublicMemorialView =
-  | { status: "ready"; memorialId: string; assembled: AssembledMemorial }
+  | {
+      status: "ready";
+      memorialId: string;
+      assembled: AssembledMemorial;
+      /** 10-B3-B — the public copy's version: the Album's lot cursor (never an authorization). */
+      albumVersion: string;
+    }
   | { status: "unavailable" };
 
 export interface LoadPublicMemorialDeps {
@@ -65,15 +74,22 @@ export async function loadPublicMemorial(slug: unknown, deps: LoadPublicMemorial
   const content = publicContentFor(memorial.content, memorial.accessLevel);
   if (content === null) return { status: "unavailable" };
 
-  const sign = deps.sign ?? createStorageSigner(deps.client);
-  const resolveMedia = createPublicSnapshotMediaResolver(
-    memorial.media,
-    (path) => signPublicStorageRead({
-      client: deps.client,
-      slug: memorial.slug,
-      sign: (ttl) => ttl === undefined ? sign(path) : sign(path, ttl),
-    }),
-  );
+  let resolveMedia: MediaResolver;
+  if (deps.sign === undefined) {
+    // 10-B3-B — production: the Hero and the FIRST Album lot signed as one
+    // group between two reads of the public state; later lots deferred.
+    resolveMedia = await createGroupedPublicResolver(deps.client, memorial, content);
+  } else {
+    const sign = deps.sign;
+    resolveMedia = createPublicSnapshotMediaResolver(
+      memorial.media,
+      (path) => signPublicStorageRead({
+        client: deps.client,
+        slug: memorial.slug,
+        sign: (ttl) => ttl === undefined ? sign(path) : sign(path, ttl),
+      }),
+    );
+  }
   const assembled = await assembleMemorial(
     { skin: memorial.skin, skinVariant: variant.variant, language: memorial.language, content },
     { resolveMedia },
@@ -82,5 +98,66 @@ export async function loadPublicMemorial(slug: unknown, deps: LoadPublicMemorial
   // Kept server-side: the route uses this validated id only to prove that
   // the current session owns the published memorial. It is never handed to
   // a public renderer or serialized for visitors.
-  return { status: "ready", memorialId: memorial.memorialId, assembled };
+  return { status: "ready", memorialId: memorial.memorialId, assembled, albumVersion: memorial.publishedAt };
+}
+
+/**
+ * 10-B3-B — the public resolver of the grouped path. Only media the
+ * published snapshot references (the database's allow-list,
+ * `read_public_memorial_v1`) can resolve, each with its exact purpose.
+ * The Hero and the first GALLERY_LOT_SIZE gallery photographs (family
+ * order) are signed together; the others resolve as `deferred` (no URL),
+ * their place fixed by their measured dimensions.
+ */
+async function createGroupedPublicResolver(
+  client: LoadPublicMemorialDeps["client"],
+  memorial: PublicMemorialRecord,
+  content: MemorialContent,
+): Promise<MediaResolver> {
+  const byId = new Map(memorial.media.map((media) => [media.mediaId, media] as const));
+  const gallery = inspectGallery(content);
+  const order = gallery.status === "valid"
+    ? gallery.gallery.items.map((item) => byId.get(item.mediaId)).filter((m): m is PublicMemorialMedia => m !== undefined && m.purpose === "gallery")
+    : [];
+  const firstLot = new Set(order.slice(0, GALLERY_LOT_SIZE).map((m) => m.mediaId));
+
+  let variants = new Map<string, number>();
+  if (firstLot.size > 0) {
+    const { data, error } = await client.rpc("read_public_gallery_variants_v1", { p_slug: memorial.slug });
+    if (!error && Array.isArray(data)) {
+      variants = new Map(
+        (data as { media_id?: unknown; album_variant_bytes?: unknown }[])
+          .filter((r) => typeof r.media_id === "string" && typeof r.album_variant_bytes === "number")
+          .map((r) => [r.media_id as string, r.album_variant_bytes as number]),
+      );
+    }
+  }
+
+  const paths: string[] = [];
+  for (const media of memorial.media) {
+    if (media.purpose === "hero" || firstLot.has(media.mediaId)) {
+      paths.push(media.storagePath);
+      const variant = variants.has(media.mediaId) ? variantPathFor(media.storagePath) : null;
+      if (media.purpose === "gallery" && variant !== null) paths.push(variant);
+    }
+  }
+  const signed = await signPublicPathsGrouped({ client, slug: memorial.slug, version: memorial.publishedAt, paths });
+
+  return async (request) => {
+    const media = byId.get(request.mediaId);
+    if (media === undefined || media.purpose !== request.purpose) return null;
+    if (media.purpose === "gallery" && !firstLot.has(media.mediaId)) {
+      return { mediaId: media.mediaId, readUrl: "", deferred: true, width: media.width, height: media.height };
+    }
+    const readUrl = signed?.get(media.storagePath);
+    if (readUrl === undefined) return null;
+    const variant = variants.has(media.mediaId) ? variantPathFor(media.storagePath) : null;
+    return {
+      mediaId: media.mediaId,
+      readUrl,
+      width: media.width,
+      height: media.height,
+      variantUrl: variant === null ? null : signed?.get(variant) ?? null,
+    };
+  };
 }

@@ -80,10 +80,12 @@ import {
   finalizeHeroPhotoUploadAction,
   retireHeroPhotoUploadAction,
 } from "./media-actions";
+import { loadOwnerAlbumLotAction } from "./album-actions";
 import {
   reserveGalleryPhotoUploadAction,
   finalizeGalleryPhotoUploadAction,
   retireGalleryPhotoAction,
+  declareGalleryReplacementAction,
 } from "./gallery-media-actions";
 import { saveSkinVariantAction } from "./hero-reveal-actions";
 import { saveSectionVisibilityAction } from "./visibility-actions";
@@ -440,6 +442,8 @@ export default async function BuilderMemorialPage({
   const loadPreview = loadMemorialPreviewAction.bind(null, access.memorialId);
   // VID-08 — the Preview's video rubrique reads the family's hosted videos.
   const loadVideoHosting = loadVideoHostingAction.bind(null, access.memorialId);
+  // 10-B3-B — the Preview's Album lots, bound to the AUTHORIZED id.
+  const loadAlbumLots = loadOwnerAlbumLotAction.bind(null, access.memorialId);
   // QG 008 Lot 3 — « Publier », in the private Preview of this Builder only.
   const publish = publishFromPreviewAction.bind(null, access.memorialId);
   // B03 — the route's own path, built from the AUTHORIZED id only: where
@@ -473,6 +477,7 @@ export default async function BuilderMemorialPage({
         // VID-08 — the family's hosted videos for the Preview's video rubrique,
         // bound to the AUTHORIZED id (same action as A16).
         videoHosting={loadVideoHosting}
+        albumLots={loadAlbumLots}
         footer={firstSaveNotice}
         draftRevision={initialDraft.revision ?? 0}
         draftContent={journeyContent ?? initialDraft.content}
@@ -762,6 +767,7 @@ export default async function BuilderMemorialPage({
               reserveUpload={reserveGalleryPhotoUploadAction.bind(null, access.memorialId)}
               finalizeUpload={finalizeGalleryPhotoUploadAction.bind(null, access.memorialId)}
               retirePhoto={retireGalleryPhotoAction.bind(null, access.memorialId)}
+              declareReplacement={declareGalleryReplacementAction.bind(null, access.memorialId)}
             />
           ),
           available: previewAvailable(content),

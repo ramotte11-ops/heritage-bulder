@@ -8,6 +8,7 @@ import { albumMobileTitle, albumTitleOffset } from "@/lib/memorial/album/album-t
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, laBelleAurore } from "@/components/builder/fonts";
 import { DynamicPolaroid } from "@/components/memorial/gallery/DynamicPolaroid";
+import type { PolaroidPhotoVariant } from "@/components/memorial/gallery/PolaroidPhoto";
 import styles from "./AlbumMobileTable.module.css";
 
 /**
@@ -44,6 +45,8 @@ export interface AlbumMobileTableMedia {
   mediaId: string;
   src: string;
   alt: string;
+  /** 10-B3-B — album variant, used only where its native definition suffices. */
+  variant?: PolaroidPhotoVariant | null;
 }
 
 export interface AlbumMobileTableProps {
@@ -140,6 +143,7 @@ export function AlbumMobileTable({ layout, media, language, onActivate, eagerGro
                     layout={p.drawn}
                     src={m.src}
                     alt={m.alt}
+                    variant={m.variant}
                     caption={p.caption}
                     captionFontSizePx={layout.captionFontPx}
                     qa={qa}

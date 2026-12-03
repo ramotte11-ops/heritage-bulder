@@ -4,6 +4,7 @@ import { SupabaseMediaRepository } from "@/lib/adapters/supabase/media-repositor
 import { SupabaseMediaObjectStore } from "@/lib/adapters/supabase/media-object-store";
 import { SupabaseMemorialOwnershipRepository } from "@/lib/adapters/supabase/memorial-ownership-repository";
 import { SupabaseMediaSecurityRepository } from "@/lib/adapters/supabase/media-security-repository";
+import { SupabaseAlbumMediaRepository } from "@/lib/adapters/supabase/album-media-repository";
 import type { MediaEngineDeps } from "./media-engine";
 
 /**
@@ -47,5 +48,8 @@ export function createServerMediaEngineDeps(): MediaEngineDeps {
     // anywhere the caller could influence.
     generateMediaId: () => randomUUID(),
     now: () => new Date(),
+    albumMediaRepository: new SupabaseAlbumMediaRepository(client),
+    // Native sharp is loaded only when a variant is actually decoded.
+    decodeAlbumVariant: async (bytes) => (await import("./album-variant-decoder")).decodeAlbumVariant(bytes),
   };
 }

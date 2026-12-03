@@ -1,7 +1,7 @@
 import type { HeritageActor } from "@/lib/auth/heritage-actor";
 import type { MediaEngineDeps } from "@/lib/media/media-engine";
 import type { MemorialContent } from "@/types/memorial";
-import { createOwnerDraftMediaResolver } from "@/lib/memorial/assembly/owner-draft-media-resolver";
+import { createOwnerDraftBatchResolver } from "@/lib/memorial/assembly/owner-draft-batch-resolver";
 import { readGalleryForEditing } from "./gallery-step";
 
 /**
@@ -35,11 +35,12 @@ export async function resolveGalleryStepData(
   const read = readGalleryForEditing(content);
   if (read.status !== "ready") return { status: "corrupted" };
 
-  const resolve = createOwnerDraftMediaResolver(deps.mediaEngine, actor, memorialId);
+  // 10-B3-B — one grouped signature for the whole register; the variant (960 px) when there is one.
+  const resolve = createOwnerDraftBatchResolver(deps.mediaEngine, actor, memorialId);
   const entries = await Promise.all(
     read.gallery.items.map(async ({ mediaId }) => {
       const resolved = await resolve({ mediaId, purpose: "gallery" }).catch(() => null);
-      return [mediaId, resolved !== null && resolved.mediaId === mediaId ? resolved.readUrl : null] as const;
+      return [mediaId, resolved !== null && resolved.mediaId === mediaId ? (resolved.variantUrl ?? resolved.readUrl) : null] as const;
     }),
   );
   return { status: "ready", thumbnails: Object.fromEntries(entries) };

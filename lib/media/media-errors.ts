@@ -61,6 +61,10 @@ export type MediaErrorCode =
   | "access_denied"
   /** The account-wide photo space included with the free offer is full. */
   | "storage_budget_reached"
+  /** 10-B3-A — the gallery composition already holds 500 photographs (HD414). */
+  | "gallery_full"
+  /** 10-B3-A — physical capacity temporarily unavailable, cleanup in progress (HD415). */
+  | "capacity_busy"
   /**
    * The storage backend or the database failed. A technical fault, not
    * a judgement about the file.

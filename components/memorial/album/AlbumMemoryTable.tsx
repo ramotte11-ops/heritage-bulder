@@ -7,6 +7,7 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, laBelleAurore } from "@/components/builder/fonts";
 import { albumDesktopTitleBox, albumTitleOffset } from "@/lib/memorial/album/album-title";
 import { DynamicPolaroid } from "@/components/memorial/gallery/DynamicPolaroid";
+import type { PolaroidPhotoVariant } from "@/components/memorial/gallery/PolaroidPhoto";
 import styles from "./AlbumMemoryTable.module.css";
 
 /**
@@ -51,6 +52,8 @@ export interface AlbumMemoryTableMedia {
   mediaId: string;
   src: string;
   alt: string;
+  /** 10-B3-B — album variant, used only where its native definition suffices. */
+  variant?: PolaroidPhotoVariant | null;
 }
 
 export interface AlbumMemoryTableProps {
@@ -134,6 +137,7 @@ export function AlbumMemoryTable({ layout, media, onActivate, eagerGroups = 1, q
                     layout={p.layout}
                     src={m.src}
                     alt={m.alt}
+                    variant={m.variant}
                     caption={p.caption}
                     qa={qa}
                     imageLoading={g.index < eagerGroups ? "eager" : "lazy"}

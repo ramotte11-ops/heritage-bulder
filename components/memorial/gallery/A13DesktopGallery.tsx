@@ -7,6 +7,7 @@ import { translate } from "@/lib/i18n/translate";
 import { measureTitleGlyphMask, type TitleGlyphMeasure } from "@/lib/memorial/gallery/title-glyph-mask";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import { runDesktopGallery, type A13FamilyMedia, type DesktopGalleryRun } from "@/lib/memorial/gallery/gallery-desktop-runtime";
+import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
 import { A13CaptionFontProbe, A13GalleryScene, type A13GallerySceneProps } from "@/components/memorial/gallery/A13GalleryScene";
 import { useMemoryViewer, type ViewerReport } from "@/components/memorial/viewer/MemoryViewer";
 
@@ -109,7 +110,7 @@ export function A13DesktopGallery({ media, theme, title, subtitle, language, onS
           theme={theme}
           title={title}
           subtitle={subtitle}
-          entries={run.entries.map((e) => ({ slot: e.slot, layout: e.layout, src: e.media.src, alt: e.media.alt, caption: e.caption }))}
+          entries={run.entries.map((e) => ({ slot: e.slot, layout: e.layout, src: e.media.src, alt: e.media.alt, caption: e.caption, variant: familyMediaVariant(e.media) }))}
           cta={run.hasCta ? { label: translate(language, "gallery.seeMoreMemories"), lang: language, onActivate: onSeeMore } : null}
           language={language}
           onActivate={(slotId) => {

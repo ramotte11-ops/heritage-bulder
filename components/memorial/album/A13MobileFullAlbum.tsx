@@ -8,6 +8,7 @@ import type { AlbumTheme } from "@/config/album-a13-dark-material";
 import { layoutAlbumMobile, solveAlbumMobileGeometry, type AlbumMobileLayout } from "@/lib/memorial/album/album-mobile-layout";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
+import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
 import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GalleryScene";
 import { smallMobileAlbum } from "@/lib/memorial/gallery/gallery-small-mobile";
 import { AlbumMobileTable } from "@/components/memorial/album/AlbumMobileTable";
@@ -130,7 +131,7 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
       {layout && layout.status === "PASS" ? (
         frameSmall(<AlbumMobileTable
           layout={layout}
-          media={media.map(({ mediaId, src, alt }) => ({ mediaId, src, alt }))}
+          media={media.map((m) => ({ mediaId: m.mediaId, src: m.src, alt: m.alt, variant: familyMediaVariant(m) }))}
           language={language}
           qa={qa}
           theme={theme}

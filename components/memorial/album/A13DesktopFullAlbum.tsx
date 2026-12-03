@@ -6,6 +6,7 @@ import type { Language } from "@/config/languages";
 import { layoutAlbum } from "@/lib/memorial/album/album-layout";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
+import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
 import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GalleryScene";
 import { AlbumMemoryTable } from "@/components/memorial/album/AlbumMemoryTable";
 import { useMemoryViewer, type ViewerReport } from "@/components/memorial/viewer/MemoryViewer";
@@ -43,7 +44,7 @@ export function A13DesktopFullAlbum({ media, theme, language, onViewerReport, on
       {layout.status === "ALBUM_ABSENT" ? null : (
         <AlbumMemoryTable
           layout={layout}
-          media={media.map(({ mediaId, src, alt }) => ({ mediaId, src, alt }))}
+          media={media.map((m) => ({ mediaId: m.mediaId, src: m.src, alt: m.alt, variant: familyMediaVariant(m) }))}
           theme={theme}
           language={language}
           withTitle={withTitle}

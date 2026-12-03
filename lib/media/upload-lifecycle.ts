@@ -1,4 +1,4 @@
-import { MAX_MEDIA_BYTES, type MediaPurpose } from "@/config/media";
+import { ALBUM_VARIANT_MAX_BYTES, GALLERY_PREPARED_MAX_BYTES, HERO_PREPARED_MAX_BYTES, MAX_MEDIA_BYTES, type MediaPurpose } from "@/config/media";
 import { PHOTO_PROFILES } from "@/config/photo-profiles";
 import { authorizeMemorialAccess } from "@/lib/auth/memorial-access";
 import type { HeritageActor } from "@/lib/auth/heritage-actor";
@@ -20,15 +20,29 @@ import { IMAGE_HEADER_BYTES, readImageDimensions } from "./image-dimensions";
 import type { MediaEngineDeps } from "./media-engine";
 import { authorizeMediaEdit, mediaTarget } from "./authorize-media-edit";
 import {
+  MediaCapacityBusyError,
+  MediaGalleryFullError,
+  MediaPreparedTooLargeError,
   MediaSecurityDeniedError,
   MediaStorageBudgetReachedError,
 } from "@/lib/adapters/media-security-repository";
 import { cleanupPendingMedia } from "./cleanup-pending-media";
+import { buildAlbumVariantPath, uploadPermissionIsBounded, validateAlbumVariant, type AlbumVariantVerdict } from "./album-variant";
 
-function repositoryFailureCode(error: unknown): "access_denied" | "storage_budget_reached" | "storage_unavailable" {
+function repositoryFailureCode(
+  error: unknown,
+): "access_denied" | "storage_budget_reached" | "gallery_full" | "capacity_busy" | "file_too_large" | "storage_unavailable" {
   if (error instanceof MediaSecurityDeniedError) return "access_denied";
   if (error instanceof MediaStorageBudgetReachedError) return "storage_budget_reached";
+  if (error instanceof MediaGalleryFullError) return "gallery_full";
+  if (error instanceof MediaCapacityBusyError) return "capacity_busy";
+  if (error instanceof MediaPreparedTooLargeError) return "file_too_large";
   return "storage_unavailable";
+}
+
+/** 10-B3-A — plafond technique du fichier préparé, par usage (mesuré, jamais déclaré). */
+export function preparedFileMaxBytes(purpose: MediaPurpose): number {
+  return purpose === "hero" ? HERO_PREPARED_MAX_BYTES : GALLERY_PREPARED_MAX_BYTES;
 }
 
 /**
@@ -78,7 +92,18 @@ export interface ReservedUpload {
   storagePath: string;
   uploadUrl: string;
   uploadToken: string;
+  /**
+   * 10-B3-B — Gallery only, and only when every condition holds: a
+   * one-object permission for the album variant `album-960.webp` in the
+   * SAME prefix, issued in the same reservation, whose real lifetime
+   * (read in the token) ends before the cleanup safety window. Absent ⇒
+   * no variant: the album falls back on the main photograph.
+   */
+  variantUpload?: { storagePath: string; uploadToken: string };
 }
+
+/** 10-B3-B — a variant permission is only ever issued this soon after its reservation. */
+const VARIANT_PERMISSION_MAX_AGE_SECONDS = 300;
 
 export async function reserveMediaUpload(
   deps: MediaEngineDeps,
@@ -160,12 +185,18 @@ export async function reserveMediaUpload(
       path: storagePath,
     });
 
-    return mediaSuccess({
+    const reserved: ReservedUpload = {
       mediaId,
       storagePath,
       uploadUrl: permission.url,
       uploadToken: permission.token,
-    });
+    };
+    if (input.purpose === "gallery" && deps.albumMediaRepository !== undefined) {
+      const variant = await issueVariantPermission(deps, access, mediaId);
+      if (variant === "closed") return mediaFailure("access_denied");
+      if (variant !== null) reserved.variantUpload = variant;
+    }
+    return mediaSuccess(reserved);
   } catch {
     // A pending row now exists for an upload that can never happen. It
     // is deliberately left alone rather than deleted here: the sweep
@@ -241,6 +272,9 @@ export async function finalizeMediaUpload(
   }
 
   if (media.status === "ready") {
+    // Idempotent resume (10-B3-B): a variant left unrecorded by an
+    // interrupted finalization is validated and recorded now.
+    await settleAlbumVariant(deps, media);
     return mediaSuccess(media);
   }
 
@@ -271,6 +305,16 @@ export async function finalizeMediaUpload(
   // misconfigured — refuse it, and say so in the one way a UI can
   // translate.
   if (stat.sizeBytes > MAX_MEDIA_BYTES) {
+    await discardUnusableUpload(deps, media);
+    return mediaFailure("file_too_large");
+  }
+
+  // 10-B3-A — plafond technique du fichier PRÉPARÉ (2 Mio galerie, 4 Mio
+  // Hero), sur la taille réelle de l'objet stocké. La préparation du
+  // navigateur ne produit jamais un tel fichier (pire cas mesuré : 387 Ko
+  // et 1,19 Mo) ; seul un envoi qui l'a contournée est refusé. Le même
+  // plafond est rejoué en SQL (HD416) à la finalisation.
+  if (stat.sizeBytes > preparedFileMaxBytes(media.purpose)) {
     await discardUnusableUpload(deps, media);
     return mediaFailure("file_too_large");
   }
@@ -371,12 +415,14 @@ export async function finalizeMediaUpload(
     }
 
     if (current !== null && current.status === "ready") {
+      await settleAlbumVariant(deps, current);
       return mediaSuccess(current);
     }
 
     return mediaFailure("upload_incomplete");
   }
 
+  await settleAlbumVariant(deps, ready);
   return mediaSuccess(ready);
 }
 
@@ -396,4 +442,97 @@ export async function finalizeMediaUpload(
  */
 async function discardUnusableUpload(deps: MediaEngineDeps, media: Media): Promise<void> {
   await cleanupPendingMedia(deps, media);
+}
+
+/**
+ * 10-B3-B — the album variant's upload permission (courrier Chef 11, Q4).
+ *
+ *  - bound to the media, its owner and the EXACT path `<prefix>/album-960.webp`;
+ *  - issued only in the reservation's own request, never later;
+ *  - its REAL lifetime is read in the token and must end before the
+ *    cleanup safety window (reservation + 3 h, minus a margin);
+ *  - after issuing it, the upload must still be OPEN (memorial alive, media
+ *    a fresh, unclaimed gallery reservation): otherwise neither permission
+ *    is handed out (`"closed"`), so nothing can be written for a media in
+ *    cleanup or a memorial being deleted.
+ *
+ * `null` = no variant for this upload (fallback), never a failure of the
+ * photograph itself.
+ */
+async function issueVariantPermission(
+  deps: MediaEngineDeps,
+  access: { memorialId: string; ownerId: string },
+  mediaId: string,
+): Promise<{ storagePath: string; uploadToken: string } | null | "closed"> {
+  const repository = deps.albumMediaRepository;
+  if (repository === undefined) return null;
+  const issuedAtMs = deps.now().getTime();
+  let variant: { storagePath: string; uploadToken: string } | null = null;
+  try {
+    const path = buildAlbumVariantPath({ memorialId: access.memorialId, mediaId });
+    const permission = await deps.objectStore.createUploadPermission({ path });
+    if (uploadPermissionIsBounded({ token: permission.token, issuedAtMs, reservationCreatedAtMs: issuedAtMs })) {
+      variant = { storagePath: path, uploadToken: permission.token };
+    }
+  } catch {
+    variant = null;
+  }
+  let open: boolean;
+  try {
+    open = await repository.galleryUploadOpen({
+      memorialId: access.memorialId,
+      ownerId: access.ownerId,
+      mediaId,
+      maxAgeSeconds: VARIANT_PERMISSION_MAX_AGE_SECONDS,
+    });
+  } catch {
+    // Unknown state: never hand out a permission we cannot prove open.
+    return "closed";
+  }
+  return open ? variant : "closed";
+}
+
+/**
+ * 10-B3-B — validate the album variant uploaded next to a READY gallery
+ * photograph, from its real stored bytes, and record it. Never throws and
+ * never fails the photograph: any doubt leaves `album_variant_bytes`
+ * NULL (fallback on the main image).
+ *
+ *  - a recorded variant is never rewritten nor deleted here (the storage
+ *    permission cannot overwrite an existing object, and the database
+ *    refuses a different value);
+ *  - an INVALID variant is removed (that one object only) when, and only
+ *    when, the database confirms no variant is recorded for this media;
+ *  - an interruption between validation and recording is resumed by the
+ *    next finalization call (idempotent), or the file leaves with its
+ *    media at the prefix cleanup.
+ */
+export async function settleAlbumVariant(deps: MediaEngineDeps, media: Media): Promise<"recorded" | "absent" | "rejected" | "skipped"> {
+  const repository = deps.albumMediaRepository;
+  const decode = deps.decodeAlbumVariant;
+  if (repository === undefined || decode === undefined) return "skipped";
+  if (media.purpose !== "gallery" || media.status !== "ready" || media.width === null || media.height === null) return "skipped";
+  const path = buildAlbumVariantPath({ memorialId: media.memorialId, mediaId: media.id });
+  try {
+    const stat = await deps.objectStore.statObject({ path });
+    if (stat === null) return "absent";
+    let verdict: AlbumVariantVerdict = { ok: false, reason: "too_large" };
+    if (stat.sizeBytes > 0 && stat.sizeBytes <= ALBUM_VARIANT_MAX_BYTES) {
+      const bytes = await deps.objectStore.readObjectHead({ path, byteCount: stat.sizeBytes });
+      if (bytes === null) return "absent";
+      verdict = bytes.byteLength === stat.sizeBytes
+        ? await validateAlbumVariant(bytes, { width: media.width, height: media.height }, decode)
+        : { ok: false, reason: "undecodable" };
+    }
+    if (verdict.ok) {
+      await repository.recordAlbumVariant({ memorialId: media.memorialId, ownerId: media.ownerId, mediaId: media.id, bytes: verdict.bytes });
+      return "recorded";
+    }
+    if (await repository.albumVariantRejectable({ memorialId: media.memorialId, ownerId: media.ownerId, mediaId: media.id })) {
+      await deps.objectStore.removeObject({ path });
+    }
+    return "rejected";
+  } catch {
+    return "skipped";
+  }
 }

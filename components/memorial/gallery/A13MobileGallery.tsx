@@ -8,6 +8,7 @@ import type { A13Theme } from "@/config/gallery-a13-dark-material";
 import { translate } from "@/lib/i18n/translate";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
+import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
 import { runMobileGallery, selectMobileGalleryState, type MobileGalleryRun } from "@/lib/memorial/gallery/gallery-mobile-runtime";
 import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GalleryScene";
 import { A13MobileGalleryScene, type A13MobileSceneQa } from "@/components/memorial/gallery/A13MobileGalleryScene";
@@ -179,7 +180,7 @@ export function A13MobileGallery({ media, title, subtitle, language, onSeeMore, 
           stageWidth={run.stageWidth}
           stageHeight={run.stageHeight}
           translateY={run.translateY}
-          entries={entries.map((e) => ({ slot: e.slot, layout: e.layout, src: e.media.src, alt: e.media.alt, caption: e.caption }))}
+          entries={entries.map((e) => ({ slot: e.slot, layout: e.layout, src: e.media.src, alt: e.media.alt, caption: e.caption, variant: familyMediaVariant(e.media) }))}
           captionFontSizePx={run.metrics.captionFontPx}
           cta={run.cta ? { label: translate(language, "gallery.seeMoreMemories"), lang: language, onActivate: onSeeMore, box: run.cta.box } : null}
           language={language}

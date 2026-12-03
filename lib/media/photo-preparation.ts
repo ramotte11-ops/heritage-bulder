@@ -1,4 +1,4 @@
-import { MAX_MEDIA_BYTES } from "@/config/media";
+import { ALBUM_VARIANT_FILE_NAME, ALBUM_VARIANT_MAX_BYTES, ALBUM_VARIANT_MAX_SIDE, MAX_MEDIA_BYTES } from "@/config/media";
 import {
   PHOTO_INPUT_MAX_BYTES,
   PHOTO_INPUT_MAX_PIXELS,
@@ -413,3 +413,55 @@ export const browserPhotoPreparationEnv: PhotoPreparationEnv = {
 
   now: () => performance.now(),
 };
+
+/**
+ * 10-B3-B — la variante d'album d'une photographie de galerie DÉJÀ
+ * préparée : même image, réduite à 960 px au plus grand côté, WebP, à la
+ * même qualité de départ que le profil Galerie (aucune dégradation
+ * artistique : elle n'est servie que là où 960 px suffisent à la taille
+ * affichée). Fonction SÉPARÉE : la préparation de l'original
+ * (`preparePhotoForUpload`) n'est pas modifiée, ses fichiers restent
+ * identiques octet pour octet.
+ *
+ * `null` (aucune variante, repli sur l'original) si l'original tient déjà
+ * dans 960 px, si le navigateur ne sait pas encoder le WebP, ou si la
+ * variante dépasserait 300 Ko.
+ */
+export const ALBUM_VARIANT_QUALITY_START = PHOTO_PROFILES.gallery.qualityStart;
+export const ALBUM_VARIANT_QUALITY_FLOOR = PHOTO_PROFILES.gallery.qualityFloor;
+export const ALBUM_VARIANT_TARGET_BYTES = 160 * 1024;
+
+export async function prepareAlbumVariant(
+  prepared: Blob,
+  size: { width: number; height: number },
+  env: PhotoPreparationEnv = browserPhotoPreparationEnv,
+): Promise<File | null> {
+  const target = fitWithin(size.width, size.height, ALBUM_VARIANT_MAX_SIDE);
+  if (target.width === size.width && target.height === size.height) return null;
+  if (!(await env.canEncodeWebp())) return null;
+  let decoded: DecodedPhoto | null = null;
+  let resized: ResizedPhoto | null = null;
+  try {
+    decoded = await env.decode(prepared, target);
+    resized = await env.resize(decoded, target.width, target.height, false);
+    let best: Blob | null = null;
+    for (const quality of qualityLadder(ALBUM_VARIANT_QUALITY_START, ALBUM_VARIANT_QUALITY_FLOOR)) {
+      let blob: Blob | null;
+      try {
+        blob = await resized.encode("image/webp", quality);
+      } catch {
+        blob = null;
+      }
+      if (blob === null || blob.size === 0 || blob.type !== "image/webp") continue;
+      if (best === null || blob.size < best.size) best = blob;
+      if (blob.size <= ALBUM_VARIANT_TARGET_BYTES) break;
+    }
+    if (best === null || best.size > ALBUM_VARIANT_MAX_BYTES) return null;
+    return new File([best], ALBUM_VARIANT_FILE_NAME, { type: "image/webp" });
+  } catch {
+    return null;
+  } finally {
+    resized?.release();
+    decoded?.release();
+  }
+}

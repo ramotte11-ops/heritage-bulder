@@ -153,6 +153,27 @@ export class SupabaseMediaObjectStore implements MediaObjectStore {
       throw removeError;
     }
   }
+
+  async createReadUrls(input: { paths: readonly string[]; expiresInSeconds: number }): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    if (input.paths.length === 0) return out;
+    const { data, error } = await this.bucket.createSignedUrls([...input.paths], input.expiresInSeconds);
+    if (error) throw error;
+    for (const entry of data ?? []) {
+      if (!entry.error && typeof entry.path === "string" && typeof entry.signedUrl === "string" && entry.signedUrl !== "") {
+        out.set(entry.path, entry.signedUrl);
+      }
+    }
+    return out;
+  }
+
+  async removeObject(input: { path: string }): Promise<void> {
+    const { error } = await this.bucket.remove([input.path]);
+    if (error) {
+      if (isNotFound(error)) return;
+      throw error;
+    }
+  }
 }
 
 /**

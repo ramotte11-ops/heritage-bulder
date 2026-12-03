@@ -197,16 +197,21 @@ const { resolveGalleryStepData } = vi.hoisted(() => ({
   ),
 }));
 vi.mock("@/lib/builder/guided-flow/resolve-gallery-step", () => ({ resolveGalleryStepData }));
-const { reserveGalleryPhotoUploadAction, finalizeGalleryPhotoUploadAction, retireGalleryPhotoAction } = vi.hoisted(() => ({
+const { reserveGalleryPhotoUploadAction, finalizeGalleryPhotoUploadAction, retireGalleryPhotoAction, declareGalleryReplacementAction } = vi.hoisted(() => ({
   reserveGalleryPhotoUploadAction: vi.fn(),
   finalizeGalleryPhotoUploadAction: vi.fn(),
   retireGalleryPhotoAction: vi.fn(),
+  declareGalleryReplacementAction: vi.fn(),
 }));
 vi.mock("./gallery-media-actions", () => ({
   reserveGalleryPhotoUploadAction,
   finalizeGalleryPhotoUploadAction,
   retireGalleryPhotoAction,
+  declareGalleryReplacementAction,
 }));
+// 10-B3-B — the Preview's Album lots (owner Server Action, bound to the authorized id).
+const { loadOwnerAlbumLotAction } = vi.hoisted(() => ({ loadOwnerAlbumLotAction: vi.fn() }));
+vi.mock("./album-actions", () => ({ loadOwnerAlbumLotAction }));
 
 const { GuidedFlowPause } = vi.hoisted(() => ({ GuidedFlowPause: vi.fn(() => null) }));
 vi.mock("@/components/builder/GuidedFlowPause", () => ({ GuidedFlowPause }));

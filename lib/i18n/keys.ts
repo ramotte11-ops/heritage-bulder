@@ -370,6 +370,9 @@ export const TRANSLATION_KEYS = [
   "hero.photoErrorUnsupportedFormat",
   "hero.photoErrorInvalidFile",
   "hero.photoErrorStorageBudgetReached",
+  // 10-B3-A — capacité photographique.
+  "hero.photoErrorGalleryFull",
+  "hero.photoErrorCapacityBusy",
   "hero.photoErrorGeneric",
   // Mission 034 — PAGE D (T07 photo crop).
   "hero.cropTitle",
@@ -597,6 +600,10 @@ export const TRANSLATION_KEYS = [
   "galleryStep.removeFailed",
   "galleryStep.singleHint",
   "galleryStep.signatureHint",
+  // 10-B3-A — 500 photographies hors Hero, dès la préparation.
+  "galleryStep.placesCount",
+  "galleryStep.full",
+  "galleryStep.someNotAdded",
   "galleryStep.skip",
   "contributionsStep.title",
   "contributionsStep.subtitle",

@@ -1,4 +1,5 @@
 import { A13_DESKTOP_CAPTION } from "@/config/gallery-a13-desktop-manifest";
+import { GALLERY_COMPOSITION_CAP } from "@/config/media";
 import { selectGalleryState } from "@/config/gallery-a13-multi-state-manifests";
 import { isMediaIdentifier } from "@/lib/media/media-path";
 import type { MemorialContent } from "@/types/memorial";
@@ -166,10 +167,24 @@ export function updateGallery(content: MemorialContent, gallery: GalleryContent)
   return { ok: true, content: { ...content, gallery: parsed.gallery as unknown as Record<string, unknown> } };
 }
 
-export type GalleryEditResult = { ok: true; gallery: GalleryContent } | { ok: false; reason: GalleryValidationReason | "unknownMediaId" | "notAPermutation" };
+export type GalleryEditResult = { ok: true; gallery: GalleryContent } | { ok: false; reason: GalleryValidationReason | "unknownMediaId" | "notAPermutation" | "full" };
 
-/** Appends a photograph at the end of the family's order. */
+/**
+ * 10-B3-A — places restantes dans la composition (500 hors Hero, toute
+ * offre, dès la préparation). Jamais négatif : une composition historique
+ * au-delà du plafond n'a simplement plus de place, sans rien perdre.
+ */
+export function galleryPlacesLeft(gallery: GalleryContent): number {
+  return Math.max(0, GALLERY_COMPOSITION_CAP - gallery.items.length);
+}
+
+/**
+ * Appends a photograph at the end of the family's order. Refused (`full`)
+ * once the composition holds GALLERY_COMPOSITION_CAP photographs — the
+ * same rule the database enforces on every draft write (HD414).
+ */
 export function addGalleryMedia(gallery: GalleryContent, mediaId: string, caption: string | null = null): GalleryEditResult {
+  if (gallery.items.length >= GALLERY_COMPOSITION_CAP) return { ok: false, reason: "full" };
   return parseGalleryContent({ items: [...gallery.items, { mediaId, caption }] });
 }
 

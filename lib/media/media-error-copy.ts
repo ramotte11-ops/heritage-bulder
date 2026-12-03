@@ -26,6 +26,10 @@ export function mediaErrorTranslationKey(code: MediaErrorCode): TranslationKey {
       return "hero.photoErrorInvalidFile";
     case "storage_budget_reached":
       return "hero.photoErrorStorageBudgetReached";
+    case "gallery_full":
+      return "hero.photoErrorGalleryFull";
+    case "capacity_busy":
+      return "hero.photoErrorCapacityBusy";
     // `upload_incomplete`, `access_denied` and `storage_unavailable` are
     // all "an incident, not a judgement about the file" from the
     // family's point of view — mission brief section 12's "incident

@@ -6,7 +6,7 @@ import { reserveMediaUpload, finalizeMediaUpload, type ReservedUpload } from "@/
 import type { MediaResult } from "@/lib/media/media-errors";
 import { SupabaseDraftRepository } from "@/lib/adapters/supabase/draft-repository";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
-import { retireGalleryMedia, type GalleryRetirement } from "@/lib/memorial/gallery-media";
+import { declareGalleryReplacement, retireGalleryMedia, type GalleryRetirement } from "@/lib/memorial/gallery-media";
 import type { Media } from "@/types/media";
 
 /**
@@ -72,4 +72,14 @@ export async function retireGalleryPhotoAction(memorialId: string, mediaId: stri
   const actor = await getHeritageActor();
   const supabase = await createServerSupabaseClient();
   return retireGalleryMedia({ mediaEngine: mediaEngine(), draftRepository: new SupabaseDraftRepository(supabase) }, actor, { memorialId, mediaId });
+}
+
+/**
+ * 10-B3-A — before replacing a photograph: declare the verifiable intent
+ * that lets a FULL composition (500) admit the replacement's reservation,
+ * without removing anything. Harmless when a place is free.
+ */
+export async function declareGalleryReplacementAction(memorialId: string, mediaId: string): Promise<MediaResult<{ declared: boolean }>> {
+  const actor = await getHeritageActor();
+  return declareGalleryReplacement({ mediaEngine: mediaEngine() }, actor, { memorialId, mediaId });
 }

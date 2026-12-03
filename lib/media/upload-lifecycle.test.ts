@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_MEDIA_BYTES, MEDIA_PENDING_TTL_MS } from "@/config/media";
+import { GALLERY_PREPARED_MAX_BYTES, HERO_PREPARED_MAX_BYTES, MAX_MEDIA_BYTES, MEDIA_PENDING_TTL_MS } from "@/config/media";
 import { finalizeMediaUpload, reserveMediaUpload } from "./upload-lifecycle";
 import { sweepAbandonedUploads } from "./orphan-sweep";
 import { MediaSecurityDeniedError, MediaStorageBudgetReachedError } from "@/lib/adapters/media-security-repository";
@@ -524,21 +524,29 @@ describe("finalizeMediaUpload — size", () => {
     expect(result).toEqual({ ok: false, code: "file_too_large" });
   });
 
-  it("accepts a file exactly at the maximum", async () => {
-    // The boundary is inclusive; an off-by-one here would reject a
-    // legitimate photograph.
+  // 10-B3-A — the prepared-file ceilings (2 MiB Gallery, 4 MiB Hero) are
+  // measured on the stored object. Each boundary is inclusive; an
+  // off-by-one here would reject a legitimate photograph.
+  it.each([
+    ["gallery", GALLERY_PREPARED_MAX_BYTES],
+    ["hero", HERO_PREPARED_MAX_BYTES],
+  ] as const)("10-B3-A: a %s file exactly at its prepared ceiling is accepted, one byte more is refused and reclaimed", async (purpose, ceiling) => {
     const engine = createTestEngine();
-    const reserved = await uploadedMedia(engine, {
-      bytes: JPEG_BYTES,
-      sizeOverride: MAX_MEDIA_BYTES,
-    });
+    const atCeiling = await uploadedMedia(engine, { bytes: JPEG_BYTES, sizeOverride: ceiling, purpose });
+    const accepted = await finalizeMediaUpload(engine, ownerActor(OWNER_A), { memorialId: MEMORIAL_A, mediaId: atCeiling.mediaId });
+    expect(accepted.ok).toBe(true);
 
-    const result = await finalizeMediaUpload(engine, ownerActor(OWNER_A), {
-      memorialId: MEMORIAL_A,
-      mediaId: reserved.mediaId,
-    });
+    const above = await uploadedMedia(engine, { bytes: JPEG_BYTES, sizeOverride: ceiling + 1, purpose });
+    const refused = await finalizeMediaUpload(engine, ownerActor(OWNER_A), { memorialId: MEMORIAL_A, mediaId: above.mediaId });
+    expect(refused).toEqual({ ok: false, code: "file_too_large" });
+    expect(engine.mediaRepository.rows.get(above.mediaId)?.status).toBe("pending");
+  });
 
-    expect(result.ok).toBe(true);
+  it("10-B3-A: the prepared ceilings sit far below the bucket maximum and mirror the database settings", () => {
+    expect(GALLERY_PREPARED_MAX_BYTES).toBe(2_097_152);
+    expect(HERO_PREPARED_MAX_BYTES).toBe(4_194_304);
+    expect(GALLERY_PREPARED_MAX_BYTES).toBeLessThan(MAX_MEDIA_BYTES);
+    expect(HERO_PREPARED_MAX_BYTES).toBeLessThan(MAX_MEDIA_BYTES);
   });
 
   it("cleans up after refusing an oversized upload", async () => {

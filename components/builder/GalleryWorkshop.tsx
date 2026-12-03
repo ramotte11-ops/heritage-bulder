@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { Language } from "@/config/languages";
-import { ALLOWED_IMAGE_MIME_TYPES } from "@/config/media";
+import { ALLOWED_IMAGE_MIME_TYPES, GALLERY_COMPOSITION_CAP } from "@/config/media";
 import { selectGalleryState } from "@/config/gallery-a13-multi-state-manifests";
 import type { MemorialContent } from "@/types/memorial";
 import type { Media } from "@/types/media";
@@ -22,7 +22,8 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import { usePendingInput } from "./journey/pending-input";
 import { PendingActionLabel } from "./PendingActionLabel";
 import { precheckPhotoInput } from "@/lib/media/precheck-upload";
-import { prepareChosenPhoto, prepareChosenPhotoWithReport } from "@/lib/media/prepare-chosen-photo";
+import { prepareChosenPhotoWithReport } from "@/lib/media/prepare-chosen-photo";
+import { prepareAlbumVariant } from "@/lib/media/photo-preparation";
 import { MediaActionError, mediaErrorTranslationKey } from "@/lib/media/media-error-copy";
 import {
   GALLERY_CAPTION_MAX_CHARACTERS,
@@ -111,6 +112,8 @@ interface AuthenticatedGalleryWorkshopProps extends GalleryWorkshopCommonProps {
   reserveUpload: (declaredMimeType: string) => Promise<MediaResult<ReservedUpload>>;
   finalizeUpload: (mediaId: string) => Promise<MediaResult<Media>>;
   retirePhoto: (mediaId: string) => Promise<MediaResult<GalleryRetirement>>;
+  /** 10-B3-A — verifiable replacement intent (a full composition admits the replacement). */
+  declareReplacement?: (mediaId: string) => Promise<MediaResult<{ declared: boolean }>>;
 }
 
 interface LocalGalleryWorkshopProps extends GalleryWorkshopCommonProps {
@@ -123,6 +126,8 @@ interface LocalGalleryWorkshopProps extends GalleryWorkshopCommonProps {
 export type GalleryWorkshopProps = AuthenticatedGalleryWorkshopProps | LocalGalleryWorkshopProps;
 
 const ACCEPT = ALLOWED_IMAGE_MIME_TYPES.join(",");
+/** 10-B3-A — the gallery counter appears from 450 photographs. */
+const GALLERY_COUNTER_THRESHOLD = 450;
 /** The counter appears only when it becomes useful — the last 8 characters before the limit. */
 const COUNTER_THRESHOLD = GALLERY_CAPTION_MAX_CHARACTERS - 8;
 
@@ -153,6 +158,19 @@ function omit(record: Record<string, string>, key: string): Record<string, strin
   return rest;
 }
 
+/**
+ * 10-B3-B — the album variant is best effort: any failure (browser
+ * without WebP encoding, memory, canvas) leaves the photograph without
+ * variant — never without photograph.
+ */
+async function albumVariantOf(prepared: File, size: { width: number; height: number }): Promise<File | null> {
+  try {
+    return await prepareAlbumVariant(prepared, size);
+  } catch {
+    return null;
+  }
+}
+
 function errorText(language: Language, error: unknown): string {
   return translate(language, mediaErrorTranslationKey(error instanceof MediaActionError ? error.code : "storage_unavailable"));
 }
@@ -166,6 +184,8 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
       : Object.fromEntries(Object.entries(props.initialThumbnails).map(([id, url]) => [id, url === null ? null : { kind: "url", url }])),
   );
   const [pending, setPending] = useState<PendingUpload[]>([]);
+  // 10-B3-A — files of the last choice that did not fit in the 500 places (shown until the next choice).
+  const [notAdded, setNotAdded] = useState(0);
   const [replacing, setReplacing] = useState<string | null>(null);
   const [committing, setCommitting] = useState(false);
   // The memory whose removal is being written: its « Confirmer » says so until the draft answers.
@@ -214,6 +234,8 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
     : read.status === "corrupted" ? [] : read.gallery.items;
   const count = items.length;
   const galleryState = selectGalleryState(count);
+  // 10-B3-A — no place left for a NEW photograph (replacing stays possible).
+  const full = count + pending.filter((upload) => upload.status !== "error").length >= GALLERY_COMPOSITION_CAP;
 
   // Focus follows the memory the family just acted on (after a move, a removal, a replacement).
   useEffect(() => {
@@ -328,13 +350,19 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
         release(previewUrl);
         setThumbnails((current) => ({ ...current, [added.localId]: { kind: "blob", blob: added.blob } }));
       } else {
-        const prepared = await prepareChosenPhoto(file, "gallery");
+        const { file: prepared, report } = await prepareChosenPhotoWithReport(file, "gallery");
+        const variant = await albumVariantOf(prepared, report);
         const previewUrl = track(URL.createObjectURL(prepared));
         if (!mountedRef.current) return;
         updatePending(localId, { status: "uploading", previewUrl });
         const { uploadAuthenticatedGalleryPhoto } = await import("@/lib/media/authenticated-gallery-upload");
-        const media = await uploadAuthenticatedGalleryPhoto(prepared, props.reserveUpload, props.finalizeUpload);
+        const media = await uploadAuthenticatedGalleryPhoto(prepared, props.reserveUpload, props.finalizeUpload, {
+          variant,
+          releaseAbandoned: props.retirePhoto,
+        });
         const added = await commitStructural((gallery) => addGalleryMedia(gallery, media.id));
+        // The photograph never entered the saved composition: release its place.
+        if (!added) props.retirePhoto(media.id).catch(() => {});
         if (!added) throw new MediaActionError("storage_unavailable");
         setThumbnails((current) => ({ ...current, [media.id]: { kind: "url", url: previewUrl } }));
       }
@@ -346,8 +374,17 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
   }
 
   function handleAdd(event: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(event.target.files ?? []);
+    const chosen = Array.from(event.target.files ?? []);
     event.target.value = ""; // choosing the same files again still fires a change
+    // 10-B3-A — 500 photographs (Hero excluded), any offer, from the
+    // preparation on: only the remaining places are queued, in the order
+    // chosen; the family is told how many were not added.
+    const inFlight = pending.filter((upload) => upload.status !== "error").length;
+    const places = Math.max(0, GALLERY_COMPOSITION_CAP - count - inFlight);
+    const files = chosen.slice(0, places);
+    const left = chosen.length - files.length;
+    setNotAdded(left);
+    if (left > 0) setAnnouncement(translateWith(language, "galleryStep.someNotAdded", { count: left }));
     const entries: PendingUpload[] = [];
     for (const file of files) {
       const localId = `upload-${(localIds.current += 1)}`;
@@ -402,11 +439,21 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
         setRowKeys((keys) => ({ ...keys, [replacement.localId]: keys[mediaId] ?? mediaId }));
         focusTarget.current = { mediaId: replacement.localId, control: "replace" };
       } else {
-        const prepared = await prepareChosenPhoto(file, "gallery");
+        const { file: prepared, report } = await prepareChosenPhotoWithReport(file, "gallery");
+        const variant = await albumVariantOf(prepared, report);
+        // 10-B3-A — a full composition admits the replacement only through
+        // this verifiable intent; nothing is removed by it.
+        if (props.declareReplacement) await props.declareReplacement(mediaId).catch(() => undefined);
         const { uploadAuthenticatedGalleryPhoto } = await import("@/lib/media/authenticated-gallery-upload");
-        const media = await uploadAuthenticatedGalleryPhoto(prepared, props.reserveUpload, props.finalizeUpload);
+        const media = await uploadAuthenticatedGalleryPhoto(prepared, props.reserveUpload, props.finalizeUpload, {
+          variant,
+          releaseAbandoned: props.retirePhoto,
+        });
         const replaced = await commitStructural((gallery) => replaceGalleryMedia(gallery, mediaId, media.id));
-        if (!replaced) throw new MediaActionError("storage_unavailable");
+        if (!replaced) {
+          props.retirePhoto(media.id).catch(() => {});
+          throw new MediaActionError("storage_unavailable");
+        }
         // Adopted by the saved draft: only now may the previous photograph be retired.
         forget(mediaId);
         setThumbnails((current) => ({ ...current, [media.id]: { kind: "url", url: track(URL.createObjectURL(prepared)) } }));
@@ -548,9 +595,21 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
 
       {galleryState === null && count === 1 && <p className={styles.hint}>{translate(language, "galleryStep.singleHint")}</p>}
       {galleryState === "G6_SIGNATURE_7PLUS" && <p className={styles.hint}>{translate(language, "galleryStep.signatureHint")}</p>}
+      {/* 10-B3-A — the counter appears only when it becomes useful (from 450), like the caption counter. */}
+      {count >= GALLERY_COUNTER_THRESHOLD && (
+        <p className={styles.hint} data-testid="gallery-places">
+          {translateWith(language, "galleryStep.placesCount", { count: Math.min(count, GALLERY_COMPOSITION_CAP), max: GALLERY_COMPOSITION_CAP })}
+        </p>
+      )}
+      {full && <p className={styles.hint} data-testid="gallery-full">{translate(language, "galleryStep.full")}</p>}
+      {notAdded > 0 && (
+        <p className={styles.hint} data-testid="gallery-not-added">
+          {translateWith(language, "galleryStep.someNotAdded", { count: notAdded })}
+        </p>
+      )}
 
-      <label className={count === 0 && pending.length === 0 ? styles.dropzone : styles.addRow} aria-disabled={frozen}>
-        <input ref={register("add")} type="file" accept={ACCEPT} multiple className={styles.hiddenInput} disabled={frozen} onChange={handleAdd} />
+      <label className={count === 0 && pending.length === 0 ? styles.dropzone : styles.addRow} aria-disabled={frozen || full}>
+        <input ref={register("add")} type="file" accept={ACCEPT} multiple className={styles.hiddenInput} disabled={frozen || full} onChange={handleAdd} />
         <span className={styles.addLabel}>{translate(language, "galleryStep.addPhotos")}</span>
       </label>
 

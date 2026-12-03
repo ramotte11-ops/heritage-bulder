@@ -40,9 +40,16 @@ import type { GlyphMask } from "@/lib/memorial/gallery/title-glyph-mask";
  */
 export interface A13FamilyMedia extends PhotoSource {
   mediaId: string;
+  /**
+   * Signed URL of the main photograph. `""` while the photograph belongs
+   * to a later Album lot not signed yet (10-B3-B): its print shows the
+   * paper alone — the existing loading state — until its lot arrives.
+   */
   src: string;
   alt: string;
   caption: string | null;
+  /** 10-B3-B — signed URL of the validated album variant (960 px), or null/absent. */
+  variantSrc?: string | null;
 }
 
 export interface DesktopGalleryEntry<M> {
