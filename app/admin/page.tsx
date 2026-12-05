@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   requireAdminForRequest,
@@ -225,6 +226,7 @@ export default async function AdminSupportPage({
 
   return (
     <main className={styles.main}>
+      <Link href="/admin/accueil" prefetch={false}>Mon administration</Link>
       <p className={styles.eyebrow}>HERITAGE — support interne</p>
       <h1 className={styles.title}>Recherche support</h1>
       <p className={styles.notice}>
