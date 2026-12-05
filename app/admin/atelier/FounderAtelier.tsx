@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { SkinVariant } from "@/config/skins";
 import {
@@ -36,7 +37,10 @@ export function FounderAtelier() {
           <h1>Atelier HERITAGE</h1>
           <p className={styles.intro}>Consultation artistique et QA des renderers réellement raccordés à la skin Intemporel.</p>
         </div>
-        <a className={styles.adminLink} href="/admin">Support admin</a>
+        <nav className={styles.adminLinks} aria-label="Navigation administrative">
+          <Link className={styles.adminLink} href="/admin/accueil" prefetch={false}>Mon administration</Link>
+          <Link className={styles.adminLink} href="/admin" prefetch={false}>Recherche support</Link>
+        </nav>
       </header>
 
       <nav className={styles.summary} aria-label="Rubriques de l’Atelier">
