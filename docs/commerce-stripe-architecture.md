@@ -218,3 +218,9 @@ Conséquences :
 - **Fermeture du Chef 11** : la préparation durable (`prepare_memorial_deletion_v2`) pose `permanently_deleted_at`. Dès cet état B, le commerce applique donc le contrat « hommage supprimé » : aucun droit, aucune URL, aucun rejeu, et un remboursement signalé à la PO, jamais automatique. Aucune fonction SQL n'a été modifiée et aucune migration n'a été ajoutée (voir `commerce-stripe-ci-11-01.md`).
 - **Restauration** : `scheduledCommerceReconcile` renvoie `recovery_locked` tant que le trafic n'est pas rouvert par la libération signée (`heritageTrafficAllowed`, Chef 11), comme `media-sweep`. Le webhook est déjà couvert par `proxy.ts`, qui répond 503 ; Stripe réessaie.
 - **Ordre des verrous** : le registre du Chef 11 est pris avant l'hommage, et le commerce ne le prend jamais. Un contrôle statique et deux courses réelles le vérifient (section C1I).
+
+## Consolidation finale 10-C.1-I-R1
+
+- **Candidat final** : candidat 10-C.1-I (6b0625a) fusionné localement avec le correctif Chef 11 11-E.3-D (427753b, Codex), par un commit de fusion (`--no-ff`). Les historiques réceptionnés ne sont pas réécrits.
+- **Correctif** : la migration `20261210100000_chef11_11e3d_cleanup_execute_grants.sql` rend à `service_role` le droit EXECUTE sur les deux fonctions de nettoyage (F-I-01, F-I-02), et seulement à lui. Elle est conservée à l'identique.
+- **Recette commerce** : la purge de C.9 / C.10 est désormais réclamée et clôturée sous `service_role` ; le contournement superutilisateur est retiré. Aucun code applicatif commerce n'est modifié.

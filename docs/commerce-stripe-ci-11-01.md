@@ -1,6 +1,19 @@
 # CI-11-01 — commerce Stripe et contrat de fermeture du Chef 11 : statut
 
-**Statut : OUVERT — qualifié LOCALEMENT sur le candidat combiné 10-C.1-I. La levée relève de la réception croisée du Chef 11 et de la qualification opérationnelle réelle.**
+**Statut : OUVERT — preuves locales complètes sur le candidat final 10-C.1-I-R1, sous les rôles réels. La décision de levée appartient au Chef 10 avec le Chef 11 ; la qualification opérationnelle réelle (réserves ci-dessous) reste requise.**
+
+## 10-C.1-I-R1 — consolidation finale (candidat 10-C.1-I + correctif Chef 11 11-E.3-D)
+
+- **Correctif intégré sans modification** : la migration Chef 11 `20261210100000_chef11_11e3d_cleanup_execute_grants.sql` (Codex, 11-E.3-D) rend à `service_role` le droit EXECUTE sur `finish_memorial_deletion_purge_v1` (constat F-I-01) et sur `reserve_scheduled_media_cleanup_v1` (constat F-I-02). Ces droits avaient été retirés par le déclencheur C3 lors des redéfinitions de 20261203100000 et 20261203104000. Le correctif ne change aucun corps de fonction, ni le déclencheur C3, ni la RLS, ni aucune migration historique. Il n'accorde rien à PUBLIC, `anon` ou `authenticated`, et aucune option d'octroi à `service_role`.
+- **Ordre** : 82 migrations — historique Chef 11, puis commerce 20261210090000–20261210095000, puis 20261210100000. Aucune migration commerce ne redéfinit l'une des deux fonctions : aucune révocation ultérieure. Les privilèges effectifs, relevés après la dernière migration, sont joints à la livraison.
+- **C.9 / C.10 sous le rôle réel** : le contournement superutilisateur de 10-C.1-I est retiré. La purge familiale est réclamée (`claim_memorial_deletion_purge_pass_v1`) **et clôturée** (`finish_memorial_deletion_purge_v1`) sous `service_role`, comme par le worker réel. Le contrôle C.9 vérifie le rôle effectif (`current_user = service_role`). Seule la préparation du banc (avancer l'échéance de la file) reste en superutilisateur ; elle est distincte de l'opération métier testée. Les attendus financiers sont inchangés.
+- **Non-régression F-I-01 / F-I-02** : le contrat `purge-hardening-contract.sql` du Chef 11 couvre :
+  - l'exécution réelle sous `service_role` et le refus sous `anon` et `authenticated` (42501) ;
+  - l'absence d'exécution publique et de délégation ;
+  - les préconditions métier, l'autre famille, la ressource partagée, le bail périmé, la pierre tombale et R7.
+
+  Il est exécuté tel quel dans la recette PostgreSQL complète.
+
 
 ## 10-C.1-I — qualification sur le candidat combiné (main 0da0dba + commerce 10-C.1-B-R1)
 
@@ -35,8 +48,8 @@ Contrôles : `scripts/db/commerce-e2e/run.ts` (bloc 10-C.1-I) et `scripts/db/com
 | 6 | Rejeu refusé après la fermeture | E2E C.6 (état B) ; historique (5) | Aucun nouvel appel de création, `replay_refused` |
 | 7 | Réutilisation Checkout refusée après la fermeture | E2E C.7 (état B) ; R1 (fermeture complète) | Aucune URL, session expirée |
 | 8 | Paiement excédentaire après la fermeture | E2E C.8 (2 contrôles) | Rôle `excess`, tracé, incident de remboursement ouvert, droits et fermeture inchangés |
-| 9 | Remboursement ou contestation après la purge familiale | E2E C.9 (purge réelle : `claim_memorial_deletion_purge_pass_v1` puis `finish_memorial_deletion_purge_v1`) | Le remboursement donne `refunded`, la contestation donne `disputed`, sur les traces conservées |
-| 10 | Conservation des traces commerciales après la purge | E2E C.10 ; historique (6) | Commande, paiements, objets financiers, écritures (`payment`, `refund`) et incidents conservés et indélébiles |
+| 9 | Remboursement ou contestation après la purge familiale | E2E C.9 (purge réelle sous `service_role` : `claim_memorial_deletion_purge_pass_v1` puis `finish_memorial_deletion_purge_v1`, rôle effectif vérifié — 10-C.1-I-R1) | Le remboursement donne `refunded`, la contestation donne `disputed`, sur les traces conservées |
+| 10 | Conservation des traces commerciales après la purge | E2E C.10 (après la purge sous `service_role`) ; historique (6) | Commande, paiements, objets financiers, écritures (`payment`, `refund`) et incidents conservés et indélébiles |
 | 11 | Absence de réactivation par un événement Stripe ancien | E2E C.11 ; historique (7) | Aucun changement d'état, aucun `access.upgraded` |
 | 12 | Compatibilité avec les protections de restauration | SQL C1I D (7 contrôles), proxy (503 sur le webhook pendant une restauration), tâche de rapprochement verrouillée | Voir ci-dessous |
 

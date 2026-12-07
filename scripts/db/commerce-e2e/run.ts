@@ -776,22 +776,24 @@ async function main(): Promise<void> {
     return { outcome: prepared.outcome, intent: opened.intent };
   }
   async function purge(memorial: string): Promise<string> {
-    // Banc : on avance le temps de la file (échéance de contrôle du stockage).
-    // La réclamation passe par la même entrée que le worker réel
-    // (claim_memorial_deletion_purge_pass_v1, sous service_role). La fin passe
-    // par finish_memorial_deletion_purge_v1 en SUPERUTILISATEUR : constat
-    // F-I-01 (rapport 10-C.1-I) — depuis 20261203100000 (Chef 11, antérieur à
-    // f2de8b9), le déclencheur C3 a retiré EXECUTE à service_role sur cette
-    // fonction, que le worker appelle pourtant sous ce rôle. Non corrigé ici
-    // (contrat Chef 11) ; le corps exécuté est le même (security definer).
+    // Banc (fixture, superutilisateur, distinct de l'opération testée) : on
+    // avance le temps de la file (échéance de contrôle du stockage).
+    // Opération métier testée, entièrement sous service_role, comme le worker
+    // réel : réclamation par claim_memorial_deletion_purge_pass_v1, clôture par
+    // finish_memorial_deletion_purge_v1. 10-C.1-I-R1 : le contournement
+    // superutilisateur (constat F-I-01) est retiré ; le droit EXECUTE de
+    // service_role est rétabli par la migration Chef 11 20261210100000
+    // (correctif 11-E.3-D). Le rôle effectif est retourné comme preuve.
     await q(`set session_replication_role = replica; update memorial_deletion_queue
       set next_attempt_at = now() - interval '10 years', storage_check_after = now() - interval '1 hour'
       where memorial_id='${memorial}' and completed_at is null;`);
     const claimed = await svc(`select claim_memorial_deletion_purge_pass_v1(array[]::uuid[])::text;`);
     const claim = JSON.parse(claimed) as { memorial_id: string; claim: string; revision: number };
     if (claim.memorial_id !== memorial) return `claimed_other`;
-    const finished = await q(`select finish_memorial_deletion_purge_v1('${memorial}','${claim.claim}',${claim.revision},'finished');`);
-    return finished === "t" ? `finished|${await q(`select count(*) from memorial_drafts where memorial_id='${memorial}';`)}` : "not_finished";
+    const finished = await svc(`select current_user||'|'||finish_memorial_deletion_purge_v1('${memorial}','${claim.claim}',${claim.revision},'finished')::text;`);
+    return finished === "service_role|true"
+      ? `finished:service_role|${await q(`select count(*) from memorial_drafts where memorial_id='${memorial}';`)}`
+      : `not_finished:${finished}`;
   }
   const upgrades = (memorial: string) => q(`select count(*) from memorial_access_events where memorial_id='${memorial}' and event='access.upgraded';`);
   const financialObjects = (order: string) => q(`select count(*) from commerce_financial_objects f join commerce_payments p on p.id=f.payment_id where p.order_id='${order}';`);
@@ -940,8 +942,8 @@ async function main(): Promise<void> {
   const disputeI3 = fake.addDispute({ amount: 11_900, currency: "eur", status: "needs_response", paymentIntentId: piI3, chargeId: fake.session(si3).paymentIntent!.latestCharge!.id, fundsMovements: [-11_900] });
   const disputedI3 = await deliver(signedEvent("charge.dispute.created", { id: disputeI3, object: "dispute" }));
   check(
-    "CI-11-01 C.9: after the family purge, a refund and a dispute are still recorded on the kept financial traces; no resurrection",
-    "finished|0|finished|0|200|refunded|200|disputed|avis|true|avis|true",
+    "CI-11-01 C.9: after the family purge (claim and finish under service_role), a refund and a dispute are still recorded on the kept financial traces; no resurrection",
+    "finished:service_role|0|finished:service_role|0|200|refunded|200|disputed|avis|true|avis|true",
     `${purgedI2}|${purgedI3}|${refundedI2}|${await q(`select financial_state from commerce_payments where payment_intent_id='${piI2}';`)}|${disputedI3}|${await q(`select financial_state from commerce_payments where payment_intent_id='${piI3}';`)}|${await access(mi2)}|${await access(mi3)}`,
   );
 
