@@ -54,3 +54,14 @@ describe("proxy matcher", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 });
+
+describe("10-C.1-I — Stripe webhook during a Chef 11 recovery", () => {
+  it("is covered by the proxy and refused (503, no-store) until the signed release: Stripe retries, nothing is applied", async () => {
+    expect(matches("/api/stripe/webhook")).toBe(true);
+    vi.stubEnv("HERITAGE_RECOVERY_INCIDENT", "11111111-1111-4111-8111-111111111111");
+    const response = await proxy(new NextRequest("https://heritage.test/api/stripe/webhook", { method: "POST", body: "{}" }));
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});

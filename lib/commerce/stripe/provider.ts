@@ -1,0 +1,190 @@
+/**
+ * SERVER ONLY. 10-C.1-B (B1) — interface fournisseur de paiement.
+ *
+ * Le reste de HERITAGE ne connaît QUE ce contrat : l'adaptateur Stripe réel
+ * (stripe-provider.ts) et l'adaptateur simulé (fake-provider.ts) le
+ * remplissent à l'identique. Les objets rendus sont déjà réduits aux seuls
+ * champs utiles : aucune donnée personnelle (adresse e-mail, nom, adresse,
+ * moyen de paiement détaillé) n'en sort.
+ *
+ * Opérations : LECTURE des tarifs, produits, sessions, paiements,
+ * remboursements et contestations ; CRÉATION et EXPIRATION des sessions
+ * Checkout ; inventaire paginé des sessions. Aucune écriture de
+ * remboursement, de tarif, de coupon ni de produit (missions ultérieures).
+ */
+
+/**
+ * Nature d'une erreur fournisseur, décidée UNE fois ici :
+ *  - definitive : la demande n'a pas été exécutée et ne le sera pas
+ *    (paramètre invalide, objet absent, clé refusée) ;
+ *  - temporary  : non exécutée, à réessayer plus tard (limite de débit,
+ *    conflit d'idempotence en cours) ;
+ *  - ambiguous  : issue INCONNUE (réseau, délai, 5xx, clé d'idempotence déjà
+ *    utilisée avec d'autres paramètres) — rien ne peut en être conclu.
+ */
+export type ProviderErrorKind = "definitive" | "temporary" | "ambiguous";
+
+export class PaymentProviderError extends Error {
+  readonly kind: ProviderErrorKind;
+  /** Code court, sans donnée : `resource_missing`, `rate_limited`, `network`… */
+  readonly code: string;
+  readonly httpStatus: number | null;
+
+  constructor(kind: ProviderErrorKind, code: string, httpStatus: number | null = null) {
+    super(`payment provider error: ${kind}/${code}`);
+    this.name = "PaymentProviderError";
+    this.kind = kind;
+    this.code = code;
+    this.httpStatus = httpStatus;
+  }
+}
+
+export function isProviderError(error: unknown): error is PaymentProviderError {
+  return error instanceof PaymentProviderError;
+}
+
+/** Référence du tarif configurée hors du code : identifiant OU clé de recherche. */
+export type PriceReference = { priceId: string } | { lookupKey: string };
+
+export interface ProviderPrice {
+  id: string;
+  productId: string;
+  productActive: boolean;
+  active: boolean;
+  type: string;
+  billingScheme: string;
+  currency: string;
+  unitAmount: number | null;
+  taxBehavior: string | null;
+  livemode: boolean;
+  created: number;
+}
+
+export interface ProviderCreatedSession {
+  id: string;
+  url: string | null;
+  expiresAt: number;
+  clientReferenceId: string | null;
+  livemode: boolean;
+}
+
+export interface ProviderCharge {
+  id: string;
+  status: string;
+  paid: boolean;
+  captured: boolean;
+  /** Secondes Unix : création de la charge chez Stripe. */
+  created: number;
+  amountCaptured: number;
+  currency: string;
+  /** Type du moyen de paiement (`card`, `sepa_debit`…), jamais ses détails. */
+  paymentMethodType: string | null;
+}
+
+export interface ProviderPaymentIntent {
+  id: string;
+  status: string;
+  amountReceived: number;
+  currency: string;
+  livemode: boolean;
+  latestCharge: ProviderCharge | null;
+}
+
+export interface ProviderLineItem {
+  priceId: string | null;
+  productId: string | null;
+  quantity: number | null;
+}
+
+export interface ProviderDiscount {
+  promotionCodeId: string | null;
+  promotionCodeText: string | null;
+  couponId: string | null;
+}
+
+export interface ProviderCheckoutSession {
+  id: string;
+  livemode: boolean;
+  mode: string;
+  status: string | null;
+  paymentStatus: string;
+  clientReferenceId: string | null;
+  metadata: Readonly<Record<string, string>>;
+  currency: string | null;
+  amountSubtotal: number | null;
+  amountTotal: number | null;
+  amountDiscount: number | null;
+  amountTax: number | null;
+  created: number;
+  expiresAt: number;
+  /** Lignes lues ; `complete` faux si la liste est tronquée. */
+  lineItems: { complete: boolean; items: readonly ProviderLineItem[] };
+  discounts: readonly ProviderDiscount[];
+  paymentIntentId: string | null;
+  /** Paiement relu (étendu), quand il existe. */
+  paymentIntent: ProviderPaymentIntent | null;
+}
+
+/** Résumé d'inventaire : de quoi rapprocher une session d'une commande. */
+export interface ProviderSessionSummary {
+  id: string;
+  created: number;
+  livemode: boolean;
+  status: string | null;
+  paymentStatus: string;
+  clientReferenceId: string | null;
+  metadataOrderId: string | null;
+}
+
+export interface ProviderSessionPage {
+  sessions: readonly ProviderSessionSummary[];
+  hasMore: boolean;
+}
+
+export interface ProviderRefund {
+  id: string;
+  status: string | null;
+  amount: number;
+  currency: string;
+  paymentIntentId: string | null;
+  chargeId: string | null;
+}
+
+export interface ProviderDispute {
+  id: string;
+  status: string;
+  amount: number;
+  currency: string;
+  paymentIntentId: string | null;
+  chargeId: string | null;
+  /** Mouvements de fonds (montant signé) : retrait < 0, restitution > 0. */
+  fundsMovements: readonly number[];
+}
+
+export interface PaymentProvider {
+  retrievePrice(reference: PriceReference): Promise<ProviderPrice>;
+  createCheckoutSession(params: Readonly<Record<string, unknown>>, idempotencyKey: string): Promise<ProviderCreatedSession>;
+  retrieveCheckoutSession(sessionId: string): Promise<ProviderCheckoutSession>;
+  expireCheckoutSession(sessionId: string): Promise<void>;
+  /** Une page de l'inventaire des sessions créées dans [createdGte, createdLte] (secondes). */
+  listCheckoutSessions(query: { createdGte: number; createdLte: number; startingAfter?: string; limit: number }): Promise<ProviderSessionPage>;
+  retrievePaymentIntent(paymentIntentId: string): Promise<ProviderPaymentIntent>;
+  retrieveRefund(refundId: string): Promise<ProviderRefund>;
+  listRefundsForCharge(chargeId: string, startingAfter?: string): Promise<{ refunds: readonly ProviderRefund[]; hasMore: boolean }>;
+  retrieveDispute(disputeId: string): Promise<ProviderDispute>;
+}
+
+/** Les seules clés admises dans les paramètres de création conservés en base. */
+export const CHECKOUT_CREATE_PARAM_KEYS: ReadonlySet<string> = new Set([
+  "mode",
+  "line_items",
+  "client_reference_id",
+  "metadata",
+  "payment_intent_data",
+  "allow_promotion_codes",
+  "adaptive_pricing",
+  "allowed_payment_method_types",
+  "expires_at",
+  "success_url",
+  "cancel_url",
+]);
