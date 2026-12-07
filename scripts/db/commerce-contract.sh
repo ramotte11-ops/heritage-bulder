@@ -843,11 +843,44 @@ check "C1I D: the replay is idempotent for the same proof and the register is re
   "$($CM_BKDB -c "select restore_memorial_deletion_register_v1('$CM_INC','$CM_REG_EPOCH',$CM_RANK,'$CM_DIGEST','$CM_RCPT'::jsonb);" 2>&1 | grep -c ERROR || true)|$(cm_bk "select release_memorial_deletion_register_v1(gen_random_uuid(),'$CM_REG_EPOCH',$CM_RANK,'$CM_DIGEST');")|$(cm_bk "select release_memorial_deletion_register_v1('$CM_INC','$CM_REG_EPOCH',$CM_RANK,'$CM_DIGEST');")|$(cm_bk "select case when frozen then 'frozen' else 'open' end from memorial_deletion_register;")"
 $PSQL -d postgres -c "drop database $CM_BK;" >/dev/null
 
+echo "-- C1C : lectures familiales du parcours de paiement (10-C.1-C)"
+CM_C1C_READS="read_commerce_status_for_owner_v1 read_commerce_return_for_owner_v1"
+check "C1C: 2 family reads, SECURITY DEFINER, STABLE, search_path empty, service_role only" "2|2|2|0|2" \
+  "$(cm_q "select count(*) || '|' || count(*) filter (where p.prosecdef and p.proconfig @> array['search_path=\"\"']) || '|' ||
+      count(*) filter (where p.provolatile = 's') || '|' ||
+      count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')) || '|' ||
+      count(*) filter (where has_function_privilege('service_role', p.oid, 'execute'))
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ($(cm_in "$CM_C1C_READS"));")"
+check "C1C: authenticated cannot call the family reads directly" "1" \
+  "$($DB -c "set role authenticated; select read_commerce_status_for_owner_v1('test',gen_random_uuid(),gen_random_uuid());" 2>&1 | grep -c 'permission denied' || true)"
+cm_st() { cm_jf "read_commerce_status_for_owner_v1('test','$1','$2')" outcome access_level closed deletion_pending status block; }
+cm_lt() { svc "select coalesce(r->'latest'->>'payment_state','-')||'|'||coalesce(r->'latest'->>'grant_state','-')||'|'||coalesce(r->'latest'->>'session_open','-') from (select read_commerce_status_for_owner_v1('test','$1','$2') r) t;"; }
+CM_C1C_FREE=$(cm_draft c1c-free)
+check "C1C: a fresh draft reads free, open, no block, no order" "found|avis|false|false|draft|-|-|-|-" \
+  "$(cm_st "$(cm_owner_of "$CM_C1C_FREE")" "$CM_C1C_FREE")|$(cm_lt "$(cm_owner_of "$CM_C1C_FREE")" "$CM_C1C_FREE")"
+check "C1C: another family, or an unknown tribute, reads not_found — nothing leaks" "not_found|-|not_found|-" \
+  "$(cm_jf "read_commerce_status_for_owner_v1('test','$(cm_owner c1c-stranger)','$CM_C1C_FREE')" outcome access_level)|$(cm_jf "read_commerce_status_for_owner_v1('test','$(cm_owner_of "$CM_C1C_FREE")',gen_random_uuid())" outcome access_level)"
+CM_C1C_OPEN=$(cm_draft c1c-open); CM_C1C_OO=$(cm_open "$CM_C1C_OPEN")
+check "C1C: an open session reads session_open, latest open, still avis" "found|avis|false|false|draft|session_open|open|pending|true" \
+  "$(cm_st "$(cm_owner_of "$CM_C1C_OPEN")" "$CM_C1C_OPEN")|$(cm_lt "$(cm_owner_of "$CM_C1C_OPEN")" "$CM_C1C_OPEN")"
+CM_C1C_SID=$(cm_q "select checkout_session_id from commerce_orders where id='$CM_C1C_OO';")
+check "C1C: the return by session id resolves only for its owner, only in its environment, only for a well-formed id" "found|$CM_C1C_OPEN|not_found|not_found|not_found" \
+  "$(cm_jf "read_commerce_return_for_owner_v1('test','$(cm_owner_of "$CM_C1C_OPEN")','$CM_C1C_SID')" outcome memorial_id)|$(cm_jf "read_commerce_return_for_owner_v1('test','$(cm_owner c1c-thief)','$CM_C1C_SID')" outcome)|$(cm_jf "read_commerce_return_for_owner_v1('test','$(cm_owner_of "$CM_C1C_OPEN")','cs_test_x'' or 1=1')" outcome)|$(cm_jf "read_commerce_return_for_owner_v1('test','$(cm_owner_of "$CM_C1C_OPEN")','cs_test_unknown0000')" outcome)"
+cm_apply "$CM_C1C_OO" complete paid >/dev/null
+check "C1C: once paid and granted the read shows the complete level, the tribute still a draft (no auto-publication)" "found|complet|false|false|draft|-|paid|granted|false" \
+  "$(cm_st "$(cm_owner_of "$CM_C1C_OPEN")" "$CM_C1C_OPEN")|$(cm_lt "$(cm_owner_of "$CM_C1C_OPEN")" "$CM_C1C_OPEN")"
+check "C1C: the reads write nothing (orders, incidents, events unchanged)" "0" \
+  "$(a=$(cm_q "select (select count(*) from commerce_orders)||'/'||(select count(*) from commerce_incidents)||'/'||(select count(*) from commerce_order_transitions);"); cm_st "$(cm_owner_of "$CM_C1C_FREE")" "$CM_C1C_FREE" >/dev/null; cm_jf "read_commerce_return_for_owner_v1('test','$(cm_owner_of "$CM_C1C_OPEN")','$CM_C1C_SID')" outcome >/dev/null; b=$(cm_q "select (select count(*) from commerce_orders)||'/'||(select count(*) from commerce_incidents)||'/'||(select count(*) from commerce_order_transitions);"); [ "$a" = "$b" ] && echo 0 || echo 1)"
+
 echo "-- C1B-E2E : orchestration Stripe simulée de bout en bout sur le contrat SQL (10-C.1-B, CI-11-01)"
 # Hommages brouillons, propriétaires à adresse vérifiée : un par scénario.
-CM_E2E_MEMS=$(for i in $(seq 1 40); do cm_draft "c1b-e2e$i"; done | tr '\n' ' ')
+# 10-C.1-C : +7 brouillons pour le parcours familial (47).
+CM_E2E_MEMS=$(for i in $(seq 1 47); do cm_draft "c1b-e2e$i"; done | tr '\n' ' ')
+# 10-C.1-C : un hommage publié gratuit, et un hommage publié puis retiré par la famille.
+CM_E2E_PUB=$(cm_published c1c-e2e-pub); CM_E2E_WD=$(cm_published c1c-e2e-wd); CM_E2E_WDO=$(cm_owner_of "$CM_E2E_WD")
+svc "select set_memorial_withdrawal_v1('$CM_E2E_WD','$CM_E2E_WDO','$(cm_auth "$CM_E2E_WDO")',true,$(cm_q "select publication_visibility_revision from memorials where id='$CM_E2E_WD';"));" >/dev/null
 CM_E2E_NODE="${COMMERCE_E2E_NODE:-node}"
-COMMERCE_E2E_PSQL="$DB" COMMERCE_E2E_MEMORIALS="$CM_E2E_MEMS" "$CM_E2E_NODE" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types \
+COMMERCE_E2E_PSQL="$DB" COMMERCE_E2E_MEMORIALS="$CM_E2E_MEMS" COMMERCE_E2E_PUBLISHED="$CM_E2E_PUB $CM_E2E_WD" "$CM_E2E_NODE" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types \
   --import "$REPO_ROOT/scripts/db/commerce-e2e/loader.mjs" "$REPO_ROOT/scripts/db/commerce-e2e/run.ts" >"$CM_DIR/e2e.out" 2>"$CM_DIR/e2e.err" || true
 CM_E2E_CHECKS=0
 while IFS=$'\t' read -r cm_tag cm_desc cm_exp cm_act; do
@@ -859,6 +892,7 @@ done <"$CM_DIR/e2e.out"
 # Le SDK Stripe s'annonce sur stderr quand il détecte Claude Code (CLAUDECODE) : ni erreur ni donnée, exclu.
 grep -v -e '^$' -e '^<claude-code-hint ' "$CM_DIR/e2e.err" >"$CM_DIR/e2e.err.real" || true
 [ -s "$CM_DIR/e2e.err.real" ] && sed 's/^/  [stderr] /' "$CM_DIR/e2e.err.real" | head -n 5
-check "C1B E2E: the runner produced all its 64 checks, without error output" "64|0" "$CM_E2E_CHECKS|$(wc -l <"$CM_DIR/e2e.err.real" | tr -d ' ')"
+# 10-C.1-C : 64 historiques + 22 du parcours familial.
+check "C1B E2E: the runner produced all its 86 checks (64 + 22 C1C), without error output" "86|0" "$CM_E2E_CHECKS|$(wc -l <"$CM_DIR/e2e.err.real" | tr -d ' ')"
 
 $DB -c "drop schema c1a_bench cascade;" >/dev/null

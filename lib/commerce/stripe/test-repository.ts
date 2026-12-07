@@ -24,6 +24,8 @@ export function stubRepository(overrides: Partial<CommerceRepository> = {}): Com
     "recordRefund",
     "recordDispute",
     "claimOrphans",
+    "readOwnerStatus",
+    "readOwnerReturn",
   ];
   const repository = { calls } as unknown as CommerceRepository & { calls: string[] };
   for (const name of names) {

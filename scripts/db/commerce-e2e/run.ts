@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import Stripe from "stripe";
+import { createFamilyCommerce } from "../../../lib/commerce/family/family-commerce";
 import { createCheckoutService } from "../../../lib/commerce/stripe/checkout-service";
 import { createSupabaseCommerceRepository } from "../../../lib/commerce/stripe/commerce-repository";
 import type { CommerceCheckoutConfig } from "../../../lib/commerce/stripe/config";
@@ -23,6 +24,8 @@ import { createPsql, createPsqlSupabaseClient } from "./psql-client";
 
 const psql = createPsql(required("COMMERCE_E2E_PSQL"));
 const memorials = required("COMMERCE_E2E_MEMORIALS").split(/\s+/).filter(Boolean);
+/** 10-C.1-C : un hommage publié gratuit, puis un hommage publié puis retiré. */
+const published = (process.env.COMMERCE_E2E_PUBLISHED ?? "").split(/\s+/).filter(Boolean);
 const ENV = "test" as const;
 const PRICE_ID = "price_SimHeritage";
 const PRODUCT_ID = "prod_SimHeritage";
@@ -965,6 +968,174 @@ async function main(): Promise<void> {
     `200|200|200|${upgradesBeforeI11}|${upgradesBeforeI11}|complet|true|avis|true|avis|true|granted|refused_deleted|expired`,
     `${oldI1}|${oldI2}|${oldI7}|${upgradesBeforeI11}|${await upgrades(mi1)}|${await upgrades(mi2)}|${await access(mi1)}|${await access(mi2)}|${await access(mi7)}|${(await state(oi1)).split("|")[1]}|${(await state(oi2)).split("|")[1]}|${(await state(oi7)).split("|")[0]}`,
   );
+
+  // ---------------------------------------------------------------- 10-C.1-C : parcours familial
+  // Le service familial réel (createFamilyCommerce) sur le moteur reçu, le
+  // Stripe simulé et les VRAIES fonctions SQL : départ, retour navigateur,
+  // conversion, annulation, reprise, sécurité. Le retour n'est jamais une
+  // preuve : seul le traitement unifié (re-lecture chez Stripe) accorde.
+  let trafficOpen = true;
+  const family = createFamilyCommerce({ environment: ENV, checkout, repository, sync, trafficAllowed: () => trafficOpen });
+  const fstart = async (memorial: string, owner?: string) => {
+    tick();
+    return family.start(owner ?? (await ownerOf(memorial)), memorial);
+  };
+  const fview = async (memorial: string, context: "space" | "return" = "space") => {
+    const status = await family.status(await ownerOf(memorial), memorial, context);
+    return status ? `${status.view}:${status.canStart}` : "null";
+  };
+  /** Retour navigateur : « vue:jamais publié ». */
+  const freturn = async (owner: string, session: string) => {
+    tick();
+    const result = await family.returnFromCheckout(owner, session);
+    return result.kind === "state" ? `${result.status.view}:${result.status.neverPublished}` : result.kind;
+  };
+  const retrievals = () => fake.calls.retrieveCheckoutSession ?? 0;
+  const memorialState = (memorial: string) => q(`select status||'|'||access_level||'|'||(voluntarily_withdrawn_at is not null)||'|'||(complete_pending_publication) from memorials where id='${memorial}';`);
+
+  // F1 — brouillon : départ, double clic concurrent, reprise.
+  const f1 = nextMemorial();
+  check("C1C E2E: a fresh draft reads free, the complete offer can be chosen", "free:true", await fview(f1));
+  const createsF1 = fake.calls.createCheckoutSession ?? 0;
+  const [f1a, f1b] = await Promise.all([fstart(f1), fstart(f1)]);
+  const of1 = await orderOf(f1);
+  const sf1 = await sessionOf(of1);
+  const kinds = [f1a.kind, f1b.kind].sort().join(",");
+  check(
+    "C1C E2E: a double click (two concurrent starts) creates ONE order and at most one session; each click gets the same URL or « pending »",
+    `1|1|true`,
+    `${await q(`select count(*) from commerce_orders where memorial_id='${f1}';`)}|${(fake.calls.createCheckoutSession ?? 0) - createsF1}|${kinds === "redirect,redirect" ? ("url" in f1a && "url" in f1b && f1a.url === f1b.url) : kinds === "pending,redirect"}`,
+  );
+  const f1c = await fstart(f1);
+  check("C1C E2E: an engaged attempt is found again (resume from the space or another device), hosted Stripe URL only", `redirect|https://checkout.stripe.com/c/pay/${sf1}`, `${f1c.kind}|${"url" in f1c ? f1c.url : "-"}`);
+  check("C1C E2E: while the session is open the space offers to resume, nothing granted", "not_finalized:true|avis|false", `${await fview(f1)}|${(await access(f1)).split("|")[0]}|${(await access(f1)).split("|")[1]}`);
+  check("C1C E2E: a return WITHOUT payment is never a proof: not finalized, no right", "not_finalized:true|open|pending|avis", `${await freturn(await ownerOf(f1), sf1)}|${(await state(of1)).split("|").slice(0, 2).join("|")}|${(await access(f1)).split("|")[0]}`);
+  const fcancel = await family.status(await ownerOf(f1), f1, "return");
+  check(
+    "C1C E2E: the cancel page only reads: the session stays open, the order and the draft are kept, nothing expired nor created",
+    "not_finalized|open|open|1|draft",
+    `${fcancel?.view}|${fake.session(sf1).status}|${(await state(of1)).split("|")[0]}|${await q(`select count(*) from commerce_orders where memorial_id='${f1}';`)}|${await q(`select status from memorials where id='${f1}';`)}`,
+  );
+  // Paiement : retour navigateur SEUL (le webhook n'arrive pas) — le retour converge par le traitement unifié.
+  fake.pay(sf1);
+  const retrievalsF1 = retrievals();
+  check(
+    "C1C E2E: return after payment confirms through the unified path (Stripe re-read), never published -> no auto-publication, 10 years pending first publication",
+    "confirmed:true|paid|granted|draft|complet|false|true|true",
+    `${await freturn(await ownerOf(f1), sf1)}|${(await state(of1)).split("|").slice(0, 2).join("|")}|${await memorialState(f1)}|${retrievals() > retrievalsF1}`,
+  );
+  check("C1C E2E: the later webhook converges without a second grant", `200|1|confirmed:false`, `${await deliver(sessionEvent("checkout.session.completed", sf1))}|${await upgrades(f1)}|${await fview(f1)}`);
+  const f1again = await fstart(f1);
+  check("C1C E2E: already paid: choosing again answers « already complete », no new order", "already_complete|1", `${f1again.kind}|${await q(`select count(*) from commerce_orders where memorial_id='${f1}';`)}`);
+
+  // F2 — retour et webhook concurrents.
+  const f2 = nextMemorial();
+  await fstart(f2);
+  const of2 = await orderOf(f2);
+  const sf2 = await sessionOf(of2);
+  fake.pay(sf2);
+  const [deliveredF2, returnedF2] = await Promise.all([deliver(sessionEvent("checkout.session.completed", sf2)), freturn(await ownerOf(f2), sf2)]);
+  check(
+    "C1C E2E: webhook and browser return racing: one grant, one upgrade, one ledger payment",
+    "200|confirmed:true|granted|1|1",
+    `${deliveredF2}|${returnedF2.startsWith("confirmed") || returnedF2.startsWith("verifying") ? "confirmed:true" : returnedF2}|${(await state(of2)).split("|")[1]}|${await upgrades(f2)}|${await q(`select count(*) from commerce_ledger_entries where order_id='${of2}' and entry_type='payment';`)}`,
+  );
+
+  // F3 — sécurité du retour : autre famille, session forgée, environnement.
+  const familyStranger = await ownerOf(nextMemorial());
+  const retrievalsF3 = retrievals();
+  check(
+    "C1C E2E: another family's session, a forged id, a live id in test, an injection: unknown, and Stripe is never asked",
+    "unknown|unknown|unknown|unknown|unknown|0",
+    `${await freturn(familyStranger, sf2)}|${await freturn(await ownerOf(f2), "cs_test_Forged000000000")}|${await freturn(await ownerOf(f2), sf2.replace("cs_test_", "cs_live_"))}|${await freturn(await ownerOf(f2), `${sf2}' or '1'='1`)}|${await freturn("not-a-uuid", sf2)}|${retrievals() - retrievalsF3}`,
+  );
+  check(
+    "C1C E2E: another family's tribute, a forged memorial id: the start is refused, no order created",
+    "refused|refused|refused|0",
+    `${(await fstart(f2, familyStranger)).kind}|${(await fstart(randomUUID(), await ownerOf(f2))).kind}|${(await family.start(await ownerOf(f2), "x' or 1=1")).kind}|${await q(`select count(*) from commerce_orders where owner_id='${familyStranger}';`)}`,
+  );
+
+  // F4 — paiement différé puis échec ; F5 — expiration puis reprise.
+  const f4 = nextMemorial();
+  await fstart(f4);
+  const of4 = await orderOf(f4);
+  const sf4 = await sessionOf(of4);
+  fake.pay(sf4, { deferred: true });
+  check("C1C E2E: deferred payment: « being confirmed », no right, no new attempt offered", "deferred:true|avis|deferred:false|pending", `${await freturn(await ownerOf(f4), sf4)}|${(await access(f4)).split("|")[0]}|${await fview(f4)}|${(await fstart(f4)).kind}`);
+  fake.settleDeferred(sf4, false);
+  await deliver(sessionEvent("checkout.session.async_payment_failed", sf4));
+  check("C1C E2E: deferred payment failed: the return says failed, the space offers the complete offer again, draft untouched", "failed:true|free:true|avis|draft", `${await freturn(await ownerOf(f4), sf4)}|${await fview(f4)}|${(await access(f4)).split("|")[0]}|${await q(`select status from memorials where id='${f4}';`)}`);
+  const f4retry = await fstart(f4);
+  check("C1C E2E: after a failure a new attempt opens a NEW hosted session", `redirect|true`, `${f4retry.kind}|${"url" in f4retry && !f4retry.url.endsWith(sf4)}`);
+
+  const f5 = nextMemorial();
+  await fstart(f5);
+  const of5 = await orderOf(f5);
+  const sf5 = await sessionOf(of5);
+  fake.expireNow(sf5);
+  await deliver(sessionEvent("checkout.session.expired", sf5));
+  check("C1C E2E: expired session: return says not finalized, space back to free, tribute kept", "not_finalized:true|free:true|expired|draft", `${await freturn(await ownerOf(f5), sf5)}|${await fview(f5)}|${(await state(of5)).split("|")[0]}|${await q(`select status from memorials where id='${f5}';`)}`);
+  const f5retry = await fstart(f5);
+  check("C1C E2E: resume after expiry: a new session, the expired one is never reused", "redirect|true", `${f5retry.kind}|${"url" in f5retry && !f5retry.url.endsWith(sf5)}`);
+
+  // F6 — hommage fermé pendant le paiement.
+  const f6 = nextMemorial();
+  await fstart(f6);
+  const of6 = await orderOf(f6);
+  const sf6 = await sessionOf(of6);
+  const closedF6 = await closeMemorial(f6);
+  fake.pay(sf6);
+  check(
+    "C1C E2E: tribute closed during payment: the return reads closed, no right granted, no resurrection; a new start is closed",
+    "closed|closed:false|avis|true|refused_deleted|closed",
+    `${closedF6}|${await freturn(await ownerOf(f6), sf6)}|${await access(f6)}|${(await state(of6)).split("|")[1]}|${(await fstart(f6)).kind}`,
+  );
+
+  // F7 — publié gratuit puis converti ; retiré puis converti.
+  const [fpub, fwd] = published;
+  const slugBefore = await q(`select slug||'|'||id from memorials where id='${fpub}';`);
+  const fpubStart = await fstart(fpub);
+  const ofpub = await orderOf(fpub);
+  const sfpub = await sessionOf(ofpub);
+  fake.pay(sfpub);
+  check(
+    "C1C E2E: published free tribute converted: same id and URL, still published, complete",
+    `redirect|confirmed:false|${slugBefore}|published|complet|false|false`,
+    `${fpubStart.kind}|${await freturn(await ownerOf(fpub), sfpub)}|${await q(`select slug||'|'||id from memorials where id='${fpub}';`)}|${await memorialState(fpub)}`,
+  );
+  await fstart(fwd);
+  const ofwd = await orderOf(fwd);
+  const sfwd = await sessionOf(ofwd);
+  fake.pay(sfwd);
+  check(
+    "C1C E2E: withdrawn tribute converted: complete, STAYS private until republished",
+    "confirmed:false|complet|true|f",
+    `${await freturn(await ownerOf(fwd), sfwd)}|${(await memorialState(fwd)).split("|").slice(1, 3).join("|")}|${await q(`select memorial_publicly_visible_v1(id, now()) from memorials where id='${fwd}';`)}`,
+  );
+
+  // F8 — incident bloquant : vérification complémentaire, aucune nouvelle tentative.
+  const f8 = nextMemorial();
+  await fstart(f8);
+  const of8 = await orderOf(f8);
+  const sf8 = await sessionOf(of8);
+  fake.pay(sf8, { amount: 100 });
+  await deliver(sessionEvent("checkout.session.completed", sf8));
+  check(
+    "C1C E2E: incompatible payment: « needs verification », no right, no new attempt (a retry only says « being verified »), no refund announced",
+    "review:true|review:false|avis|verifying",
+    `${await freturn(await ownerOf(f8), sf8)}|${await fview(f8)}|${(await access(f8)).split("|")[0]}|${(await fstart(f8)).kind}`,
+  );
+
+  // F9 — barrière de restauration du Chef 11 : tout est fermé, Stripe n'est jamais appelé.
+  const f9 = nextMemorial();
+  trafficOpen = false;
+  const callsF9 = fake.totalCalls();
+  check(
+    "C1C E2E: restore barrier not released: start and return are unavailable, no order, no provider call",
+    "unavailable|unavailable|0|0",
+    `${(await fstart(f9)).kind}|${await freturn(await ownerOf(f2), sf2)}|${await q(`select count(*) from commerce_orders where memorial_id='${f9}';`)}|${fake.totalCalls() - callsF9}`,
+  );
+  trafficOpen = true;
 
   // ---------------------------------------------------------------- confidentialité
   const journal = await q("select coalesce(string_agg(row_to_json(w)::text, ' '),'') from stripe_webhook_events w;");

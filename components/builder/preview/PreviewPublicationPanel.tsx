@@ -5,6 +5,7 @@ import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { PreviewPublication, PublishFromPreview, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
 import type { PublicationRecap as PublicationRecapData } from "@/lib/memorial/publication-recap";
+import type { FamilyStartResult } from "@/lib/commerce/family/family-commerce-types";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
@@ -53,6 +54,13 @@ export interface PreviewPublicationPanelProps {
   /** The authorized Builder route (for « Ajouter la photo principale »). */
   builderPath: string | null;
   onBackToCreation: () => void;
+  /**
+   * Chef 10, 10-C.1-C — l'action serveur liée à l'hommage autorisé
+   * (`startCompleteCheckoutAction`). Passée seulement par la page du
+   * Builder authentifié ; absente, « Choisir l'hommage complet » garde son
+   * comportement 10-B1.
+   */
+  startCompleteCheckout?: () => Promise<FamilyStartResult>;
 }
 
 const ERROR_KEYS = {
@@ -76,6 +84,7 @@ export function PreviewPublicationPanel({
   reload,
   builderPath,
   onBackToCreation,
+  startCompleteCheckout,
 }: PreviewPublicationPanelProps) {
   const [stage, setStage] = useState<StageMode | null>(null);
   const [pending, setPending] = useState(false);
@@ -96,7 +105,7 @@ export function PreviewPublicationPanel({
   useEffect(() => {
     if (stage === "recap" || stage === "ready") confirmButton.current?.focus({ preventScroll: true });
     // 10-B1 — E opens on its first available choice (the free one, unless it is unavailable).
-    if (stage === "offer") document.querySelector<HTMLButtonElement>("[data-offer-choose]:not(:disabled)")?.focus({ preventScroll: true });
+    if (stage === "offer") document.querySelector<HTMLButtonElement>("[data-offer-choose]:not(:disabled), [data-complete-checkout]:not(:disabled)")?.focus({ preventScroll: true });
   }, [stage]);
 
   useEffect(() => {
@@ -405,6 +414,7 @@ export function PreviewPublicationPanel({
           // The free choice opens C — the publication itself is unchanged:
           // the server re-reads the level in the database when confirming.
           onChooseFree={() => setStage("recap")}
+          startCheckout={startCompleteCheckout}
         />
       </PublicationStage>
     );

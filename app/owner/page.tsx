@@ -10,6 +10,8 @@ import { selectTribute, type FamilyTribute } from "@/lib/owner/family-space";
 import { loadFamilySpace } from "@/lib/owner/load-family-space";
 import { loadTributePhotos, type FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
 import { getPendingContributionCounts } from "@/lib/memorial/contributions/family-contribution-actions";
+import { familyCommerceRuntime } from "@/lib/commerce/family/runtime";
+import type { TributeCommerce } from "@/components/owner/TributeCard";
 
 /**
  * « Mon espace famille » — the family dashboard (Lot 1).
@@ -73,6 +75,27 @@ async function loadPhotos(
   }
 }
 
+/**
+ * Chef 10, 10-C.1-C — l'état commercial de chaque hommage, relu en base,
+ * seulement quand le parcours de paiement est ouvert. Une lecture qui échoue
+ * n'affiche rien pour cet hommage (fermé par défaut) ; rien n'est écrit.
+ */
+async function loadCommerce(ownerId: string | null, tributes: readonly FamilyTribute[]): Promise<Map<string, TributeCommerce> | undefined> {
+  const runtime = familyCommerceRuntime();
+  if (runtime === null || ownerId === null) return undefined;
+  const entries = await Promise.all(
+    tributes.map(async (tribute) => {
+      try {
+        const status = await runtime.status(ownerId, tribute.id, "space");
+        return status === null ? null : ([tribute.id, { view: status.view, canStart: status.canStart }] as const);
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return new Map(entries.filter((entry) => entry !== null));
+}
+
 export default async function OwnerPage(
   {
     searchParams = Promise.resolve({}),
@@ -94,12 +117,13 @@ export default async function OwnerPage(
     if (selected === null) {
       view = { status: "none" };
     } else {
-      const [attentions, photos, contributions] = await Promise.all([
+      const [attentions, photos, contributions, commerce] = await Promise.all([
         loadAttentions(space.repository, selected.id),
         loadPhotos(space.actor, tributes),
         loadContributionsSummary(selected.id),
+        loadCommerce(space.actor.owner?.id ?? null, tributes),
       ]);
-      view = { status: "tributes", tributes, photos, selected, attentions, contributions };
+      view = { status: "tributes", tributes, photos, selected, attentions, contributions, ...(commerce === undefined ? {} : { commerce }) };
     }
   } else {
     view = { status: space.status };

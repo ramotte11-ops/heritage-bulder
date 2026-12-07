@@ -3,6 +3,7 @@ import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
 import { PreviewEntry } from "@/components/builder/preview/PreviewEntry";
+import { pilotStartAction } from "../commerce/pilot-actions";
 import { loadPreviewPilotAction, loadVideoHostingPilotAction, publishPilotAction } from "./preview-pilot-action";
 import type { PublishFromPreviewOutcome, RepublicationState } from "@/lib/memorial/publication-preview-types";
 
@@ -20,6 +21,7 @@ const REPUBLICATION_STATES: readonly RepublicationState[] = ["unchanged", "ready
  *
  *   /pilote/preview?variant=light|dark&lang=fr|en|es&hidden=symbolicOfferings,story
  *                  &publish=avis&offer=1&free=used|expired   (10-B1 : interface E)
+ *                  &checkout=1&start=pending|…              (10-C.1-C : départ simulé)
  *                  &videos=1&hls=http://localhost:4400/
  *
  * `videos=1` (VID-08) : deux souvenirs vidéo décrits ; `hls` : base d'un flux
@@ -51,7 +53,7 @@ export default async function PreviewPilotPage({
     accessLevel: offer,
     premiumTerm: params.term === "inactive" ? "inactive" : "active",
     ...(republication === undefined ? {} : { republication }),
-    ...(params.offer === "1" ? { offerChoice: { free: freeStatus } } : {}),
+    ...(params.offer === "1" ? { offerChoice: { free: freeStatus, checkout: params.checkout === "1" } } : {}),
   } as const;
   const outcome = PILOT_OUTCOMES.find((value) => value === params.outcome) ??
     (republication === undefined ? "email_unverified" : "republished");
@@ -62,6 +64,7 @@ export default async function PreviewPilotPage({
       language={language}
       loadPreview={loadPreviewPilotAction.bind(null, variant, language, hidden, videos, publication)}
       publish={publication === null ? undefined : publishPilotAction.bind(null, outcome)}
+      startCompleteCheckout={params.checkout === "1" ? pilotStartAction.bind(null, typeof params.start === "string" ? params.start : "pending") : undefined}
       videoHosting={videos && hls !== null ? loadVideoHostingPilotAction.bind(null, hls) : undefined}
     >
       <main style={{ padding: "48px 16px", fontFamily: "system-ui, sans-serif", textAlign: "center" }}>

@@ -6,6 +6,7 @@ import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { FamilyTribute, FamilyTributeState } from "@/lib/owner/family-space";
 import type { FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
+import type { FamilyCommerceStatus, FamilyCommerceView } from "@/lib/commerce/family/family-commerce-types";
 import { ArrowIcon, CheckIcon, EmptyPhotoOrnament, PencilIcon } from "./FamilyIcons";
 import { TributeVisibilityMenu, type TributeVisibilityControl } from "./TributeVisibilityMenu";
 import type { TributeDeletionControl } from "./TributeDeletionDialog";
@@ -18,6 +19,20 @@ const STATE_LABELS: Record<FamilyTributeState, TranslationKey> = {
   no_longer_visible: "owner.stateNoLongerVisible",
   voluntarily_withdrawn: "owner.stateWithdrawn",
   archived: "owner.stateArchived",
+};
+
+/** Chef 10, 10-C.1-C — ce que la carte dit du paiement (relu en base par la page). */
+export type TributeCommerce = Pick<FamilyCommerceStatus, "view" | "canStart">;
+
+const COMMERCE_LABELS: Partial<Record<FamilyCommerceView, TranslationKey>> = {
+  free: "commerce.planFree",
+  not_finalized: "commerce.planFree",
+  failed: "commerce.planFree",
+  confirmed: "commerce.planComplete",
+  already_complete: "commerce.planComplete",
+  verifying: "commerce.planVerifying",
+  deferred: "commerce.planVerifying",
+  review: "commerce.planReview",
 };
 
 /**
@@ -41,6 +56,7 @@ export function TributeCard({
   notes,
   visibility,
   deletion,
+  commerce,
 }: {
   tribute: FamilyTribute;
   photo: FamilyTributePhoto | null;
@@ -49,6 +65,8 @@ export function TributeCard({
   notes: readonly { kind: "publish" | "draft"; text: string }[];
   visibility?: TributeVisibilityControl;
   deletion?: TributeDeletionControl;
+  /** 10-C.1-C — absent tant que le parcours de paiement n'est pas ouvert. */
+  commerce?: TributeCommerce;
 }) {
   const name = tribute.displayName ?? translate(language, "owner.defaultName");
   const builderPath = `/builder/${encodeURIComponent(tribute.id)}`;
@@ -105,6 +123,12 @@ export function TributeCard({
           {translate(language, STATE_LABELS[tribute.state])}
         </p>
 
+        {commerce && COMMERCE_LABELS[commerce.view] ? (
+          <p className={styles.meta} data-tribute-commerce={commerce.view}>
+            {translate(language, COMMERCE_LABELS[commerce.view] as TranslationKey)}
+          </p>
+        ) : null}
+
         {notes.map((note) => (
           <p key={note.kind} className={styles.meta} data-free-deadline={note.kind}>
             {note.text}
@@ -136,6 +160,15 @@ export function TributeCard({
               <ArrowIcon className={styles.pillIcon} />
             </Link>
           )}
+          {commerce?.canStart ? (
+            <Link
+              href={`/owner/hommages/${encodeURIComponent(tribute.id)}/hommage-complet`}
+              className={styles.textLink}
+              data-tribute-complete-offer=""
+            >
+              {translate(language, "commerce.discoverComplete")}
+            </Link>
+          ) : null}
           {tribute.photo === null ? (
             <Link href={heroPhotoPath(builderPath) as string} className={styles.textLink} data-tribute-add-photo="">
               {translate(language, "owner.addPhoto")}

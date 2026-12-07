@@ -101,8 +101,12 @@ export interface PreviewOfferChoice {
     galleryTarget: number;
     maxVideos: number;
     maxVideoMinutes: number;
-    /** 10-B1: no way to obtain the complete offer is connected yet. */
-    acquisition: "unavailable";
+    /**
+     * 10-B1: `unavailable` — no way to obtain the complete offer.
+     * 10-C.1-C: `checkout` — the family can leave for Stripe Checkout; the
+     * server re-decides everything when the button is pressed.
+     */
+    acquisition: "unavailable" | "checkout";
   };
 }
 

@@ -542,10 +542,32 @@ describe("loadMemorialPreviewAction — 10-B1 : le choix de l'offre", () => {
     if (result.status !== "ready") throw new Error("not ready");
     expect(result.publication?.offerChoice).toEqual({
       free: { eligibility: "eligible", galleryLimit: 6 },
-      complete: { price: { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" }, galleryTarget: 50, maxVideos: 6, maxVideoMinutes: 20, acquisition: "unavailable" },
+      complete: { price: { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" }, galleryTarget: 500, maxVideos: 6, maxVideoMinutes: 20, acquisition: "unavailable" },
     });
     // Nothing else moves: same level, same fingerprint, same publication readiness.
     expect(result.publication).toMatchObject({ accessLevel: "avis", readiness: "publishable" });
+  });
+
+  it("10-C.1-C: Checkout open — the price shown is the one the service checks at Stripe, and the purchase is offered", async () => {
+    vi.stubEnv("HERITAGE_OFFER_CHOICE", "enabled");
+    vi.stubEnv("HERITAGE_COMPLETE_OFFER_PRICE_CENTS", "4900");
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "test");
+    vi.stubEnv("STRIPE_RESTRICTED_KEY", "rk_test_PreviewUnitOnly0000");
+    vi.stubEnv("HERITAGE_CHECKOUT", "enabled");
+    vi.stubEnv("HERITAGE_CHECKOUT_PRICE_ID", "price_PreviewUnit");
+    vi.stubEnv("HERITAGE_CHECKOUT_PRODUCT_ID", "prod_PreviewUnit");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://heritage.test");
+    readFreePublicationStatus.mockResolvedValue(openWindow);
+    resumable(fullAnnouncement(), {}, { accessLevel: "avis" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    if (result.status !== "ready") throw new Error("not ready");
+    expect(result.publication?.offerChoice?.complete).toEqual({
+      price: { amountMinor: 11_900, currency: "EUR", taxIncluded: true, payment: "one_time" },
+      galleryTarget: 500,
+      maxVideos: 6,
+      maxVideoMinutes: 20,
+      acquisition: "checkout",
+    });
   });
 
   it("enabled: free publication already used, or its period over → said, from the official status", async () => {

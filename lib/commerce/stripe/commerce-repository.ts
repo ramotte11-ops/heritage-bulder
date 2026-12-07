@@ -91,6 +91,24 @@ export interface ClaimedOrphan {
   checkoutSessionId: string | null;
 }
 
+/**
+ * 10-C.1-C — l'état commercial d'un hommage tel que son PROPRIÉTAIRE peut le
+ * connaître (`read_commerce_status_for_owner_v1`). Aucun identifiant
+ * fournisseur, aucun montant, aucun code d'incident.
+ */
+export interface OwnerCommerceStatus {
+  accessLevel: string;
+  closed: boolean;
+  deletionPending: boolean;
+  /** `memorials.status` (draft, ready, published, editing, archived). */
+  memorialStatus: string;
+  language: string | null;
+  skinVariant: string | null;
+  /** Raison de blocage de `commerce_memorial_checkout_block_v1`, ou `null`. */
+  block: string | null;
+  latest: { paymentState: string; grantState: string; sessionOpen: boolean } | null;
+}
+
 export interface CommerceRepository {
   beginCheckout(input: {
     ownerId: string;
@@ -117,6 +135,10 @@ export interface CommerceRepository {
   recordRefund(payload: FinancialPayload, observedAt: string): Promise<{ outcome: string }>;
   recordDispute(payload: FinancialPayload, observedAt: string, fundsMovement: "withdrawn" | "reinstated" | null): Promise<{ outcome: string }>;
   claimOrphans(limit: number): Promise<ClaimedOrphan[]>;
+  /** 10-C.1-C — `null` : hommage inexistant ou d'une autre famille (réponse unique). */
+  readOwnerStatus(ownerId: string, memorialId: string): Promise<OwnerCommerceStatus | null>;
+  /** 10-C.1-C — l'hommage de la commande portant cette session, pour CE propriétaire ; `null` sinon. */
+  readOwnerReturn(ownerId: string, sessionId: string): Promise<{ memorialId: string } | null>;
 }
 
 /** Erreur de la base, sans détail : `invalid` (22023), `environment` (HC403), `unavailable`. */
@@ -268,6 +290,25 @@ export function createSupabaseCommerceRepository(client: SupabaseClient, environ
         paymentIntentId: String(r.payment_intent_id),
         checkoutSessionId: str(r.checkout_session_id),
       }));
+    },
+    async readOwnerStatus(ownerId, memorialId) {
+      const r = await object("read_commerce_status_for_owner_v1", { p_owner_id: ownerId, p_memorial_id: memorialId });
+      if (r.outcome !== "found") return null;
+      const latest = r.latest !== null && typeof r.latest === "object" && !Array.isArray(r.latest) ? (r.latest as Json) : null;
+      return {
+        accessLevel: String(r.access_level),
+        closed: r.closed === true,
+        deletionPending: r.deletion_pending === true,
+        memorialStatus: String(r.status),
+        language: str(r.language),
+        skinVariant: str(r.skin_variant),
+        block: str(r.block),
+        latest: latest === null ? null : { paymentState: String(latest.payment_state), grantState: String(latest.grant_state), sessionOpen: latest.session_open === true },
+      };
+    },
+    async readOwnerReturn(ownerId, sessionId) {
+      const r = await object("read_commerce_return_for_owner_v1", { p_owner_id: ownerId, p_session_id: sessionId });
+      return r.outcome === "found" && typeof r.memorial_id === "string" ? { memorialId: r.memorial_id } : null;
     },
   };
 }

@@ -49,7 +49,8 @@ export interface PreviewPilotPublication {
    * Chef 10, 10-B1 — « E · Le choix de l'offre » montrée dans le pilote
    * (`?offer=1`), avec le statut gratuit du compte simulé (`?free=used|expired`).
    */
-  offerChoice?: { free: "eligible" | "used" | "expired" };
+  /** 10-C.1-C — `checkout` : bouton « choisir l'hommage complet » raccordé (simulé, jamais de Stripe). */
+  offerChoice?: { free: "eligible" | "used" | "expired"; checkout?: boolean };
 }
 
 /**
@@ -58,6 +59,8 @@ export interface PreviewPilotPublication {
  * est posée ; la source officielle, administrable, relève du lot 10-C.
  */
 const PILOT_COMPLETE_OFFER_PRICE_CENTS = "9900";
+/** 10-C.1-C — tarif du contrat (119 € TTC), fictif dans le pilote. */
+const PILOT_CHECKOUT_PRICE_CENTS = "11900";
 
 const PILOT_FREE_STATUS = {
   eligible: { status: "window_open", windowUntil: "2999-01-01T00:00:00Z", activeFreeDrafts: 1, maxFreeDrafts: 3 },
@@ -163,8 +166,11 @@ export async function loadPreviewPilotAction(
       firstPublicationOffered: description.readiness === "publishable",
       freeStatus: PILOT_FREE_STATUS[publication.offerChoice.free],
       price: readCompleteOfferPrice({
-        [COMPLETE_OFFER_PRICE_VARIABLE]: process.env[COMPLETE_OFFER_PRICE_VARIABLE] ?? PILOT_COMPLETE_OFFER_PRICE_CENTS,
+        [COMPLETE_OFFER_PRICE_VARIABLE]: publication.offerChoice.checkout === true
+          ? PILOT_CHECKOUT_PRICE_CENTS
+          : (process.env[COMPLETE_OFFER_PRICE_VARIABLE] ?? PILOT_COMPLETE_OFFER_PRICE_CENTS),
       }),
+      ...(publication.offerChoice.checkout === true ? { acquisition: "checkout" as const } : {}),
       now: Date.now(),
     });
     if (offerChoice !== undefined) description.offerChoice = offerChoice;

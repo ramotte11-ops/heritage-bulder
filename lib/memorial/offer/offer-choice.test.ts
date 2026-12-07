@@ -102,6 +102,8 @@ describe("10-B1 — qui voit l'interface E", () => {
         acquisition: "unavailable",
       },
     });
-    expect(COMPLETE_OFFER_GALLERY_TARGET).toBe(50);
+    // 10-C.1-C : contrat commercial acquis (500 photographies hors Hero), la
+    // règle appliquée depuis 10-B3-A (GALLERY_COMPOSITION_CAP, HD414). 10-B1 annonçait 50.
+    expect(COMPLETE_OFFER_GALLERY_TARGET).toBe(500);
   });
 });

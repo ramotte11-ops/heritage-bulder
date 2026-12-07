@@ -1,4 +1,5 @@
 import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publication-status-repository";
+import { GALLERY_COMPOSITION_CAP } from "@/config/media";
 import { FREE_PUBLICATION_GALLERY_LIMIT } from "@/lib/memorial/publication-policy";
 import { VIDEO_HOMMAGE_MAX_TOTAL_SECONDS, VIDEO_HOMMAGE_MAX_VIDEOS } from "@/lib/memorial/video/video-hommage";
 import type { CompleteOfferPrice, PreviewOfferChoice } from "@/lib/memorial/publication-preview-types";
@@ -29,11 +30,13 @@ export const OFFER_CHOICE_FLAG = "HERITAGE_OFFER_CHOICE";
 export const COMPLETE_OFFER_PRICE_VARIABLE = "HERITAGE_COMPLETE_OFFER_PRICE_CENTS";
 
 /**
- * Objectif PO de la galerie de l'hommage complet. ANNONCÉ par l'interface E
- * seulement ; son application technique (Builder et publication) relève du
- * lot 10-B3 — l'interface reste désactivée jusque-là.
+ * Galerie de l'hommage complet, hors Hero, annoncée par l'interface E.
+ * 10-C.1-C : alignée sur le contrat commercial acquis (500 photographies) et
+ * sur la règle réellement appliquée depuis 10-B3-A (`GALLERY_COMPOSITION_CAP`,
+ * miroir de `memorial_access_settings.complete_gallery_items_cap`, HD414) :
+ * une seule valeur, jamais une seconde source. (10-B1 annonçait 50.)
  */
-export const COMPLETE_OFFER_GALLERY_TARGET = 50;
+export const COMPLETE_OFFER_GALLERY_TARGET = GALLERY_COMPOSITION_CAP;
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -81,6 +84,12 @@ export interface OfferChoiceInput {
   freeStatus: OwnerFreePublicationStatus;
   price: CompleteOfferPrice | null;
   now: number;
+  /**
+   * 10-C.1-C — « checkout » seulement quand le parcours de paiement est
+   * réellement raccordé et ouvert (lib/commerce/family/runtime.ts). Absent :
+   * « unavailable », comme en 10-B1.
+   */
+  acquisition?: "checkout" | "unavailable";
 }
 
 /**
@@ -97,13 +106,25 @@ export function describeOfferChoice(input: OfferChoiceInput): PreviewOfferChoice
       eligibility: freeOfferEligibility(input.freeStatus, input.now),
       galleryLimit: FREE_PUBLICATION_GALLERY_LIMIT,
     },
-    complete: {
-      price: input.price,
-      galleryTarget: COMPLETE_OFFER_GALLERY_TARGET,
-      maxVideos: VIDEO_HOMMAGE_MAX_VIDEOS,
-      maxVideoMinutes: VIDEO_HOMMAGE_MAX_TOTAL_SECONDS / 60,
-      // 10-B1 : aucun moyen d'obtention n'est raccordé (Stripe 10-C, clés 10-D, conversion 10-E).
-      acquisition: "unavailable",
-    },
+    complete: describeCompleteOffer(input.price, input.acquisition),
+  };
+}
+
+/**
+ * 10-C.1-C — ce que l'interface dit de l'hommage complet, partout où il est
+ * présenté (E, et la page « hommage complet » de l'espace familial) : une
+ * seule description. Tant qu'un tarif n'est pas connu, aucun achat.
+ */
+export function describeCompleteOffer(
+  price: CompleteOfferPrice | null,
+  acquisition: "checkout" | "unavailable" = "unavailable",
+): PreviewOfferChoice["complete"] {
+  return {
+    price,
+    galleryTarget: COMPLETE_OFFER_GALLERY_TARGET,
+    maxVideos: VIDEO_HOMMAGE_MAX_VIDEOS,
+    maxVideoMinutes: VIDEO_HOMMAGE_MAX_TOTAL_SECONDS / 60,
+    // 10-B1 : aucun moyen d'obtention. 10-C.1-C : Stripe Checkout, quand il est ouvert.
+    acquisition: acquisition === "checkout" && price !== null ? "checkout" : "unavailable",
   };
 }

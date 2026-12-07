@@ -1,0 +1,35 @@
+/*
+ * Chef 10, 10-C.1-C — le fond de page des écrans de paiement : la couleur
+ * de page de « La dernière page » (publication.module.css, --page), dans
+ * l'ambiance de l'hommage. Aucune nouvelle matière.
+ */
+.page {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  padding: clamp(1rem, 4vw, 3rem) clamp(0.75rem, 3vw, 2rem);
+}
+
+.page[data-ambiance="light"] {
+  background: #efe6d6;
+}
+
+.page[data-ambiance="dark"] {
+  background: #15110d;
+}
+
+.column {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 1.5rem;
+}
+
+/*
+ * Le titre d'un écran d'état reçoit le focus à l'arrivée pour être annoncé
+ * aux lecteurs d'écran ; il n'est pas interactif : aucun cadre de focus.
+ */
+.announced:focus {
+  outline: none;
+}

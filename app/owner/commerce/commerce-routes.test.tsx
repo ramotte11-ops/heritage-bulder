@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import type { FamilyCommerce, FamilyCommerceStatus } from "@/lib/commerce/family/family-commerce";
+import { TributeCard } from "@/components/owner/TributeCard";
+import type { FamilyTribute } from "@/lib/owner/family-space";
+
+/**
+ * Chef 10, 10-C.1-C — les routes du parcours familial : l'identité est celle
+ * de la session, l'hommage est ré-autorisé, le retour ne vaut jamais preuve.
+ */
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/font/google", () => ({
+  Allura: () => ({ variable: "--a", className: "" }),
+  Cormorant_Garamond: () => ({ variable: "--b", className: "" }),
+  La_Belle_Aurore: () => ({ variable: "--c", className: "" }),
+  EB_Garamond: () => ({ variable: "--d", className: "" }),
+  Playfair_Display: () => ({ variable: "--e", className: "" }),
+  Inter: () => ({ variable: "--f", className: "" }),
+}));
+const { getHeritageActor, authorizeMemorialForRequest, familyCommerceRuntime, redirect } = vi.hoisted(() => ({
+  getHeritageActor: vi.fn(),
+  authorizeMemorialForRequest: vi.fn(),
+  familyCommerceRuntime: vi.fn(),
+  redirect: vi.fn((to: string) => {
+    throw new Error(`NEXT_REDIRECT ${to}`);
+  }),
+}));
+vi.mock("@/lib/auth/heritage-session", () => ({ getHeritageActor, authorizeMemorialForRequest }));
+vi.mock("@/lib/commerce/family/runtime", () => ({ familyCommerceRuntime, completeOfferAvailability: () => ({ acquisition: "unavailable", price: null }) }));
+vi.mock("next/navigation", () => ({ redirect, notFound: vi.fn(), useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+
+const { startCompleteCheckoutAction, readCommerceStatusAction } = await import("./actions");
+const { default: ReturnPage } = await import("./retour/page");
+const { default: CancelPage } = await import("./annule/page");
+
+const OWNER = "11111111-1111-4111-8111-111111111111";
+const MEMORIAL = "22222222-2222-4222-8222-222222222222";
+const owner = { audience: "owner", identity: { id: "auth-1", email: "f@example.test" }, owner: { id: OWNER }, isHeritageAdmin: false };
+
+function status(overrides: Partial<FamilyCommerceStatus> = {}): FamilyCommerceStatus {
+  return { view: "confirmed", canStart: false, settling: false, language: "es", ambiance: "dark", neverPublished: false, ...overrides };
+}
+function runtime(overrides: Partial<FamilyCommerce> = {}): FamilyCommerce {
+  return {
+    start: vi.fn(async () => ({ kind: "redirect" as const, url: "https://checkout.stripe.com/c/pay/cs_test_A" })),
+    status: vi.fn(async () => status()),
+    returnFromCheckout: vi.fn(async () => ({ kind: "state" as const, memorialId: MEMORIAL, status: status() })),
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  getHeritageActor.mockReset();
+  authorizeMemorialForRequest.mockReset();
+  familyCommerceRuntime.mockReset();
+});
+afterEach(cleanup);
+
+describe("startCompleteCheckoutAction / readCommerceStatusAction", () => {
+  it("closed by default: no runtime, nothing is authorized or started", async () => {
+    familyCommerceRuntime.mockReturnValue(null);
+    await expect(startCompleteCheckoutAction(MEMORIAL)).resolves.toEqual({ kind: "unavailable" });
+    await expect(readCommerceStatusAction(MEMORIAL)).resolves.toEqual({ kind: "unavailable" });
+    expect(authorizeMemorialForRequest).not.toHaveBeenCalled();
+  });
+
+  it("another family's tribute (or an unknown id) is refused before the engine", async () => {
+    const engine = runtime();
+    familyCommerceRuntime.mockReturnValue(engine);
+    authorizeMemorialForRequest.mockResolvedValue({ status: "refused" });
+    await expect(startCompleteCheckoutAction(MEMORIAL)).resolves.toEqual({ kind: "refused" });
+    await expect(readCommerceStatusAction(MEMORIAL)).resolves.toEqual({ kind: "refused" });
+    expect(engine.start).not.toHaveBeenCalled();
+    expect(engine.status).not.toHaveBeenCalled();
+  });
+
+  it("starts for the SESSION's owner and the authorized tribute only", async () => {
+    const engine = runtime();
+    familyCommerceRuntime.mockReturnValue(engine);
+    authorizeMemorialForRequest.mockResolvedValue({ status: "granted", ownerId: OWNER, memorialId: MEMORIAL });
+    await expect(startCompleteCheckoutAction(MEMORIAL)).resolves.toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_A" });
+    expect(engine.start).toHaveBeenCalledWith(OWNER, MEMORIAL);
+    await expect(readCommerceStatusAction(MEMORIAL, "space")).resolves.toEqual({ kind: "status", status: status() });
+    expect(engine.status).toHaveBeenCalledWith(OWNER, MEMORIAL, "space");
+  });
+
+  it("an authorization failure is « unavailable », never thrown to the browser", async () => {
+    familyCommerceRuntime.mockReturnValue(runtime());
+    authorizeMemorialForRequest.mockRejectedValue(new Error("db down"));
+    await expect(startCompleteCheckoutAction(MEMORIAL)).resolves.toEqual({ kind: "unavailable" });
+    await expect(readCommerceStatusAction(MEMORIAL)).resolves.toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("/owner/commerce/retour", () => {
+  it("signed out: sign-in, then the family space; the session id is never copied into another URL", async () => {
+    getHeritageActor.mockResolvedValue({ audience: "visitor", identity: null, owner: null, isHeritageAdmin: false });
+    await expect(ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_Secret" }) })).rejects.toThrow("NEXT_REDIRECT /login?next=/owner");
+  });
+
+  it("the return is verified for the session's owner, with the untrusted id passed as is", async () => {
+    const engine = runtime();
+    familyCommerceRuntime.mockReturnValue(engine);
+    getHeritageActor.mockResolvedValue(owner);
+    render(await ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_Abc" }) }));
+    expect(engine.returnFromCheckout).toHaveBeenCalledWith(OWNER, "cs_test_Abc");
+    // The tribute's own language and ambiance.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Su homenaje completo está activado.");
+    expect(document.querySelector("main[data-ambiance='dark']")).not.toBeNull();
+    expect(document.body.textContent).not.toContain("cs_test_Abc");
+  });
+
+  it("a signed-in person with no tribute, or the commerce closed, learns nothing", async () => {
+    familyCommerceRuntime.mockReturnValue(runtime());
+    getHeritageActor.mockResolvedValue({ ...owner, audience: "authenticated", owner: null });
+    render(await ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_Abc" }) }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Nous n'avons pas retrouvé ce paiement.");
+    cleanup();
+    familyCommerceRuntime.mockReturnValue(null);
+    getHeritageActor.mockResolvedValue(owner);
+    render(await ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_Abc" }) }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Le paiement est momentanément indisponible.");
+  });
+});
+
+describe("/owner/commerce/annule", () => {
+  it("leaving Stripe proves nothing: the real state is read, nothing is expired or recreated", async () => {
+    const engine = runtime({ status: vi.fn(async () => status({ view: "not_finalized", canStart: true, language: "fr", ambiance: "light" })) });
+    familyCommerceRuntime.mockReturnValue(engine);
+    getHeritageActor.mockResolvedValue(owner);
+    authorizeMemorialForRequest.mockResolvedValue({ status: "granted", ownerId: OWNER, memorialId: MEMORIAL });
+    render(await CancelPage({ searchParams: Promise.resolve({ memorial: MEMORIAL }) }));
+    expect(engine.status).toHaveBeenCalledWith(OWNER, MEMORIAL, "return");
+    expect(engine.start).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Votre paiement n'a pas été finalisé.");
+    expect(screen.getByText("Votre hommage est toujours disponible, tel que vous l'avez laissé.")).toBeTruthy();
+  });
+
+  it("a forged tribute id is « unknown »", async () => {
+    const engine = runtime();
+    familyCommerceRuntime.mockReturnValue(engine);
+    getHeritageActor.mockResolvedValue(owner);
+    authorizeMemorialForRequest.mockResolvedValue({ status: "refused" });
+    render(await CancelPage({ searchParams: Promise.resolve({ memorial: "33333333-3333-4333-8333-333333333333" }) }));
+    expect(engine.status).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Nous n'avons pas retrouvé ce paiement.");
+  });
+});
+
+describe("TributeCard — 10-C.1-C", () => {
+  const tribute: FamilyTribute = {
+    id: MEMORIAL,
+    displayName: "Éléonore Vasseur",
+    language: "fr",
+    state: "published",
+    years: "1931 – 2024",
+    photo: null,
+    publicSlug: "eleonore",
+    freeDeadlines: null,
+  };
+
+  it("without the payment path, the card is unchanged", () => {
+    render(<TributeCard tribute={tribute} photo={null} language="fr" notes={[]} />);
+    expect(document.querySelector("[data-tribute-commerce]")).toBeNull();
+    expect(document.querySelector("[data-tribute-complete-offer]")).toBeNull();
+  });
+
+  it.each([
+    ["free", true, "Hommage gratuit", true],
+    ["confirmed", false, "Hommage complet", false],
+    ["verifying", false, "Paiement en cours de confirmation", false],
+    ["review", false, "Paiement en vérification complémentaire", false],
+  ] as const)("%s: a discreet line, and the complete offer only when the server allows it", (view, canStart, label, link) => {
+    render(<TributeCard tribute={tribute} photo={null} language="fr" notes={[]} commerce={{ view, canStart }} />);
+    expect(document.querySelector("[data-tribute-commerce]")?.textContent).toBe(label);
+    const offer = document.querySelector("[data-tribute-complete-offer]");
+    expect(offer !== null).toBe(link);
+    if (offer) expect(offer.getAttribute("href")).toBe(`/owner/hommages/${MEMORIAL}/hommage-complet`);
+  });
+});
