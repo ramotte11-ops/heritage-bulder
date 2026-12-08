@@ -186,7 +186,8 @@ export async function loadMemorialPreviewAction(
   // (désactivée par défaut). Affichage seulement : aucun droit n'en découle.
   // 10-C.1-C — le tarif et la possibilité d'achat viennent d'une seule
   // source serveur, celle du Checkout (lib/commerce/family/runtime.ts).
-  const availability = completeOfferAvailability();
+  // 10-C.2 — depuis le registre tarifaire, pour CETTE famille et CET hommage.
+  const availability = await completeOfferAvailability(access.ownerId, access.memorialId);
   const offerChoice = describeOfferChoice({
     enabled: isOfferChoiceEnabled(),
     accessLevel: snapshot.accessLevel,

@@ -45,12 +45,16 @@ export default async function CompleteTributeOfferPage({
   const builderHref = `/builder/${encodeURIComponent(tribute.id)}`;
 
   const runtime = familyCommerceRuntime();
-  const availability = completeOfferAvailability();
+  let availability: Awaited<ReturnType<typeof completeOfferAvailability>> = { acquisition: "unavailable", price: null };
   let status: FamilyCommerceStatus | null = null;
   if (runtime !== null) {
     try {
       const access = await authorizeMemorialForRequest(tribute.id);
-      if (access.status === "granted") status = await runtime.status(access.ownerId, access.memorialId, "space");
+      if (access.status === "granted") {
+        status = await runtime.status(access.ownerId, access.memorialId, "space");
+        // 10-C.2 — le tarif de CETTE famille pour CET hommage, depuis le registre.
+        availability = await completeOfferAvailability(access.ownerId, access.memorialId);
+      }
     } catch {
       status = null;
     }

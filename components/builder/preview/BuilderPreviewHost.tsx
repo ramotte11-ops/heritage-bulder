@@ -13,7 +13,7 @@ import {
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
-import type { FamilyStartResult } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 import { describePublicationRecap } from "@/lib/memorial/publication-recap";
 import { heroPhotoPath } from "./hero-photo-path";
@@ -121,7 +121,7 @@ export interface BuilderPreviewHostProps {
   publish?: PublishFromPreview;
   /** Chef 10, 10-C.1-C — the bound `startCompleteCheckoutAction`, passed
    * ONLY by the authenticated Builder page, next to `publish`. */
-  startCompleteCheckout?: () => Promise<FamilyStartResult>;
+  startCompleteCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
   /** Revision read with the draft rendered by this route. Required by the
    * real Builder; omitted only by isolated host tests. */
   draftRevision?: number;

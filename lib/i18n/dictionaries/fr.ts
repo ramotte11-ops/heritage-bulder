@@ -992,6 +992,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "commerce.closedTitle": "Cet hommage n'est plus disponible.",
   "commerce.closedText": "Aucune offre ne peut y être appliquée.",
   "commerce.unavailableTitle": "Le paiement est momentanément indisponible.",
+  "commerce.priceChanged": "Le tarif de l'hommage complet est désormais de {price}, paiement unique. Rien n'a été engagé : confirmez pour continuer.",
   "commerce.unavailableText": "Votre hommage est enregistré, rien n'est perdu. Vous pourrez reprendre plus tard depuis votre espace famille.",
   "commerce.unknownTitle": "Nous n'avons pas retrouvé ce paiement.",
   "commerce.unknownText": "Votre espace famille indique l'état réel de vos hommages.",

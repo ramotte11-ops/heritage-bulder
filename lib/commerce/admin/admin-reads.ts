@@ -98,9 +98,12 @@ export interface IncidentListQuery extends AdminPeriod, AdminPage {
 export type AdminJson = Record<string, unknown>;
 
 export interface AdminCurrentPrice {
-  /** Source unique : le montant attendu de la configuration Checkout, vérifié contre le tarif relu chez Stripe avant chaque session. */
-  source: "checkout_config";
+  /** 10-C.2 — source unique : la version ACTIVE du registre tarifaire (vérifiée contre Stripe avant chaque session). */
+  source: "price_registry";
+  /** Version du registre (`pv:<uuid>`), celle qu'enregistrent les commandes. Aucun identifiant Stripe. */
+  version: string;
   amountMinor: number;
+  activatedAt: string;
   currency: "EUR";
   taxIncluded: true;
   payment: "one_time";
@@ -113,7 +116,7 @@ export interface CommerceAdminReads {
   listIncidents(ctx: CommerceAdminContext | null, query: IncidentListQuery): Promise<AdminReadResult<AdminJson>>;
   orderSheet(ctx: CommerceAdminContext | null, orderId: string): Promise<AdminReadResult<AdminJson>>;
   priceSnapshots(ctx: CommerceAdminContext | null): Promise<AdminReadResult<AdminJson>>;
-  /** Prix courant selon la configuration serveur, sans identifiant ni appel Stripe. */
+  /** Prix courant selon le registre tarifaire (10-C.2), sans identifiant Stripe ni appel Stripe. */
   currentPrice(ctx: CommerceAdminContext | null): Promise<AdminReadResult<AdminCurrentPrice> | { status: "not_configured" }>;
 }
 
@@ -126,8 +129,6 @@ export interface CommerceAdminReadsDeps {
   client: AdminRpcClient;
   environment: CommerceEnvironment;
   trafficAllowed: () => boolean;
-  /** Montant attendu de la configuration Checkout, ou null si l'achat n'est pas configuré. */
-  expectedAmountCents: () => number | null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -195,7 +196,7 @@ function defined(args: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
 }
 
-export function createCommerceAdminReads({ client, environment, trafficAllowed, expectedAmountCents }: CommerceAdminReadsDeps): CommerceAdminReads {
+export function createCommerceAdminReads({ client, environment, trafficAllowed }: CommerceAdminReadsDeps): CommerceAdminReads {
   async function call(ctx: CommerceAdminContext | null, name: string, build: () => Record<string, unknown>): Promise<AdminReadResult<AdminJson>> {
     if (!authorized(ctx)) return { status: "denied" };
     if (!trafficAllowed()) return { status: "recovery_locked" };
@@ -263,9 +264,26 @@ export function createCommerceAdminReads({ client, environment, trafficAllowed, 
     async currentPrice(ctx) {
       if (!authorized(ctx)) return { status: "denied" };
       if (!trafficAllowed()) return { status: "recovery_locked" };
-      const amount = expectedAmountCents();
-      if (amount === null) return { status: "not_configured" };
-      return { status: "ok", data: { source: "checkout_config", amountMinor: amount, currency: "EUR", taxIncluded: true, payment: "one_time" } };
+      try {
+        const response = await client.rpc("read_commerce_active_price_v1", { p_environment: environment });
+        if (response.error) return response.error.code === "22023" ? { status: "invalid", field: "parameters" } : { status: "unavailable" };
+        const r = response.data as Record<string, unknown> | null;
+        if (r === null || typeof r !== "object" || Array.isArray(r)) return { status: "unavailable" };
+        // Aucun tarif actif : l'achat n'est pas ouvert (« non configuré » pour le Chef 12).
+        if (r.outcome === "none") return { status: "not_configured" };
+        const amount = r.amount_cents;
+        if (r.outcome !== "active" || typeof amount !== "number" || !Number.isSafeInteger(amount) || r.currency !== "eur"
+          || typeof r.version_key !== "string" || typeof r.activated_at !== "string") return { status: "unavailable" };
+        return {
+          status: "ok",
+          data: {
+            source: "price_registry", version: r.version_key, amountMinor: amount, activatedAt: r.activated_at,
+            currency: "EUR", taxIncluded: true, payment: "one_time",
+          },
+        };
+      } catch {
+        return { status: "unavailable" };
+      }
     },
   };
 }

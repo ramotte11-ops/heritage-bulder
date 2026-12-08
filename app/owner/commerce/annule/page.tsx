@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isLanguage, type Language } from "@/config/languages";
 import { authorizeMemorialForRequest, getHeritageActor } from "@/lib/auth/heritage-session";
-import { familyCommerceRuntime } from "@/lib/commerce/family/runtime";
+import { familyCommerceRuntime, resumePrice } from "@/lib/commerce/family/runtime";
+import type { PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { translate } from "@/lib/i18n/translate";
 import { CommercePage } from "@/components/commerce/CommercePage";
 import { CommerceStatusPanel, type CommerceScreen } from "@/components/commerce/CommerceStatusPanel";
@@ -38,6 +39,7 @@ export default async function CommerceCancelPage({ searchParams = Promise.resolv
   const runtime = familyCommerceRuntime();
   let screen: CommerceScreen = { kind: "unavailable" };
   let memorialId: string | null = null;
+  let price: PresentedQuote | null = null;
   if (runtime !== null && typeof query.memorial === "string") {
     try {
       const access = await authorizeMemorialForRequest(query.memorial);
@@ -45,6 +47,9 @@ export default async function CommerceCancelPage({ searchParams = Promise.resolv
       if (access.status === "granted" && status !== null) {
         screen = { kind: "state", status };
         memorialId = access.memorialId;
+        // 10-C.2 — le tarif de la reprise : celui de la dernière tentative (déjà vu par
+        // la famille), sinon l'applicable ; le serveur re-compare au départ.
+        if (status.canStart) price = await resumePrice(runtime, access.ownerId, access.memorialId);
       } else {
         screen = { kind: "unknown" };
       }
@@ -66,6 +71,7 @@ export default async function CommerceCancelPage({ searchParams = Promise.resolv
         initial={screen}
         refresh={memorialId === null ? undefined : readCommerceStatusAction.bind(null, memorialId, "return")}
         startCheckout={memorialId === null ? undefined : startCompleteCheckoutAction.bind(null, memorialId)}
+        price={price}
         builderHref={memorialId === null ? null : `/builder/${encodeURIComponent(memorialId)}`}
         spaceHref={memorialId === null ? "/owner" : `/owner?hommage=${encodeURIComponent(memorialId)}`}
       />

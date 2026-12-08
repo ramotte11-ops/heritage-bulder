@@ -15,7 +15,7 @@ import type { MediaResolver } from "@/lib/memorial/assembly/media-resolver";
 import { computePublicationPreview } from "@/lib/memorial/publication-preview";
 import { builderPreviewContent, markPreviewOnlySections } from "@/lib/memorial/builder-preview-content";
 import type { PreviewPublication, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
-import { COMPLETE_OFFER_PRICE_VARIABLE, describeOfferChoice, readCompleteOfferPrice } from "@/lib/memorial/offer/offer-choice";
+import { describeOfferChoice } from "@/lib/memorial/offer/offer-choice";
 
 /** VID-08 — vidéos du pilote : deux souvenirs décrits par la famille (A15 et A16 traitées). */
 const PILOT_VIDEOS = [
@@ -54,13 +54,17 @@ export interface PreviewPilotPublication {
 }
 
 /**
- * 10-B1 — configuration LOCALE provisoire du tarif pour la recette (décision
- * PO : 99 € TTC, paiement unique). La variable d'environnement prime si elle
- * est posée ; la source officielle, administrable, relève du lot 10-C.
+ * 10-B1 — tarif FICTIF du pilote sans paiement (99 € TTC, recette 10-B1).
+ * 10-C.2 : la source officielle est le registre tarifaire ; le pilote n'en
+ * lit aucune (aucune base) et ne lit plus aucune variable d'environnement.
  */
-const PILOT_COMPLETE_OFFER_PRICE_CENTS = "9900";
+const PILOT_COMPLETE_OFFER_PRICE_CENTS = 9_900;
 /** 10-C.1-C — tarif du contrat (119 € TTC), fictif dans le pilote. */
-const PILOT_CHECKOUT_PRICE_CENTS = "11900";
+const PILOT_CHECKOUT_PRICE_CENTS = 11_900;
+
+function pilotPrice(amountMinor: number) {
+  return { version: `pv:pilot-${amountMinor}`, amountMinor, currency: "EUR", taxIncluded: true, payment: "one_time" } as const;
+}
 
 const PILOT_FREE_STATUS = {
   eligible: { status: "window_open", windowUntil: "2999-01-01T00:00:00Z", activeFreeDrafts: 1, maxFreeDrafts: 3 },
@@ -165,11 +169,7 @@ export async function loadPreviewPilotAction(
       accessLevel: publication.accessLevel,
       firstPublicationOffered: description.readiness === "publishable",
       freeStatus: PILOT_FREE_STATUS[publication.offerChoice.free],
-      price: readCompleteOfferPrice({
-        [COMPLETE_OFFER_PRICE_VARIABLE]: publication.offerChoice.checkout === true
-          ? PILOT_CHECKOUT_PRICE_CENTS
-          : (process.env[COMPLETE_OFFER_PRICE_VARIABLE] ?? PILOT_COMPLETE_OFFER_PRICE_CENTS),
-      }),
+      price: pilotPrice(publication.offerChoice.checkout === true ? PILOT_CHECKOUT_PRICE_CENTS : PILOT_COMPLETE_OFFER_PRICE_CENTS),
       ...(publication.offerChoice.checkout === true ? { acquisition: "checkout" as const } : {}),
       now: Date.now(),
     });

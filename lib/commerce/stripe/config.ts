@@ -1,4 +1,3 @@
-import type { PriceReference } from "./provider";
 import type { CommerceEnvironment } from "./normalize";
 
 /**
@@ -14,17 +13,28 @@ import type { CommerceEnvironment } from "./normalize";
  *   STRIPE_RESTRICTED_KEY               clé RESTREINTE rk_test_… / rk_live_… (même environnement)
  *   STRIPE_WEBHOOK_SECRET               secret de signature du point de notification (whsec_…)
  *   STRIPE_WEBHOOK_SECRET_PREVIOUS      facultatif : ancien secret pendant une rotation
- *   HERITAGE_CHECKOUT_PRICE_ID          identifiant du tarif (price_…)   } l'un OU
- *   HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY  clé de recherche du tarif        } l'autre
- *   HERITAGE_CHECKOUT_PRODUCT_ID        produit attendu (prod_…)
- *   HERITAGE_CHECKOUT_EXPECTED_AMOUNT   montant attendu en centimes EUR (défaut 11900)
+ *   HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY  clé de recherche Stripe qui DÉSIGNE le prix courant
+ *                                       (pointeur ; jamais un montant)
+ *   HERITAGE_CHECKOUT_PRODUCT_ID        produit Stripe de l'offre complète (prod_…)
  *   NEXT_PUBLIC_SITE_URL                origine des adresses de retour (non secrète)
  *   HERITAGE_CHECKOUT                   « enabled » : création de sessions Checkout
+ *   HERITAGE_COMMERCE_PRICING           « enabled » : gestion des tarifs (10-C.2)
  *   HERITAGE_STRIPE_WEBHOOK             « enabled » : réception des notifications
  *   HERITAGE_COMMERCE_RECONCILE         « enabled » : tâche de rapprochement
  */
 
-export const DEFAULT_EXPECTED_AMOUNT_CENTS = 11_900;
+/**
+ * 10-C.2 — UNE seule source tarifaire : le registre versionné en base
+ * (`commerce_price_versions`). Les anciennes variables qui portaient un prix
+ * ou un montant ne sont plus lues ; PRÉSENTES, elles rendent la
+ * configuration incomplète (échec fermé) plutôt que de laisser croire
+ * qu'elles décident encore : aucun prix concurrent.
+ */
+export const RETIRED_PRICE_VARIABLES = [
+  "HERITAGE_CHECKOUT_PRICE_ID",
+  "HERITAGE_CHECKOUT_EXPECTED_AMOUNT",
+  "HERITAGE_COMPLETE_OFFER_PRICE_CENTS",
+] as const;
 
 export interface CommerceBaseConfig {
   environment: CommerceEnvironment;
@@ -37,9 +47,10 @@ export interface CommerceWebhookConfig extends CommerceBaseConfig {
 }
 
 export interface CommerceCheckoutConfig extends CommerceBaseConfig {
-  price: PriceReference;
+  /** Produit Stripe de l'offre complète : chaque version du registre doit lui appartenir. */
   productId: string;
-  expectedAmountCents: number;
+  /** Clé de recherche Stripe désignant le prix courant (témoin indépendant de la base). */
+  pointerLookupKey: string;
   siteOrigin: string;
 }
 
@@ -72,21 +83,47 @@ export function readCommerceWebhookConfig(env: Env = process.env): ConfigRead<Co
   return { status: "configured", config: { ...base, webhookSecrets: previous === "" ? [current] : [current, previous] } };
 }
 
+/**
+ * 10-C.2 — le rattachement de l'offre à Stripe (jamais un montant) : le
+ * produit, et la clé de recherche qui DÉSIGNE le prix courant. Les
+ * variables tarifaires retirées sont refusées.
+ */
+function readPriceBinding(env: Env, invalid: string[]): { productId: string; pointerLookupKey: string } {
+  for (const name of RETIRED_PRICE_VARIABLES) if ((env[name] ?? "") !== "") invalid.push(name);
+  const pointerLookupKey = env.HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY ?? "";
+  // Jamais une clé propre à une version du registre : ce sont deux rôles distincts.
+  if (!/^[A-Za-z0-9_.:-]{1,200}$/.test(pointerLookupKey) || /^heritage_pv_/.test(pointerLookupKey)) invalid.push("HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY");
+  const productId = env.HERITAGE_CHECKOUT_PRODUCT_ID ?? "";
+  if (!/^prod_[A-Za-z0-9]{1,200}$/.test(productId)) invalid.push("HERITAGE_CHECKOUT_PRODUCT_ID");
+  return { productId, pointerLookupKey };
+}
+
+export interface CommercePricingConfig extends CommerceBaseConfig {
+  productId: string;
+  pointerLookupKey: string;
+}
+
+/**
+ * 10-C.2 — la gestion des tarifs (création et désignation de prix chez
+ * Stripe). Son propre interrupteur, FERMÉ par défaut :
+ *   HERITAGE_COMMERCE_PRICING  « enabled » : changements de tarif permis
+ * Indépendant de HERITAGE_CHECKOUT : la fondatrice peut préparer et
+ * qualifier un tarif avant que l'achat soit ouvert.
+ */
+export function readCommercePricingConfig(env: Env = process.env): ConfigRead<CommercePricingConfig> {
+  if (env.HERITAGE_COMMERCE_PRICING !== "enabled") return { status: "disabled" };
+  const invalid: string[] = [];
+  const base = readBase(env, invalid);
+  const { productId, pointerLookupKey } = readPriceBinding(env, invalid);
+  if (base === null || invalid.length > 0) return { status: "incomplete", invalid };
+  return { status: "configured", config: { ...base, productId, pointerLookupKey } };
+}
+
 export function readCommerceCheckoutConfig(env: Env = process.env): ConfigRead<CommerceCheckoutConfig> {
   if (env.HERITAGE_CHECKOUT !== "enabled") return { status: "disabled" };
   const invalid: string[] = [];
   const base = readBase(env, invalid);
-  const priceId = env.HERITAGE_CHECKOUT_PRICE_ID ?? "";
-  const lookupKey = env.HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY ?? "";
-  let price: PriceReference | null = null;
-  if (priceId !== "" && lookupKey === "" && /^price_[A-Za-z0-9]{1,200}$/.test(priceId)) price = { priceId };
-  else if (lookupKey !== "" && priceId === "" && /^[A-Za-z0-9_.:-]{1,200}$/.test(lookupKey)) price = { lookupKey };
-  else invalid.push("HERITAGE_CHECKOUT_PRICE_ID", "HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY");
-  const productId = env.HERITAGE_CHECKOUT_PRODUCT_ID ?? "";
-  if (!/^prod_[A-Za-z0-9]{1,200}$/.test(productId)) invalid.push("HERITAGE_CHECKOUT_PRODUCT_ID");
-  const amountText = env.HERITAGE_CHECKOUT_EXPECTED_AMOUNT ?? "";
-  const expectedAmountCents = amountText === "" ? DEFAULT_EXPECTED_AMOUNT_CENTS : /^[1-9][0-9]{0,7}$/.test(amountText) ? Number(amountText) : NaN;
-  if (!Number.isInteger(expectedAmountCents)) invalid.push("HERITAGE_CHECKOUT_EXPECTED_AMOUNT");
+  const { productId, pointerLookupKey } = readPriceBinding(env, invalid);
   let siteOrigin = "";
   try {
     const url = new URL(env.NEXT_PUBLIC_SITE_URL ?? "");
@@ -95,8 +132,8 @@ export function readCommerceCheckoutConfig(env: Env = process.env): ConfigRead<C
     siteOrigin = "";
   }
   if (siteOrigin === "") invalid.push("NEXT_PUBLIC_SITE_URL");
-  if (base === null || price === null || invalid.length > 0) return { status: "incomplete", invalid };
-  return { status: "configured", config: { ...base, price, productId, expectedAmountCents, siteOrigin } };
+  if (base === null || invalid.length > 0) return { status: "incomplete", invalid };
+  return { status: "configured", config: { ...base, productId, pointerLookupKey, siteOrigin } };
 }
 
 /** R2 — durée d'une exécution du rapprochement : 20 s par défaut, de 5 à 25 s (fonction planifiée Netlify : 30 s). */

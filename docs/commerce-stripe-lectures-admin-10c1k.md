@@ -361,3 +361,8 @@ indisponible), et aucun prix en base sans décision PO.
 - Exports (CSV, comptabilité), rapports fiscaux, frais Stripe, soldes,
   virements, « net » ou marge : aucun n'existe en base.
 - Application de la migration sur une base officielle, déploiement.
+
+> **Note 10-C.2.** Le contrat « tarif actuel » ne lit plus la configuration
+> (`HERITAGE_CHECKOUT_EXPECTED_AMOUNT`, retirée) : il lit la version active du
+> registre tarifaire (`read_commerce_active_price_v1`, source `price_registry`).
+> Voir `docs/commerce-tarification-10c2.md`.

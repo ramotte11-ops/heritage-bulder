@@ -13,7 +13,7 @@ const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 const CAPABILITIES_KEY = "heritage_capabilities";
 
-type Blocked = { status: "denied" } | { status: "recovery_locked" } | { status: "unavailable" };
+export type Blocked = { status: "denied" } | { status: "recovery_locked" } | { status: "unavailable" };
 type Gate = Blocked | { status: "granted"; context: CommerceAdminContext };
 
 /** Reading real financial data requires joint qualification. Only a loopback test can run this lot. */
@@ -30,7 +30,23 @@ function localTestAuthIssuer(): string | null {
   }
 }
 
-export async function authorizeCommerceAdmin(): Promise<Gate> {
+/** Verified server-side facts about the caller, once every check has passed. */
+export interface VerifiedAdmin {
+  readonly userId: string;
+  readonly sessionId: string;
+  /** Signed `amr` claim of the verified JWT (methods and their timestamps). */
+  readonly amr: unknown;
+}
+
+type IdentityGate = Blocked | { status: "granted"; admin: VerifiedAdmin };
+
+/**
+ * Shared server-side verification: loopback test only, recovery barrier,
+ * JWT verified (AAL2, unexpired, well-formed), session checked online, Heritage
+ * admin with a verified factor, and the named capability in app_metadata.
+ * Never trusts a browser-provided identity or capability.
+ */
+export async function verifyAdminCapability(capability: string): Promise<IdentityGate> {
   const issuer = localTestAuthIssuer();
   if (!issuer) return { status: "denied" };
   if (!heritageTrafficAllowed()) return { status: "recovery_locked" };
@@ -62,17 +78,23 @@ export async function authorizeCommerceAdmin(): Promise<Gate> {
     const metadata: Record<string, unknown> = user.app_metadata;
     const capabilities = metadata[CAPABILITIES_KEY];
     if (!Object.hasOwn(metadata, CAPABILITIES_KEY) || !Array.isArray(capabilities)
-      || !capabilities.includes(COMMERCE_READ_CAPABILITY)) return { status: "denied" };
+      || !capabilities.includes(capability)) return { status: "denied" };
 
-    return {
-      status: "granted",
-      context: { adminAuthUserId: user.id, capabilities: [COMMERCE_READ_CAPABILITY] },
-    };
+    return { status: "granted", admin: { userId: user.id, sessionId: claims.session_id, amr: claims.amr } };
   } catch (error) {
     unstable_rethrow(error);
     console.warn("[admin:commerce] autorisation_indisponible");
     return { status: "unavailable" };
   }
+}
+
+export async function authorizeCommerceAdmin(): Promise<Gate> {
+  const gate = await verifyAdminCapability(COMMERCE_READ_CAPABILITY);
+  if (gate.status !== "granted") return gate;
+  return {
+    status: "granted",
+    context: { adminAuthUserId: gate.admin.userId, capabilities: [COMMERCE_READ_CAPABILITY] },
+  };
 }
 
 /** Every read obtains new authorization. The route's gate and its context are never reused here. */

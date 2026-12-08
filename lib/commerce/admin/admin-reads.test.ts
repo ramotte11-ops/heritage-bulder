@@ -5,7 +5,7 @@ const ADMIN: CommerceAdminContext = { adminAuthUserId: "11111111-2222-4333-8444-
 const PERIOD = { from: "2021-03-10T00:00:00Z", to: "2021-03-11T00:00:00Z" };
 const ORDER = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
-function setup(opts: { traffic?: boolean; data?: unknown; error?: { code?: string } | null; throws?: boolean; amount?: number | null } = {}) {
+function setup(opts: { traffic?: boolean; data?: unknown; error?: { code?: string } | null; throws?: boolean } = {}) {
   const rpc = vi.fn(async (...call: [string, Record<string, unknown>]) => {
     void call;
     if (opts.throws) throw new Error("network down: secret detail");
@@ -16,7 +16,6 @@ function setup(opts: { traffic?: boolean; data?: unknown; error?: { code?: strin
     client,
     environment: "test",
     trafficAllowed: () => opts.traffic ?? true,
-    expectedAmountCents: () => (opts.amount === undefined ? 11_900 : opts.amount),
   });
   return { reads, rpc };
 }
@@ -108,12 +107,22 @@ describe("10-C.1-K admin commerce reads — responses", () => {
     expect(await setup({ data: [1, 2] }).reads.summary(ADMIN, PERIOD)).toEqual({ status: "unavailable" });
   });
 
-  it("current price comes from the server checkout configuration only, without any Stripe identifier", async () => {
-    const { reads, rpc } = setup();
+  it("current price comes from the active registry version only (10-C.2), without any Stripe identifier", async () => {
+    const ACTIVE = {
+      outcome: "active", version_id: ORDER, version_key: `pv:${ORDER}`, amount_cents: 11_900, currency: "eur", tax_behavior: "inclusive",
+      stripe_price_ref: "price_FakeHidden", stripe_product_ref: "prod_FakeHidden", activated_at: "2026-12-08T10:00:00+00:00",
+    };
+    const { reads, rpc } = setup({ data: ACTIVE });
     const r = await reads.currentPrice(ADMIN);
-    expect(r).toEqual({ status: "ok", data: { source: "checkout_config", amountMinor: 11_900, currency: "EUR", taxIncluded: true, payment: "one_time" } });
-    expect(JSON.stringify(r)).not.toMatch(/price_|prod_|rk_|sk_/);
-    expect(rpc).not.toHaveBeenCalled();
-    expect(await setup({ amount: null }).reads.currentPrice(ADMIN)).toEqual({ status: "not_configured" });
+    expect(r).toEqual({
+      status: "ok",
+      data: { source: "price_registry", version: `pv:${ORDER}`, amountMinor: 11_900, activatedAt: "2026-12-08T10:00:00+00:00", currency: "EUR", taxIncluded: true, payment: "one_time" },
+    });
+    expect(JSON.stringify(r)).not.toMatch(/price_[A-Z]|prod_|rk_|sk_|FakeHidden/);
+    expect(rpc).toHaveBeenCalledWith("read_commerce_active_price_v1", { p_environment: "test" });
+    expect(await setup({ data: { outcome: "none", engaged: false } }).reads.currentPrice(ADMIN)).toEqual({ status: "not_configured" });
+    expect(await setup({ data: { ...ACTIVE, amount_cents: 119.5 } }).reads.currentPrice(ADMIN)).toEqual({ status: "unavailable" });
+    expect(await setup({ data: null, error: { code: "HC403" } }).reads.currentPrice(ADMIN)).toEqual({ status: "unavailable" });
+    expect(await setup({ throws: true }).reads.currentPrice(ADMIN)).toEqual({ status: "unavailable" });
   });
 });

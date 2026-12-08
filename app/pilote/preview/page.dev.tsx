@@ -64,7 +64,7 @@ export default async function PreviewPilotPage({
       language={language}
       loadPreview={loadPreviewPilotAction.bind(null, variant, language, hidden, videos, publication)}
       publish={publication === null ? undefined : publishPilotAction.bind(null, outcome)}
-      startCompleteCheckout={params.checkout === "1" ? pilotStartAction.bind(null, typeof params.start === "string" ? params.start : "pending") : undefined}
+      startCompleteCheckout={params.checkout === "1" ? pilotStartAction.bind(null, typeof params.start === "string" ? params.start : "pending", 11_900) : undefined}
       videoHosting={videos && hls !== null ? loadVideoHostingPilotAction.bind(null, hls) : undefined}
     >
       <main style={{ padding: "48px 16px", fontFamily: "system-ui, sans-serif", textAlign: "center" }}>

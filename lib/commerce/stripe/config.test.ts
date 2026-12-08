@@ -5,7 +5,7 @@ const serviceClient = vi.fn(() => ({}));
 vi.mock("./stripe-provider", () => ({ createStripeProvider: (...args: unknown[]) => providerFactory(...args) }));
 vi.mock("@/lib/supabase/service-role-client", () => ({ createServiceRoleSupabaseClient: () => serviceClient() }));
 
-const { readCommerceCheckoutConfig, readCommerceReconcileConfig, readCommerceWebhookConfig } = await import("./config");
+const { readCommerceCheckoutConfig, readCommercePricingConfig, readCommerceReconcileConfig, readCommerceWebhookConfig, RETIRED_PRICE_VARIABLES } = await import("./config");
 const { commerceCheckoutRuntime, commerceWebhookRuntime, resetCommerceReportsForTests, scheduledCommerceReconcile } = await import("./runtime");
 const { POST } = await import("@/app/api/stripe/webhook/route");
 
@@ -15,7 +15,7 @@ const base = { HERITAGE_COMMERCE_ENVIRONMENT: "test", STRIPE_RESTRICTED_KEY: KEY
 const checkoutEnv = {
   ...base,
   HERITAGE_CHECKOUT: "enabled",
-  HERITAGE_CHECKOUT_PRICE_ID: "price_ConfigUnit",
+  HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY: "sim_config_pointer",
   HERITAGE_CHECKOUT_PRODUCT_ID: "prod_ConfigUnit",
   NEXT_PUBLIC_SITE_URL: "https://heritage.test/path",
 };
@@ -57,22 +57,37 @@ describe("commerce configuration — closed by default", () => {
     expect(line).not.toContain("not-a-secret-value");
     expect(providerFactory).not.toHaveBeenCalled();
   });
-  it("refuses a key of the other environment, an identical previous secret, both price references", () => {
+  it("refuses a key of the other environment, an identical previous secret, any retired price variable", () => {
     expect(readCommerceReconcileConfig({ HERITAGE_COMMERCE_RECONCILE: "enabled", HERITAGE_COMMERCE_ENVIRONMENT: "live", STRIPE_RESTRICTED_KEY: KEY })).toEqual({ status: "incomplete", invalid: ["STRIPE_RESTRICTED_KEY"] });
     expect(readCommerceWebhookConfig({ ...base, HERITAGE_STRIPE_WEBHOOK: "enabled", STRIPE_WEBHOOK_SECRET: WHSEC, STRIPE_WEBHOOK_SECRET_PREVIOUS: WHSEC })).toEqual({ status: "incomplete", invalid: ["STRIPE_WEBHOOK_SECRET_PREVIOUS"] });
-    const both = readCommerceCheckoutConfig({ ...checkoutEnv, HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY: "unit_key" });
-    expect(both.status).toBe("incomplete");
     expect(readCommerceCheckoutConfig({ ...checkoutEnv, NEXT_PUBLIC_SITE_URL: "http://heritage.test" })).toEqual({ status: "incomplete", invalid: ["NEXT_PUBLIC_SITE_URL"] });
-    expect(readCommerceCheckoutConfig({ ...checkoutEnv, HERITAGE_CHECKOUT_EXPECTED_AMOUNT: "119.00" })).toEqual({ status: "incomplete", invalid: ["HERITAGE_CHECKOUT_EXPECTED_AMOUNT"] });
+    // 10-C.2 — no amount and no fixed price id in configuration any more: present = fail closed.
+    expect(RETIRED_PRICE_VARIABLES).toEqual(["HERITAGE_CHECKOUT_PRICE_ID", "HERITAGE_CHECKOUT_EXPECTED_AMOUNT", "HERITAGE_COMPLETE_OFFER_PRICE_CENTS"]);
+    for (const name of RETIRED_PRICE_VARIABLES) {
+      expect(readCommerceCheckoutConfig({ ...checkoutEnv, [name]: "12900" })).toEqual({ status: "incomplete", invalid: [name] });
+    }
+    // The pointer is required, well formed, and never a per-version registry key.
+    for (const bad of [undefined, "", "has space", "heritage_pv_0123", "x".repeat(201)]) {
+      expect(readCommerceCheckoutConfig({ ...checkoutEnv, HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY: bad })).toEqual({ status: "incomplete", invalid: ["HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY"] });
+    }
   });
-  it("defaults the expected amount to 11900 cents EUR, configurable server-side, and keeps only the origin", () => {
+  it("10-C.2: carries no amount at all — only the product and the pointer that designates the current price — and keeps only the origin", () => {
     const read = readCommerceCheckoutConfig(checkoutEnv);
     expect(read).toEqual({
       status: "configured",
-      config: { environment: "test", restrictedKey: KEY, price: { priceId: "price_ConfigUnit" }, productId: "prod_ConfigUnit", expectedAmountCents: 11_900, siteOrigin: "https://heritage.test" },
+      config: { environment: "test", restrictedKey: KEY, productId: "prod_ConfigUnit", pointerLookupKey: "sim_config_pointer", siteOrigin: "https://heritage.test" },
     });
-    const custom = readCommerceCheckoutConfig({ ...checkoutEnv, HERITAGE_CHECKOUT_PRICE_ID: undefined, HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY: "unit_key", HERITAGE_CHECKOUT_EXPECTED_AMOUNT: "12900" });
-    expect(custom.status === "configured" && custom.config).toMatchObject({ price: { lookupKey: "unit_key" }, expectedAmountCents: 12_900 });
+  });
+  it("10-C.2: price management has its own switch, closed by default, independent of Checkout", () => {
+    const pricingEnv = { ...base, HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY: "sim_config_pointer", HERITAGE_CHECKOUT_PRODUCT_ID: "prod_ConfigUnit" };
+    expect(readCommercePricingConfig(pricingEnv)).toEqual({ status: "disabled" });
+    expect(readCommercePricingConfig({ ...pricingEnv, HERITAGE_COMMERCE_PRICING: "true" })).toEqual({ status: "disabled" });
+    expect(readCommercePricingConfig({ ...pricingEnv, HERITAGE_COMMERCE_PRICING: "enabled" })).toEqual({
+      status: "configured",
+      config: { environment: "test", restrictedKey: KEY, productId: "prod_ConfigUnit", pointerLookupKey: "sim_config_pointer" },
+    });
+    expect(readCommercePricingConfig({ ...pricingEnv, HERITAGE_COMMERCE_PRICING: "enabled", HERITAGE_CHECKOUT_EXPECTED_AMOUNT: "12900" })).toEqual({ status: "incomplete", invalid: ["HERITAGE_CHECKOUT_EXPECTED_AMOUNT"] });
+    expect(readCommercePricingConfig({ ...pricingEnv, HERITAGE_COMMERCE_PRICING: "enabled", HERITAGE_COMMERCE_ENVIRONMENT: "live" })).toEqual({ status: "incomplete", invalid: ["STRIPE_RESTRICTED_KEY"] });
   });
   it("R2/R3: reconciliation budget 20 s by default, 5 to 25 s; absence proof untrusted unless explicitly 'trusted'", () => {
     const env = { ...base, HERITAGE_COMMERCE_RECONCILE: "enabled" };

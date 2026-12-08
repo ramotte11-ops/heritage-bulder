@@ -1218,6 +1218,7 @@ export const TRANSLATION_KEYS = [
   "commerce.closedText",
   "commerce.unavailableTitle",
   "commerce.unavailableText",
+  "commerce.priceChanged",
   "commerce.unknownTitle",
   "commerce.unknownText",
   "commerce.pendingText",

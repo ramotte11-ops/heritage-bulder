@@ -42,8 +42,20 @@ export interface FamilyCommerceStatus {
   neverPublished: boolean;
 }
 
+/**
+ * 10-C.2 — le tarif que la famille a VU, rendu au serveur au moment du choix.
+ * Ce n'est qu'une affirmation : le serveur la compare au tarif applicable
+ * (commande engagée, sinon registre) et ne facture jamais un montant non montré.
+ */
+export interface PresentedQuote {
+  version: string;
+  amountMinor: number;
+}
+
 export type FamilyStartResult =
   | { kind: "redirect"; url: string }
+  /** 10-C.2 — le tarif a changé depuis l'affichage : rien n'est engagé, nouvelle confirmation. */
+  | { kind: "price_changed"; price: PresentedQuote }
   | { kind: "pending" }
   | { kind: "verifying" }
   | { kind: "already_complete" }

@@ -36,7 +36,7 @@ vi.mock("@/components/auth/EmailVerificationStep", () => ({
 }));
 
 const STRIPE_URL = "https://checkout.stripe.com/c/pay/cs_test_Abc";
-const PRICE = { amountMinor: 11_900, currency: "EUR", taxIncluded: true, payment: "one_time" } as const;
+const PRICE = { version: "pv:fictive-119", amountMinor: 11_900, currency: "EUR", taxIncluded: true, payment: "one_time" } as const;
 const complete = (acquisition: "checkout" | "unavailable" = "checkout"): PreviewOfferChoice["complete"] => ({
   price: PRICE,
   galleryTarget: 500,

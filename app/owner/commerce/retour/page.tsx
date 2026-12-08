@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { isLanguage, type Language } from "@/config/languages";
 import { getHeritageActor } from "@/lib/auth/heritage-session";
-import { familyCommerceRuntime } from "@/lib/commerce/family/runtime";
+import { familyCommerceRuntime, resumePrice } from "@/lib/commerce/family/runtime";
+import type { PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { translate } from "@/lib/i18n/translate";
 import { CommercePage } from "@/components/commerce/CommercePage";
 import { CommerceStatusPanel, type CommerceScreen } from "@/components/commerce/CommerceStatusPanel";
@@ -41,11 +42,15 @@ export default async function CommerceReturnPage({ searchParams = Promise.resolv
   const runtime = familyCommerceRuntime();
   let screen: CommerceScreen = { kind: "unavailable" };
   let memorialId: string | null = null;
+  let price: PresentedQuote | null = null;
   if (runtime !== null && actor.owner !== null) {
     const result = await runtime.returnFromCheckout(actor.owner.id, query.session_id);
     if (result.kind === "state") {
       screen = { kind: "state", status: result.status };
       memorialId = result.memorialId;
+  // 10-C.2 — le tarif de la reprise : celui de la dernière tentative (déjà vu par
+  // la famille), sinon l'applicable ; le serveur re-compare au départ.
+      if (result.status.canStart) price = await resumePrice(runtime, actor.owner.id, result.memorialId);
     } else {
       screen = { kind: result.kind };
     }
@@ -65,6 +70,7 @@ export default async function CommerceReturnPage({ searchParams = Promise.resolv
         initial={screen}
         refresh={memorialId === null ? undefined : readCommerceStatusAction.bind(null, memorialId, "return")}
         startCheckout={memorialId === null ? undefined : startCompleteCheckoutAction.bind(null, memorialId)}
+        price={price}
         builderHref={memorialId === null ? null : `/builder/${encodeURIComponent(memorialId)}`}
         spaceHref={spaceHref}
       />

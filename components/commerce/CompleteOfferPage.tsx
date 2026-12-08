@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import type { Language } from "@/config/languages";
-import type { FamilyStartResult } from "@/lib/commerce/family/family-commerce-types";
-import type { PreviewOfferChoice } from "@/lib/memorial/publication-preview-types";
+import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import type { CompleteOfferPrice, PreviewOfferChoice } from "@/lib/memorial/publication-preview-types";
 import { translate } from "@/lib/i18n/translate";
 import { StageIntro, surfaceClass } from "@/components/builder/preview/publication/publication-parts";
-import { CompleteOfferSummary } from "@/components/builder/preview/publication/OfferChoice";
+import { CompleteOfferSummary, offerPriceFromQuote } from "@/components/builder/preview/publication/OfferChoice";
 import styles from "@/components/builder/preview/publication/publication.module.css";
 import pageStyles from "./commerce-page.module.css";
 import { CompleteCheckoutButton } from "./CompleteCheckoutButton";
@@ -32,12 +33,15 @@ export function CompleteOfferPage({
   language: Language;
   ambiance: "light" | "dark";
   complete: PreviewOfferChoice["complete"];
-  start: () => Promise<FamilyStartResult>;
+  start: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
   neverPublished: boolean;
   withdrawn: boolean;
   spaceHref: string;
 }) {
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
+  // 10-C.2 — tarif re-confirmé par le serveur : même carte, même place.
+  const [confirmedPrice, setConfirmedPrice] = useState<CompleteOfferPrice | null>(null);
+  const shown = confirmedPrice === null ? complete : { ...complete, price: confirmedPrice };
   return (
     <section className={surfaceClass(styles.invite)} data-ambiance={ambiance} data-commerce-offer="" aria-labelledby="commerce-offer-title">
       <div className={styles.inviteInner}>
@@ -46,13 +50,15 @@ export function CompleteOfferPage({
           <section className={`${styles.offerCard} ${styles.offerCardComplete} ${pageStyles.offerCardCompact}`} aria-labelledby="commerce-offer-complete" data-offer="complete">
             <CompleteOfferSummary
               language={language}
-              complete={complete}
+              complete={shown}
               headingId="commerce-offer-complete"
               yearsTextKey={neverPublished ? undefined : "commerce.yearsFromActivation"}
             />
             <CompleteCheckoutButton
               language={language}
               start={start}
+              price={shown.price}
+              onPriceChanged={(quote) => setConfirmedPrice(offerPriceFromQuote(quote))}
               label={t("offer.completeCta")}
               className={`${styles.primary} ${pageStyles.primaryAction} ${pageStyles.offerCta}`}
               noticeClassName={`${styles.offerNotice} ${pageStyles.offerCtaNote}`}

@@ -23,12 +23,17 @@ import { pilotRefreshAction, pilotStartAction } from "./pilot-actions";
  *   /pilote/commerce?screen=offer|confirmed|already_complete|verifying|deferred|
  *                    not_finalized|failed|review|closed|unknown|unavailable|cards
  *                  &variant=light|dark&lang=fr|en|es&published=1&withdrawn=1
- *                  &start=pending|verifying|already_complete|email_unverified|review|closed|refused|unavailable
+ *                  &start=pending|verifying|already_complete|email_unverified|review|closed|refused|unavailable|price_changed
+ *                  &price=<centimes affichés>&next=<centimes en vigueur>   (10-C.2, fictifs)
  */
 const VIEWS: readonly FamilyCommerceView[] = [
   "free", "confirmed", "already_complete", "verifying", "deferred", "not_finalized", "failed", "review", "closed",
 ];
 const PILOT_PRICE_CENTS = 11_900;
+
+function pilotCents(value: string | string[] | undefined, fallback: number): number {
+  return typeof value === "string" && /^[1-9]\d{2,6}$/.test(value) ? Number(value) : fallback;
+}
 
 export default async function CommercePilotPage({
   searchParams,
@@ -43,7 +48,9 @@ export default async function CommercePilotPage({
   const neverPublished = params.published !== "1";
   const withdrawn = params.withdrawn === "1";
   const startKind = typeof params.start === "string" ? params.start : "pending";
-  const start = pilotStartAction.bind(null, startKind);
+  // 10-C.2 — le tarif affiché et celui « en vigueur » au clic : fictifs.
+  const shownCents = pilotCents(params.price, PILOT_PRICE_CENTS);
+  const start = pilotStartAction.bind(null, startKind, pilotCents(params.next, shownCents));
   const spaceHref = "/pilote/commerce?screen=cards";
   const builderHref = "/pilote/preview";
 
@@ -68,7 +75,7 @@ export default async function CommercePilotPage({
         <CompleteOfferPage
           language={language}
           ambiance={ambiance}
-          complete={describeCompleteOffer({ amountMinor: PILOT_PRICE_CENTS, currency: "EUR", taxIncluded: true, payment: "one_time" }, "checkout")}
+          complete={describeCompleteOffer({ version: `pv:pilot-${shownCents}`, amountMinor: shownCents, currency: "EUR", taxIncluded: true, payment: "one_time" }, "checkout")}
           start={start}
           neverPublished={neverPublished}
           withdrawn={withdrawn}
@@ -81,6 +88,7 @@ export default async function CommercePilotPage({
           initial={screenOf(screen, status)}
           refresh={status === null ? undefined : pilotRefreshAction.bind(null, status)}
           startCheckout={status?.canStart ? start : undefined}
+          price={{ version: `pv:pilot-${shownCents}`, amountMinor: shownCents }}
           builderHref={builderHref}
           spaceHref={spaceHref}
           pollDelaysMs={[]}

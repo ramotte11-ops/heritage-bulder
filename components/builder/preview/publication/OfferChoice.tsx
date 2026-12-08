@@ -6,7 +6,8 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { FREE_PUBLIC_DAYS } from "@/lib/memorial/publication-recap";
 import type { CompleteOfferPrice, PreviewOfferChoice } from "@/lib/memorial/publication-preview-types";
-import type { FamilyStartResult } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import { formatOfferPrice } from "@/lib/memorial/offer/format-offer-price";
 import { CompleteCheckoutButton } from "@/components/commerce/CompleteCheckoutButton";
 import { StageIntro } from "./publication-parts";
 import styles from "./publication.module.css";
@@ -41,8 +42,11 @@ export interface OfferChoiceProps {
   titleId: string;
   onChooseFree: () => void;
   busy?: boolean;
-  /** 10-C.1-C — l'action serveur liée à l'hommage autorisé ; absente : comportement 10-B1. */
-  startCheckout?: () => Promise<FamilyStartResult>;
+  /**
+   * 10-C.1-C — l'action serveur liée à l'hommage autorisé ; absente : comportement 10-B1.
+   * 10-C.2 — reçoit le tarif affiché ; le serveur le compare au tarif applicable.
+   */
+  startCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
 }
 
 const FREE_UNAVAILABLE: Record<Exclude<PreviewOfferChoice["free"]["eligibility"], "eligible">, TranslationKey> = {
@@ -50,15 +54,11 @@ const FREE_UNAVAILABLE: Record<Exclude<PreviewOfferChoice["free"]["eligibility"]
   expired: "offer.freeExpired",
 };
 
-/** The language's own currency layout (symbol before or after the amount); no cents when the amount is whole. */
-export function formatOfferPrice(price: CompleteOfferPrice, language: Language): string {
-  const whole = price.amountMinor % 100 === 0;
-  return new Intl.NumberFormat(language, {
-    style: "currency",
-    currency: price.currency,
-    minimumFractionDigits: whole ? 0 : 2,
-    maximumFractionDigits: whole ? 0 : 2,
-  }).format(price.amountMinor / 100);
+export { formatOfferPrice };
+
+/** 10-C.2 — le tarif re-confirmé après un changement, sous la forme d'affichage. */
+export function offerPriceFromQuote(quote: PresentedQuote): CompleteOfferPrice {
+  return { version: quote.version, amountMinor: quote.amountMinor, currency: "EUR", taxIncluded: true, payment: "one_time" };
 }
 
 function Contents({ items }: { items: { label: string; detail?: string }[] }) {
@@ -132,6 +132,9 @@ export function OfferChoice({ language, offer, titleId, onChooseFree, busy = fal
   const t = (key: TranslationKey) => translate(language, key);
   const [completeChosen, setCompleteChosen] = useState(false);
   const [keyAsked, setKeyAsked] = useState(false);
+  // 10-C.2 — le tarif re-confirmé par le serveur remplace l'affiché, au même endroit.
+  const [confirmedPrice, setConfirmedPrice] = useState<CompleteOfferPrice | null>(null);
+  const complete = confirmedPrice === null ? offer.complete : { ...offer.complete, price: confirmedPrice };
   const ids = useId();
   const freeLaterId = `${ids}-free-later`;
   const freeReasonId = `${ids}-free-reason`;
@@ -187,11 +190,13 @@ export function OfferChoice({ language, offer, titleId, onChooseFree, busy = fal
         </section>
 
         <section className={`${styles.offerCard} ${styles.offerCardComplete}`} aria-labelledby={`${ids}-complete`} data-offer="complete">
-          <CompleteOfferSummary language={language} complete={offer.complete} headingId={`${ids}-complete`} />
+          <CompleteOfferSummary language={language} complete={complete} headingId={`${ids}-complete`} />
           {offer.complete.acquisition === "checkout" && startCheckout !== undefined ? (
             <CompleteCheckoutButton
               language={language}
               start={startCheckout}
+              price={complete.price}
+              onPriceChanged={(quote) => setConfirmedPrice(offerPriceFromQuote(quote))}
               label={t("offer.completeCta")}
               className={styles.offerChoose}
               noticeClassName={styles.offerNotice}

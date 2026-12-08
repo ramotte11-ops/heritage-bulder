@@ -2,7 +2,9 @@ import { randomBytes, randomUUID } from "node:crypto";
 import Stripe from "stripe";
 import { createFamilyCommerce } from "../../../lib/commerce/family/family-commerce";
 import { createCheckoutService } from "../../../lib/commerce/stripe/checkout-service";
-import { createSupabaseCommerceRepository } from "../../../lib/commerce/stripe/commerce-repository";
+import { createSupabaseCommerceRepository, type PresentedPrice } from "../../../lib/commerce/stripe/commerce-repository";
+import { createPriceManager } from "../../../lib/commerce/pricing/price-manager";
+import { createSupabasePriceRegistry } from "../../../lib/commerce/pricing/price-registry";
 import type { CommerceCheckoutConfig } from "../../../lib/commerce/stripe/config";
 import { FakeStripe } from "../../../lib/commerce/stripe/fake-provider";
 import { createPaymentSync } from "../../../lib/commerce/stripe/payment-sync";
@@ -48,7 +50,7 @@ function check(description: string, expected: string, actual: string): void {
 const nowSec = () => Math.floor(Date.now() / 1000);
 const fake = new FakeStripe({ nowSeconds: nowSec() });
 fake.addPrice({ id: PRICE_ID, productId: PRODUCT_ID }, "sim_heritage_lookup");
-fake.addPrice({ id: "price_SimWrongAmount", productId: PRODUCT_ID, unitAmount: 9_900 });
+fake.addPrice({ id: "price_SimWrongAmount", productId: PRODUCT_ID, unitAmount: 9_900 }, "sim_wrong_lookup");
 const tick = () => fake.setNow(nowSec());
 
 const repository = createSupabaseCommerceRepository(createPsqlSupabaseClient(psql), ENV);
@@ -56,9 +58,9 @@ const sync = createPaymentSync({ provider: fake, repository, environment: ENV, n
 const config: CommerceCheckoutConfig = {
   environment: ENV,
   restrictedKey: "rk_test_SimulatedOnly0000",
-  price: { priceId: PRICE_ID },
   productId: PRODUCT_ID,
-  expectedAmountCents: 11_900,
+  // 10-C.2 — le pointeur désigne le prix courant ; le montant vient du registre.
+  pointerLookupKey: "sim_heritage_lookup",
   siteOrigin: "https://heritage.test",
 };
 const checkout = createCheckoutService({ config, provider: fake, repository, sync });
@@ -76,9 +78,37 @@ function nextMemorial(): string {
 async function ownerOf(memorial: string): Promise<string> {
   return q(`select owner_id from memorials where id='${memorial}';`);
 }
+/** 10-C.2 — ce que la famille VOIT avant de choisir : le tarif applicable lu en base. */
+async function seen(owner: string, memorial: string): Promise<PresentedPrice | null> {
+  const quote = await repository.readFamilyQuote(owner, memorial).catch(() => null);
+  return quote?.applicable ? { version: quote.applicable.version, amountCents: quote.applicable.amountCents } : null;
+}
+async function startInput(memorial: string, owner?: string) {
+  const ownerId = owner ?? (await ownerOf(memorial));
+  return { ownerId, memorialId: memorial, presented: await seen(ownerId, memorial) };
+}
 async function start(memorial: string) {
   tick();
-  return checkout.startCheckout({ ownerId: await ownerOf(memorial), memorialId: memorial });
+  return checkout.startCheckout(await startInput(memorial));
+}
+
+/**
+ * 10-C.2 — amorçage du registre tarifaire par le parcours réel : adoption du
+ * prix que le pointeur désigne, vérification chez le Stripe simulé,
+ * confirmation explicite, activation. Aucune vérification comptée ici (les
+ * 86 de cette recette restent les mêmes) ; la recette C2 dédiée le prouve.
+ */
+async function bootstrapPriceRegistry(): Promise<void> {
+  const manager = createPriceManager({
+    registry: createSupabasePriceRegistry(createPsqlSupabaseClient(psql), ENV),
+    provider: fake, environment: ENV, productId: PRODUCT_ID, pointerLookupKey: "sim_heritage_lookup",
+  });
+  const allow = async () => true;
+  const prepared = await manager.prepare(ACTOR, { requestId: randomUUID(), source: "adopt" }, allow);
+  if (prepared.status !== "ok" || prepared.change.confirmation === null) throw new Error(`registry bootstrap: ${JSON.stringify(prepared)}`);
+  const activated = await manager.activate(ACTOR, prepared.change.versionId, prepared.change.confirmation, allow);
+  if (activated.status !== "ok" || activated.change.state !== "active") throw new Error(`registry bootstrap: ${JSON.stringify(activated)}`);
+  consoleLog(`INFO\tregistre amorcé : ${activated.change.versionKey} ${activated.change.amountCents}`);
 }
 async function orderOf(memorial: string): Promise<string> {
   return q(`select id from commerce_orders where memorial_id='${memorial}' order by created_at desc limit 1;`);
@@ -205,6 +235,7 @@ async function main(): Promise<void> {
   console.warn = console.log;
   console.error = console.log;
   await park();
+  await bootstrapPriceRegistry();
 
   // ---------------------------------------------------------------- B2 / B4
   const m1 = nextMemorial();
@@ -262,22 +293,23 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------- B2 : tarif
   const m2 = nextMemorial();
   const priceCalls = fake.calls.createCheckoutSession ?? 0;
-  const wrongPrice = createCheckoutService({ config: { ...config, price: { priceId: "price_SimWrongAmount" } }, provider: fake, repository, sync });
-  const r2a = await wrongPrice.startCheckout({ ownerId: await ownerOf(m2), memorialId: m2 });
+  // 10-C.2 — un pointeur qui désigne un prix non conforme au registre (montant faux).
+  const wrongPrice = createCheckoutService({ config: { ...config, pointerLookupKey: "sim_wrong_lookup" }, provider: fake, repository, sync });
+  const r2a = await wrongPrice.startCheckout(await startInput(m2));
   fake.inject("retrievePrice", new PaymentProviderError("ambiguous", "api_error", 500));
   const r2b = await start(m2);
-  const byLookup = createCheckoutService({ config: { ...config, price: { lookupKey: "sim_heritage_lookup" } }, provider: fake, repository, sync });
-  const unknownLookup = createCheckoutService({ config: { ...config, price: { lookupKey: "sim_missing_lookup" } }, provider: fake, repository, sync });
-  const r2c = await unknownLookup.startCheckout({ ownerId: await ownerOf(m2), memorialId: m2 });
+  const byLookup = createCheckoutService({ config: { ...config, pointerLookupKey: "sim_heritage_lookup" }, provider: fake, repository, sync });
+  const unknownLookup = createCheckoutService({ config: { ...config, pointerLookupKey: "sim_missing_lookup" }, provider: fake, repository, sync });
+  const r2c = await unknownLookup.startCheckout(await startInput(m2));
   check(
     "C1B E2E B2: incoherent price, unavailable price, unknown lookup key: refused before any order or session",
     `unavailable:price_mismatch|unavailable:price_unavailable|unavailable:price_unavailable|0|${priceCalls}`,
     `${r2a.status}:${"reason" in r2a ? r2a.reason : ""}|${r2b.status}:${"reason" in r2b ? r2b.reason : ""}|${r2c.status}:${"reason" in r2c ? r2c.reason : ""}|${await q(`select count(*) from commerce_orders where memorial_id='${m2}';`)}|${fake.calls.createCheckoutSession ?? 0}`,
   );
-  const r2d = await byLookup.startCheckout({ ownerId: await ownerOf(m2), memorialId: m2 });
+  const r2d = await byLookup.startCheckout(await startInput(m2));
   check("C1B E2E B2: the price referenced by lookup key is accepted when conform", "redirect", r2d.status);
   const stranger = await ownerOf(nextMemorial());
-  const r2e = await checkout.startCheckout({ ownerId: stranger, memorialId: m2 });
+  const r2e = await checkout.startCheckout({ ...(await startInput(m2)), ownerId: stranger });
   check("C1B E2E B2: another owner cannot open a checkout for this memorial", "refused", r2e.status);
 
   // ---------------------------------------------------------------- créations concurrentes
@@ -657,7 +689,7 @@ async function main(): Promise<void> {
       },
     };
     tick();
-    return createCheckoutService({ config, provider: fake, repository: racing, sync }).startCheckout({ ownerId: await ownerOf(memorial), memorialId: memorial });
+    return createCheckoutService({ config, provider: fake, repository: racing, sync }).startCheckout(await startInput(memorial));
   }
   const mr1a = nextMemorial();
   await start(mr1a);
@@ -978,7 +1010,8 @@ async function main(): Promise<void> {
   const family = createFamilyCommerce({ environment: ENV, checkout, repository, sync, trafficAllowed: () => trafficOpen });
   const fstart = async (memorial: string, owner?: string) => {
     tick();
-    return family.start(owner ?? (await ownerOf(memorial)), memorial);
+    const input = await startInput(memorial, owner);
+    return family.start(input.ownerId, memorial, input.presented && { version: input.presented.version, amountMinor: input.presented.amountCents });
   };
   const fview = async (memorial: string, context: "space" | "return" = "space") => {
     const status = await family.status(await ownerOf(memorial), memorial, context);
@@ -1052,7 +1085,7 @@ async function main(): Promise<void> {
   check(
     "C1C E2E: another family's tribute, a forged memorial id: the start is refused, no order created",
     "refused|refused|refused|0",
-    `${(await fstart(f2, familyStranger)).kind}|${(await fstart(randomUUID(), await ownerOf(f2))).kind}|${(await family.start(await ownerOf(f2), "x' or 1=1")).kind}|${await q(`select count(*) from commerce_orders where owner_id='${familyStranger}';`)}`,
+    `${(await fstart(f2, familyStranger)).kind}|${(await fstart(randomUUID(), await ownerOf(f2))).kind}|${(await family.start(await ownerOf(f2), "x' or 1=1", null)).kind}|${await q(`select count(*) from commerce_orders where owner_id='${familyStranger}';`)}`,
   );
 
   // F4 — paiement différé puis échec ; F5 — expiration puis reprise.

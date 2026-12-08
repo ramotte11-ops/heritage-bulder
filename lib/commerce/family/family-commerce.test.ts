@@ -3,6 +3,7 @@ import type { CheckoutService, StartCheckoutResult } from "@/lib/commerce/stripe
 import type { OwnerCommerceStatus } from "@/lib/commerce/stripe/commerce-repository";
 import type { PaymentSync } from "@/lib/commerce/stripe/payment-sync";
 import { stubRepository } from "@/lib/commerce/stripe/test-repository";
+import type { FamilyQuote } from "@/lib/commerce/pricing/price-registry";
 import { CHECKOUT_URL, createFamilyCommerce, familyStatus } from "./family-commerce";
 
 /**
@@ -14,6 +15,9 @@ const OWNER = "11111111-1111-4111-8111-111111111111";
 const MEMORIAL = "22222222-2222-4222-8222-222222222222";
 const SESSION = "cs_test_FamilySession123";
 const STRIPE_URL = "https://checkout.stripe.com/c/pay/cs_test_FamilySession123";
+const VERSION = "pv:44444444-4444-4444-8444-444444444444";
+/** 10-C.2 — ce que la famille a vu (fictif). */
+const SEEN = { version: VERSION, amountMinor: 11_900 };
 
 function status(overrides: Partial<OwnerCommerceStatus> = {}): OwnerCommerceStatus {
   return {
@@ -36,6 +40,7 @@ function harness(options: {
   owned?: { memorialId: string } | null;
   traffic?: boolean;
   syncError?: boolean;
+  quote?: FamilyQuote | null | Error;
 } = {}) {
   const startCheckout = vi.fn(async () => {
     if (options.start instanceof Error) throw options.start;
@@ -48,6 +53,12 @@ function harness(options: {
   const repository = stubRepository({
     readOwnerStatus: async () => (options.read === undefined ? status() : options.read),
     readOwnerReturn: async () => (options.owned === undefined ? { memorialId: MEMORIAL } : options.owned),
+    readFamilyQuote: async () => {
+      if (options.quote instanceof Error) throw options.quote;
+      return options.quote === undefined
+        ? { applicable: { source: "registry", version: VERSION, amountCents: 11_900, currency: "eur", taxBehavior: "inclusive", stripePriceRef: "price_Hidden", stripeProductRef: "prod_Hidden" }, lastAttempt: null }
+        : options.quote;
+    },
   });
   const family = createFamilyCommerce({
     environment: "test",
@@ -97,15 +108,15 @@ describe("10-C.1-C — familyStatus : ce que la famille voit", () => {
 describe("10-C.1-C — start : le départ passe par le service Checkout réceptionné", () => {
   it("hands the browser ONLY the Stripe Checkout URL the service confirmed offerable", async () => {
     const { family, startCheckout } = harness();
-    await expect(family.start(OWNER, MEMORIAL)).resolves.toEqual({ kind: "redirect", url: STRIPE_URL });
-    // The owner and the tribute are the server's; nothing else is passed (no price, no currency, no order).
-    expect(startCheckout).toHaveBeenCalledWith({ ownerId: OWNER, memorialId: MEMORIAL });
+    await expect(family.start(OWNER, MEMORIAL, SEEN)).resolves.toEqual({ kind: "redirect", url: STRIPE_URL });
+    // The owner and the tribute are the server's; the browser only presents what it SAW (10-C.2), no currency, no order.
+    expect(startCheckout).toHaveBeenCalledWith({ ownerId: OWNER, memorialId: MEMORIAL, presented: { version: VERSION, amountCents: 11_900 } });
   });
 
   it("refuses any destination that is not Stripe Checkout (defence in depth)", async () => {
     for (const url of ["https://evil.example/pay", "http://checkout.stripe.com/c/pay/x", "javascript:alert(1)", "https://checkout.stripe.com.evil.example/x"]) {
       const { family } = harness({ start: { status: "redirect", checkoutUrl: url } });
-      await expect(family.start(OWNER, MEMORIAL)).resolves.toEqual({ kind: "unavailable" });
+      await expect(family.start(OWNER, MEMORIAL, SEEN)).resolves.toEqual({ kind: "unavailable" });
     }
     expect(CHECKOUT_URL.test(STRIPE_URL)).toBe(true);
   });
@@ -124,25 +135,54 @@ describe("10-C.1-C — start : le départ passe par le service Checkout récepti
     [{ status: "unavailable", reason: "price_mismatch" }, "unavailable"],
   ] as const)("%o → %s, without a technical detail", async (start, kind) => {
     const { family } = harness({ start });
-    await expect(family.start(OWNER, MEMORIAL)).resolves.toEqual({ kind });
+    await expect(family.start(OWNER, MEMORIAL, SEEN)).resolves.toEqual({ kind });
   });
 
   it("an engine failure is « unavailable », never an error page", async () => {
     const { family } = harness({ start: new Error("boom") });
-    await expect(family.start(OWNER, MEMORIAL)).resolves.toEqual({ kind: "unavailable" });
+    await expect(family.start(OWNER, MEMORIAL, SEEN)).resolves.toEqual({ kind: "unavailable" });
   });
 
   it("refuses malformed identifiers before any engine call", async () => {
     const { family, startCheckout } = harness();
-    await expect(family.start("not-a-uuid", MEMORIAL)).resolves.toEqual({ kind: "refused" });
-    await expect(family.start(OWNER, "../../etc")).resolves.toEqual({ kind: "refused" });
+    await expect(family.start("not-a-uuid", MEMORIAL, SEEN)).resolves.toEqual({ kind: "refused" });
+    await expect(family.start(OWNER, "../../etc", SEEN)).resolves.toEqual({ kind: "refused" });
     expect(startCheckout).not.toHaveBeenCalled();
   });
 
   it("Chef 11 recovery not released: nothing starts", async () => {
     const { family, startCheckout } = harness({ traffic: false });
-    await expect(family.start(OWNER, MEMORIAL)).resolves.toEqual({ kind: "unavailable" });
+    await expect(family.start(OWNER, MEMORIAL, SEEN)).resolves.toEqual({ kind: "unavailable" });
     expect(startCheckout).not.toHaveBeenCalled();
+  });
+});
+
+describe("10-C.2 — prix vu, prix applicable", () => {
+  it("a changed price comes back as « price_changed » with the new quote: nothing is engaged", async () => {
+    const { family, startCheckout } = harness({ start: { status: "price_changed", quote: { version: "pv:66666666-6666-4666-8666-666666666666", amountCents: 12_900 } } });
+    await expect(family.start(OWNER, MEMORIAL, SEEN)).resolves.toEqual({ kind: "price_changed", price: { version: "pv:66666666-6666-4666-8666-666666666666", amountMinor: 12_900 } });
+    expect(startCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("no price seen is passed as such: the server answers with the price to confirm", async () => {
+    const { family, startCheckout } = harness();
+    await family.start(OWNER, MEMORIAL, null);
+    expect(startCheckout).toHaveBeenCalledWith({ ownerId: OWNER, memorialId: MEMORIAL, presented: null });
+  });
+
+  it("quote: the price to display and the last attempt, without any Stripe identifier", async () => {
+    const { family } = harness({ quote: { applicable: { source: "order", version: "pv:55555555-5555-4555-8555-555555555555", amountCents: 9_900, currency: "eur", taxBehavior: "inclusive", stripePriceRef: null, stripeProductRef: null }, lastAttempt: { version: "pv:55555555-5555-4555-8555-555555555555", amountCents: 9_900, currency: "eur" } } });
+    const quote = await family.quote(OWNER, MEMORIAL);
+    expect(quote).toEqual({ applicable: { version: "pv:55555555-5555-4555-8555-555555555555", amountMinor: 9_900 }, last: { version: "pv:55555555-5555-4555-8555-555555555555", amountMinor: 9_900 } });
+    const plain = await harness().family.quote(OWNER, MEMORIAL);
+    expect(JSON.stringify(plain)).not.toMatch(/Hidden|price_|prod_/);
+  });
+
+  it("quote: nothing during a recovery, for a foreign tribute, or with no active price", async () => {
+    await expect(harness({ traffic: false }).family.quote(OWNER, MEMORIAL)).resolves.toBeNull();
+    await expect(harness({ quote: null }).family.quote(OWNER, MEMORIAL)).resolves.toBeNull();
+    await expect(harness({ quote: { applicable: null, lastAttempt: null } }).family.quote(OWNER, MEMORIAL)).resolves.toEqual({ applicable: null, last: null });
+    await expect(harness().family.quote("x", MEMORIAL)).resolves.toBeNull();
   });
 });
 

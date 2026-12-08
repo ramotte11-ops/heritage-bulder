@@ -28,7 +28,14 @@ const { getHeritageActor, authorizeMemorialForRequest, familyCommerceRuntime, re
   }),
 }));
 vi.mock("@/lib/auth/heritage-session", () => ({ getHeritageActor, authorizeMemorialForRequest }));
-vi.mock("@/lib/commerce/family/runtime", () => ({ familyCommerceRuntime, completeOfferAvailability: () => ({ acquisition: "unavailable", price: null }) }));
+vi.mock("@/lib/commerce/family/runtime", () => ({
+  familyCommerceRuntime,
+  completeOfferAvailability: async () => ({ acquisition: "unavailable", price: null }),
+  resumePrice: async (engine: FamilyCommerce, ownerId: string, memorialId: string) => {
+    const quote = await engine.quote(ownerId, memorialId);
+    return quote?.last ?? quote?.applicable ?? null;
+  },
+}));
 vi.mock("next/navigation", () => ({ redirect, notFound: vi.fn(), useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 const { startCompleteCheckoutAction, readCommerceStatusAction } = await import("./actions");
@@ -45,6 +52,7 @@ function status(overrides: Partial<FamilyCommerceStatus> = {}): FamilyCommerceSt
 function runtime(overrides: Partial<FamilyCommerce> = {}): FamilyCommerce {
   return {
     start: vi.fn(async () => ({ kind: "redirect" as const, url: "https://checkout.stripe.com/c/pay/cs_test_A" })),
+    quote: vi.fn(async () => ({ applicable: { version: "pv:fictive-119", amountMinor: 11_900 }, last: null })),
     status: vi.fn(async () => status()),
     returnFromCheckout: vi.fn(async () => ({ kind: "state" as const, memorialId: MEMORIAL, status: status() })),
     ...overrides,
@@ -81,7 +89,16 @@ describe("startCompleteCheckoutAction / readCommerceStatusAction", () => {
     familyCommerceRuntime.mockReturnValue(engine);
     authorizeMemorialForRequest.mockResolvedValue({ status: "granted", ownerId: OWNER, memorialId: MEMORIAL });
     await expect(startCompleteCheckoutAction(MEMORIAL)).resolves.toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_A" });
-    expect(engine.start).toHaveBeenCalledWith(OWNER, MEMORIAL);
+    // No price seen: passed as such; the server will answer with the price to confirm (10-C.2).
+    expect(engine.start).toHaveBeenCalledWith(OWNER, MEMORIAL, null);
+    await startCompleteCheckoutAction(MEMORIAL, { version: "pv:fictive-119", amountMinor: 11_900 });
+    expect(engine.start).toHaveBeenLastCalledWith(OWNER, MEMORIAL, { version: "pv:fictive-119", amountMinor: 11_900 });
+    // Anything else from the browser is never trusted as a price: it counts as « nothing seen ».
+    for (const forged of [{ version: "pv:x", amountMinor: 1.5 }, { version: "<script>", amountMinor: 1 }, { amountMinor: 100 }, "11900", [11_900], { version: "pv:x", amountMinor: 1, ownerId: "other" }]) {
+      await startCompleteCheckoutAction(MEMORIAL, forged);
+      const presented = vi.mocked(engine.start).mock.lastCall?.[2] ?? null;
+      expect(presented === null || (presented.version === "pv:x" && presented.amountMinor === 1 && Object.keys(presented).length === 2)).toBe(true);
+    }
     await expect(readCommerceStatusAction(MEMORIAL, "space")).resolves.toEqual({ kind: "status", status: status() });
     expect(engine.status).toHaveBeenCalledWith(OWNER, MEMORIAL, "space");
   });

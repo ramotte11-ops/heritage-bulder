@@ -1,6 +1,5 @@
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
-import { readCommerceCheckoutConfig } from "@/lib/commerce/stripe/config";
 import { createCommerceAdminReads, type CommerceAdminReads } from "./admin-reads";
 
 /**
@@ -25,9 +24,5 @@ export function commerceAdminReadsRuntime(env: Env = process.env): CommerceAdmin
     client: createServiceRoleSupabaseClient(),
     environment,
     trafficAllowed: () => heritageTrafficAllowed(env as NodeJS.ProcessEnv),
-    expectedAmountCents: () => {
-      const read = readCommerceCheckoutConfig(env);
-      return read.status === "configured" && read.config.environment === environment ? read.config.expectedAmountCents : null;
-    },
   });
 }

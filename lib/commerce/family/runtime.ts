@@ -1,6 +1,5 @@
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
-import { readCompleteOfferPrice } from "@/lib/memorial/offer/offer-choice";
 import type { CompleteOfferPrice } from "@/lib/memorial/publication-preview-types";
 import { createCheckoutService } from "@/lib/commerce/stripe/checkout-service";
 import { createSupabaseCommerceRepository } from "@/lib/commerce/stripe/commerce-repository";
@@ -9,6 +8,7 @@ import { createPaymentSync } from "@/lib/commerce/stripe/payment-sync";
 import { reportIncompleteCommerce } from "@/lib/commerce/stripe/runtime";
 import { createStripeProvider } from "@/lib/commerce/stripe/stripe-provider";
 import { createFamilyCommerce, type FamilyCommerce } from "./family-commerce";
+import type { PresentedQuote } from "./family-commerce-types";
 
 /**
  * SERVER ONLY. Chef 10, 10-C.1-C — assemblage du parcours familial.
@@ -39,25 +39,49 @@ export function familyCommerceRuntime(env: Env = process.env): FamilyCommerce | 
   });
 }
 
+/** 10-C.2 — tarif d'une reprise (retour, annulation) : la dernière tentative, sinon l'applicable. Échec : aucun. */
+export async function resumePrice(runtime: FamilyCommerce, ownerId: string, memorialId: string): Promise<PresentedQuote | null> {
+  try {
+    const quote = await runtime.quote(ownerId, memorialId);
+    return quote?.last ?? quote?.applicable ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Le tarif rendu au navigateur : montant ET version, pour qu'il la présente au choix. */
+export function offerPriceOf(quote: PresentedQuote | null): CompleteOfferPrice | null {
+  return quote === null ? null : { version: quote.version, amountMinor: quote.amountMinor, currency: "EUR", taxIncluded: true, payment: "one_time" };
+}
+
 /**
- * Le tarif affiché de l'hommage complet et la possibilité de l'obtenir.
+ * Le tarif affiché de l'hommage complet et la possibilité de l'obtenir, pour
+ * CETTE famille et CET hommage (identifiants résolus côté serveur).
  *
- * UNE seule source quand l'achat est possible : le montant attendu de la
- * configuration Checkout (`HERITAGE_CHECKOUT_EXPECTED_AMOUNT`, défaut 11 900),
- * celui-là même que le service compare au tarif relu chez Stripe AVANT
- * chaque session (`priceNonConformities`). Un écart rend l'achat
- * indisponible : le prix montré ne peut pas différer du prix facturé.
+ * 10-C.2 — UNE seule source : le registre tarifaire (version active), ou
+ * l'instantané de la session déjà engagée par la famille — exactement ce
+ * que le paiement appliquera. Lecture SQL seule, aucun appel Stripe à
+ * l'affichage ; le prix désigné chez Stripe est vérifié au départ vers le
+ * paiement (`pointerNonConformities`), et un écart rend l'achat indisponible.
  *
- * Achat non disponible (configuration absente ou restauration non libérée) :
- * comportement de 10-B1 inchangé (tarif provisoire éventuel, aucune action
- * d'achat). Aucune nouvelle source tarifaire ; l'administration du prix
- * relève de 10-C.2.
+ * Aucune configuration commerciale, restauration non libérée, aucun tarif
+ * actif ou base indisponible : aucun tarif affiché (« à venir »), aucune
+ * action d'achat. L'ancien tarif provisoire de 10-B1
+ * (HERITAGE_COMPLETE_OFFER_PRICE_CENTS) est retiré : plus de seconde source.
  */
-export function completeOfferAvailability(env: Env = process.env): { acquisition: "checkout" | "unavailable"; price: CompleteOfferPrice | null } {
-  const read = readCommerceCheckoutConfig(env);
-  if (read.status !== "configured") return { acquisition: "unavailable", price: readCompleteOfferPrice(env) };
-  return {
-    acquisition: heritageTrafficAllowed(env as NodeJS.ProcessEnv) ? "checkout" : "unavailable",
-    price: { amountMinor: read.config.expectedAmountCents, currency: "EUR", taxIncluded: true, payment: "one_time" },
-  };
+export async function completeOfferAvailability(
+  ownerId: string,
+  memorialId: string,
+  env: Env = process.env,
+): Promise<{ acquisition: "checkout" | "unavailable"; price: CompleteOfferPrice | null }> {
+  const none = { acquisition: "unavailable" as const, price: null };
+  const runtime = familyCommerceRuntime(env);
+  if (runtime === null) return none;
+  try {
+    const quote = await runtime.quote(ownerId, memorialId);
+    const price = offerPriceOf(quote?.applicable ?? null);
+    return { acquisition: price === null ? "unavailable" : "checkout", price };
+  } catch {
+    return none;
+  }
 }

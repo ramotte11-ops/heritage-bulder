@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "@/config/languages";
 import type { CommerceStatusResult } from "@/lib/commerce/family/family-commerce-types";
-import type { FamilyCommerceStatus, FamilyCommerceView, FamilyStartResult } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyCommerceStatus, FamilyCommerceView, FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate } from "@/lib/i18n/translate";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
@@ -60,7 +60,13 @@ export interface CommerceStatusPanelProps {
   /** Relecture SQL liée à l'hommage autorisé ; absente : aucune relecture. */
   refresh?: () => Promise<CommerceStatusResult>;
   /** Départ vers le paiement, lié à l'hommage autorisé ; absent : aucune reprise. */
-  startCheckout?: () => Promise<FamilyStartResult>;
+  startCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
+  /**
+   * 10-C.2 — le tarif de la reprise, rendu par le serveur : celui de la
+   * dernière tentative de la famille, sinon le tarif applicable. S'il n'est
+   * plus celui qui s'applique, le serveur rend le nouveau à confirmer.
+   */
+  price?: PresentedQuote | null;
   builderHref: string | null;
   spaceHref: string;
   /** Pilote et tests : délais de relecture. */
@@ -73,6 +79,7 @@ export function CommerceStatusPanel({
   initial,
   refresh,
   startCheckout,
+  price = null,
   builderHref,
   spaceHref,
   pollDelaysMs = STATUS_POLL_DELAYS_MS,
@@ -176,6 +183,7 @@ export function CommerceStatusPanel({
               <CompleteCheckoutButton
                 language={language}
                 start={startCheckout}
+                price={price}
                 label={t(kind === "free" ? "offer.completeCta" : "commerce.resume")}
                 className={PRIMARY}
                 noticeClassName={styles.notice}

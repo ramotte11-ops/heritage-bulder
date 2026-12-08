@@ -9,8 +9,11 @@
  *
  * Opérations : LECTURE des tarifs, produits, sessions, paiements,
  * remboursements et contestations ; CRÉATION et EXPIRATION des sessions
- * Checkout ; inventaire paginé des sessions. Aucune écriture de
- * remboursement, de tarif, de coupon ni de produit (missions ultérieures).
+ * Checkout ; inventaire paginé des sessions. 10-C.2 : CRÉATION d'un prix
+ * (jamais de modification de montant : Stripe ne le permet pas), recherche
+ * par clé de recherche, et DÉSIGNATION du prix courant par transfert de la
+ * clé de recherche configurée. Aucune écriture de remboursement, de coupon
+ * ni de produit.
  */
 
 /**
@@ -58,6 +61,24 @@ export interface ProviderPrice {
   taxBehavior: string | null;
   livemode: boolean;
   created: number;
+  /** 10-C.2 — clé de recherche portée par le prix (`null` : aucune). */
+  lookupKey: string | null;
+  /** 10-C.2 — `metadata.heritage_price_version` : la version HERITAGE qui l'a créé. */
+  metadataVersion: string | null;
+}
+
+/**
+ * 10-C.2 — paramètres EXACTS de création d'un prix, déduits des faits
+ * immuables d'une version du registre : un rejeu avec la même clé
+ * d'idempotence envoie toujours les mêmes.
+ */
+export interface PriceCreateRequest {
+  product: string;
+  currency: "eur";
+  unitAmount: number;
+  taxBehavior: "inclusive";
+  lookupKey: string;
+  metadata: Readonly<Record<string, string>>;
 }
 
 export interface ProviderCreatedSession {
@@ -172,6 +193,12 @@ export interface PaymentProvider {
   retrieveRefund(refundId: string): Promise<ProviderRefund>;
   listRefundsForCharge(chargeId: string, startingAfter?: string): Promise<{ refunds: readonly ProviderRefund[]; hasMore: boolean }>;
   retrieveDispute(disputeId: string): Promise<ProviderDispute>;
+  /** 10-C.2 — crée un prix ; même clé + mêmes paramètres : le MÊME prix. */
+  createPrice(request: PriceCreateRequest, idempotencyKey: string): Promise<ProviderPrice>;
+  /** 10-C.2 — les prix portant cette clé, ACTIFS ET ARCHIVÉS (liste, jamais la recherche approximative). */
+  findPricesByLookupKey(lookupKey: string): Promise<readonly ProviderPrice[]>;
+  /** 10-C.2 — désigne ce prix comme courant : lui transfère la clé `lookupKey` (transfer_lookup_key). */
+  designatePrice(priceId: string, lookupKey: string): Promise<ProviderPrice>;
 }
 
 /** Les seules clés admises dans les paramètres de création conservés en base. */

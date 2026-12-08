@@ -1005,6 +1005,7 @@ export const en: Record<TranslationKey, string> = {
   "commerce.closedTitle": "This tribute is no longer available.",
   "commerce.closedText": "No offer can be applied to it.",
   "commerce.unavailableTitle": "Payment is temporarily unavailable.",
+  "commerce.priceChanged": "The price of the complete tribute is now {price}, a single payment. Nothing has been charged: confirm to continue.",
   "commerce.unavailableText": "Your tribute is saved and nothing is lost. You can come back to it later from your family space.",
   "commerce.unknownTitle": "We could not find this payment.",
   "commerce.unknownText": "Your family space shows the real status of your tributes.",

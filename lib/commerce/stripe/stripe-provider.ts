@@ -127,6 +127,8 @@ function priceOf(price: Stripe.Price): ProviderPrice {
     taxBehavior: price.tax_behavior,
     livemode: price.livemode,
     created: price.created,
+    lookupKey: price.lookup_key ?? null,
+    metadataVersion: price.metadata?.heritage_price_version ?? null,
   };
 }
 
@@ -253,6 +255,36 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
     async listRefundsForCharge(chargeId, startingAfter) {
       const page = await call(() => stripe.refunds.list({ charge: chargeId, limit: 100, ...(startingAfter ? { starting_after: startingAfter } : {}) }, timed()));
       return { refunds: page.data.map(refundOf), hasMore: page.has_more };
+    },
+
+    async createPrice(request, idempotencyKey) {
+      return priceOf(await call(() => stripe.prices.create({
+        product: request.product,
+        currency: request.currency,
+        unit_amount: request.unitAmount,
+        tax_behavior: request.taxBehavior,
+        lookup_key: request.lookupKey,
+        metadata: { ...request.metadata },
+        expand: ["product"],
+      }, timed({ idempotencyKey }))));
+    },
+
+    async findPricesByLookupKey(lookupKey) {
+      // La liste par défaut ne rend que les prix actifs : les archivés sont
+      // demandés explicitement. Deux lectures de liste, pas de recherche
+      // (la recherche Stripe n'est pas faite pour relire une écriture).
+      const found: ProviderPrice[] = [];
+      for (const active of [true, false]) {
+        const list = await call(() => stripe.prices.list({ lookup_keys: [lookupKey], active, limit: 10, expand: ["data.product"] }, timed()));
+        found.push(...list.data.map(priceOf));
+      }
+      return found;
+    },
+
+    async designatePrice(priceId, lookupKey) {
+      return priceOf(await call(() =>
+        stripe.prices.update(priceId, { lookup_key: lookupKey, transfer_lookup_key: true, expand: ["product"] }, timed()),
+      ));
     },
 
     async retrieveDispute(disputeId) {

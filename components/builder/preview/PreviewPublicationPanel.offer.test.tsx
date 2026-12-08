@@ -34,7 +34,7 @@ vi.mock("@/components/auth/EmailVerificationStep", () => ({
 }));
 
 const PO_SENTENCE = "Vous pourrez choisir l'hommage complet ultérieurement, sans recommencer votre hommage.";
-const LAUNCH_PRICE = { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" } as const;
+const LAUNCH_PRICE = { version: "pv:fictive-99", amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" } as const;
 
 function offer(overrides: { free?: PreviewOfferChoice["free"]["eligibility"]; price?: PreviewOfferChoice["complete"]["price"] } = {}): PreviewOfferChoice {
   return {

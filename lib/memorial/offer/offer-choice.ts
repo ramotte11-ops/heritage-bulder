@@ -19,15 +19,14 @@ import type { CompleteOfferPrice, PreviewOfferChoice } from "@/lib/memorial/publ
  * l'écran : la publication relit toujours le niveau en base
  * (`publish-from-preview.ts`) et la base le refait sous verrou.
  *
- * Le tarif ne figure nulle part dans le code. La source provisoire est la
- * variable `HERITAGE_COMPLETE_OFFER_PRICE_CENTS` (montant TTC en centimes
- * d'euro, paiement unique) ; absente ou illisible : aucun tarif n'est
- * affiché. La source officielle, administrable par le fondateur et
- * synchronisée avec Stripe, relève du lot 10-C.
+ * Le tarif ne figure nulle part dans le code. 10-C.2 : sa seule source est
+ * le registre tarifaire, lu côté serveur (`completeOfferAvailability`,
+ * lib/commerce/family/runtime.ts) ; indisponible : aucun tarif n'est
+ * affiché. L'ancienne variable provisoire `HERITAGE_COMPLETE_OFFER_PRICE_CENTS`
+ * est retirée (sa présence rend la configuration Checkout incomplète).
  */
 
 export const OFFER_CHOICE_FLAG = "HERITAGE_OFFER_CHOICE";
-export const COMPLETE_OFFER_PRICE_VARIABLE = "HERITAGE_COMPLETE_OFFER_PRICE_CENTS";
 
 /**
  * Galerie de l'hommage complet, hors Hero, annoncée par l'interface E.
@@ -42,13 +41,6 @@ type Env = Readonly<Record<string, string | undefined>>;
 
 export function isOfferChoiceEnabled(env: Env = process.env): boolean {
   return env[OFFER_CHOICE_FLAG] === "enabled";
-}
-
-/** Le tarif provisoire de l'hommage complet ; `null` quand il n'est pas configuré ou pas lisible. */
-export function readCompleteOfferPrice(env: Env = process.env): CompleteOfferPrice | null {
-  const raw = env[COMPLETE_OFFER_PRICE_VARIABLE]?.trim();
-  if (raw === undefined || !/^[1-9]\d{0,6}$/.test(raw)) return null;
-  return { amountMinor: Number(raw), currency: "EUR", taxIncluded: true, payment: "one_time" };
 }
 
 /**

@@ -2,6 +2,7 @@ import {
   CHECKOUT_CREATE_PARAM_KEYS,
   PaymentProviderError,
   type PaymentProvider,
+  type PriceCreateRequest,
   type PriceReference,
   type ProviderCheckoutSession,
   type ProviderDispute,
@@ -53,19 +54,28 @@ export class FakeStripe implements PaymentProvider {
   readonly livemode: boolean;
   private nowSeconds: number;
   private sequence = 0;
+  private readonly idNamespace: string;
   private readonly prices = new Map<string, ProviderPrice>();
   private readonly lookup = new Map<string, string>();
   private readonly sessions = new Map<string, StoredSession>();
   private readonly idempotency = new Map<string, { params: string; sessionId: string }>();
+  private readonly priceIdempotency = new Map<string, { params: string; priceId: string }>();
+  private readonly inactiveProducts = new Set<string>();
   private readonly refunds = new Map<string, ProviderRefund>();
   private readonly disputes = new Map<string, ProviderDispute>();
   private readonly injected = new Map<Method, Injected[]>();
   private readonly hooks = new Map<Method, Array<() => Promise<void> | void>>();
   private readonly pageAlterations: Array<(page: { sessions: ProviderSessionSummary[]; hasMore: boolean }) => { sessions: ProviderSessionSummary[]; hasMore: boolean }> = [];
 
-  constructor(options: { livemode?: boolean; nowSeconds?: number } = {}) {
+  /**
+   * 10-C.2 — `idNamespace` (alphanumérique) : identifiants distincts quand deux
+   * simulateurs successifs écrivent dans la MÊME base (recettes C1B puis C2).
+   */
+  constructor(options: { livemode?: boolean; nowSeconds?: number; idNamespace?: string } = {}) {
     this.livemode = options.livemode ?? false;
     this.nowSeconds = options.nowSeconds ?? 1_796_000_000;
+    if (options.idNamespace !== undefined && !/^[A-Za-z0-9]{1,16}$/.test(options.idNamespace)) throw new Error("invalid fake id namespace");
+    this.idNamespace = options.idNamespace ?? "";
   }
 
   // --- pilotage de la simulation ----------------------------------------
@@ -77,7 +87,7 @@ export class FakeStripe implements PaymentProvider {
   }
   private nextId(prefix: string): string {
     this.sequence += 1;
-    return `${prefix}${this.livemode && prefix === "cs_" ? "live_" : prefix === "cs_" ? "test_" : ""}Sim${String(this.sequence).padStart(6, "0")}`;
+    return `${prefix}${this.livemode && prefix === "cs_" ? "live_" : prefix === "cs_" ? "test_" : ""}Sim${this.idNamespace}${String(this.sequence).padStart(6, "0")}`;
   }
   inject(method: Method, error: PaymentProviderError, afterExecution = false): void {
     const queue = this.injected.get(method) ?? [];
@@ -118,9 +128,42 @@ export class FakeStripe implements PaymentProvider {
       taxBehavior: "inclusive",
       livemode: this.livemode,
       created: 1_790_000_000,
+      lookupKey: null,
+      metadataVersion: null,
       ...price,
     });
-    if (lookupKey) this.lookup.set(lookupKey, price.id);
+    if (lookupKey) this.assignLookup(price.id, lookupKey);
+  }
+  /** 10-C.2 — la clé de recherche passe d'un prix à l'autre (transfer_lookup_key). */
+  private assignLookup(priceId: string, lookupKey: string): void {
+    const holder = this.lookup.get(lookupKey);
+    if (holder && holder !== priceId) {
+      const previous = this.prices.get(holder);
+      if (previous) this.prices.set(holder, { ...previous, lookupKey: null });
+    }
+    const price = this.prices.get(priceId);
+    if (price?.lookupKey && price.lookupKey !== lookupKey) this.lookup.delete(price.lookupKey);
+    this.lookup.set(lookupKey, priceId);
+    if (price) this.prices.set(priceId, { ...price, lookupKey });
+  }
+  /** 10-C.2 — archivage (ou réactivation) d'un prix dans la simulation. */
+  setPriceActive(priceId: string, active: boolean): void {
+    const price = this.prices.get(priceId);
+    if (!price) throw new Error(`no simulated price ${priceId}`);
+    this.prices.set(priceId, { ...price, active });
+  }
+  /** 10-C.2 — archivage d'un produit dans la simulation. */
+  setProductActive(productId: string, active: boolean): void {
+    if (active) this.inactiveProducts.delete(productId);
+    else this.inactiveProducts.add(productId);
+  }
+  price(priceId: string): ProviderPrice | null {
+    const price = this.prices.get(priceId);
+    return price ? { ...price, productActive: price.productActive && !this.inactiveProducts.has(price.productId) } : null;
+  }
+  /** Le prix que la clé désigne aujourd'hui, ou `null`. */
+  designated(lookupKey: string): string | null {
+    return this.lookup.get(lookupKey) ?? null;
   }
   session(id: string): ProviderCheckoutSession {
     const stored = this.sessions.get(id);
@@ -248,9 +291,64 @@ export class FakeStripe implements PaymentProvider {
     const injected = this.take("retrievePrice");
     if (injected) throw injected.error;
     const id = "priceId" in reference ? reference.priceId : this.lookup.get(reference.lookupKey);
-    const price = id ? this.prices.get(id) : undefined;
+    const price = id ? this.price(id) : null;
     if (!price) throw new PaymentProviderError("definitive", "resource_missing", 404);
+    // Comme l'adaptateur réel : une clé de recherche ne désigne qu'un prix ACTIF.
+    if ("lookupKey" in reference && !price.active) throw new PaymentProviderError("definitive", "price_not_found");
     return price;
+  }
+
+  async createPrice(request: PriceCreateRequest, idempotencyKey: string): Promise<ProviderPrice> {
+    const injected = this.take("createPrice");
+    if (injected && !injected.afterExecution) throw injected.error;
+    const fingerprint = JSON.stringify(request, Object.keys(request).sort()) + JSON.stringify(request.metadata);
+    const known = this.priceIdempotency.get(idempotencyKey);
+    let priceId: string;
+    if (known) {
+      if (known.params !== fingerprint) throw new PaymentProviderError("ambiguous", "idempotency_mismatch", 400);
+      priceId = known.priceId;
+    } else {
+      if (this.lookup.has(request.lookupKey)) throw new PaymentProviderError("definitive", "lookup_key_exists", 400);
+      priceId = this.nextId("price_");
+      this.prices.set(priceId, {
+        id: priceId,
+        productId: request.product,
+        productActive: true,
+        active: true,
+        type: "one_time",
+        billingScheme: "per_unit",
+        currency: request.currency,
+        unitAmount: request.unitAmount,
+        taxBehavior: request.taxBehavior,
+        livemode: this.livemode,
+        created: this.nowSeconds,
+        lookupKey: null,
+        metadataVersion: request.metadata.heritage_price_version ?? null,
+      });
+      this.assignLookup(priceId, request.lookupKey);
+      this.priceIdempotency.set(idempotencyKey, { params: fingerprint, priceId });
+    }
+    await this.inFlight("createPrice");
+    if (injected) throw injected.error;
+    return this.price(priceId)!;
+  }
+
+  async findPricesByLookupKey(lookupKey: string): Promise<readonly ProviderPrice[]> {
+    const injected = this.take("findPricesByLookupKey");
+    if (injected) throw injected.error;
+    const id = this.lookup.get(lookupKey);
+    const price = id ? this.price(id) : null;
+    return price ? [price] : [];
+  }
+
+  async designatePrice(priceId: string, lookupKey: string): Promise<ProviderPrice> {
+    const injected = this.take("designatePrice");
+    if (injected && !injected.afterExecution) throw injected.error;
+    if (!this.prices.has(priceId)) throw new PaymentProviderError("definitive", "resource_missing", 404);
+    this.assignLookup(priceId, lookupKey);
+    await this.inFlight("designatePrice");
+    if (injected) throw injected.error;
+    return this.price(priceId)!;
   }
 
   async createCheckoutSession(params: Readonly<Record<string, unknown>>, idempotencyKey: string) {

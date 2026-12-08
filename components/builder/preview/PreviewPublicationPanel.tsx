@@ -5,7 +5,7 @@ import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { PreviewPublication, PublishFromPreview, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
 import type { PublicationRecap as PublicationRecapData } from "@/lib/memorial/publication-recap";
-import type { FamilyStartResult } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
@@ -60,7 +60,7 @@ export interface PreviewPublicationPanelProps {
    * Builder authentifié ; absente, « Choisir l'hommage complet » garde son
    * comportement 10-B1.
    */
-  startCompleteCheckout?: () => Promise<FamilyStartResult>;
+  startCompleteCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
 }
 
 const ERROR_KEYS = {

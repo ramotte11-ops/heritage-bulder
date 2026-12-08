@@ -2,7 +2,7 @@ import type { CheckoutService } from "@/lib/commerce/stripe/checkout-service";
 import type { CommerceRepository, OwnerCommerceStatus } from "@/lib/commerce/stripe/commerce-repository";
 import type { CommerceEnvironment } from "@/lib/commerce/stripe/normalize";
 import type { PaymentSync } from "@/lib/commerce/stripe/payment-sync";
-import type { FamilyCommerceStatus, FamilyCommerceView, FamilyReturnResult, FamilyStartResult } from "./family-commerce-types";
+import type { FamilyCommerceStatus, FamilyCommerceView, FamilyReturnResult, FamilyStartResult, PresentedQuote } from "./family-commerce-types";
 
 /**
  * SERVER ONLY. Chef 10, 10-C.1-C — le parcours familial de paiement, relié
@@ -10,7 +10,8 @@ import type { FamilyCommerceStatus, FamilyCommerceView, FamilyReturnResult, Fami
  *  - le départ passe par `CheckoutService.startCheckout` (B2) : le serveur y
  *    vérifie propriétaire, hommage, éligibilité, tarif relu chez Stripe,
  *    fermeture, incidents, tentative déjà engagée ; le navigateur ne fournit
- *    QUE l'identifiant d'hommage, déjà autorisé pour la session ;
+ *    QUE l'identifiant d'hommage, déjà autorisé pour la session, et le tarif
+ *    qu'il a affiché (10-C.2), simple affirmation comparée au tarif applicable ;
  *  - le retour passe par `PaymentSync.syncSession` (B4), le même chemin
  *    unifié que le webhook et le rapprochement : relecture chez Stripe,
  *    application par `apply_checkout_session_v1`, seule juge des droits.
@@ -28,10 +29,16 @@ import type { FamilyCommerceStatus, FamilyCommerceView, FamilyReturnResult, Fami
  * barrière `proxy.ts`.
  */
 
-export type { FamilyCommerceStatus, FamilyCommerceView, FamilyReturnResult, FamilyStartResult } from "./family-commerce-types";
+export type { FamilyCommerceStatus, FamilyCommerceView, FamilyReturnResult, FamilyStartResult, PresentedQuote } from "./family-commerce-types";
 
 export interface FamilyCommerce {
-  start(ownerId: string, memorialId: string): Promise<FamilyStartResult>;
+  start(ownerId: string, memorialId: string, presented: PresentedQuote | null): Promise<FamilyStartResult>;
+  /**
+   * 10-C.2 — le tarif à AFFICHER pour cette famille et cet hommage : celui de
+   * sa session engagée, sinon la version active du registre. Lecture SQL
+   * seule. `last` : le tarif de sa dernière tentative (reprise d'un retour).
+   */
+  quote(ownerId: string, memorialId: string): Promise<{ applicable: PresentedQuote | null; last: PresentedQuote | null } | null>;
   /** `return` : après un retour ou une annulation (une tentative close est « non finalisée »). */
   status(ownerId: string, memorialId: string, context?: "space" | "return"): Promise<FamilyCommerceStatus | null>;
   returnFromCheckout(ownerId: string, sessionId: unknown): Promise<FamilyReturnResult>;
@@ -113,12 +120,16 @@ const START_REFUSALS: Readonly<Record<string, SimpleStart["kind"]>> = {
 export function createFamilyCommerce({ environment, checkout, repository, sync, trafficAllowed }: FamilyCommerceDeps): FamilyCommerce {
   const sessionPattern = new RegExp(`^cs_${environment}_[A-Za-z0-9]{1,255}$`);
 
-  async function start(ownerId: string, memorialId: string): Promise<FamilyStartResult> {
+  async function start(ownerId: string, memorialId: string, presented: PresentedQuote | null): Promise<FamilyStartResult> {
     if (!trafficAllowed()) return { kind: "unavailable" };
     if (!UUID.test(ownerId) || !UUID.test(memorialId)) return { kind: "refused" };
     let result;
     try {
-      result = await checkout.startCheckout({ ownerId, memorialId });
+      result = await checkout.startCheckout({
+        ownerId,
+        memorialId,
+        presented: presented === null ? null : { version: presented.version, amountCents: presented.amountMinor },
+      });
     } catch {
       return { kind: "unavailable" };
     }
@@ -126,6 +137,8 @@ export function createFamilyCommerce({ environment, checkout, repository, sync, 
       case "redirect":
         // Défense en profondeur : le SQL et le service exigent déjà cette forme.
         return CHECKOUT_URL.test(result.checkoutUrl) ? { kind: "redirect", url: result.checkoutUrl } : { kind: "unavailable" };
+      case "price_changed":
+        return { kind: "price_changed", price: { version: result.quote.version, amountMinor: result.quote.amountCents } };
       case "in_progress":
         return result.reason === "payment_under_review" ? { kind: "verifying" } : { kind: "pending" };
       case "refused":
@@ -168,5 +181,19 @@ export function createFamilyCommerce({ environment, checkout, repository, sync, 
     }
   }
 
-  return { start, status, returnFromCheckout };
+  async function quote(ownerId: string, memorialId: string) {
+    // Restauration non libérée : le registre peut être antérieur au tarif réel ; rien n'est affiché.
+    if (!trafficAllowed() || !UUID.test(ownerId) || !UUID.test(memorialId)) return null;
+    const read = await repository.readFamilyQuote(ownerId, memorialId);
+    if (read === null) return null;
+    const applicable = read.applicable !== null && read.applicable.currency === "eur"
+      ? { version: read.applicable.version, amountMinor: read.applicable.amountCents }
+      : null;
+    const last = read.lastAttempt !== null && read.lastAttempt.currency === "eur"
+      ? { version: read.lastAttempt.version, amountMinor: read.lastAttempt.amountCents }
+      : null;
+    return { applicable, last };
+  }
+
+  return { start, quote, status, returnFromCheckout };
 }

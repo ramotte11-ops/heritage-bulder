@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseFamilyQuote, type FamilyQuote } from "@/lib/commerce/pricing/price-registry";
 import type { CommerceEnvironment, FinancialPayload, ApplySessionPayload } from "./normalize";
 
 /**
@@ -25,7 +26,15 @@ export type BeginCheckoutResult =
   | { outcome: "reuse"; orderId: string; checkoutUrl: string }
   | { outcome: "expire_first"; orderId: string; sessionId: string | null }
   | { outcome: "in_progress"; reason: string }
-  | { outcome: "refused"; reason: string };
+  | { outcome: "refused"; reason: string }
+  /** 10-C.2 — le tarif présenté n'est plus celui qui s'appliquerait : rien n'est engagé. */
+  | { outcome: "price_changed"; quote: PresentedPrice & { source: "order" | "registry"; currency: string } };
+
+/** 10-C.2 — le tarif que la famille a VU (version du registre ou de sa commande, montant). */
+export interface PresentedPrice {
+  version: string;
+  amountCents: number;
+}
 
 export type ReplayResult =
   | { outcome: "replay"; idempotencyKey: string; createParams: Record<string, unknown> }
@@ -113,7 +122,10 @@ export interface CommerceRepository {
   beginCheckout(input: {
     ownerId: string;
     memorialId: string;
-    price: PriceSnapshot;
+    /** 10-C.2 — tarif vu par la famille ; tout écart rend `price_changed`, sans engagement. */
+    presented: PresentedPrice | null;
+    /** Instantané du tarif en vigueur, vérifié chez Stripe ; `null` si seule une commande engagée peut s'appliquer. */
+    price: PriceSnapshot | null;
     successUrl: string;
     cancelUrl: string;
     waiverAcceptedAt: string | null;
@@ -139,6 +151,8 @@ export interface CommerceRepository {
   readOwnerStatus(ownerId: string, memorialId: string): Promise<OwnerCommerceStatus | null>;
   /** 10-C.1-C — l'hommage de la commande portant cette session, pour CE propriétaire ; `null` sinon. */
   readOwnerReturn(ownerId: string, sessionId: string): Promise<{ memorialId: string } | null>;
+  /** 10-C.2 — le tarif applicable pour CETTE famille et CET hommage (commande engagée, sinon registre). Aucun appel Stripe. */
+  readFamilyQuote(ownerId: string, memorialId: string): Promise<FamilyQuote | null>;
 }
 
 /** Erreur de la base, sans détail : `invalid` (22023), `environment` (HC403), `unavailable`. */
@@ -174,9 +188,10 @@ export function createSupabaseCommerceRepository(client: SupabaseClient, environ
 
   return {
     async beginCheckout(input) {
-      const r = await object("begin_checkout_order_v1", {
+      const r = await object("begin_checkout_order_v2", {
         p_owner_id: input.ownerId,
         p_memorial_id: input.memorialId,
+        p_presented: input.presented && { version: input.presented.version, amount_cents: input.presented.amountCents },
         p_price: input.price,
         p_success_url: input.successUrl,
         p_cancel_url: input.cancelUrl,
@@ -192,9 +207,18 @@ export function createSupabaseCommerceRepository(client: SupabaseClient, environ
           return { outcome: "expire_first", orderId: String(r.order_id), sessionId: str(r.session_id) };
         case "in_progress":
           return { outcome: "in_progress", reason: str(r.reason) ?? "in_progress" };
+        case "price_changed": {
+          const q = r.quote !== null && typeof r.quote === "object" && !Array.isArray(r.quote) ? (r.quote as Json) : {};
+          const amount = q.amount_cents;
+          if (typeof q.version !== "string" || typeof amount !== "number" || !Number.isSafeInteger(amount)) return { outcome: "refused", reason: "price_unavailable" };
+          return { outcome: "price_changed", quote: { source: q.source === "order" ? "order" : "registry", version: q.version, amountCents: amount, currency: String(q.currency) } };
+        }
         default:
           return { outcome: "refused", reason: str(r.reason) ?? "refused" };
       }
+    },
+    async readFamilyQuote(ownerId, memorialId) {
+      return parseFamilyQuote(await object("read_commerce_family_quote_v1", { p_owner_id: ownerId, p_memorial_id: memorialId }));
     },
     async recordSession(orderId, sessionId, checkoutUrl, expiresAt) {
       const r = await object("record_checkout_session_v1", { p_order_id: orderId, p_session_id: sessionId, p_checkout_url: checkoutUrl, p_session_expires_at: expiresAt });

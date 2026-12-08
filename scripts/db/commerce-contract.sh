@@ -171,7 +171,8 @@ check "C1A: 9 commerce tables (R1: commerce_payments), RLS enabled on all, no pr
       select 1 from unnest(array['anon','authenticated','service_role']) r, unnest(array['select','insert','update','delete','truncate','references','trigger']) p
        where has_table_privilege(r, c.oid, p)))
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-   where n.nspname = 'public' and c.relkind = 'r' and (c.relname like 'commerce\_%' or c.relname like 'stripe\_%');")"
+   where n.nspname = 'public' and c.relkind = 'r' and (c.relname like 'commerce\_%' or c.relname like 'stripe\_%')
+     and c.relname not like 'commerce\_price\_%';")"
 check "C1A: identity sequences of the journals are closed to every client role" "0" \
   "$(cm_q "select count(*) from pg_class s join pg_namespace n on n.oid = s.relnamespace, unnest(array['anon','authenticated','service_role']) r
             where n.nspname = 'public' and s.relkind = 'S' and (s.relname like 'commerce\_%') and has_sequence_privilege(r, s.oid, 'usage');")"
@@ -1051,6 +1052,9 @@ check "C1K: on a live base the test facts are invisible (0 orders, no money, 0 i
   "$($CK_LIVE -c "set role service_role; select concat_ws('|', r#>>'{orders,created}', r->>'money', r#>>'{incidents,created}') from (select read_commerce_admin_summary_v1('live','$CK_FROM','$CK_TO') r) t;")|$($CK_LIVE -c "set role service_role; select jsonb_array_length(list_commerce_payments_admin_v1('live','$CK_FROM','$CK_TO')->'items');")|$($CK_LIVE -c "set role service_role; select read_commerce_admin_summary_v1('test','$CK_FROM','$CK_TO');" 2>&1 | grep -c 'environment mismatch' || true)"
 $PSQL -d postgres -c "drop database c1k_live_bench;" >/dev/null
 
+# 10-C.2 : registre tarifaire versionné, sur une copie jetable de la base.
+source "$REPO_ROOT/scripts/db/commerce-c2-contract.sh"
+
 echo "-- C1B-E2E : orchestration Stripe simulée de bout en bout sur le contrat SQL (10-C.1-B, CI-11-01)"
 # Hommages brouillons, propriétaires à adresse vérifiée : un par scénario.
 # 10-C.1-C : +7 brouillons pour le parcours familial (47).
@@ -1073,5 +1077,21 @@ grep -v -e '^$' -e '^<claude-code-hint ' "$CM_DIR/e2e.err" >"$CM_DIR/e2e.err.rea
 [ -s "$CM_DIR/e2e.err.real" ] && sed 's/^/  [stderr] /' "$CM_DIR/e2e.err.real" | head -n 5
 # 10-C.1-C : 64 historiques + 22 du parcours familial.
 check "C1B E2E: the runner produced all its 86 checks (64 + 22 C1C), without error output" "86|0" "$CM_E2E_CHECKS|$(wc -l <"$CM_DIR/e2e.err.real" | tr -d ' ')"
+
+echo "-- C2-E2E : changement de tarif de bout en bout, fournisseur simulé (10-C.2)"
+# Six brouillons (A–F) ; le registre est déjà amorcé par la recette C1B (adoption).
+CM_C2_MEMS=$(for i in $(seq 1 6); do cm_draft "c2-e2e$i"; done | tr '\n' ' ')
+COMMERCE_E2E_PSQL="$DB" COMMERCE_C2_MEMORIALS="$CM_C2_MEMS" "$CM_E2E_NODE" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types \
+  --import "$REPO_ROOT/scripts/db/commerce-e2e/loader.mjs" "$REPO_ROOT/scripts/db/commerce-e2e/run-c2.ts" >"$CM_DIR/c2.out" 2>"$CM_DIR/c2.err" || true
+CM_C2_CHECKS=0
+while IFS=$'\t' read -r cm_tag cm_desc cm_exp cm_act; do
+  case "$cm_tag" in
+    CHECK) check "$cm_desc" "$cm_exp" "$cm_act"; CM_C2_CHECKS=$((CM_C2_CHECKS + 1)) ;;
+    INFO) echo "  [info] $cm_desc" ;;
+  esac
+done <"$CM_DIR/c2.out"
+grep -v -e '^$' -e '^<claude-code-hint ' "$CM_DIR/c2.err" >"$CM_DIR/c2.err.real" || true
+[ -s "$CM_DIR/c2.err.real" ] && sed 's/^/  [stderr] /' "$CM_DIR/c2.err.real" | head -n 5
+check "C2 E2E: the runner produced all its 36 checks, without error output" "36|0" "$CM_C2_CHECKS|$(wc -l <"$CM_DIR/c2.err.real" | tr -d ' ')"
 
 $DB -c "drop schema c1a_bench cascade;" >/dev/null
