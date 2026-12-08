@@ -3056,8 +3056,13 @@ check "the second draft inherited the address's anchor and deadlines" "1|1" "$($
 
 # F7. One free window per verified e-mail address (correctif 1).
 m1a_age() {
-  # $1 owner, $2 interval — moves the owner's whole free history back in time
-  $DB -c "update memorial_access_events set created_at = created_at - interval '$2' where owner_id='$1'; update memorials set free_anchor_at = free_anchor_at - interval '$2', free_publish_until = free_publish_until - interval '$2', free_draft_until = free_draft_until - interval '$2', free_draft_recovery_until = free_draft_recovery_until - interval '$2', first_published_at = first_published_at - interval '$2', free_corrections_until = free_corrections_until - interval '$2', free_public_until = free_public_until - interval '$2', free_private_until = free_private_until - interval '$2' where owner_id='$1';" >/dev/null
+  # $1 owner, $2 interval — moves the owner's whole free history back in time.
+  # Chef 10 J: the shift runs in UTC so that a calendar interval ('50 days',
+  # '13 months') is a uniform translation in absolute time. Under a DST session
+  # timezone (e.g. Europe/Paris), a window straddling a DST change would
+  # otherwise gain or lose one hour (240 h -> 239 h) and stop matching the
+  # exact-hour shapes the 10-B2 checks prove.
+  $DB -c "set timezone = 'UTC'; update memorial_access_events set created_at = created_at - interval '$2' where owner_id='$1'; update memorials set free_anchor_at = free_anchor_at - interval '$2', free_publish_until = free_publish_until - interval '$2', free_draft_until = free_draft_until - interval '$2', free_draft_recovery_until = free_draft_recovery_until - interval '$2', first_published_at = first_published_at - interval '$2', free_corrections_until = free_corrections_until - interval '$2', free_public_until = free_public_until - interval '$2', free_private_until = free_private_until - interval '$2' where owner_id='$1';" >/dev/null
 }
 m1a_avis_draft() {
   # $1 owner — an avis draft made outside create_free_memorial_v1
@@ -6579,7 +6584,10 @@ m1a_ready "$B2_RWP" "b2-rb-waiver-pub"; m1a_publish "$B2_RWP" "$B2_RW" b2-rb-wai
 b2_grant "$B2_RW" b2-rb-w-ref >/dev/null
 B2_RWD=$(b2_draft "$B2_RW"); b2_anchor "$B2_RWD" "$B2_RW" >/dev/null
 for o in "$B2_RF" "$B2_RR" "$B2_RH" "$B2_RW"; do m1a_age "$o" '12 days'; done
-$DB -c "update free_publication_waivers set granted_at = granted_at - interval '12 days', window_opened_at = window_opened_at - interval '12 days' where owner_id='$B2_RW';" >/dev/null
+# Chef 10 J: same UTC rule as m1a_age, so that the waiver and the memorial of
+# this owner move by the SAME absolute duration (288 h) whatever the session
+# timezone and the date of the run.
+$DB -c "set timezone = 'UTC'; update free_publication_waivers set granted_at = granted_at - interval '12 days', window_opened_at = window_opened_at - interval '12 days' where owner_id='$B2_RW';" >/dev/null
 m1a_age "$B2_RJ" '359 hours 59 minutes'; m1a_age "$B2_RK" '360 hours'
 
 $PSQL -d postgres -c "create database heritage_b2_params template $B2_DB_NAME;" >/dev/null
