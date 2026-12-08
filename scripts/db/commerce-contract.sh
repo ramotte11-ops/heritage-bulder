@@ -872,6 +872,185 @@ check "C1C: once paid and granted the read shows the complete level, the tribute
 check "C1C: the reads write nothing (orders, incidents, events unchanged)" "0" \
   "$(a=$(cm_q "select (select count(*) from commerce_orders)||'/'||(select count(*) from commerce_incidents)||'/'||(select count(*) from commerce_order_transitions);"); cm_st "$(cm_owner_of "$CM_C1C_FREE")" "$CM_C1C_FREE" >/dev/null; cm_jf "read_commerce_return_for_owner_v1('test','$(cm_owner_of "$CM_C1C_OPEN")','$CM_C1C_SID')" outcome >/dev/null; b=$(cm_q "select (select count(*) from commerce_orders)||'/'||(select count(*) from commerce_incidents)||'/'||(select count(*) from commerce_order_transitions);"); [ "$a" = "$b" ] && echo 0 || echo 1)"
 
+echo "-- C1K : contrats de lecture administrative du commerce (10-C.1-K)"
+# Les faits de cette section sont DÉPLACÉS dans une période historique
+# réservée (10 mars 2021, UTC), sous session_replication_role = replica
+# (banc seulement) : les agrégats et les pages y sont exacts, sans dépendre
+# des autres scénarios ni de la date du jour.
+$DB >/dev/null <<'SQL'
+create function c1a_bench.k_move_order(p_order uuid, p_at timestamptz) returns void language plpgsql as $$
+declare d interval;
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  select p_at - created_at into d from public.commerce_orders where id = p_order;
+  update public.commerce_orders set created_at = created_at + d, updated_at = updated_at + d,
+         create_started_at = create_started_at + d, last_create_attempt_at = last_create_attempt_at + d,
+         requested_expires_at = requested_expires_at + d, replay_deadline = replay_deadline + d,
+         session_expires_at = session_expires_at + d, paid_at = paid_at + d, granted_at = granted_at + d,
+         next_reconcile_at = next_reconcile_at + d
+   where id = p_order;
+  update public.commerce_financial_objects set created_at = created_at + d, observed_at = observed_at + d, updated_at = updated_at + d
+   where payment_id in (select id from public.commerce_payments where order_id = p_order);
+  update public.commerce_incidents set created_at = created_at + d, updated_at = updated_at + d, decided_at = decided_at + d
+   where order_id = p_order or payment_id in (select id from public.commerce_payments where order_id = p_order);
+  update public.commerce_payments set recorded_at = recorded_at + d, updated_at = updated_at + d,
+         provider_paid_at = provider_paid_at + d, reconciled_at = reconciled_at + d
+   where order_id = p_order;
+end;
+$$;
+create function c1a_bench.k_move_payment(p_pi text, p_at timestamptz) returns void language plpgsql as $$
+declare d interval; v uuid;
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  select p_at - recorded_at, id into d, v from public.commerce_payments where payment_intent_id = p_pi;
+  update public.commerce_financial_objects set created_at = created_at + d, observed_at = observed_at + d where payment_id = v;
+  update public.commerce_incidents set created_at = created_at + d, updated_at = updated_at + d where payment_id = v;
+  update public.commerce_payments set recorded_at = recorded_at + d, provider_paid_at = provider_paid_at + d where id = v;
+end;
+$$;
+SQL
+CK_FROM="2021-03-10 00:00:00+00"; CK_TO="2021-03-11 00:00:00+00"
+ck_paid() { local m o; m=$(cm_draft "$1"); o=$(cm_open "$m"); cm_apply "$o" complete paid >/dev/null; echo "$o"; }
+CK_MA=$(cm_draft c1k-a); CK_OA=$(cm_open "$CK_MA")                                   # session ouverte, aucun paiement
+CK_MI=$(cm_draft c1k-i); CK_OI=$(cm_open "$CK_MI"); cm_apply "$CK_OI" complete unpaid >/dev/null   # paiement différé
+CK_OB=$(ck_paid c1k-b)                                                                # payé, accordé
+CK_OC=$(ck_paid c1k-c)                                                                # remboursement partiel acquis + un en attente
+cm_fin refund re_C1kPartOk "$(cm_pi "$CK_OC")" 4000 eur succeeded >/dev/null
+cm_fin refund re_C1kPartWait "$(cm_pi "$CK_OC")" 2000 eur pending >/dev/null
+CK_OD=$(ck_paid c1k-d); cm_fin refund re_C1kFull "$(cm_pi "$CK_OD")" 11900 eur succeeded >/dev/null   # remboursé en totalité
+CK_OE=$(ck_paid c1k-e); cm_fin dispute du_C1kOpen "$(cm_pi "$CK_OE")" 11900 eur needs_response >/dev/null  # contesté
+CK_OF=$(ck_paid c1k-f)                                                                # + encaissement excédentaire
+cm_jf "apply_checkout_session_v1('test','$(cm_session "$CK_OF" complete paid '{"id":"cs_test_C1kExcess","payment_intent_id":"pi_C1kExcess"}')'::jsonb,'bench')" outcome >/dev/null
+cm_jf "apply_checkout_session_v1('test','$(cm_session "$CK_OB" complete paid '{"id":"cs_test_C1kOrphan","client_reference_id":null,"payment_intent_id":"pi_C1kOrphan","currency":"usd","amount_subtotal":13000,"amount_total":13000}')'::jsonb,'bench')" outcome >/dev/null
+CK_MH=$(cm_draft c1k-h); CK_OH=$(cm_open "$CK_MH"); CK_IH=$(cm_intent "$CK_MH")   # hommage supprimé, paiement tardif
+svc "$(cm_delete_sql "$CK_MH" close "$CK_IH");" >/dev/null; cm_apply "$CK_OH" complete paid >/dev/null
+# Placement : B et C partagent la même seconde (départage par identifiant).
+i=0; for o in "$CK_OA" "$CK_OI" "$CK_OB" "$CK_OC" "$CK_OD" "$CK_OE" "$CK_OF" "$CK_OH"; do
+  at="2021-03-10 10:$(printf %02d $i):00+00"; [ "$o" = "$CK_OC" ] && at="2021-03-10 10:02:00+00"
+  cm_q "select c1a_bench.k_move_order('$o','$at');" >/dev/null; i=$((i + 1))
+done
+cm_q "select c1a_bench.k_move_payment('pi_C1kOrphan','2021-03-10 11:00:00+00');" >/dev/null
+CK_SUM="read_commerce_admin_summary_v1('test','$CK_FROM','$CK_TO')"
+CK_ALL="o.order_id in ('$CK_OA','$CK_OI','$CK_OB','$CK_OC','$CK_OD','$CK_OE','$CK_OF','$CK_OH')"
+
+CK_FNS="read_commerce_admin_summary_v1 list_commerce_orders_admin_v1 list_commerce_payments_admin_v1 list_commerce_incidents_admin_v1 read_commerce_order_admin_v2 read_commerce_price_admin_v1"
+check "C1K: 6 admin reads, SECURITY DEFINER, STABLE, search_path empty, service_role only (no PUBLIC, anon, authenticated)" "6|6|6|0|6" \
+  "$(cm_q "select count(*) || '|' || count(*) filter (where p.prosecdef and p.proconfig @> array['search_path=\"\"']) || '|' ||
+      count(*) filter (where p.provolatile = 's') || '|' ||
+      count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
+                          or exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)) || '|' ||
+      count(*) filter (where has_function_privilege('service_role', p.oid, 'execute'))
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ($(cm_in "$CK_FNS"));")"
+check "C1K: the 2 internal helpers are executable by no client role, not even service_role; no grant option anywhere" "2|0|0" \
+  "$(cm_q "select count(*) || '|' || count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname in ('commerce_admin_ref_v1','commerce_admin_check_page_v1');")|$(cm_q "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace, aclexplode(p.proacl) a where n.nspname='public' and p.proname in ($(cm_in "$CK_FNS")) and a.is_grantable;")"
+check "C1K: authenticated and anon are refused on every admin read (permission denied)" "6|6" \
+  "$(for f in "$CK_SUM" "list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO')" "list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO')" "list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO')" "read_commerce_order_admin_v2('test','$CK_OB')" "read_commerce_price_admin_v1('test')"; do $DB -c "set role authenticated; select $f;" 2>&1 | grep -c 'permission denied' || true; done | paste -sd+ | bc)|$(for f in "$CK_SUM" "list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO')" "list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO')" "list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO')" "read_commerce_order_admin_v2('test','$CK_OB')" "read_commerce_price_admin_v1('test')"; do $DB -c "set role anon; select $f;" 2>&1 | grep -c 'permission denied' || true; done | paste -sd+ | bc)"
+check "C1K: the other environment is refused by every admin read (HC403), whatever the caller passes" "6" \
+  "$(for f in "read_commerce_admin_summary_v1('live','$CK_FROM','$CK_TO')" "list_commerce_orders_admin_v1('live','$CK_FROM','$CK_TO')" "list_commerce_payments_admin_v1('live','$CK_FROM','$CK_TO')" "list_commerce_incidents_admin_v1('live','$CK_FROM','$CK_TO')" "read_commerce_order_admin_v2('live','$CK_OB')" "read_commerce_price_admin_v1('live')"; do cm_err "select $f;" | grep -c 'commerce environment mismatch' || true; done | paste -sd+ | bc)"
+
+echo "-- C1K-A : agrégats d'une période bornée"
+check "C1K A: orders of the period: 8 created, 1 awaiting, 1 processing, 6 paid, 5 granted, 1 refused (deleted memorial)" "8|1|1|6|0|0|5|0|1" \
+  "$(svc "select concat_ws('|', r#>>'{orders,created}', r#>>'{orders,payment_open_or_pending}', r#>>'{orders,processing}', r#>>'{orders,paid}', r#>>'{orders,no_charge}', r#>>'{orders,not_completed}', r#>>'{orders,granted}', r#>>'{orders,held}', r#>>'{orders,refused}') from (select $CK_SUM r) t;")"
+check "C1K A: money split by currency, never summed across currencies: eur then usd" "eur,usd" \
+  "$(svc "select string_agg(e->>'currency', ',' order by ord) from (select $CK_SUM r) t, jsonb_array_elements(r->'money') with ordinality x(e, ord);")"
+check "C1K A: eur collections = 7 confirmed payments (6 purchases + 1 excess), gross 83300, each counted once" "7|83300|6:71400|1:11900|0:0" \
+  "$(svc "select concat_ws('|', e->>'payments_confirmed', e->>'collected_gross_cents', (e#>>'{by_role,primary,count}')||':'||(e#>>'{by_role,primary,amount_cents}'), (e#>>'{by_role,excess,count}')||':'||(e#>>'{by_role,excess,amount_cents}'), (e#>>'{by_role,orphan,count}')||':'||(e#>>'{by_role,orphan,amount_cents}')) from (select $CK_SUM r) t, jsonb_array_elements(r->'money') e where e->>'currency'='eur';")"
+check "C1K A: eur refunds: 2 acquired (4000 partial + 11900 full = 15900), 1 pending (2000), none failed; one open dispute (11900), none lost" "2:15900|1:2000|0|1:11900|0:0|0" \
+  "$(svc "select concat_ws('|', (e#>>'{refunds_succeeded,count}')||':'||(e#>>'{refunds_succeeded,amount_cents}'), (e#>>'{refunds_pending,count}')||':'||(e#>>'{refunds_pending,amount_cents}'), e#>>'{refunds_failed_or_canceled,count}', (e#>>'{disputes_open,count}')||':'||(e#>>'{disputes_open,amount_cents}'), (e#>>'{disputes_lost,count}')||':'||(e#>>'{disputes_lost,amount_cents}'), e#>>'{disputes_closed_without_loss,count}') from (select $CK_SUM r) t, jsonb_array_elements(r->'money') e where e->>'currency'='eur';")"
+check "C1K A: the usd orphan payment is its own line, real amount (13000), never converted, no order" "1|13000|0:0|0:0|1:13000" \
+  "$(svc "select concat_ws('|', e->>'payments_confirmed', e->>'collected_gross_cents', (e#>>'{by_role,primary,count}')||':'||(e#>>'{by_role,primary,amount_cents}'), (e#>>'{by_role,excess,count}')||':'||(e#>>'{by_role,excess,amount_cents}'), (e#>>'{by_role,orphan,count}')||':'||(e#>>'{by_role,orphan,amount_cents}')) from (select $CK_SUM r) t, jsonb_array_elements(r->'money') e where e->>'currency'='usd';")"
+check "C1K A: no double counting — the ledger holds more rows than facts, the summary equals an independent count of objects" "t|t|t" \
+  "$(cm_q "select (select count(*) from commerce_ledger_entries l join commerce_payments p on p.id=l.payment_id where p.recorded_at >= '$CK_FROM' and p.recorded_at < '$CK_TO') > (select count(*) from commerce_payments p where p.recorded_at >= '$CK_FROM' and p.recorded_at < '$CK_TO');")|$(svc "select (select sum((e->>'collected_gross_cents')::int) from jsonb_array_elements(r->'money') e) = 83300 + 13000 from (select $CK_SUM r) t;")|$(cm_q "select count(*) = 3 from commerce_financial_objects f where f.created_at >= '$CK_FROM' and f.created_at < '$CK_TO' and f.object_kind='refund';")"
+check "C1K A: incidents of the period match an independent count (created, open, open P1, blocking, closed)" "t" \
+  "$(cm_q "select (r#>>'{incidents,created}')::int = (select count(*) from public.commerce_incidents where environment='test' and created_at >= '$CK_FROM' and created_at < '$CK_TO')
+            and (r#>>'{incidents,open}')::int = (select count(*) from public.commerce_incidents where environment='test' and created_at >= '$CK_FROM' and created_at < '$CK_TO' and state in ('open','awaiting_po'))
+            and (r#>>'{incidents,open_by_priority,P1}')::int = (select count(*) from public.commerce_incidents where environment='test' and created_at >= '$CK_FROM' and created_at < '$CK_TO' and state in ('open','awaiting_po') and priority='P1')
+            and (r#>>'{incidents,blocking_open}')::int = (select count(*) from public.commerce_incidents where environment='test' and created_at >= '$CK_FROM' and created_at < '$CK_TO' and state in ('open','awaiting_po') and blocks_new_checkout)
+            and (r#>>'{incidents,created}')::int >= 3
+            from (select $CK_SUM r) t;" | sed 's/^$/f/')"
+check "C1K A: an empty period answers zeros and an empty money list, never an invented figure" "0|[]|0" \
+  "$(svc "select concat_ws('|', r#>>'{orders,created}', r->>'money', r#>>'{incidents,created}') from (select read_commerce_admin_summary_v1('test','2020-01-01 00:00:00+00','2020-01-02 00:00:00+00') r) t;")"
+check "C1K A: periods are validated: reversed, empty, missing, longer than 8784 h refused; exactly 8784 h accepted" "1|1|1|1|ok" \
+  "$(cm_err "select read_commerce_admin_summary_v1('test','$CK_TO','$CK_FROM');" | grep -c 'invalid period')|$(cm_err "select read_commerce_admin_summary_v1('test','$CK_FROM','$CK_FROM');" | grep -c 'invalid period')|$(cm_err "select read_commerce_admin_summary_v1('test',null,'$CK_TO');" | grep -c 'invalid period')|$(cm_err "select read_commerce_admin_summary_v1('test','$CK_FROM','$CK_FROM'::timestamptz + interval '8785 hours');" | grep -c 'period too long')|$(svc "select read_commerce_admin_summary_v1('test','$CK_FROM','$CK_FROM'::timestamptz + interval '8784 hours')->>'outcome';")"
+
+echo "-- C1K-B : inventaire paginé des commandes"
+ck_ol() { svc "select string_agg(e->>'order_id', ',' order by ord) from (select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO'$1) r) t, jsonb_array_elements(r->'items') with ordinality x(e, ord);"; }
+ck_onext() { svc "select coalesce((r#>>'{next_cursor,after_created_at}')||'#'||(r#>>'{next_cursor,after_id}'),'-') from (select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO'$1) r) t;"; }
+CK_EXPECT=$(cm_q "select string_agg(id::text, ',' order by created_at desc, id desc) from commerce_orders o where $(echo "$CK_ALL" | sed 's/o.order_id/o.id/');")
+check "C1K B: the period lists exactly the 8 orders, by (created_at, id) descending (ties broken by id)" "$CK_EXPECT" "$(ck_ol "")"
+CK_P1=$(ck_ol ",p_limit=>3"); CK_C1=$(ck_onext ",p_limit=>3")
+CK_P2=$(ck_ol ",p_limit=>3,p_after_created_at=>'${CK_C1%%#*}',p_after_id=>'${CK_C1##*#}'"); CK_C2=$(ck_onext ",p_limit=>3,p_after_created_at=>'${CK_C1%%#*}',p_after_id=>'${CK_C1##*#}'")
+CK_P3=$(ck_ol ",p_limit=>3,p_after_created_at=>'${CK_C2%%#*}',p_after_id=>'${CK_C2##*#}'"); CK_C3=$(ck_onext ",p_limit=>3,p_after_created_at=>'${CK_C2%%#*}',p_after_id=>'${CK_C2##*#}'")
+check "C1K B: keyset pagination by 3: pages 3+3+2, last page without cursor, concatenation = the full ordered list (no gap, no duplicate)" "3|3|2|-|t" \
+  "$(echo "$CK_P1" | tr ',' '\n' | wc -l | tr -d ' ')|$(echo "$CK_P2" | tr ',' '\n' | wc -l | tr -d ' ')|$(echo "$CK_P3" | tr ',' '\n' | wc -l | tr -d ' ')|$CK_C3|$([ "$CK_P1,$CK_P2,$CK_P3" = "$CK_EXPECT" ] && echo t || echo f)"
+check "C1K B: an item carries the historical TTC price snapshot and the three axes, never the owner, the idempotency key, the URL" "CMD-|complete|11900|11900|eur|inclusive|paid|granted|partially_refunded|1|bench-v1|f|f|f|f" \
+  "$(svc "select concat_ws('|', left(e->>'admin_ref',4), e->>'offer', e->>'unit_amount_cents', e->>'amount_total_cents', e->>'currency', e->>'tax_behavior', e->>'payment_state', e->>'grant_state', e->>'financial_state', e->>'payments_count', e->>'price_version', e ? 'owner_id', e ? 'idempotency_key', e ? 'checkout_url', e ? 'create_params') from (select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_search=>'$CK_OC') r) t, jsonb_array_elements(r->'items') e;")"
+check "C1K B: filters: paid 6, processing 1, refunded 1, open incident (excess, dispute, deleted-memorial payment...) > 0" "6|1|$CK_OD|t" \
+  "$(svc "select jsonb_array_length(list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_payment_state=>'paid')->'items');")|$(svc "select jsonb_array_length(list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_payment_state=>'processing')->'items');")|$(ck_ol ",p_financial_state=>'refunded'")|$(svc "select jsonb_array_length(list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_has_open_incident=>true)->'items') > 0;")"
+check "C1K B: search by exact id, CMD reference (any case), session id or payment id (excess included); deleted memorial visible as such (archived tombstone)" "$CK_OH|$CK_OH|$CK_OF|$CK_OF|true|archived" \
+  "$(ck_ol ",p_search=>'$CK_OH'")|$(ck_ol ",p_search=>'$(svc "select lower(commerce_admin_ref_v1('order','$CK_OH'));" 2>/dev/null || cm_q "select lower(commerce_admin_ref_v1('order','$CK_OH'));")'")|$(ck_ol ",p_search=>'cs_test_C1kExcess'")|$(ck_ol ",p_search=>'pi_C1kExcess'")|$(svc "select (e->>'memorial_deleted')||'|'||(e->>'memorial_status') from (select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_search=>'$CK_OH') r) t, jsonb_array_elements(r->'items') e;")"
+check "C1K B: invalid filters refused (state, limit 0/101, half cursor, free-text or injection search)" "1|1|1|1|1|1" \
+  "$(cm_err "select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_payment_state=>'PAID');" | grep -c 'invalid payment_state')|$(cm_err "select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_limit=>0);" | grep -c 'invalid limit')|$(cm_err "select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_limit=>101);" | grep -c 'invalid limit')|$(cm_err "select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_after_id=>gen_random_uuid());" | grep -c 'invalid cursor')|$(cm_err "select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_search=>'dupont');" | grep -c 'invalid search')|$(cm_err "select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO',p_search=>'x'' or 1=1 --');" | grep -c 'invalid search')"
+
+echo "-- C1K-C : encaissements paginés"
+ck_pay() { svc "select concat_ws('|', $2) from (select list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO'$1) r) t, jsonb_array_elements(r->'items') e;"; }
+check "C1K C: the period lists 8 payments (6 purchases, 1 excess, 1 orphan) — an order without payment has none" "8|6|1|1|0" \
+  "$(svc "select jsonb_array_length(list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO')->'items');")|$(svc "select jsonb_array_length(list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO',p_role=>'primary')->'items');")|$(svc "select jsonb_array_length(list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO',p_role=>'excess')->'items');")|$(svc "select jsonb_array_length(list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO',p_role=>'orphan')->'items');")|$(svc "select jsonb_array_length(list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO',p_search=>'$CK_OA')->'items');")"
+check "C1K C: the orphan stays identifiable: real usd amount, no order, unreconciled, open incident" "orphan|13000|usd|-|orphan_unreconciled|true|PAY-" \
+  "$(ck_pay ",p_currency=>'usd'" "e->>'role', e->>'amount_cents', e->>'currency', coalesce(e->>'order_id','-'), e->>'reconciliation_state', e->>'has_open_incident', left(e->>'admin_ref',4)")"
+check "C1K C: the excess payment is attached to its order, distinct from the purchase; the purchase's grant is untouched" "excess|attached|paid|granted|$(cm_q "select commerce_admin_ref_v1('order','$CK_OF');")" \
+  "$(ck_pay ",p_role=>'excess'" "e->>'role', e->>'reconciliation_state', e->>'order_payment_state', e->>'order_grant_state', e->>'order_admin_ref'")"
+check "C1K C: partial refund: 4000 acquired + 2000 pending, counts per status; full refund: refunded; dispute visible" "partially_refunded|4000|2000|1|1|0|refunded|11900|needs_response|disputed" \
+  "$(ck_pay ",p_search=>'$(cm_pi "$CK_OC")'" "e->>'financial_state', e->>'amount_refunded_cents', e->>'amount_refund_pending_cents', e#>>'{refunds,succeeded}', e#>>'{refunds,pending}', e#>>'{refunds,failed_or_canceled}'")|$(ck_pay ",p_search=>'$(cm_pi "$CK_OD")'" "e->>'financial_state', e->>'amount_refunded_cents'")|$(ck_pay ",p_search=>'$(cm_pi "$CK_OE")'" "e->>'dispute_status', e->>'financial_state'")"
+check "C1K C: the payment on a deleted memorial is listed, refused_deleted, memorial_deleted, with its open P1 incident" "refused_deleted|true|true" \
+  "$(ck_pay ",p_search=>'$(svc "select commerce_admin_ref_v1('order','$CK_OH');" 2>/dev/null || cm_q "select commerce_admin_ref_v1('order','$CK_OH');")'" "e->>'order_grant_state', e->>'memorial_deleted', e->>'has_open_incident'")"
+check "C1K C: payment filters validated (role, currency, reconciliation, search)" "1|1|1|1" \
+  "$(cm_err "select list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO',p_role=>'refund');" | grep -c 'invalid role')|$(cm_err "select list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO',p_currency=>'EUR');" | grep -c 'invalid currency')|$(cm_err "select list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO',p_reconciliation=>'x');" | grep -c 'invalid reconciliation')|$(cm_err "select list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO',p_search=>'cs_test_C1kExcess');" | grep -c 'invalid search')"
+
+echo "-- C1K-D : incidents paginés"
+check "C1K D: incidents of the period, filtered by type: the excess incident carries ITS payment's amount, never a key or a payload" "excess_payment|P2|open|11900|eur|payment|PAY-|f|f|f" \
+  "$(svc "select concat_ws('|', e->>'incident_type', e->>'priority', e->>'state', e->>'amount_cents', e->>'currency', e->>'amount_source', left(e->>'payment_admin_ref',4), e ? 'subject_ref', e ? 'decided_by', e ? 'payload') from (select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_incident_type=>'excess_payment') r) t, jsonb_array_elements(r->'items') e;")"
+check "C1K D: the orphan incident reads its real usd amount; the deleted-memorial incident is P1 'active'" "13000|usd|P1" \
+  "$(svc "select concat_ws('|', e->>'amount_cents', e->>'currency') from (select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_incident_type=>'orphan_session') r) t, jsonb_array_elements(r->'items') e;")|$(svc "select string_agg(e->>'priority', ',') from (select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_incident_type=>'deleted_memorial_payment',p_state=>'active') r) t, jsonb_array_elements(r->'items') e;")"
+CK_NI=$(svc "select jsonb_array_length(list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO')->'items');")
+CK_NI1=$(svc "select jsonb_array_length(list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_limit=>1)->'items');")
+check "C1K D: page of 1 then the rest by cursor covers every incident once, sorted (created_at, id) descending" "1|t" \
+  "$CK_NI1|$(c=$(svc "select (r#>>'{next_cursor,after_created_at}')||'#'||(r#>>'{next_cursor,after_id}') from (select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_limit=>1) r) t;"); a=$(svc "select string_agg(e->>'incident_id', ',' order by ord) from (select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_limit=>1) r) t, jsonb_array_elements(r->'items') with ordinality x(e,ord);"); b=$(svc "select string_agg(e->>'incident_id', ',' order by ord) from (select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_after_created_at=>'${c%%#*}',p_after_id=>'${c##*#}') r) t, jsonb_array_elements(r->'items') with ordinality x(e,ord);"); w=$(cm_q "select string_agg(id::text, ',' order by created_at desc, id desc) from commerce_incidents where environment='test' and created_at >= '$CK_FROM' and created_at < '$CK_TO';"); [ "$a,$b" = "$w" ] && [ "$(echo "$w" | tr ',' '\n' | wc -l)" = "$CK_NI" ] && echo t || echo f)"
+check "C1K D: incident filters validated (type, priority, state, search)" "1|1|1|1" \
+  "$(cm_err "select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_incident_type=>'fraud');" | grep -c 'invalid incident_type')|$(cm_err "select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_priority=>'P0');" | grep -c 'invalid priority')|$(cm_err "select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_state=>'closed');" | grep -c 'invalid state')|$(cm_err "select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO',p_search=>'pi_C1kExcess');" | grep -c 'invalid search')"
+
+echo "-- C1K-E : fiche commande minimale"
+check "C1K E: the order sheet: price snapshot, one payment with its two refunds (acquired, pending), bounded history, incidents list" "found|11900|eur|inclusive|1|2|succeeded,pending|t|t|t" \
+  "$(svc "select concat_ws('|', r->>'outcome', r#>>'{order,price,unit_amount_cents}', r#>>'{order,price,currency}', r#>>'{order,price,tax_behavior}', jsonb_array_length(r->'payments'), jsonb_array_length(r#>'{payments,0,financial_objects}'), (select string_agg(f->>'status', ',' order by ord) from jsonb_array_elements(r#>'{payments,0,financial_objects}') with ordinality x(f,ord)), (r#>>'{transitions,total}')::int = jsonb_array_length(r#>'{transitions,items}'), (r#>>'{ledger,total}')::int = jsonb_array_length(r#>'{ledger,items}'), jsonb_typeof(r->'incidents') = 'array') from (select read_commerce_order_admin_v2('test','$CK_OC') r) t;")"
+check "C1K E: minimal projection — no idempotency key, create params, checkout URL, absence proof, owner or e-mail anywhere" "0" \
+  "$(svc "select count(*) from (select read_commerce_order_admin_v2('test','$CK_OC') r union all select read_commerce_order_admin_v2('test','$CK_OH') union all select read_commerce_order_admin_v2('test','$CK_OF')) t
+          where r::text ~ '\"(idempotency_key|create_params|checkout_url|absence_proof|owner_id|email|subject_ref|decided_by)\"' or r::text like '%heritage-checkout:%' or r::text like '%checkout.stripe.com%';")"
+check "C1K E: after permanent deletion the financial sheet stays readable, without any memorial content (state and dates only)" "found|true|archived|refused_deleted|deleted,deleted_at,memorial_id,status,access_level|1" \
+  "$(svc "select concat_ws('|', r->>'outcome', r#>>'{memorial,deleted}', r#>>'{memorial,status}', r#>>'{order,grant_state}', (select string_agg(k, ',' order by case k when 'deleted' then 1 when 'deleted_at' then 2 when 'memorial_id' then 3 when 'status' then 4 else 5 end) from jsonb_object_keys(r->'memorial') k), jsonb_array_length(r->'payments')) from (select read_commerce_order_admin_v2('test','$CK_OH') r) t;")"
+check "C1K E: multiple payments on one order are both shown, purchase first, each with its role" "primary,excess" \
+  "$(svc "select string_agg(p->>'role', ',' order by ord) from (select read_commerce_order_admin_v2('test','$CK_OF') r) t, jsonb_array_elements(r->'payments') with ordinality x(p,ord);")"
+check "C1K E: unknown order -> not_found; null order refused; the engine's v1 read is untouched (still returns idempotency key internally)" "not_found|1|t" \
+  "$(svc "select read_commerce_order_admin_v2('test',gen_random_uuid())->>'outcome';")|$(cm_err "select read_commerce_order_admin_v2('test',null);" | grep -c 'invalid order')|$(svc "select (read_commerce_order_admin_v1('test','$CK_OC')->'order') ? 'idempotency_key';")"
+
+echo "-- C1K-F : prix"
+check "C1K F: price snapshots observed on orders (no Stripe call, no parallel config): the bench price 11900 eur TTC is listed" "order_snapshots|11900|eur|inclusive|t" \
+  "$(svc "select concat_ws('|', r->>'source', s->>'unit_amount_cents', s->>'currency', s->>'tax_behavior', (s->>'orders')::int >= 8) from (select read_commerce_price_admin_v1('test') r) t, jsonb_array_elements(r->'snapshots') s where s->>'price_version'='bench-v1';")"
+check "C1K F: at most 10 snapshots, most recent first" "t" \
+  "$(svc "select jsonb_array_length(r->'snapshots') <= 10 from (select read_commerce_price_admin_v1('test') r) t;")"
+
+echo "-- C1K : sans écriture, isolation des environnements"
+CK_FP="select (select count(*) from commerce_orders)||'/'||(select count(*) from commerce_payments)||'/'||(select count(*) from commerce_financial_objects)||'/'||(select count(*) from commerce_ledger_entries)||'/'||(select count(*) from commerce_incidents)||'/'||(select count(*) from commerce_order_transitions)||'/'||(select count(*) from admin_audit_events)||'/'||(select max(updated_at) from commerce_orders)||'/'||(select max(updated_at) from commerce_payments)||'/'||(select max(updated_at) from commerce_incidents);"
+check "C1K: the reads write nothing (every commerce table, the audit trail and last update stamps unchanged)" "0" \
+  "$(a=$(cm_q "$CK_FP"); svc "select $CK_SUM; select list_commerce_orders_admin_v1('test','$CK_FROM','$CK_TO'); select list_commerce_payments_admin_v1('test','$CK_FROM','$CK_TO'); select list_commerce_incidents_admin_v1('test','$CK_FROM','$CK_TO'); select read_commerce_order_admin_v2('test','$CK_OC'); select read_commerce_price_admin_v1('test');" >/dev/null; b=$(cm_q "$CK_FP"); [ "$a" = "$b" ] && echo 0 || echo 1)"
+$PSQL -d postgres -c "drop database if exists c1k_live_bench;" >/dev/null
+$PSQL -d postgres -c "create database c1k_live_bench template $DB_NAME;" >/dev/null
+CK_LIVE="$PSQL -d c1k_live_bench -t -A"
+$CK_LIVE -c "update commerce_settings set environment='live';" >/dev/null
+check "C1K: on a live base the test facts are invisible (0 orders, no money, 0 incidents) and 'test' reads are refused" "0|[]|0|0|1" \
+  "$($CK_LIVE -c "set role service_role; select concat_ws('|', r#>>'{orders,created}', r->>'money', r#>>'{incidents,created}') from (select read_commerce_admin_summary_v1('live','$CK_FROM','$CK_TO') r) t;")|$($CK_LIVE -c "set role service_role; select jsonb_array_length(list_commerce_payments_admin_v1('live','$CK_FROM','$CK_TO')->'items');")|$($CK_LIVE -c "set role service_role; select read_commerce_admin_summary_v1('test','$CK_FROM','$CK_TO');" 2>&1 | grep -c 'environment mismatch' || true)"
+$PSQL -d postgres -c "drop database c1k_live_bench;" >/dev/null
+
 echo "-- C1B-E2E : orchestration Stripe simulée de bout en bout sur le contrat SQL (10-C.1-B, CI-11-01)"
 # Hommages brouillons, propriétaires à adresse vérifiée : un par scénario.
 # 10-C.1-C : +7 brouillons pour le parcours familial (47).

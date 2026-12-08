@@ -200,6 +200,10 @@ const SERVER_ONLY_MODULES = [
   "lib/commerce/stripe/reconcile.ts",
   "lib/commerce/stripe/webhook.ts",
   "lib/commerce/stripe/runtime.ts",
+  // 10-C.1-K: administrative commerce reads (financial data, service-role
+  // client). Server foundations for Chef 12: never in a browser bundle.
+  "lib/commerce/admin/admin-reads.ts",
+  "lib/commerce/admin/runtime.ts",
 ];
 
 const SOURCE_DIRECTORIES = ["app", "components", "lib", "types", "config"];
