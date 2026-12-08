@@ -212,7 +212,8 @@ describe("OfferChoice — 10-C.1-C", () => {
     fireEvent.click(choose);
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
     expect(document.body.textContent).toContain("jusqu'à 500 photographies");
-    expect(document.body.textContent).toContain("jusqu'à 6 · 20 minutes");
+    // 10-C.1-C-R1 (décision PO, R4) : formulation des vidéos.
+    expect(document.body.textContent).toContain("6 vidéos · 20 minutes au total");
   });
 
   it("without the action (guest Builder, pilots) or with acquisition unavailable: 10-B1 unchanged", () => {
@@ -286,9 +287,93 @@ describe("CompleteOfferPage", () => {
     render(
       <CompleteOfferPage language="fr" ambiance="dark" complete={complete()} start={vi.fn()} neverPublished={false} withdrawn spaceHref="/owner?hommage=m" />,
     );
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Donner à cet hommage toute sa place");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Prolonger la mémoire de votre proche"); // 10-C.1-C-R1 (décision PO, R4)
     expect(screen.getByText(translate("fr", "commerce.offerStaysPrivate"))).toBeTruthy();
     expect(document.querySelector("[data-offer-price='11900']")).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/offre limitée|dernière chance|plus que|countdown|expire dans/i);
+  });
+});
+
+/**
+ * 10-C.1-C-R1 — finitions PO : une seule action principale par écran, selon
+ * la fonction réelle du bouton ; jamais une nouvelle tentative mise en avant
+ * quand un encaissement est incertain ; point de départ des dix ans conforme
+ * au contrat de conversion.
+ */
+describe("10-C.1-C-R1 — hiérarchie des actions et formulations", () => {
+  const ranks = () =>
+    [...document.querySelectorAll("[data-action-rank]")].map((element) => `${element.textContent}:${element.getAttribute("data-action-rank")}`);
+
+  it("verification exhausted: « Vérifier à nouveau » is primary, the way back secondary, no payment button", () => {
+    render(
+      <CommerceStatusPanel
+        language="fr"
+        ambiance="light"
+        initial={{ kind: "state", status: familyStatus({ view: "verifying", canStart: false, settling: true }) }}
+        refresh={vi.fn()}
+        builderHref="/builder/m"
+        spaceHref="/owner"
+        pollDelaysMs={[]}
+      />,
+    );
+    expect(ranks()).toEqual(["Vérifier à nouveau:primary", "Retour à mon espace famille:secondary"]);
+    expect(document.querySelector("[data-complete-checkout]")).toBeNull();
+  });
+
+  it("a deferred payment offers no new attempt; a lone action is the primary one", () => {
+    render(
+      <CommerceStatusPanel
+        language="fr"
+        ambiance="dark"
+        initial={{ kind: "state", status: familyStatus({ view: "deferred", canStart: false, settling: true }) }}
+        builderHref="/builder/m"
+        spaceHref="/owner"
+      />,
+    );
+    expect(ranks()).toEqual(["Retour à mon espace famille:primary"]);
+    expect(document.querySelector("[data-complete-checkout]")).toBeNull();
+  });
+
+  it("confirmed: continuing is primary, the family space secondary", () => {
+    render(
+      <CommerceStatusPanel language="fr" ambiance="light" initial={{ kind: "state", status: familyStatus({ view: "confirmed", canStart: false }) }} builderHref="/builder/m" spaceHref="/owner" />,
+    );
+    expect(ranks()).toEqual(["Poursuivre mon hommage:primary", "Retour à mon espace famille:secondary"]);
+  });
+
+  it("not finalized: the resume payment button is primary only because the server allows it", () => {
+    render(
+      <CommerceStatusPanel
+        language="fr"
+        ambiance="light"
+        initial={{ kind: "state", status: familyStatus({ view: "not_finalized", canStart: true }) }}
+        startCheckout={vi.fn()}
+        builderHref="/builder/m"
+        spaceHref="/owner"
+      />,
+    );
+    const resume = screen.getByRole("button", { name: "Reprendre le paiement" });
+    expect(resume.className).toContain("primaryAction");
+    expect(ranks()).toEqual(["Poursuivre mon hommage:secondary"]);
+  });
+
+  it("ten years: from the first publication for a never-published tribute, from the activation otherwise", () => {
+    const { unmount } = render(
+      <CompleteOfferPage language="fr" ambiance="light" complete={complete()} start={vi.fn()} neverPublished withdrawn={false} spaceHref="/owner" />,
+    );
+    expect(document.body.textContent).toContain(translate("fr", "publish.completeYearsText"));
+    unmount();
+    render(<CompleteOfferPage language="es" ambiance="light" complete={complete()} start={vi.fn()} neverPublished={false} withdrawn={false} spaceHref="/owner" />);
+    expect(document.body.textContent).toContain(translate("es", "commerce.yearsFromActivation"));
+    expect(document.body.textContent).not.toContain(translate("es", "publish.completeYearsText"));
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Prolongar la memoria de su ser querido");
+    expect(document.body.textContent).toContain("6 vídeos · 20 minutos en total");
+  });
+
+  it("the offer page: the complete-offer button is primary, the way back secondary", () => {
+    render(<CompleteOfferPage language="en" ambiance="dark" complete={complete()} start={vi.fn()} neverPublished withdrawn={false} spaceHref="/owner" />);
+    expect(screen.getByRole("button", { name: translate("en", "offer.completeCta") }).className).toContain("primaryAction");
+    expect(ranks()).toEqual(["Back to my family space:secondary"]);
+    expect(document.body.textContent).toContain("6 videos · 20 minutes in total");
   });
 });

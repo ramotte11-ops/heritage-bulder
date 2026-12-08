@@ -1240,6 +1240,7 @@ export const TRANSLATION_KEYS = [
   "commerce.offerLede",
   "commerce.offerStaysPrivate",
   "commerce.pageTitle",
+  "commerce.yearsFromActivation",
 ] as const;
 
 export type TranslationKey = (typeof TRANSLATION_KEYS)[number];

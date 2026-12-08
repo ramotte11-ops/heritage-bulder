@@ -11,6 +11,10 @@ import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import { Fleuron, surfaceClass } from "@/components/builder/preview/publication/publication-parts";
 import styles from "@/components/builder/preview/publication/publication.module.css";
 import pageStyles from "./commerce-page.module.css";
+
+/** 10-C.1-C-R1 — hiérarchie des actions (PO) : principale et secondaire. */
+const PRIMARY = `${styles.primary} ${pageStyles.primaryAction}`;
+const SECONDARY = `${styles.ghost} ${pageStyles.secondaryAction}`;
 import { CompleteCheckoutButton } from "./CompleteCheckoutButton";
 
 /**
@@ -132,6 +136,10 @@ export function CommerceStatusPanel({
   const done = kind === "confirmed" || kind === "already_complete";
   const resumable = status !== null && status.canStart && startCheckout !== undefined;
 
+  // 10-C.1-C-R1 : une seule action principale par écran ; le retour à
+  // l'espace devient principal lorsqu'il est la seule action proposée.
+  const hasPrimary = (done && builderHref !== null) || resumable || exhausted;
+
   return (
     <section
       className={surfaceClass(styles.invite)}
@@ -158,9 +166,9 @@ export function CommerceStatusPanel({
             </p>
           ) : null}
 
-          <div className={styles.inviteActions}>
+          <div className={`${styles.inviteActions} ${pageStyles.actions}`}>
             {done && builderHref !== null ? (
-              <Link href={builderHref} className={styles.primary} data-commerce-continue="">
+              <Link href={builderHref} className={PRIMARY} data-commerce-continue="" data-action-rank="primary">
                 {t("commerce.continue")}
               </Link>
             ) : null}
@@ -169,7 +177,7 @@ export function CommerceStatusPanel({
                 language={language}
                 start={startCheckout}
                 label={t(kind === "free" ? "offer.completeCta" : "commerce.resume")}
-                className={styles.primary}
+                className={PRIMARY}
                 noticeClassName={styles.notice}
                 alertClassName={styles.alert}
               />
@@ -177,10 +185,11 @@ export function CommerceStatusPanel({
             {exhausted ? (
               <button
                 type="button"
-                className={styles.ghost}
+                className={PRIMARY}
                 disabled={checking}
                 onClick={() => void checkNow()}
                 data-commerce-check-again=""
+                data-action-rank="primary"
               >
                 <PendingActionLabel pending={checking} pendingLabel={t("commerce.checking")}>
                   {t("commerce.checkAgain")}
@@ -188,11 +197,16 @@ export function CommerceStatusPanel({
               </button>
             ) : null}
             {!done && resumable && builderHref !== null ? (
-              <Link href={builderHref} className={styles.ghost}>
+              <Link href={builderHref} className={SECONDARY} data-action-rank="secondary">
                 {t("commerce.continue")}
               </Link>
             ) : (
-              <Link href={spaceHref} className={styles.ghost} data-commerce-space="">
+              <Link
+                href={spaceHref}
+                className={hasPrimary ? SECONDARY : PRIMARY}
+                data-commerce-space=""
+                data-action-rank={hasPrimary ? "secondary" : "primary"}
+              >
                 {t("commerce.backToSpace")}
               </Link>
             )}

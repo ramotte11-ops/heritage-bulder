@@ -83,10 +83,17 @@ export function CompleteOfferSummary({
   language,
   complete,
   headingId,
+  yearsTextKey = "publish.completeYearsText",
 }: {
   language: Language;
   complete: PreviewOfferChoice["complete"];
   headingId: string;
+  /**
+   * 10-C.1-C-R1 — point de départ des dix ans. Par défaut (aperçu, hommage
+   * jamais publié) : la première publication. Hommage déjà publié ou retiré :
+   * l'activation, selon le contrat de conversion.
+   */
+  yearsTextKey?: TranslationKey;
 }) {
   const t = (key: TranslationKey) => translate(language, key);
   const price = complete.price;
@@ -98,7 +105,7 @@ export function CompleteOfferSummary({
       <p className={styles.offerFigure}>
         <span className={styles.offerWords}>{t("publish.completeYears")}</span>
       </p>
-      <p className={styles.offerFigureText}>{t("publish.completeYearsText")}</p>
+      <p className={styles.offerFigureText}>{t(yearsTextKey)}</p>
       <p className={styles.offerPrice} data-offer-price={price === null ? "pending" : price.amountMinor}>
         {price === null ? (
           <i>{t("offer.pricePending")}</i>

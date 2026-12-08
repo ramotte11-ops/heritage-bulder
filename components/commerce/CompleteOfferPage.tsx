@@ -8,6 +8,7 @@ import { translate } from "@/lib/i18n/translate";
 import { StageIntro, surfaceClass } from "@/components/builder/preview/publication/publication-parts";
 import { CompleteOfferSummary } from "@/components/builder/preview/publication/OfferChoice";
 import styles from "@/components/builder/preview/publication/publication.module.css";
+import pageStyles from "./commerce-page.module.css";
 import { CompleteCheckoutButton } from "./CompleteCheckoutButton";
 
 /**
@@ -42,22 +43,27 @@ export function CompleteOfferPage({
       <div className={styles.inviteInner}>
         <div className={styles.offer}>
           <StageIntro eyebrow={t("commerce.offerEyebrow")} title={t("commerce.offerTitle")} lede={t("commerce.offerLede")} titleId="commerce-offer-title" />
-          <section className={`${styles.offerCard} ${styles.offerCardComplete}`} aria-labelledby="commerce-offer-complete" data-offer="complete">
-            <CompleteOfferSummary language={language} complete={complete} headingId="commerce-offer-complete" />
+          <section className={`${styles.offerCard} ${styles.offerCardComplete} ${pageStyles.offerCardCompact}`} aria-labelledby="commerce-offer-complete" data-offer="complete">
+            <CompleteOfferSummary
+              language={language}
+              complete={complete}
+              headingId="commerce-offer-complete"
+              yearsTextKey={neverPublished ? undefined : "commerce.yearsFromActivation"}
+            />
             <CompleteCheckoutButton
               language={language}
               start={start}
               label={t("offer.completeCta")}
-              className={styles.offerChoose}
-              noticeClassName={styles.offerNotice}
-              alertClassName={styles.offerNotice}
+              className={`${styles.primary} ${pageStyles.primaryAction} ${pageStyles.offerCta}`}
+              noticeClassName={`${styles.offerNotice} ${pageStyles.offerCtaNote}`}
+              alertClassName={`${styles.offerNotice} ${pageStyles.offerCtaNote}`}
             />
             {neverPublished ? <p className={styles.offerUnder}>{t("commerce.notPublishedYet")}</p> : null}
             {withdrawn ? <p className={styles.offerUnder}>{t("commerce.offerStaysPrivate")}</p> : null}
           </section>
           <p className={styles.actionNote}>{t("commerce.secureNote")}</p>
-          <div className={styles.inviteActions}>
-            <Link href={spaceHref} className={styles.ghost}>
+          <div className={`${styles.inviteActions} ${pageStyles.actions}`}>
+            <Link href={spaceHref} className={`${styles.ghost} ${pageStyles.secondaryAction}`} data-action-rank="secondary">
               {t("commerce.backToSpace")}
             </Link>
           </div>

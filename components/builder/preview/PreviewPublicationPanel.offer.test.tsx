@@ -232,7 +232,8 @@ describe("10-B1 — OfferChoice", () => {
     expect(free.textContent).toContain("6 photographies");
     expect(complete.textContent).toContain("Dix ans");
     expect(complete.textContent).toContain("jusqu'à 50 photographies");
-    expect(complete.textContent).toContain("jusqu'à 3 · 10 minutes");
+    // 10-C.1-C-R1 (décision PO, R4) : « jusqu'à 3 · 10 minutes » devient « 3 vidéos · 10 minutes au total ».
+    expect(complete.textContent).toContain("3 vidéos · 10 minutes au total");
   });
 
   it("the launch price comes from the data: 99 € TTC · paiement unique; none configured → « Tarif à venir »", () => {
