@@ -33,6 +33,7 @@ describe("Mon administration", () => {
     expect(markup).toContain("<h1>Mon administration</h1>");
     expect(markup).toContain('href="/admin"');
     expect(markup).toContain('href="/admin/atelier"');
+    expect(markup).toContain('href="/admin/ventes"');
     expect(markup.match(/aria-hidden="true" focusable="false"/g)).toHaveLength(5);
   });
 });

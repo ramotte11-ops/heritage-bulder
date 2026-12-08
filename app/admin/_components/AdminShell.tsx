@@ -1,0 +1,67 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import styles from "../accueil/page.module.css";
+
+const pictograms = {
+  home: <path d="M3 10.5 12 3l9 7.5M5 10v10h5v-6h4v6h5V10" />,
+  support: <><circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 4.5 4.5" /></>,
+  atelier: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9.5h17M9.5 9.5V19" /></>,
+};
+
+export function AdminPictogram({ name }: { name: keyof typeof pictograms }) {
+  return (
+    <svg
+      className={styles.pictogram}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {pictograms[name]}
+    </svg>
+  );
+}
+
+const links = [
+  { href: "/admin/accueil", label: "Accueil", icon: <AdminPictogram name="home" /> },
+  { href: "/admin/ventes", label: "Ventes", icon: <span className={styles.pictogram} aria-hidden="true">€</span> },
+  { href: "/admin", label: "Recherche support", icon: <AdminPictogram name="support" /> },
+  { href: "/admin/atelier", label: "Atelier", icon: <AdminPictogram name="atelier" /> },
+] as const;
+
+export function AdminShell({
+  current, title, children,
+}: {
+  current: (typeof links)[number]["href"];
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.page} lang="fr">
+      <a className={styles.skipLink} href="#contenu-administratif">Aller au contenu</a>
+      <aside className={styles.sidebar}>
+        <p className={styles.wordmark}>HERITAGE HOMMAGE</p>
+        <nav className={styles.navigation} aria-label="Navigation administrative">
+          {links.map(({ href, label, icon }) => href === "/admin/ventes" ? (
+            <a key={href} href={href} aria-current={current === href ? "page" : undefined}>{icon}<span>{label}</span></a>
+          ) : (
+            <Link key={href} href={href} aria-current={current === href ? "page" : undefined} prefetch={false}>
+              {icon}
+              <span>{label}</span>
+            </Link>
+          ))}
+        </nav>
+      </aside>
+      <main className={styles.content} id="contenu-administratif" tabIndex={-1}>
+        <header className={styles.heading}>
+          <h1>{title}</h1>
+        </header>
+        {children}
+      </main>
+    </div>
+  );
+}

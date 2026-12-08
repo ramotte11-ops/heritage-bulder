@@ -204,6 +204,7 @@ const SERVER_ONLY_MODULES = [
   // client). Server foundations for Chef 12: never in a browser bundle.
   "lib/commerce/admin/admin-reads.ts",
   "lib/commerce/admin/runtime.ts",
+  "lib/admin/commerce-access.ts",
 ];
 
 const SOURCE_DIRECTORIES = ["app", "components", "lib", "types", "config"];
