@@ -232,6 +232,73 @@ après un seul contrôle. Correction dans `lib/commerce/pricing/price-manager.ts
   `price-access.test.ts` (de bout en bout via les contrats, Auth simulée),
   `scripts/db/commerce-e2e/run-c2-r1.ts` (registre SQL réel).
 
+## 10 ter. Frontières de TRANSPORT et réautorisation par requête HTTP (10-C.2-R2)
+
+Constat du Chef 12 / Codex (STOP) confirmé : `findPricesByLookupKey` émet
+**deux** requêtes HTTP (prix actifs, puis archivés) après un seul contrôle du
+moteur. La classe de défauts est plus large qu'une méthode : tout appel SDK
+qui peut émettre plusieurs requêtes.
+
+**Audit du SDK épinglé (`stripe` 23.2.0, comportement effectif, pas
+seulement les types)** :
+
+| Méthode de l'adaptateur (gestion du tarif) | Requêtes HTTP réellement émises |
+|---|---|
+| `retrievePrice({ priceId })` | 1 × `GET /v1/prices/:id` |
+| `retrievePrice({ lookupKey })` | 1 × `GET /v1/prices?lookup_keys[]&active=true&limit=2` |
+| `createPrice` | 1 × `POST /v1/prices` (clé `heritage-price:<uuid>`) **+ 1 renvoi automatique** si la connexion est fermée (`ECONNRESET`, `EPIPE`) |
+| `findPricesByLookupKey` | 2 × `GET /v1/prices` (`active=true`, puis `active=false`), `limit=10` |
+| `designatePrice` | 1 × `POST /v1/prices/:id` **+ 1 renvoi automatique** sur connexion fermée |
+
+* `maxNetworkRetries: 0` ne supprime pas tout renvoi : `RequestSender._shouldRetry`
+  renvoie **une fois** une requête dont la connexion a été fermée
+  (`HttpClient.CONNECTION_CLOSED_ERROR_CODES`), même avec 0 relance
+  configurée ; la requête peut déjà avoir été traitée. Le renvoi repasse par
+  `httpClient.makeRequest`. Les autres relances (409, 5xx,
+  `stripe-should-retry`) n'ont pas lieu avec 0. Le SDK ajoute une clé
+  d'idempotence à tout POST qui n'en a pas ; `createPrice` fournit la sienne.
+* Pagination automatique : jamais utilisée par l'adaptateur (`list()` = une
+  requête). `has_more` était ignoré par `findPricesByLookupKey`.
+* Télémétrie désactivée ; `getClientUserAgent` est local (aucune requête).
+
+**Correction** (`lib/commerce/stripe/transport-authorization.ts`) :
+
+* `AuthorizedHttpClient` enveloppe le client HTTP du SDK. Dans une **portée
+  d'autorisation** (`AsyncLocalStorage`), **chaque** `makeRequest` (renvoi
+  automatique compris) appelle d'abord le contrôle de la portée, en ligne,
+  sans décision réutilisable ; un refus marque la portée refusée et lève
+  `TransportAuthorizationRefused` : aucune requête n'est émise, ni celle-ci
+  ni les suivantes de la portée.
+* Mode `required` (runtime de gestion du tarif, `lib/commerce/pricing/runtime.ts`) :
+  toute émission **hors portée** est refusée (fermé par défaut). Mode
+  `when_scoped` (défaut, toutes les autres instances : Checkout, webhooks,
+  rapprochement) : hors portée, comportement inchangé. Aucune session
+  administrative n'est imposée aux autorités autonomes.
+* Moteur : `boundary.external(mutates, call)` fait le contrôle de frontière
+  R1 puis exécute l'appel fournisseur dans une portée liée au **même**
+  `reauthorize`. Portée refusée → `ReauthorizationLost` (doctrine R1 :
+  `denied` ou `pending` / `reauthorization_required`).
+* `inspect(reauthorize)` : l'inspection administrative du pointeur est lue
+  dans une portée (autorisation de lecture : même personne, même session,
+  sans second facteur récent).
+* **Recherche incomplète** : une page tronquée (`has_more`) lève
+  `PaymentProviderError("ambiguous", "lookup_incomplete")` ; une seconde
+  lecture en échec est une erreur. Le moteur rend `pending` /
+  `provider_unreachable` sans aucune écriture : jamais de conclusion
+  d'absence, jamais de nouveau prix, l'intention durable reste reprenable.
+* Idempotence intacte : le renvoi automatique du SDK, s'il est autorisé,
+  porte la **même** clé ; refusé, l'état reste `provider_pending` et la
+  reprise rejoue la même clé (un seul prix).
+* Aucune migration, aucune dépendance, aucun changement de signature des
+  contrats `lib/admin/price-access.ts`.
+* Preuves : `frontiere-transport.codex.test.ts` (test Codex, copie
+  octet pour octet), `price-manager.transport.test.ts` (vrai adaptateur, vrai
+  SDK, transport `fetch` simulé : chaque requête précédée de son contrôle ;
+  révocation après le k-ième effet HTTP ou SQL pour chaque parcours, avec
+  reprise ; renvoi automatique ; recherches incomplètes ; autorités),
+  `price-access.test.ts` (de bout en bout, six causes de révocation pendant la
+  première lecture), `scripts/db/commerce-e2e/run-c2-r2.ts` (registre SQL réel).
+
 ## 11. Reprise et états à rapprocher (§13)
 
 | Situation | État visible | Action |
@@ -286,3 +353,21 @@ planification d'un changement de tarif, interface d'administration (Chef 12).
 * **R1-c (10-C.2-R1)** — Désactivation de compte lue via `banned_until`
   de `getUser` ; la forme exacte renvoyée par Supabase Auth en environnement
   réel reste à qualifier.
+* **R2-a (10-C.2-R2)** — Une requête HTTP déjà émise quand l'autorisation
+  tombe va à son terme ; l'arrêt a lieu avant la requête suivante (renvoi
+  automatique du SDK compris). Aucune atomicité Auth / PostgreSQL / Stripe.
+* **R2-b (10-C.2-R2)** — Le contrôle repose sur `AsyncLocalStorage` (runtime
+  Node.js des Server Actions). Le client `required` refuse tout appel hors
+  portée : un futur appel fournisseur ajouté au moteur sans
+  `boundary.external` échoue fermé (aucune émission), il ne passe pas en
+  silence.
+* **R2-c (10-C.2-R2)** — Coût : avant la première requête d'un appel, deux
+  contrôles en ligne (frontière du moteur + transport) ; un `getUser` de plus
+  par appel fournisseur.
+* **R2-d (10-C.2-R2)** — Comportement du SDK qualifié sur la version épinglée
+  23.2.0 uniquement ; toute montée de version doit rejouer
+  `price-manager.transport.test.ts`. Si `maxNetworkRetries` devenait > 0, un
+  refus d'autorisation serait levé à chaque tentative, sans émission.
+* **R2-e (10-C.2-R2)** — Non qualifiable ici : comportement d'un vrai serveur
+  Stripe sur connexion fermée après traitement (simulé) — STOP appel Stripe
+  authentifié.

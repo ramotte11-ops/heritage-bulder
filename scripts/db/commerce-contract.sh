@@ -1110,4 +1110,18 @@ grep -v -e '^$' -e '^<claude-code-hint ' "$CM_DIR/c2r1.err" >"$CM_DIR/c2r1.err.r
 [ -s "$CM_DIR/c2r1.err.real" ] && sed 's/^/  [stderr] /' "$CM_DIR/c2r1.err.real" | head -n 5
 check "C2-R1 E2E: the runner produced all its 14 checks, without error output" "14|0" "$CM_C2R1_CHECKS|$(wc -l <"$CM_DIR/c2r1.err.real" | tr -d ' ')"
 
+echo "-- C2-R2-E2E : réautorisation avant chaque requête HTTP, registre réel, vrai adaptateur Stripe, transport simulé (10-C.2-R2)"
+COMMERCE_E2E_PSQL="$DB" "$CM_E2E_NODE" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types \
+  --import "$REPO_ROOT/scripts/db/commerce-e2e/loader.mjs" "$REPO_ROOT/scripts/db/commerce-e2e/run-c2-r2.ts" >"$CM_DIR/c2r2.out" 2>"$CM_DIR/c2r2.err" || true
+CM_C2R2_CHECKS=0
+while IFS=$'\t' read -r cm_tag cm_desc cm_exp cm_act; do
+  case "$cm_tag" in
+    CHECK) check "$cm_desc" "$cm_exp" "$cm_act"; CM_C2R2_CHECKS=$((CM_C2R2_CHECKS + 1)) ;;
+    INFO) echo "  [info] $cm_desc" ;;
+  esac
+done <"$CM_DIR/c2r2.out"
+grep -v -e '^$' -e '^<claude-code-hint ' "$CM_DIR/c2r2.err" >"$CM_DIR/c2r2.err.real" || true
+[ -s "$CM_DIR/c2r2.err.real" ] && sed 's/^/  [stderr] /' "$CM_DIR/c2r2.err.real" | head -n 5
+check "C2-R2 E2E: the runner produced all its 9 checks, without error output" "9|0" "$CM_C2R2_CHECKS|$(wc -l <"$CM_DIR/c2r2.err.real" | tr -d ' ')"
+
 $DB -c "drop schema c1a_bench cascade;" >/dev/null

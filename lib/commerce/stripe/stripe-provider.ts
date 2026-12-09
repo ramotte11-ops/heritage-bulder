@@ -11,15 +11,24 @@ import {
   type ProviderPrice,
   type ProviderRefund,
 } from "./provider";
+import { AuthorizedHttpClient, type TransportAuthorizationMode } from "./transport-authorization";
 
 /**
  * SERVER ONLY. 10-C.1-B (B1) — adaptateur Stripe RÉEL (SDK officiel).
  *
  * Épinglages : `stripe` 23.2.0 (package.json, version exacte) et version
  * d'API `2026-11-18.endive` (celle de ce SDK, imposée à chaque appel).
- * Aucune nouvelle tentative automatique du SDK (`maxNetworkRetries: 0`) :
+ * Aucune nouvelle tentative automatique configurée (`maxNetworkRetries: 0`) :
  * les reprises appartiennent à l'orchestration, qui les borne et les
- * journalise. Délai par appel : 20 s.
+ * journalise. Délai par appel : 20 s. EXCEPTION du SDK (10-C.2-R2) : une
+ * connexion fermée (`ECONNRESET`, `EPIPE`) est renvoyée UNE fois malgré ce
+ * réglage ; les POST portent alors une clé d'idempotence (la nôtre pour
+ * `createPrice`, celle du SDK sinon).
+ *
+ * 10-C.2-R2 — chaque émission HTTP passe par `AuthorizedHttpClient`
+ * (transport-authorization.ts) : dans une portée d'opération tarifaire
+ * administrative, l'autorisation est revérifiée avant CHAQUE requête, renvoi
+ * automatique compris.
  *
  * Erreurs : TOUTES traduites en `PaymentProviderError` (definitive,
  * temporary, ambiguous) ; le message d'origine, qui peut citer des
@@ -41,6 +50,12 @@ export interface StripeProviderOptions {
    * exécution bornée). Absent : 20 s.
    */
   requestTimeoutMs?: () => number;
+  /**
+   * R2 — `required` : client réservé aux opérations tarifaires
+   * administratives ; toute émission hors portée d'autorisation est refusée.
+   * Défaut `when_scoped` : contrôle seulement dans une portée.
+   */
+  transportAuthorization?: TransportAuthorizationMode;
 }
 
 export function createStripeClient(options: StripeProviderOptions): Stripe {
@@ -52,7 +67,7 @@ export function createStripeClient(options: StripeProviderOptions): Stripe {
     maxNetworkRetries: 0,
     timeout: REQUEST_TIMEOUT_MS,
     telemetry: false,
-    ...(options.httpClient ? { httpClient: options.httpClient } : {}),
+    httpClient: new AuthorizedHttpClient(options.httpClient ?? Stripe.createNodeHttpClient(), options.transportAuthorization ?? "when_scoped"),
   });
 }
 
@@ -273,9 +288,13 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
       // La liste par défaut ne rend que les prix actifs : les archivés sont
       // demandés explicitement. Deux lectures de liste, pas de recherche
       // (la recherche Stripe n'est pas faite pour relire une écriture).
+      // R2 : le résultat n'est rendu que COMPLET. Une page tronquée
+      // (`has_more`) ou une seconde lecture qui échoue lève une erreur : une
+      // recherche partielle n'est jamais une preuve d'absence.
       const found: ProviderPrice[] = [];
       for (const active of [true, false]) {
         const list = await call(() => stripe.prices.list({ lookup_keys: [lookupKey], active, limit: 10, expand: ["data.product"] }, timed()));
+        if (list.has_more) throw new PaymentProviderError("ambiguous", "lookup_incomplete");
         found.push(...list.data.map(priceOf));
       }
       return found;

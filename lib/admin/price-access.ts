@@ -99,7 +99,7 @@ interface Reauthorizer {
   denial: () => PriceBlocked["status"] | null;
 }
 
-function reauthorizer(userId: string, sessionId: string): Reauthorizer {
+function reauthorizer(userId: string, sessionId: string, recentMfa = true): Reauthorizer {
   let denial: PriceBlocked["status"] | null = null;
   return {
     check: async () => {
@@ -107,7 +107,7 @@ function reauthorizer(userId: string, sessionId: string): Reauthorizer {
       let refused: PriceBlocked["status"] | null = null;
       if (again.status !== "granted") refused = again.status;
       else if (again.admin.userId !== userId || again.admin.sessionId !== sessionId) refused = "denied";
-      else if (!recentSecondFactor(again.admin.amr, Math.floor(Date.now() / 1000))) refused = "reauthentication_required";
+      else if (recentMfa && !recentSecondFactor(again.admin.amr, Math.floor(Date.now() / 1000))) refused = "reauthentication_required";
       if (refused !== null) denial = refused;
       return refused === null;
     },
@@ -305,9 +305,16 @@ export function listPriceVersions(limit = 20, cursor: { afterCreatedAt: string; 
 
 /** Cohérence registre ↔ Stripe (un appel Stripe ; à ne pas appeler pour une liste). */
 export function inspectPricePointer(): Promise<PriceAdminResult<{ status: "coherent" | "divergent" | "no_active_price"; amountMinor: number | null; pointerAmountMinor: number | null; issues: string[] }>> {
-  return guarded(false, async ({ manager }) => {
-    const r = await manager.inspect();
-    if (r.status === "unavailable") return { status: "unavailable", message: priceErrorMessage(r.reason) };
+  return guarded(false, async ({ userId, sessionId, manager }) => {
+    // 10-C.2-R2 : lecture ordinaire, mais chaque requête HTTP revérifie
+    // l'autorisation de lecture (même personne, même session, sans exigence
+    // de second facteur récent, comme toute lecture).
+    const auth = reauthorizer(userId, sessionId, false);
+    const r = await manager.inspect(auth.check);
+    if (r.status === "unavailable") {
+      const denial = auth.denial();
+      return denial !== null ? blocked(denial) : { status: "unavailable", message: priceErrorMessage(r.reason) };
+    }
     return {
       status: "ok",
       data: {

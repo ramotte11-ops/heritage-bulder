@@ -20,7 +20,7 @@ vi.mock("@/lib/commerce/pricing/runtime", () => ({ commercePricingRuntime: mocks
 import {
   COMMERCE_PRICE_MANAGE_CAPABILITY, PRICE_ERROR_MESSAGES, PRICE_REAUTH_MAX_AGE_SECONDS, confirmPriceActivation, listPriceVersions,
   prepareAdoptCurrent, preparePriceChange, prepareReturnToVersion, priceErrorMessage, readActivePrice, readPriceChange, recentSecondFactor,
-  resumePriceActivation, verifyPriceChange,
+  inspectPricePointer, resumePriceActivation, verifyPriceChange,
 } from "./price-access";
 
 const userId = "a0000000-0000-4000-8000-000000000001";
@@ -330,5 +330,98 @@ describe("10-C.2-R1 — réautorisation aux frontières d'effets, de bout en bou
     mocks.getClaims.mockResolvedValueOnce(claims()).mockResolvedValue(claims({ amr: [{ method: "totp", timestamp: now() - 3_600 }] }));
     expect(await prepareAdoptCurrent({ requestId: REQUEST_ID })).toEqual({ status: "reauthentication_required", message: PRICE_ERROR_MESSAGES.reauthentication_required });
     expect(fake.totalCalls()).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 10-C.2-R2 — de bout en bout au niveau du TRANSPORT : contrats réels, moteur
+// réel, VRAI adaptateur Stripe et SDK épinglé (client `required` comme le
+// runtime de gestion du tarif), transport `fetch` simulé, aucun socket.
+// L'autorisation change PENDANT la première lecture de la recherche par clé.
+// ---------------------------------------------------------------------------
+describe("10-C.2-R2 — réautorisation avant chaque requête HTTP, de bout en bout", () => {
+  const PRODUCT = "prod_SimR2Access";
+  const POINTER = "sim_r2_access_pointer";
+
+  async function transportEngine() {
+    const { createPriceManager } = await vi.importActual<typeof import("@/lib/commerce/pricing/price-manager")>("@/lib/commerce/pricing/price-manager");
+    const { MemoryRegistry } = await import("@/lib/commerce/pricing/memory-price-registry.test-support");
+    const { SimulatedStripeHttp } = await import("@/lib/commerce/stripe/simulated-stripe-http.test-support");
+    const { createStripeProvider } = await import("@/lib/commerce/stripe/stripe-provider");
+    let clock = 0;
+    const registry = new MemoryRegistry(() => new Date(Date.UTC(2026, 11, 9, 9, 0, clock++)).toISOString(), userId, PRODUCT);
+    const sim = new SimulatedStripeHttp(() => true);
+    sim.addPrice({ id: "price_SimR2AccessOld", product: PRODUCT, lookup_key: POINTER });
+    registry.seedActive(11_900, "price_SimR2AccessOld");
+    const provider = createStripeProvider({ apiKey: "rk_test_SimulatedR2Only0000", httpClient: sim.httpClient(), transportAuthorization: "required" });
+    const real = createPriceManager({ registry, provider, environment: "test", productId: PRODUCT, pointerLookupKey: POINTER });
+    mocks.commercePricingRuntime.mockReturnValue(real);
+    const v129 = () => [...registry.versions.values()].find((v) => v.amountCents === 12_900)!;
+    // Création incertaine (500 sans renvoi) puis fenêtre de rejeu close : la reprise passe par la recherche en DEUX lectures.
+    sim.inject((e) => e.method === "POST" && e.path === "/v1/prices", { kind: "server_error" });
+    await preparePriceChange({ requestId: REQUEST_ID, amountMinor: 12_900 });
+    if (v129().state !== "provider_unknown") throw new Error(`arrange: ${v129().state}`);
+    registry.replayClosed = true;
+    const lookups = () => sim.emissions.filter((e) => e.method === "GET" && e.path === "/v1/prices" && e.lookupKey === v129().stripeLookupKey).map((e) => `active=${e.active}`);
+    return { registry, sim, v129, lookups };
+  }
+
+  const cases: [string, () => void, string][] = [
+    ["second factor expires", () => mocks.getClaims.mockResolvedValue(claims({ amr: [{ method: "totp", timestamp: now() - 3_600 }] })), "reauthentication_required"],
+    ["capability removed", () => { capabilities = ["commerce.read"]; }, "denied"],
+    ["session changed", () => mocks.getClaims.mockResolvedValue(claims({ session_id: "a0000000-0000-4000-8000-0000000000ff" })), "denied"],
+    ["account disabled", () => mocks.getUser.mockImplementation(async () => ({ data: { user: { id: userId, banned_until: "2999-01-01T00:00:00Z", app_metadata: { heritage_role: "admin", heritage_capabilities: capabilities }, factors: [{ status: "verified" }] } }, error: null })), "denied"],
+    ["authorization server down", () => mocks.getUser.mockRejectedValue(new Error("auth unreachable")), "unavailable"],
+    ["restore barrier raised", () => mocks.heritageTrafficAllowed.mockReturnValue(false), "recovery_locked"],
+  ];
+
+  for (const [label, flip, authorization] of cases) {
+    it(`${label} during the first lookup read: second read never emitted, nothing written, no absence concluded, version recoverable, active price kept; then resumed after re-authentication without a new price`, async () => {
+      const { registry, sim, v129, lookups } = await transportEngine();
+      const postsBefore = sim.count("POST", "/v1/prices");
+      sim.during = (e) => {
+        if (e.method === "GET" && e.active === "true") flip();
+      };
+      const result = await verifyPriceChange(v129().versionId);
+      sim.during = null;
+      expect(result, label).toMatchObject({ status: "pending", reason: "reauthorization_required", authorization, data: { state: "provider_unknown" } });
+      expect(lookups(), label).toEqual(["active=true"]);
+      expect(v129().failureCode, label).not.toBe("lookup_empty");
+      expect((await registry.readActive())?.amountCents, label).toBe(11_900);
+      // Réauthentification : état d'autorisation de départ.
+      capabilities = ["commerce.read", COMMERCE_PRICE_MANAGE_CAPABILITY];
+      mocks.getClaims.mockResolvedValue(claims());
+      mocks.getUser.mockImplementation(async () => ({ data: { user: { id: userId, app_metadata: { heritage_role: "admin", heritage_capabilities: capabilities }, factors: [{ status: "verified" }] } }, error: null }));
+      mocks.heritageTrafficAllowed.mockReturnValue(true);
+      expect(await verifyPriceChange(v129().versionId), label).toMatchObject({ status: "ok", data: { change: { state: "failed" } } });
+      expect(lookups(), label).toEqual(["active=true", "active=true", "active=false"]);
+      expect(sim.count("POST", "/v1/prices"), label).toBe(postsBefore); // aucune création, ni pendant ni après
+      expect((await registry.readActive())?.amountCents, label).toBe(11_900);
+    });
+  }
+
+  it("every HTTP emission of an admin decision is preceded by its own online verification (no reusable decision)", async () => {
+    const { sim, v129 } = await transportEngine();
+    const emitted = sim.emissions.length;
+    const before = mocks.getUser.mock.calls.length;
+    const verificationsAtEmission: number[] = [];
+    sim.during = () => { verificationsAtEmission.push(mocks.getUser.mock.calls.length); };
+    await verifyPriceChange(v129().versionId);
+    sim.during = null;
+    // Deux lectures émises, chacune après une vérification en ligne distincte.
+    expect(sim.emissions.length - emitted).toBe(2);
+    expect(verificationsAtEmission[0]).toBeGreaterThan(before);
+    expect(verificationsAtEmission[1]).toBeGreaterThan(verificationsAtEmission[0]);
+  });
+
+  it("pointer inspection: each read is rechecked; a revoked session emits nothing", async () => {
+    const { sim } = await transportEngine();
+    const emitted = sim.emissions.length;
+    expect(await inspectPricePointer()).toMatchObject({ status: "ok", data: { status: "coherent" } });
+    expect(sim.emissions.length - emitted).toBe(1);
+    mocks.getClaims.mockReset();
+    mocks.getClaims.mockResolvedValueOnce(claims()).mockResolvedValue(claims({ session_id: "a0000000-0000-4000-8000-0000000000ff" }));
+    expect(await inspectPricePointer()).toMatchObject({ status: "denied" });
+    expect(sim.emissions.length - emitted).toBe(1);
   });
 });

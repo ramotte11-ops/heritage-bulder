@@ -1,5 +1,6 @@
 import type { CommerceEnvironment } from "@/lib/commerce/stripe/normalize";
 import { isProviderError, type PaymentProvider, type PriceCreateRequest, type ProviderPrice } from "@/lib/commerce/stripe/provider";
+import { runWithTransportAuthorization, transportScope } from "@/lib/commerce/stripe/transport-authorization";
 import type { ActivePrice, ChangeResult, PriceChangeRead, PriceObservation, PriceRegistry, PriceVersion, PriceVersionPage } from "./price-registry";
 
 /**
@@ -116,7 +117,12 @@ export interface PriceManager {
   abandon(actor: string, versionId: string, reason: string, reauthorize: () => Promise<boolean>): Promise<ManagerResult>;
   status(versionId: string): Promise<PriceChangeRead | null>;
   history(limit: number, cursor: { afterCreatedAt: string; afterId: string } | null): Promise<PriceVersionPage>;
-  inspect(): Promise<InspectResult>;
+  /**
+   * Lecture administrative ordinaire (aucune écriture ne suit). 10-C.2-R2 :
+   * `reauthorize` est revérifié avant chaque requête HTTP ; un client fermé
+   * hors portée (gestion du tarif) l'exige.
+   */
+  inspect(reauthorize?: () => Promise<boolean>): Promise<InspectResult>;
 }
 
 /**
@@ -141,8 +147,19 @@ class ReauthorizationLost extends Error {
   }
 }
 
+/** Issue d'un appel fournisseur : jamais une valeur partielle. */
+type External<T> = { ok: true; value: T } | { ok: false; error: unknown };
+
 interface EffectBoundary {
   before(mutates: boolean): Promise<void>;
+  /**
+   * 10-C.2-R2 — appel fournisseur : réautorisation avant la méthode, PUIS
+   * avant chaque requête HTTP qu'elle émet (portée de transport, renvoi
+   * automatique du SDK compris). Une émission refusée arrête l'opération
+   * (`ReauthorizationLost`) : ni erreur fournisseur à interpréter, ni
+   * résultat partiel — une recherche interrompue ne prouve aucune absence.
+   */
+  external<T>(mutates: boolean, call: () => Promise<T>): Promise<External<T>>;
   /** Dernier état connu du changement, rendu avec un « pending ». */
   seen(change: PriceVersion | null | undefined): void;
 }
@@ -160,6 +177,18 @@ async function withBoundary(
     },
     seen(change) {
       if (change) last = change;
+    },
+    async external(mutates, call) {
+      await boundary.before(mutates);
+      const scope = transportScope(reauthorize);
+      try {
+        const value = await runWithTransportAuthorization(scope, call);
+        if (scope.denied) throw new ReauthorizationLost();
+        return { ok: true, value };
+      } catch (error) {
+        if (error instanceof ReauthorizationLost || scope.denied) throw new ReauthorizationLost();
+        return { ok: false, error };
+      }
     },
   };
   try {
@@ -180,11 +209,9 @@ export function createPriceManager({ registry, provider, environment, productId,
   }
 
   async function observe(b: EffectBoundary, actor: string, versionId: string, priceId: string): Promise<ManagerResult> {
-    let price: ProviderPrice;
-    await b.before(false);
-    try {
-      price = await provider.retrievePrice({ priceId });
-    } catch (error) {
+    const read = await b.external(false, () => provider.retrievePrice({ priceId }));
+    if (!read.ok) {
+      const error = read.error;
       if (isProviderError(error) && error.kind === "definitive" && (error.code === "resource_missing" || error.httpStatus === 404)) {
         // Le prix n'existe pas (ou plus) : ce n'est pas un prix utilisable.
         // Toute autre erreur (clé refusée, réseau…) ne conclut rien.
@@ -195,7 +222,7 @@ export function createPriceManager({ registry, provider, environment, productId,
       }
       return { status: "pending", reason: "provider_unreachable", change: null };
     }
-    return fromChange(await write(b, () => registry.recordObservation(versionId, actor, observationOf(price))));
+    return fromChange(await write(b, () => registry.recordObservation(versionId, actor, observationOf(read.value))));
   }
 
   async function createAtProvider(b: EffectBoundary, actor: string, change: PriceVersion): Promise<ManagerResult> {
@@ -207,27 +234,24 @@ export function createPriceManager({ registry, provider, environment, productId,
     if (begun.outcome === "replay_closed") {
       // Fenêtre d'idempotence close : la clé PROPRE à la version tranche
       // (prix actifs ET archivés), jamais une supposition.
-      let found: readonly ProviderPrice[];
-      await b.before(false);
-      try {
-        found = await provider.findPricesByLookupKey(change.stripeLookupKey);
-      } catch {
-        return { status: "pending", reason: "provider_unreachable", change: begun.change };
-      }
+      // Deux requêtes HTTP (actifs, archivés) : chacune réautorisée. Une
+      // recherche incomplète (erreur, page tronquée) ne conclut RIEN :
+      // l'intention durable reste, la reprise autorisée la rejouera.
+      const lookup = await b.external(false, () => provider.findPricesByLookupKey(change.stripeLookupKey));
+      if (!lookup.ok) return { status: "pending", reason: "provider_unreachable", change: begun.change };
+      const found = lookup.value;
       if (found.length === 0) return fromChange(await write(b, () => registry.recordProviderFailure(change.versionId, actor, "absent", "lookup_empty")));
       if (found.length > 1) return fromChange(await write(b, () => registry.recordProviderFailure(change.versionId, actor, "unknown", "lookup_ambiguous")));
       return fromChange(await write(b, () => registry.recordObservation(change.versionId, actor, observationOf(found[0]))));
     }
-    let created: ProviderPrice;
-    await b.before(true);
-    try {
-      created = await provider.createPrice(priceCreateRequest(begun.change, environment), begun.idempotencyKey);
-    } catch (error) {
+    const creation = await b.external(true, () => provider.createPrice(priceCreateRequest(begun.change, environment), begun.idempotencyKey));
+    if (!creation.ok) {
+      const error = creation.error;
       const kind = isProviderError(error) && error.kind === "definitive" ? "definitive" : "unknown";
       const code = isProviderError(error) ? error.code : "unexpected";
       return fromChange(await write(b, () => registry.recordProviderFailure(change.versionId, actor, kind, /^[a-z0-9_]{1,64}$/.test(code) ? code : "provider_error")));
     }
-    return fromChange(await write(b, () => registry.recordObservation(change.versionId, actor, observationOf(created))));
+    return fromChange(await write(b, () => registry.recordObservation(change.versionId, actor, observationOf(creation.value))));
   }
 
   async function synchronizeChange(b: EffectBoundary, actor: string, change: PriceVersion): Promise<ManagerResult> {
@@ -246,23 +270,15 @@ export function createPriceManager({ registry, provider, environment, productId,
     }
   }
 
-  async function readPointer(): Promise<ProviderPrice | null> {
-    try {
-      return await provider.retrievePrice({ lookupKey: pointerLookupKey });
-    } catch (error) {
-      if (isProviderError(error) && error.kind === "definitive") return null;
-      throw error;
-    }
+  /** Pointeur relu : `null` si aucun prix désigné, `undefined` si l'issue est inconnue. */
+  function pointerOf(read: External<ProviderPrice>): ProviderPrice | null | undefined {
+    if (read.ok) return read.value;
+    return isProviderError(read.error) && read.error.kind === "definitive" ? null : undefined;
   }
 
-  /** Relecture du pointeur, précédée de sa propre réautorisation ; `undefined` : issue inconnue. */
+  /** Relecture du pointeur, précédée de sa propre réautorisation (méthode et requête). */
   async function guardedPointer(b: EffectBoundary): Promise<ProviderPrice | null | undefined> {
-    await b.before(false);
-    try {
-      return await readPointer();
-    } catch {
-      return undefined;
-    }
+    return pointerOf(await b.external(false, () => provider.retrievePrice({ lookupKey: pointerLookupKey })));
   }
 
   async function resume(b: EffectBoundary, actor: string, versionId: string): Promise<ManagerResult> {
@@ -272,11 +288,9 @@ export function createPriceManager({ registry, provider, environment, productId,
     b.seen(change);
     if (change.state === "active") return { status: "ok", change, outcome: "already_active" };
     if (change.state !== "activating") return { status: "refused", reason: `state_${change.state}` };
-    await b.before(true);
-    try {
-      await provider.designatePrice(change.stripePriceRef!, pointerLookupKey);
-    } catch (error) {
-      if (isProviderError(error) && error.kind === "definitive") {
+    const transfer = await b.external(true, () => provider.designatePrice(change.stripePriceRef!, pointerLookupKey));
+    if (!transfer.ok) {
+      if (isProviderError(transfer.error) && transfer.error.kind === "definitive") {
         // Non exécuté : le pointeur n'a pas bougé. Relu pour le prouver, puis
         // retour à « verified » : l'ancien tarif reste celui en vigueur.
         const pointer = await guardedPointer(b);
@@ -370,12 +384,8 @@ export function createPriceManager({ registry, provider, environment, productId,
       return withBoundary(reauthorize, async (b) => {
         b.seen(read.change);
         if (previous?.change.stripePriceRef) {
-          await b.before(true);
-          try {
-            await provider.designatePrice(previous.change.stripePriceRef, pointerLookupKey);
-          } catch {
-            return { status: "pending", reason: "pointer_unknown", change: read.change };
-          }
+          const back = await b.external(true, () => provider.designatePrice(previous.change.stripePriceRef!, pointerLookupKey));
+          if (!back.ok) return { status: "pending", reason: "pointer_unknown", change: read.change };
         }
         const pointer = await guardedPointer(b);
         if (pointer === undefined) return { status: "pending", reason: "pointer_unknown", change: read.change };
@@ -392,14 +402,21 @@ export function createPriceManager({ registry, provider, environment, productId,
 
     history: (limit, cursor) => registry.listVersions(Math.max(1, Math.min(50, Math.trunc(limit) || 20)), cursor),
 
-    async inspect() {
+    async inspect(reauthorize) {
       const active = await registry.readActive();
-      let pointer: ProviderPrice | null;
+      // Lecture ordinaire : chaque requête HTTP revérifie l'autorisation de lecture.
+      const scope = transportScope(reauthorize ?? (async () => false));
+      let read: External<ProviderPrice>;
       try {
-        pointer = await readPointer();
-      } catch {
-        return { status: "unavailable", reason: "provider_unreachable" };
+        read = { ok: true, value: await (reauthorize
+          ? runWithTransportAuthorization(scope, () => provider.retrievePrice({ lookupKey: pointerLookupKey }))
+          : provider.retrievePrice({ lookupKey: pointerLookupKey })) };
+      } catch (error) {
+        read = { ok: false, error };
       }
+      if (scope.denied) return { status: "unavailable", reason: "reauthorization_required" };
+      const pointer = pointerOf(read);
+      if (pointer === undefined) return { status: "unavailable", reason: "provider_unreachable" };
       const seen = pointer === null ? null : { priceId: pointer.id, amountCents: pointer.unitAmount };
       if (active === null) return { status: "no_active_price", pointer: seen };
       const issues = pointer === null ? ["pointer_empty"] : pointerNonConformities(pointer, active, productId, environment);

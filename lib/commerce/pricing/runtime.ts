@@ -27,7 +27,9 @@ export function commercePricingRuntime(env: Env = process.env): PriceManager | n
   const { config } = read;
   return createPriceManager({
     registry: createSupabasePriceRegistry(createServiceRoleSupabaseClient(), config.environment),
-    provider: createStripeProvider({ apiKey: config.restrictedKey }),
+    // 10-C.2-R2 : client réservé à la gestion du tarif, FERMÉ hors portée
+    // d'autorisation administrative (chaque requête HTTP est revérifiée).
+    provider: createStripeProvider({ apiKey: config.restrictedKey, transportAuthorization: "required" }),
     environment: config.environment,
     productId: config.productId,
     pointerLookupKey: config.pointerLookupKey,

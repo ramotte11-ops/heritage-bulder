@@ -225,3 +225,32 @@ Limite assumée : un appel déjà parti chez Stripe quand l'autorisation tombe v
 à son terme (on ne rappelle pas une requête réseau) ; l'opération s'arrête à la
 frontière suivante. Aucune atomicité n'est promise entre Supabase Auth,
 PostgreSQL et Stripe : la cohérence vient des états durables et de la reprise.
+
+## 12. 10-C.2-R2 — réautorisation avant chaque requête HTTP Stripe
+
+Signatures des contrats **inchangées**. Aucun nouveau code ni message.
+
+* Ce qui change côté serveur : le contrôle complet du §11 est désormais refait
+  **avant chaque requête HTTP réellement émise** vers Stripe (une recherche
+  par clé = deux requêtes = deux contrôles ; un renvoi automatique du SDK
+  après connexion fermée = un contrôle de plus). Le client Stripe de la
+  gestion du tarif refuse toute requête hors d'une opération autorisée.
+* `inspectPricePointer` : chaque lecture Stripe revérifie l'autorisation de
+  lecture (même personne, même session ; pas de second facteur récent
+  exigé). Si elle tombe : refus simple (`denied`, `recovery_locked`,
+  `unavailable`…), rien n'est lu.
+* Une recherche Stripe incomplète (page tronquée, seconde lecture en échec)
+  rend `pending` / `provider_unreachable` : rien n'est décidé, l'état reste
+  `provider_unknown`, `verifyPriceChange` reprend. Jamais « prix absent ».
+* Tableau §11 : une ligne de plus.
+
+| L'autorisation tombe… | Résultat rendu | État durable | Reprise |
+|---|---|---|---|
+| entre deux requêtes d'une même lecture Stripe | `pending` / `reauthorization_required` si une écriture a été engagée, sinon refus simple | inchangé (`provider_unknown`, `provider_pending`, `activating`…) ; aucune conclusion d'absence | `verifyPriceChange` / `resumePriceActivation` |
+
+Tests à rejouer (aucun banc à reconstruire, aucun réseau) :
+
+```bash
+npx vitest run lib/commerce/pricing/frontiere-transport.codex.test.ts lib/commerce/pricing/price-manager.transport.test.ts lib/admin/price-access.test.ts
+```
+

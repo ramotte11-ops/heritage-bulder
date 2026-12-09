@@ -78,15 +78,15 @@ export class MemoryRegistry implements PriceRegistry {
     this.versions.set(id, v);
     return { outcome: "prepared", change: this.view(v) };
   }
-  async beginProviderRequest(versionId: string): Promise<ProviderRequestResult> {
+  async beginProviderRequest(...[versionId]: Parameters<PriceRegistry["beginProviderRequest"]>): Promise<ProviderRequestResult> {
     const v = this.versions.get(versionId)!;
     if (v.source !== "create" || !["prepared", "provider_pending", "provider_unknown"].includes(v.state)) return { outcome: "not_needed", state: v.state };
     if (v.state !== "prepared" && this.replayClosed) return { outcome: "replay_closed", change: this.view(v) };
     const next = this.set(versionId, { state: "provider_pending", providerAttempts: v.providerAttempts + 1 });
     return { outcome: v.state === "prepared" ? "request" : "replay", idempotencyKey: `heritage-price:${versionId}`, change: this.view(next) };
   }
-  async recordProviderFailure(versionId: string, _actor: string, kind: "definitive" | "unknown" | "absent"): Promise<ChangeResult> {
-    const v = this.set(versionId, kind === "unknown" ? { state: "provider_unknown" } : { state: "failed", closedAt: this.now() });
+  async recordProviderFailure(...[versionId, , kind, code]: Parameters<PriceRegistry["recordProviderFailure"]>): Promise<ChangeResult> {
+    const v = this.set(versionId, kind === "unknown" ? { state: "provider_unknown", failureCode: code } : { state: "failed", failureCode: code, closedAt: this.now() });
     return { outcome: kind === "unknown" ? "unknown" : "failed", change: this.view(v) };
   }
   async recordObservation(versionId: string, _actor: string, o: PriceObservation): Promise<ChangeResult> {
