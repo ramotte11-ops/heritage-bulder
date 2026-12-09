@@ -88,14 +88,6 @@ async function choose(memorial: string, presented: { version: string; amountMino
 const kind = (r: { kind: string }) => r.kind;
 const outcomeOf = (r: ManagerResult) => (r.status === "ok" ? `${r.status}:${r.change.state}` : `${r.status}:${"reason" in r ? r.reason : ""}`);
 
-/** Préparer puis confirmer un changement, comme l'administration le ferait. */
-async function changeTo(amountCents: number): Promise<{ prepared: ManagerResult; activated: ManagerResult | null }> {
-  const prepared = await manager.prepare(ADMIN, { requestId: randomUUID(), source: "create", amountCents }, allow);
-  if (prepared.status !== "ok" || prepared.change.confirmation === null) return { prepared, activated: null };
-  const activated = await manager.activate(ADMIN, prepared.change.versionId, prepared.change.confirmation, allow);
-  return { prepared, activated };
-}
-
 async function main(): Promise<void> {
   console.log = (...args: unknown[]) => logs.push(args.map(String).join(" "));
   console.info = console.log;

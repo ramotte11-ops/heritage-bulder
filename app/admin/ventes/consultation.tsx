@@ -4,7 +4,7 @@ import type {
   AdminJson, AdminReadResult, IncidentListQuery, OrderListQuery, PaymentListQuery,
 } from "@/lib/commerce/admin/admin-reads";
 import { Notice, QueryForm, ReadNotice, SalesShell, SALES_ROOT, salesPath, type Section } from "./components";
-import { money, rows } from "./display";
+import { rows } from "./display";
 import { salesHref, salesQuery, type SalesQuery, type SearchParameters, type ListSection } from "./query";
 import { Incidents, nextCursor, Orders, OrderSheet, Overview, Payments, PriceHistory } from "./results";
 import styles from "./page.module.css";
@@ -56,6 +56,9 @@ function ListResult({ section, query, result }: {
       {items.length > 0 ? <Component items={items} /> : (
         <Notice title="Aucun résultat">Aucun enregistrement ne correspond à la période et aux filtres de cette page.</Notice>
       )}
+      {section === "commandes" && (
+        <a className={styles.back} href={SALES_ROOT + "/tarification/instantanes"}>Instantanés tarifaires des commandes</a>
+      )}
       {(query.page.cursor || next) && (
         <nav className={styles.actions} aria-label="Pagination">
           {query.page.cursor && <a href={salesHref(path, query)}>Première page</a>}
@@ -66,7 +69,7 @@ function ListResult({ section, query, result }: {
   );
 }
 
-export async function renderSales(section: Section, search?: Promise<SearchParameters>, orderId?: Promise<{ id: string }>) {
+export async function renderSales(section: Exclude<Section, "tarification">, search?: Promise<SearchParameters>, orderId?: Promise<{ id: string }>) {
   const detail = orderId !== undefined;
   const gate = await authorizeCommerceAdmin();
   if (gate.status === "denied") notFound();
@@ -80,7 +83,7 @@ export async function renderSales(section: Section, search?: Promise<SearchParam
   );
 }
 
-async function renderAuthorized(section: Section, search?: Promise<SearchParameters>, orderId?: Promise<{ id: string }>) {
+async function renderAuthorized(section: Exclude<Section, "tarification">, search?: Promise<SearchParameters>, orderId?: Promise<{ id: string }>) {
   if (orderId) {
     const { id } = await orderId;
     const result = await readCommerce((reads, ctx) => reads.orderSheet(ctx, id));
@@ -93,8 +96,6 @@ async function renderAuthorized(section: Section, search?: Promise<SearchParamet
       </>
     );
   }
-  if (section === "tarification") return renderPrices();
-
   const query = salesQuery((await search) ?? {}, section === "overview" ? undefined : section);
   const result = !query ? { status: "invalid" as const, field: "criteria" }
     : section === "overview" ? await readCommerce((reads, ctx) => reads.summary(ctx, query.period))
@@ -112,25 +113,16 @@ async function renderAuthorized(section: Section, search?: Promise<SearchParamet
   );
 }
 
-async function renderPrices() {
-  const current = await readCommerce((reads, ctx) => reads.currentPrice(ctx));
-  if (current.status === "denied") notFound();
-  if (current.status === "recovery_locked") return <ReadNotice status="recovery_locked" />;
-  const history = await readCommerce((reads, ctx) => reads.priceSnapshots(ctx));
-  if (history.status === "denied") notFound();
-  if (history.status === "recovery_locked") return <ReadNotice status="recovery_locked" />;
+export async function renderOrderPriceSnapshots() {
+  const grant = await authorizeCommerceAdmin();
+  if (grant.status === "denied") notFound();
+  const result = grant.status === "granted" ? await readCommerce((reads, ctx) => reads.priceSnapshots(ctx)) : grant;
+  if (result.status === "denied") notFound();
   return (
-    <>
-      {current.status === "ok" ? (
-        <section className={styles.notice}>
-          <h2>Tarif courant configuré</h2>
-          <p className={styles.price}>{money(current.data.amountMinor, current.data.currency)} TTC</p>
-          <p>Paiement unique. Montant attendu dans la configuration de paiement.</p>
-        </section>
-      ) : <ReadNotice status={current.status} />}
-      <Notice title="Qualification Stripe">Cet écran consulte la configuration locale. La qualification du tarif chez Stripe reste à effectuer.</Notice>
-      {history.status !== "ok" ? <ReadNotice status={history.status} />
-        : history.data.outcome === "ok" ? <PriceHistory data={history.data} /> : <ReadNotice status="unavailable" />}
-    </>
+    <SalesShell section="tarification">
+      <a className={styles.back} href={SALES_ROOT + "/commandes"}>← Retour aux commandes</a>
+      {result.status !== "ok" ? <ReadNotice status={result.status} />
+        : result.data.outcome === "ok" ? <PriceHistory data={result.data} /> : <ReadNotice status="unavailable" />}
+    </SalesShell>
   );
 }

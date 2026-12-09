@@ -1,14 +1,22 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { authorizeCommerceAdmin, readCommerce, runtime } = vi.hoisted(() => ({
-  authorizeCommerceAdmin: vi.fn(), readCommerce: vi.fn(),
+const { authorizeCommerceAdmin, verifyAdminCapability, readCommerce, runtime } = vi.hoisted(() => ({
+  authorizeCommerceAdmin: vi.fn(), verifyAdminCapability: vi.fn(), readCommerce: vi.fn(),
   runtime: {
     summary: vi.fn(), listOrders: vi.fn(), listPayments: vi.fn(), listIncidents: vi.fn(),
-    orderSheet: vi.fn(), currentPrice: vi.fn(), priceSnapshots: vi.fn(),
+    orderSheet: vi.fn(), priceSnapshots: vi.fn(),
   },
 }));
-vi.mock("@/lib/admin/commerce-access", () => ({ authorizeCommerceAdmin, readCommerce }));
+const pricing = vi.hoisted(() => ({
+  readActivePrice: vi.fn(), listPriceVersions: vi.fn(), readPriceChange: vi.fn(),
+  inspectPricePointer: vi.fn(), preparePriceChange: vi.fn(), priceErrorMessage: vi.fn(),
+}));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/admin/commerce-access", () => ({ authorizeCommerceAdmin, verifyAdminCapability, readCommerce }));
+vi.mock("@/lib/admin/price-access", () => ({ ...pricing, COMMERCE_PRICE_MANAGE_CAPABILITY: "commerce.price.manage" }));
+vi.mock("./tarification/actions", () => ({ submitTariff: vi.fn() }));
+vi.mock("@/lib/supabase/env", () => ({ getSupabaseServiceRoleEnv: () => ({ serviceRoleKey: "fixture-local" }) }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 
 import AdminSalesPage, { dynamic } from "./page";
@@ -16,7 +24,8 @@ import OrderList from "./commandes/page";
 import OrderPage from "./commandes/[id]/page";
 import PaymentList from "./paiements/page";
 import IncidentList from "./incidents/page";
-import PricingPage from "./tarification/page";
+import PricingPage, { dynamic as pricingDynamic } from "./tarification/page";
+import OrderPriceSnapshotsPage from "./tarification/instantanes/page";
 import { money } from "./display";
 import { salesQuery } from "./query";
 
@@ -29,6 +38,7 @@ const context = { adminAuthUserId: id, capabilities: ["commerce.read"] };
 beforeEach(() => {
   vi.resetAllMocks();
   authorizeCommerceAdmin.mockResolvedValue({ status: "granted" });
+  verifyAdminCapability.mockResolvedValue({ status: "granted", admin: { userId: id, sessionId: id } });
   readCommerce.mockImplementation((read) => read(runtime, context));
 });
 
@@ -39,7 +49,7 @@ describe("consultations Ventes", () => {
     ["fiche", () => OrderPage({ params: Promise.resolve({ id }) })],
     ["paiements", () => PaymentList({ searchParams })],
     ["incidents", () => IncidentList({ searchParams })],
-    ["tarification", () => PricingPage()],
+    ["instantanés tarifaires", () => OrderPriceSnapshotsPage()],
   ])("contrôle l’accès direct (%s) et refuse avant toute lecture", async (_name, page) => {
     authorizeCommerceAdmin.mockResolvedValue({ status: "denied" });
     await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");
@@ -132,20 +142,95 @@ describe("consultations Ventes", () => {
     expect(markup).not.toMatch(/PRIVATE_MEMORIAL_ID|PRIVATE_CONTENT/);
   });
 
-  it("refuse un retrait de capacité entre les deux lectures de tarification", async () => {
-    runtime.currentPrice.mockResolvedValue({ status: "ok", data: { amountMinor: 11900, currency: "EUR" } });
-    runtime.priceSnapshots.mockResolvedValue({ status: "denied" });
+  it("refuse un retrait de capacité entre le tarif actif et l’historique tarifaire", async () => {
+    pricing.readActivePrice.mockResolvedValue({ status: "ok", data: { amountMinor: 11900, currency: "EUR" } });
+    pricing.listPriceVersions.mockResolvedValue({ status: "denied" });
     await expect(PricingPage()).rejects.toThrow("NEXT_NOT_FOUND");
-    expect(readCommerce).toHaveBeenCalledTimes(2);
+    expect(pricing.readActivePrice).toHaveBeenCalledOnce();
+    expect(pricing.listPriceVersions).toHaveBeenCalledOnce();
+    expect(readCommerce).not.toHaveBeenCalled();
   });
 
   it("distingue un tarif absent de l’historique tarifaire vide", async () => {
-    runtime.currentPrice.mockResolvedValue({ status: "not_configured" });
-    runtime.priceSnapshots.mockResolvedValue({ status: "ok", data: { outcome: "ok", snapshots: [] } });
-    const markup = renderToStaticMarkup(await PricingPage());
+    pricing.readActivePrice.mockResolvedValue({ status: "ok", data: null });
+    pricing.listPriceVersions.mockResolvedValue({ status: "ok", data: { items: [], nextCursor: null } });
+    const markup = renderToStaticMarkup(await PricingPage({ searchParams: Promise.resolve({ historique: "1" }) }));
     expect(markup).toContain("Tarif courant absent");
     expect(markup).toContain("Aucun tarif historique");
     expect(markup).not.toMatch(/119|0,00/);
+  });
+
+  it("contrôle l’accès direct à la tarification avec le contrat dédié", async () => {
+    pricing.readActivePrice.mockResolvedValue({ status: "denied" });
+    await expect(PricingPage()).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(pricing.listPriceVersions).not.toHaveBeenCalled();
+    expect(pricing.readPriceChange).not.toHaveBeenCalled();
+    expect(readCommerce).not.toHaveBeenCalled();
+    expect(pricingDynamic).toBe("force-dynamic");
+  });
+
+  it("distingue le tarif du registre d’un montant préparé, sans appel fournisseur ni mutation", async () => {
+    pricing.readActivePrice.mockResolvedValue({ status: "ok", data: { amountMinor: 11900, currency: "EUR" } });
+    pricing.listPriceVersions.mockResolvedValue({ status: "ok", data: { items: [
+      { versionId: id, amountMinor: 12900, currency: "EUR", state: "verified" },
+    ], nextCursor: null } });
+    const markup = renderToStaticMarkup(await PricingPage());
+    expect(markup).toContain("Tarif actuellement en vigueur");
+    expect(markup).toContain(money(11900, "EUR"));
+    expect(markup).toContain("Changement en cours");
+    expect(markup).toContain(money(12900, "EUR"));
+    expect(markup).toContain("Consulter le changement");
+    expect(markup).not.toContain("Préparer un nouveau tarif");
+    expect(pricing.inspectPricePointer).not.toHaveBeenCalled();
+    expect(pricing.preparePriceChange).not.toHaveBeenCalled();
+  });
+
+  it("relit le changement en détresse sans révéler d’identifiant d’auteur ou d’empreinte", async () => {
+    pricing.readActivePrice.mockResolvedValue({ status: "ok", data: null });
+    pricing.readPriceChange.mockResolvedValue({ status: "ok", data: {
+      change: { versionId: id, amountMinor: 12900, currency: "EUR", state: "activating", source: "create",
+        previousAmountMinor: 11900, createdAt: after, activatedAt: null, createdBy: "AUTEUR_SECRET", confirmation: "EMPREINTE_SECRETE" },
+      nextStep: "resume_activation",
+    } });
+    const markup = renderToStaticMarkup(await PricingPage({ searchParams: Promise.resolve({ version: id }) }));
+    expect(pricing.readPriceChange).toHaveBeenCalledWith(id);
+    expect(markup).toContain("Activation à reprendre ou à annuler");
+    expect(markup).toContain("Reprendre l’activation");
+    expect(markup).toContain("Annuler l’activation");
+    expect(markup).not.toMatch(/AUTEUR_SECRET|EMPREINTE_SECRETE|Activer ce tarif|Abandonner ce changement/);
+  });
+
+  it("transmet le curseur natif des versions et masque les identifiants d’auteurs", async () => {
+    pricing.readActivePrice.mockResolvedValue({ status: "ok", data: null });
+    pricing.listPriceVersions.mockResolvedValue({ status: "ok", data: {
+      items: [{ versionId: id, state: "retired", amountMinor: 11900, currency: "EUR", previousAmountMinor: null,
+        createdBy: "AUTEUR_SECRET", createdAt: after, activatedAt: after }],
+      nextCursor: { afterCreatedAt: after, afterId: id },
+    } });
+    const markup = renderToStaticMarkup(await PricingPage({
+      searchParams: Promise.resolve({ historique: "1", apres: after, id }),
+    }));
+    expect(pricing.listPriceVersions).toHaveBeenCalledWith(20, { afterCreatedAt: after, afterId: id });
+    expect(markup).toContain("Ancien tarif");
+    expect(markup).toContain("Administration HERITAGE");
+    expect(markup).toContain(encodeURIComponent(after));
+    expect(markup).not.toContain("AUTEUR_SECRET");
+  });
+
+  it("masque également le tarif actif si la restauration verrouille la seconde lecture", async () => {
+    pricing.readActivePrice.mockResolvedValue({ status: "ok", data: { amountMinor: 11900, currency: "EUR" } });
+    pricing.listPriceVersions.mockResolvedValue({ status: "recovery_locked", message: "Restauration en cours" });
+    const markup = renderToStaticMarkup(await PricingPage());
+    expect(markup).toContain("Consultation suspendue");
+    expect(markup).not.toContain(money(11900, "EUR"));
+  });
+
+  it("conserve l’accès indépendant aux instantanés financiers des commandes", async () => {
+    runtime.priceSnapshots.mockResolvedValue({ status: "ok", data: { outcome: "ok", snapshots: [] } });
+    const markup = renderToStaticMarkup(await OrderPriceSnapshotsPage());
+    expect(markup).toContain("Aucun tarif historique");
+    expect(runtime.priceSnapshots).toHaveBeenCalledWith(context);
+    expect(pricing.readActivePrice).not.toHaveBeenCalled();
   });
 
   it("formate exactement les centimes, y compris au-delà de la précision décimale du quotient flottant", () => {
