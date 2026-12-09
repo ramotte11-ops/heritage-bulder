@@ -183,14 +183,54 @@ décisions distinctes.
   utilisateur relu en ligne, administrateur HERITAGE, facteur vérifié,
   barrière de restauration du Chef 11 (`recovery_locked`).
 * Toute mutation exige un **second facteur récent** (claim `amr` signé,
-  ≤ 600 s) et une **réautorisation** (même personne) avant chaque écriture
-  et chaque appel Stripe.
+  ≤ 600 s) et une **réautorisation** avant chaque effet — voir §10 bis
+  (10-C.2-R1).
+* Un compte désactivé (`banned_until` futur ou illisible) est refusé
+  (10-C.2-R1).
 * CSRF : les futures actions serveur du Chef 12 bénéficient du contrôle
   `Origin` natif de Next.js ; aucune route GET ne mute.
 * Refus par défaut : interrupteur `HERITAGE_COMMERCE_PRICING=enabled`
   indépendant de `HERITAGE_CHECKOUT`.
 * Séparation test/live stricte : chaque contrat exige l'environnement de la
   base ; `livemode` est vérifié sur chaque prix observé.
+
+## 10 bis. Frontières d'effet et réautorisation (10-C.2-R1)
+
+Constat du Chef 12 (STOP) confirmé : le moteur enchaînait plusieurs effets
+après un seul contrôle. Correction dans `lib/commerce/pricing/price-manager.ts`.
+
+* **Effet** = écriture du registre (`prepare`, `beginProviderRequest`,
+  `recordProviderFailure`, `recordObservation`, `beginActivation`,
+  `completeActivation`, `cancelActivation`, `abandon`) ou appel Stripe
+  (`createPrice`, `designatePrice` ; lectures `retrievePrice` /
+  `findPricesByLookupKey` qui conditionnent une écriture). Les lectures du
+  registre (`readChange`, `readActive`, `listVersions`) sont des lectures
+  métier ordinaires, couvertes par le contrôle d'entrée.
+* `withBoundary` : chaque effet est précédé de `boundary.before(mutates)`, qui
+  appelle `reauthorize()` **immédiatement** (aucun `await` entre le contrôle
+  et l'effet). Un refus lève `ReauthorizationLost` : plus aucun effet. Résultat
+  `denied` si aucune écriture n'a été engagée dans l'appel, sinon `pending` /
+  `reauthorization_required` avec le dernier état connu.
+* `reauthorize` (côté `lib/admin/price-access.ts`) rejoue
+  `verifyAdminCapability` en entier (getUser en ligne, aucune mise en cache),
+  puis exige la même personne, la même session et un second facteur récent.
+  `service_role` n'est jamais une autorisation métier ; la Server Action n'est
+  pas la barrière.
+* **Effets externes déjà tentés (catégorie B)** : aucune nouvelle exception
+  n'a été nécessaire. Les intentions durables existantes suffisent :
+  `provider_pending` (clé d'idempotence `heritage-price:<uuid>`, rejeu 20 h),
+  puis recherche par clé de version `heritage_pv_<hex>` ; `activating` avec
+  le Checkout fermé tant que le pointeur relu n'est pas inscrit. Toute
+  reprise est une nouvelle action administrative autorisée (catégorie D).
+  Aucune observation « technique » sans autorisation (catégorie C) n'existe.
+* Aucune migration. Aucun verrou SQL tenu pendant un appel réseau.
+* **Limite** : un effet déjà envoyé quand l'autorisation tombe va à son terme ;
+  l'arrêt a lieu à la frontière suivante. Aucune atomicité Auth / PostgreSQL /
+  Stripe n'est promise.
+* Preuves : `price-manager.reauthorization.test.ts` (révocation après chaque
+  k-ième effet, pour chaque parcours, avec reprise),
+  `price-access.test.ts` (de bout en bout via les contrats, Auth simulée),
+  `scripts/db/commerce-e2e/run-c2-r1.ts` (registre SQL réel).
 
 ## 11. Reprise et états à rapprocher (§13)
 
@@ -199,6 +239,7 @@ décisions distinctes.
 | Réponse de création perdue | `provider_unknown` | `verifyPriceChange` (rejeu même clé) |
 | Fenêtre d'idempotence close | `provider_unknown` / `reconcile_provider` | `verifyPriceChange` (recherche par clé de version) |
 | Coupure après confirmation | `activating` | `resumePriceActivation` (idempotent) ou `cancelPriceActivation` |
+| Autorisation perdue entre deux effets (10-C.2-R1) | État atteint au dernier effet autorisé (`prepared`, `provider_pending`, `activating`…) ; résultat `pending` / `reauthorization_required` | Action de `nextStep` par un administrateur réautorisé |
 | Pointeur transféré, base non mise à jour | `activating` ; Checkout indisponible (`price_mismatch`) | `resumePriceActivation` |
 | Restauration de base antérieure à une activation | Pointeur ≠ version active : Checkout indisponible, `inspectPricePointer` = `divergent` | Nouvelle décision : `prepareAdoptCurrent` ou réactivation |
 | Prix Stripe archivé / modifié hors HERITAGE | Checkout indisponible ; vérification en échec | Nouveau changement |
@@ -236,3 +277,12 @@ planification d'un changement de tarif, interface d'administration (Chef 12).
   provisoire S3 est retirée).
 * **R9** — Avant toute ouverture : amorçage du registre par adoption
   (`prepareAdoptCurrent` puis confirmation) dans chaque environnement.
+* **R1-a (10-C.2-R1)** — Révocation pendant un effet déjà envoyé : l'effet
+  aboutit, l'opération s'arrête à la frontière suivante (pas d'annulation
+  d'une requête réseau en vol).
+* **R1-b (10-C.2-R1)** — Session : l'identifiant de session du claim JWT est
+  comparé d'un effet à l'autre ; un rafraîchissement de jeton qui
+  conserverait la session passe, un changement de session arrête l'opération.
+* **R1-c (10-C.2-R1)** — Désactivation de compte lue via `banned_until`
+  de `getUser` ; la forme exacte renvoyée par Supabase Auth en environnement
+  réel reste à qualifier.

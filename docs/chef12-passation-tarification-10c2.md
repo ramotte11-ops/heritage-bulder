@@ -33,19 +33,27 @@ Module : `lib/admin/price-access.ts` (`server-only`). Référence technique :
 | Capacité `commerce.price.manage` (`app_metadata.heritage_capabilities`) | ✔ | ✔ |
 | Barrière de restauration Chef 11 levée | ✔ | ✔ |
 | Second facteur récent (claim `amr` signé, ≤ 10 min) | — | ✔ |
-| Réautorisation (même personne) avant chaque écriture et chaque appel Stripe | — | ✔ |
+| Réautorisation complète **en ligne** (même personne, même session, second facteur toujours récent) immédiatement avant **chaque** écriture du registre et **chaque** appel Stripe (10-C.2-R1) | — | ✔ |
+| Compte non désactivé (`banned_until`) | ✔ | ✔ |
 | `HERITAGE_COMMERCE_PRICING=enabled` + configuration complète | ✔ | ✔ |
 
 `reauthentication_required` → afficher le défi MFA (`supabase.auth.mfa.challenge`
 puis `verify`), rafraîchir la session, puis rejouer la même action (même
 `requestId`).
 
+**10-C.2-R1 — l'interface n'a rien à sécuriser elle-même.** Le serveur refait
+l'autorisation complète avant chaque effet ; ne pas ajouter de contrôle
+« de confort » dans la Server Action en pensant qu'il suffit, et ne pas
+supposer qu'un `ok` à l'entrée vaut pour toute l'opération. Voir §11.
+
 ## 3. Type de résultat
 
 ```ts
 type PriceAdminResult<T> =
   | { status: "ok"; data: T }
-  | { status: "pending"; reason: string; message: string; data: AdminPriceVersionView | null }
+  | { status: "pending"; reason: string; message: string; data: AdminPriceVersionView | null;
+      // 10-C.2-R1 : présent seulement si reason === "reauthorization_required"
+      authorization?: "denied" | "recovery_locked" | "unavailable" | "reauthentication_required" | "not_configured" }
   | { status: "refused"; reason: string; message: string }
   | { status: "not_found"; message: string }
   | { status: "denied" | "recovery_locked" | "unavailable" | "reauthentication_required" | "not_configured"; message: string };
@@ -123,6 +131,7 @@ couvre aussi `state_*` et tout code inconnu (→ message « indisponible »).
 | `pointer_not_restored` | Annulation non confirmée chez Stripe |
 | `activation_in_progress` | Abandon impossible pendant une activation |
 | `recovery_locked`, `reauthentication_required`, `not_configured`, `denied` | Blocages d'accès |
+| `reauthorization_required` (statut `pending`, 10-C.2-R1) | Autorisation perdue **après** un premier effet de l'opération ; motif précis dans `authorization` ; message `reauthorization_required` (second facteur à refaire) ou `reauthorization_revoked` (droit, compte, session, serveur d'autorisation, restauration) |
 
 ## 8. Exemples
 
@@ -157,6 +166,7 @@ forme des appels, pas la validation de saisie.)
 | Deux administrateurs en même temps | Le second reçoit `change_in_progress` | Ouvrir le changement en cours |
 | Coupure pendant l'activation | `activating`, `nextStep: resume_activation` | Reprendre ou annuler |
 | Réauthentification expirée en cours de parcours | `reauthentication_required` | MFA puis même action |
+| Autorisation perdue au milieu d'une opération (10-C.2-R1) | `pending`, `reason: "reauthorization_required"`, `authorization`, `data` = changement tel qu'il est resté | Rétablir l'autorisation (MFA si `reauthentication_required`), puis l'action de `nextStep` relu par `readPriceChange` |
 | Restauration de la base | `inspectPricePointer` : `divergent` ; le paiement est indisponible | Décision : adopter (`prepareAdoptCurrent`) ou réactiver |
 
 ## 10. Matrice action admin → contrat → protection → résultat
@@ -175,3 +185,43 @@ forme des appels, pas la validation de saisie.)
 | Reprendre | `resumePriceActivation` | idem + pointeur relu avant d'activer | `active` ou `pending` |
 | Annuler l'activation | `cancelPriceActivation` | idem + pointeur restauré **et relu** | Retour à `verified` ; ancien tarif en vigueur |
 | Abandonner | `abandonPriceChange` | idem + refusé pendant `activating` | `abandoned`, conservé dans l'historique |
+
+## 11. 10-C.2-R1 — autorisation perdue au milieu d'une opération
+
+Signatures **inchangées** (mêmes entrées, même `PriceAdminResult`). Un seul
+ajout : le champ optionnel `authorization` des résultats `pending` de motif
+`reauthorization_required`, et deux messages.
+
+Ce que fait le serveur, pour chaque mutation : contrôle complet à l'entrée,
+puis, **juste avant chaque effet** (écriture du registre, création ou
+désignation chez Stripe, lecture Stripe préalable à une adoption), une
+nouvelle autorisation complète relue en ligne : session, JWT, AAL2,
+utilisateur Supabase relu, compte non désactivé, administrateur avec facteur,
+capacité `commerce.price.manage`, barrière de restauration, second facteur
+récent, **même personne et même session** qu'au départ. Aucune décision
+n'est mémorisée d'un effet à l'autre.
+
+| L'autorisation tombe… | Résultat rendu | État durable | Reprise |
+|---|---|---|---|
+| avant tout effet | refus simple (`denied`, `reauthentication_required`, `recovery_locked`, `unavailable`) | inchangé | même action, une fois autorisé |
+| après la préparation, avant Stripe | `pending` / `reauthorization_required` | `prepared` | `verifyPriceChange` |
+| pendant la création Stripe (réponse perdue ou non) | idem | `provider_pending` (intention durable, même clé d'idempotence) | `verifyPriceChange` : rejoue la **même** création, un seul prix |
+| pendant une observation Stripe | refus simple si rien n'a été écrit dans l'opération | inchangé | `verifyPriceChange` |
+| pendant le transfert du pointeur | `pending` / `reauthorization_required` | `activating` ; **l'achat est fermé** tant que l'activation n'est pas prouvée | `resumePriceActivation` ou `cancelPriceActivation` |
+| pendant un retour arrière | idem | `activating` | `cancelPriceActivation` |
+
+Règles d'écran :
+
+1. `authorization: "reauthentication_required"` → défi MFA, puis relire
+   `readPriceChange` et proposer l'action de `nextStep`. Ne **jamais** rejouer
+   aveuglément l'action initiale si `data` montre un autre état.
+2. Autre `authorization` → afficher `message` ; la reprise sera faite par un
+   administrateur autorisé (le même ou un autre : l'état est en base, pas
+   dans la session).
+3. Ne jamais afficher « tarif activé » sur un `pending` : l'activation n'est
+   déclarée qu'après relecture du pointeur Stripe et inscription en base.
+
+Limite assumée : un appel déjà parti chez Stripe quand l'autorisation tombe va
+à son terme (on ne rappelle pas une requête réseau) ; l'opération s'arrête à la
+frontière suivante. Aucune atomicité n'est promise entre Supabase Auth,
+PostgreSQL et Stripe : la cohérence vient des états durables et de la reprise.

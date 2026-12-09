@@ -75,6 +75,11 @@ export async function verifyAdminCapability(capability: string): Promise<Identit
       || !isHeritageAdmin(user) || !user.factors?.some(({ status }) => status === "verified")) {
       return { status: "denied" };
     }
+    // 10-C.2-R1 — compte désactivé : une interdiction en cours (ou illisible) refuse tout.
+    if (user.banned_until !== undefined && user.banned_until !== null && user.banned_until !== "") {
+      const until = Date.parse(user.banned_until);
+      if (!Number.isFinite(until) || until > Date.now()) return { status: "denied" };
+    }
     const metadata: Record<string, unknown> = user.app_metadata;
     const capabilities = metadata[CAPABILITIES_KEY];
     if (!Object.hasOwn(metadata, CAPABILITIES_KEY) || !Array.isArray(capabilities)

@@ -19,7 +19,8 @@ vi.mock("@/lib/commerce/pricing/runtime", () => ({ commercePricingRuntime: mocks
 
 import {
   COMMERCE_PRICE_MANAGE_CAPABILITY, PRICE_ERROR_MESSAGES, PRICE_REAUTH_MAX_AGE_SECONDS, confirmPriceActivation, listPriceVersions,
-  preparePriceChange, prepareReturnToVersion, priceErrorMessage, readActivePrice, readPriceChange, recentSecondFactor,
+  prepareAdoptCurrent, preparePriceChange, prepareReturnToVersion, priceErrorMessage, readActivePrice, readPriceChange, recentSecondFactor,
+  resumePriceActivation, verifyPriceChange,
 } from "./price-access";
 
 const userId = "a0000000-0000-4000-8000-000000000001";
@@ -219,5 +220,115 @@ describe("10-C.2 — gestion du tarif : contrats", () => {
     expect(failed).toEqual({ status: "unavailable", message: PRICE_ERROR_MESSAGES.unavailable });
     expect(priceErrorMessage("state_retired")).toMatch(/étape/);
     expect(priceErrorMessage("anything_else")).toBe(PRICE_ERROR_MESSAGES.unavailable);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 10-C.2-R1 — de bout en bout : contrats réels, moteur réel, registre en
+// mémoire, simulateur Stripe. L'authentification Supabase (simulée) change
+// PENDANT l'opération, entre deux effets ou pendant un appel déjà envoyé.
+// ---------------------------------------------------------------------------
+describe("10-C.2-R1 — réautorisation aux frontières d'effets, de bout en bout", () => {
+  const PRODUCT = "prod_SimR1Access";
+  const POINTER = "sim_r1_access_pointer";
+
+  async function realEngine() {
+    const { createPriceManager } = await vi.importActual<typeof import("@/lib/commerce/pricing/price-manager")>("@/lib/commerce/pricing/price-manager");
+    const { MemoryRegistry } = await import("@/lib/commerce/pricing/memory-price-registry.test-support");
+    const { FakeStripe } = await import("@/lib/commerce/stripe/fake-provider");
+    let clock = 0;
+    const registry = new MemoryRegistry(() => new Date(Date.UTC(2026, 11, 9, 9, 0, clock++)).toISOString(), userId, PRODUCT);
+    const fake = new FakeStripe({ nowSeconds: 1_796_000_000, idNamespace: "R1A" });
+    fake.addPrice({ id: "price_SimR1AccessOld", productId: PRODUCT, unitAmount: 11_900 }, POINTER);
+    registry.seedActive(11_900, "price_SimR1AccessOld");
+    const real = createPriceManager({ registry, provider: fake, environment: "test", productId: PRODUCT, pointerLookupKey: POINTER });
+    mocks.commercePricingRuntime.mockReturnValue(real);
+    const states = () => [...registry.versions.values()].map((v) => `${v.amountCents}:${v.state}`).join(",");
+    const v129 = () => [...registry.versions.values()].find((v) => v.amountCents === 12_900)!;
+    return { registry, fake, states, v129 };
+  }
+  const stripeCalls = (fake: { calls: Record<string, number> }) => Object.entries(fake.calls).filter(([, n]) => n > 0).map(([m, n]) => `${m}:${n}`).sort();
+
+  it("each effect gets its own online verification (no cached decision): entry + one per effect", async () => {
+    const { states } = await realEngine();
+    const before = mocks.getUser.mock.calls.length;
+    const result = await preparePriceChange({ requestId: REQUEST_ID, amountMinor: 12_900 });
+    expect(result).toMatchObject({ status: "ok", data: { outcome: "verified" } });
+    // entrée + registry.prepare + beginProviderRequest + createPrice + recordObservation
+    expect(mocks.getUser.mock.calls.length - before).toBe(5);
+    expect(states()).toBe("11900:active,12900:verified");
+  });
+
+  it("capability removed while the Stripe creation is in flight: nothing more is written; pending, revoked; the price exists once and is recovered by an authorized admin with the same key", async () => {
+    const { fake, states, v129 } = await realEngine();
+    fake.during("createPrice", () => { capabilities = ["commerce.read"]; });
+    const result = await preparePriceChange({ requestId: REQUEST_ID, amountMinor: 12_900 });
+    expect(result).toMatchObject({ status: "pending", reason: "reauthorization_required", authorization: "denied", message: PRICE_ERROR_MESSAGES.reauthorization_revoked, data: { state: "provider_pending" } });
+    expect(states()).toBe("11900:active,12900:provider_pending");
+    expect(stripeCalls(fake)).toEqual(["createPrice:1"]);
+    capabilities = ["commerce.read", COMMERCE_PRICE_MANAGE_CAPABILITY]; // un administrateur autorisé reprend
+    expect(await verifyPriceChange(v129().versionId)).toMatchObject({ status: "ok", data: { change: { state: "verified" } } });
+    expect(fake.designated(v129().stripeLookupKey)).toBe(v129().stripePriceRef); // le même prix, une seule création réelle
+  });
+
+  it("second factor expires while the pointer transfer is in flight: activation is never declared; purchase closed until resumed after re-authentication", async () => {
+    const { fake, registry, states, v129 } = await realEngine();
+    await preparePriceChange({ requestId: REQUEST_ID, amountMinor: 12_900 });
+    const confirmation = registry.confirmationOf(v129().versionId);
+    fake.during("designatePrice", () => { mocks.getClaims.mockResolvedValue(claims({ amr: [{ method: "totp", timestamp: now() - 3_600 }] })); });
+    const result = await confirmPriceActivation({ versionId: v129().versionId, confirmation });
+    expect(result).toMatchObject({ status: "pending", reason: "reauthorization_required", authorization: "reauthentication_required", message: PRICE_ERROR_MESSAGES.reauthorization_required, data: { state: "activating" } });
+    expect(states()).toBe("11900:active,12900:activating");
+    expect(fake.designated(POINTER)).toBe(v129().stripePriceRef); // pointeur déjà transféré : divergence visible, achat fermé (garde du parcours de paiement)
+    mocks.getClaims.mockResolvedValue(claims()); // second facteur refait
+    expect(await resumePriceActivation(v129().versionId)).toMatchObject({ status: "ok", data: { outcome: "activated" } });
+    expect(states()).toBe("11900:retired,12900:active");
+  });
+
+  it("another session of the same admin, or another admin, mid-operation: stop (identity change refused)", async () => {
+    for (const other of [{ session_id: "a0000000-0000-4000-8000-0000000000ff" }, { sub: "a0000000-0000-4000-8000-0000000000ee" }]) {
+      const { fake, states } = await realEngine();
+      mocks.getClaims.mockReset();
+      mocks.getClaims.mockResolvedValueOnce(claims()).mockResolvedValueOnce(claims()).mockResolvedValue(claims(other));
+      if ("sub" in other) mocks.getUser.mockImplementation(async () => ({ data: { user: { id: (await mocks.getClaims.mock.results.at(-1)!.value).data.claims.sub, app_metadata: { heritage_role: "admin", heritage_capabilities: capabilities }, factors: [{ status: "verified" }] } }, error: null }));
+      const result = await preparePriceChange({ requestId: REQUEST_ID, amountMinor: 12_900 });
+      expect(result, JSON.stringify(other)).toMatchObject({ status: "pending", reason: "reauthorization_required", authorization: "denied" });
+      expect(states()).toBe("11900:active,12900:prepared"); // seule la préparation (autorisée) a eu lieu
+      expect(stripeCalls(fake)).toEqual([]);
+    }
+  });
+
+  it("account disabled, restore barrier raised, or authorization server down between two effects: stop with the precise reason", async () => {
+    const cases: [string, () => void, string][] = [
+      ["disabled", () => mocks.getUser.mockImplementation(async () => ({ data: { user: { id: userId, banned_until: "2999-01-01T00:00:00Z", app_metadata: { heritage_role: "admin", heritage_capabilities: capabilities }, factors: [{ status: "verified" }] } }, error: null })), "denied"],
+      ["restore", () => mocks.heritageTrafficAllowed.mockReturnValue(false), "recovery_locked"],
+      ["auth down", () => mocks.getUser.mockRejectedValue(new Error("auth unreachable")), "unavailable"],
+    ];
+    for (const [label, flip, authorization] of cases) {
+      const { fake, states } = await realEngine();
+      fake.during("createPrice", flip);
+      const result = await preparePriceChange({ requestId: REQUEST_ID, amountMinor: 12_900 });
+      expect(result, label).toMatchObject({ status: "pending", reason: "reauthorization_required", authorization });
+      expect(states(), label).toBe("11900:active,12900:provider_pending");
+      expect(stripeCalls(fake), label).toEqual(["createPrice:1"]);
+      vi.resetAllMocks();
+      mocks.createServerSupabaseClient.mockResolvedValue({ auth: mocks });
+      mocks.getSession.mockResolvedValue({ data: { session: { access_token: "candidate" } } });
+      mocks.getClaims.mockResolvedValue(claims());
+      mocks.getUser.mockImplementation(async () => ({ data: { user: { id: userId, app_metadata: { heritage_role: "admin", heritage_capabilities: capabilities }, factors: [{ status: "verified" }] } }, error: null }));
+      mocks.heritageTrafficAllowed.mockReturnValue(true);
+    }
+  });
+
+  it("bootstrap: refused before any Stripe read when the second factor is stale; a denial before any effect is a plain refusal", async () => {
+    const { fake } = await realEngine();
+    mocks.getClaims.mockResolvedValue(claims({ amr: [{ method: "totp", timestamp: now() - 3_600 }] }));
+    expect(await prepareAdoptCurrent({ requestId: REQUEST_ID })).toEqual({ status: "reauthentication_required", message: PRICE_ERROR_MESSAGES.reauthentication_required });
+    expect(fake.totalCalls()).toBe(0);
+    // Autorisé à l'entrée, révoqué avant la lecture du pointeur : rien n'est lu, rien n'est écrit.
+    mocks.getClaims.mockReset();
+    mocks.getClaims.mockResolvedValueOnce(claims()).mockResolvedValue(claims({ amr: [{ method: "totp", timestamp: now() - 3_600 }] }));
+    expect(await prepareAdoptCurrent({ requestId: REQUEST_ID })).toEqual({ status: "reauthentication_required", message: PRICE_ERROR_MESSAGES.reauthentication_required });
+    expect(fake.totalCalls()).toBe(0);
   });
 });

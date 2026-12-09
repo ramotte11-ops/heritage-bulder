@@ -108,6 +108,24 @@ describe("accès commercial serveur", () => {
     expect(mocks.commerceAdminReadsRuntime).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["désactivé jusqu’à une date future", "2999-01-01T00:00:00Z"],
+    ["désactivation illisible", "pas-une-date"],
+  ])("10-C.2-R1 — refuse un compte administrateur désactivé (%s)", async (_case, bannedUntil) => {
+    mocks.getUser.mockResolvedValue(identity({ banned_until: bannedUntil }));
+    await expect(read()).resolves.toEqual({ status: "denied" });
+    expect(mocks.commerceAdminReadsRuntime).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["désactivation expirée", "2000-01-01T00:00:00Z"],
+    ["champ vide", ""],
+    ["champ nul", null],
+  ])("10-C.2-R1 — n’interprète pas comme désactivé un compte dont la désactivation est levée (%s)", async (_case, bannedUntil) => {
+    mocks.getUser.mockResolvedValue(identity({ banned_until: bannedUntil }));
+    await expect(read()).resolves.toEqual({ status: "ok", data: {} });
+  });
+
   it("refuse un jeton rejeté par Supabase et ignore la session déclarée dans le cookie", async () => {
     mocks.getClaims.mockResolvedValue({ data: null, error: { code: "bad_jwt" } });
     await expect(read()).resolves.toEqual({ status: "denied" });

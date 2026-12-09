@@ -16,9 +16,22 @@ import { commercePricingRuntime } from "@/lib/commerce/pricing/runtime";
  *   - mutations : second facteur vérifié depuis moins de
  *     PRICE_REAUTH_MAX_AGE_SECONDS (claim signé `amr`), sinon
  *     `reauthentication_required` ;
- *   - mutations : nouvelle autorisation complète avant CHAQUE écriture ou
- *     appel Stripe (rappel `reauthorize`), même identité exigée : une
- *     révocation en cours d'opération l'arrête au pas suivant.
+ *   - mutations (10-C.2-R1) : nouvelle autorisation COMPLÈTE, en ligne et non
+ *     mémorisée, immédiatement avant CHAQUE effet sensible — écriture du
+ *     registre, appel Stripe, et lecture Stripe préalable à une adoption —
+ *     sans `await` entre le contrôle et l'effet (voir `withBoundary`,
+ *     lib/commerce/pricing/price-manager.ts). Chaque contrôle rejoue
+ *     verifyAdminCapability (session, JWT, AAL2, getUser en ligne, compte non
+ *     désactivé, admin + facteur, capacité, barrière de restauration) et
+ *     exige un second facteur toujours récent, la MÊME personne et la MÊME
+ *     session. Un refus n'est jamais mémorisé comme accord ni l'inverse.
+ *     Après un refus, aucun nouvel effet : refus simple (`denied`, …) si
+ *     rien n'a été engagé, sinon `pending` / `reauthorization_required` avec
+ *     le motif précis dans `authorization` ; la reprise exige une nouvelle
+ *     autorisation complète et réutilise les intentions durables (clé
+ *     d'idempotence, clé de recherche de version, état `activating`).
+ *     Limite assumée : un effet déjà envoyé au moment de la révocation va à
+ *     son terme ; aucune atomicité Auth / PostgreSQL / Stripe n'est promise.
  * Une identité ou une capacité fournie par le navigateur n'est jamais lue ;
  * service_role n'est pas une autorisation métier.
  *
@@ -56,7 +69,7 @@ export function recentSecondFactor(amr: unknown, nowSeconds: number, maxAge = PR
   });
 }
 
-type PriceGate = PriceBlocked | { status: "granted"; userId: string; manager: PriceManager };
+type PriceGate = PriceBlocked | { status: "granted"; userId: string; sessionId: string; manager: PriceManager };
 
 async function gate(mutation: boolean): Promise<PriceGate> {
   const verified = await verifyAdminCapability(COMMERCE_PRICE_MANAGE_CAPABILITY);
@@ -64,15 +77,41 @@ async function gate(mutation: boolean): Promise<PriceGate> {
   if (mutation && !recentSecondFactor(verified.admin.amr, Math.floor(Date.now() / 1000))) return { status: "reauthentication_required" };
   const manager = commercePricingRuntime();
   if (!manager) return { status: "not_configured" };
-  return { status: "granted", userId: verified.admin.userId, manager };
+  return { status: "granted", userId: verified.admin.userId, sessionId: verified.admin.sessionId, manager };
 }
 
-/** Rappelée avant chaque écriture et chaque appel Stripe : même personne, toujours autorisée. */
-function reauthorizer(userId: string): () => Promise<boolean> {
-  return async () => {
-    const again = await verifyAdminCapability(COMMERCE_PRICE_MANAGE_CAPABILITY);
-    return again.status === "granted" && again.admin.userId === userId
-      && recentSecondFactor(again.admin.amr, Math.floor(Date.now() / 1000));
+/**
+ * 10-C.2-R1 — réautorisation d'un appel de mutation. Le moteur la rappelle
+ * IMMÉDIATEMENT avant chaque effet (écriture du registre, appel Stripe).
+ * Chaque rappel refait la vérification complète, sans cache : session et JWT
+ * (AAL2, expiration), utilisateur relu en ligne, compte non désactivé,
+ * administrateur HERITAGE, facteur vérifié, capacité `commerce.price.manage`,
+ * barrière de restauration, second facteur de moins de 10 minutes, et la
+ * MÊME identité ET la MÊME session que l'autorisation initiale.
+ *
+ * Chaque rappel est indépendant. Le moteur s'arrête au premier refus
+ * (aucun effet de plus dans l'appel) ; la raison du dernier refus est
+ * retenue pour dire à l'interface quoi faire.
+ */
+interface Reauthorizer {
+  check: () => Promise<boolean>;
+  /** Raison du refus, une fois refusé. */
+  denial: () => PriceBlocked["status"] | null;
+}
+
+function reauthorizer(userId: string, sessionId: string): Reauthorizer {
+  let denial: PriceBlocked["status"] | null = null;
+  return {
+    check: async () => {
+      const again = await verifyAdminCapability(COMMERCE_PRICE_MANAGE_CAPABILITY);
+      let refused: PriceBlocked["status"] | null = null;
+      if (again.status !== "granted") refused = again.status;
+      else if (again.admin.userId !== userId || again.admin.sessionId !== sessionId) refused = "denied";
+      else if (!recentSecondFactor(again.admin.amr, Math.floor(Date.now() / 1000))) refused = "reauthentication_required";
+      if (refused !== null) denial = refused;
+      return refused === null;
+    },
+    denial: () => denial,
   };
 }
 
@@ -162,6 +201,10 @@ export const PRICE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   pointer_mismatch: "Stripe ne désigne pas encore le nouveau prix. Reprenez l'activation.",
   pointer_not_restored: "Stripe désigne encore le nouveau prix : l'annulation n'est pas confirmée. Reprenez l'annulation.",
   activation_in_progress: "Une activation est en cours : reprenez-la ou annulez-la avant d'abandonner.",
+  reauthorization_required:
+    "Votre confirmation d'identité a expiré pendant l'opération. Elle s'est arrêtée là ; une étape a pu être engagée chez Stripe. Confirmez à nouveau votre identité puis reprenez le changement : la reprise est sûre.",
+  reauthorization_revoked:
+    "Votre autorisation n'est plus valide : l'opération s'est arrêtée là et une étape a pu être engagée chez Stripe. Un administrateur autorisé doit reprendre ce changement.",
 };
 
 export function priceErrorMessage(code: string): string {
@@ -174,7 +217,15 @@ export function priceErrorMessage(code: string): string {
 
 export type PriceAdminResult<T> =
   | { status: "ok"; data: T }
-  | { status: "pending"; reason: string; message: string; data: AdminPriceVersionView | null }
+  /**
+   * `reason: "reauthorization_required"` (10-C.2-R1) : l'autorisation est
+   * tombée APRÈS qu'un effet a été engagé dans cet appel ; `authorization`
+   * dit pourquoi (`reauthentication_required` : refaire le second facteur ;
+   * `denied`, `recovery_locked`, `unavailable` : arrêter). Un état
+   * intermédiaire durable existe ; il se reprend, après une nouvelle
+   * autorisation, par `readPriceChange` puis l'action de `nextStep`.
+   */
+  | { status: "pending"; reason: string; message: string; data: AdminPriceVersionView | null; authorization?: PriceBlocked["status"] }
   | { status: "refused"; reason: string; message: string }
   | { status: "not_found"; message: string }
   | { status: PriceBlocked["status"] | "denied" | "unavailable"; message: string };
@@ -185,24 +236,33 @@ function blocked(status: PriceBlocked["status"]): PriceAdminResult<never> {
 
 type MutationResult = PriceAdminResult<{ outcome: string; change: AdminPriceVersionView; issues: string[] }>;
 
-function fromManager(result: ManagerResult): MutationResult {
+function fromManager(result: ManagerResult, denial: PriceBlocked["status"] | null): MutationResult {
   switch (result.status) {
     case "ok":
       return { status: "ok", data: { outcome: result.outcome, change: adminPriceVersionView(result.change), issues: result.issues ?? [] } };
     case "pending":
+      if (result.reason === "reauthorization_required") {
+        const authorization = denial ?? "denied";
+        return {
+          status: "pending", reason: result.reason, authorization,
+          message: priceErrorMessage(authorization === "reauthentication_required" ? "reauthorization_required" : "reauthorization_revoked"),
+          data: result.change && adminPriceVersionView(result.change),
+        };
+      }
       return { status: "pending", reason: result.reason, message: priceErrorMessage(result.reason), data: result.change && adminPriceVersionView(result.change) };
     case "refused":
       return { status: "refused", reason: result.reason, message: priceErrorMessage(result.reason) };
     case "not_found":
       return { status: "not_found", message: priceErrorMessage("not_found") };
     case "denied":
-      return blocked("denied");
+      // Refus avant tout effet de cet appel : la raison précise du refus.
+      return blocked(denial ?? "denied");
     default:
       return { status: "unavailable", message: priceErrorMessage(result.reason) };
   }
 }
 
-async function guarded<T>(mutation: boolean, run: (g: { userId: string; manager: PriceManager }) => Promise<PriceAdminResult<T>>): Promise<PriceAdminResult<T>> {
+async function guarded<T>(mutation: boolean, run: (g: { userId: string; sessionId: string; manager: PriceManager }) => Promise<PriceAdminResult<T>>): Promise<PriceAdminResult<T>> {
   const g = await gate(mutation);
   if (g.status !== "granted") return blocked(g.status);
   try {
@@ -266,44 +326,64 @@ export function inspectPricePointer(): Promise<PriceAdminResult<{ status: "coher
  * formulaire ; le rejouer rend le même changement (idempotence).
  */
 export function preparePriceChange(input: { requestId: string; amountMinor: number }): Promise<MutationResult> {
-  return guarded(true, ({ userId, manager }) =>
-    manager.prepare(userId, { requestId: input.requestId, source: "create", amountCents: input.amountMinor }, reauthorizer(userId)).then(fromManager));
+  return guarded(true, ({ userId, sessionId, manager }) => {
+    const auth = reauthorizer(userId, sessionId);
+    return manager.prepare(userId, { requestId: input.requestId, source: "create", amountCents: input.amountMinor }, auth.check).then((r) => fromManager(r, auth.denial()));
+  });
 }
 
 /** Revenir à un montant historique : NOUVELLE décision, qui reprend le prix Stripe d'une version passée après revérification. */
 export function prepareReturnToVersion(input: { requestId: string; versionId: string; amountMinor: number }): Promise<MutationResult> {
-  return guarded(true, ({ userId, manager }) =>
-    manager.prepare(userId, { requestId: input.requestId, source: "reuse", amountCents: input.amountMinor, reuseVersionId: input.versionId }, reauthorizer(userId)).then(fromManager));
+  return guarded(true, ({ userId, sessionId, manager }) => {
+    const auth = reauthorizer(userId, sessionId);
+    return manager.prepare(userId, { requestId: input.requestId, source: "reuse", amountCents: input.amountMinor, reuseVersionId: input.versionId }, auth.check).then((r) => fromManager(r, auth.denial()));
+  });
 }
 
 /** Amorçage / rapprochement : inscrire le prix que Stripe désigne aujourd'hui. */
 export function prepareAdoptCurrent(input: { requestId: string }): Promise<MutationResult> {
-  return guarded(true, ({ userId, manager }) =>
-    manager.prepare(userId, { requestId: input.requestId, source: "adopt" }, reauthorizer(userId)).then(fromManager));
+  return guarded(true, ({ userId, sessionId, manager }) => {
+    const auth = reauthorizer(userId, sessionId);
+    return manager.prepare(userId, { requestId: input.requestId, source: "adopt" }, auth.check).then((r) => fromManager(r, auth.denial()));
+  });
 }
 
 /** (Re)vérifier chez Stripe un changement préparé, en attente ou incertain. Idempotent. */
 export function verifyPriceChange(versionId: string): Promise<MutationResult> {
-  return guarded(true, ({ userId, manager }) => manager.synchronize(userId, versionId, reauthorizer(userId)).then(fromManager));
+  return guarded(true, ({ userId, sessionId, manager }) => {
+    const auth = reauthorizer(userId, sessionId);
+    return manager.synchronize(userId, versionId, auth.check).then((r) => fromManager(r, auth.denial()));
+  });
 }
 
 /** Confirmation explicite puis activation. `confirmation` : l'empreinte lue par readPriceChange. */
 export function confirmPriceActivation(input: { versionId: string; confirmation: string }): Promise<MutationResult> {
-  return guarded(true, ({ userId, manager }) =>
-    manager.activate(userId, input.versionId, input.confirmation, reauthorizer(userId)).then(fromManager));
+  return guarded(true, ({ userId, sessionId, manager }) => {
+    const auth = reauthorizer(userId, sessionId);
+    return manager.activate(userId, input.versionId, input.confirmation, auth.check).then((r) => fromManager(r, auth.denial()));
+  });
 }
 
 /** Reprendre une activation interrompue (réponse perdue, coupure). Idempotent. */
 export function resumePriceActivation(versionId: string): Promise<MutationResult> {
-  return guarded(true, ({ userId, manager }) => manager.resumeActivation(userId, versionId, reauthorizer(userId)).then(fromManager));
+  return guarded(true, ({ userId, sessionId, manager }) => {
+    const auth = reauthorizer(userId, sessionId);
+    return manager.resumeActivation(userId, versionId, auth.check).then((r) => fromManager(r, auth.denial()));
+  });
 }
 
 /** Annuler une activation interrompue : le pointeur revient à l'ancien prix, relu, puis la version repasse « verified ». */
 export function cancelPriceActivation(versionId: string): Promise<MutationResult> {
-  return guarded(true, ({ userId, manager }) => manager.cancelActivation(userId, versionId, reauthorizer(userId)).then(fromManager));
+  return guarded(true, ({ userId, sessionId, manager }) => {
+    const auth = reauthorizer(userId, sessionId);
+    return manager.cancelActivation(userId, versionId, auth.check).then((r) => fromManager(r, auth.denial()));
+  });
 }
 
 /** Abandonner un changement non activé. `reason` : code court [a-z0-9_]. */
 export function abandonPriceChange(input: { versionId: string; reason: string }): Promise<MutationResult> {
-  return guarded(true, ({ userId, manager }) => manager.abandon(userId, input.versionId, input.reason, reauthorizer(userId)).then(fromManager));
+  return guarded(true, ({ userId, sessionId, manager }) => {
+    const auth = reauthorizer(userId, sessionId);
+    return manager.abandon(userId, input.versionId, input.reason, auth.check).then((r) => fromManager(r, auth.denial()));
+  });
 }

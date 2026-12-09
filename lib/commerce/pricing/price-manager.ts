@@ -119,63 +119,128 @@ export interface PriceManager {
   inspect(): Promise<InspectResult>;
 }
 
+/**
+ * 10-C.2-R1 — frontière d'effet. Une par appel de mutation.
+ *
+ * `before(mutates)` rappelle la réautorisation IMMÉDIATEMENT avant un effet
+ * (écriture du registre, ou appel Stripe, lecture comprise) : l'appelant
+ * lance l'effet dans l'instruction suivante, sans aucune attente entre le
+ * contrôle et l'envoi. Un refus lève `ReauthorizationLost` : aucun effet de
+ * plus n'est engagé dans cet appel. Le moteur ne met aucune décision d'accès
+ * en cache : chaque contrôle est rappelé.
+ *
+ * `engaged` dit si un effet MUTANT (écriture, création de prix, transfert
+ * du pointeur) a déjà été envoyé dans cet appel : le résultat d'un refus est
+ * alors « pending / reauthorization_required » (un état intermédiaire
+ * durable existe, à reprendre après réauthentification), sinon « denied ».
+ */
+class ReauthorizationLost extends Error {
+  constructor() {
+    super("price administration reauthorization lost");
+    this.name = "ReauthorizationLost";
+  }
+}
+
+interface EffectBoundary {
+  before(mutates: boolean): Promise<void>;
+  /** Dernier état connu du changement, rendu avec un « pending ». */
+  seen(change: PriceVersion | null | undefined): void;
+}
+
+async function withBoundary(
+  reauthorize: () => Promise<boolean>,
+  run: (boundary: EffectBoundary) => Promise<ManagerResult>,
+): Promise<ManagerResult> {
+  let engaged = false;
+  let last: PriceVersion | null = null;
+  const boundary: EffectBoundary = {
+    async before(mutates) {
+      if (!(await reauthorize())) throw new ReauthorizationLost();
+      if (mutates) engaged = true;
+    },
+    seen(change) {
+      if (change) last = change;
+    },
+  };
+  try {
+    return await run(boundary);
+  } catch (error) {
+    if (!(error instanceof ReauthorizationLost)) throw error;
+    return engaged ? { status: "pending", reason: "reauthorization_required", change: last } : { status: "denied" };
+  }
+}
+
 export function createPriceManager({ registry, provider, environment, productId, pointerLookupKey }: PriceManagerDeps): PriceManager {
-  async function observe(actor: string, versionId: string, priceId: string): Promise<ManagerResult> {
+  /** Écriture du registre, précédée de sa propre réautorisation. */
+  async function write<T extends { outcome: string }>(b: EffectBoundary, effect: () => Promise<T>): Promise<T> {
+    await b.before(true);
+    const result = await effect();
+    if ("change" in result) b.seen(result.change as PriceVersion);
+    return result;
+  }
+
+  async function observe(b: EffectBoundary, actor: string, versionId: string, priceId: string): Promise<ManagerResult> {
     let price: ProviderPrice;
+    await b.before(false);
     try {
       price = await provider.retrievePrice({ priceId });
     } catch (error) {
       if (isProviderError(error) && error.kind === "definitive" && (error.code === "resource_missing" || error.httpStatus === 404)) {
         // Le prix n'existe pas (ou plus) : ce n'est pas un prix utilisable.
         // Toute autre erreur (clé refusée, réseau…) ne conclut rien.
-        return fromChange(await registry.recordObservation(versionId, actor, {
+        return fromChange(await write(b, () => registry.recordObservation(versionId, actor, {
           price_id: priceId, product_id: "", product_active: false, active: false, type: "", billing_scheme: "",
           currency: "", unit_amount: null, tax_behavior: null, livemode: environment === "live", metadata_version: null,
-        }));
+        })));
       }
       return { status: "pending", reason: "provider_unreachable", change: null };
     }
-    return fromChange(await registry.recordObservation(versionId, actor, observationOf(price)));
+    return fromChange(await write(b, () => registry.recordObservation(versionId, actor, observationOf(price))));
   }
 
-  async function createAtProvider(actor: string, change: PriceVersion): Promise<ManagerResult> {
-    const begun = await registry.beginProviderRequest(change.versionId, actor);
+  async function createAtProvider(b: EffectBoundary, actor: string, change: PriceVersion): Promise<ManagerResult> {
+    // L'intention est inscrite AVANT l'appel : une interruption laisse un
+    // état durable « provider_pending » et la clé d'idempotence de la version.
+    const begun = await write(b, () => registry.beginProviderRequest(change.versionId, actor));
     if (begun.outcome === "not_found") return { status: "not_found" };
     if (begun.outcome === "not_needed") return { status: "refused", reason: `state_${begun.state}` };
     if (begun.outcome === "replay_closed") {
       // Fenêtre d'idempotence close : la clé PROPRE à la version tranche
       // (prix actifs ET archivés), jamais une supposition.
       let found: readonly ProviderPrice[];
+      await b.before(false);
       try {
         found = await provider.findPricesByLookupKey(change.stripeLookupKey);
       } catch {
         return { status: "pending", reason: "provider_unreachable", change: begun.change };
       }
-      if (found.length === 0) return fromChange(await registry.recordProviderFailure(change.versionId, actor, "absent", "lookup_empty"));
-      if (found.length > 1) return fromChange(await registry.recordProviderFailure(change.versionId, actor, "unknown", "lookup_ambiguous"));
-      return fromChange(await registry.recordObservation(change.versionId, actor, observationOf(found[0])));
+      if (found.length === 0) return fromChange(await write(b, () => registry.recordProviderFailure(change.versionId, actor, "absent", "lookup_empty")));
+      if (found.length > 1) return fromChange(await write(b, () => registry.recordProviderFailure(change.versionId, actor, "unknown", "lookup_ambiguous")));
+      return fromChange(await write(b, () => registry.recordObservation(change.versionId, actor, observationOf(found[0]))));
     }
     let created: ProviderPrice;
+    await b.before(true);
     try {
       created = await provider.createPrice(priceCreateRequest(begun.change, environment), begun.idempotencyKey);
     } catch (error) {
       const kind = isProviderError(error) && error.kind === "definitive" ? "definitive" : "unknown";
       const code = isProviderError(error) ? error.code : "unexpected";
-      return fromChange(await registry.recordProviderFailure(change.versionId, actor, kind, /^[a-z0-9_]{1,64}$/.test(code) ? code : "provider_error"));
+      return fromChange(await write(b, () => registry.recordProviderFailure(change.versionId, actor, kind, /^[a-z0-9_]{1,64}$/.test(code) ? code : "provider_error")));
     }
-    return fromChange(await registry.recordObservation(change.versionId, actor, observationOf(created)));
+    return fromChange(await write(b, () => registry.recordObservation(change.versionId, actor, observationOf(created))));
   }
 
-  async function synchronizeChange(actor: string, change: PriceVersion): Promise<ManagerResult> {
+  async function synchronizeChange(b: EffectBoundary, actor: string, change: PriceVersion): Promise<ManagerResult> {
+    b.seen(change);
     switch (change.state) {
       case "prepared":
-        if (change.source === "create") return createAtProvider(actor, change);
-        return observe(actor, change.versionId, change.stripePriceRef!);
+        if (change.source === "create") return createAtProvider(b, actor, change);
+        return observe(b, actor, change.versionId, change.stripePriceRef!);
       case "provider_pending":
       case "provider_unknown":
-        return createAtProvider(actor, change);
+        return createAtProvider(b, actor, change);
       case "verified":
-        return observe(actor, change.versionId, change.stripePriceRef!);
+        return observe(b, actor, change.versionId, change.stripePriceRef!);
       default:
         return { status: "ok", change, outcome: "unchanged" };
     }
@@ -190,40 +255,43 @@ export function createPriceManager({ registry, provider, environment, productId,
     }
   }
 
-  async function resume(actor: string, versionId: string, reauthorize: () => Promise<boolean>): Promise<ManagerResult> {
+  /** Relecture du pointeur, précédée de sa propre réautorisation ; `undefined` : issue inconnue. */
+  async function guardedPointer(b: EffectBoundary): Promise<ProviderPrice | null | undefined> {
+    await b.before(false);
+    try {
+      return await readPointer();
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function resume(b: EffectBoundary, actor: string, versionId: string): Promise<ManagerResult> {
     const read = await registry.readChange(versionId);
     if (read === null) return { status: "not_found" };
     const change = read.change;
+    b.seen(change);
     if (change.state === "active") return { status: "ok", change, outcome: "already_active" };
     if (change.state !== "activating") return { status: "refused", reason: `state_${change.state}` };
-    if (!(await reauthorize())) return { status: "denied" };
+    await b.before(true);
     try {
       await provider.designatePrice(change.stripePriceRef!, pointerLookupKey);
     } catch (error) {
       if (isProviderError(error) && error.kind === "definitive") {
         // Non exécuté : le pointeur n'a pas bougé. Relu pour le prouver, puis
         // retour à « verified » : l'ancien tarif reste celui en vigueur.
-        let pointer: ProviderPrice | null;
-        try {
-          pointer = await readPointer();
-        } catch {
-          return { status: "pending", reason: "pointer_unknown", change };
-        }
-        const cancelled = await registry.cancelActivation(versionId, actor, pointer?.id ?? null, "pointer_refused");
+        const pointer = await guardedPointer(b);
+        if (pointer === undefined) return { status: "pending", reason: "pointer_unknown", change };
+        const cancelled = await write(b, () => registry.cancelActivation(versionId, actor, pointer?.id ?? null, "pointer_refused"));
         return cancelled.outcome === "cancelled"
           ? { status: "refused", reason: "pointer_refused" }
           : { status: "pending", reason: "pointer_unknown", change };
       }
       return { status: "pending", reason: "pointer_unknown", change };
     }
-    let pointer: ProviderPrice | null;
-    try {
-      pointer = await readPointer();
-    } catch {
-      return { status: "pending", reason: "pointer_unknown", change };
-    }
-    if (!(await reauthorize())) return { status: "denied" };
-    const completed = await registry.completeActivation(versionId, actor, pointer?.id ?? null);
+    // L'activation n'est inscrite que sur la preuve : le pointeur RELU.
+    const pointer = await guardedPointer(b);
+    if (pointer === undefined) return { status: "pending", reason: "pointer_unknown", change };
+    const completed = await write(b, () => registry.completeActivation(versionId, actor, pointer?.id ?? null));
     if (completed.outcome === "refused" && completed.reason === "pointer_mismatch") return { status: "pending", reason: "pointer_mismatch", change };
     return fromChange(completed);
   }
@@ -237,40 +305,37 @@ export function createPriceManager({ registry, provider, environment, productId,
         return { status: "refused", reason: "invalid_amount" };
       }
       if (input.source === "reuse" && !UUID.test(input.reuseVersionId ?? "")) return { status: "refused", reason: "invalid_request" };
-      let amountCents = input.amountCents ?? 0;
-      let stripePriceRef: string | null = null;
-      if (input.source === "adopt") {
-        // Le prix que Stripe désigne aujourd'hui (amorçage ou rapprochement).
-        let pointer: ProviderPrice | null;
-        try {
-          pointer = await readPointer();
-        } catch {
-          return { status: "unavailable", reason: "provider_unreachable" };
+      return withBoundary(reauthorize, async (b) => {
+        let amountCents = input.amountCents ?? 0;
+        let stripePriceRef: string | null = null;
+        if (input.source === "adopt") {
+          // Le prix que Stripe désigne aujourd'hui (amorçage ou rapprochement) :
+          // lu seulement après une réautorisation.
+          const pointer = await guardedPointer(b);
+          if (pointer === undefined) return { status: "unavailable", reason: "provider_unreachable" };
+          if (pointer === null || pointer.unitAmount === null) return { status: "refused", reason: "pointer_empty" };
+          amountCents = pointer.unitAmount;
+          stripePriceRef = pointer.id;
         }
-        if (pointer === null || pointer.unitAmount === null) return { status: "refused", reason: "pointer_empty" };
-        amountCents = pointer.unitAmount;
-        stripePriceRef = pointer.id;
-      }
-      if (!(await reauthorize())) return { status: "denied" };
-      const prepared = await registry.prepare({
-        actor,
-        requestId: input.requestId,
-        source: input.source,
-        amountCents,
-        productRef: productId,
-        stripePriceRef,
-        reuseVersionId: input.reuseVersionId ?? null,
+        const prepared = await write(b, () => registry.prepare({
+          actor,
+          requestId: input.requestId,
+          source: input.source,
+          amountCents,
+          productRef: productId,
+          stripePriceRef,
+          reuseVersionId: input.reuseVersionId ?? null,
+        }));
+        if (prepared.outcome === "refused") return { status: "refused", reason: prepared.reason };
+        return synchronizeChange(b, actor, prepared.change);
       });
-      if (prepared.outcome === "refused") return { status: "refused", reason: prepared.reason };
-      return synchronizeChange(actor, prepared.change);
     },
 
     async synchronize(actor, versionId, reauthorize) {
       if (!UUID.test(versionId)) return { status: "refused", reason: "invalid_request" };
       const read = await registry.readChange(versionId);
       if (read === null) return { status: "not_found" };
-      if (!(await reauthorize())) return { status: "denied" };
-      return synchronizeChange(actor, read.change);
+      return withBoundary(reauthorize, (b) => synchronizeChange(b, actor, read.change));
     },
 
     async activate(actor, versionId, confirmation, reauthorize) {
@@ -278,48 +343,49 @@ export function createPriceManager({ registry, provider, environment, productId,
       const read = await registry.readChange(versionId);
       if (read === null) return { status: "not_found" };
       if (read.change.state === "active") return { status: "ok", change: read.change, outcome: "already_active" };
-      if (read.change.state === "verified") {
-        // Dernière relecture chez Stripe, juste avant la décision.
-        if (!(await reauthorize())) return { status: "denied" };
-        const fresh = await observe(actor, versionId, read.change.stripePriceRef!);
-        if (fresh.status !== "ok" || fresh.change.state !== "verified") return fresh.status === "ok" ? { status: "refused", reason: "verification_failed" } : fresh;
-        // L'empreinte ne dépend pas de l'instant de vérification : elle reste valable.
-      }
-      if (!(await reauthorize())) return { status: "denied" };
-      const begun = await registry.beginActivation(versionId, actor, confirmation);
-      if (begun.outcome === "already_active") return { status: "ok", change: begun.change, outcome: "already_active" };
-      if (begun.outcome !== "activating") return fromChange(begun);
-      return resume(actor, versionId, reauthorize);
+      return withBoundary(reauthorize, async (b) => {
+        b.seen(read.change);
+        if (read.change.state === "verified") {
+          // Dernière relecture chez Stripe, juste avant la décision.
+          const fresh = await observe(b, actor, versionId, read.change.stripePriceRef!);
+          if (fresh.status !== "ok" || fresh.change.state !== "verified") return fresh.status === "ok" ? { status: "refused", reason: "verification_failed" } : fresh;
+          // L'empreinte ne dépend pas de l'instant de vérification : elle reste valable.
+        }
+        const begun = await write(b, () => registry.beginActivation(versionId, actor, confirmation));
+        if (begun.outcome === "already_active") return { status: "ok", change: begun.change, outcome: "already_active" };
+        if (begun.outcome !== "activating") return fromChange(begun);
+        return resume(b, actor, versionId);
+      });
     },
 
     resumeActivation: (actor, versionId, reauthorize) =>
-      UUID.test(versionId) ? resume(actor, versionId, reauthorize) : Promise.resolve({ status: "refused", reason: "invalid_request" }),
+      UUID.test(versionId) ? withBoundary(reauthorize, (b) => resume(b, actor, versionId)) : Promise.resolve({ status: "refused", reason: "invalid_request" }),
 
     async cancelActivation(actor, versionId, reauthorize) {
       if (!UUID.test(versionId)) return { status: "refused", reason: "invalid_request" };
       const read = await registry.readChange(versionId);
       if (read === null) return { status: "not_found" };
       if (read.change.state !== "activating") return { status: "refused", reason: `state_${read.change.state}` };
-      if (!(await reauthorize())) return { status: "denied" };
       const previous = read.change.previousActiveId === null ? null : await registry.readChange(read.change.previousActiveId);
-      try {
-        if (previous?.change.stripePriceRef) await provider.designatePrice(previous.change.stripePriceRef, pointerLookupKey);
-      } catch {
-        return { status: "pending", reason: "pointer_unknown", change: read.change };
-      }
-      let pointer: ProviderPrice | null;
-      try {
-        pointer = await readPointer();
-      } catch {
-        return { status: "pending", reason: "pointer_unknown", change: read.change };
-      }
-      return fromChange(await registry.cancelActivation(versionId, actor, pointer?.id ?? null, "cancelled_by_admin"));
+      return withBoundary(reauthorize, async (b) => {
+        b.seen(read.change);
+        if (previous?.change.stripePriceRef) {
+          await b.before(true);
+          try {
+            await provider.designatePrice(previous.change.stripePriceRef, pointerLookupKey);
+          } catch {
+            return { status: "pending", reason: "pointer_unknown", change: read.change };
+          }
+        }
+        const pointer = await guardedPointer(b);
+        if (pointer === undefined) return { status: "pending", reason: "pointer_unknown", change: read.change };
+        return fromChange(await write(b, () => registry.cancelActivation(versionId, actor, pointer?.id ?? null, "cancelled_by_admin")));
+      });
     },
 
     async abandon(actor, versionId, reason, reauthorize) {
       if (!UUID.test(versionId) || !REASON.test(reason)) return { status: "refused", reason: "invalid_request" };
-      if (!(await reauthorize())) return { status: "denied" };
-      return fromChange(await registry.abandon(versionId, actor, reason));
+      return withBoundary(reauthorize, async (b) => fromChange(await write(b, () => registry.abandon(versionId, actor, reason))));
     },
 
     status: (versionId) => (UUID.test(versionId) ? registry.readChange(versionId) : Promise.resolve(null)),
