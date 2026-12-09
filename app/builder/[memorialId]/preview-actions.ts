@@ -34,7 +34,8 @@ import { planRepublication, type RepublicationPlan } from "@/lib/memorial/republ
 import { readRepublicationBasis } from "@/lib/memorial/server-republication";
 import { readMuxHostingConfig } from "@/lib/memorial/video/hosting/mux-config";
 import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publication-status-repository";
-import { describeOfferChoice, isOfferChoiceEnabled, readCompleteOfferPrice } from "@/lib/memorial/offer/offer-choice";
+import { describeOfferChoice, isOfferChoiceEnabled } from "@/lib/memorial/offer/offer-choice";
+import { completeOfferAvailability } from "@/lib/commerce/family/runtime";
 
 /**
  * Étape 3 — the Builder's private Preview, re-read on the server each time
@@ -183,12 +184,17 @@ export async function loadMemorialPreviewAction(
   const described = await describePublication(snapshot, preview, resolveMedia, otherActiveFreeDrafts);
   // Chef 10, 10-B1 — « E · Le choix de l'offre », derrière son activation
   // (désactivée par défaut). Affichage seulement : aucun droit n'en découle.
+  // 10-C.1-C — le tarif et la possibilité d'achat viennent d'une seule
+  // source serveur, celle du Checkout (lib/commerce/family/runtime.ts).
+  // 10-C.2 — depuis le registre tarifaire, pour CETTE famille et CET hommage.
+  const availability = await completeOfferAvailability(access.ownerId, access.memorialId);
   const offerChoice = describeOfferChoice({
     enabled: isOfferChoiceEnabled(),
     accessLevel: snapshot.accessLevel,
     firstPublicationOffered: described.readiness === "publishable",
     freeStatus,
-    price: readCompleteOfferPrice(),
+    price: availability.price,
+    acquisition: availability.acquisition,
     now: Date.now(),
   });
 

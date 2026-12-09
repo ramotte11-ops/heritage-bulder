@@ -7,7 +7,6 @@ import {
   describeOfferChoice,
   freeOfferEligibility,
   isOfferChoiceEnabled,
-  readCompleteOfferPrice,
 } from "./offer-choice";
 
 /**
@@ -40,14 +39,11 @@ describe("10-B1 — activation", () => {
   });
 });
 
-describe("10-B1 — tarif configurable", () => {
-  it("reads the provisional price in cents, taxes included, one-time payment", () => {
-    expect(readCompleteOfferPrice({ HERITAGE_COMPLETE_OFFER_PRICE_CENTS: "9900" })).toEqual({ amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" });
-  });
-
-  it("no price, or an unreadable one: no price is shown (never a guess)", () => {
-    for (const value of [undefined, "", "0", "-9900", "99.00", "99,00", "9900€", "abc", "12345678"]) {
-      expect(readCompleteOfferPrice(value === undefined ? {} : { HERITAGE_COMPLETE_OFFER_PRICE_CENTS: value })).toBeNull();
+describe("10-B1 / 10-C.2 — tarif : aucune source dans le code", () => {
+  it("the retired provisional variable is no longer read anywhere for display (10-C.2: the registry is the only source)", () => {
+    for (const file of ["lib/memorial/offer/offer-choice.ts", "lib/commerce/family/runtime.ts", "app/pilote/preview/preview-pilot-action.ts"]) {
+      const code = readFileSync(path.join(process.cwd(), file), "utf8");
+      expect(code, file).not.toMatch(/process\.env\[?["'.]?HERITAGE_COMPLETE_OFFER_PRICE_CENTS|readCompleteOfferPrice\(/);
     }
   });
 
@@ -91,17 +87,19 @@ describe("10-B1 — qui voit l'interface E", () => {
   });
 
   it("describes both offers from the existing rules, and grants nothing", () => {
-    const offer = describeOfferChoice(input({ price: readCompleteOfferPrice({ HERITAGE_COMPLETE_OFFER_PRICE_CENTS: "9900" }) }));
+    const offer = describeOfferChoice(input({ price: { version: "pv:fictive", amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" } }));
     expect(offer).toEqual({
       free: { eligibility: "eligible", galleryLimit: 6 },
       complete: {
-        price: { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" },
+        price: { version: "pv:fictive", amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" },
         galleryTarget: COMPLETE_OFFER_GALLERY_TARGET,
         maxVideos: 6,
         maxVideoMinutes: 20,
         acquisition: "unavailable",
       },
     });
-    expect(COMPLETE_OFFER_GALLERY_TARGET).toBe(50);
+    // 10-C.1-C : contrat commercial acquis (500 photographies hors Hero), la
+    // règle appliquée depuis 10-B3-A (GALLERY_COMPOSITION_CAP, HD414). 10-B1 annonçait 50.
+    expect(COMPLETE_OFFER_GALLERY_TARGET).toBe(500);
   });
 });

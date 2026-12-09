@@ -1,3 +1,4 @@
+import { startCompleteCheckoutAction } from "@/app/owner/commerce/actions";
 import { notFound, redirect } from "next/navigation";
 import { getHeritageActor, authorizeMemorialForRequest } from "@/lib/auth/heritage-session";
 import { resumeBuilderSession } from "@/lib/builder/resume-session";
@@ -446,6 +447,9 @@ export default async function BuilderMemorialPage({
   const loadAlbumLots = loadOwnerAlbumLotAction.bind(null, access.memorialId);
   // QG 008 Lot 3 — « Publier », in the private Preview of this Builder only.
   const publish = publishFromPreviewAction.bind(null, access.memorialId);
+  // Chef 10, 10-C.1-C — « Choisir l'hommage complet », lié à l'hommage
+  // AUTORISÉ ; le serveur re-décide tout (lib/commerce/family).
+  const startCompleteCheckout = startCompleteCheckoutAction.bind(null, access.memorialId);
   // B03 — the route's own path, built from the AUTHORIZED id only: where
   // « Mon parcours » sends the family back to resume (and, with
   // `?etape=`, to revise one screen).
@@ -474,6 +478,7 @@ export default async function BuilderMemorialPage({
         language={memorialLanguage}
         loadPreview={loadPreview}
         publish={publish}
+        startCompleteCheckout={startCompleteCheckout}
         // VID-08 — the family's hosted videos for the Preview's video rubrique,
         // bound to the AUTHORIZED id (same action as A16).
         videoHosting={loadVideoHosting}

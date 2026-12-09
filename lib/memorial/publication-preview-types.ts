@@ -78,8 +78,14 @@ export interface PreviewPublication {
   offerChoice?: PreviewOfferChoice;
 }
 
-/** The complete offer's price, as configured — never written in a component. */
+/** The complete offer's price, from the price registry (10-C.2) — never written in a component. */
 export interface CompleteOfferPrice {
+  /**
+   * 10-C.2 — the registry version (or the engaged order's snapshot) this
+   * amount belongs to. The browser presents it back when choosing; the server
+   * compares it with what would apply and never charges a price not shown.
+   */
+  version: string;
   /** Amount in the currency's minor unit (cents), taxes included. */
   amountMinor: number;
   currency: "EUR";
@@ -101,8 +107,12 @@ export interface PreviewOfferChoice {
     galleryTarget: number;
     maxVideos: number;
     maxVideoMinutes: number;
-    /** 10-B1: no way to obtain the complete offer is connected yet. */
-    acquisition: "unavailable";
+    /**
+     * 10-B1: `unavailable` — no way to obtain the complete offer.
+     * 10-C.1-C: `checkout` — the family can leave for Stripe Checkout; the
+     * server re-decides everything when the button is pressed.
+     */
+    acquisition: "unavailable" | "checkout";
   };
 }
 

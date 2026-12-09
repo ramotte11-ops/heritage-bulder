@@ -188,6 +188,23 @@ const SERVER_ONLY_MODULES = [
   "lib/memorial/video/hosting/hosting-runtime.ts",
   "lib/memorial/video/hosting/public-video-playback.ts",
   "lib/memorial/video/hosting/global-reconcile.ts",
+  // 10-C.1-B: Stripe commerce. The configuration holds the restricted Stripe
+  // key and the webhook signing secrets; the runtime builds the service-role
+  // client; the services decide payments. None of it may reach a browser
+  // bundle: the browser only ever receives a Stripe Checkout URL.
+  "lib/commerce/stripe/config.ts",
+  "lib/commerce/stripe/stripe-provider.ts",
+  "lib/commerce/stripe/commerce-repository.ts",
+  "lib/commerce/stripe/checkout-service.ts",
+  "lib/commerce/stripe/payment-sync.ts",
+  "lib/commerce/stripe/reconcile.ts",
+  "lib/commerce/stripe/webhook.ts",
+  "lib/commerce/stripe/runtime.ts",
+  // 10-C.1-K: administrative commerce reads (financial data, service-role
+  // client). Server foundations for Chef 12: never in a browser bundle.
+  "lib/commerce/admin/admin-reads.ts",
+  "lib/commerce/admin/runtime.ts",
+  "lib/admin/commerce-access.ts",
 ];
 
 const SOURCE_DIRECTORIES = ["app", "components", "lib", "types", "config"];

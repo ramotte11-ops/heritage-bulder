@@ -6,6 +6,9 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { FREE_PUBLIC_DAYS } from "@/lib/memorial/publication-recap";
 import type { CompleteOfferPrice, PreviewOfferChoice } from "@/lib/memorial/publication-preview-types";
+import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import { formatOfferPrice } from "@/lib/memorial/offer/format-offer-price";
+import { CompleteCheckoutButton } from "@/components/commerce/CompleteCheckoutButton";
 import { StageIntro } from "./publication-parts";
 import styles from "./publication.module.css";
 
@@ -23,6 +26,10 @@ import styles from "./publication.module.css";
  * - « Choisir l'hommage complet » n'acquiert AUCUN droit : tant qu'aucun moyen
  *   d'obtention n'est raccordé (10-C, 10-D, 10-E), il ne mène ni à D, ni à un
  *   paiement, ni à une publication ; il le dit, dans la carte.
+ *   10-C.1-C : quand le serveur décrit `acquisition: "checkout"` ET que la
+ *   page fournit l'action liée (`startCheckout`), le même bouton, au même
+ *   endroit, mène vers le paiement sécurisé (CompleteCheckoutButton). Les
+ *   droits ne viennent que du paiement vérifié, jamais de ce clic.
  * - « Vous possédez déjà une clé HERITAGE ? » n'est jamais un lien vers
  *   /activate (qui crée un NOUVEL hommage) : il le dit, dans la carte.
  *
@@ -35,6 +42,11 @@ export interface OfferChoiceProps {
   titleId: string;
   onChooseFree: () => void;
   busy?: boolean;
+  /**
+   * 10-C.1-C — l'action serveur liée à l'hommage autorisé ; absente : comportement 10-B1.
+   * 10-C.2 — reçoit le tarif affiché ; le serveur le compare au tarif applicable.
+   */
+  startCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
 }
 
 const FREE_UNAVAILABLE: Record<Exclude<PreviewOfferChoice["free"]["eligibility"], "eligible">, TranslationKey> = {
@@ -42,15 +54,11 @@ const FREE_UNAVAILABLE: Record<Exclude<PreviewOfferChoice["free"]["eligibility"]
   expired: "offer.freeExpired",
 };
 
-/** The language's own currency layout (symbol before or after the amount); no cents when the amount is whole. */
-export function formatOfferPrice(price: CompleteOfferPrice, language: Language): string {
-  const whole = price.amountMinor % 100 === 0;
-  return new Intl.NumberFormat(language, {
-    style: "currency",
-    currency: price.currency,
-    minimumFractionDigits: whole ? 0 : 2,
-    maximumFractionDigits: whole ? 0 : 2,
-  }).format(price.amountMinor / 100);
+export { formatOfferPrice };
+
+/** 10-C.2 — le tarif re-confirmé après un changement, sous la forme d'affichage. */
+export function offerPriceFromQuote(quote: PresentedQuote): CompleteOfferPrice {
+  return { version: quote.version, amountMinor: quote.amountMinor, currency: "EUR", taxIncluded: true, payment: "one_time" };
 }
 
 function Contents({ items }: { items: { label: string; detail?: string }[] }) {
@@ -66,10 +74,67 @@ function Contents({ items }: { items: { label: string; detail?: string }[] }) {
   );
 }
 
-export function OfferChoice({ language, offer, titleId, onChooseFree, busy = false }: OfferChoiceProps) {
+/**
+ * 10-C.1-C — le sommaire de l'hommage complet (nom, durée, tarif, contenu),
+ * extrait tel quel de la carte « complet » de E pour être repris, à
+ * l'identique, sur la page de l'hommage complet de l'espace familial.
+ */
+export function CompleteOfferSummary({
+  language,
+  complete,
+  headingId,
+  yearsTextKey = "publish.completeYearsText",
+}: {
+  language: Language;
+  complete: PreviewOfferChoice["complete"];
+  headingId: string;
+  /**
+   * 10-C.1-C-R1 — point de départ des dix ans. Par défaut (aperçu, hommage
+   * jamais publié) : la première publication. Hommage déjà publié ou retiré :
+   * l'activation, selon le contrat de conversion.
+   */
+  yearsTextKey?: TranslationKey;
+}) {
+  const t = (key: TranslationKey) => translate(language, key);
+  const price = complete.price;
+  return (
+    <>
+      <h3 id={headingId} className={styles.offerName}>
+        {t("offer.completeName")}
+      </h3>
+      <p className={styles.offerFigure}>
+        <span className={styles.offerWords}>{t("publish.completeYears")}</span>
+      </p>
+      <p className={styles.offerFigureText}>{t(yearsTextKey)}</p>
+      <p className={styles.offerPrice} data-offer-price={price === null ? "pending" : price.amountMinor}>
+        {price === null ? (
+          <i>{t("offer.pricePending")}</i>
+        ) : (
+          <>
+            <b>{formatOfferPrice(price, language)}</b> <span>{t("offer.priceTerms")}</span>
+          </>
+        )}
+      </p>
+      <Contents
+        items={[
+          { label: t("offer.allSections") },
+          { label: t("visibility.section.gallery"), detail: translateWith(language, "offer.galleryUpTo", { count: complete.galleryTarget }) },
+          { label: t("offer.videos"), detail: translateWith(language, "offer.videosUpTo", { count: complete.maxVideos, minutes: complete.maxVideoMinutes }) },
+          { label: t("visibility.section.testimonials") },
+          { label: t("offer.shareLink") },
+        ]}
+      />
+    </>
+  );
+}
+
+export function OfferChoice({ language, offer, titleId, onChooseFree, busy = false, startCheckout }: OfferChoiceProps) {
   const t = (key: TranslationKey) => translate(language, key);
   const [completeChosen, setCompleteChosen] = useState(false);
   const [keyAsked, setKeyAsked] = useState(false);
+  // 10-C.2 — le tarif re-confirmé par le serveur remplace l'affiché, au même endroit.
+  const [confirmedPrice, setConfirmedPrice] = useState<CompleteOfferPrice | null>(null);
+  const complete = confirmedPrice === null ? offer.complete : { ...offer.complete, price: confirmedPrice };
   const ids = useId();
   const freeLaterId = `${ids}-free-later`;
   const freeReasonId = `${ids}-free-reason`;
@@ -78,7 +143,6 @@ export function OfferChoice({ language, offer, titleId, onChooseFree, busy = fal
 
   const eligibility = offer.free.eligibility;
   const freeReason = eligibility === "eligible" ? null : FREE_UNAVAILABLE[eligibility];
-  const price = offer.complete.price;
 
   return (
     <div className={styles.offer} data-publication-offer="">
@@ -126,45 +190,37 @@ export function OfferChoice({ language, offer, titleId, onChooseFree, busy = fal
         </section>
 
         <section className={`${styles.offerCard} ${styles.offerCardComplete}`} aria-labelledby={`${ids}-complete`} data-offer="complete">
-          <h3 id={`${ids}-complete`} className={styles.offerName}>
-            {t("offer.completeName")}
-          </h3>
-          <p className={styles.offerFigure}>
-            <span className={styles.offerWords}>{t("publish.completeYears")}</span>
-          </p>
-          <p className={styles.offerFigureText}>{t("publish.completeYearsText")}</p>
-          <p className={styles.offerPrice} data-offer-price={price === null ? "pending" : price.amountMinor}>
-            {price === null ? (
-              <i>{t("offer.pricePending")}</i>
-            ) : (
-              <>
-                <b>{formatOfferPrice(price, language)}</b> <span>{t("offer.priceTerms")}</span>
-              </>
-            )}
-          </p>
-          <Contents
-            items={[
-              { label: t("offer.allSections") },
-              { label: t("visibility.section.gallery"), detail: translateWith(language, "offer.galleryUpTo", { count: offer.complete.galleryTarget }) },
-              { label: t("offer.videos"), detail: translateWith(language, "offer.videosUpTo", { count: offer.complete.maxVideos, minutes: offer.complete.maxVideoMinutes }) },
-              { label: t("visibility.section.testimonials") },
-              { label: t("offer.shareLink") },
-            ]}
-          />
-          <button
-            type="button"
-            className={styles.offerChoose}
-            aria-pressed={completeChosen}
-            aria-controls={completeNoticeId}
-            disabled={busy}
-            onClick={() => setCompleteChosen(true)}
-            data-offer-choose="complete"
-          >
-            {t("offer.completeCta")}
-          </button>
-          <p id={completeNoticeId} className={styles.offerNotice} role="status" hidden={!completeChosen} data-offer-complete-soon="">
-            {completeChosen ? t("offer.completeSoon") : null}
-          </p>
+          <CompleteOfferSummary language={language} complete={complete} headingId={`${ids}-complete`} />
+          {offer.complete.acquisition === "checkout" && startCheckout !== undefined ? (
+            <CompleteCheckoutButton
+              language={language}
+              start={startCheckout}
+              price={complete.price}
+              onPriceChanged={(quote) => setConfirmedPrice(offerPriceFromQuote(quote))}
+              label={t("offer.completeCta")}
+              className={styles.offerChoose}
+              noticeClassName={styles.offerNotice}
+              alertClassName={styles.offerNotice}
+              disabled={busy}
+            />
+          ) : (
+            <>
+            <button
+              type="button"
+              className={styles.offerChoose}
+              aria-pressed={completeChosen}
+              aria-controls={completeNoticeId}
+              disabled={busy}
+              onClick={() => setCompleteChosen(true)}
+              data-offer-choose="complete"
+            >
+              {t("offer.completeCta")}
+            </button>
+            <p id={completeNoticeId} className={styles.offerNotice} role="status" hidden={!completeChosen} data-offer-complete-soon="">
+              {completeChosen ? t("offer.completeSoon") : null}
+            </p>
+            </>
+          )}
           <button
             type="button"
             className={styles.offerKey}

@@ -16,7 +16,7 @@ import {
   type FamilyContributionsSummary,
 } from "./FamilyFeatures";
 import { FamilyShell } from "./FamilyShell";
-import { TributeCard } from "./TributeCard";
+import { TributeCard, type TributeCommerce } from "./TributeCard";
 import { FamilyDeletionNotice } from "./TributeDeletionDialog";
 import styles from "./FamilySpace.module.css";
 
@@ -80,6 +80,8 @@ export type FamilyDashboardView =
       attentions: FamilyAttentions;
       /** Lot 3 — stories and photographs awaiting the family's approval. */
       contributions: FamilyContributionsSummary;
+      /** Chef 10, 10-C.1-C — commercial state per tribute, only when the payment path is open. */
+      commerce?: ReadonlyMap<string, TributeCommerce>;
     }
   | { status: "none" }
   | { status: "error" };
@@ -185,6 +187,7 @@ export function FamilyDashboard({
                     photo={view.photos.get(tribute.id) ?? null}
                     language={language}
                     notes={tributeNotes(tribute, publication, language, now)}
+                    commerce={view.commerce?.get(tribute.id)}
                     deletion={deletionEnabled && tribute.deletion ? {
                       kind: tribute.deletion,
                       act: changeMemorialDeletionAction.bind(null, tribute.id, tribute.deletion, language),

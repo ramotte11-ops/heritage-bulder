@@ -80,6 +80,9 @@ describe("guest Builder import graph", () => {
       // QG 004-B — the one-time address check, reached only by an
       // authenticated publication refused for an unverified address.
       "components/builder/preview/PreviewPublicationPanel.tsx -> @/components/auth/EmailVerificationStep",
+      // 10-C.1-C — same deferred verification step, reached only from the
+      // authenticated Builder's checkout button (the guest never gets the action).
+      "components/commerce/CompleteCheckoutButton.tsx -> @/components/auth/EmailVerificationStep",
       // M8-E6-F — « La lettre des proches » et son transport réel : chargés au clic
       // d'un visiteur sur la page PUBLIQUE seulement. Dans le Builder (hôte « preview »),
       // la rubrique montre la démonstration et ne rend jamais ce composant.

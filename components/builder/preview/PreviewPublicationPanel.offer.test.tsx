@@ -34,7 +34,7 @@ vi.mock("@/components/auth/EmailVerificationStep", () => ({
 }));
 
 const PO_SENTENCE = "Vous pourrez choisir l'hommage complet ultérieurement, sans recommencer votre hommage.";
-const LAUNCH_PRICE = { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" } as const;
+const LAUNCH_PRICE = { version: "pv:fictive-99", amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" } as const;
 
 function offer(overrides: { free?: PreviewOfferChoice["free"]["eligibility"]; price?: PreviewOfferChoice["complete"]["price"] } = {}): PreviewOfferChoice {
   return {
@@ -232,7 +232,8 @@ describe("10-B1 — OfferChoice", () => {
     expect(free.textContent).toContain("6 photographies");
     expect(complete.textContent).toContain("Dix ans");
     expect(complete.textContent).toContain("jusqu'à 50 photographies");
-    expect(complete.textContent).toContain("jusqu'à 3 · 10 minutes");
+    // 10-C.1-C-R1 (décision PO, R4) : « jusqu'à 3 · 10 minutes » devient « 3 vidéos · 10 minutes au total ».
+    expect(complete.textContent).toContain("3 vidéos · 10 minutes au total");
   });
 
   it("the launch price comes from the data: 99 € TTC · paiement unique; none configured → « Tarif à venir »", () => {

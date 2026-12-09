@@ -26,6 +26,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: 'npm'
+
+      # Les recettes commerce de bout en bout (scripts/db/commerce-e2e/*.ts),
+      # lancées par db:test, chargent le vrai adaptateur Stripe et donc le
+      # paquet `stripe` : dépendances installées comme dans les autres jobs.
+      - name: Install
+        run: npm ci
 
       - name: Install disposable PostgreSQL server binaries
         run: |

@@ -533,7 +533,7 @@ describe("loadMemorialPreviewAction — 10-B1 : le choix de l'offre", () => {
     expect(result.status === "ready" && result.publication && "offerChoice" in result.publication).toBe(false);
   });
 
-  it("enabled: a first free publication receives both offers, the configured price and its eligibility", async () => {
+  it("enabled: a first free publication receives both offers; without commerce, no price is shown (10-C.2: no provisional source)", async () => {
     vi.stubEnv("HERITAGE_OFFER_CHOICE", "enabled");
     vi.stubEnv("HERITAGE_COMPLETE_OFFER_PRICE_CENTS", "9900");
     readFreePublicationStatus.mockResolvedValue(openWindow);
@@ -542,10 +542,42 @@ describe("loadMemorialPreviewAction — 10-B1 : le choix de l'offre", () => {
     if (result.status !== "ready") throw new Error("not ready");
     expect(result.publication?.offerChoice).toEqual({
       free: { eligibility: "eligible", galleryLimit: 6 },
-      complete: { price: { amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" }, galleryTarget: 50, maxVideos: 6, maxVideoMinutes: 20, acquisition: "unavailable" },
+      complete: { price: null, galleryTarget: 500, maxVideos: 6, maxVideoMinutes: 20, acquisition: "unavailable" },
     });
     // Nothing else moves: same level, same fingerprint, same publication readiness.
     expect(result.publication).toMatchObject({ accessLevel: "avis", readiness: "publishable" });
+  });
+
+  it("10-C.2: Checkout open — the price shown is the active registry version for THIS family and tribute, and the purchase is offered", async () => {
+    vi.stubEnv("HERITAGE_OFFER_CHOICE", "enabled");
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "test");
+    vi.stubEnv("STRIPE_RESTRICTED_KEY", "rk_test_PreviewUnitOnly0000");
+    vi.stubEnv("HERITAGE_CHECKOUT", "enabled");
+    vi.stubEnv("HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY", "sim_preview_pointer");
+    vi.stubEnv("HERITAGE_CHECKOUT_PRODUCT_ID", "prod_PreviewUnit");
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://heritage.test");
+    const rpc = vi.fn(async (name: string) => ({
+      data: name === "read_commerce_family_quote_v1"
+        ? { outcome: "quote", applicable: { source: "registry", version: "pv:fictive-119", amount_cents: 11_900, currency: "eur", tax_behavior: "inclusive", stripe_price_ref: "price_Hidden", stripe_product_ref: "prod_PreviewUnit" }, last_attempt: null }
+        : null,
+      error: null,
+    }));
+    createServiceRoleSupabaseClient.mockReturnValue({ fake: "service-role", rpc } as never);
+    // The quote is read only for well-formed, server-authorized identifiers.
+    authorizeMemorialForRequest.mockResolvedValue({ status: "granted", ownerId: "11111111-1111-4111-8111-111111111111", memorialId: "22222222-2222-4222-8222-222222222222" });
+    readFreePublicationStatus.mockResolvedValue(openWindow);
+    resumable(fullAnnouncement(), {}, { accessLevel: "avis" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    if (result.status !== "ready") throw new Error("not ready");
+    expect(result.publication?.offerChoice?.complete).toEqual({
+      price: { version: "pv:fictive-119", amountMinor: 11_900, currency: "EUR", taxIncluded: true, payment: "one_time" },
+      galleryTarget: 500,
+      maxVideos: 6,
+      maxVideoMinutes: 20,
+      acquisition: "checkout",
+    });
+    expect(rpc).toHaveBeenCalledWith("read_commerce_family_quote_v1", { p_environment: "test", p_owner_id: "11111111-1111-4111-8111-111111111111", p_memorial_id: "22222222-2222-4222-8222-222222222222" });
+    expect(JSON.stringify(result.publication?.offerChoice)).not.toMatch(/price_Hidden|prod_/);
   });
 
   it("enabled: free publication already used, or its period over → said, from the official status", async () => {

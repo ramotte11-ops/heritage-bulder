@@ -28,7 +28,8 @@ describe("pageExtensionsFor", () => {
     }
   });
 
-  it.each(["app/pilote/offrandes", "app/pilote/builder-invite"])(
+  // 10-C.1-C : le simulateur du parcours de paiement n’existe que hors production.
+  it.each(["app/pilote/offrandes", "app/pilote/builder-invite", "app/pilote/commerce"])(
     "%s n'existe que comme page de développement",
     (route) => {
       const dir = path.resolve(import.meta.dirname, route);
