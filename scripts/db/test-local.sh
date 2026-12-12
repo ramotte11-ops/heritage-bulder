@@ -6700,6 +6700,9 @@ source "$REPO_ROOT/scripts/db/video-capacity-contract.sh"
 echo "== 10-C.1-A: commerce foundations (orders, events, ledger, incidents; races, idempotency, test/live isolation) =="
 source "$REPO_ROOT/scripts/db/commerce-contract.sh"
 
+echo "== 13-L1: Épure collection foundation, D-B4 private/published collection, races, historical upgrade and conditional rollback =="
+source "$REPO_ROOT/scripts/db/epure-collection-contract.sh"
+
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then
   exit 1

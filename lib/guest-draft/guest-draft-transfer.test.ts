@@ -132,6 +132,8 @@ describe("QG 008 Lot 2 — startGuestDraftTransfer", () => {
       sourceRevision: 1,
       skinVariant: "dark",
       language: "fr",
+      // 13-L1: a V3 draft carries no collection; the server keeps Intemporel.
+      skinId: null,
     });
   });
 

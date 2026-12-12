@@ -276,7 +276,8 @@ describe("any offer/skin — never auto-enables religion/traditions (mission bri
     // religious/cultural identifiers (musulman, juif, hindou) really
     // exist in the product — and still change nothing here, because
     // resolveSectionSelectionStatus has no parameter to receive them.
-    expect(SKINS).toEqual(["intemporel", "musulman", "juif", "hindou"]);
+    // 13-L1: `epure` is an artistic collection, not a culture or an offer.
+    expect(SKINS).toEqual(["intemporel", "musulman", "juif", "hindou", "epure"]);
     expect(Object.keys(OFFERS).sort()).toEqual(["hindou", "intemporel", "juif", "musulman"]);
 
     const baseline = resolveSectionSelectionStatus("traditions", announcement());

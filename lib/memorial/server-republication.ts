@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authorizeMemorialForRequest } from "@/lib/auth/heritage-session";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
+import { canPublishCollection } from "./collection-access";
 import { planRepublication, type RepublicationBasis } from "./republication";
 import type { PublishFromPreviewOutcome } from "./publication-preview-types";
 import { readMuxHostingConfig } from "./video/hosting/mux-config";
@@ -26,6 +27,12 @@ export async function republishForOwner(
   const basis = await readRepublicationBasis(client, input.memorialId, input.ownerId);
   if (basis === null) return "access_refused";
   if (!basis.open) return "republication_closed";
+  // 13-L1 / D-B4 (Chef 11 § 7): publishing a NEWLY chosen collection rechecks
+  // its availability at confirmation time; maintaining the published one
+  // never does. Refused before any write.
+  if (!canPublishCollection(basis.skin, basis.publishedSkin ?? basis.skin, { ownerId: input.ownerId })) {
+    return "access_refused";
+  }
   if (basis.revision !== input.revision) return "preview_outdated";
   const plan = planRepublication(basis, input.gallerySelection, videoPlaybackAvailable);
   if (plan?.state === "waitingForVideo" || plan?.state === "videoUnavailable") return "preview_outdated";

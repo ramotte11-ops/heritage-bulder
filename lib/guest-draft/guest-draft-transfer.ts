@@ -1,6 +1,7 @@
 import type { OwnerRepository } from "@/lib/adapters/owner-repository";
 import type { Language } from "@/config/languages";
-import type { SkinVariant } from "@/config/skins";
+import { isCollectionId, type Skin, type SkinVariant } from "@/config/skins";
+import { canUseCollection } from "@/lib/memorial/collection-access";
 import { resolveOwnerForIdentity, type AuthenticatedIdentity } from "@/lib/entitlement/resolve-owner";
 import type { MemorialContent } from "@/types/memorial";
 import { validateGuestDraftV3, type GuestDraftV3 } from "./guest-draft-v3";
@@ -83,6 +84,9 @@ export interface GuestDraftTransferRepository {
     sourceRevision: number;
     skinVariant: SkinVariant;
     language: Language | null;
+    /** 13-L1 — the collection chosen in the guest draft, or null when none
+     * was chosen (V3 drafts: Intemporel, the offer's technical default). */
+    skinId: Skin | null;
   }): Promise<BeginGuestTransferRow>;
   find(input: { ownerId: string; transferKey: string }): Promise<GuestTransferState | null>;
   recordMedia(input: {
@@ -126,6 +130,17 @@ function validDraft(raw: unknown): GuestDraftV3 | null {
  * until the family chooses (the durable Builder asks T08 again). */
 function initialSkinVariant(draft: GuestDraftV3): SkinVariant {
   return draft.skinVariant ?? "light";
+}
+
+/**
+ * 13-L1 — the collection a guest draft carries into its durable memorial.
+ * The V3 draft has no collection field (the Builder's selection and the V4
+ * draft are lot L2), so every V3 draft returns null: the server creates it
+ * in Intemporel, exactly as before. Never infers a collection.
+ */
+export function guestDraftCollection(draft: GuestDraftV3): Skin | null {
+  void draft;
+  return null;
 }
 
 export type StartGuestTransferResult =
@@ -179,12 +194,21 @@ export async function startGuestDraftTransfer(
   const owner = await resolveVerifiedOwner(deps, identity);
   if (!owner.ok) return owner.failure;
 
+  // 13-L1 — a collection closed to this owner is refused BEFORE any write
+  // (Chef 11 § 7): no memorial is created, and the draft is never converted
+  // silently to another collection.
+  const skinId = guestDraftCollection(draft);
+  if (skinId !== null && (!isCollectionId(skinId) || !canUseCollection(skinId, { ownerId: owner.ownerId }))) {
+    return { status: "refused" };
+  }
+
   const begun = await deps.transferRepository.begin({
     ownerId: owner.ownerId,
     transferKey: draft.transferKey,
     sourceRevision: draft.revision,
     skinVariant: initialSkinVariant(draft),
     language: draft.language,
+    skinId,
   });
   if (begun.outcome === "refused") return { status: "refused" };
   if (begun.outcome === "active_draft_exists") return { status: "active_draft_exists", memorialId: begun.memorialId };

@@ -16,7 +16,14 @@
 
 // V1 segmentation (QG/PO doctrine) — see config/offers.ts's OFFER_IDS
 // comment for the full correspondence and why `africain` is retired.
-export const SKINS = ["intemporel", "musulman", "juif", "hindou"] as const;
+//
+// 13-L1 — `epure` joins as the second ARTISTIC COLLECTION of the Intemporel
+// offer (contrat multicollection V1.1 § 3.1, avenant V1.2). It is a visual
+// identity, never a product: the offer, rights, prices, deadlines and HH1 keys
+// stay those of Intemporel (`config/offers.ts`). Whether a family may pick it
+// for a NEW choice is decided server-side by
+// `lib/memorial/collection-access.ts`; it is closed by default.
+export const SKINS = ["intemporel", "musulman", "juif", "hindou", "epure"] as const;
 
 export type Skin = (typeof SKINS)[number];
 
@@ -43,3 +50,57 @@ export type Skin = (typeof SKINS)[number];
 export const SKIN_VARIANTS = ["light", "dark"] as const;
 
 export type SkinVariant = (typeof SKIN_VARIANTS)[number];
+
+/**
+ * 13-L1 — the artistic collections a family may move between inside one
+ * offer (contrat V1.1 § 3.1). Cultural skins (`musulman`, `juif`, `hindou`)
+ * are not collections of this registry and never change once created.
+ *
+ * - `variants`: the ambiances the collection actually ships. Épure is Light
+ *   only in V1; a stored `dark` on an Épure memorial is kept untouched (it is
+ *   the family's Intemporel choice, found again on a return) and simply
+ *   renders as Épure Light through `effectiveLook`.
+ * - `openToFamilies`: availability to NEW choices only. Never read at render
+ *   time: a published Épure memorial keeps rendering when Épure is closed.
+ *   Opening Épure is a reviewed code change (contrat V1.1 § 3.9), never a
+ *   runtime switch.
+ */
+export const COLLECTION_IDS = ["intemporel", "epure"] as const;
+
+export type CollectionId = (typeof COLLECTION_IDS)[number];
+
+export interface CollectionDefinition {
+  variants: readonly SkinVariant[];
+  openToFamilies: boolean;
+}
+
+export const COLLECTIONS: Readonly<Record<CollectionId, CollectionDefinition>> = {
+  intemporel: { variants: ["light", "dark"], openToFamilies: true },
+  epure: { variants: ["light"], openToFamilies: false },
+};
+
+export function isCollectionId(value: unknown): value is CollectionId {
+  return typeof value === "string" && (COLLECTION_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * 13-L1 — the appearance actually rendered for a stored (skin, variant) pair.
+ * Pure and total: every stored combination maps to a shipped appearance
+ * (contrat V1.1 § 3.10 bis, guarantee 3). Épure + `dark` gives `epure-light`,
+ * never an absence and never Intemporel. Skins outside the collection
+ * registry keep their own variant unchanged.
+ */
+export type Look = `${Skin}-${SkinVariant}`;
+
+export function effectiveLook(skin: Skin, variant: SkinVariant): Look {
+  if (isCollectionId(skin)) {
+    const shipped = COLLECTIONS[skin].variants;
+    return `${skin}-${shipped.includes(variant) ? variant : shipped[0]}`;
+  }
+  return `${skin}-${variant}`;
+}
+
+/** The variant half of `effectiveLook`, for renderers indexed by variant. */
+export function effectiveVariant(skin: Skin, variant: SkinVariant): SkinVariant {
+  return effectiveLook(skin, variant).slice(skin.length + 1) as SkinVariant;
+}

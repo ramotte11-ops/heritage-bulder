@@ -243,3 +243,38 @@ describe("redeemActivationKey — refusals leak nothing", () => {
     expect(serialized).not.toContain(hashOf(rawKey));
   });
 });
+
+describe("13-L1 — HH1 activation and the Épure collection (14-MC-01 / 14-MC-02 / 14-MC-04)", () => {
+  it("14-MC-01: a closed collection is refused before the key-protected redemption — nothing consumed", async () => {
+    const d = deps({ found: entitlement({ offerId: "intemporel" }) });
+
+    const result = await redeemActivationKey(d, {
+      identity: IDENTITY,
+      rawActivationKey: generateActivationKey().rawKey,
+      selectedSkin: "epure",
+    });
+
+    expect(result).toEqual({ status: "collectionUnavailable" });
+    expect(d.redeemWithActivationKey).not.toHaveBeenCalled();
+  });
+
+  it("14-MC-02: without a choice, the offer's defaultSkin (Intemporel) is used — no selection screen", async () => {
+    const d = deps({ found: entitlement({ offerId: "intemporel" }) });
+    const rawKey = generateActivationKey().rawKey;
+
+    const result = await redeemActivationKey(d, { identity: IDENTITY, rawActivationKey: rawKey });
+
+    expect(result.status).toBe("redeemed");
+    expect(d.redeemWithActivationKey).toHaveBeenCalledWith(
+      expect.objectContaining({ skinId: "intemporel", expectedActivationKeyHash: hashOf(rawKey) }),
+    );
+  });
+
+  it("14-MC-04: the HH1 key format and its hash are unchanged by the collection", async () => {
+    const d = deps({ found: entitlement({ offerId: "intemporel" }) });
+    const rawKey = generateActivationKey().rawKey;
+    await redeemActivationKey(d, { identity: IDENTITY, rawActivationKey: rawKey });
+    expect(rawKey.startsWith("HH1-")).toBe(true);
+    expect(d.findByActivationKeyHash).toHaveBeenCalledWith(hashOf(rawKey));
+  });
+});

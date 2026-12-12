@@ -120,7 +120,7 @@ export function changedMemorialContentMutations(
 }
 
 export function changedConfigurationMutation(
-  target: "language" | "skinVariant",
+  target: "language" | "skinVariant" | "skin",
   stored: string | null,
   submitted: string,
 ): MemorialMutationClaim[] {

@@ -179,9 +179,10 @@ describe("redeemAuthenticatedEntitlement — Offer drives type and skin", () => 
     },
   );
 
-  it("H: asks for a choice when an offer allows several skins and none was supplied", async () => {
-    // Simulates the future multi-skin offer this must not guess at.
-    const multiSkin = { ...OFFERS.intemporel, allowedSkins: ["intemporel", "musulman"] as const };
+  it("H: still asks for a choice when a multi-skin offer declares no usable default", async () => {
+    // 13-L1 (contrat V1.1 § 3.11): real offers now declare `defaultSkin`.
+    // An offer row WITHOUT one keeps the original guarantee: never guess.
+    const multiSkin = { ...OFFERS.intemporel, allowedSkins: ["intemporel", "musulman"] as const, defaultSkin: undefined as never };
     vi.spyOn(OFFERS, "intemporel", "get").mockReturnValue(multiSkin);
     const d = deps();
 
@@ -385,6 +386,39 @@ describe("redeemAuthenticatedEntitlement — owner resolution short-circuits", (
     });
 
     expect(result).toEqual({ status: "ownerIdentityConflict" });
+    expect(d.redeem).not.toHaveBeenCalled();
+  });
+});
+
+describe("13-L1 — collection choice at activation (contrat V1.1 § 3.11)", () => {
+  it("uses the Intemporel offer's defaultSkin when nothing was chosen (no skinSelectionRequired)", async () => {
+    const d = deps({ entitlementRow: entitlement({ offerId: "intemporel" }) });
+    const result = await redeemAuthenticatedEntitlement(d, { identity: IDENTITY, entitlementId: ENTITLEMENT_ID });
+    expect(result.status).toBe("redeemed");
+    expect(d.redeem).toHaveBeenCalledWith(expect.objectContaining({ skinId: "intemporel", skinVariant: "light" }));
+  });
+
+  it("a supplied choice prevails over defaultSkin (14-MC-02)", async () => {
+    const d = deps({ entitlementRow: entitlement({ offerId: "intemporel" }) });
+    await redeemAuthenticatedEntitlement(d, { identity: IDENTITY, entitlementId: ENTITLEMENT_ID, selectedSkin: "intemporel" });
+    expect(d.redeem).toHaveBeenCalledWith(expect.objectContaining({ skinId: "intemporel" }));
+  });
+
+  it("refuses Épure while closed, before any RPC: nothing redeemed (14-MC-01)", async () => {
+    const d = deps({ entitlementRow: entitlement({ offerId: "intemporel" }) });
+    const result = await redeemAuthenticatedEntitlement(d, {
+      identity: IDENTITY, entitlementId: ENTITLEMENT_ID, selectedSkin: "epure",
+    });
+    expect(result).toEqual({ status: "collectionUnavailable" });
+    expect(d.redeem).not.toHaveBeenCalled();
+  });
+
+  it("never lets a cultural offer take Épure", async () => {
+    const d = deps({ entitlementRow: entitlement({ offerId: "musulman" }) });
+    const result = await redeemAuthenticatedEntitlement(d, {
+      identity: IDENTITY, entitlementId: ENTITLEMENT_ID, selectedSkin: "epure",
+    });
+    expect(result).toEqual({ status: "invalidSkin" });
     expect(d.redeem).not.toHaveBeenCalled();
   });
 });

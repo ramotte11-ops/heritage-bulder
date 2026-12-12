@@ -29,3 +29,10 @@ export function getAllowedSkins(offerId: OfferId): readonly Skin[] {
 export function isSkinAllowedForOffer(offerId: OfferId, skinId: Skin): boolean {
   return OFFERS[offerId].allowedSkins.includes(skinId);
 }
+
+/** 13-L1 — the technical skin used at creation when nothing was chosen yet.
+ * Never overwrites a collection already chosen (14-MC-02). `undefined` only
+ * for an offer row this build does not describe. */
+export function getDefaultSkin(offerId: OfferId): Skin | undefined {
+  return OFFERS[offerId].defaultSkin;
+}
