@@ -7,7 +7,8 @@ import { OFFERS, type OfferId } from "@/config/offers";
 import type { Skin, SkinVariant } from "@/config/skins";
 import type { MemorialType } from "@/config/memorial";
 import type { Entitlement } from "@/types/entitlement";
-import { getAllowedSkins, getMemorialTypeForOffer, isSkinAllowedForOffer } from "./offer-skin";
+import { canUseCollection } from "@/lib/memorial/collection-access";
+import { getAllowedSkins, getDefaultSkin, getMemorialTypeForOffer, isSkinAllowedForOffer } from "./offer-skin";
 import { resolveOwnerForIdentity, type AuthenticatedIdentity } from "./resolve-owner";
 
 /**
@@ -82,6 +83,10 @@ export type RedeemAuthenticatedEntitlementResult =
    * caller must ask; this function never picks. */
   | { status: "skinSelectionRequired"; allowedSkins: readonly Skin[] }
   | { status: "invalidSkin" }
+  /** 13-L1 / 14-MC-01 — the requested collection is closed to new choices
+   * for this owner (`lib/memorial/collection-access.ts`). Established before
+   * the RPC: no key consumed, no right redeemed, no memorial created. */
+  | { status: "collectionUnavailable" }
   /** A redeemed entitlement with no memorial behind it (Mission 011A's
    * anomaly), or anything else that means the data is inconsistent. */
   | { status: "integrityError" }
@@ -124,21 +129,40 @@ const TEMPORARY_SKIN_VARIANT: SkinVariant = "light";
  * Picks the skin this memorial will be created with, or explains why it
  * cannot. Never silently takes `allowedSkins[0]` from a multi-skin offer
  * — that would turn a product decision nobody made into a persisted one.
+ *
+ * 13-L1 (contrat V1.1 § 3.11, 14-MC-01/02): an offer now declares its
+ * `defaultSkin`, the technical value used when nothing was chosen yet (the
+ * collection is chosen in the Builder, never on an activation screen). A
+ * supplied choice always prevails over `defaultSkin`; a choice the offer
+ * does not allow, or a collection closed to this owner, is refused here,
+ * before any RPC, so nothing is consumed.
  */
 function resolveSkin(
   offerId: OfferId,
   selectedSkin: Skin | undefined,
+  ownerId: string,
 ):
   | { status: "ok"; skinId: Skin }
   | { status: "invalidSkin" }
   | { status: "invalidOffer" }
+  | { status: "collectionUnavailable" }
   | { status: "skinSelectionRequired"; allowedSkins: readonly Skin[] } {
   const allowedSkins = getAllowedSkins(offerId);
 
   if (selectedSkin !== undefined) {
-    return isSkinAllowedForOffer(offerId, selectedSkin)
+    if (!isSkinAllowedForOffer(offerId, selectedSkin)) return { status: "invalidSkin" };
+    return canUseCollection(selectedSkin, { ownerId })
       ? { status: "ok", skinId: selectedSkin }
-      : { status: "invalidSkin" };
+      : { status: "collectionUnavailable" };
+  }
+
+  const defaultSkin = getDefaultSkin(offerId);
+  if (defaultSkin !== undefined && allowedSkins.includes(defaultSkin)) {
+    // Same availability rule as an explicit choice: a default that is not
+    // usable never silently becomes a persisted collection.
+    return canUseCollection(defaultSkin, { ownerId })
+      ? { status: "ok", skinId: defaultSkin }
+      : { status: "collectionUnavailable" };
   }
 
   if (allowedSkins.length === 1) {
@@ -184,7 +208,7 @@ async function completeRedemption(
     return { status: "invalidOffer" };
   }
 
-  const skin = resolveSkin(entitlement.offerId, selectedSkin);
+  const skin = resolveSkin(entitlement.offerId, selectedSkin, ownerId);
   if (skin.status !== "ok") {
     // Every one of these returns before the RPC: nothing is consumed and
     // no memorial is created while a product question is unanswered.

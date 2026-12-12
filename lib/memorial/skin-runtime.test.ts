@@ -49,7 +49,8 @@ describe("resolveSkinRuntime — the 4 V1 skins", () => {
     // from config/skins.ts would silently desync from what actually
     // resolves. Asserting against SKINS itself (not a literal array
     // copied into this test) is what catches that.
-    expect(SKINS).toEqual(["intemporel", "musulman", "juif", "hindou"]);
+    // 13-L1: `epure` joins as the Intemporel offer's second collection.
+    expect(SKINS).toEqual(["intemporel", "musulman", "juif", "hindou", "epure"]);
     for (const skin of SKINS) {
       expect(resolveSkinRuntime(skin).status).toBe("resolved");
     }

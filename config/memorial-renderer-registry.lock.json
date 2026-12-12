@@ -1,0 +1,32 @@
+{
+  "_comment": "13-L1 — contrat multicollection V1.1 § 3.10 bis, garantie 1. Couples (rubrique, collection ouverte) et leur renderer. Une ligne ne peut être ni supprimée ni mise à null ; un renderer ne peut être remplacé que par un renderer qui sert la même collection. Mise à jour = revue explicite.",
+  "rows": {
+    "hero": {
+      "intemporel": "HeroIntemporel"
+    },
+    "deathNotice": {
+      "intemporel": "DeathNoticeV2"
+    },
+    "ceremony": {
+      "intemporel": "CeremonyV2"
+    },
+    "story": {
+      "intemporel": "RecitDeVieV2"
+    },
+    "traditions": {
+      "intemporel": "TraditionsV2"
+    },
+    "gallery": {
+      "intemporel": "GalleryIntemporel"
+    },
+    "symbolicOfferings": {
+      "intemporel": "SymbolicOfferingsV1Section"
+    },
+    "testimonials": {
+      "intemporel": "ContributionsV1Section"
+    },
+    "video": {
+      "intemporel": "VideoHommageV1Section"
+    }
+  }
+}

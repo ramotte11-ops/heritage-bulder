@@ -22,6 +22,9 @@ export interface RepublicationBasis {
   language: Language;
   skin: Skin;
   skinVariant: SkinVariant;
+  /** 13-L1 / D-B4 — the collection of the published copy. Absent only for a
+   * basis read before the L1 migration; treated as the private one. */
+  publishedSkin?: Skin;
   publishedSkinVariant?: SkinVariant;
   slug: string;
   firstPublishedAt: string;
@@ -112,8 +115,9 @@ function effectiveContent(
   content: MemorialContent,
   videos: Record<string, VideoVersion>,
   skinVariant = basis.skinVariant,
+  skin = basis.skin,
 ) {
-  const { renderable, archived } = composeMemorial({ skin: basis.skin, skinVariant, content });
+  const { renderable, archived } = composeMemorial({ skin, skinVariant, content });
   const sections = [
     ...renderable.map((id) => ({ id, archived: false })),
     ...archived.map((id) => ({ id, archived: true })),
@@ -166,8 +170,12 @@ export function planRepublication(
   }
   const videoVersions = Object.fromEntries(Object.entries(versions).map(([id, { version }]) => [id, version]));
   const publishedVariant = basis.publishedSkinVariant ?? basis.skinVariant;
-  const changed = basis.skinVariant !== publishedVariant || canonicalJson(effectiveContent(basis, content, versions)) !==
-    canonicalJson(effectiveContent(basis, basis.published, videoPlaybackAvailable ? basis.publicVideos : {}, publishedVariant));
+  // 13-L1 / D-B4 (Chef 11 § 3): a collection change is a publishable change
+  // even when no editorial content changed.
+  const publishedSkin = basis.publishedSkin ?? basis.skin;
+  const changed = basis.skin !== publishedSkin || basis.skinVariant !== publishedVariant ||
+    canonicalJson(effectiveContent(basis, content, versions)) !==
+    canonicalJson(effectiveContent(basis, basis.published, videoPlaybackAvailable ? basis.publicVideos : {}, publishedVariant, publishedSkin));
   let state: RepublicationState = changed ? "ready" : "unchanged";
   if (!photosReady) state = "mediaUnavailable";
   if (videoIssue) state = videoIssue;
@@ -180,6 +188,8 @@ export function planRepublication(
     digest: createHash("sha256").update(canonicalJson({
       content, videoVersions, revision: basis.revision, publishedAt: basis.publishedAt,
       accessLevel: basis.accessLevel, language: basis.language, skin: basis.skin, skinVariant: basis.skinVariant, publishedVariant,
+      // 13-L1: a confirmation shown for another published collection is stale.
+      ...(basis.publishedSkin === undefined ? {} : { publishedSkin: basis.publishedSkin }),
       slug: basis.slug, firstPublishedAt: basis.firstPublishedAt,
     })).digest("hex"),
   };

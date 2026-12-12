@@ -1,7 +1,7 @@
 import type { Language } from "@/config/languages";
 import type { SectionId } from "@/config/sections";
 import type { Skin, SkinVariant } from "@/config/skins";
-import type { RendererKey } from "@/config/memorial-section-renderers";
+import { rendererServesSkin, type RendererKey } from "@/config/memorial-section-renderers";
 import type { MemorialContent } from "@/types/memorial";
 import { EMPTY_HERO_CONTENT } from "@/types/hero";
 import type { HeroIntemporelProps } from "@/components/memorial/hero/HeroIntemporel";
@@ -49,7 +49,11 @@ import type { MediaResolver } from "./media-resolver";
  * `photo={null}`, no other skin.
  *
  * Every renderer hard-codes `SkinScope skin="intemporel"`, so each
- * adapter also refuses any other skin.
+ * adapter also refuses any other skin. 13-L1: that refusal is now read
+ * from the renderer's own declaration (`RENDERER_SKINS` in
+ * config/memorial-section-renderers.ts) instead of a literal per adapter;
+ * every existing renderer still declares Intemporel only, so the outcome
+ * is unchanged.
  */
 
 export interface RendererPropsMap {
@@ -106,7 +110,7 @@ function refuse(reason: AssemblyFailureReason): { ok: false; reason: AssemblyFai
 }
 
 export const adaptHeroIntemporel: RendererAdapter<"HeroIntemporel"> = async (context) => {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+  if (!rendererServesSkin("HeroIntemporel", context.skin)) return refuse("skinMismatch");
 
   const read = inspectHero(context.content);
   if (read.status !== "valid") return refuse("contentUnreadable");
@@ -142,8 +146,11 @@ export const adaptHeroIntemporel: RendererAdapter<"HeroIntemporel"> = async (con
  * no name, no announcement. QG D3: the Hero's name is the Memorial's
  * only <h1>, so the Avis sits at `section` level.
  */
-function adaptDeathNotice(context: AdapterContext): AdapterResult<"DeathNoticeIntemporel" | "DeathNoticeV2"> {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+function adaptDeathNotice(
+  key: "DeathNoticeIntemporel" | "DeathNoticeV2",
+  context: AdapterContext,
+): AdapterResult<"DeathNoticeIntemporel" | "DeathNoticeV2"> {
+  if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
 
   const hero = inspectHero(context.content);
   if (hero.status !== "valid" || hero.hero.displayName === null) return refuse("contentUnreadable");
@@ -167,14 +174,14 @@ function adaptDeathNotice(context: AdapterContext): AdapterResult<"DeathNoticeIn
 
 /** V1 — kept registered as the rollback target only. */
 export const adaptDeathNoticeIntemporel: RendererAdapter<"DeathNoticeIntemporel"> = async (context) =>
-  adaptDeathNotice(context);
+  adaptDeathNotice("DeathNoticeIntemporel", context);
 
 /** Avis de décès V2 — exactly the V1 contract (same matters, same
  * refusals, same props): only the renderer differs. */
-export const adaptDeathNoticeV2: RendererAdapter<"DeathNoticeV2"> = async (context) => adaptDeathNotice(context);
+export const adaptDeathNoticeV2: RendererAdapter<"DeathNoticeV2"> = async (context) => adaptDeathNotice("DeathNoticeV2", context);
 
 export const adaptCeremonyIntemporel: RendererAdapter<"CeremonyIntemporel"> = async (context) => {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+  if (!rendererServesSkin("CeremonyIntemporel", context.skin)) return refuse("skinMismatch");
   if (inspectCeremony(context.content).status !== "valid") return refuse("contentUnreadable");
 
   return {
@@ -187,7 +194,7 @@ export const adaptCeremonyIntemporel: RendererAdapter<"CeremonyIntemporel"> = as
  * `ceremony` contract. Desktop Dark remains identifiable as provisional
  * through the renderer's unchanged token status. */
 export const adaptCeremonyV2: RendererAdapter<"CeremonyV2"> = async (context) => {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+  if (!rendererServesSkin("CeremonyV2", context.skin)) return refuse("skinMismatch");
   const inspected = inspectCeremony(context.content);
   if (inspected.status !== "valid") return refuse("contentUnreadable");
 
@@ -237,8 +244,11 @@ export function lifeStoryRendererContent(content: MemorialContent): MemorialCont
  * renderable (the renderer's HERITAGE fallbacks). Only a CORRUPTED
  * matter is refused — its fallback would stand in for the family's own
  * text. */
-function adaptLifeStory(context: AdapterContext): AdapterResult<"RecitDeVieIntemporel" | "RecitDeVieV2"> {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+function adaptLifeStory(
+  key: "RecitDeVieIntemporel" | "RecitDeVieV2",
+  context: AdapterContext,
+): AdapterResult<"RecitDeVieIntemporel" | "RecitDeVieV2"> {
+  if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
   if (
     inspectPersonWords(context.content).status === "corrupted" ||
     inspectLovedThings(context.content).status === "corrupted" ||
@@ -253,11 +263,11 @@ function adaptLifeStory(context: AdapterContext): AdapterResult<"RecitDeVieIntem
   };
 }
 
-export const adaptRecitDeVieIntemporel: RendererAdapter<"RecitDeVieIntemporel"> = async (context) => adaptLifeStory(context);
+export const adaptRecitDeVieIntemporel: RendererAdapter<"RecitDeVieIntemporel"> = async (context) => adaptLifeStory("RecitDeVieIntemporel", context);
 
 /** Récit de vie V2 — exactly the same contract as the V1 adapter (same
  * matters, same refusals, same props): only the renderer differs. */
-export const adaptRecitDeVieV2: RendererAdapter<"RecitDeVieV2"> = async (context) => adaptLifeStory(context);
+export const adaptRecitDeVieV2: RendererAdapter<"RecitDeVieV2"> = async (context) => adaptLifeStory("RecitDeVieV2", context);
 
 /**
  * Traditions & repères V2 (M1) — the family's confirmed repères
@@ -271,7 +281,7 @@ export const adaptRecitDeVieV2: RendererAdapter<"RecitDeVieV2"> = async (context
  * The Hero's name is the Memorial's only <h1> (QG D3): `section` level.
  */
 export const adaptTraditionsV2: RendererAdapter<"TraditionsV2"> = async (context) => {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+  if (!rendererServesSkin("TraditionsV2", context.skin)) return refuse("skinMismatch");
 
   const traditions = inspectTraditions(context.content);
   if (traditions.status !== "valid" || traditions.traditions.entries.length === 0) {
@@ -333,7 +343,7 @@ function isNaturalSide(value: number | null | undefined): value is number {
  * renderer — never a storage path or any other internal column.
  */
 export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = async (context) => {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+  if (!rendererServesSkin("GalleryIntemporel", context.skin)) return refuse("skinMismatch");
 
   const gallery = inspectGallery(context.content);
   if (gallery.status !== "valid") return refuse("contentUnreadable");
@@ -389,7 +399,7 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
  * translation.
  */
 export const adaptSymbolicOfferingsV1Section: RendererAdapter<"SymbolicOfferingsV1Section"> = async (context) => {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+  if (!rendererServesSkin("SymbolicOfferingsV1Section", context.skin)) return refuse("skinMismatch");
   if (!isSectionAvailableInLanguage("symbolicOfferings", context.language)) return refuse("textUnavailable");
   return { ok: true, props: { skinVariant: context.skinVariant, language: context.language } };
 };
@@ -402,7 +412,7 @@ export const adaptSymbolicOfferingsV1Section: RendererAdapter<"SymbolicOfferings
  * démonstration M7 (O10). Choix illisibles : pas de rubrique.
  */
 export const adaptContributionsV1Section: RendererAdapter<"ContributionsV1Section"> = async (context) => {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+  if (!rendererServesSkin("ContributionsV1Section", context.skin)) return refuse("skinMismatch");
   if (!isSectionAvailableInLanguage("testimonials", context.language)) return refuse("textUnavailable");
   const settings = inspectContributionsSettings(context.content);
   if (settings.status === "corrupted") return refuse("contentUnreadable");
@@ -420,7 +430,7 @@ export const adaptContributionsV1Section: RendererAdapter<"ContributionsV1Sectio
  * son hôte. Contenu illisible ou vide : pas de rubrique.
  */
 export const adaptVideoHommageV1Section: RendererAdapter<"VideoHommageV1Section"> = async (context) => {
-  if (context.skin !== "intemporel") return refuse("skinMismatch");
+  if (!rendererServesSkin("VideoHommageV1Section", context.skin)) return refuse("skinMismatch");
   if (!isSectionAvailableInLanguage("video", context.language)) return refuse("textUnavailable");
   const video = inspectVideoContent(context.content);
   if (video.status !== "valid" || video.items.length === 0) return refuse("contentUnreadable");

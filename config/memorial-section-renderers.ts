@@ -90,6 +90,34 @@ export const SECTION_RENDERERS: Readonly<
   video: { intemporel: "VideoHommageV1Section" },
 };
 
+/**
+ * 13-L1 (contrat V1.1 § 3.2) — the skins each renderer actually serves.
+ * Every renderer adapter refuses a skin its renderer does not declare here
+ * (`skinMismatch`), instead of restating a literal. All existing renderers
+ * are Intemporel renderers. An Épure renderer joins this table, and the
+ * `epure` column of `SECTION_RENDERERS`, only once its `epure-light` tokens
+ * are validated (contrat V1.1 § 3.9) — never before.
+ */
+export const RENDERER_SKINS: Readonly<Record<RendererKey, readonly Skin[]>> = {
+  HeroIntemporel: ["intemporel"],
+  DeathNoticeIntemporel: ["intemporel"],
+  DeathNoticeV2: ["intemporel"],
+  CeremonyIntemporel: ["intemporel"],
+  CeremonyV2: ["intemporel"],
+  RecitDeVieIntemporel: ["intemporel"],
+  RecitDeVieV2: ["intemporel"],
+  TraditionsV2: ["intemporel"],
+  GalleryIntemporel: ["intemporel"],
+  SymbolicOfferingsV1Section: ["intemporel"],
+  ContributionsV1Section: ["intemporel"],
+  VideoHommageV1Section: ["intemporel"],
+};
+
+/** False for an unresolved skin (`null`): never served, never another skin. */
+export function rendererServesSkin(key: RendererKey, skin: Skin | null): boolean {
+  return skin !== null && RENDERER_SKINS[key].includes(skin);
+}
+
 /** The renderer for this section in this skin, or `null` when none
  * exists (including an unresolved skin). Never falls back to another
  * skin. */

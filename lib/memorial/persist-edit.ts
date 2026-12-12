@@ -9,6 +9,8 @@ import {
   type MemorialMutationClaim,
 } from "./edit-authorization";
 import type { MemorialContent } from "@/types/memorial";
+import { isCollectionId } from "@/config/skins";
+import { canUseCollection } from "./collection-access";
 
 export interface VerifiedMemorialOwner {
   memorialId: string;
@@ -77,7 +79,7 @@ export async function commitAuthorizedConfigurationEdit(input: {
   repository: MemorialEditRepository;
   access: VerifiedMemorialOwner;
   snapshot: MemorialEditSnapshot;
-  target: "language" | "skinVariant";
+  target: "language" | "skinVariant" | "skin";
   expectedValue?: string | null;
   value: string;
   mutations: readonly MemorialMutationClaim[];
@@ -87,6 +89,21 @@ export async function commitAuthorizedConfigurationEdit(input: {
   if (input.mutations.length === 0) return;
 
   authorize(input.snapshot, input.mutations);
+
+  // 13-L1 — a NEW collection choice passes the one server-side availability
+  // control, with the session-resolved owner as actor (Chef 11 § 7). Moving
+  // between the Intemporel offer's two collections only; the SQL function
+  // re-checks the offer and the lifecycle under the memorial lock.
+  if (input.target === "skin") {
+    const from = input.snapshot.skin;
+    if (
+      !isCollectionId(from) ||
+      !isCollectionId(input.value) ||
+      !canUseCollection(input.value, { ownerId: input.access.ownerId })
+    ) {
+      throw new Error("Memorial edit refused: collection_unavailable.");
+    }
+  }
 
   await input.repository.commitConfiguration({
     memorialId: input.access.memorialId,
@@ -99,7 +116,9 @@ export async function commitAuthorizedConfigurationEdit(input: {
         ? input.expectedValue ?? null
         : input.target === "language"
           ? input.snapshot.language
-          : input.snapshot.skinVariant,
+          : input.target === "skin"
+            ? input.snapshot.skin
+            : input.snapshot.skinVariant,
     value: input.value,
     mutationTargets: auditTargets(input.mutations),
   });

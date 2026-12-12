@@ -32,7 +32,7 @@ export interface ConfigurationEditCommit {
   ownerId: string;
   expectedStatus: MemorialStatus;
   expectedFirstPublishedAt: string | null;
-  target: "language" | "skinVariant";
+  target: "language" | "skinVariant" | "skin";
   expectedValue: string | null;
   value: string;
   mutationTargets: readonly string[];

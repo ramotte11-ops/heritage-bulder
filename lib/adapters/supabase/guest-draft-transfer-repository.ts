@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Language } from "@/config/languages";
-import type { SkinVariant } from "@/config/skins";
+import type { Skin, SkinVariant } from "@/config/skins";
 import type {
   BeginGuestTransferRow,
   GuestDraftTransferRepository,
@@ -104,13 +104,17 @@ export class SupabaseGuestDraftTransferRepository implements GuestDraftTransferR
     sourceRevision: number;
     skinVariant: SkinVariant;
     language: Language | null;
+    skinId: Skin | null;
   }): Promise<BeginGuestTransferRow> {
-    const { data, error } = await this.client.rpc("begin_guest_draft_transfer_v1", {
+    // 13-L1 — v2 carries the collection; null keeps the v1 behaviour
+    // (Intemporel). The v1 function stays in the database, untouched.
+    const { data, error } = await this.client.rpc("begin_guest_draft_transfer_v2", {
       p_owner_id: input.ownerId,
       p_transfer_key: input.transferKey,
       p_source_revision: input.sourceRevision,
       p_skin_variant: input.skinVariant,
       p_language: input.language,
+      p_skin_id: input.skinId,
     });
     if (error) throw error;
 

@@ -1,6 +1,7 @@
 import type { AccessLevel } from "@/config/access-levels";
 import type { Language } from "@/config/languages";
 import type { Skin, SkinVariant } from "@/config/skins";
+import { canPublishCollection } from "./collection-access";
 import { assembleMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import type { MediaResolver } from "@/lib/memorial/assembly/media-resolver";
 import { inspectHero } from "@/lib/memorial/hero";
@@ -154,6 +155,13 @@ export async function publishFromPreview(
   const firstPublication = snapshot.status === "draft" && snapshot.firstPublishedAt === null;
   const alreadyPublished = snapshot.status === "published" && snapshot.firstPublishedAt !== null;
   if (!firstPublication && !alreadyPublished) return { ok: false, code: "invalid_transition" };
+
+  // 13-L1 (Chef 11 § 7): a draft prepared while a collection was open cannot
+  // bypass a later closure. The first publication rechecks availability for
+  // the session-resolved owner, before any write.
+  if (firstPublication && !canPublishCollection(snapshot.skin, null, { ownerId: input.ownerId })) {
+    return { ok: false, code: "not_publishable" };
+  }
 
   // The slug is NOT required here (v4 generates it); a stored slug must still be well-formed.
   if (snapshot.language === null || (snapshot.slug !== null && snapshot.slug.trim() === "")) {

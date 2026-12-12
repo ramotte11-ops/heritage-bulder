@@ -46,11 +46,19 @@ export interface OfferDefinition {
   /** Non-empty. The set of skins this offer grants access to — see this
    * file's docstring for why it's an array rather than a single skin. */
   allowedSkins: readonly Skin[];
+  /** 13-L1 — the TECHNICAL value used when a memorial is created and no
+   * collection has been chosen yet (activation, free creation). Always a
+   * member of `allowedSkins`. It never overwrites a collection already
+   * chosen (14-MC-02) and never imposes a choice on the family: the
+   * collection is chosen in the Builder (contrat V1.1 § 3.11). */
+  defaultSkin: Skin;
 }
 
 export const OFFERS: Record<OfferId, OfferDefinition> = {
-  intemporel: { memorialType: "person", allowedSkins: ["intemporel"] },
-  musulman: { memorialType: "person", allowedSkins: ["musulman"] },
-  juif: { memorialType: "person", allowedSkins: ["juif"] },
-  hindou: { memorialType: "person", allowedSkins: ["hindou"] },
+  // 13-L1: one offer, one price, two artistic collections (avenant V1.2
+  // art. 2). Épure availability to new choices: lib/memorial/collection-access.ts.
+  intemporel: { memorialType: "person", allowedSkins: ["intemporel", "epure"], defaultSkin: "intemporel" },
+  musulman: { memorialType: "person", allowedSkins: ["musulman"], defaultSkin: "musulman" },
+  juif: { memorialType: "person", allowedSkins: ["juif"], defaultSkin: "juif" },
+  hindou: { memorialType: "person", allowedSkins: ["hindou"], defaultSkin: "hindou" },
 };
