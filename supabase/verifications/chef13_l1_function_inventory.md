@@ -226,3 +226,25 @@ supprimé est donc celle constatée dans `memorials.skin_id`.
     where memorial_id = p_memorial_id;
  end;
 ```
+
+## Retour arrière conditionnel — sécurisation 13-L1-R1 (réserve Chef 11 13-L1-S5-01)
+
+Fichier : `supabase/rollbacks/20261214090000_chef13_l1_epure_collection_foundation.down.sql`.
+La migration principale est inchangée (SHA-256 `8682d17d769b438c797fbd82d453908d6529a48023d794429aee452a71b4b707`).
+
+| Étape | Contenu |
+|---|---|
+| 1 | `begin;` — une seule transaction, tout ou rien |
+| 2 | refus hors `READ COMMITTED` (SQLSTATE 25000) : la garde lit toujours les données committées au moment de son exécution, jamais un instantané antérieur aux verrous |
+| 3 | `set local lock_timeout = '5s'` : attente bornée ; au-delà, arrêt 55P03 et annulation intégrale, sans interrompre la transaction qui détient le verrou |
+| 4 | `lock table public.memorials, public.memorial_published_snapshots, public.memorial_edit_audit_events in access exclusive mode` — une instruction, ordre fixe (celui des contrats existants : mémorial, instantané, audit), mode final d'emblée : aucune montée de verrou ensuite (toutes les DDL suivantes portent sur ces tables ou sur des fonctions) |
+| 5 | garde inchangée, quatre conditions, SQLSTATE 55000 ; avis `13-L1 rollback: locks held, guard passed` |
+| 6 | définitions historiques rejouées, droits réémis après C3, suppression de la v2, du déclencheur, de la fonction d'amorçage et de la colonne, CHECK à quatre valeurs |
+| 7 | `commit;` — libération des verrous |
+
+Impact opérationnel (Chef 15) : pendant l'exécution et l'attente bornée, lectures et
+écritures de ces trois tables patientent ; exécution en maintenance isolée, après le
+retour du code applicatif antérieur ou avec Épure fermée.
+
+Recette : `scripts/db/epure-rollback-s5-contract.sh` (cas A à E et cas B' « verrous
+indisponibles »), sur PostgreSQL jetable, via `npm run db:test`.

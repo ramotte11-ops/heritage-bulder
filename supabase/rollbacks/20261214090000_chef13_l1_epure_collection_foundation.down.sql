@@ -18,8 +18,44 @@
 --
 -- La colonne memorial_published_snapshots.skin_id n'est retirée que si
 -- chaque valeur est égale à memorials.skin_id (aucune information perdue).
+--
+-- 13-L1-R1 (réserve Chef 11 13-L1-S5-01) — STABILITÉ DE LA GARDE :
+--   1. Le script exige READ COMMITTED : chaque instruction voit alors les
+--      données committées au moment où elle s'exécute ; aucun instantané
+--      antérieur aux verrous ne peut être réutilisé par la garde.
+--   2. Les trois tables examinées par la garde sont verrouillées en
+--      ACCESS EXCLUSIVE, en UNE instruction, avant la garde et jusqu'au
+--      commit. Ordre fixe : memorials, memorial_published_snapshots,
+--      memorial_edit_audit_events — l'ordre des contrats existants (verrou
+--      du mémorial, puis instantané, puis audit). Toutes les opérations DDL
+--      qui suivent portent sur ces tables ou sur des fonctions : aucun
+--      verrou n'est renforcé plus tard dans la transaction.
+--   3. lock_timeout = 5 s : si une transaction en cours (familiale ou
+--      autre) tient l'une des tables, le script ATTEND au plus 5 s qu'elle
+--      se termine normalement, puis s'arrête (SQLSTATE 55P03) et la
+--      transaction est annulée en entier — aucune modification partielle,
+--      aucune transaction tierce interrompue. Relancer plus tard.
+--   Impact : pendant l'exécution (et l'attente bornée), lectures et
+--   écritures de ces tables patientent — maintenance isolée (Chef 15).
+--   Les quatre conditions de refus et le SQLSTATE 55000 sont inchangés.
 begin;
 
+do $isolation$
+begin
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception '13-L1 rollback requires READ COMMITTED (found %)', current_setting('transaction_isolation')
+      using errcode = '25000';
+  end if;
+end;
+$isolation$;
+
+set local lock_timeout = '5s';
+
+lock table public.memorials, public.memorial_published_snapshots, public.memorial_edit_audit_events
+  in access exclusive mode;
+
+-- Garde : exécutée APRÈS l'acquisition des trois verrous ; plus aucune
+-- écriture concurrente ne peut s'intercaler avant le commit.
 do $guard$
 begin
   if exists (select 1 from public.memorials where skin_id = 'epure')
@@ -32,6 +68,7 @@ begin
     raise exception '13-L1 rollback refused: Epure data or a collection change exists; keep the schema, close Epure to new choices, correct with a new migration'
       using errcode = '55000';
   end if;
+  raise notice '13-L1 rollback: locks held, guard passed';
 end;
 $guard$;
 
