@@ -10,6 +10,8 @@ import {
   isHeroShortPhraseWithinLimit,
   setHeroBirth,
   setHeroCrop,
+  setHeroCollectionCrop,
+  type HeroCropCollection,
   setHeroDeath,
   setHeroDisplayName,
   setHeroPhotoMedia,
@@ -582,6 +584,24 @@ export function writeHeroCrop(content: MemorialContent, crop: HeroCrop | null): 
   const inspected = inspectHero(content);
   if (inspected.status === "corrupted") return { ok: false, reason: "corrupted" };
   const result = setHeroCrop(inspected.hero, crop);
+  if (!result.ok) return { ok: false, reason: result.reason };
+  return { ok: true, content: updateHero(content, result.hero) };
+}
+
+/**
+ * 13-L2 — T07's double crop: writes ONE collection's crop of the current
+ * photo (Intemporel = the historical `crop`, Épure = `cropsBySkin.epure`),
+ * leaving the other untouched. Same refusals as `writeHeroCrop`, plus the
+ * collection's zoom floor.
+ */
+export function writeHeroCollectionCrop(
+  content: MemorialContent,
+  collection: HeroCropCollection,
+  crop: HeroCrop | null,
+): HeroFieldWriteResult {
+  const inspected = inspectHero(content);
+  if (inspected.status === "corrupted") return { ok: false, reason: "corrupted" };
+  const result = setHeroCollectionCrop(inspected.hero, collection, crop);
   if (!result.ok) return { ok: false, reason: result.reason };
   return { ok: true, content: updateHero(content, result.hero) };
 }

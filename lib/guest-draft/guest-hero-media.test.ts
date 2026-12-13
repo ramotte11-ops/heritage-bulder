@@ -296,3 +296,59 @@ describe("guest Hero local media", () => {
     });
   });
 });
+
+describe("13-L2 — double cadrage invité (port local)", () => {
+  const crop = { focalX: 0.35, focalY: 0.7, zoom: 1.4 };
+  const epure = { focalX: 0.5, focalY: 0, zoom: 0.9 };
+
+  async function cropped() {
+    const h = harness();
+    await savePreparedGuestHeroPhoto(h.options(), prepared(), 0);
+    await completeGuestHeroPhoto(h.options(), 1);
+    return h;
+  }
+
+  it("mémorise les deux cadrages et les relit après rechargement", async () => {
+    const h = await cropped();
+    await expect(saveGuestHeroCrop(h.options(), crop, 2, { epure })).resolves.toMatchObject({ status: "saved", revision: 3 });
+    const reloaded = await loadGuestHeroPhoto(h.store, structuredClone(h.draft()));
+    expect(reloaded).toMatchObject({ crop, cropsBySkin: { epure } });
+    await completeGuestHeroCrop(h.options(), crop, 3, { epure });
+    expect(resolveGuestBuilderStage(h.draft())).toBe("heroReveal");
+  });
+
+  it("l'outil simple (cropsBySkin omis) ne supprime jamais le cadrage Épure", async () => {
+    const h = await cropped();
+    await saveGuestHeroCrop(h.options(), crop, 2, { epure });
+    await saveGuestHeroCrop(h.options(), { ...crop, zoom: 1.2 }, 3);
+    await completeGuestHeroCrop(h.options(), { ...crop, zoom: 1.2 }, 4);
+    const reloaded = await loadGuestHeroPhoto(h.store, structuredClone(h.draft()));
+    expect(reloaded).toMatchObject({ crop: { ...crop, zoom: 1.2 }, cropsBySkin: { epure } });
+  });
+
+  it("un brouillon historique reste sans cropsBySkin", async () => {
+    const h = await cropped();
+    await saveGuestHeroCrop(h.options(), crop, 2);
+    const reloaded = await loadGuestHeroPhoto(h.store, structuredClone(h.draft()));
+    expect(reloaded).not.toHaveProperty("cropsBySkin");
+  });
+
+  it("la révélation enregistre la collection et le cadrage Épure avec T08", async () => {
+    const h = await cropped();
+    await saveGuestHeroCrop(h.options(), crop, 2);
+    await completeGuestHeroCrop(h.options(), crop, 3);
+    await expect(completeGuestHeroReveal(h.options(), "light", 4, { skinId: "epure", cropsBySkin: { epure: { focalX: 0.5, focalY: 0, zoom: 1 } } }))
+      .resolves.toMatchObject({ status: "saved" });
+    expect(h.draft().skinId).toBe("epure");
+    const reloaded = await loadGuestHeroPhoto(h.store, structuredClone(h.draft()));
+    expect(reloaded).toMatchObject({ crop, cropsBySkin: { epure: { focalX: 0.5, focalY: 0, zoom: 1 } } });
+  });
+
+  it("révélation historique : la collection n'est pas écrite", async () => {
+    const h = await cropped();
+    await saveGuestHeroCrop(h.options(), crop, 2);
+    await completeGuestHeroCrop(h.options(), crop, 3);
+    await completeGuestHeroReveal(h.options(), "dark", 4);
+    expect(h.draft()).not.toHaveProperty("skinId");
+  });
+});

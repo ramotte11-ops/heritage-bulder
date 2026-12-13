@@ -1,5 +1,5 @@
 import type { AllowedImageMimeType } from "@/config/media";
-import type { SkinVariant } from "@/config/skins";
+import type { CollectionId, SkinVariant } from "@/config/skins";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
 import { guidedFlowProgress } from "@/lib/builder/guided-flow/engine";
 import { readGuidedFlowState, resolveHeroFlowState } from "@/lib/builder/guided-flow/hero-step";
@@ -7,8 +7,13 @@ import { humanFlowDefinition } from "@/lib/builder/guided-flow/human-steps";
 import { writeGuidedFlowState } from "@/lib/builder/guided-flow/flow-state";
 import type { LocalPhotoSnapshot, PreparedLocalPhoto } from "@/lib/media/local-photo";
 import { readHero } from "@/lib/memorial/hero";
-import type { HeroCrop } from "@/types/hero";
-import { updateGuestDraftV3, type GuestDraftPhotoAsset, type GuestDraftV3 } from "./guest-draft-v3";
+import type { HeroCrop, HeroCropsBySkin } from "@/types/hero";
+import {
+  updateGuestDraftV3,
+  type GuestDraftPhotoAsset,
+  type GuestDraftPhotoPlacement,
+  type GuestDraftV3,
+} from "./guest-draft-v3";
 import type { GuestDraftV3PhotoWriteResult, GuestDraftV3Store, GuestDraftV3WriteResult } from "./guest-draft-v3-store";
 
 export type GuestHeroMediaStore = Pick<
@@ -67,7 +72,7 @@ export function guestHeroStepProgress(draft: GuestDraftV3): number {
   return guidedFlowProgress(humanFlowDefinition(), flow);
 }
 
-function snapshot(asset: GuestDraftPhotoAsset, crop: HeroCrop | null): LocalPhotoSnapshot {
+function snapshot(asset: GuestDraftPhotoAsset, crop: HeroCrop | null, cropsBySkin?: HeroCropsBySkin): LocalPhotoSnapshot {
   if (asset.source.dimensions.status !== "known") throw new GuestHeroMediaError("unknown_dimensions");
   return {
     localId: asset.localId,
@@ -76,6 +81,7 @@ function snapshot(asset: GuestDraftPhotoAsset, crop: HeroCrop | null): LocalPhot
     width: asset.source.dimensions.width,
     height: asset.source.dimensions.height,
     crop,
+    ...(cropsBySkin === undefined ? {} : { cropsBySkin }),
   };
 }
 
@@ -87,7 +93,7 @@ export async function loadGuestHeroPhoto(
   if (reference === null || reference.placement.purpose !== "hero") return null;
   const read = await store.readPhoto(reference.localId);
   if (!read.ok) throw new GuestHeroMediaError(read.reason);
-  return snapshot(read.asset, reference.placement.crop);
+  return snapshot(read.asset, reference.placement.crop, reference.placement.cropsBySkin);
 }
 
 function savedResponse(draft: GuestDraftV3): DraftSaveResponse {
@@ -158,11 +164,25 @@ async function saveDraftUpdate(
   return savedResponse(next);
 }
 
+/** 13-L2 — the Hero placement for a new crop. `cropsBySkin` omitted keeps the
+ * stored Épure crop (the single Intemporel tool never erases it). */
+function heroPlacement(
+  current: GuestDraftPhotoPlacement,
+  crop: HeroCrop,
+  cropsBySkin: HeroCropsBySkin | undefined,
+): GuestDraftPhotoPlacement {
+  const kept = cropsBySkin ?? (current.purpose === "hero" ? current.cropsBySkin : undefined);
+  return kept === undefined || Object.keys(kept).length === 0
+    ? { purpose: "hero", crop }
+    : { purpose: "hero", crop, cropsBySkin: kept };
+}
+
 function updateFlowAndCrop(
   draft: GuestDraftV3,
   now: string,
   step: "T06" | "T07",
   crop?: HeroCrop,
+  cropsBySkin?: HeroCropsBySkin,
 ): GuestDraftV3 | null {
   const hero = findGuestHeroReference(draft);
   if (hero === null || hero.placement.purpose !== "hero") return null;
@@ -176,7 +196,7 @@ function updateFlowAndCrop(
     photos: crop === undefined
       ? draft.photos
       : draft.photos.map((photo) => photo.localId === hero.localId
-          ? { localId: photo.localId, placement: { purpose: "hero", crop } }
+          ? { localId: photo.localId, placement: heroPlacement(photo.placement, crop, cropsBySkin) }
           : photo),
   });
   return updated.ok ? updated.draft : null;
@@ -190,6 +210,7 @@ export async function saveGuestHeroCrop(
   options: GuestHeroMediaOptions,
   crop: HeroCrop,
   expectedRevision: number,
+  cropsBySkin?: HeroCropsBySkin,
 ): Promise<DraftSaveResponse> {
   const current = options.getDraft();
   if (current.revision !== expectedRevision) return { status: "conflict" };
@@ -197,7 +218,7 @@ export async function saveGuestHeroCrop(
   if (hero === null) throw new GuestHeroMediaError("photo_not_found");
   const result = await options.store.updatePhotoPlacement(
     hero.localId,
-    { purpose: "hero", crop },
+    heroPlacement(hero.placement, crop, cropsBySkin),
     expectedRevision,
     options.now(),
   );
@@ -206,14 +227,25 @@ export async function saveGuestHeroCrop(
   return savedResponse(result.draft);
 }
 
-export function completeGuestHeroCrop(options: GuestHeroMediaOptions, crop: HeroCrop, expectedRevision: number) {
-  return saveDraftUpdate(options, expectedRevision, (draft) => updateFlowAndCrop(draft, options.now(), "T07", crop));
+export function completeGuestHeroCrop(
+  options: GuestHeroMediaOptions,
+  crop: HeroCrop,
+  expectedRevision: number,
+  cropsBySkin?: HeroCropsBySkin,
+) {
+  return saveDraftUpdate(options, expectedRevision, (draft) => updateFlowAndCrop(draft, options.now(), "T07", crop, cropsBySkin));
 }
 
+/**
+ * T08 — the family's ambiance and, 13-L2, its collection. `skinId` omitted
+ * keeps the stored collection (historical callers); `cropsBySkin` written
+ * at confirmation fixes Épure's prepositioning as the family's own crop.
+ */
 export function completeGuestHeroReveal(
   options: GuestHeroMediaOptions,
   skinVariant: SkinVariant,
   expectedRevision: number,
+  choice: { skinId?: CollectionId; cropsBySkin?: HeroCropsBySkin } = {},
 ) {
   return saveDraftUpdate(options, expectedRevision, (draft) => {
     if (!isGuestHeroCropComplete(draft)) return null;
@@ -221,10 +253,19 @@ export function completeGuestHeroReveal(
       ...readGuidedFlowState(draft.content),
       T08: { status: "completed" },
     });
+    const hero = findGuestHeroReference(draft);
+    if (hero === null || hero.placement.purpose !== "hero" || hero.placement.crop === null) return null;
+    const { crop } = hero.placement;
     const updated = updateGuestDraftV3(draft, {
       now: options.now(),
       skinVariant,
+      ...(choice.skinId === undefined ? {} : { skinId: choice.skinId }),
       content,
+      ...(choice.cropsBySkin === undefined ? {} : {
+        photos: draft.photos.map((photo) => photo.localId === hero.localId
+          ? { localId: photo.localId, placement: heroPlacement(photo.placement, crop, choice.cropsBySkin) }
+          : photo),
+      }),
     });
     return updated.ok ? updated.draft : null;
   });

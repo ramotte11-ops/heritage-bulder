@@ -16,9 +16,9 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 | Sous-lot | État | Commit |
 |---|---|---|
 | L2-0 Préflight | fait | — (aucun fichier) |
-| L2-F Modèle, validations, migration additive, action `saveSkinAction` | **commité** | voir `git log` (« 13-L2-F ») |
-| L2-A Double cadrage | **en cours, non commité** — voir « Point de reprise » | — |
-| L2-B/C Sélection + révélation (Hero Épure) | à faire | — |
+| L2-F Modèle, validations, migration additive, action `saveSkinAction` | **commité** | `0ff59f0d1793d06ff3b6e7f623207da4f5af5069` |
+| L2-A Double cadrage | **commité** | voir `git log` (« 13-L2-A ») |
+| L2-B/C Sélection + révélation (Hero Épure) | à faire (prochain) | — |
 | L2-D/E Changer de style + comparaison aperçu privé | à faire | — |
 | L2-Q Contrôles, captures, rapport final | à faire | — |
 
@@ -81,35 +81,44 @@ Tests L2-F exécutés :
    hormis le plancher Intemporel 0,85, qui exige le rendu « marge Polaroid »
    (L2-B/C) avant d'être proposé dans l'outil.
 
-## Point de reprise (L2-A, non commité)
+## L2-A — réalisé
 
-Le travail L2-A en cours est conservé dans `git stash` (« 13-L2-A en cours ») et dans
-le patch `/tmp/claude-0/s/001364922684/scratchpad/l2/L2A_wip.patch` (scratchpad, non durable). Il contient :
-- `HeroCropStep.tsx` réécrit (sous-composant `HeroCropTool` par collection ;
-  `collections` en propriété ; onglets mobile / cartes Desktop ; bande « Visible sur
-  téléphone uniquement » ; écriture des deux cadrages à « Continuer ») ;
-- `BuilderScreen` : propriété `wide` (880 px à partir de 60rem) ;
-- `hero-step.ts` : `writeHeroCollectionCrop` ;
-- `local-photo.ts` et `guest-hero-media.ts` : `cropsBySkin` dans le port local
-  (omis = conservé), `completeGuestHeroReveal(…, { skinId, cropsBySkin })` ;
-- i18n fr/en/es : 21 clés 13-L2 (cadrage, sélection, révélation, style, comparaison).
+- `HeroCropStep.tsx` :
+  - un sous-composant `HeroCropTool` par collection ; la propriété `collections` choisit
+    entre l'outil simple (historique) et le double cadrage ;
+  - mobile : deux onglets, le panneau inactif est masqué ;
+  - Desktop, à partir de 60rem : deux cartes côte à côte, `BuilderScreen wide`
+    (880 px) ;
+  - Épure : fenêtre 941:1040 et plancher 0,86 ; fondu du bord bas si la photo est
+    sous-remplie ; bande « Visible sur téléphone uniquement » (E2H, Desktop seulement) ;
+  - prépositionnement : Intemporel centré, Épure en haut de la photo ;
+  - « Réinitialiser » est propre à chaque outil ;
+  - « Continuer » écrit les deux cadrages, y compris les prépositionnements jamais touchés ;
+  - aucun aperçu du Hero.
+- **Intemporel reste au plancher 1 dans l'outil** (`TOOL_PROFILES`) tant que le Hero
+  Intemporel ne dessine pas la marge Polaroid (L2-B/C). Le modèle, le serveur et la base
+  acceptent déjà 0,85. Il suffira de basculer `TOOL_PROFILES.intemporel` vers
+  `HERO_CROP_PROFILES.intemporel` dans le même commit que ce rendu, et de mettre à jour
+  les tests `slider min "1"`.
+- `builderCollectionChoices(skin, actor)` (`collection-access.ts`) : les collections
+  proposées, décidées côté serveur. Avec la liste d'acceptation vide, le résultat est
+  `["intemporel"]` pour tous : parcours de production inchangé.
+- Page authentifiée : `collections` est passé à T07. La garde `.skin` de `page.test.tsx`
+  passe de 5 à 6 lectures, et cette lecture y est nommée.
+- Parcours invité :
+  - port local `cropsBySkin` ; omis, le cadrage Épure stocké est conservé ;
+  - `GuestBuilderRuntime` relaie le cadrage ;
+  - `completeGuestHeroReveal(…, { skinId, cropsBySkin })`.
+- `hero-step.ts` : `writeHeroCollectionCrop`.
+- i18n fr/en/es : 21 clés 13-L2.
+- Tests : `HeroCropStep.double.test.tsx` (8), `collection-choices.test.ts` (4),
+  `guest-hero-media.test.ts` (+5).
 
-Pour reprendre : `git stash pop`. Il reste ensuite à :
-1. ajouter au CSS de `HeroCropStep.module.css` les classes `tool`, `tabs`, `tab`,
-   `tools`, `card`, `cardTitle`, `imageLayer`, `cropWindowEpure`, `phoneOnlyBand`
-   (onglets masqués et cartes côte à côte à partir de 60rem ; panneau inactif masqué
-   en dessous ; bande visible seulement à partir de 60rem) ;
-2. relayer `cropsBySkin` dans `GuestBuilderRuntime.tsx` (`saveCrop` / `completeCrop`,
-   `heroPhotoRef`) ;
-3. passer `collections` depuis `app/builder/[memorialId]/page.tsx` (cas `crop`),
-   via `usableSkinsForOffer` filtré aux collections ;
-4. mettre à jour `HeroCropStep.test.tsx` (le curseur min passe de 1 à 0,85 ;
-   « Réinitialiser » est maintenant dans l'outil) et ajouter des tests du double cadrage ;
-5. NE PAS proposer 0,85 en Intemporel avant le rendu « marge Polaroid »
-   (L2-B/C) : soit les deux dans le même commit, soit garder le profil historique
-   pour l'outil simple d'ici là.
+## Point de reprise
 
-## Restant après L2-A
+Arbre propre après le commit L2-A. Prochain sous-lot : **L2-B/C**.
+
+## Restant
 
 - L2-B/C :
   - composant `HeroEpure` (ressources V1.1 FINAL dans `/tmp/claude-0/s/001364922684/scratchpad/l2/epure_hero/`,

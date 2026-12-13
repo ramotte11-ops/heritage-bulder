@@ -36,6 +36,7 @@ import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewH
 import { FirstSaveNotice } from "@/components/builder/FirstSaveNotice";
 import { isPreviewUnlocked } from "@/lib/builder/guided-flow/preview-lock";
 import { resolveSkinRuntime } from "@/lib/memorial/skin-runtime";
+import { builderCollectionChoices } from "@/lib/memorial/collection-access";
 import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
 import {
   heroStepProgress,
@@ -608,6 +609,7 @@ export default async function BuilderMemorialPage({
               content={content}
               photo={cropStepData}
               persist={saveDraftAction.bind(null, access.memorialId)}
+              collections={builderCollectionChoices(resumed.memorial.skin, { ownerId: access.ownerId })}
             />
           ),
           available: previewAvailable(content),

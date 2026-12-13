@@ -3819,7 +3819,9 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
    */
   it("the legitimate `memorial.skin` reads (A03's and A09's skin guards, Étape 3's Hero-renderer check) are never used to deduce editorialContext", () => {
     const skinMatches = CODE.match(/\.skin\b/g) ?? [];
-    expect(skinMatches).toHaveLength(5); // exactly these five occurrences
+    expect(skinMatches).toHaveLength(6); // exactly these six occurrences
+    // 13-L2 — T07's double crop: the collections offered, decided server-side.
+    expect(CODE.match(/builderCollectionChoices\(resumed\.memorial\.skin, \{ ownerId: access\.ownerId \}\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/const memorialSkinId = resumed\.memorial\.skin;/g) ?? []).toHaveLength(1);
     expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(2);
     expect(CODE.match(/skin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(2);

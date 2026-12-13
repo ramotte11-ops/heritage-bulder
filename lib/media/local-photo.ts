@@ -1,7 +1,7 @@
 import type { AllowedImageMimeType } from "@/config/media";
 import type { SkinVariant } from "@/config/skins";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
-import type { HeroCrop } from "@/types/hero";
+import type { HeroCrop, HeroCropsBySkin } from "@/types/hero";
 
 export interface LocalPhotoSnapshot {
   localId: string;
@@ -10,6 +10,8 @@ export interface LocalPhotoSnapshot {
   width: number;
   height: number;
   crop: HeroCrop | null;
+  /** 13-L2 — Épure's crop of the same photo, when the family set it. */
+  cropsBySkin?: HeroCropsBySkin;
 }
 
 export interface PreparedLocalPhoto {
@@ -31,8 +33,9 @@ export interface LocalHeroPhotoPort {
 
 export interface LocalHeroCropPort {
   photo: LocalPhotoSnapshot;
-  saveCrop(crop: HeroCrop, expectedRevision: number): Promise<DraftSaveResponse>;
-  completeCrop(crop: HeroCrop, expectedRevision: number): Promise<DraftSaveResponse>;
+  /** 13-L2 — `cropsBySkin` omitted keeps the stored Épure crop untouched. */
+  saveCrop(crop: HeroCrop, expectedRevision: number, cropsBySkin?: HeroCropsBySkin): Promise<DraftSaveResponse>;
+  completeCrop(crop: HeroCrop, expectedRevision: number, cropsBySkin?: HeroCropsBySkin): Promise<DraftSaveResponse>;
   reopenPhoto(expectedRevision: number): Promise<DraftSaveResponse>;
 }
 
