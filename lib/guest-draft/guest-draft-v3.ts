@@ -1,8 +1,9 @@
 import { isLanguage, type Language } from "@/config/languages";
 import { ALLOWED_IMAGE_MIME_TYPES, type AllowedImageMimeType, type MediaPurpose } from "@/config/media";
-import { SKIN_VARIANTS, type SkinVariant } from "@/config/skins";
+import { SKIN_VARIANTS, isCollectionId, type CollectionId, type SkinVariant } from "@/config/skins";
 import { GALLERY_CAPTION_MAX_CHARACTERS, normalizeGalleryCaption } from "@/lib/memorial/gallery-content";
-import type { HeroCrop } from "@/types/hero";
+import type { HeroCrop, HeroCropsBySkin } from "@/types/hero";
+import { HERO_CROP_ZOOM_FLOOR } from "@/lib/memorial/hero";
 import type { MemorialContent } from "@/types/memorial";
 import {
   migrateGuestDraftV1ToV2,
@@ -15,7 +16,17 @@ import {
 
 export const GUEST_DRAFT_SCHEMA_VERSION = 3 as const;
 
-export type GuestDraftPhotoPlacement = GuestDraftPhotoV2["placement"];
+/**
+ * 13-L2 — V3 keeps its schema version: the double crop adds an OPTIONAL
+ * `cropsBySkin` to the Hero placement (Épure's crop of the same photo) and an
+ * optional `skinId` to the draft (the family's collection). Every existing V3
+ * draft is valid unchanged and reads as Intemporel. No V3 → V4 migration is
+ * needed for two optional fields (deviation from contrat V1.1 § 3.6, recorded
+ * in the 13-L2 report).
+ */
+export type GuestDraftPhotoPlacement =
+  | { purpose: "hero"; crop: HeroCrop | null; cropsBySkin?: HeroCropsBySkin }
+  | Extract<GuestDraftPhotoV2["placement"], { purpose: "gallery" }>;
 
 /** V3 keeps only the stable reference and its editorial placement in the draft row. */
 export interface GuestDraftPhotoReference {
@@ -65,6 +76,8 @@ export interface GuestDraftV3 {
   updatedAt: string;
   language: Language | null;
   skinVariant: SkinVariant | null;
+  /** 13-L2 — the family's artistic collection; absent or `null` = Intemporel. */
+  skinId?: CollectionId | null;
   transfer: GuestDraftTransferCheckpoint;
   content: MemorialContent;
   /** Array order remains the family's Gallery order. */
@@ -84,6 +97,7 @@ export interface UpdateGuestDraftV3Input {
   now: string;
   language?: Language | null;
   skinVariant?: SkinVariant | null;
+  skinId?: CollectionId | null;
   transfer?: GuestDraftTransferCheckpoint;
   content?: MemorialContent;
   photos?: GuestDraftPhotoReference[];
@@ -176,16 +190,27 @@ function containsServerMediaReference(content: MemorialContent): boolean {
   return !Array.isArray(gallery.items) || gallery.items.length > 0;
 }
 
-function isCrop(value: unknown): value is HeroCrop {
+/** 13-L2 — the collection's zoom floor (Intemporel 0,85, Épure 0,86), the
+ * same one the Builder, the server and the database apply. */
+function isCrop(value: unknown, floor: number = HERO_CROP_ZOOM_FLOOR.intemporel): value is HeroCrop {
   return isPlainObject(value)
     && Number.isFinite(value.focalX) && (value.focalX as number) >= 0 && (value.focalX as number) <= 1
     && Number.isFinite(value.focalY) && (value.focalY as number) >= 0 && (value.focalY as number) <= 1
-    && Number.isFinite(value.zoom) && (value.zoom as number) >= 1;
+    && Number.isFinite(value.zoom) && (value.zoom as number) >= floor;
+}
+
+function isCropsBySkin(value: unknown): value is HeroCropsBySkin {
+  return isPlainObject(value)
+    && Object.keys(value).every((key) => key === "epure")
+    && (value.epure === undefined || isCrop(value.epure, HERO_CROP_ZOOM_FLOOR.epure));
 }
 
 function isPlacement(value: unknown): value is GuestDraftPhotoPlacement {
   if (!isPlainObject(value)) return false;
-  if (value.purpose === "hero") return value.crop === null || isCrop(value.crop);
+  if (value.purpose === "hero") {
+    return (value.crop === null || isCrop(value.crop))
+      && (value.cropsBySkin === undefined || isCropsBySkin(value.cropsBySkin));
+  }
   if (value.purpose !== "gallery") return false;
   const caption = normalizeGalleryCaption(value.caption);
   return caption.ok && caption.caption === value.caption
@@ -223,6 +248,7 @@ export function validateGuestDraftV3(value: unknown): GuestDraftV3ValidationResu
   if (containsServerMediaReference(value.content as MemorialContent)) return { ok: false, reason: "server_media_reference" };
   if (value.language !== null && (typeof value.language !== "string" || !isLanguage(value.language))) return { ok: false, reason: "invalid_configuration" };
   if (value.skinVariant !== null && (typeof value.skinVariant !== "string" || !ALLOWED_SKIN_VARIANTS.has(value.skinVariant))) return { ok: false, reason: "invalid_configuration" };
+  if (value.skinId !== undefined && value.skinId !== null && !isCollectionId(value.skinId)) return { ok: false, reason: "invalid_configuration" };
   if (!isTransferCheckpoint(value.transfer, value.revision as number)) return { ok: false, reason: "invalid_transfer_checkpoint" };
   if (!Array.isArray(value.photos) || !value.photos.every(isPhotoReference)) return { ok: false, reason: "invalid_photo" };
   const photos = value.photos as GuestDraftPhotoReference[];
@@ -289,6 +315,7 @@ export function updateGuestDraftV3(current: GuestDraftV3, input: UpdateGuestDraf
     updatedAt: input.now,
     language: input.language === undefined ? current.language : input.language,
     skinVariant: input.skinVariant === undefined ? current.skinVariant : input.skinVariant,
+    ...(input.skinId === undefined ? {} : { skinId: input.skinId }),
     transfer: input.transfer ?? current.transfer,
     content: input.content ?? current.content,
     photos: input.photos ?? current.photos,

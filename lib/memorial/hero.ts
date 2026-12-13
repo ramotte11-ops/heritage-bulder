@@ -5,6 +5,7 @@ import {
   HERO_CROP_NEUTRAL_ZOOM,
   type HeroContent,
   type HeroCrop,
+  type HeroCropsBySkin,
   type HeroDate,
   type HeroPhoto,
 } from "@/types/hero";
@@ -234,7 +235,24 @@ function parseHeroPhoto(raw: unknown): Parsed<HeroPhoto | null> {
   const crop = parseHeroCrop(raw.crop);
   if (crop === INVALID) return INVALID;
 
-  return { mediaId, crop };
+  // 13-L2 — additive: absent on every historical Hero, and then never added.
+  if (raw.cropsBySkin === undefined) return { mediaId, crop };
+  const cropsBySkin = parseHeroCropsBySkin(raw.cropsBySkin);
+  if (cropsBySkin === INVALID) return INVALID;
+  return { mediaId, crop, cropsBySkin };
+}
+
+/** 13-L2 — `{ epure?: HeroCrop }` and nothing else: an unknown collection key,
+ * a `null` or a malformed crop is refused, never silently dropped. */
+function parseHeroCropsBySkin(raw: unknown): Parsed<HeroCropsBySkin> {
+  if (!isPlainObject(raw)) return INVALID;
+  for (const key of Object.keys(raw)) {
+    if (key !== "epure") return INVALID;
+  }
+  if (raw.epure === undefined) return {};
+  const epure = parseHeroCrop(raw.epure);
+  if (epure === INVALID || epure === null) return INVALID;
+  return { epure };
 }
 
 // ---------------------------------------------------------------------
@@ -501,14 +519,80 @@ export function setHeroPhotoMedia(hero: HeroContent, mediaId: string | null): He
  * point, not invalid input.
  */
 export function setHeroCrop(hero: HeroContent, crop: HeroCrop | null): HeroUpdateResult {
+  return setHeroCollectionCrop(hero, "intemporel", crop);
+}
+
+/**
+ * 13-L2 — the family's zoom floor per collection, enforced wherever a crop
+ * is WRITTEN (Builder, guest draft, server, database). Reading stays as
+ * permissive as before (`zoom > 0`): a stored value is never refused on
+ * display, the geometry clamps it.
+ */
+export const HERO_CROP_ZOOM_FLOOR: Readonly<Record<HeroCropCollection, number>> = {
+  intemporel: 0.85,
+  epure: 0.86,
+};
+export const HERO_CROP_ZOOM_CEILING = 3;
+
+export type HeroCropCollection = "intemporel" | "epure";
+
+export function isHeroCropWithinFloor(crop: HeroCrop, collection: HeroCropCollection): boolean {
+  return crop.zoom >= HERO_CROP_ZOOM_FLOOR[collection] && crop.zoom <= HERO_CROP_ZOOM_CEILING;
+}
+
+/** 13-L2 — the crop of the current photo for one collection: Intemporel reads
+ * the historical `crop`, Épure `cropsBySkin.epure`; `null` when not set. */
+export function readHeroCollectionCrop(hero: HeroContent, collection: HeroCropCollection): HeroCrop | null {
+  if (hero.photo === null) return null;
+  return collection === "intemporel" ? hero.photo.crop : hero.photo.cropsBySkin?.epure ?? null;
+}
+
+/**
+ * T07 / 13-L2 — sets one collection's crop for the CURRENTLY referenced
+ * photo, leaving the other collection's crop untouched. Same no-op rule as
+ * the historical `setHeroCrop` when no photo is selected. A crop below the
+ * collection's floor is refused. `null` clears it (Épure: drops the key,
+ * so the stored shape goes back to exactly what it was before).
+ */
+export function setHeroCollectionCrop(
+  hero: HeroContent,
+  collection: HeroCropCollection,
+  crop: HeroCrop | null,
+): HeroUpdateResult {
   if (hero.photo === null) {
     return { ok: true, hero };
   }
 
   const parsed = parseHeroCrop(crop);
   if (parsed === INVALID) return { ok: false, reason: "photo" };
+  if (parsed !== null && !isHeroCropWithinFloor(parsed, collection)) return { ok: false, reason: "photo" };
 
-  return { ok: true, hero: { ...hero, photo: { ...hero.photo, crop: parsed } } };
+  if (collection === "intemporel") {
+    return { ok: true, hero: { ...hero, photo: { ...hero.photo, crop: parsed } } };
+  }
+  const rest = { ...(hero.photo.cropsBySkin ?? {}) };
+  delete rest.epure;
+  const cropsBySkin: HeroCropsBySkin = parsed === null ? rest : { ...rest, epure: parsed };
+  const photo: HeroPhoto = { mediaId: hero.photo.mediaId, crop: hero.photo.crop };
+  return {
+    ok: true,
+    hero: {
+      ...hero,
+      photo: Object.keys(cropsBySkin).length === 0 ? photo : { ...photo, cropsBySkin },
+    },
+  };
+}
+
+/**
+ * 13-L2 — server-side check of the zoom floors on a Hero about to be
+ * written: every crop present must respect its collection's floor and
+ * ceiling. A Hero that cannot be parsed is left to the existing rules.
+ */
+export function heroCropsRespectFloors(hero: HeroContent): boolean {
+  if (hero.photo === null) return true;
+  if (hero.photo.crop !== null && !isHeroCropWithinFloor(hero.photo.crop, "intemporel")) return false;
+  const epure = hero.photo.cropsBySkin?.epure;
+  return epure === undefined || isHeroCropWithinFloor(epure, "epure");
 }
 
 // ---------------------------------------------------------------------
