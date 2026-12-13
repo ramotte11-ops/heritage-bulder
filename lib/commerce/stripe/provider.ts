@@ -12,8 +12,10 @@
  * Checkout ; inventaire paginé des sessions. 10-C.2 : CRÉATION d'un prix
  * (jamais de modification de montant : Stripe ne le permet pas), recherche
  * par clé de recherche, et DÉSIGNATION du prix courant par transfert de la
- * clé de recherche configurée. Aucune écriture de remboursement, de coupon
- * ni de produit.
+ * clé de recherche configurée. Aucune écriture de coupon ni de produit.
+ * 10-C.4-B ajoute l'unique écriture de remboursement, isolée
+ * derrière une demande durable, une garde fermée par défaut et une clé
+ * d'idempotence immuable.
  */
 
 /**
@@ -169,6 +171,18 @@ export interface ProviderRefund {
   currency: string;
   paymentIntentId: string | null;
   chargeId: string | null;
+  /** Secondes Unix de création chez le fournisseur. */
+  created: number;
+  /** Corrélation HERITAGE, absente pour un remboursement externe. */
+  heritageRefundRequestId: string | null;
+}
+
+export interface ProviderRefundCreateRequest {
+  paymentIntentId: string;
+  amount: number;
+  reason: "duplicate" | "fraudulent" | "requested_by_customer" | null;
+  /** Une seule clé, contrôlée par l'adaptateur : aucune donnée libre. */
+  heritageRefundRequestId: string;
 }
 
 export interface ProviderDispute {
@@ -190,6 +204,8 @@ export interface PaymentProvider {
   /** Une page de l'inventaire des sessions créées dans [createdGte, createdLte] (secondes). */
   listCheckoutSessions(query: { createdGte: number; createdLte: number; startingAfter?: string; limit: number }): Promise<ProviderSessionPage>;
   retrievePaymentIntent(paymentIntentId: string): Promise<ProviderPaymentIntent>;
+  /** 10-C.4-B — émission idempotente d'un remboursement préparé durablement. */
+  createRefund(request: ProviderRefundCreateRequest, idempotencyKey: string): Promise<ProviderRefund>;
   retrieveRefund(refundId: string): Promise<ProviderRefund>;
   listRefundsForCharge(chargeId: string, startingAfter?: string): Promise<{ refunds: readonly ProviderRefund[]; hasMore: boolean }>;
   retrieveDispute(disputeId: string): Promise<ProviderDispute>;

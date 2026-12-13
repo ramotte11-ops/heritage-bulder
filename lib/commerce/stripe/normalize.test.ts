@@ -88,9 +88,9 @@ describe("checkout session normalization", () => {
 
 describe("refund and dispute normalization", () => {
   it("keeps a refund attached to its payment, ignores one without payment", () => {
-    expect(normalizeRefund({ id: "re_N", status: "failed", amount: 100, currency: "eur", paymentIntentId: "pi_N", chargeId: "ch_N" })).toEqual({ object_id: "re_N", payment_intent_id: "pi_N", amount: 100, currency: "eur", status: "failed" });
-    expect(normalizeRefund({ id: "re_N", status: "succeeded", amount: 100, currency: "eur", paymentIntentId: null, chargeId: null })).toBeNull();
-    expect(() => normalizeRefund({ id: "re_N", status: "weird", amount: 100, currency: "eur", paymentIntentId: "pi_N", chargeId: null })).toThrow(NormalizationError);
+    expect(normalizeRefund({ id: "re_N", status: "failed", amount: 100, currency: "eur", paymentIntentId: "pi_N", chargeId: "ch_N", created: 1, heritageRefundRequestId: null })).toEqual({ object_id: "re_N", payment_intent_id: "pi_N", amount: 100, currency: "eur", status: "failed" });
+    expect(normalizeRefund({ id: "re_N", status: "succeeded", amount: 100, currency: "eur", paymentIntentId: null, chargeId: null, created: 1, heritageRefundRequestId: null })).toBeNull();
+    expect(() => normalizeRefund({ id: "re_N", status: "weird", amount: 100, currency: "eur", paymentIntentId: "pi_N", chargeId: null, created: 1, heritageRefundRequestId: null })).toThrow(NormalizationError);
   });
   it("accepts appeal statuses and reads fund movements", () => {
     expect(normalizeDispute({ id: "du_N", status: "appeal_under_review", amount: 11900, currency: "eur", paymentIntentId: "pi_N", chargeId: "ch_N", fundsMovements: [-11900, 11900] })).toEqual({
