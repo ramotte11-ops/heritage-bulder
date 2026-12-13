@@ -94,6 +94,19 @@ describe("Stripe adapter (offline)", () => {
     expect(form.has("payment_method_types[0]")).toBe(false);
   });
 
+  it("creates a refund with only the durable amount, correlation and idempotency key", async () => {
+    const refund = { id: "re_Unit", object: "refund", status: "pending", amount: 2500, currency: "eur", payment_intent: "pi_Unit", charge: "ch_Unit", created: 1_796_000_200, metadata: { heritage_refund_request_id: "33333333-3333-4333-8333-333333333333" } };
+    const { provider, seen } = fakeStripe(() => ({ status: 200, body: refund }));
+    const mapped = await provider.createRefund({ paymentIntentId: "pi_Unit", amount: 2500, reason: "requested_by_customer", heritageRefundRequestId: "33333333-3333-4333-8333-333333333333" }, "heritage-refund:33333333-3333-4333-8333-333333333333");
+    expect(mapped).toMatchObject({ id: "re_Unit", amount: 2500, heritageRefundRequestId: "33333333-3333-4333-8333-333333333333" });
+    expect(seen).toHaveLength(1);
+    expect(seen[0].method).toBe("POST");
+    expect(seen[0].url.pathname).toBe("/v1/refunds");
+    expect(seen[0].headers.get("idempotency-key")).toBe("heritage-refund:33333333-3333-4333-8333-333333333333");
+    const form = new URLSearchParams(seen[0].body);
+    expect(Object.fromEntries(form)).toEqual({ payment_intent: "pi_Unit", amount: "2500", reason: "requested_by_customer", "metadata[heritage_refund_request_id]": "33333333-3333-4333-8333-333333333333" });
+  });
+
   it("refuses an unexpected create parameter without any call", async () => {
     const { provider, seen } = fakeStripe(() => ({ status: 200, body: {} }));
     await expect(provider.createCheckoutSession({ mode: "payment", customer_email: "x" }, "k")).rejects.toMatchObject({ kind: "definitive", code: "unexpected_create_param" });

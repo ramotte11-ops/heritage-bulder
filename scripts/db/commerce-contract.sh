@@ -166,13 +166,14 @@ check "C1A: a test database cannot be removed nor switched live then back to tes
   "$($DB -c "delete from commerce_settings;" 2>&1 | grep -c 'cannot be removed' || true)|$($DB -c "begin; update commerce_settings set environment='live'; update commerce_settings set environment='test'; rollback;" 2>&1 | grep -c 'never returns to test' || true)"
 check "C1A: the wrong environment is refused (HC403)" "1" \
   "$(cm_err "select $(cm_begin_call "$(cm_draft c1a-env)" | sed "s/('test'/('live'/");" | grep -c 'commerce environment mismatch')"
-check "C1A: 9 commerce tables (R1: commerce_payments), RLS enabled on all, no privilege for anon, authenticated or service_role" "9|9|0" \
+check "C1A: 9 foundational commerce tables (R1: commerce_payments), RLS enabled on all, no privilege for anon, authenticated or service_role" "9|9|0" \
   "$(cm_q "select count(*) || '|' || count(*) filter (where c.relrowsecurity) || '|' || count(*) filter (where exists (
       select 1 from unnest(array['anon','authenticated','service_role']) r, unnest(array['select','insert','update','delete','truncate','references','trigger']) p
        where has_table_privilege(r, c.oid, p)))
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r' and (c.relname like 'commerce\_%' or c.relname like 'stripe\_%')
-     and c.relname not like 'commerce\_price\_%';")"
+     and c.relname not like 'commerce\_price\_%'
+     and c.relname not like 'commerce\_refund\_request%';")"
 check "C1A: identity sequences of the journals are closed to every client role" "0" \
   "$(cm_q "select count(*) from pg_class s join pg_namespace n on n.oid = s.relnamespace, unnest(array['anon','authenticated','service_role']) r
             where n.nspname = 'public' and s.relkind = 'S' and (s.relname like 'commerce\_%') and has_sequence_privilege(r, s.oid, 'usage');")"
@@ -1051,6 +1052,9 @@ $CK_LIVE -c "update commerce_settings set environment='live';" >/dev/null
 check "C1K: on a live base the test facts are invisible (0 orders, no money, 0 incidents) and 'test' reads are refused" "0|[]|0|0|1" \
   "$($CK_LIVE -c "set role service_role; select concat_ws('|', r#>>'{orders,created}', r->>'money', r#>>'{incidents,created}') from (select read_commerce_admin_summary_v1('live','$CK_FROM','$CK_TO') r) t;")|$($CK_LIVE -c "set role service_role; select jsonb_array_length(list_commerce_payments_admin_v1('live','$CK_FROM','$CK_TO')->'items');")|$($CK_LIVE -c "set role service_role; select read_commerce_admin_summary_v1('test','$CK_FROM','$CK_TO');" 2>&1 | grep -c 'environment mismatch' || true)"
 $PSQL -d postgres -c "drop database c1k_live_bench;" >/dev/null
+
+# 10-C.4-B : demandes et réservations, sur cette base jetable uniquement.
+source "$REPO_ROOT/scripts/db/commerce-c4b-contract.sh"
 
 # 10-C.2 : registre tarifaire versionné, sur une copie jetable de la base.
 source "$REPO_ROOT/scripts/db/commerce-c2-contract.sh"

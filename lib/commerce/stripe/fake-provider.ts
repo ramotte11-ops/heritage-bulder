@@ -6,8 +6,10 @@ import {
   type PriceReference,
   type ProviderCheckoutSession,
   type ProviderDispute,
+  type ProviderPaymentIntent,
   type ProviderPrice,
   type ProviderRefund,
+  type ProviderRefundCreateRequest,
   type ProviderSessionSummary,
 } from "./provider";
 
@@ -60,6 +62,7 @@ export class FakeStripe implements PaymentProvider {
   private readonly sessions = new Map<string, StoredSession>();
   private readonly idempotency = new Map<string, { params: string; sessionId: string }>();
   private readonly priceIdempotency = new Map<string, { params: string; priceId: string }>();
+  private readonly refundIdempotency = new Map<string, { params: string; refundId: string }>();
   private readonly inactiveProducts = new Set<string>();
   private readonly refunds = new Map<string, ProviderRefund>();
   private readonly disputes = new Map<string, ProviderDispute>();
@@ -269,9 +272,18 @@ export class FakeStripe implements PaymentProvider {
   expireNow(sessionId: string): void {
     this.update(sessionId, (session) => ({ ...session, status: "expired" }));
   }
-  addRefund(refund: Omit<ProviderRefund, "id"> & { id?: string }): string {
+  addRefund(refund: Omit<ProviderRefund, "id" | "created" | "heritageRefundRequestId"> & {
+    id?: string;
+    created?: number;
+    heritageRefundRequestId?: string | null;
+  }): string {
     const id = refund.id ?? this.nextId("re_");
-    this.refunds.set(id, { ...refund, id });
+    this.refunds.set(id, {
+      ...refund,
+      id,
+      created: refund.created ?? this.nowSeconds,
+      heritageRefundRequestId: refund.heritageRefundRequestId ?? null,
+    });
     return id;
   }
   setRefundStatus(id: string, status: string): void {
@@ -450,6 +462,55 @@ export class FakeStripe implements PaymentProvider {
     if (injected) throw injected.error;
     for (const { session } of this.sessions.values()) if (session.paymentIntent?.id === paymentIntentId) return structuredClone(session.paymentIntent);
     throw new PaymentProviderError("definitive", "resource_missing", 404);
+  }
+
+  async createRefund(request: ProviderRefundCreateRequest, idempotencyKey: string): Promise<ProviderRefund> {
+    const injected = this.take("createRefund");
+    if (injected && !injected.afterExecution) throw injected.error;
+    if (!/^heritage-refund:[0-9a-f-]{36}$/i.test(idempotencyKey)
+        || !/^pi_[A-Za-z0-9]+$/.test(request.paymentIntentId)
+        || !Number.isSafeInteger(request.amount) || request.amount <= 0
+        || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(request.heritageRefundRequestId)) {
+      throw new PaymentProviderError("definitive", "invalid_refund_request", 400);
+    }
+    const fingerprint = JSON.stringify(request);
+    const known = this.refundIdempotency.get(idempotencyKey);
+    let refund: ProviderRefund;
+    if (known) {
+      if (known.params !== fingerprint) throw new PaymentProviderError("ambiguous", "idempotency_mismatch", 400);
+      refund = this.refunds.get(known.refundId)!;
+    } else {
+      let intent: ProviderPaymentIntent | null = null;
+      for (const { session } of this.sessions.values()) {
+        if (session.paymentIntent?.id === request.paymentIntentId) intent = session.paymentIntent;
+      }
+      if (!intent || intent.status !== "succeeded" || !intent.latestCharge) {
+        throw new PaymentProviderError("definitive", "payment_not_refundable", 400);
+      }
+      const already = [...this.refunds.values()]
+        .filter((item) => item.paymentIntentId === request.paymentIntentId
+          && item.status !== "failed" && item.status !== "canceled")
+        .reduce((sum, item) => sum + item.amount, 0);
+      if (already + request.amount > intent.amountReceived) {
+        throw new PaymentProviderError("definitive", "amount_too_large", 400);
+      }
+      const id = this.nextId("re_");
+      refund = {
+        id,
+        status: "succeeded",
+        amount: request.amount,
+        currency: intent.currency,
+        paymentIntentId: intent.id,
+        chargeId: intent.latestCharge.id,
+        created: this.nowSeconds,
+        heritageRefundRequestId: request.heritageRefundRequestId,
+      };
+      this.refunds.set(id, refund);
+      this.refundIdempotency.set(idempotencyKey, { params: fingerprint, refundId: id });
+    }
+    await this.inFlight("createRefund");
+    if (injected) throw injected.error;
+    return { ...refund };
   }
 
   async retrieveRefund(refundId: string) {

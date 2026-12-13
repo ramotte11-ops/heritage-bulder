@@ -10,6 +10,7 @@ import {
   type ProviderPaymentIntent,
   type ProviderPrice,
   type ProviderRefund,
+  type ProviderRefundCreateRequest,
 } from "./provider";
 import { AuthorizedHttpClient, type TransportAuthorizationMode } from "./transport-authorization";
 
@@ -195,6 +196,23 @@ function refundOf(refund: Stripe.Refund): ProviderRefund {
     currency: refund.currency,
     paymentIntentId: idOf(refund.payment_intent),
     chargeId: idOf(refund.charge),
+    created: refund.created,
+    heritageRefundRequestId: refund.metadata?.heritage_refund_request_id ?? null,
+  };
+}
+
+function refundCreateParams(request: ProviderRefundCreateRequest): Stripe.RefundCreateParams {
+  if (!/^pi_[A-Za-z0-9]+$/.test(request.paymentIntentId)
+      || !Number.isSafeInteger(request.amount) || request.amount <= 0
+      || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(request.heritageRefundRequestId)
+      || (request.reason !== null && !["duplicate", "fraudulent", "requested_by_customer"].includes(request.reason))) {
+    throw new PaymentProviderError("definitive", "invalid_refund_request");
+  }
+  return {
+    payment_intent: request.paymentIntentId,
+    amount: request.amount,
+    ...(request.reason === null ? {} : { reason: request.reason }),
+    metadata: { heritage_refund_request_id: request.heritageRefundRequestId },
   };
 }
 
@@ -261,6 +279,13 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
 
     async retrievePaymentIntent(paymentIntentId) {
       return paymentIntentOf(await call(() => stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge"] }, timed())));
+    },
+
+    async createRefund(request, idempotencyKey) {
+      if (!/^heritage-refund:[0-9a-f-]{36}$/i.test(idempotencyKey)) {
+        throw new PaymentProviderError("definitive", "invalid_refund_idempotency_key");
+      }
+      return refundOf(await call(() => stripe.refunds.create(refundCreateParams(request), timed({ idempotencyKey }))));
     },
 
     async retrieveRefund(refundId) {
