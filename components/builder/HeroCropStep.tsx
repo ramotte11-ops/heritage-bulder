@@ -23,7 +23,6 @@ import {
 } from "@/lib/builder/guided-flow/hero-step";
 import {
   EPURE_DEFAULT_HERO_CROP,
-  HERO_CROP_COVER_PROFILE,
   HERO_CROP_MAX_ZOOM,
   HERO_CROP_PROFILES,
   HERO_EPURE_DESKTOP_VISIBLE_SHARE,
@@ -95,16 +94,11 @@ const DEFAULT_CROP: Readonly<Record<HeroCropCollection, HeroCrop>> = {
 };
 
 /**
- * 13-L2 — the profile each tool offers. Intemporel stays on the historical
- * cover profile (floor 1) until the Intemporel Hero draws the Polaroid
- * bottom margin of an under-filled crop (sub-lot L2-B/C): the tool must
- * never offer a framing the Hero cannot render faithfully. The model, the
- * server and the database already accept 0,85.
+ * 13-L2 — the profile each tool offers: Intemporel 4:5 down to 0,85 (the
+ * Intemporel Hero draws the Polaroid's bottom margin of an under-filled
+ * crop), Épure 941:1040 down to 0,86.
  */
-const TOOL_PROFILES: Readonly<Record<HeroCropCollection, HeroCropProfile>> = {
-  intemporel: HERO_CROP_COVER_PROFILE,
-  epure: HERO_CROP_PROFILES.epure,
-};
+const TOOL_PROFILES: Readonly<Record<HeroCropCollection, HeroCropProfile>> = HERO_CROP_PROFILES;
 
 const COLLECTION_LABEL_KEY = {
   intemporel: "hero.collectionIntemporel",

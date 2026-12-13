@@ -99,6 +99,14 @@
   }
 }
 
+/* 13-L2 — the Polaroid's bottom margin behind an under-filled photo (zoom
+   below 1): fills the photo's own window, under the photo. */
+.polaroidMargin {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
 .photoImage {
   position: absolute;
   max-width: none;

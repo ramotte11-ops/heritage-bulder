@@ -1199,3 +1199,34 @@ describe("HeroIntemporel — fond ivoire sous le cadre Polaroid Desktop Light", 
     expect(HERO_INTEMPOREL_DESKTOP_LIGHT_PHOTO_RUNTIME.overlaySha256).toBe("6a614a9db6367eb7a9ad11a353df167504140b3d16455bd31615315382b86651");
   });
 });
+
+describe("13-L2 — dézoom Intemporel : marge basse du Polaroid", () => {
+  function margins(container: HTMLElement) {
+    return [...container.querySelectorAll<HTMLElement>("span[aria-hidden='true']")]
+      .filter((span) => span.style.background !== "");
+  }
+
+  for (const skinVariant of ["light", "dark"] as const) {
+    it(`${skinVariant} : sous le zoom 1, la photo reste en haut et la marge papier comble le bas, dans chaque couche`, () => {
+      const { container } = renderHero({
+        skinVariant,
+        hero: { ...FULL_HERO, photo: { mediaId: MEDIA_ID, crop: { focalX: 0.5, focalY: 0.5, zoom: 0.85 } } },
+      });
+      const layers = margins(container);
+      // La fenêtre de base + les couches runtime Mobile et Desktop de la variante.
+      expect(layers.length).toBeGreaterThanOrEqual(3);
+      for (const layer of layers) expect(layer.style.background.toLowerCase()).toMatch(/#faeedf|rgb\(250, 238, 223\)/);
+      const photos = [...container.querySelectorAll<HTMLImageElement>("img[src='https://storage.test/signed/reveal']")];
+      expect(photos.length).toBe(layers.length);
+      for (const img of photos) {
+        expect(img.style.top).toBe("0%");
+        expect(parseFloat(img.style.height)).toBeCloseTo(85, 6);
+      }
+    });
+
+    it(`${skinVariant} : un cadrage historique (zoom ≥ 1) n'a aucune marge — rendu inchangé`, () => {
+      const { container } = renderHero({ skinVariant });
+      expect(margins(container)).toHaveLength(0);
+    });
+  }
+});

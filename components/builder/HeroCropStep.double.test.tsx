@@ -112,7 +112,7 @@ describe("HeroCropStep — double cadrage 13-L2", () => {
     hosted(<HeroCropStep mode="local" language="fr" content={CONTENT} collections={["intemporel"]} localMedia={localMedia} />, 2);
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getAllByRole("slider")).toHaveLength(1);
-    expect(screen.getByRole("slider").getAttribute("min")).toBe("1");
+    expect(screen.getByRole("slider").getAttribute("min")).toBe("0.85");
     expect(screen.queryByText("Visible sur téléphone uniquement")).toBeNull();
   });
 
@@ -128,8 +128,8 @@ describe("HeroCropStep — double cadrage 13-L2", () => {
     expect(screen.getAllByRole("tabpanel", { hidden: true }).map((panel) => panel.getAttribute("data-active"))).toEqual(["false", "true"]);
     const sliders = screen.getAllByRole("slider", { hidden: true });
     expect(sliders).toHaveLength(2);
-    // Intemporel : plancher historique tant que la marge Polaroid n'est pas rendue ; Épure : 0,86 (photo 3:2).
-    expect(Number(sliders[0].getAttribute("min"))).toBe(1);
+    // Photo 3:2 : Intemporel 0,85 (marge Polaroid), Épure 0,86.
+    expect(Number(sliders[0].getAttribute("min"))).toBe(0.85);
     expect(Number(sliders[1].getAttribute("min"))).toBeCloseTo(0.86, 9);
     expect(screen.getByText("Visible sur téléphone uniquement")).toBeTruthy();
     expect(screen.getByText(/deux cadrages/)).toBeTruthy();

@@ -74,6 +74,43 @@ L2_H_OWNER=$(echo "$L2_H" | cut -d'|' -f1); L2_H_MEM=$(echo "$L2_H" | cut -d'|' 
 check "13-L2 a historical tribute keeps saving unrelated edits (photo untouched, no cropsBySkin)" "" \
   "$(l2_edit "$L2_H_MEM" "$L2_H_OWNER" "$($DB -t -A -c "select (content || '{\"personWords\":{\"text\":\"Souvenir\"}}')::text from memorial_drafts where memorial_id='$L2_H_MEM';")")"
 
+echo "-- 13-L2.2b guest transfer: V3 drafts with and without cropsBySkin reach the authenticated draft --"
+# Same server sequence as the guest transfer (begin_guest_draft_transfer_v2,
+# then the durable content through commit_memorial_draft_edit_v1), before
+# any publication: a historical V3 content (crop only) and a 13-L2 V3
+# content (crop + cropsBySkin.epure) are both stored exactly as sent.
+l2_guest() {
+  # $1 label -> "owner|memorial|hero media"
+  local owner auth mem media id
+  owner=$($DB -t -A -c "insert into owners (auth_user_id, email) values (gen_random_uuid(), '$1@example.test') returning id;")
+  auth=$($DB -t -A -c "select auth_user_id from owners where id='$owner';")
+  svc "select record_owner_email_verification_v1('$auth','$1@example.test','email_otp');" >/dev/null
+  mem=$(svc "select memorial_id from begin_guest_draft_transfer_v2('$owner',gen_random_uuid()::text,0,'light','fr',null);")
+  id=$(svc "select gen_random_uuid();")
+  media=$(svc "select id from reserve_memorial_media_upload_v1('$mem','$owner','$id','$mem/$id/original.jpg','hero','image/jpeg');")
+  echo "$owner|$mem|$media"
+}
+L2_GV3=$(l2_guest l2-guest-v3)
+check "13-L2 guest fixture: a real Hero media is reserved for the transferred draft" "1" \
+  "$(echo "$L2_GV3" | cut -d'|' -f3 | grep -cE '^[0-9a-f-]{36}$' || true)"
+L2_GV3_OWNER=$(echo "$L2_GV3" | cut -d'|' -f1); L2_GV3_MEM=$(echo "$L2_GV3" | cut -d'|' -f2); L2_GV3_MEDIA=$(echo "$L2_GV3" | cut -d'|' -f3)
+check "13-L2 transfer of a historical V3 draft (crop only) is accepted" "" \
+  "$(l2_edit "$L2_GV3_MEM" "$L2_GV3_OWNER" "$(l2_photo l2-guest "$L2_GV3_MEDIA" '{"focalX":0.425,"focalY":0.6,"zoom":1.6}' '')")"
+check "13-L2 the historical transferred photo has no cropsBySkin and keeps its crop exactly" '{"crop": {"zoom": 1.6, "focalX": 0.425, "focalY": 0.6}}' \
+  "$($DB -t -A -c "select (content #> '{hero,photo}') - 'mediaId' from memorial_drafts where memorial_id='$L2_GV3_MEM';")"
+L2_GV4=$(l2_guest l2-guest-l2)
+check "13-L2 guest fixture: a real Hero media is reserved for the second draft" "1" \
+  "$(echo "$L2_GV4" | cut -d'|' -f3 | grep -cE '^[0-9a-f-]{36}$' || true)"
+L2_GV4_OWNER=$(echo "$L2_GV4" | cut -d'|' -f1); L2_GV4_MEM=$(echo "$L2_GV4" | cut -d'|' -f2); L2_GV4_MEDIA=$(echo "$L2_GV4" | cut -d'|' -f3)
+check "13-L2 transfer of a 13-L2 V3 draft (both crops) is accepted" "" \
+  "$(l2_edit "$L2_GV4_MEM" "$L2_GV4_OWNER" "$(l2_photo l2-guest "$L2_GV4_MEDIA" '{"focalX":0.5,"focalY":0.5,"zoom":1}' ',"cropsBySkin":{"epure":{"focalX":0.5,"focalY":0,"zoom":0.9}}')")"
+check "13-L2 both transferred crops are stored exactly" '{"crop": {"zoom": 1, "focalX": 0.5, "focalY": 0.5}, "cropsBySkin": {"epure": {"zoom": 0.9, "focalX": 0.5, "focalY": 0}}}' \
+  "$($DB -t -A -c "select (content #> '{hero,photo}') - 'mediaId' from memorial_drafts where memorial_id='$L2_GV4_MEM';")"
+check "13-L2 the stored photo references the transferred media" "t|t" \
+  "$($DB -t -A -c "select (content #>> '{hero,photo,mediaId}') = '$L2_GV3_MEDIA' from memorial_drafts where memorial_id='$L2_GV3_MEM';" | sed 's/true/t/; s/false/f/')|$($DB -t -A -c "select (content #>> '{hero,photo,mediaId}') = '$L2_GV4_MEDIA' from memorial_drafts where memorial_id='$L2_GV4_MEM';" | sed 's/true/t/; s/false/f/')"
+check "13-L2 the transferred memorial keeps Intemporel (no collection sent by a V3 draft)" "intemporel" \
+  "$($DB -t -A -c "select skin_id from memorials where id='$L2_GV4_MEM';")"
+
 echo "-- 13-L2.3 public copy only by voluntary republication --"
 check "13-L2 before republication the public copy has no Épure crop" "f" \
   "$($DB -t -A -c "select (content #> '{hero,photo}') ? 'cropsBySkin' from memorial_published_snapshots where memorial_id='$L2_MEM';" | sed 's/true/t/; s/false/f/')"

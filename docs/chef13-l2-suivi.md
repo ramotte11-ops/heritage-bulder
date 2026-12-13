@@ -17,8 +17,11 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 |---|---|---|
 | L2-0 Préflight | fait | — (aucun fichier) |
 | L2-F Modèle, validations, migration additive, action `saveSkinAction` | **commité** | `0ff59f0d1793d06ff3b6e7f623207da4f5af5069` |
-| L2-A Double cadrage | **commité** | voir `git log` (« 13-L2-A ») |
-| L2-B/C Sélection + révélation (Hero Épure) | à faire (prochain) | — |
+| L2-A Double cadrage | **commité** | `6018983e596f9f1be4bee17668a8557d9d0c521f` |
+| L2-C1 Marge Polaroid Intemporel + plancher 0,85 dans l'outil + preuve V3 (SQL) | **commité** | voir `git log` (« 13-L2-C1 ») |
+| L2-C2 Hero Épure (`HeroEpure`, registre, verrou) | à faire (prochain) | — |
+| L2-B Page de sélection | à faire | — |
+| L2-C3 Révélation (autre collection, ajuster, confirmer) | à faire | — |
 | L2-D/E Changer de style + comparaison aperçu privé | à faire | — |
 | L2-Q Contrôles, captures, rapport final | à faire | — |
 
@@ -114,9 +117,48 @@ Tests L2-F exécutés :
 - Tests : `HeroCropStep.double.test.tsx` (8), `collection-choices.test.ts` (4),
   `guest-hero-media.test.ts` (+5).
 
+## Arbitrages Chef 13 (réception intermédiaire L2-F)
+
+- Dézoom Intemporel et limite des photos plus étroites que la fenêtre : **validés**.
+  Aucune nouvelle étude photographique.
+- Brouillon invité V3 au lieu de V4 : **accepté sous réserve de démontrer** :
+  - la compatibilité des anciens brouillons ;
+  - la persistance des deux cadrages ;
+  - la fiabilité du transfert vers l'espace authentifié.
+  Preuves ci-dessous.
+
+## Preuve de la dérogation V3
+
+| Exigence | Preuve (tests) |
+|---|---|
+| Anciens brouillons compatibles | `guest-draft-crops-by-skin.test.ts` : un V3 historique reste valide, se lit comme Intemporel et se transfère sous sa forme historique. `guest-hero-media.test.ts` : un V3 historique est relu sans `cropsBySkin` et une révélation historique n'écrit pas de collection. Toute la suite `lib/guest-draft` reste verte. |
+| Persistance des deux cadrages | `guest-hero-media.test.ts` : les deux cadrages sont relus après rechargement, et l'outil simple n'efface jamais le cadrage Épure. `HeroCropStep.double.test.tsx` : reprise, autosauvegarde, « Continuer ». |
+| Fiabilité du transfert | TS : `buildTransferredContent` porte `cropsBySkin`, et la politique serveur autorise le contenu. SQL (`hero-crops-contract.sh` § 13-L2.2b, banc local) : un brouillon V3 historique et un V3 13-L2 transférés via `begin_guest_draft_transfer_v2` puis `commit_memorial_draft_edit_v1` sont stockés à l'identique, et la collection reste Intemporel ; le média du Hero est réellement réservé et référencé (banc : 2725 réussis, 0 échec). |
+
+## L2-C1 — réalisé
+
+- `HeroIntemporel` : géométrie avec le profil Intemporel. Sous le zoom 1, la photo
+  reste en haut et la marge papier Polaroid (`HERO_INTEMPOREL_POLAROID_MARGIN_COLOR`
+  `#FAEEDF`, mesurée dans les 4 masters) comble le bas, dans les 5 couches photo
+  (fenêtre de base, Mobile clair et sombre, Desktop clair et sombre). Un zoom ≥ 1 n'a
+  aucune marge : rendu historique.
+- Outil de cadrage : Intemporel passe au plancher 0,85 (`TOOL_PROFILES = HERO_CROP_PROFILES`).
+- Vignettes de l'espace famille (`lib/owner/load-tribute-photos.ts`) : profil de
+  couverture inchangé (vignette pleine, sans marge). Choix délibéré.
+
 ## Point de reprise
 
-Arbre propre après le commit L2-A. Prochain sous-lot : **L2-B/C**.
+Arbre propre après le commit L2-C1. Prochain sous-lot : **L2-C2 Hero Épure**.
+- Ressources : `/tmp/claude-0/s/001364922684/scratchpad/l2/epure_hero/HERITAGE_EPURE_HERO_MOBILE_DESKTOP_V1_1_FINAL/`
+  (non durable). Source d'origine : archive Épure Hero V1.1 FINAL fournie par la PO.
+- Contrat : canevas mobile 941×1672 et Desktop 1672×941, point de rupture 960 px.
+  Champ photo mobile 0,0→941×1040 ; Desktop 0,0→995×941. Masque de luminance ;
+  Line Art au-dessus de la photo ; séparateur SVG ; texte HTML.
+- Typographie (encre `#012126`, cœur `#D3583B`) :
+  - mobile : axe 470,5 ; lignes de base 1260,5 / 1338,6 / 1501,8 ; tailles
+    125,8 / 45,4 / 70,9 ;
+  - Desktop : axe 1259 ; lignes de base 311 / 385 / 544 ; tailles 127,1 / 46,8 / 67,7 ;
+  - noms longs : 0,76 → 2 lignes → 0,68 → 3 lignes.
 
 ## Restant
 
