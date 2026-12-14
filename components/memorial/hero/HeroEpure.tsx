@@ -1,10 +1,16 @@
 "use client";
 
-import { useState, useId, type CSSProperties } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import type { HeroContent, HeroCrop } from "@/types/hero";
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
-import { HERO_EPURE_LAYOUT, epureNameScale, type HeroEpureFormat } from "@/config/hero-epure-tokens";
+import {
+  HERO_EPURE_BREAKPOINT_DESKTOP_PX,
+  HERO_EPURE_LAYOUT,
+  epureNameScale,
+  fitEpureNameScale,
+  type HeroEpureFormat,
+} from "@/config/hero-epure-tokens";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import { ebGaramondItalic, inter, playfairDisplay } from "@/components/builder/fonts";
 import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
@@ -71,6 +77,42 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
   const dates = formatHeroDateRange(hero.birth, hero.death, language);
   const name = hero.displayName ?? "";
   const nameScale = epureNameScale(name);
+  const nameRefs = useRef<Record<HeroEpureFormat, HTMLParagraphElement | null>>({ mobile: null, desktop: null });
+
+  // 13-L2-Q — the long-name order measured with the real font, on the
+  // format actually shown (the other canvas is `display: none`). Every
+  // length is in canvas units, so the fitted scale holds at any width of
+  // that format: it is recomputed only when the name, the format shown or
+  // the loaded fonts change. Before (and without) layout — server render,
+  // tests — the character-count estimate above stays in place.
+  useLayoutEffect(() => {
+    let disposed = false;
+    const fit = () => {
+      if (disposed) return;
+      for (const format of ["mobile", "desktop"] as const) {
+        const el = nameRefs.current[format];
+        if (el === null) continue;
+        el.style.removeProperty("--epure-name-scale");
+        if (el.getClientRects().length === 0) continue;
+        const measure = (scale: number) => {
+          el.style.setProperty("--epure-name-scale", String(scale));
+          const fontPx = parseFloat(getComputedStyle(el).fontSize);
+          const height = el.getBoundingClientRect().height;
+          return fontPx > 0 && height > 0 ? Math.max(1, Math.round(height / (fontPx * 0.95))) : 1;
+        };
+        const fitted = fitEpureNameScale(measure);
+        el.style.setProperty("--epure-name-scale", String(fitted.scale));
+      }
+    };
+    fit();
+    const media = typeof window.matchMedia === "function" ? window.matchMedia(`(min-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX}px)`) : null;
+    media?.addEventListener?.("change", fit);
+    void document.fonts?.ready.then(fit);
+    return () => {
+      disposed = true;
+      media?.removeEventListener?.("change", fit);
+    };
+  }, [name]);
 
   const photoLayer = (format: HeroEpureFormat) => {
     if (photo === null) return null;
@@ -134,7 +176,14 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
           <img src={ASSETS[format].lineart[1]} alt="" className={styles.fill} draggable={false} />
         </picture>
         <div className={styles.text}>
-          <p className={styles.name}>{name}</p>
+          <p
+            className={styles.name}
+            ref={(el) => {
+              nameRefs.current[format] = el;
+            }}
+          >
+            {name}
+          </p>
           {dates !== null && <p className={styles.dates}>{dates}</p>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ASSETS[format].separator} alt="" className={styles.separator} draggable={false} />

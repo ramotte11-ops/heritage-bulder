@@ -45,3 +45,29 @@ export function epureNameScale(name: string): number {
   if (length <= 36) return Math.max(HERO_EPURE_NAME_EXTREME_MIN, (HERO_EPURE_NAME_NORMAL_MIN * 32) / length);
   return HERO_EPURE_NAME_EXTREME_MIN;
 }
+
+/**
+ * 13-L2-Q — the contract's long-name order, measured with the real font
+ * (contrat typographique V1.1 : « tailles et espacements à valider avec la
+ * police réelle à l'intégration » — Playfair Display renders about 6 %
+ * wider than the master's ink box). Scale factors of the nominal size:
+ * 1 line at 1, continuous reduction down to `normalMin` while it does not
+ * fit one line, 2 lines at `normalMin`, then reduction down to
+ * `extremeMin` while more than 2 lines, the exceptional 3rd line at
+ * `extremeMin`. Never truncates. `measureLinesAt` lays the name out at a
+ * scale and answers its line count.
+ */
+export function fitEpureNameScale(measureLinesAt: (scale: number) => number): { scale: number; lines: number } {
+  const step = 0.01;
+  let scale = 1;
+  let lines = measureLinesAt(scale);
+  while (lines > 1 && scale > HERO_EPURE_NAME_NORMAL_MIN) {
+    scale = Math.max(HERO_EPURE_NAME_NORMAL_MIN, Math.round((scale - step) * 100) / 100);
+    lines = measureLinesAt(scale);
+  }
+  while (lines > 2 && scale > HERO_EPURE_NAME_EXTREME_MIN) {
+    scale = Math.max(HERO_EPURE_NAME_EXTREME_MIN, Math.round((scale - step) * 100) / 100);
+    lines = measureLinesAt(scale);
+  }
+  return { scale, lines };
+}

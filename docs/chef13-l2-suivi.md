@@ -22,8 +22,8 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 | L2-C2 Hero Épure (`HeroEpure`, registre, verrou, ressources) | **commité** | `19451782e28da57a63d429b7f88aeabe66ab637a` |
 | L2-B/C3 Sélection + révélation (autre collection, ajuster, confirmer) | **commité** | `fbdd8baf508b889b6ad41e90e929e8526d91d99b` |
 | L2-D « Changer de style » | **commité** | `2c6cf3a7d2237d72c46a45b083b1e3ac6eda3076` |
-| L2-E Comparaison dans l'aperçu privé | **commité** | voir `git log` (« 13-L2-E ») |
-| L2-Q Contrôles, captures, rapport final | à faire (prochain) | — |
+| L2-E Comparaison dans l'aperçu privé | **commité** | `e36250abde2953c0c628e65895bf7f24b14634b9` |
+| L2-Q Contrôles, captures, calibration du nom Épure, rapport final | **commité** | voir `git log` (« 13-L2-Q ») |
 
 ## L2-F — réalisé
 
@@ -274,18 +274,39 @@ toutes à 0. Commit `19451782e28da57a63d429b7f88aeabe66ab637a`.
   qualifié ; le rendu Épure complet dépend des lots artistiques futurs.
 - Six commandes : toutes à 0 (428 fichiers, 7690 tests passés, 2 ignorés).
 
+## L2-Q — réalisé
+
+- Banc base de données local : 2725 réussis, 0 échec (`dbtest_run4`).
+- Captures mobile 390 et Desktop 1440 (facteur 2), depuis une copie jetable
+  (`git archive HEAD`) et une page de capture de développement qui passe
+  les deux collections aux composants : **aucune protection modifiée, même
+  dans la copie**. Photo témoin du PO, jamais déposée dans le dépôt.
+  Fichiers : `/tmp/claude-0/s/001364922684/scratchpad/l2/captures/`
+  (non durable).
+- Qualification du Hero Épure contre la planche P1 (master / runtime /
+  superposition 50/50) :
+  - Mobile : nom, dates, séparateur, phrase et Line Art concordent ;
+  - Desktop : la police réelle (Playfair Display 500) est environ 6 % plus
+    large que la boîte d'encre du master ; même « Élise Martin » passait
+    sur deux lignes. Corrigé selon l'ordre du contrat (« tailles à valider
+    avec la police réelle à l'intégration ») : `fitEpureNameScale`
+    (1 ligne au nominal → réduction continue jusqu'à 0,76 → 2 lignes →
+    0,68 → 3e ligne exceptionnelle), mesuré dans le navigateur sur le
+    format affiché. « Jean Dupont » tient sur une ligne à 0,94 ; la ligne
+    de base coïncide avec le master. Estimation par nombre de caractères
+    conservée pour le rendu serveur et les tests.
+  - Tests : `config/hero-epure-name-fit.test.ts` (4).
+- Six commandes : toutes à 0 (429 fichiers, 7694 tests passés, 2 ignorés).
+
 ## Point de reprise
 
-Arbre propre après le commit L2-E. Prochain sous-lot : **L2-Q**.
-- Banc base de données local (`bash scripts/db/test-local.sh`).
-- Captures mobile 390 / Desktop 1440 depuis une copie de travail jetable
-  (`git archive HEAD`), jamais commitée, avec une page de développement de
-  capture et Épure ouverte localement : double cadrage, marge Polaroid,
-  sélection, révélation Épure / Intemporel, Hero Épure contre la planche P1.
-  Photos de test : `/tmp/claude-0/s/001364922684/scratchpad/l2a/in_photos/`.
-- Rapport final unique (recalculer le SHA-256 de
-  `scripts/db/hero-crops-contract.sh`).
+Mission L2 terminée en local. Rapport final remis. En attente des décisions
+QG (maquette de sélection, intégration distante).
 
-## Restant
+## Restant (hors périmètre L2, dépendances)
 
-- L2-Q (voir ci-dessus).
+- Maquette PO de la page de sélection (à réaligner à réception).
+- Renderers Épure des autres rubriques (L3+) : sans eux, l'ouverture d'Épure
+  reste impossible (garantie 5) et la comparaison complète répond
+  `unavailable`.
+- Ouverture d'Épure aux familles : changement de code revu, hors L2.
