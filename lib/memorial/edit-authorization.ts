@@ -23,6 +23,8 @@ export const MEMORIAL_CONTENT_EDIT_TARGETS = [
   "hero.shortPhrase",
   "hero.photo.mediaId",
   "hero.photo.crop",
+  // 13-L2 — the other collections' crops of the same photo (additive).
+  "hero.photo.cropsBySkin",
   "deathNotice.announcementText",
   "deathNotice.precisions.generalLocation",
   "deathNotice.precisions.familyMessage",
@@ -175,6 +177,7 @@ const CONTENT_DOMAIN: Readonly<Record<MemorialContentEditTarget, ContentDomain>>
   "hero.shortPhrase": "hero",
   "hero.photo.mediaId": "hero",
   "hero.photo.crop": "hero",
+  "hero.photo.cropsBySkin": "hero",
   "deathNotice.announcementText": "deathNotice",
   "deathNotice.precisions.generalLocation": "deathNotice",
   "deathNotice.precisions.familyMessage": "deathNotice",
@@ -224,7 +227,7 @@ const mediaTargets = new Set<string>(MEMORIAL_MEDIA_EDIT_TARGETS);
 const configurationTargets = new Set<string>(MEMORIAL_CONFIGURATION_EDIT_TARGETS);
 const visibilityTargets = new Set<string>(MEMORIAL_VISIBILITY_EDIT_TARGETS);
 const postPublicationHeroTargets = new Set([
-  "hero.shortPhrase", "hero.photo.mediaId", "hero.photo.crop",
+  "hero.shortPhrase", "hero.photo.mediaId", "hero.photo.crop", "hero.photo.cropsBySkin",
   "guidedFlow.T05", "guidedFlow.T06", "guidedFlow.T07", "guidedFlow.T08",
 ]);
 const postPublicationCeremonyTargets = new Set([

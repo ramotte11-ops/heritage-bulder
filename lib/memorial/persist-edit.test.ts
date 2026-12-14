@@ -195,3 +195,62 @@ describe("commitAuthorizedConfigurationEdit", () => {
     expect(afterPublication.commitConfiguration).not.toHaveBeenCalled();
   });
 });
+
+describe("13-L2 — planchers de dézoom revérifiés côté serveur", () => {
+  const MEDIA_ID = "11111111-1111-4111-8111-111111111111";
+  function heroContent(photo: unknown) {
+    return { hero: { displayName: "Jeanne", birth: null, death: null, shortPhrase: null, photo } } as unknown as MemorialEditSnapshot["draft"]["content"];
+  }
+  async function commit(photo: unknown, target: string, status: "draft" | "published" = "draft") {
+    const repo = repository();
+    const promise = commitAuthorizedDraftEdit({
+      repository: repo.value,
+      access: ACCESS,
+      snapshot: status === "draft" ? snapshot() : snapshot({ status: "published", firstPublishedAt: "2026-10-01T10:00:00Z" }),
+      content: heroContent(photo),
+      operation: "content.saved",
+      mutations: [{ kind: "content", target }],
+    });
+    return { repo, promise };
+  }
+
+  it("accepte Intemporel 0,85 et Épure 0,86, avant et après publication", async () => {
+    for (const status of ["draft", "published"] as const) {
+      const { repo, promise } = await commit(
+        { mediaId: MEDIA_ID, crop: { focalX: 0.5, focalY: 0.5, zoom: 0.85 }, cropsBySkin: { epure: { focalX: 0.5, focalY: 0, zoom: 0.86 } } },
+        "hero.photo.cropsBySkin",
+        status,
+      );
+      await expect(promise).resolves.toBeDefined();
+      expect(repo.commitDraft).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("refuse Intemporel 0,84 et n'écrit rien", async () => {
+    const { repo, promise } = await commit({ mediaId: MEDIA_ID, crop: { focalX: 0.5, focalY: 0.5, zoom: 0.84 } }, "hero.photo.crop");
+    await expect(promise).rejects.toThrow("invalid_photo_crop");
+    expect(repo.commitDraft).not.toHaveBeenCalled();
+  });
+
+  it("refuse Épure 0,85 et un zoom au-dessus de 3", async () => {
+    for (const zoom of [0.85, 3.01]) {
+      const { repo, promise } = await commit(
+        { mediaId: MEDIA_ID, crop: null, cropsBySkin: { epure: { focalX: 0.5, focalY: 0, zoom } } },
+        "hero.photo.cropsBySkin",
+      );
+      await expect(promise).rejects.toThrow("invalid_photo_crop");
+      expect(repo.commitDraft).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuse un cropsBySkin malformé", async () => {
+    const { promise } = await commit({ mediaId: MEDIA_ID, crop: null, cropsBySkin: { intemporel: {} } }, "hero.photo.cropsBySkin");
+    await expect(promise).rejects.toThrow("invalid_photo_crop");
+  });
+
+  it("ne rejuge pas un cadrage historique quand l'édition ne le touche pas", async () => {
+    const { repo, promise } = await commit({ mediaId: MEDIA_ID, crop: { focalX: 0.5, focalY: 0.5, zoom: 0.5 } }, "hero.shortPhrase");
+    await expect(promise).resolves.toBeDefined();
+    expect(repo.commitDraft).toHaveBeenCalledOnce();
+  });
+});

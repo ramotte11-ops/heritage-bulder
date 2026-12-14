@@ -3,7 +3,7 @@
 import { useContext } from "react";
 import { PreviewEntry } from "../preview/PreviewEntry";
 import { PreviewEntryContext } from "../preview/BuilderPreviewHost";
-import { JourneyEntry, JourneyRevisingNotice } from "./JourneyEntry";
+import { ChangeStyleLink, JourneyEntry, JourneyRevisingNotice } from "./JourneyEntry";
 import { useJourney } from "./journey-context";
 import styles from "./JourneyEntry.module.css";
 
@@ -27,6 +27,7 @@ export function BuilderScreenNav() {
         />
         <PreviewEntry />
       </div>
+      <ChangeStyleLink />
       <JourneyRevisingNotice />
     </div>
   );

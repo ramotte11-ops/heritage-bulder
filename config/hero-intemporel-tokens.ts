@@ -418,3 +418,12 @@ export const HERO_INTEMPOREL_INK = {
   light: { primary: "#3D3A2B", secondary: "#6B6256", accent: "#6F7255" },
   dark: { primary: "#F0E1CD", secondary: "#C8B8A4", accent: "#707052" },
 } as const;
+
+/**
+ * 13-L2 — the Polaroid paper behind an under-filled photo (Intemporel dezoom
+ * floor 0,85). Sampled from the four runtime masters' thick bottom margin,
+ * just below the photo window: #FAEEDF (Light Desktop/Mobile), #FBEFE0 /
+ * #FBEEDF (Dark Desktop/Mobile) — one value, the difference is below one
+ * step of 8-bit rounding noise on the paper grain.
+ */
+export const HERO_INTEMPOREL_POLAROID_MARGIN_COLOR = "#FAEEDF";

@@ -19,6 +19,9 @@ interface BuilderScreenProps {
    * neutraliserait le collant). Absent : rien ne change pour l'écran.
    */
   allowSticky?: boolean;
+  /** 13-L2 — a wider frame at the Desktop breakpoint, for screens that show
+   * two tools side by side (T07's double crop). Absent: nothing changes. */
+  wide?: boolean;
   children: ReactNode;
 }
 
@@ -46,7 +49,7 @@ interface BuilderScreenProps {
  * (title, copy, options, CTA, form) is entirely its own concern,
  * composed as `children`.
  */
-export function BuilderScreen({ progress, status, allowSticky = false, children }: BuilderScreenProps) {
+export function BuilderScreen({ progress, status, allowSticky = false, wide = false, children }: BuilderScreenProps) {
   return (
     <main className={`${styles.page} ${allowSticky ? styles.pageAllowsSticky : ""} ${playfairDisplay.variable} ${inter.variable}`}>
       <p className={styles.signature}>
@@ -57,7 +60,7 @@ export function BuilderScreen({ progress, status, allowSticky = false, children 
         forever
       </p>
 
-      <div className={styles.frame}>
+      <div className={`${styles.frame} ${wide ? styles.frameWide : ""}`}>
         <header className={styles.brand}>
           <p className={styles.wordmark}>HERITAGE</p>
           <p className={styles.wordmarkSub}>Hommage</p>

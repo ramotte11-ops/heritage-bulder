@@ -78,7 +78,12 @@ export function buildTransferredContent(
     content.hero = {
       ...content.hero,
       photo: hero !== undefined && hero.placement.purpose === "hero"
-        ? { mediaId: mediaMap[hero.localId], crop: structuredClone(hero.placement.crop) }
+        ? {
+            mediaId: mediaMap[hero.localId],
+            crop: structuredClone(hero.placement.crop),
+            // 13-L2 — Épure's crop of the same photo, only when the family set it.
+            ...(hero.placement.cropsBySkin === undefined ? {} : { cropsBySkin: structuredClone(hero.placement.cropsBySkin) }),
+          }
         : null,
     };
   }

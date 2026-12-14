@@ -131,9 +131,12 @@ describe("13-L1 — renderer registry guarantees (contrat V1.1 § 3.10 bis)", ()
     }
   });
 
-  it("no Épure renderer is registered in L1, and adapters refuse Épure (skinMismatch, fail closed)", () => {
-    for (const row of Object.values(SECTION_RENDERERS)) expect(row?.epure).toBeUndefined();
-    for (const key of RENDERER_KEYS) expect(rendererServesSkin(key, "epure")).toBe(false);
+  it("13-L2: the Hero is the ONLY section with an Épure renderer; every other adapter refuses Épure (skinMismatch, fail closed)", () => {
+    for (const [section, row] of Object.entries(SECTION_RENDERERS)) {
+      expect(row?.epure, section).toBe(section === "hero" ? "HeroEpure" : undefined);
+    }
+    for (const key of RENDERER_KEYS) expect(rendererServesSkin(key, "epure")).toBe(key === "HeroEpure");
+    expect(rendererServesSkin("HeroEpure", "intemporel")).toBe(false);
     for (const key of RENDERER_KEYS) expect(rendererServesSkin(key, null)).toBe(false);
   });
 

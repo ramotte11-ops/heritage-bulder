@@ -8,6 +8,7 @@ import { resolveSkinVariantRuntime } from "@/lib/memorial/skin-runtime";
 import { changedConfigurationMutation } from "@/lib/memorial/edit-mutations";
 import { commitAuthorizedConfigurationEdit } from "@/lib/memorial/persist-edit";
 import type { ConfigurationSaveResponse } from "@/lib/builder/draft-revision";
+import { isCollectionId } from "@/config/skins";
 
 /**
  * Mission 035 (QG-authorized, section 18 audit) — T08's one write onto
@@ -89,6 +90,59 @@ export async function saveSkinVariantAction(
       expectedValue: expected.variant,
       value: resolved.variant,
       mutations: changedConfigurationMutation("skinVariant", snapshot.skinVariant, resolved.variant),
+    });
+    return { status: "saved" };
+  } catch (error) {
+    if (
+      error instanceof MemorialEditConflictError ||
+      (typeof error === "object" && error !== null && "code" in error && error.code === "MEMORIAL_EDIT_CONFLICT")
+    ) {
+      return { status: "conflict" };
+    }
+    throw error;
+  }
+}
+
+/**
+ * 13-L2 — T08's collection choice (Intemporel / Épure), the configuration
+ * write the 13-L1 foundation prepared (`commitAuthorizedConfigurationEdit`
+ * target `"skin"`, SQL D-B4). Same contract as `saveSkinVariantAction`:
+ * re-authorized on every call, both values re-validated here, the
+ * availability of a NEW collection decided by `canUseCollection` on the
+ * server (never by the client), a refusal rejects, a concurrent change
+ * answers `conflict`.
+ *
+ * Only the collection is written: the Intemporel ambiance stored in
+ * `skin_variant` is kept untouched while Épure is chosen (Épure renders
+ * Light whatever is stored — `effectiveLook`), so coming back to
+ * Intemporel restores the family's own ambiance. The published copy keeps
+ * its collection until a voluntary republication.
+ */
+export async function saveSkinAction(
+  memorialId: string,
+  expectedSkin: string,
+  skin: string,
+): Promise<ConfigurationSaveResponse> {
+  if (!isCollectionId(expectedSkin)) throw new Error("Unsupported expected collection.");
+  if (!isCollectionId(skin)) throw new Error("Unsupported collection.");
+
+  const access = await authorizeMemorialForRequest(memorialId);
+  if (access.status !== "granted") throw new Error("Hero collection save refused.");
+
+  const supabase = await createServerSupabaseClient();
+  const editRepository = createSupabaseMemorialEditRepository(supabase);
+  const snapshot = await editRepository.load(access.memorialId);
+  if (snapshot === null) throw new Error("Hero collection save refused.");
+
+  try {
+    await commitAuthorizedConfigurationEdit({
+      repository: editRepository,
+      access,
+      snapshot,
+      target: "skin",
+      expectedValue: expectedSkin,
+      value: skin,
+      mutations: changedConfigurationMutation("skin", snapshot.skin, skin),
     });
     return { status: "saved" };
   } catch (error) {

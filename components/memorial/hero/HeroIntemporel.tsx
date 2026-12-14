@@ -8,6 +8,8 @@ import { translate } from "@/lib/i18n/translate";
 import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
 import {
   NEUTRAL_HERO_CROP,
+  HERO_CROP_PROFILES,
+  isHeroCropUnderfilled,
   resolveHeroCropGeometry,
   type HeroCropImageSize,
 } from "@/lib/memorial/hero-crop-geometry";
@@ -24,6 +26,7 @@ import {
   HERO_INTEMPOREL_RUNTIME_MASTER_SPECS,
   HERO_INTEMPOREL_RUNTIME_MASTER_SRC,
   HERO_INTEMPOREL_TYPOGRAPHY,
+  HERO_INTEMPOREL_POLAROID_MARGIN_COLOR,
   type HeroRuntimeMasterSpec,
 } from "@/config/hero-intemporel-tokens";
 import {
@@ -691,7 +694,13 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
   const { desktop, mobile } = HERO_INTEMPOREL_RUNTIME_MASTER_SPECS[skinVariant];
 
   const crop = photo?.crop ?? hero.photo?.crop ?? NEUTRAL_HERO_CROP;
-  const geometry = resolveHeroCropGeometry(imageSize, crop);
+  // 13-L2 — Intemporel's dezoom floor 0,85: below the cover zoom the photo
+  // stays at the top of its window and the freed bottom is the Polaroid's
+  // own thick margin (validation des observations techniques § 1). A crop
+  // at zoom ≥ 1 is never under-filled: its render is the historical one.
+  const geometry = resolveHeroCropGeometry(imageSize, crop, HERO_CROP_PROFILES.intemporel);
+  const underfilled = isHeroCropUnderfilled(geometry);
+  const polaroidMarginStyle = { background: HERO_INTEMPOREL_POLAROID_MARGIN_COLOR } as const;
 
   const dateRangeText = formatHeroDateRange(hero.birth, hero.death, language);
 
@@ -722,6 +731,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
             <div className={styles.photoWindow} style={photoWindowVars}>
               {/* Never a static asset next/image can optimize, and never
                   persisted — Mission 030's short-lived signed read URL. */}
+              {underfilled && <span className={styles.polaroidMargin} style={polaroidMarginStyle} aria-hidden="true" />}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={photo.readUrl}
@@ -775,6 +785,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                       className={styles.mobileLightLogicalRaster}
                       style={{ transform: mobileLightPhotoTransform }}
                     >
+                      {underfilled && <span className={styles.polaroidMargin} style={polaroidMarginStyle} aria-hidden="true" />}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={photo.readUrl}
@@ -811,6 +822,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                     className={styles.mobileDarkLogicalRaster}
                     style={{ transform: mobileDarkPhotoTransform }}
                   >
+                    {underfilled && <span className={styles.polaroidMargin} style={polaroidMarginStyle} aria-hidden="true" />}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={photo.readUrl}
@@ -852,6 +864,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                       className={styles.desktopLightLogicalRaster}
                       style={{ transform: desktopLightPhotoTransform }}
                     >
+                      {underfilled && <span className={styles.polaroidMargin} style={polaroidMarginStyle} aria-hidden="true" />}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={photo.readUrl}
@@ -894,6 +907,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                       className={styles.desktopDarkLogicalRaster}
                       style={{ transform: desktopDarkPhotoTransform }}
                     >
+                      {underfilled && <span className={styles.polaroidMargin} style={polaroidMarginStyle} aria-hidden="true" />}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={photo.readUrl}

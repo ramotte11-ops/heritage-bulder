@@ -22,10 +22,10 @@ function sourceFiles(root: string): string[] {
 }
 
 describe("Mission 06-D — immutable decor fingerprints", () => {
-  it("contains exactly the twelve audited resources and no untracked immutable file", () => {
-    expect(ENTRIES).toHaveLength(12);
-    expect(new Set(ENTRIES.map((entry) => entry.src)).size).toBe(12);
-    expect(new Set(ENTRIES.map((entry) => entry.sha256)).size).toBe(12);
+  it("contains exactly the twelve audited resources and the twelve 13-L2 Épure Hero resources, the four 13-L2-R1 selector illustrations and no untracked immutable file", () => {
+    expect(ENTRIES).toHaveLength(28);
+    expect(new Set(ENTRIES.map((entry) => entry.src)).size).toBe(28);
+    expect(new Set(ENTRIES.map((entry) => entry.sha256)).size).toBe(28);
 
     const files = readdirSync(FINGERPRINT_ROOT).sort();
     const declared = ENTRIES.map((entry) => path.basename(entry.src)).sort();

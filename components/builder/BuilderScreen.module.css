@@ -116,3 +116,10 @@
     margin-inline: auto;
   }
 }
+
+/* 13-L2 — two crop tools side by side (Desktop, Épure's 960px breakpoint). */
+@media (min-width: 60rem) {
+  .frameWide {
+    max-width: 880px;
+  }
+}

@@ -79,6 +79,57 @@ export const HERO_CROP_MIN_ZOOM = HERO_CROP_NEUTRAL_ZOOM; // 1 — below this, t
  * bound exists at all and why 3 was chosen. */
 export const HERO_CROP_MAX_ZOOM = 3;
 
+/**
+ * 13-L2 — one crop window per artistic collection (dossier maître 13-L2
+ * § 3.5-3.7, validation des observations techniques § 1-2).
+ *
+ * A profile is the window's shape plus the family's zoom floor. The
+ * historical behaviour above — 4:5, floor 1, "no gap ever" — is
+ * `HERO_CROP_COVER_PROFILE`, and it stays the DEFAULT of every function
+ * below, so any caller that passes no profile computes exactly what it
+ * computed before 13-L2, bit for bit.
+ *
+ * Below the cover threshold (zoom 1) the photo no longer fills the window
+ * on its vertical axis: it stays anchored at the TOP and frees space at
+ * the BOTTOM only — the thick bottom margin of the Polaroid for
+ * Intemporel, the paper the photo fades into for Épure (planches 9 et 10).
+ * The horizontal axis always keeps covering the window: a dezoom never
+ * opens side bands (no passe-partout), so the effective floor of a given
+ * photo is `max(profile.minZoom, horizontal cover zoom)` — a photo
+ * narrower than the window keeps the floor 1.
+ *
+ * Épure's window is the mobile photo field (941:1040, contrat de
+ * recadrage V1.1). Desktop shows the top of that same window, full width
+ * (solution E2H): one crop, one geometry, two formats.
+ */
+export interface HeroCropProfile {
+  /** width / height of the crop window. */
+  windowRatio: number;
+  /** The family's lowest zoom for this collection. */
+  minZoom: number;
+}
+
+export const HERO_CROP_COVER_PROFILE: HeroCropProfile = {
+  windowRatio: HERO_CROP_WINDOW_RATIO,
+  minZoom: HERO_CROP_MIN_ZOOM,
+};
+
+/** Épure's photo field, Mobile Light canvas: 941 × 1040 px. */
+export const HERO_EPURE_CROP_WINDOW_RATIO = 941 / 1040;
+
+/** Épure Desktop's visible field (995 × 941 px) shows the top of the mobile
+ * field at full width: this share of its height (E2H). */
+export const HERO_EPURE_DESKTOP_VISIBLE_SHARE = (941 / 995) * HERO_EPURE_CROP_WINDOW_RATIO;
+
+export const HERO_CROP_PROFILES = {
+  intemporel: { windowRatio: HERO_CROP_WINDOW_RATIO, minZoom: 0.85 },
+  epure: { windowRatio: HERO_EPURE_CROP_WINDOW_RATIO, minZoom: 0.86 },
+} as const satisfies Record<"intemporel" | "epure", HeroCropProfile>;
+
+/** Épure's automatic prepositioning: the top of the photo is kept (dossier
+ * 13-L2 § 3.6), centred horizontally, at the cover zoom. */
+export const EPURE_DEFAULT_HERO_CROP: HeroCrop = { focalX: 0.5, focalY: 0, zoom: HERO_CROP_NEUTRAL_ZOOM };
+
 /** The crop shown before the family has ever touched anything (mission
  * brief section 8): centered, at the neutral "cover" zoom. The one and
  * only neutral value — never a second one invented elsewhere. */
@@ -124,9 +175,26 @@ function clamp(value: number, min: number, max: number): number {
  * or a malformed stored value all funnel through the same rule. A
  * non-finite input (e.g. a stray `NaN`) fails safe to the neutral floor
  * rather than propagating. */
-export function clampHeroCropZoom(zoom: number): number {
-  if (!Number.isFinite(zoom)) return HERO_CROP_MIN_ZOOM;
-  return clamp(zoom, HERO_CROP_MIN_ZOOM, HERO_CROP_MAX_ZOOM);
+export function clampHeroCropZoom(
+  zoom: number,
+  profile: HeroCropProfile = HERO_CROP_COVER_PROFILE,
+  image?: HeroCropImageSize,
+): number {
+  const floor = image === undefined ? profile.minZoom : minHeroCropZoom(image, profile);
+  if (!Number.isFinite(zoom)) return Math.max(floor, Math.min(HERO_CROP_MIN_ZOOM, HERO_CROP_MAX_ZOOM));
+  return clamp(zoom, floor, HERO_CROP_MAX_ZOOM);
+}
+
+/**
+ * 13-L2 — the lowest zoom this photo may take in this profile: the
+ * profile's floor, but never so low that the photo stops covering the
+ * window horizontally (see `HeroCropProfile`). Equals `HERO_CROP_MIN_ZOOM`
+ * for the cover profile and for any photo narrower than the window.
+ */
+export function minHeroCropZoom(image: HeroCropImageSize, profile: HeroCropProfile = HERO_CROP_COVER_PROFILE): number {
+  if (profile.minZoom >= HERO_CROP_MIN_ZOOM) return profile.minZoom;
+  const horizontalCover = 1 / Math.max(1, imageAspectRatio(image) / profile.windowRatio);
+  return Math.min(HERO_CROP_MIN_ZOOM, Math.max(profile.minZoom, horizontalCover));
 }
 
 /** The image's intrinsic aspect ratio (width/height). Falls back to `1`
@@ -151,11 +219,19 @@ function imageAspectRatio(image: HeroCropImageSize): number {
 function displaySizePercents(
   image: HeroCropImageSize,
   zoom: number,
+  windowRatio: number = HERO_CROP_WINDOW_RATIO,
 ): { widthPercent: number; heightPercent: number } {
   const imageRatio = imageAspectRatio(image);
-  const widthPercent = 100 * zoom * Math.max(1, imageRatio / HERO_CROP_WINDOW_RATIO);
-  const heightPercent = 100 * zoom * Math.max(1, HERO_CROP_WINDOW_RATIO / imageRatio);
+  const widthPercent = 100 * zoom * Math.max(1, imageRatio / windowRatio);
+  const heightPercent = 100 * zoom * Math.max(1, windowRatio / imageRatio);
   return { widthPercent, heightPercent };
+}
+
+/** 13-L2 — vertical placement: the historical gap-free clamp, or, when the
+ * photo is shorter than the window (a dezoom below the cover threshold),
+ * anchored at the top so the freed space is always at the bottom. */
+function verticalPositionPercent(idealPercent: number, heightPercent: number): number {
+  return heightPercent < 100 ? 0 : clampPositionPercent(idealPercent, heightPercent);
 }
 
 /** A display-size percent clamped into the one range that guarantees no
@@ -190,12 +266,24 @@ function positionToFocal(positionPercent: number, displayPercent: number): numbe
  * renderer should call. Pure: same inputs, same output, no randomness,
  * no I/O, no DOM.
  */
-export function resolveHeroCropGeometry(image: HeroCropImageSize, crop: HeroCrop): HeroCropWindowGeometry {
-  const zoom = clampHeroCropZoom(crop.zoom);
-  const { widthPercent, heightPercent } = displaySizePercents(image, zoom);
+export function resolveHeroCropGeometry(
+  image: HeroCropImageSize,
+  crop: HeroCrop,
+  profile: HeroCropProfile = HERO_CROP_COVER_PROFILE,
+): HeroCropWindowGeometry {
+  const zoom = clampHeroCropZoom(crop.zoom, profile, image);
+  const { widthPercent, heightPercent } = displaySizePercents(image, zoom, profile.windowRatio);
   const leftPercent = clampPositionPercent(focalToIdealPosition(crop.focalX, widthPercent), widthPercent);
-  const topPercent = clampPositionPercent(focalToIdealPosition(crop.focalY, heightPercent), heightPercent);
+  const topPercent = verticalPositionPercent(focalToIdealPosition(crop.focalY, heightPercent), heightPercent);
   return { leftPercent, topPercent, widthPercent, heightPercent };
+}
+
+/** 13-L2 — true when this crop leaves free space at the bottom of the
+ * window (zoom below the cover threshold). Renderers use it to draw the
+ * Polaroid margin (Intemporel) or the fade into the paper (Épure); a crop
+ * at zoom ≥ 1 is never under-filled, so its render is the historical one. */
+export function isHeroCropUnderfilled(geometry: HeroCropWindowGeometry): boolean {
+  return geometry.heightPercent < 100;
 }
 
 /**
@@ -212,14 +300,19 @@ export function panHeroCrop(
   crop: HeroCrop,
   deltaXPercent: number,
   deltaYPercent: number,
+  profile: HeroCropProfile = HERO_CROP_COVER_PROFILE,
 ): HeroCrop {
-  const zoom = clampHeroCropZoom(crop.zoom);
-  const geometry = resolveHeroCropGeometry(image, crop);
+  const zoom = clampHeroCropZoom(crop.zoom, profile, image);
+  const geometry = resolveHeroCropGeometry(image, crop, profile);
   const nextLeft = clampPositionPercent(geometry.leftPercent + deltaXPercent, geometry.widthPercent);
-  const nextTop = clampPositionPercent(geometry.topPercent + deltaYPercent, geometry.heightPercent);
+  // Under-filled: the photo stays anchored at the top and the family's
+  // vertical intent is kept untouched, so zooming back in restores it.
+  const focalY = geometry.heightPercent < 100
+    ? crop.focalY
+    : positionToFocal(clampPositionPercent(geometry.topPercent + deltaYPercent, geometry.heightPercent), geometry.heightPercent);
   return {
     focalX: positionToFocal(nextLeft, geometry.widthPercent),
-    focalY: positionToFocal(nextTop, geometry.heightPercent),
+    focalY,
     zoom,
   };
 }
@@ -231,14 +324,21 @@ export function panHeroCrop(
  * can require pulling the image back toward center to stay gap-free,
  * exactly the same clamp `resolveHeroCropGeometry` itself applies.
  */
-export function zoomHeroCrop(image: HeroCropImageSize, crop: HeroCrop, nextZoom: number): HeroCrop {
-  const zoom = clampHeroCropZoom(nextZoom);
-  const { widthPercent, heightPercent } = displaySizePercents(image, zoom);
+export function zoomHeroCrop(
+  image: HeroCropImageSize,
+  crop: HeroCrop,
+  nextZoom: number,
+  profile: HeroCropProfile = HERO_CROP_COVER_PROFILE,
+): HeroCrop {
+  const zoom = clampHeroCropZoom(nextZoom, profile, image);
+  const { widthPercent, heightPercent } = displaySizePercents(image, zoom, profile.windowRatio);
   const leftPercent = clampPositionPercent(focalToIdealPosition(crop.focalX, widthPercent), widthPercent);
-  const topPercent = clampPositionPercent(focalToIdealPosition(crop.focalY, heightPercent), heightPercent);
+  const focalY = heightPercent < 100
+    ? crop.focalY
+    : positionToFocal(clampPositionPercent(focalToIdealPosition(crop.focalY, heightPercent), heightPercent), heightPercent);
   return {
     focalX: positionToFocal(leftPercent, widthPercent),
-    focalY: positionToFocal(topPercent, heightPercent),
+    focalY,
     zoom,
   };
 }

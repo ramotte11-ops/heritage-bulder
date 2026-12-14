@@ -133,14 +133,15 @@ function initialSkinVariant(draft: GuestDraftV3): SkinVariant {
 }
 
 /**
- * 13-L1 — the collection a guest draft carries into its durable memorial.
- * The V3 draft has no collection field (the Builder's selection and the V4
- * draft are lot L2), so every V3 draft returns null: the server creates it
- * in Intemporel, exactly as before. Never infers a collection.
+ * 13-L1 / 13-L2 — the collection a guest draft carries into its durable
+ * memorial: the optional V3 `skinId` the guest Builder writes at T08. A draft
+ * without it returns null and the server creates it in Intemporel, exactly as
+ * before. Never infers a collection; `canUseCollection` still decides.
  */
 export function guestDraftCollection(draft: GuestDraftV3): Skin | null {
-  void draft;
-  return null;
+  // 13-L2 — the collection the family confirmed in the guest Builder, carried
+  // as is; absent or null still creates the memorial in Intemporel.
+  return draft.skinId ?? null;
 }
 
 export type StartGuestTransferResult =

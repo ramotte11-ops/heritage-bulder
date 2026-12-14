@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
-import type { SkinVariant } from "@/config/skins";
+import type { CollectionId, SkinVariant } from "@/config/skins";
 import {
   journeySectionForScreen,
   type JourneyScreenId,
@@ -37,6 +37,10 @@ export interface JourneyNavigation {
   /** `memorials.skin_variant` as persisted — shown on T08's row once
    * T08 is done (« Ambiance : Claire / Sombre »). `null` when unknown. */
   skinVariant: SkinVariant | null;
+  /** 13-L2-D — the collections the server offers this family
+   * (`builderCollectionChoices`). Two → « Changer de style » is offered on
+   * every screen once T08 is done. Absent → never offered. */
+  collections?: readonly CollectionId[];
   /** Saves the current screen's pending autosave, then opens `id` for
    * revision. Resolves `false` (and navigates nowhere) if that save
    * fails — the screen's own AutosaveIndicator already shows why.
@@ -86,6 +90,9 @@ export interface OpenScreenOptions extends NavigationOptions {
    * is not the screen's own (A00 reopened from « L'annonce de décès »).
    * Validated server-side (`REVISION_SECTION_ALIASES`). */
   section?: JourneySection;
+  /** 13-L2-R1 — T08 opens on this collection (« Choisir cette collection »
+   * from the Preview's comparison). Validated server-side; writes nothing. */
+  collection?: CollectionId;
 }
 
 /** Runs `navigate` in the caller's transition when one is given. */
@@ -168,6 +175,7 @@ export function RouteJourneyProvider({
   language,
   snapshot,
   skinVariant = null,
+  collections,
   visibility = null,
   builderPath,
   returnToPreview = false,
@@ -176,6 +184,8 @@ export function RouteJourneyProvider({
   language: Language;
   snapshot: JourneySnapshot;
   skinVariant?: SkinVariant | null;
+  /** 13-L2-D — the collections offered, decided server-side. */
+  collections?: readonly CollectionId[];
   /** The revised screen was opened from the Preview (validated server-side). */
   returnToPreview?: boolean;
   /** « Gérer les rubriques visibles »: the rows, and the bound
@@ -301,12 +311,13 @@ export function RouteJourneyProvider({
       language,
       snapshot,
       skinVariant,
+      ...(collections === undefined ? {} : { collections }),
       backNavigationFailed,
       returnToPreview,
       async openScreen(id, options = {}) {
         if (!(await canLeaveCurrentScreen())) return false;
         const section = options.section ?? journeySectionForScreen(id);
-        const path = `${builderPath}?etape=${id}&rubrique=${section}${options.returnToPreview ? `&${RETURN_TO_PREVIEW_QUERY}` : ""}`;
+        const path = `${builderPath}?etape=${id}&rubrique=${section}${options.returnToPreview ? `&${RETURN_TO_PREVIEW_QUERY}` : ""}${options.collection ? `&collection=${options.collection}` : ""}`;
         startNavigation(options, () => {
           if (snapshot.reviewingSection === null) router.push(path);
           else router.replace(path);
@@ -374,6 +385,7 @@ export function RouteJourneyProvider({
     language,
     snapshot,
     skinVariant,
+    collections,
     visibility,
     builderPath,
     returnToPreview,

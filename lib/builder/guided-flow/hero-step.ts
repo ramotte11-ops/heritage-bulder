@@ -10,6 +10,8 @@ import {
   isHeroShortPhraseWithinLimit,
   setHeroBirth,
   setHeroCrop,
+  setHeroCollectionCrop,
+  type HeroCropCollection,
   setHeroDeath,
   setHeroDisplayName,
   setHeroPhotoMedia,
@@ -587,6 +589,24 @@ export function writeHeroCrop(content: MemorialContent, crop: HeroCrop | null): 
 }
 
 /**
+ * 13-L2 — T07's double crop: writes ONE collection's crop of the current
+ * photo (Intemporel = the historical `crop`, Épure = `cropsBySkin.epure`),
+ * leaving the other untouched. Same refusals as `writeHeroCrop`, plus the
+ * collection's zoom floor.
+ */
+export function writeHeroCollectionCrop(
+  content: MemorialContent,
+  collection: HeroCropCollection,
+  crop: HeroCrop | null,
+): HeroFieldWriteResult {
+  const inspected = inspectHero(content);
+  if (inspected.status === "corrupted") return { ok: false, reason: "corrupted" };
+  const result = setHeroCollectionCrop(inspected.hero, collection, crop);
+  if (!result.ok) return { ok: false, reason: result.reason };
+  return { ok: true, content: updateHero(content, result.hero) };
+}
+
+/**
  * PAGE D's own "Continue" — the ONLY place T07's real `StepRecord` ever
  * gets written, and always `"completed"`: T07 is not skippable (mission
  * brief section 1 — "obligatoire, non passable"). Refuses unless `media`
@@ -629,6 +649,21 @@ export function commitPageD(content: MemorialContent, media: Media | null): Hero
  * same photo and PAGE D is skipped straight past, exactly as it should
  * be for a photo that never actually changed.
  */
+/**
+ * 13-L2 — T08's « Ajuster la photo »: back to T07 (the double crop) with the
+ * same photo. Only T07's and T08's `StepRecord`s are removed; both crops,
+ * the photo and every answer stay, so T07 opens on the family's own
+ * framings and T08 follows again after it.
+ */
+export function reopenPageD(content: MemorialContent): HeroFieldWriteResult {
+  const inspected = inspectHero(content);
+  if (inspected.status === "corrupted") return { ok: false, reason: "corrupted" };
+  const flow = { ...readGuidedFlowState(content) };
+  delete flow.T07;
+  delete flow.T08;
+  return { ok: true, content: writeGuidedFlowState(content, flow) };
+}
+
 export function reopenPageC(content: MemorialContent): HeroFieldWriteResult {
   const inspected = inspectHero(content);
   if (inspected.status === "corrupted") return { ok: false, reason: "corrupted" };

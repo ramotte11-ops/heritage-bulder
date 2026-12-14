@@ -36,6 +36,7 @@ import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewH
 import { FirstSaveNotice } from "@/components/builder/FirstSaveNotice";
 import { isPreviewUnlocked } from "@/lib/builder/guided-flow/preview-lock";
 import { resolveSkinRuntime } from "@/lib/memorial/skin-runtime";
+import { builderCollectionChoices } from "@/lib/memorial/collection-access";
 import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
 import {
   heroStepProgress,
@@ -88,7 +89,8 @@ import {
   retireGalleryPhotoAction,
   declareGalleryReplacementAction,
 } from "./gallery-media-actions";
-import { saveSkinVariantAction } from "./hero-reveal-actions";
+import { saveSkinAction, saveSkinVariantAction } from "./hero-reveal-actions";
+import { loadMemorialComparisonAction } from "./comparison-actions";
 import { saveSectionVisibilityAction } from "./visibility-actions";
 import { composeMemorial } from "@/lib/memorial/composition/compose-memorial";
 import { resolveVisibilityEntries } from "@/lib/memorial/visibility-entries";
@@ -454,6 +456,28 @@ export default async function BuilderMemorialPage({
   // « Mon parcours » sends the family back to resume (and, with
   // `?etape=`, to revise one screen).
   const builderPath = `/builder/${access.memorialId}`;
+  // 13-L2-D — the actor whose collections are offered (server-side decision).
+  const collectionActor = { ownerId: access.ownerId };
+  const offeredCollections = builderCollectionChoices(memorialSkinId, collectionActor);
+  // 13-L2-E — the private Preview's comparison, only when both collections
+  // are offered: read-only, bound to the AUTHORIZED id and the other one.
+  const otherCollection = offeredCollections.length > 1 ? offeredCollections.find((id) => id !== memorialSkinId) : undefined;
+  const comparison =
+    otherCollection === undefined
+      ? null
+      : {
+          collection: otherCollection,
+          load: loadMemorialComparisonAction.bind(null, access.memorialId, otherCollection),
+        };
+  // 13-L2-R1 — « Choisir cette collection » from the comparison: T08 opens
+  // directly on the collection the family has just discovered. A display
+  // claim only, honored solely for the reveal revision opened from the
+  // Preview and solely for the OTHER offered collection; it writes nothing
+  // (the explicit confirmation, or « Annuler », still decides).
+  const adoptedCollection =
+    fromPreview && query.etape === "reveal" && otherCollection !== undefined && query.collection === otherCollection
+      ? otherCollection
+      : undefined;
 
   function previewAvailable(content: MemorialContent): boolean {
     if (memorialLanguage === null || !heroRendererExists) return false;
@@ -475,6 +499,7 @@ export default async function BuilderMemorialPage({
         available={available}
         // Back from T08 opened from the Preview: the normal route reopens it.
         openOnArrival={fromPreview && revising === null && available}
+        comparison={comparison}
         language={memorialLanguage}
         loadPreview={loadPreview}
         publish={publish}
@@ -496,6 +521,8 @@ export default async function BuilderMemorialPage({
                 },
                 builderPath,
                 skinVariant: memorialSkinVariant,
+                // 13-L2-D — « Changer de style »: the collections offered.
+                collections: offeredCollections,
                 // Only T08, only when opened from the Preview, leads back to it.
                 returnToPreview: fromPreview && revising === "reveal",
                 // « Gérer les rubriques visibles »: the rows come from the
@@ -608,6 +635,7 @@ export default async function BuilderMemorialPage({
               content={content}
               photo={cropStepData}
               persist={saveDraftAction.bind(null, access.memorialId)}
+              collections={builderCollectionChoices(resumed.memorial.skin, { ownerId: access.ownerId })}
             />
           ),
           available: previewAvailable(content),
@@ -633,12 +661,16 @@ export default async function BuilderMemorialPage({
               content={content}
               photo={revealStepData}
               initialSkinVariant={resumed.memorial.skinVariant}
+              collections={builderCollectionChoices(resumed.memorial.skin, { ownerId: access.ownerId })}
+              initialSkin={resumed.memorial.skin}
+              initialChoice={adoptedCollection}
               persist={saveDraftAction.bind(null, access.memorialId)}
               saveSkinVariant={saveSkinVariantAction.bind(
                 null,
                 access.memorialId,
                 resumed.memorial.skinVariant,
               )}
+              saveSkin={saveSkinAction.bind(null, access.memorialId, resumed.memorial.skin)}
             />
           ),
           available: false /* Reveal */,

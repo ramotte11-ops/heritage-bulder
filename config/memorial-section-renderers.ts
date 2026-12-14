@@ -59,6 +59,8 @@ import type { Skin } from "./skins";
  */
 export const RENDERER_KEYS = [
   "HeroIntemporel",
+  // 13-L2 : Hero Épure Light (ressources V1.1 FINAL validées PO/Chef 13).
+  "HeroEpure",
   "DeathNoticeIntemporel",
   "DeathNoticeV2",
   "CeremonyIntemporel",
@@ -79,7 +81,7 @@ export type RendererKey = (typeof RENDERER_KEYS)[number];
 export const SECTION_RENDERERS: Readonly<
   Partial<Record<SectionId, Readonly<Partial<Record<Skin, RendererKey>>>>>
 > = {
-  hero: { intemporel: "HeroIntemporel" },
+  hero: { intemporel: "HeroIntemporel", epure: "HeroEpure" },
   deathNotice: { intemporel: "DeathNoticeV2" },
   ceremony: { intemporel: "CeremonyV2" },
   story: { intemporel: "RecitDeVieV2" },
@@ -100,6 +102,7 @@ export const SECTION_RENDERERS: Readonly<
  */
 export const RENDERER_SKINS: Readonly<Record<RendererKey, readonly Skin[]>> = {
   HeroIntemporel: ["intemporel"],
+  HeroEpure: ["epure"],
   DeathNoticeIntemporel: ["intemporel"],
   DeathNoticeV2: ["intemporel"],
   CeremonyIntemporel: ["intemporel"],

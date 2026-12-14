@@ -97,7 +97,20 @@ export const HERO_CROP_NEUTRAL_ZOOM = 1;
  */
 export interface HeroPhoto {
   mediaId: string;
+  /** Intemporel's crop — the historical field, unchanged (dossier 13-L2 § 3.8). */
   crop: HeroCrop | null;
+  /**
+   * 13-L2 — the other collections' crops of this SAME photo, additive.
+   * Absent when none was ever set (every pre-13-L2 Hero). Only `epure`
+   * exists in V1; it lives inside `HeroPhoto` for the same reason `crop`
+   * does: changing the photo builds a new `HeroPhoto` and drops both crops.
+   */
+  cropsBySkin?: HeroCropsBySkin;
+}
+
+/** 13-L2 — per-collection crops beside the historical Intemporel `crop`. */
+export interface HeroCropsBySkin {
+  epure?: HeroCrop;
 }
 
 /**

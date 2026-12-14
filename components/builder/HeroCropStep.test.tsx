@@ -96,7 +96,8 @@ describe("HeroCropStep — rendering", () => {
     render(<HeroCropStep {...baseProps()} />);
     const slider = screen.getByLabelText("Zoom") as HTMLInputElement;
     expect(slider.value).toBe("1");
-    expect(slider.min).toBe("1");
+    // 13-L2 — Intemporel dezoom floor 0,85 (Polaroid bottom margin).
+    expect(slider.min).toBe("0.85");
   });
 
   it("renders four labelled, focusable directional move buttons", () => {

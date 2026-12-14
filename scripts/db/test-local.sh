@@ -6706,6 +6706,9 @@ source "$REPO_ROOT/scripts/db/epure-collection-contract.sh"
 echo "== 13-L1-R1: S5 rollback stability (locks before the guard, cases A to E) =="
 source "$REPO_ROOT/scripts/db/epure-rollback-s5-contract.sh"
 
+echo "== 13-L2: Épure crop storage (hero.photo.cropsBySkin), zoom floors after publication, republication, rollback =="
+source "$REPO_ROOT/scripts/db/hero-crops-contract.sh"
+
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then
   exit 1

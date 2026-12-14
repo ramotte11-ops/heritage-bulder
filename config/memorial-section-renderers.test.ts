@@ -44,7 +44,8 @@ describe("SECTION_RENDERERS", () => {
 
   it("never falls back to another skin's renderer", () => {
     for (const skin of SKINS.filter((s) => s !== "intemporel")) {
-      expect(resolveSectionRenderer("hero", skin)).toBeNull();
+      // 13-L2 — Épure has its OWN Hero renderer; never Intemporel's.
+      expect(resolveSectionRenderer("hero", skin)).toBe(skin === "epure" ? "HeroEpure" : null);
       expect(resolveSectionRenderer("traditions", skin)).toBeNull();
     }
     expect(resolveSectionRenderer("hero", null)).toBeNull();
@@ -54,6 +55,7 @@ describe("SECTION_RENDERERS", () => {
     const root = path.resolve(import.meta.dirname, "..", "components", "memorial");
     const dirs: Record<(typeof RENDERER_KEYS)[number], string> = {
       HeroIntemporel: "hero",
+      HeroEpure: "hero",
       DeathNoticeIntemporel: "death-notice",
       DeathNoticeV2: "death-notice/v2",
       CeremonyIntemporel: "ceremony",

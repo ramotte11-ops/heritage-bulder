@@ -506,6 +506,10 @@ export function resolveRevisionTarget(
  */
 export const REVISION_SECTION_ALIASES: Readonly<Partial<Record<JourneyScreenId, readonly JourneySection[]>>> = {
   announcementChoice: ["deathNotice"],
+  // 13-L2-D — « Changer de style » opens T08 from any rubrique and leads
+  // back to it once confirmed: the rubrique is only where the family
+  // returns, never a change of what T08 edits.
+  reveal: JOURNEY_SECTIONS,
 };
 
 /** Validates the pair supplied by the browser and derives the rubrique

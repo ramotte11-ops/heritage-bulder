@@ -5,12 +5,14 @@ import { translate } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import {
   JOURNEY_SECTION_MEMORIAL_SECTION,
+  journeySectionForScreen,
   type JourneyScreenId,
   type JourneyScreenState,
   type JourneySection,
   type JourneySectionState,
 } from "@/lib/builder/guided-flow/journey";
 import type { SectionId } from "@/config/sections";
+import type { CollectionId } from "@/config/skins";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { useJourney, type JourneyNavigation, type JourneyVisibility } from "./journey-context";
@@ -762,6 +764,119 @@ export function ChangeAmbianceLink({ className }: { className?: string }) {
     return null;
   }
   return <ChangeAmbianceAction journey={journey} className={className} />;
+}
+
+/**
+ * 13-L2-D — « Changer de style »: from any screen, once T08 is done and
+ * only when the server offers both collections, T08 opens for revision
+ * (same guard and drained autosave as « Revoir »), marked with the
+ * rubrique the family is in, so that confirming leads back to it. The
+ * reveal itself compares the collections locally; « Annuler » writes
+ * nothing. Never shown on T08 itself.
+ */
+export function ChangeStyleLink({ className }: { className?: string }) {
+  const journey = useJourney();
+  if (journey === null) return null;
+  const offered = journey.collections ?? [];
+  if (!offered.includes("intemporel") || !offered.includes("epure")) return null;
+  const shown = journey.snapshot.revising ?? journey.snapshot.current;
+  if (shown === "reveal") return null;
+  const reveal = journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === "reveal");
+  if (reveal === undefined || !reveal.accessible || reveal.status !== "done") return null;
+  const section = journey.snapshot.reviewingSection ?? (shown === null ? undefined : journeySectionForScreen(shown));
+  return <ChangeStyleAction journey={journey} section={section} className={className} />;
+}
+
+function ChangeStyleAction({
+  journey,
+  section,
+  className,
+}: {
+  journey: JourneyNavigation;
+  section: JourneySection | undefined;
+  className?: string;
+}) {
+  const guard = useGuardedNavigation(journey);
+  const pending = guard.activeKey === "style";
+  return (
+    <div className={styles.revising}>
+      <button
+        type="button"
+        className={className ?? styles.linkButton}
+        onClick={() =>
+          guard.run("style", (startTransition) =>
+            journey.openScreen("reveal", { ...(section === undefined ? {} : { section }), startTransition }),
+          )
+        }
+        disabled={guard.busy}
+        aria-busy={pending || undefined}
+      >
+        <PendingActionLabel pending={pending} pendingLabel={translate(journey.language, "common.pleaseWait")}>
+          {translate(journey.language, "hero.changeStyle")}
+        </PendingActionLabel>
+      </button>
+      {guard.waiting && <PendingConfirm journey={journey} onStay={guard.stay} onLeave={guard.leave} />}
+      {guard.failed && (
+        <p role="alert" className={styles.error}>
+          {translate(journey.language, "journey.saveFailed")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 13-L2-E — « Choisir cette collection », from the Preview's private
+ * comparison: T08 opened for revision exactly like « Changer
+ * l'ambiance » (leading back to the Preview), where the family confirms —
+ * or cancels. The comparison itself never writes anything.
+ */
+export function AdoptCollectionLink({ className, collection }: { className?: string; collection?: CollectionId }) {
+  const journey = useJourney();
+  if (journey === null) return null;
+  const reveal = journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === "reveal");
+  if (reveal === undefined || !reveal.accessible || reveal.status === "current" || journey.snapshot.revising === "reveal") {
+    return null;
+  }
+  return <AdoptCollectionAction journey={journey} className={className} collection={collection} />;
+}
+
+function AdoptCollectionAction({
+  journey,
+  className,
+  collection,
+}: {
+  journey: JourneyNavigation;
+  className?: string;
+  collection?: CollectionId;
+}) {
+  const guard = useGuardedNavigation(journey);
+  const pending = guard.activeKey === "adopt";
+  return (
+    <div className={styles.revising}>
+      <button
+        type="button"
+        className={className ?? styles.linkButton}
+        onClick={() =>
+          guard.run("adopt", (startTransition) =>
+            journey.openScreen("reveal", { returnToPreview: true, collection, startTransition }),
+          )
+        }
+        disabled={guard.busy}
+        aria-busy={pending || undefined}
+      >
+        <PendingActionLabel pending={pending} pendingLabel={translate(journey.language, "common.pleaseWait")}>
+          {translate(journey.language, "preview.compareAdopt")}
+        </PendingActionLabel>
+      </button>
+      {guard.waiting && <PendingConfirm journey={journey} onStay={guard.stay} onLeave={guard.leave} />}
+      {guard.failed && (
+        <p role="alert" className={styles.error}>
+          {translate(journey.language, "journey.saveFailed")}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function ChangeAmbianceAction({ journey, className }: { journey: JourneyNavigation; className?: string }) {

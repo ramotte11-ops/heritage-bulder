@@ -2,7 +2,7 @@
 
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Language } from "@/config/languages";
-import type { SkinVariant } from "@/config/skins";
+import type { CollectionId, SkinVariant } from "@/config/skins";
 import type { JourneyScreenId, JourneySection, JourneySnapshot } from "@/lib/builder/guided-flow/journey";
 import { PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
 import { applyBeforeUnloadGuard } from "@/lib/builder/use-autosave";
@@ -44,6 +44,7 @@ export function GuestJourneyProvider({
   language,
   snapshot,
   skinVariant,
+  collections,
   returnToPreview,
   moves,
   children,
@@ -51,6 +52,8 @@ export function GuestJourneyProvider({
   language: Language;
   snapshot: JourneySnapshot;
   skinVariant: SkinVariant | null;
+  /** 13-L2-D — the collections offered (`builderCollectionChoices`). */
+  collections?: readonly CollectionId[];
   returnToPreview: boolean;
   moves: GuestJourneyMoves;
   children: ReactNode;
@@ -85,6 +88,7 @@ export function GuestJourneyProvider({
     language,
     snapshot,
     skinVariant,
+    ...(collections === undefined ? {} : { collections }),
     returnToPreview,
     backNavigationFailed: false,
     async openScreen(id, options = {}) {
@@ -115,7 +119,7 @@ export function GuestJourneyProvider({
         }),
     finishStep: moves.finishStep,
     hasPendingInput: () => pendingInputs.hasPending() || hasIncompleteNativeInput(),
-  }), [language, snapshot, skinVariant, returnToPreview, moves, pendingInputs, canLeaveCurrentScreen]);
+  }), [language, snapshot, skinVariant, collections, returnToPreview, moves, pendingInputs, canLeaveCurrentScreen]);
 
   return (
     <PendingInputRegistryContext.Provider value={pendingInputs}>

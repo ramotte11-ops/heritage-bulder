@@ -1,5 +1,6 @@
 "use client";
 
+import { builderCollectionChoices } from "@/lib/memorial/collection-access";
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DraftRevisionProvider } from "@/lib/builder/draft-revision";
 import type { DraftSaveTransport } from "@/lib/builder/draft-revision";
@@ -584,19 +585,22 @@ export function GuestBuilderRuntime({
             mode="local"
             language={draft.language!}
             content={draft.content}
+            // 13-L2 — an anonymous visitor: the server-side rule gives the
+            // single tool while Épure stays closed to families.
+            collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
             localMedia={{
               photo: runtime.heroPhoto,
-              async saveCrop(crop, expectedRevision) {
-                const result = await saveGuestHeroCrop(mediaOptions(), crop, expectedRevision);
+              async saveCrop(crop, expectedRevision, cropsBySkin) {
+                const result = await saveGuestHeroCrop(mediaOptions(), crop, expectedRevision, cropsBySkin);
                 if (result.status === "saved" && heroPhotoRef.current !== null) {
-                  heroPhotoRef.current = { ...heroPhotoRef.current, crop };
+                  heroPhotoRef.current = { ...heroPhotoRef.current, crop, ...(cropsBySkin === undefined ? {} : { cropsBySkin }) };
                 }
                 return result;
               },
-              async completeCrop(crop, expectedRevision) {
-                const result = await completeGuestHeroCrop(mediaOptions(), crop, expectedRevision);
+              async completeCrop(crop, expectedRevision, cropsBySkin) {
+                const result = await completeGuestHeroCrop(mediaOptions(), crop, expectedRevision, cropsBySkin);
                 if (result.status === "saved" && heroPhotoRef.current !== null) {
-                  heroPhotoRef.current = { ...heroPhotoRef.current, crop };
+                  heroPhotoRef.current = { ...heroPhotoRef.current, crop, ...(cropsBySkin === undefined ? {} : { cropsBySkin }) };
                 }
                 return result;
               },
@@ -613,11 +617,20 @@ export function GuestBuilderRuntime({
             language={draft.language!}
             content={draft.content}
             initialSkinVariant={draft.skinVariant ?? "light"}
+            collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
+            initialSkin={draft.skinId ?? "intemporel"}
             localMedia={{
               photo: { ...runtime.heroPhoto, crop: runtime.heroPhoto.crop, readUrl: runtime.heroReadUrl },
               progress: guestHeroStepProgress(draft),
-              completeReveal: (skinVariant, expectedRevision) =>
-                completeGuestHeroReveal(mediaOptions(), skinVariant, expectedRevision),
+              async completeReveal(skinVariant, expectedRevision, choice) {
+                if (choice === undefined) return completeGuestHeroReveal(mediaOptions(), skinVariant, expectedRevision);
+                const result = await completeGuestHeroReveal(mediaOptions(), skinVariant, expectedRevision, choice);
+                if (result.status === "saved" && heroPhotoRef.current !== null && choice.cropsBySkin !== undefined) {
+                  heroPhotoRef.current = { ...heroPhotoRef.current, cropsBySkin: choice.cropsBySkin };
+                }
+                return result;
+              },
+              reopenCrop: (expectedRevision) => reopenGuestHeroFrom(mediaOptions(), "T07", expectedRevision),
             }}
           />
         );
@@ -797,6 +810,7 @@ export function GuestBuilderRuntime({
                     review: view.fullReview && view.revising !== null,
                   }}
                   skinVariant={draft.skinVariant}
+                  collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
                   returnToPreview={view.returnToPreview}
                   moves={journeyMoves}
                 >
