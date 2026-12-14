@@ -24,7 +24,8 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 | L2-D « Changer de style » | **commité** | `2c6cf3a7d2237d72c46a45b083b1e3ac6eda3076` |
 | L2-E Comparaison dans l'aperçu privé | **commité** | `e36250abde2953c0c628e65895bf7f24b14634b9` |
 | L2-Q Contrôles, captures, calibration du nom Épure, rapport final | **commité** | `8a08b94bc3115b6db86b1b67c96d4f1b15557a73` |
-| L2-R1 Finalisation : illustrations du sélecteur, « Choisir cette collection » direct | **commité** | voir `git log` (« 13-L2-R1 ») |
+| L2-R1 Finalisation : illustrations du sélecteur, « Choisir cette collection » direct | **commité** | `71d338374a5dbf061e1486db348ca7312564f482` |
+| L2-I Intégration : main fusionnée dans la branche, rapport final versé, push + PR | **commité** | voir `git log` (« 13-L2-I ») |
 
 ## L2-F — réalisé
 
@@ -282,8 +283,7 @@ toutes à 0. Commit `19451782e28da57a63d429b7f88aeabe66ab637a`.
   (`git archive HEAD`) et une page de capture de développement qui passe
   les deux collections aux composants : **aucune protection modifiée, même
   dans la copie**. Photo témoin du PO, jamais déposée dans le dépôt.
-  Fichiers : `/tmp/claude-0/s/001364922684/scratchpad/l2/captures/`
-  (non durable).
+  Fichiers : l'archive `HERITAGE_13-L2_ARCHIVE.zip` remise au QG (hors dépôt : les captures portent la photo témoin du PO).
 - Qualification du Hero Épure contre la planche P1 (master / runtime /
   superposition 50/50) :
   - Mobile : nom, dates, séparateur, phrase et Line Art concordent ;
@@ -332,12 +332,31 @@ toutes à 0. Commit `19451782e28da57a63d429b7f88aeabe66ab637a`.
   (`page.test.tsx`), empreintes (28).
 - Six commandes : toutes à 0 (429 fichiers, 7705 tests passés, 2 ignorés).
 - Captures R1 (mobile 390 / Desktop 1440, facteur 2, 0 erreur console) et
-  archive unique L2 + R1 dans le bloc-notes de session (non durable).
+  l'archive `HERITAGE_13-L2_ARCHIVE.zip` remise au QG (hors dépôt : les captures portent la photo témoin du PO).
+
+## L2-I — intégration (mission 13-L2-I)
+
+- `origin/main` à `1e4d22a8d912e05b2c043620280e757ac5d52f5d` (PR #161, Chef 14
+  HH1 T1-D) fusionnée dans la branche L2 par un commit de fusion : aucun
+  historique réécrit, les SHA L2 validés restent inchangés.
+- Aucun fichier commun entre L2 et les travaux arrivés sur main depuis
+  `2e3767d`.
+- Migrations : la base L2 en comptait 87 (= Supabase B, clôture SYNC-02).
+  Main en compte 88 (`20261214110000_chef14_t1_hh1_foundation`, schéma
+  `heritage_hh1` + déclencheurs sur `entitlements`). L2 ajoute la 89e,
+  `20261215090000_chef13_l2_hero_crops_by_skin`, ordonnée après ; elle ne
+  remplace que `public.check_post_publication_content_v1`, que la migration
+  Chef 14 ne touche pas. Banc local (toutes les migrations dans l'ordre) :
+  2725 réussis, 0 échec.
+- Six commandes sur la fusion : toutes à 0 (430 fichiers, 7707 tests passés,
+  8 ignorés).
+- Rapport final L2 + addendum R1 versés dans `docs/chef13-l2-rapport-final.md`.
 
 ## Point de reprise
 
-Missions L2 et L2-R1 terminées en local. Aucun push, aucune PR, aucune
-migration distante, aucune fusion, aucun déploiement.
+L2 intégrée sur sa branche officielle et poussée ; PR ouverte vers main.
+STOP fusion, migration distante et déploiement jusqu'à validation QG.
+Épure reste fermée aux familles. L3 non engagée.
 
 ## Restant (hors périmètre L2, dépendances)
 
