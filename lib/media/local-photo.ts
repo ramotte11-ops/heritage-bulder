@@ -1,5 +1,5 @@
 import type { AllowedImageMimeType } from "@/config/media";
-import type { SkinVariant } from "@/config/skins";
+import type { CollectionId, SkinVariant } from "@/config/skins";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
 import type { HeroCrop, HeroCropsBySkin } from "@/types/hero";
 
@@ -42,7 +42,15 @@ export interface LocalHeroCropPort {
 export interface LocalHeroRevealPort {
   photo: LocalPhotoSnapshot & { crop: HeroCrop; readUrl: string };
   progress: number;
-  completeReveal(skinVariant: SkinVariant, expectedRevision: number): Promise<DraftSaveResponse>;
+  /** 13-L2 — `choice` only in the multicollection parcours: the collection
+   * and Épure's crop (prepositioning written when never set). */
+  completeReveal(
+    skinVariant: SkinVariant,
+    expectedRevision: number,
+    choice?: { skinId: CollectionId; cropsBySkin?: HeroCropsBySkin },
+  ): Promise<DraftSaveResponse>;
+  /** 13-L2 — « Ajuster la photo »: back to T07 with the same photo. */
+  reopenCrop?(expectedRevision: number): Promise<DraftSaveResponse>;
 }
 
 export interface LocalGalleryPhotoSnapshot {

@@ -89,7 +89,7 @@ import {
   retireGalleryPhotoAction,
   declareGalleryReplacementAction,
 } from "./gallery-media-actions";
-import { saveSkinVariantAction } from "./hero-reveal-actions";
+import { saveSkinAction, saveSkinVariantAction } from "./hero-reveal-actions";
 import { saveSectionVisibilityAction } from "./visibility-actions";
 import { composeMemorial } from "@/lib/memorial/composition/compose-memorial";
 import { resolveVisibilityEntries } from "@/lib/memorial/visibility-entries";
@@ -635,12 +635,15 @@ export default async function BuilderMemorialPage({
               content={content}
               photo={revealStepData}
               initialSkinVariant={resumed.memorial.skinVariant}
+              collections={builderCollectionChoices(resumed.memorial.skin, { ownerId: access.ownerId })}
+              initialSkin={resumed.memorial.skin}
               persist={saveDraftAction.bind(null, access.memorialId)}
               saveSkinVariant={saveSkinVariantAction.bind(
                 null,
                 access.memorialId,
                 resumed.memorial.skinVariant,
               )}
+              saveSkin={saveSkinAction.bind(null, access.memorialId, resumed.memorial.skin)}
             />
           ),
           available: false /* Reveal */,

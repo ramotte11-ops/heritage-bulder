@@ -266,8 +266,11 @@ vi.mock("./media-actions", () => ({
   retireHeroPhotoUploadAction,
 }));
 
-const { saveSkinVariantAction } = vi.hoisted(() => ({ saveSkinVariantAction: vi.fn() }));
-vi.mock("./hero-reveal-actions", () => ({ saveSkinVariantAction }));
+const { saveSkinVariantAction, saveSkinAction } = vi.hoisted(() => ({
+  saveSkinVariantAction: vi.fn(),
+  saveSkinAction: vi.fn(),
+}));
+vi.mock("./hero-reveal-actions", () => ({ saveSkinVariantAction, saveSkinAction }));
 
 // Étape 3 — the Preview host is a pass-through here (its own behavior is
 // covered by components/builder/preview/BuilderPreviewHost.test.tsx);
@@ -534,6 +537,7 @@ describe("BuilderMemorialPage — granted access", () => {
     HeroCropStep.mockClear();
     HeroRevealStep.mockClear();
     saveSkinVariantAction.mockClear();
+    saveSkinAction.mockClear();
     resolveHeroPhotoStepData.mockReset();
     resolveHeroCropStepData.mockReset();
     reconcileHeroMediaOnResume.mockReset();
@@ -1893,6 +1897,14 @@ describe("BuilderMemorialPage — granted access", () => {
 
       await result.props.saveSkinVariant("dark");
       expect(saveSkinVariantAction).toHaveBeenCalledWith("authorized-id", "light", "dark");
+
+      // 13-L2 — the collections offered (Épure closed: Intemporel only),
+      // the stored collection, and the one collection write, bound to the
+      // AUTHORIZED memorial and the stored collection as expected value.
+      expect(result.props.collections).toEqual(["intemporel"]);
+      expect(result.props.initialSkin).toBe("intemporel");
+      await result.props.saveSkin("epure");
+      expect(saveSkinAction).toHaveBeenCalledWith("authorized-id", "intemporel", "epure");
     });
 
     it("falls through to the notice when resolveHeroCropStepData finds no usable photo, rather than crashing", async () => {
@@ -3819,9 +3831,14 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
    */
   it("the legitimate `memorial.skin` reads (A03's and A09's skin guards, Étape 3's Hero-renderer check) are never used to deduce editorialContext", () => {
     const skinMatches = CODE.match(/\.skin\b/g) ?? [];
-    expect(skinMatches).toHaveLength(6); // exactly these six occurrences
-    // 13-L2 — T07's double crop: the collections offered, decided server-side.
-    expect(CODE.match(/builderCollectionChoices\(resumed\.memorial\.skin, \{ ownerId: access\.ownerId \}\)/g) ?? []).toHaveLength(1);
+    expect(skinMatches).toHaveLength(9); // exactly these nine occurrences
+    // 13-L2 — T07's double crop and T08's selection: the collections
+    // offered, decided server-side.
+    expect(CODE.match(/builderCollectionChoices\(resumed\.memorial\.skin, \{ ownerId: access\.ownerId \}\)/g) ?? []).toHaveLength(2);
+    // 13-L2 — T08: the stored collection, the revision's starting point,
+    // and the expected value of the one collection write.
+    expect(CODE.match(/initialSkin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/saveSkinAction\.bind\(null, access\.memorialId, resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/const memorialSkinId = resumed\.memorial\.skin;/g) ?? []).toHaveLength(1);
     expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(2);
     expect(CODE.match(/skin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(2);

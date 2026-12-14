@@ -617,11 +617,20 @@ export function GuestBuilderRuntime({
             language={draft.language!}
             content={draft.content}
             initialSkinVariant={draft.skinVariant ?? "light"}
+            collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
+            initialSkin={draft.skinId ?? "intemporel"}
             localMedia={{
               photo: { ...runtime.heroPhoto, crop: runtime.heroPhoto.crop, readUrl: runtime.heroReadUrl },
               progress: guestHeroStepProgress(draft),
-              completeReveal: (skinVariant, expectedRevision) =>
-                completeGuestHeroReveal(mediaOptions(), skinVariant, expectedRevision),
+              async completeReveal(skinVariant, expectedRevision, choice) {
+                if (choice === undefined) return completeGuestHeroReveal(mediaOptions(), skinVariant, expectedRevision);
+                const result = await completeGuestHeroReveal(mediaOptions(), skinVariant, expectedRevision, choice);
+                if (result.status === "saved" && heroPhotoRef.current !== null && choice.cropsBySkin !== undefined) {
+                  heroPhotoRef.current = { ...heroPhotoRef.current, cropsBySkin: choice.cropsBySkin };
+                }
+                return result;
+              },
+              reopenCrop: (expectedRevision) => reopenGuestHeroFrom(mediaOptions(), "T07", expectedRevision),
             }}
           />
         );

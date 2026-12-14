@@ -19,10 +19,9 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 | L2-F Modèle, validations, migration additive, action `saveSkinAction` | **commité** | `0ff59f0d1793d06ff3b6e7f623207da4f5af5069` |
 | L2-A Double cadrage | **commité** | `6018983e596f9f1be4bee17668a8557d9d0c521f` |
 | L2-C1 Marge Polaroid Intemporel + plancher 0,85 dans l'outil + preuve V3 (SQL) | **commité** | `cc54521b04f9344e363635fbf508422b7632e3cb` |
-| L2-C2 Hero Épure (`HeroEpure`, registre, verrou, ressources) | **commité** | voir `git log` (« 13-L2-C2 ») |
-| L2-B Page de sélection | à faire (prochain) | — |
-| L2-C3 Révélation (autre collection, ajuster, confirmer) | à faire | — |
-| L2-D/E Changer de style + comparaison aperçu privé | à faire | — |
+| L2-C2 Hero Épure (`HeroEpure`, registre, verrou, ressources) | **commité** | `19451782e28da57a63d429b7f88aeabe66ab637a` |
+| L2-B/C3 Sélection + révélation (autre collection, ajuster, confirmer) | **commité** | voir `git log` (« 13-L2-B/C3 ») |
+| L2-D/E Changer de style + comparaison aperçu privé | à faire (prochain) | — |
 | L2-Q Contrôles, captures, rapport final | à faire | — |
 
 ## L2-F — réalisé
@@ -185,43 +184,64 @@ Tests L2-F exécutés :
   (planche P1) reste à faire avec les captures L2-Q. Les positions de texte sont
   calculées, pas encore mesurées sur capture.
 
+## L2-C2 — contrôles
+
+Reprise après l'interruption de quota (14/12) : les six commandes étaient vertes
+(423 fichiers, 7657 tests passés, 2 ignorés). Deux directives eslint devenues
+inutiles dans `HeroEpure.tsx` ont été retirées, puis les six commandes relancées :
+toutes à 0. Commit `19451782e28da57a63d429b7f88aeabe66ab637a`.
+
+## L2-B/C3 — réalisé
+
+- `components/builder/HeroRevealStep.tsx` : nouvelles props `collections`,
+  `initialSkin` et, en mode authentifié, `saveSkin` (`saveSkinAction` lié).
+  - Deux collections offertes → T08 s'ouvre sur la **sélection** : titre,
+    deux cartes égales en groupe radio, aucune présélection, pastilles (2 / 1),
+    mentions « Clair et sombre » / « Clair », aucun prix, « Découvrir mon
+    hommage » actif seulement après un choix. Rien n'est écrit.
+  - **Révélation** : `HeroEpure` (aucun contrôle d'ambiance) ou `HeroIntemporel`
+    (avec « Ambiance de votre hommage »). « Découvrir l'autre collection »
+    bascule l'aperçu (état local). « Ajuster la photo » revient à T07 :
+    `reopenPageD` (supprime seulement T07 et T08 ; photo et deux cadrages
+    gardés) ou, en invité, `reopenGuestHeroFrom(…, "T07", …)`.
+  - **Confirmation** « Continuer avec cette collection », chaque étape
+    conditionnant la suivante : `saveSkin` → `saveSkinVariant` (Intemporel
+    seulement ; Épure garde l'ambiance Intemporel stockée) → cadrage Épure
+    prépositionné s'il n'existe pas → `commitPageE` → brouillon. Un conflit
+    de collection arrête tout.
+  - Révision d'un T08 déjà confirmé : ouverture directe sur la révélation de
+    la collection stockée.
+  - Une seule collection (cas actuel, Épure fermé) : écran historique
+    inchangé (aucune sélection, aucune action de collection, libellé
+    « Continuer avec cette ambiance », `completeReveal` à 2 arguments).
+- Invité : `LocalHeroRevealPort.completeReveal(variant, rev, choice?)` et
+  `reopenCrop?` ; `GuestBuilderRuntime` passe `collections`, `initialSkin`,
+  relaie `{ skinId, cropsBySkin }` et met à jour la photo en mémoire.
+- `app/builder/[memorialId]/page.tsx` : `collections`, `initialSkin`, `saveSkin`
+  liés au mémorial autorisé. Garde `.skin` de `page.test.tsx` : 6 → 9, chaque
+  nouvelle lecture vérifiée par expression exacte.
+- Tests : `HeroRevealStep.collections.test.tsx` (13),
+  `hero-step-reopen-crop.test.ts` (2), `page.test.tsx` (props et liaison
+  `saveSkinAction`).
+- Maquette PO de sélection toujours non reçue : composants Builder existants
+  (cartes, groupe radio, `PrimaryButton`) ; à réaligner à réception.
+
 ## Point de reprise
 
-Arbre propre après le commit L2-C2. Prochain sous-lot : **L2-B, la page de sélection**.
-Ce sera une phase de l'écran « reveal », et seulement si `builderCollectionChoices`
-renvoie deux collections. Elle comprend :
-- le titre « Quelle atmosphère souhaitez-vous donner à son hommage ? » ;
-- deux cartes à égalité, sans présélection :
-  - Intemporel : « Le charme des souvenirs, la douceur des matières et l'élégance du
-    temps. », mention « Clair et sombre » avec 2 pastilles ;
-  - Épure : « La finesse du trait, la lumière et la simplicité. », mention « Clair »
-    avec 1 pastille ;
-- aucun prix ;
-- l'action « Découvrir mon hommage ».
-
-Les clés i18n existent déjà (`hero.selection*`). Ensuite viendra **L2-C3, la
-révélation** :
-- `HeroEpure` pour Épure, sans contrôle d'ambiance ;
-- « Découvrir l'autre collection », « Ajuster la photo » (retour vers T07) ;
-- confirmation dans cet ordre : `saveSkinAction`, puis `saveSkinVariantAction` si
-  Intemporel, puis le contenu (cadrage Épure prépositionné si absent) et T08 ;
-- en mode invité : `completeGuestHeroReveal(…, { skinId, cropsBySkin })`.
+Arbre propre après le commit L2-B/C3. Prochain sous-lot : **L2-D/E**.
+- « Changer de style » accessible dans tout le parcours (`BuilderScreenNav`),
+  menant à la révélation en révision avec retour à la rubrique d'origine ;
+  annuler n'écrit rien ; confirmer suit l'ordre ci-dessus.
+- Comparaison depuis « Voir mon hommage » : état interne de l'aperçu privé
+  (propriétaire seulement), aucun paramètre de route publique, rien
+  d'enregistré ; « Adopter » renvoie vers la confirmation.
 
 ## Restant
 
-- L2-B/C :
-  - composant `HeroEpure` (ressources V1.1 FINAL dans `/tmp/claude-0/s/001364922684/scratchpad/l2/epure_hero/`,
-    copie dans `public/assets/fingerprinted/` et déclaration dans `DECOR_FINGERPRINTS`) ;
-  - clé de rendu, adaptateur et ligne du lock de registre ;
-  - marge Polaroid Intemporel dans les 4 variantes ;
-  - phase de sélection dans la révélation ;
-  - « Découvrir l'autre collection », « Ajuster la photo », confirmation (`saveSkinAction` →
-    variante si Intemporel → contenu + T08).
-- L2-D/E :
-  - « Changer de style » (révision de la révélation avec retour ; annulation sans écriture) ;
-  - comparaison dans l'aperçu privé (rien n'est enregistré).
+- L2-D/E (voir ci-dessus).
 - L2-Q :
   - six commandes et banc base de données ;
   - captures mobile 390 et Desktop 1440 (copie de travail avec Épure ouverte
-    localement, jamais commitée) ;
-  - rapport final unique.
+    localement, jamais commitée) : double cadrage, marge Polaroid, sélection,
+    révélation Épure / Intemporel, Hero Épure contre le master P1 ;
+  - rapport final unique (recalculer le SHA-256 de `scripts/db/hero-crops-contract.sh`).

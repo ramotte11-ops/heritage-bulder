@@ -3,12 +3,23 @@
 import { useState } from "react";
 import { useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
-import type { SkinVariant } from "@/config/skins";
+import { isCollectionId, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
 import type { Media } from "@/types/media";
 import type { LocalHeroRevealPort } from "@/lib/media/local-photo";
 import { translate } from "@/lib/i18n/translate";
-import { commitPageE, heroStepProgress, readHeroForEditing } from "@/lib/builder/guided-flow/hero-step";
+import type { TranslationKey } from "@/lib/i18n/keys";
+import {
+  commitPageE,
+  heroStepProgress,
+  readHeroForEditing,
+  reopenPageD,
+  writeHeroCollectionCrop,
+} from "@/lib/builder/guided-flow/hero-step";
+import { readGuidedFlowState } from "@/lib/builder/guided-flow/flow-state";
+import { EPURE_DEFAULT_HERO_CROP } from "@/lib/memorial/hero-crop-geometry";
+import { readHeroCollectionCrop } from "@/lib/memorial/hero";
+import { HeroEpure } from "@/components/memorial/hero/HeroEpure";
 import { HeroIntemporel } from "@/components/memorial/hero/HeroIntemporel";
 import { BuilderScreen } from "./BuilderScreen";
 import { BuilderScreenNav } from "./journey/BuilderScreenNav";
@@ -31,6 +42,15 @@ interface HeroRevealStepCommonProps {
    * app/builder/[memorialId]/page.tsx). */
   content: MemorialContent;
   initialSkinVariant: SkinVariant;
+  /** 13-L2 — the collections the server offers this family
+   * (`builderCollectionChoices`). Two collections turn on the artistic
+   * selection and the collection controls; absent or one collection keeps
+   * the historical single-collection screen exactly as it was. */
+  collections?: readonly CollectionId[];
+  /** 13-L2 — `memorials.skin` (or the guest draft's `skinId`) as stored:
+   * the collection a revision of an already confirmed T08 starts on. A
+   * cultural skin, or none, starts on Intemporel (the historical screen). */
+  initialSkin?: string;
 }
 
 export interface AuthenticatedHeroRevealStepProps extends HeroRevealStepCommonProps {
@@ -52,6 +72,9 @@ export interface AuthenticatedHeroRevealStepProps extends HeroRevealStepCommonPr
    * makes, and only at the Continue click (never on every selector change —
    * see this component's own docstring, "Preview vs. confirmation"). */
   saveSkinVariant: (skinVariant: string) => Promise<ConfigurationSaveResponse | void>;
+  /** 13-L2 — a bound `saveSkinAction`: the collection write, made only at
+   * the confirmation click, before the ambiance and T08 (see "13-L2"). */
+  saveSkin?: (skin: string) => Promise<ConfigurationSaveResponse | void>;
 }
 
 interface LocalHeroRevealStepProps extends HeroRevealStepCommonProps {
@@ -150,6 +173,24 @@ export type HeroRevealStepProps = AuthenticatedHeroRevealStepProps | LocalHeroRe
  *      `skin_variant` is a no-op) and then step 2-3 again — a safe,
  *      idempotent resume with no special-cased recovery path needed.
  *
+ * ## 13-L2 — artistic selection, two collections, one confirmation
+ *
+ * Only when the server offers both collections (`collections`), T08 opens
+ * on the selection: « Quelle atmosphère souhaitez-vous donner à son
+ * hommage ? », two equal cards (none preselected, no price) and
+ * « Découvrir mon hommage ». The reveal then shows the chosen collection's
+ * real Hero — `HeroEpure` (Light only, no ambiance control) or
+ * `HeroIntemporel` (with « Ambiance de votre hommage »). « Découvrir
+ * l'autre collection » switches the preview, « Ajuster la photo » goes back
+ * to T07 (both crops kept). Like the ambiance, the previewed collection is
+ * local state only: nothing is written before « Continuer avec cette
+ * collection ». The confirmation then writes, each step gating the next:
+ * the collection (`saveSkin`), the ambiance (Intemporel only — Épure keeps
+ * the stored Intemporel ambiance untouched), Épure's prepositioned crop if
+ * the family never set one, then T08 (`commitPageE` + `persist`). A
+ * revision of an already confirmed T08 opens straight on the reveal of the
+ * stored collection.
+ *
  * Never uses `useAutosave`: unlike PAGE D's crop, there is no
  * continuously-edited field here that needs debouncing — only one
  * discrete, all-or-nothing action.
@@ -161,9 +202,20 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   const draftRevision = useDraftRevisionCoordinator();
   const stepDone = useStepDone();
 
+  const collections = props.collections ?? SINGLE_COLLECTION;
+  const isDouble = collections.includes("intemporel") && collections.includes("epure");
+  const storedSkin: CollectionId =
+    props.initialSkin !== undefined && isCollectionId(props.initialSkin) ? props.initialSkin : "intemporel";
+  const startsOnSelection = isDouble && readGuidedFlowState(content).T08?.status !== "completed";
+
   const [previewVariant, setPreviewVariant] = useState<SkinVariant>(initialSkinVariant);
+  const [phase, setPhase] = useState<"selection" | "reveal">(startsOnSelection ? "selection" : "reveal");
+  const [choice, setChoice] = useState<CollectionId | null>(startsOnSelection ? null : storedSkin);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(false);
+
+  // Single collection: the historical screen, whatever is stored.
+  const shownSkin: CollectionId = isDouble ? (choice ?? storedSkin) : collections[0] ?? "intemporel";
 
   const read = readHeroForEditing(content);
 
@@ -177,6 +229,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
     );
   }
 
+  const readyHero = read.hero;
   const progress = localMedia === null ? heroStepProgress(content, read.hero) : localMedia.progress;
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -187,8 +240,20 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
     if (props.mode === "local") {
       try {
         if (draftRevision === null) throw new Error("Local reveal persistence is unavailable.");
+        const localPhoto = props.localMedia.photo;
         await draftRevision.commit(content, (expectedRevision) =>
-          props.localMedia.completeReveal(previewVariant, expectedRevision),
+          isDouble
+            ? props.localMedia.completeReveal(
+                shownSkin === "epure" ? initialSkinVariant : previewVariant,
+                expectedRevision,
+                {
+                  skinId: shownSkin,
+                  ...(shownSkin === "epure" && localPhoto.cropsBySkin?.epure == null
+                    ? { cropsBySkin: { ...localPhoto.cropsBySkin, epure: EPURE_DEFAULT_HERO_CROP } }
+                    : {}),
+                },
+              )
+            : props.localMedia.completeReveal(previewVariant, expectedRevision),
         );
       } catch {
         setSubmitError(true);
@@ -199,25 +264,57 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
       return;
     }
 
-    try {
-      // Step 1 — durable FIRST. A rejection here leaves T08 incomplete;
-      // nothing below ever runs.
-      const result = await props.saveSkinVariant(previewVariant);
-      if (result?.status === "conflict") {
-        draftRevision?.reportConflict(content, { content, skinVariant: previewVariant });
+    if (isDouble && props.saveSkin !== undefined) {
+      try {
+        // 13-L2 — the collection, durable before anything else.
+        const result = await props.saveSkin(shownSkin);
+        if (result?.status === "conflict") {
+          draftRevision?.reportConflict(content, { content, skin: shownSkin });
+          setSubmitError(true);
+          setIsSubmitting(false);
+          return;
+        }
+      } catch {
         setSubmitError(true);
         setIsSubmitting(false);
         return;
       }
-    } catch {
-      setSubmitError(true);
-      setIsSubmitting(false);
-      return;
+    }
+
+    if (shownSkin === "intemporel") {
+      try {
+        // Step 1 — durable FIRST. A rejection here leaves T08 incomplete;
+        // nothing below ever runs.
+        const result = await props.saveSkinVariant(previewVariant);
+        if (result?.status === "conflict") {
+          draftRevision?.reportConflict(content, { content, skinVariant: previewVariant });
+          setSubmitError(true);
+          setIsSubmitting(false);
+          return;
+        }
+      } catch {
+        setSubmitError(true);
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    // 13-L2 — Épure confirmed without a crop of its own (a draft framed
+    // before the double crop): its prepositioning becomes the stored crop.
+    let revealContent = content;
+    if (shownSkin === "epure" && readHeroCollectionCrop(readyHero, "epure") === null) {
+      const preset = writeHeroCollectionCrop(content, "epure", EPURE_DEFAULT_HERO_CROP);
+      if (!preset.ok) {
+        setSubmitError(true);
+        setIsSubmitting(false);
+        return;
+      }
+      revealContent = preset.content;
     }
 
     // Step 2 — the pure content half, only attempted once step 1 has
     // actually succeeded.
-    const committed = commitPageE(content, props.photo.media);
+    const committed = commitPageE(revealContent, props.photo.media);
     if (!committed.ok) {
       setSubmitError(true);
       setIsSubmitting(false);
@@ -236,6 +333,84 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
     stepDone();
   }
 
+  /** 13-L2 — « Ajuster la photo »: back to T07, both crops kept. */
+  async function handleAdjustPhoto() {
+    if (isSubmitting) return;
+    setSubmitError(false);
+    setIsSubmitting(true);
+    try {
+      if (props.mode === "local") {
+        const reopenCrop = props.localMedia.reopenCrop;
+        if (draftRevision === null || reopenCrop === undefined) throw new Error("Local crop reopening is unavailable.");
+        await draftRevision.commit(content, reopenCrop);
+      } else {
+        const reopened = reopenPageD(content);
+        if (!reopened.ok) throw new Error("Hero crop reopening refused.");
+        await saveDraft!(reopened.content);
+      }
+    } catch {
+      setSubmitError(true);
+      setIsSubmitting(false);
+      return;
+    }
+    stepDone();
+  }
+
+  if (phase === "selection") {
+    return (
+      <main className={styles.page}>
+        <div className={styles.builderBar}>
+          <ProgressBar value={progress} />
+          <h1 id="hero-selection-title" className={styles.title}>
+            {translate(language, "hero.selectionTitle")}
+          </h1>
+          <div className={`${styles.builderTools} ${playfairDisplay.variable} ${inter.variable}`}>
+            <BuilderScreenNav />
+          </div>
+        </div>
+        <form
+          className={styles.selection}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (choice !== null) setPhase("reveal");
+          }}
+        >
+          <div role="radiogroup" aria-labelledby="hero-selection-title" className={styles.collectionCards}>
+            {SELECTION_CARDS.map((card) => (
+              <label key={card.id} className={styles.collectionCard} data-selected={choice === card.id}>
+                <input
+                  type="radio"
+                  name="hero-collection"
+                  value={card.id}
+                  className={styles.ambianceInput}
+                  checked={choice === card.id}
+                  onChange={() => setChoice(card.id)}
+                />
+                <span className={styles.collectionName}>{translate(language, card.name)}</span>
+                <span className={styles.collectionText}>{translate(language, card.text)}</span>
+                <span className={styles.collectionLooks}>
+                  <span className={styles.swatches} aria-hidden="true">
+                    {card.swatches.map((swatch) => (
+                      <span key={swatch} className={styles.swatch} data-swatch={swatch} />
+                    ))}
+                  </span>
+                  {translate(language, card.looks)}
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className={styles.ctaWrap}>
+            <PrimaryButton type="submit" disabled={choice === null}>
+              {translate(language, "hero.selectionDiscover")}
+            </PrimaryButton>
+          </div>
+        </form>
+      </main>
+    );
+  }
+
+  const otherSkin: CollectionId = shownSkin === "epure" ? "intemporel" : "epure";
+
   return (
     <main className={styles.page}>
       <div className={styles.builderBar}>
@@ -243,6 +418,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
         <h1 className={styles.title}>{translate(language, "hero.revealTitle")}</h1>
         <div className={`${styles.builderTools} ${playfairDisplay.variable} ${inter.variable}`}>
           <BuilderScreenNav />
+          {shownSkin === "intemporel" && (
           <fieldset className={styles.ambiance} disabled={isSubmitting}>
             <legend className={styles.ambianceLegend}>{translate(language, "hero.ambianceLabel")}</legend>
             <div className={styles.ambianceOptions}>
@@ -263,16 +439,33 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
               ))}
             </div>
           </fieldset>
+          )}
         </div>
       </div>
 
-      <div className={styles.stage} data-hero-skin-variant={previewVariant}>
-        <HeroIntemporel
-          hero={read.hero}
-          photo={props.mode === "local" ? props.localMedia.photo : props.photo}
-          skinVariant={previewVariant}
-          language={language}
-        />
+      <div
+        className={styles.stage}
+        data-hero-skin-variant={shownSkin === "epure" ? "light" : previewVariant}
+        data-hero-collection={shownSkin}
+      >
+        {shownSkin === "epure" ? (
+          <HeroEpure
+            hero={read.hero}
+            photo={
+              props.mode === "local"
+                ? { readUrl: props.localMedia.photo.readUrl, crop: props.localMedia.photo.cropsBySkin?.epure ?? null }
+                : { readUrl: props.photo.readUrl }
+            }
+            language={language}
+          />
+        ) : (
+          <HeroIntemporel
+            hero={read.hero}
+            photo={props.mode === "local" ? props.localMedia.photo : props.photo}
+            skinVariant={previewVariant}
+            language={language}
+          />
+        )}
       </div>
 
       <form className={styles.builderControls} onSubmit={handleSubmit}>
@@ -283,9 +476,30 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
             pending={isSubmitting}
             pendingLabel={translate(language, "autosave.saving")}
           >
-            {translate(language, "hero.revealConfirm")}
+            {translate(language, isDouble ? "hero.revealConfirmCollection" : "hero.revealConfirm")}
           </PrimaryButton>
         </div>
+
+        {isDouble && (
+          <div className={styles.collectionActions}>
+            <button
+              type="button"
+              className={styles.collectionAction}
+              disabled={isSubmitting}
+              onClick={() => setChoice(otherSkin)}
+            >
+              {translate(language, "hero.revealOtherCollection")}
+            </button>
+            <button
+              type="button"
+              className={styles.collectionAction}
+              disabled={isSubmitting}
+              onClick={handleAdjustPhoto}
+            >
+              {translate(language, "hero.revealAdjustPhoto")}
+            </button>
+          </div>
+        )}
 
         {submitError && (
           <p role="alert" className={styles.error}>
@@ -296,3 +510,29 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
     </main>
   );
 }
+
+const SINGLE_COLLECTION: readonly CollectionId[] = ["intemporel"];
+
+/** 13-L2 — the selection's two equal cards (dossier maître, sub-lot B). */
+const SELECTION_CARDS = [
+  {
+    id: "intemporel",
+    name: "hero.collectionIntemporel",
+    text: "hero.selectionIntemporelText",
+    looks: "hero.selectionLightAndDark",
+    swatches: ["light", "dark"],
+  },
+  {
+    id: "epure",
+    name: "hero.collectionEpure",
+    text: "hero.selectionEpureText",
+    looks: "hero.selectionLightOnly",
+    swatches: ["light"],
+  },
+] as const satisfies readonly {
+  id: CollectionId;
+  name: TranslationKey;
+  text: TranslationKey;
+  looks: TranslationKey;
+  swatches: readonly ("light" | "dark")[];
+}[];
