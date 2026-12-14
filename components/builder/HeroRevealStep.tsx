@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useStepDone } from "./journey/journey-context";
+import { useJourney, useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import { isCollectionId, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
@@ -201,6 +201,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   const saveDraft = useRevisionedDraftPersist(props.mode === "local" ? undefined : props.persist);
   const draftRevision = useDraftRevisionCoordinator();
   const stepDone = useStepDone();
+  const journey = useJourney();
 
   const collections = props.collections ?? SINGLE_COLLECTION;
   const isDouble = collections.includes("intemporel") && collections.includes("epure");
@@ -410,6 +411,14 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   }
 
   const otherSkin: CollectionId = shownSkin === "epure" ? "intemporel" : "epure";
+  // 13-L2-D — « Changer de style »: T08 reopened for revision. « Annuler »
+  // leaves without writing anything (the trial was local state only).
+  const styleRevision = isDouble && journey !== null && journey.snapshot.revising === "reveal";
+  const confirmKey = styleRevision
+    ? "hero.changeStyleConfirm"
+    : isDouble
+      ? "hero.revealConfirmCollection"
+      : "hero.revealConfirm";
 
   return (
     <main className={styles.page}>
@@ -476,7 +485,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
             pending={isSubmitting}
             pendingLabel={translate(language, "autosave.saving")}
           >
-            {translate(language, isDouble ? "hero.revealConfirmCollection" : "hero.revealConfirm")}
+            {translate(language, confirmKey)}
           </PrimaryButton>
         </div>
 
@@ -498,6 +507,16 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
             >
               {translate(language, "hero.revealAdjustPhoto")}
             </button>
+            {styleRevision && (
+              <button
+                type="button"
+                className={styles.collectionAction}
+                disabled={isSubmitting}
+                onClick={() => void journey!.resume()}
+              >
+                {translate(language, "hero.changeStyleCancel")}
+              </button>
+            )}
           </div>
         )}
 

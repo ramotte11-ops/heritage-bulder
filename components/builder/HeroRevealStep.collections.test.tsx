@@ -25,7 +25,7 @@ vi.mock("next/font/google", () => ({
 }));
 
 const { HeroRevealStep } = await import("./HeroRevealStep");
-const { BuilderStepCompletionProvider } = await import("./journey/journey-context");
+const { BuilderStepCompletionProvider, JourneyContext } = await import("./journey/journey-context");
 const { DraftRevisionProvider } = await import("@/lib/builder/draft-revision");
 const { EPURE_DEFAULT_HERO_CROP } = await import("@/lib/memorial/hero-crop-geometry");
 
@@ -297,5 +297,56 @@ describe("13-L2-B/C — local guest mode", () => {
     await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
     expect(reopenCrop).toHaveBeenCalledWith(4);
     expect(completeReveal).not.toHaveBeenCalled();
+  });
+});
+
+describe("13-L2-D — « Changer de style »: T08 reopened for revision", () => {
+  const CONFIRMED = { ...CONTENT, guidedFlow: { ...CONTENT.guidedFlow, T08: { status: "completed" } } };
+
+  function renderRevision(props: ReturnType<typeof authProps>) {
+    const journey = {
+      language: "fr",
+      snapshot: { sections: [], current: null, revising: "reveal", reviewingSection: "gallery", review: false },
+      skinVariant: "dark",
+      collections: BOTH,
+      openScreen: vi.fn(),
+      resume: vi.fn().mockResolvedValue(true),
+      finishReview: vi.fn(),
+      finishStep: vi.fn(),
+      hasPendingInput: () => false,
+      backNavigationFailed: false,
+    };
+    const view = render(
+      <JourneyContext.Provider value={journey as never}>
+        <HeroRevealStep {...props} />
+      </JourneyContext.Provider>,
+    );
+    return { journey, view };
+  }
+
+  it("opens on the stored collection; « Annuler » leaves without writing anything, even after a trial", async () => {
+    const props = authProps({ content: CONFIRMED as never, initialSkin: "intemporel" });
+    const { journey, view } = renderRevision(props);
+
+    expect(view.container.querySelector('[data-hero-collection="intemporel"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Découvrir l'autre collection" }));
+    expect(view.container.querySelector('[data-hero-renderer="epure"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+
+    await vi.waitFor(() => expect(journey.resume).toHaveBeenCalledOnce());
+    expect(props.saveSkin).not.toHaveBeenCalled();
+    expect(props.saveSkinVariant).not.toHaveBeenCalled();
+    expect(props.persist).not.toHaveBeenCalled();
+  });
+
+  it("« Confirmer ce style » writes the new collection, then T08, and hands back to the journey", async () => {
+    const props = authProps({ content: CONFIRMED as never, initialSkin: "intemporel" });
+    const { journey } = renderRevision(props);
+    fireEvent.click(screen.getByRole("button", { name: "Découvrir l'autre collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer ce style" }));
+
+    await vi.waitFor(() => expect(journey.finishStep).toHaveBeenCalledOnce());
+    expect(props.saveSkin).toHaveBeenCalledWith("epure");
+    expect(props.persist).toHaveBeenCalledOnce();
   });
 });

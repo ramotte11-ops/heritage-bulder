@@ -500,7 +500,7 @@ describe("Chef 03 / O04 — locks: a screen the server would refuse is never off
 
 describe("Chef 03 / O04 — « Modifier mon choix »: A00 reopened from the death notice's block", () => {
   it("accepts A00 with rubrique=deathNotice, and only that alias", () => {
-    expect(REVISION_SECTION_ALIASES).toEqual({ announcementChoice: ["deathNotice"] });
+    expect(REVISION_SECTION_ALIASES).toEqual({ announcementChoice: ["deathNotice"], reveal: JOURNEY_SECTIONS });
     const no = ok(commitA00(throughA03(), "no"));
     expect(resolveRevisionContext(no, "announcementChoice", "deathNotice")).toEqual({
       screen: "announcementChoice",

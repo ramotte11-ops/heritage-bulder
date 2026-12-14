@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Language } from "@/config/languages";
-import type { SkinVariant } from "@/config/skins";
+import type { CollectionId, SkinVariant } from "@/config/skins";
 import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
 import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
@@ -136,6 +136,8 @@ export interface BuilderPreviewHostProps {
     snapshot: JourneySnapshot;
     builderPath: string;
     skinVariant?: SkinVariant | null;
+    /** 13-L2-D — the collections offered, decided server-side. */
+    collections?: readonly CollectionId[];
     /** « Gérer les rubriques visibles » (rows + bound save action). */
     visibility?: {
       sections: SectionVisibilityEntry[];
@@ -448,6 +450,7 @@ export function BuilderPreviewHost({
             language={language}
             snapshot={journey.snapshot}
             skinVariant={journey.skinVariant ?? null}
+            collections={journey.collections}
             visibility={journey.visibility ?? null}
             builderPath={journey.builderPath}
             returnToPreview={journey.returnToPreview ?? false}

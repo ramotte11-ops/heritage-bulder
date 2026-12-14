@@ -3840,7 +3840,11 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
     expect(CODE.match(/initialSkin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(1);
     expect(CODE.match(/saveSkinAction\.bind\(null, access\.memorialId, resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/const memorialSkinId = resumed\.memorial\.skin;/g) ?? []).toHaveLength(1);
-    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(2);
+    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(3);
+    // 13-L2-D — « Changer de style »: the same server-side decision,
+    // for the AUTHORIZED owner.
+    expect(CODE.match(/const collectionActor = \{ ownerId: access\.ownerId \};/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/collections: builderCollectionChoices\(memorialSkinId, collectionActor\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/skin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(2);
     expect(CODE.match(/resolveSkinRuntime\(resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(

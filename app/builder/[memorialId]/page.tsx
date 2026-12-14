@@ -455,6 +455,8 @@ export default async function BuilderMemorialPage({
   // « Mon parcours » sends the family back to resume (and, with
   // `?etape=`, to revise one screen).
   const builderPath = `/builder/${access.memorialId}`;
+  // 13-L2-D — the actor whose collections are offered (server-side decision).
+  const collectionActor = { ownerId: access.ownerId };
 
   function previewAvailable(content: MemorialContent): boolean {
     if (memorialLanguage === null || !heroRendererExists) return false;
@@ -497,6 +499,8 @@ export default async function BuilderMemorialPage({
                 },
                 builderPath,
                 skinVariant: memorialSkinVariant,
+                // 13-L2-D — « Changer de style »: the collections offered.
+                collections: builderCollectionChoices(memorialSkinId, collectionActor),
                 // Only T08, only when opened from the Preview, leads back to it.
                 returnToPreview: fromPreview && revising === "reveal",
                 // « Gérer les rubriques visibles »: the rows come from the

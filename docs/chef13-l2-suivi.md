@@ -20,8 +20,9 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 | L2-A Double cadrage | **commité** | `6018983e596f9f1be4bee17668a8557d9d0c521f` |
 | L2-C1 Marge Polaroid Intemporel + plancher 0,85 dans l'outil + preuve V3 (SQL) | **commité** | `cc54521b04f9344e363635fbf508422b7632e3cb` |
 | L2-C2 Hero Épure (`HeroEpure`, registre, verrou, ressources) | **commité** | `19451782e28da57a63d429b7f88aeabe66ab637a` |
-| L2-B/C3 Sélection + révélation (autre collection, ajuster, confirmer) | **commité** | voir `git log` (« 13-L2-B/C3 ») |
-| L2-D/E Changer de style + comparaison aperçu privé | à faire (prochain) | — |
+| L2-B/C3 Sélection + révélation (autre collection, ajuster, confirmer) | **commité** | `fbdd8baf508b889b6ad41e90e929e8526d91d99b` |
+| L2-D « Changer de style » | **commité** | voir `git log` (« 13-L2-D ») |
+| L2-E Comparaison dans l'aperçu privé | à faire (prochain) | — |
 | L2-Q Contrôles, captures, rapport final | à faire | — |
 
 ## L2-F — réalisé
@@ -226,19 +227,48 @@ toutes à 0. Commit `19451782e28da57a63d429b7f88aeabe66ab637a`.
 - Maquette PO de sélection toujours non reçue : composants Builder existants
   (cartes, groupe radio, `PrimaryButton`) ; à réaligner à réception.
 
+## L2-D — réalisé
+
+- `JourneyNavigation.collections` (route et invité) : les collections offertes,
+  décidées côté serveur (`builderCollectionChoices`), transmises par
+  `page.tsx` (`collectionActor` = propriétaire autorisé), `BuilderPreviewHost`
+  et `GuestBuilderRuntime`.
+- `ChangeStyleLink` (dans `BuilderScreenNav`, donc sur chaque écran) : offert
+  seulement si les deux collections sont offertes, T08 fait et l'écran n'est
+  pas T08. Ouvre T08 en révision (même garde et même vidange d'autosave que
+  « Revoir »), marqué avec la rubrique en cours.
+- `REVISION_SECTION_ALIASES.reveal = JOURNEY_SECTIONS` : le serveur (route et
+  invité) accepte T08 marqué avec n'importe quelle rubrique réelle, pour y
+  revenir après confirmation. Une rubrique inventée reste refusée.
+- `HeroRevealStep` en révision de style : ouverture sur la collection
+  stockée, essai local de l'autre, « Confirmer ce style » (même ordre
+  d'écriture que L2-C3), « Annuler » → `journey.resume()` sans aucune écriture.
+- Tests : `ChangeStyleLink.test.tsx` (5), 2 tests de révision dans
+  `HeroRevealStep.collections.test.tsx`, table d'alias, garde `.skin` de
+  `page.test.tsx` (`memorialSkinId` 2 → 3, expression exacte).
+- Six commandes : toutes à 0 (426 fichiers, 7679 tests passés, 2 ignorés).
+
 ## Point de reprise
 
-Arbre propre après le commit L2-B/C3. Prochain sous-lot : **L2-D/E**.
-- « Changer de style » accessible dans tout le parcours (`BuilderScreenNav`),
-  menant à la révélation en révision avec retour à la rubrique d'origine ;
-  annuler n'écrit rien ; confirmer suit l'ordre ci-dessus.
-- Comparaison depuis « Voir mon hommage » : état interne de l'aperçu privé
-  (propriétaire seulement), aucun paramètre de route publique, rien
-  d'enregistré ; « Adopter » renvoie vers la confirmation.
+Arbre propre après le commit L2-D. Prochain sous-lot : **L2-E**, la
+comparaison dans l'aperçu privé. Le travail est préparé dans
+`/tmp/claude-0/s/001364922684/scratchpad/l2/e/` (stockage non durable : à
+refaire depuis ce plan s'il a disparu) :
+- action serveur en lecture seule `loadMemorialComparisonAction(memorialId,
+  collection)` dans `comparison-actions.ts` : autorisation, collection offerte
+  et différente de celle stockée, assemblage du brouillon enregistré avec
+  l'autre collection (Épure en Clair), jamais de `publication` ;
+- `BuilderPreviewHost` : prop `comparison`, état local `compared`,
+  « Voir avec l'autre collection » / « Revenir à ma collection » / « Choisir
+  cette collection » (`AdoptCollectionLink` → T08 en révision, retour vers
+  l'aperçu), avis « Comparaison privée : rien n'est enregistré ni publié. »,
+  panneau de publication retiré pendant la comparaison ;
+- `page.tsx` : `offeredCollections`, `comparison` seulement si deux
+  collections sont offertes.
 
 ## Restant
 
-- L2-D/E (voir ci-dessus).
+- L2-E (voir ci-dessus).
 - L2-Q :
   - six commandes et banc base de données ;
   - captures mobile 390 et Desktop 1440 (copie de travail avec Épure ouverte

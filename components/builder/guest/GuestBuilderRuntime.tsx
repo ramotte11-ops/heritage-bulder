@@ -810,6 +810,7 @@ export function GuestBuilderRuntime({
                     review: view.fullReview && view.revising !== null,
                   }}
                   skinVariant={draft.skinVariant}
+                  collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
                   returnToPreview={view.returnToPreview}
                   moves={journeyMoves}
                 >
