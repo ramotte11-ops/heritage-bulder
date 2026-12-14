@@ -90,6 +90,7 @@ import {
   declareGalleryReplacementAction,
 } from "./gallery-media-actions";
 import { saveSkinAction, saveSkinVariantAction } from "./hero-reveal-actions";
+import { loadMemorialComparisonAction } from "./comparison-actions";
 import { saveSectionVisibilityAction } from "./visibility-actions";
 import { composeMemorial } from "@/lib/memorial/composition/compose-memorial";
 import { resolveVisibilityEntries } from "@/lib/memorial/visibility-entries";
@@ -457,6 +458,14 @@ export default async function BuilderMemorialPage({
   const builderPath = `/builder/${access.memorialId}`;
   // 13-L2-D — the actor whose collections are offered (server-side decision).
   const collectionActor = { ownerId: access.ownerId };
+  const offeredCollections = builderCollectionChoices(memorialSkinId, collectionActor);
+  // 13-L2-E — the private Preview's comparison, only when both collections
+  // are offered: read-only, bound to the AUTHORIZED id and the other one.
+  const otherCollection = offeredCollections.length > 1 ? offeredCollections.find((id) => id !== memorialSkinId) : undefined;
+  const comparison =
+    otherCollection === undefined
+      ? null
+      : { load: loadMemorialComparisonAction.bind(null, access.memorialId, otherCollection) };
 
   function previewAvailable(content: MemorialContent): boolean {
     if (memorialLanguage === null || !heroRendererExists) return false;
@@ -478,6 +487,7 @@ export default async function BuilderMemorialPage({
         available={available}
         // Back from T08 opened from the Preview: the normal route reopens it.
         openOnArrival={fromPreview && revising === null && available}
+        comparison={comparison}
         language={memorialLanguage}
         loadPreview={loadPreview}
         publish={publish}
@@ -500,7 +510,7 @@ export default async function BuilderMemorialPage({
                 builderPath,
                 skinVariant: memorialSkinVariant,
                 // 13-L2-D — « Changer de style »: the collections offered.
-                collections: builderCollectionChoices(memorialSkinId, collectionActor),
+                collections: offeredCollections,
                 // Only T08, only when opened from the Preview, leads back to it.
                 returnToPreview: fromPreview && revising === "reveal",
                 // « Gérer les rubriques visibles »: the rows come from the

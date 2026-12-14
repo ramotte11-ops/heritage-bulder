@@ -824,6 +824,52 @@ function ChangeStyleAction({
   );
 }
 
+/**
+ * 13-L2-E — « Choisir cette collection », from the Preview's private
+ * comparison: T08 opened for revision exactly like « Changer
+ * l'ambiance » (leading back to the Preview), where the family confirms —
+ * or cancels. The comparison itself never writes anything.
+ */
+export function AdoptCollectionLink({ className }: { className?: string }) {
+  const journey = useJourney();
+  if (journey === null) return null;
+  const reveal = journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === "reveal");
+  if (reveal === undefined || !reveal.accessible || reveal.status === "current" || journey.snapshot.revising === "reveal") {
+    return null;
+  }
+  return <AdoptCollectionAction journey={journey} className={className} />;
+}
+
+function AdoptCollectionAction({ journey, className }: { journey: JourneyNavigation; className?: string }) {
+  const guard = useGuardedNavigation(journey);
+  const pending = guard.activeKey === "adopt";
+  return (
+    <div className={styles.revising}>
+      <button
+        type="button"
+        className={className ?? styles.linkButton}
+        onClick={() =>
+          guard.run("adopt", (startTransition) =>
+            journey.openScreen("reveal", { returnToPreview: true, startTransition }),
+          )
+        }
+        disabled={guard.busy}
+        aria-busy={pending || undefined}
+      >
+        <PendingActionLabel pending={pending} pendingLabel={translate(journey.language, "common.pleaseWait")}>
+          {translate(journey.language, "preview.compareAdopt")}
+        </PendingActionLabel>
+      </button>
+      {guard.waiting && <PendingConfirm journey={journey} onStay={guard.stay} onLeave={guard.leave} />}
+      {guard.failed && (
+        <p role="alert" className={styles.error}>
+          {translate(journey.language, "journey.saveFailed")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ChangeAmbianceAction({ journey, className }: { journey: JourneyNavigation; className?: string }) {
   // The guard runs the navigation in its own transition (the mechanism
   // this control introduced, now shared by every guarded move).

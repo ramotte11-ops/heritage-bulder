@@ -21,9 +21,9 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 | L2-C1 Marge Polaroid Intemporel + plancher 0,85 dans l'outil + preuve V3 (SQL) | **commité** | `cc54521b04f9344e363635fbf508422b7632e3cb` |
 | L2-C2 Hero Épure (`HeroEpure`, registre, verrou, ressources) | **commité** | `19451782e28da57a63d429b7f88aeabe66ab637a` |
 | L2-B/C3 Sélection + révélation (autre collection, ajuster, confirmer) | **commité** | `fbdd8baf508b889b6ad41e90e929e8526d91d99b` |
-| L2-D « Changer de style » | **commité** | voir `git log` (« 13-L2-D ») |
-| L2-E Comparaison dans l'aperçu privé | à faire (prochain) | — |
-| L2-Q Contrôles, captures, rapport final | à faire | — |
+| L2-D « Changer de style » | **commité** | `2c6cf3a7d2237d72c46a45b083b1e3ac6eda3076` |
+| L2-E Comparaison dans l'aperçu privé | **commité** | voir `git log` (« 13-L2-E ») |
+| L2-Q Contrôles, captures, rapport final | à faire (prochain) | — |
 
 ## L2-F — réalisé
 
@@ -248,30 +248,44 @@ toutes à 0. Commit `19451782e28da57a63d429b7f88aeabe66ab637a`.
   `page.test.tsx` (`memorialSkinId` 2 → 3, expression exacte).
 - Six commandes : toutes à 0 (426 fichiers, 7679 tests passés, 2 ignorés).
 
+## L2-E — réalisé
+
+- `app/builder/[memorialId]/comparison-actions.ts` —
+  `loadMemorialComparisonAction(memorialId, collection)`, en lecture seule :
+  - réautorisation ; la collection doit être offerte par le serveur et
+    différente de celle stockée, sinon `unavailable` (valeur inconnue : rejet) ;
+  - assemblage du brouillon enregistré avec l'autre collection (Épure en
+    Clair, Intemporel avec l'ambiance stockée) ;
+  - jamais de `publication`, aucune écriture.
+- `BuilderPreviewHost` : prop `comparison` ; état local `compared` ;
+  - « Voir avec l'autre collection », puis « Revenir à ma collection » et
+    « Choisir cette collection » (`AdoptCollectionLink` → T08 en révision,
+    retour vers l'aperçu) ;
+  - avis « Comparaison privée : rien n'est enregistré ni publié. » ;
+  - panneau de publication et « Changer l'ambiance » retirés pendant la
+    comparaison ; fermer l'aperçu l'oublie.
+- `page.tsx` : `offeredCollections` (partagé avec L2-D), `comparison`
+  seulement si deux collections sont offertes. Aucun paramètre de route.
+- Tests : `comparison-actions.test.ts` (6),
+  `BuilderPreviewHost.comparison.test.tsx` (4), `page.test.tsx` (Épure fermé :
+  Intemporel seul, aucune comparaison ; garde `memorialSkinId` 3 → 4).
+- Dépendance : tant que les autres rubriques n'ont pas de renderer Épure
+  (L3+), l'assemblage Épure complet répond `unavailable`. Le mécanisme est
+  qualifié ; le rendu Épure complet dépend des lots artistiques futurs.
+- Six commandes : toutes à 0 (428 fichiers, 7690 tests passés, 2 ignorés).
+
 ## Point de reprise
 
-Arbre propre après le commit L2-D. Prochain sous-lot : **L2-E**, la
-comparaison dans l'aperçu privé. Le travail est préparé dans
-`/tmp/claude-0/s/001364922684/scratchpad/l2/e/` (stockage non durable : à
-refaire depuis ce plan s'il a disparu) :
-- action serveur en lecture seule `loadMemorialComparisonAction(memorialId,
-  collection)` dans `comparison-actions.ts` : autorisation, collection offerte
-  et différente de celle stockée, assemblage du brouillon enregistré avec
-  l'autre collection (Épure en Clair), jamais de `publication` ;
-- `BuilderPreviewHost` : prop `comparison`, état local `compared`,
-  « Voir avec l'autre collection » / « Revenir à ma collection » / « Choisir
-  cette collection » (`AdoptCollectionLink` → T08 en révision, retour vers
-  l'aperçu), avis « Comparaison privée : rien n'est enregistré ni publié. »,
-  panneau de publication retiré pendant la comparaison ;
-- `page.tsx` : `offeredCollections`, `comparison` seulement si deux
-  collections sont offertes.
+Arbre propre après le commit L2-E. Prochain sous-lot : **L2-Q**.
+- Banc base de données local (`bash scripts/db/test-local.sh`).
+- Captures mobile 390 / Desktop 1440 depuis une copie de travail jetable
+  (`git archive HEAD`), jamais commitée, avec une page de développement de
+  capture et Épure ouverte localement : double cadrage, marge Polaroid,
+  sélection, révélation Épure / Intemporel, Hero Épure contre la planche P1.
+  Photos de test : `/tmp/claude-0/s/001364922684/scratchpad/l2a/in_photos/`.
+- Rapport final unique (recalculer le SHA-256 de
+  `scripts/db/hero-crops-contract.sh`).
 
 ## Restant
 
-- L2-E (voir ci-dessus).
-- L2-Q :
-  - six commandes et banc base de données ;
-  - captures mobile 390 et Desktop 1440 (copie de travail avec Épure ouverte
-    localement, jamais commitée) : double cadrage, marge Polaroid, sélection,
-    révélation Épure / Intemporel, Hero Épure contre le master P1 ;
-  - rapport final unique (recalculer le SHA-256 de `scripts/db/hero-crops-contract.sh`).
+- L2-Q (voir ci-dessus).

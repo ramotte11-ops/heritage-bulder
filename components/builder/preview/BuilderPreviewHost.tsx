@@ -28,7 +28,7 @@ import { VideoPreviewProvider } from "@/components/memorial/video/video-preview-
 import type { VideoHostingLoad } from "@/lib/memorial/video/hosting/hosted-video-types";
 import type { JourneySnapshot } from "@/lib/builder/guided-flow/journey";
 import { RouteJourneyProvider } from "@/components/builder/journey/journey-context";
-import { ChangeAmbianceLink } from "@/components/builder/journey/JourneyEntry";
+import { AdoptCollectionLink, ChangeAmbianceLink } from "@/components/builder/journey/JourneyEntry";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import type { MemorialContent } from "@/types/memorial";
 import { PreviewLoading } from "./PreviewLoading";
@@ -150,6 +150,10 @@ export interface BuilderPreviewHostProps {
    * Preview (`?apercu=1`, validated by the page): the Preview opens again
    * on arrival, through the same three steps as « Voir l'aperçu ». */
   openOnArrival?: boolean;
+  /** 13-L2-E — « Voir avec l'autre collection »: a bound, read-only
+   * `loadMemorialComparisonAction`, handed only when the server offers
+   * both collections. Absent → no comparison. */
+  comparison?: { load: () => Promise<MemorialPreviewResult> } | null;
   /** QG 003 — called once each time an open Preview closes (« Revenir à
    * la création », Escape, or another screen arriving). The guest Builder
    * revokes the opening's local `blob:` URLs here. */
@@ -208,6 +212,7 @@ export function BuilderPreviewHost({
   draftContent,
   journey = null,
   openOnArrival = false,
+  comparison = null,
   onClosed,
   localJourney,
   footer = null,
@@ -219,6 +224,12 @@ export function BuilderPreviewHost({
   const [phase, setPhase] = useState<Phase>("closed");
   const [assembled, setAssembled] = useState<AssembledMemorial | null>(null);
   const [publication, setPublication] = useState<PreviewPublication | null>(null);
+  // 13-L2-E — the other collection's assembly, shown in place of the
+  // family's own while comparing. Local state only: nothing is saved, the
+  // publication panel is withdrawn, closing the Preview forgets it.
+  const [compared, setCompared] = useState<AssembledMemorial | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [compareFailed, setCompareFailed] = useState(false);
   // The screen (component type) on which the last attempt came back
   // unavailable: the host survives `router.refresh()`, so the alert must
   // not follow the family onto the next Guided Flow screen.
@@ -291,8 +302,29 @@ export function BuilderPreviewHost({
   const close = useCallback(() => {
     setAssembled(null);
     setPublication(null);
+    setCompared(null);
+    setCompareFailed(false);
     setPhase("closed");
   }, []);
+
+  const compare = useCallback(async () => {
+    if (comparison === null) return;
+    setComparing(true);
+    setCompareFailed(false);
+    let result: MemorialPreviewResult;
+    try {
+      result = await comparison.load();
+    } catch {
+      result = { status: "unavailable" };
+    }
+    setComparing(false);
+    if (result.status !== "ready" || result.assembled.status !== "assembled") {
+      setCompareFailed(true);
+      return;
+    }
+    window.scrollTo(0, 0);
+    setCompared(result.assembled);
+  }, [comparison]);
 
   // QG 008 Lot 3 — the gallery choice (or an outdated Preview) re-reads the
   // Preview server-side, so what is shown is always what would be published.
@@ -337,6 +369,7 @@ export function BuilderPreviewHost({
     shownScreen.current = { screen, screenKey, revising };
     builderScrollY.current = 0;
     setAssembled(null);
+    setCompared(null);
     setPhase("closed");
   }, [screen, screenKey, revising]);
 
@@ -405,8 +438,40 @@ export function BuilderPreviewHost({
             <button ref={backButtonRef} type="button" className={styles.back} onClick={close}>
               {translate(language, "preview.backToCreation")}
             </button>
-            <ChangeAmbianceLink className={styles.back} />
+            {compared === null ? (
+              <>
+                <ChangeAmbianceLink className={styles.back} />
+                {comparison !== null && (
+                  <button
+                    type="button"
+                    className={styles.back}
+                    disabled={comparing}
+                    aria-busy={comparing || undefined}
+                    onClick={() => void compare()}
+                  >
+                    {translate(language, "preview.compareOther")}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button type="button" className={styles.back} onClick={() => setCompared(null)}>
+                  {translate(language, "preview.compareBack")}
+                </button>
+                <AdoptCollectionLink className={styles.back} />
+              </>
+            )}
           </div>
+          {compared !== null && (
+            <p role="status" className={styles.compareNotice} data-preview-comparison="">
+              {translate(language, "preview.compareNotice")}
+            </p>
+          )}
+          {compareFailed && (
+            <p role="alert" className={styles.compareNotice}>
+              {translate(language, "errors.generic")}
+            </p>
+          )}
           {/* M3 — the one place Offrandes symboliques exist: free tries,
               simulated server response, nothing recorded. */}
           <OfferingsPreviewProvider>
@@ -415,17 +480,17 @@ export function BuilderPreviewHost({
             <VideoPreviewProvider load={videoHosting}>
               {albumLots ? (
                 <AlbumLotProvider load={albumLots}>
-                  <MemorialAssembly assembled={assembled} />
+                  <MemorialAssembly assembled={compared ?? assembled} />
                 </AlbumLotProvider>
               ) : (
-                <MemorialAssembly assembled={assembled} />
+                <MemorialAssembly assembled={compared ?? assembled} />
               )}
             </VideoPreviewProvider>
           </OfferingsPreviewProvider>
           {/* VID-15 — décision PO : l'aperçu commence par le Hero. « Publier »
               vient APRÈS l'hommage ; le choix des six photos d'un hommage
               gratuit se fait dans sa confirmation, jamais au-dessus du Hero. */}
-          {publish !== undefined && publication !== null && recap !== null && (
+          {compared === null && publish !== undefined && publication !== null && recap !== null && (
             <PreviewPublicationPanel
               language={language}
               publication={publication}

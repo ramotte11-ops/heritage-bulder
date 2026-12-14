@@ -271,6 +271,7 @@ const { saveSkinVariantAction, saveSkinAction } = vi.hoisted(() => ({
   saveSkinAction: vi.fn(),
 }));
 vi.mock("./hero-reveal-actions", () => ({ saveSkinVariantAction, saveSkinAction }));
+vi.mock("./comparison-actions", () => ({ loadMemorialComparisonAction: vi.fn() }));
 
 // Étape 3 — the Preview host is a pass-through here (its own behavior is
 // covered by components/builder/preview/BuilderPreviewHost.test.tsx);
@@ -3326,6 +3327,13 @@ describe("BuilderMemorialPage — granted access", () => {
       expect((await callPageRaw()).props.journey.skinVariant).toBe("light");
     });
 
+    it("13-L2-D/E — Épure closed: the journey offers Intemporel only, and the Preview no comparison", async () => {
+      resumeWith(REAL_DRAFT, PAST_EVERYTHING);
+      const raw = await callPageRaw();
+      expect(raw.props.journey.collections).toEqual(["intemporel"]);
+      expect(raw.props.comparison).toBeNull();
+    });
+
     it("hands the host « Gérer les rubriques visibles »: rows from the composition and the save bound to the AUTHORIZED id", async () => {
       resumeWith(REAL_DRAFT, PAST_EVERYTHING, "authorized-id");
       const raw = await callPageRaw("claimed-id");
@@ -3840,11 +3848,13 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
     expect(CODE.match(/initialSkin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(1);
     expect(CODE.match(/saveSkinAction\.bind\(null, access\.memorialId, resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/const memorialSkinId = resumed\.memorial\.skin;/g) ?? []).toHaveLength(1);
-    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(3);
+    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(4);
+    // 13-L2-E — the comparison only ever targets the OTHER offered collection.
+    expect(CODE.match(/offeredCollections\.find\(\(id\) => id !== memorialSkinId\)/g) ?? []).toHaveLength(1);
     // 13-L2-D — « Changer de style »: the same server-side decision,
     // for the AUTHORIZED owner.
     expect(CODE.match(/const collectionActor = \{ ownerId: access\.ownerId \};/g) ?? []).toHaveLength(1);
-    expect(CODE.match(/collections: builderCollectionChoices\(memorialSkinId, collectionActor\)/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/const offeredCollections = builderCollectionChoices\(memorialSkinId, collectionActor\);/g) ?? []).toHaveLength(1);
     expect(CODE.match(/skin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(2);
     expect(CODE.match(/resolveSkinRuntime\(resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(
