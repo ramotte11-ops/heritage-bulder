@@ -18,9 +18,9 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 | L2-0 Préflight | fait | — (aucun fichier) |
 | L2-F Modèle, validations, migration additive, action `saveSkinAction` | **commité** | `0ff59f0d1793d06ff3b6e7f623207da4f5af5069` |
 | L2-A Double cadrage | **commité** | `6018983e596f9f1be4bee17668a8557d9d0c521f` |
-| L2-C1 Marge Polaroid Intemporel + plancher 0,85 dans l'outil + preuve V3 (SQL) | **commité** | voir `git log` (« 13-L2-C1 ») |
-| L2-C2 Hero Épure (`HeroEpure`, registre, verrou) | à faire (prochain) | — |
-| L2-B Page de sélection | à faire | — |
+| L2-C1 Marge Polaroid Intemporel + plancher 0,85 dans l'outil + preuve V3 (SQL) | **commité** | `cc54521b04f9344e363635fbf508422b7632e3cb` |
+| L2-C2 Hero Épure (`HeroEpure`, registre, verrou, ressources) | **commité** | voir `git log` (« 13-L2-C2 ») |
+| L2-B Page de sélection | à faire (prochain) | — |
 | L2-C3 Révélation (autre collection, ajuster, confirmer) | à faire | — |
 | L2-D/E Changer de style + comparaison aperçu privé | à faire | — |
 | L2-Q Contrôles, captures, rapport final | à faire | — |
@@ -146,19 +146,66 @@ Tests L2-F exécutés :
 - Vignettes de l'espace famille (`lib/owner/load-tribute-photos.ts`) : profil de
   couverture inchangé (vignette pleine, sans marge). Choix délibéré.
 
+## L2-C2 — réalisé
+
+- `components/memorial/hero/HeroEpure.tsx` et `.module.css`, avec
+  `config/hero-epure-tokens.ts`. Couches dans l'ordre :
+  - papier ;
+  - photo sous masque de luminance ;
+  - Line Art ;
+  - séparateur SVG ;
+  - texte HTML.
+
+  Les deux formats sont rendus et basculent en CSS à 960 px. Les longueurs sont en
+  pixels de canevas, via `cqw`.
+- E2H : un seul cadrage (`cropsBySkin.epure`, ou prépositionnement en haut). Le champ
+  photo Desktop est la fenêtre mobile à 995 px de large (941 × 1040 → 995 × 1099,7) ;
+  le canevas de 941 px en montre le haut. Sous le zoom 1, le bord bas se fond dans le
+  papier (82 % → 100 %).
+- Texte, positions dérivées des lignes de base du contrat :
+  - Mobile : le bloc démarre à y 1148,5 et grandit vers le bas ;
+  - Desktop : bas du bloc à y 558,9 (dernière ligne de base de la phrase 544), il
+    grandit vers le haut ;
+  - noms longs (`epureNameScale`) : nominal → 0,76 → 2 lignes → 0,68.
+- 12 ressources déposées, sans renommage :
+  - pour chacune, l'original dans `public/assets/hero/epure/runtime/` et la copie
+    empreintée dans `public/assets/fingerprinted/` ;
+  - déclarées dans `DECOR_FINGERPRINTS` ; le test d'empreintes compte 24 entrées ;
+  - fichiers : papier et Line Art en AVIF + PNG de repli, masques PNG,
+    séparateurs SVG.
+- Registre :
+  - `HeroEpure` ajouté à `RENDERER_KEYS` et `RENDERER_SKINS`, et en `hero.epure`
+    dans `SECTION_RENDERERS` ;
+  - ligne ajoutée au verrou `memorial-renderer-registry.lock.json` ;
+  - nouvel adaptateur `adaptHeroEpure`.
+- La garantie 5 tient toujours : Épure ne peut pas s'ouvrir tant que les autres
+  rubriques n'ont pas leur renderer. Le test L1 n'accepte désormais que le Hero
+  comme renderer Épure.
+- **Dépendance** : la qualification visuelle du Hero Épure contre le master
+  (planche P1) reste à faire avec les captures L2-Q. Les positions de texte sont
+  calculées, pas encore mesurées sur capture.
+
 ## Point de reprise
 
-Arbre propre après le commit L2-C1. Prochain sous-lot : **L2-C2 Hero Épure**.
-- Ressources : `/tmp/claude-0/s/001364922684/scratchpad/l2/epure_hero/HERITAGE_EPURE_HERO_MOBILE_DESKTOP_V1_1_FINAL/`
-  (non durable). Source d'origine : archive Épure Hero V1.1 FINAL fournie par la PO.
-- Contrat : canevas mobile 941×1672 et Desktop 1672×941, point de rupture 960 px.
-  Champ photo mobile 0,0→941×1040 ; Desktop 0,0→995×941. Masque de luminance ;
-  Line Art au-dessus de la photo ; séparateur SVG ; texte HTML.
-- Typographie (encre `#012126`, cœur `#D3583B`) :
-  - mobile : axe 470,5 ; lignes de base 1260,5 / 1338,6 / 1501,8 ; tailles
-    125,8 / 45,4 / 70,9 ;
-  - Desktop : axe 1259 ; lignes de base 311 / 385 / 544 ; tailles 127,1 / 46,8 / 67,7 ;
-  - noms longs : 0,76 → 2 lignes → 0,68 → 3 lignes.
+Arbre propre après le commit L2-C2. Prochain sous-lot : **L2-B, la page de sélection**.
+Ce sera une phase de l'écran « reveal », et seulement si `builderCollectionChoices`
+renvoie deux collections. Elle comprend :
+- le titre « Quelle atmosphère souhaitez-vous donner à son hommage ? » ;
+- deux cartes à égalité, sans présélection :
+  - Intemporel : « Le charme des souvenirs, la douceur des matières et l'élégance du
+    temps. », mention « Clair et sombre » avec 2 pastilles ;
+  - Épure : « La finesse du trait, la lumière et la simplicité. », mention « Clair »
+    avec 1 pastille ;
+- aucun prix ;
+- l'action « Découvrir mon hommage ».
+
+Les clés i18n existent déjà (`hero.selection*`). Ensuite viendra **L2-C3, la
+révélation** :
+- `HeroEpure` pour Épure, sans contrôle d'ambiance ;
+- « Découvrir l'autre collection », « Ajuster la photo » (retour vers T07) ;
+- confirmation dans cet ordre : `saveSkinAction`, puis `saveSkinVariantAction` si
+  Intemporel, puis le contenu (cadrage Épure prépositionné si absent) et T08 ;
+- en mode invité : `completeGuestHeroReveal(…, { skinId, cropsBySkin })`.
 
 ## Restant
 

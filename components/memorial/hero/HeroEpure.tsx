@@ -1,0 +1,160 @@
+"use client";
+
+import { useState, useId, type CSSProperties } from "react";
+import type { Language } from "@/config/languages";
+import type { HeroContent, HeroCrop } from "@/types/hero";
+import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
+import { HERO_EPURE_LAYOUT, epureNameScale, type HeroEpureFormat } from "@/config/hero-epure-tokens";
+import { SkinScope } from "@/components/memorial/SkinScope";
+import { ebGaramondItalic, inter, playfairDisplay } from "@/components/builder/fonts";
+import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
+import { translate } from "@/lib/i18n/translate";
+import {
+  EPURE_DEFAULT_HERO_CROP,
+  HERO_CROP_PROFILES,
+  isHeroCropUnderfilled,
+  resolveHeroCropGeometry,
+  type HeroCropImageSize,
+} from "@/lib/memorial/hero-crop-geometry";
+import styles from "./HeroEpure.module.css";
+
+export interface HeroEpureProps {
+  hero: HeroContent;
+  /** Same contract as `HeroIntemporel`: a resolved display URL only. The
+   * optional crop is the local (guest) Épure crop; authenticated callers
+   * use `hero.photo.cropsBySkin.epure`. */
+  photo: { readUrl: string; crop?: HeroCrop | null } | null;
+  language: Language;
+}
+
+const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeight: 0 };
+
+const ASSETS = {
+  mobile: {
+    paper: [DECOR_FINGERPRINTS.epureHeroMobilePaperAvif.src, DECOR_FINGERPRINTS.epureHeroMobilePaper.src],
+    lineart: [DECOR_FINGERPRINTS.epureHeroMobileLineartAvif.src, DECOR_FINGERPRINTS.epureHeroMobileLineart.src],
+    mask: DECOR_FINGERPRINTS.epureHeroMobilePhotoMask.src,
+    separator: DECOR_FINGERPRINTS.epureHeroMobileSeparator.src,
+  },
+  desktop: {
+    paper: [DECOR_FINGERPRINTS.epureHeroDesktopPaperAvif.src, DECOR_FINGERPRINTS.epureHeroDesktopPaper.src],
+    lineart: [DECOR_FINGERPRINTS.epureHeroDesktopLineartAvif.src, DECOR_FINGERPRINTS.epureHeroDesktopLineart.src],
+    mask: DECOR_FINGERPRINTS.epureHeroDesktopPhotoMask.src,
+    separator: DECOR_FINGERPRINTS.epureHeroDesktopSeparator.src,
+  },
+} as const;
+
+/**
+ * 13-L2 — Hero Épure, Light only (Épure V1 has no Dark), from the Studio's
+ * V1.1 FINAL resources (contrats géométriques et typographiques Mobile Light
+ * 941 × 1672 / Desktop Light 1672 × 941, breakpoint 960 px):
+ *
+ *   z0 paper · z1 the family's photo through the master's luminance mask ·
+ *   z2 Line Art (over photo AND paper) · z3 separator SVG · z4 HTML text.
+ *
+ * One crop, two formats (E2H): the photo is resolved once in the mobile
+ * field's ratio (941:1040) and Desktop shows the top of that same field at
+ * the Desktop field's width (995 px) — no second crop. Below the cover zoom
+ * (Épure floor 0,86) the photo stays at the top and its free bottom edge
+ * fades into the paper.
+ *
+ * Text: Playfair Display 500 (name), Inter 400 (dates), EB Garamond italic
+ * (phrase), ink #012126, heart #D3583B (in the separator SVG). Mobile grows
+ * down from the name; Desktop grows up from the phrase's last baseline.
+ */
+export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
+  const [imageSize, setImageSize] = useState<HeroCropImageSize>(UNRESOLVED_IMAGE_SIZE);
+  const maskBaseId = `hero-epure-photo-mask-${useId().replace(/:/g, "")}`;
+  const crop = photo?.crop ?? hero.photo?.cropsBySkin?.epure ?? EPURE_DEFAULT_HERO_CROP;
+  const geometry = resolveHeroCropGeometry(imageSize, crop, HERO_CROP_PROFILES.epure);
+  const underfilled = isHeroCropUnderfilled(geometry);
+  const dates = formatHeroDateRange(hero.birth, hero.death, language);
+  const name = hero.displayName ?? "";
+  const nameScale = epureNameScale(name);
+
+  const photoLayer = (format: HeroEpureFormat) => {
+    if (photo === null) return null;
+    const layout = HERO_EPURE_LAYOUT[format];
+    const [w, h] = layout.canvasPx;
+    const [fx, fy, fw, fh] = layout.photoFieldPx;
+    const maskId = `${maskBaseId}-${format}`;
+    const feather = underfilled
+      ? `linear-gradient(to bottom, #000 ${geometry.heightPercent * 0.82}%, transparent ${geometry.heightPercent}%)`
+      : undefined;
+    return (
+      <svg className={styles.layer} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" focusable="false" aria-hidden="true" data-hero-epure-layer="photo">
+        <defs>
+          <mask id={maskId} x="0" y="0" width={w} height={h} maskUnits="userSpaceOnUse" style={{ maskType: "luminance" }}>
+            <image href={ASSETS[format].mask} x="0" y="0" width={w} height={h} preserveAspectRatio="none" />
+          </mask>
+        </defs>
+        <g mask={`url(#${maskId})`}>
+          <foreignObject x={fx} y={fy} width={fw} height={fh}>
+            <div className={styles.photoField} style={feather ? { WebkitMaskImage: feather, maskImage: feather } : undefined}>
+              {/* A signed URL or an owned blob: URL — never optimized, never persisted. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={photo.readUrl}
+                alt=""
+                className={styles.photoImage}
+                draggable={false}
+                onLoad={(event) => {
+                  const img = event.currentTarget;
+                  setImageSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
+                }}
+                style={{
+                  left: `${geometry.leftPercent}%`,
+                  top: `${geometry.topPercent}%`,
+                  width: `${geometry.widthPercent}%`,
+                  height: `${geometry.heightPercent}%`,
+                }}
+              />
+            </div>
+          </foreignObject>
+        </g>
+      </svg>
+    );
+  };
+
+  const canvas = (format: HeroEpureFormat) => {
+    const layout = HERO_EPURE_LAYOUT[format];
+    const vars = {
+      "--epure-canvas-w": layout.canvasPx[0],
+      "--epure-name-scale": nameScale,
+    } as CSSProperties;
+    return (
+      <div className={`${styles.canvas} ${format === "mobile" ? styles.canvasMobile : styles.canvasDesktop}`} style={vars} data-hero-epure-format={format}>
+        <picture className={styles.layer}>
+          <source srcSet={ASSETS[format].paper[0]} type="image/avif" />
+          <img src={ASSETS[format].paper[1]} alt="" className={styles.fill} draggable={false} />
+        </picture>
+        {photoLayer(format)}
+        <picture className={styles.layer}>
+          <source srcSet={ASSETS[format].lineart[0]} type="image/avif" />
+          <img src={ASSETS[format].lineart[1]} alt="" className={styles.fill} draggable={false} />
+        </picture>
+        <div className={styles.text}>
+          <p className={styles.name}>{name}</p>
+          {dates !== null && <p className={styles.dates}>{dates}</p>}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ASSETS[format].separator} alt="" className={styles.separator} draggable={false} />
+          {hero.shortPhrase !== null && hero.shortPhrase !== "" && <p className={styles.phrase}>{hero.shortPhrase}</p>}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <SkinScope skin="epure" skinVariant="light">
+      <section
+        className={`${styles.hero} ${playfairDisplay.variable} ${inter.variable} ${ebGaramondItalic.variable}`}
+        aria-label={name !== "" ? name : translate(language, "hero.photoAlt")}
+        data-hero-renderer="epure"
+      >
+        {photo !== null && <span className={styles.srOnly} role="img" aria-label={translate(language, "hero.photoAlt")} />}
+        {canvas("mobile")}
+        {canvas("desktop")}
+      </section>
+    </SkinScope>
+  );
+}

@@ -5,6 +5,7 @@ import { rendererServesSkin, type RendererKey } from "@/config/memorial-section-
 import type { MemorialContent } from "@/types/memorial";
 import { EMPTY_HERO_CONTENT } from "@/types/hero";
 import type { HeroIntemporelProps } from "@/components/memorial/hero/HeroIntemporel";
+import type { HeroEpureProps } from "@/components/memorial/hero/HeroEpure";
 import type { DeathNoticeIntemporelProps } from "@/components/memorial/death-notice/DeathNoticeIntemporel";
 import type { DeathNoticeV2Props } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
 import type { CeremonyIntemporelProps } from "@/components/memorial/ceremony/CeremonyIntemporel";
@@ -58,6 +59,7 @@ import type { MediaResolver } from "./media-resolver";
 
 export interface RendererPropsMap {
   HeroIntemporel: HeroIntemporelProps;
+  HeroEpure: HeroEpureProps;
   DeathNoticeIntemporel: DeathNoticeIntemporelProps;
   DeathNoticeV2: DeathNoticeV2Props;
   CeremonyIntemporel: CeremonyIntemporelProps;
@@ -137,6 +139,33 @@ export const adaptHeroIntemporel: RendererAdapter<"HeroIntemporel"> = async (con
       language: context.language,
     },
   };
+};
+
+/**
+ * 13-L2 — Hero Épure: the same reads and refusals as `adaptHeroIntemporel`
+ * (complete Hero, resolvable photo); the Épure crop is read by the renderer
+ * itself from `hero.photo.cropsBySkin.epure` (prepositioning when absent).
+ * Light only: no variant prop.
+ */
+export const adaptHeroEpure: RendererAdapter<"HeroEpure"> = async (context) => {
+  if (!rendererServesSkin("HeroEpure", context.skin)) return refuse("skinMismatch");
+
+  const read = inspectHero(context.content);
+  if (read.status !== "valid") return refuse("contentUnreadable");
+  const hero = read.hero;
+  if (!isHeroContentComplete(hero) || hero.photo === null) return refuse("contentUnreadable");
+
+  const mediaId = hero.photo.mediaId;
+  let resolved: Awaited<ReturnType<MediaResolver>>;
+  try {
+    resolved = await context.resolveMedia({ mediaId, purpose: "hero" });
+  } catch {
+    return refuse("mediaUnavailable");
+  }
+  if (resolved === null || resolved.mediaId !== mediaId) return refuse("mediaUnavailable");
+  if (typeof resolved.readUrl !== "string" || resolved.readUrl === "") return refuse("mediaUnavailable");
+
+  return { ok: true, props: { hero, photo: { readUrl: resolved.readUrl }, language: context.language } };
 };
 
 /**
@@ -448,6 +477,7 @@ export const adaptVideoHommageV1Section: RendererAdapter<"VideoHommageV1Section"
  * an adapter fails to typecheck. */
 export const RENDERER_ADAPTERS: { readonly [K in RendererKey]: RendererAdapter<K> } = {
   HeroIntemporel: adaptHeroIntemporel,
+  HeroEpure: adaptHeroEpure,
   DeathNoticeIntemporel: adaptDeathNoticeIntemporel,
   DeathNoticeV2: adaptDeathNoticeV2,
   CeremonyIntemporel: adaptCeremonyIntemporel,

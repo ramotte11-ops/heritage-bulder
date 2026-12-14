@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import type { RendererKey } from "@/config/memorial-section-renderers";
 import type { RendererPropsMap } from "@/lib/memorial/assembly/renderer-adapters";
 import { HeroIntemporel } from "@/components/memorial/hero/HeroIntemporel";
+import { HeroEpure } from "@/components/memorial/hero/HeroEpure";
 import { DeathNoticeIntemporel } from "@/components/memorial/death-notice/DeathNoticeIntemporel";
 import { DeathNoticeV2 } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
 import { CeremonyIntemporel } from "@/components/memorial/ceremony/CeremonyIntemporel";
@@ -27,6 +28,7 @@ import { VideoHommageV1Section } from "@/components/memorial/video/VideoHommageV
  */
 export const RENDERER_COMPONENTS: { readonly [K in RendererKey]: ComponentType<RendererPropsMap[K]> } = {
   HeroIntemporel,
+  HeroEpure,
   DeathNoticeIntemporel,
   DeathNoticeV2,
   CeremonyIntemporel,

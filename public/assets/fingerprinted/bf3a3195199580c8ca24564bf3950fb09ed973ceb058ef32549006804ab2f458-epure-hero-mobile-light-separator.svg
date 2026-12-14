@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="239 1384.7 465 43.0" aria-hidden="true" focusable="false">
+  <g fill="none" stroke-linejoin="round">
+    <path d="M240.0 1404.22 H421.0" stroke="var(--epure-separator-rule, #012126)" stroke-width="2.77" stroke-linecap="butt"/>
+    <path d="M523.0 1404.18 H704.0" stroke="var(--epure-separator-rule, #012126)" stroke-width="2.78" stroke-linecap="butt"/>
+    <path d="M472.50 1427.49 C469.58 1422.41 450.22 1410.31 450.22 1396.25 C450.22 1385.71 461.91 1381.03 472.50 1392.74 C483.09 1381.03 494.78 1385.71 494.78 1396.25 C494.78 1410.31 475.42 1422.41 472.50 1427.49Z" stroke="var(--epure-separator-heart, #D3583B)" stroke-width="2.44"/>
+  </g>
+</svg>
