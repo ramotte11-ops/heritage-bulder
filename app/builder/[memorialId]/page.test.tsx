@@ -3851,6 +3851,16 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
     expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(4);
     // 13-L2-E — the comparison only ever targets the OTHER offered collection.
     expect(CODE.match(/offeredCollections\.find\(\(id\) => id !== memorialSkinId\)/g) ?? []).toHaveLength(1);
+    // 13-L2-R1 — « Choisir cette collection »: T08 opens on the compared
+    // collection only for the reveal revision from the Preview, and only on
+    // the OTHER offered one; the claim reaches T08 alone and writes nothing.
+    expect(
+      CODE.match(
+        /fromPreview && query\.etape === "reveal" && otherCollection !== undefined && query\.collection === otherCollection/g,
+      ) ?? [],
+    ).toHaveLength(1);
+    expect(CODE.match(/initialChoice=\{adoptedCollection\}/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/adoptedCollection/g) ?? []).toHaveLength(2);
     // 13-L2-D — « Changer de style »: the same server-side decision,
     // for the AUTHORIZED owner.
     expect(CODE.match(/const collectionActor = \{ ownerId: access\.ownerId \};/g) ?? []).toHaveLength(1);

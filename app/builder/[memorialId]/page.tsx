@@ -465,7 +465,19 @@ export default async function BuilderMemorialPage({
   const comparison =
     otherCollection === undefined
       ? null
-      : { load: loadMemorialComparisonAction.bind(null, access.memorialId, otherCollection) };
+      : {
+          collection: otherCollection,
+          load: loadMemorialComparisonAction.bind(null, access.memorialId, otherCollection),
+        };
+  // 13-L2-R1 — « Choisir cette collection » from the comparison: T08 opens
+  // directly on the collection the family has just discovered. A display
+  // claim only, honored solely for the reveal revision opened from the
+  // Preview and solely for the OTHER offered collection; it writes nothing
+  // (the explicit confirmation, or « Annuler », still decides).
+  const adoptedCollection =
+    fromPreview && query.etape === "reveal" && otherCollection !== undefined && query.collection === otherCollection
+      ? otherCollection
+      : undefined;
 
   function previewAvailable(content: MemorialContent): boolean {
     if (memorialLanguage === null || !heroRendererExists) return false;
@@ -651,6 +663,7 @@ export default async function BuilderMemorialPage({
               initialSkinVariant={resumed.memorial.skinVariant}
               collections={builderCollectionChoices(resumed.memorial.skin, { ownerId: access.ownerId })}
               initialSkin={resumed.memorial.skin}
+              initialChoice={adoptedCollection}
               persist={saveDraftAction.bind(null, access.memorialId)}
               saveSkinVariant={saveSkinVariantAction.bind(
                 null,

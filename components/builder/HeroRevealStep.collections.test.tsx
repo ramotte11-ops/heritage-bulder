@@ -350,3 +350,97 @@ describe("13-L2-D — « Changer de style »: T08 reopened for revision", () => 
     expect(props.persist).toHaveBeenCalledOnce();
   });
 });
+
+describe("13-L2-R1 — « Choisir cette collection » from the Preview's comparison", () => {
+  const CONFIRMED = { ...CONTENT, guidedFlow: { ...CONTENT.guidedFlow, T08: { status: "completed" } } };
+
+  function renderAdoption(props: ReturnType<typeof authProps>) {
+    const journey = {
+      language: "fr",
+      snapshot: { sections: [], current: null, revising: "reveal", reviewingSection: null, review: false },
+      skinVariant: "dark",
+      collections: BOTH,
+      returnToPreview: true,
+      openScreen: vi.fn(),
+      resume: vi.fn().mockResolvedValue(true),
+      finishReview: vi.fn(),
+      finishStep: vi.fn(),
+      hasPendingInput: () => false,
+      backNavigationFailed: false,
+    };
+    const view = render(
+      <JourneyContext.Provider value={journey as never}>
+        <HeroRevealStep {...props} />
+      </JourneyContext.Provider>,
+    );
+    return { journey, view };
+  }
+
+  it("opens directly on the collection just discovered, never back on the stored one", () => {
+    const props = authProps({ content: CONFIRMED as never, initialSkin: "intemporel", initialChoice: "epure" });
+    const { view } = renderAdoption(props);
+
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(view.container.querySelector('[data-hero-collection="epure"]')).toBeTruthy();
+    expect(view.container.querySelector('[data-hero-renderer="epure"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirmer ce style" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Annuler" })).toBeTruthy();
+    expect(props.saveSkin).not.toHaveBeenCalled();
+    expect(props.persist).not.toHaveBeenCalled();
+  });
+
+  it("the explicit confirmation writes the chosen collection, then T08", async () => {
+    const props = authProps({ content: CONFIRMED as never, initialSkin: "intemporel", initialChoice: "epure" });
+    const { journey } = renderAdoption(props);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer ce style" }));
+
+    await vi.waitFor(() => expect(journey.finishStep).toHaveBeenCalledOnce());
+    expect(props.saveSkin).toHaveBeenCalledWith("epure");
+    expect(props.saveSkinVariant).not.toHaveBeenCalled();
+    expect(props.persist).toHaveBeenCalledOnce();
+  });
+
+  it("« Annuler » leaves without writing anything", async () => {
+    const props = authProps({ content: CONFIRMED as never, initialSkin: "epure", initialChoice: "intemporel" });
+    const { journey, view } = renderAdoption(props);
+    expect(view.container.querySelector('[data-hero-collection="intemporel"]')).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+
+    await vi.waitFor(() => expect(journey.resume).toHaveBeenCalledOnce());
+    expect(props.saveSkin).not.toHaveBeenCalled();
+    expect(props.saveSkinVariant).not.toHaveBeenCalled();
+    expect(props.persist).not.toHaveBeenCalled();
+  });
+
+  it("is ignored before T08 is confirmed (the selection stays unselected) and with a single collection", () => {
+    render(<HeroRevealStep {...authProps({ initialChoice: "epure" })} />);
+    expect(screen.getByRole("radiogroup")).toBeTruthy();
+    for (const radio of screen.getAllByRole("radio")) expect((radio as HTMLInputElement).checked).toBe(false);
+    cleanup();
+
+    const single = render(
+      <HeroRevealStep {...authProps({ content: CONFIRMED as never, collections: ["intemporel"], initialChoice: "epure" })} />,
+    );
+    expect(single.container.querySelector('[data-hero-renderer="epure"]')).toBeNull();
+  });
+});
+
+describe("13-L2-R1 — the selector's illustrations", () => {
+  it("each card carries its collection's decorative illustration (empty alt), fingerprinted, with an AVIF source", () => {
+    const view = render(<HeroRevealStep {...authProps()} />);
+    const pictures = view.container.querySelectorAll("label picture");
+    expect(pictures).toHaveLength(2);
+    const [intemporel, epure] = Array.from(pictures);
+    expect(intemporel.querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(intemporel.querySelector("img")?.getAttribute("src")).toMatch(
+      /^\/assets\/fingerprinted\/[0-9a-f]{64}-collection-card-intemporel\.jpg$/,
+    );
+    expect(intemporel.querySelector("source")?.getAttribute("srcset")).toMatch(/collection-card-intemporel\.avif$/);
+    expect(epure.querySelector("img")?.getAttribute("src")).toMatch(
+      /^\/assets\/fingerprinted\/[0-9a-f]{64}-collection-card-epure\.jpg$/,
+    );
+    expect(epure.querySelector("source")?.getAttribute("srcset")).toMatch(/collection-card-epure\.avif$/);
+    expect(screen.getByRole("radio", { name: /Intemporel/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Épure/ })).toBeTruthy();
+  });
+});

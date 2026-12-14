@@ -153,7 +153,7 @@ export interface BuilderPreviewHostProps {
   /** 13-L2-E — « Voir avec l'autre collection »: a bound, read-only
    * `loadMemorialComparisonAction`, handed only when the server offers
    * both collections. Absent → no comparison. */
-  comparison?: { load: () => Promise<MemorialPreviewResult> } | null;
+  comparison?: { collection: CollectionId; load: () => Promise<MemorialPreviewResult> } | null;
   /** QG 003 — called once each time an open Preview closes (« Revenir à
    * la création », Escape, or another screen arriving). The guest Builder
    * revokes the opening's local `blob:` URLs here. */
@@ -458,7 +458,7 @@ export function BuilderPreviewHost({
                 <button type="button" className={styles.back} onClick={() => setCompared(null)}>
                   {translate(language, "preview.compareBack")}
                 </button>
-                <AdoptCollectionLink className={styles.back} />
+                <AdoptCollectionLink className={styles.back} collection={comparison?.collection} />
               </>
             )}
           </div>

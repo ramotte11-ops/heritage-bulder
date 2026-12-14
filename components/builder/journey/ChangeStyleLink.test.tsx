@@ -24,6 +24,7 @@ vi.mock("next/font/google", () => ({
 }));
 
 const { BuilderScreenNav } = await import("./BuilderScreenNav");
+const { AdoptCollectionLink } = await import("./JourneyEntry");
 const { RouteJourneyProvider } = await import("./journey-context");
 
 afterEach(() => {
@@ -76,5 +77,38 @@ describe("ChangeStyleLink", () => {
   it("the server accepts T08 marked with any rubrique — and only a real one", () => {
     expect(resolveRevisionContext(PARTIAL, "reveal", "gallery")).toEqual({ screen: "reveal", section: "gallery" });
     expect(resolveRevisionContext(PARTIAL, "reveal", "nowhere")).toBeNull();
+  });
+});
+
+describe("13-L2-R1 — AdoptCollectionLink", () => {
+  function renderAdopt(collection?: "intemporel" | "epure") {
+    render(
+      <PreviewFlushRegistryContext.Provider value={createPreviewFlushRegistry()}>
+        <RouteJourneyProvider
+          language="fr"
+          snapshot={resolveJourney(PARTIAL, null)}
+          skinVariant="light"
+          collections={BOTH}
+          builderPath="/builder/m-1"
+        >
+          <AdoptCollectionLink collection={collection} />
+        </RouteJourneyProvider>
+      </PreviewFlushRegistryContext.Provider>,
+    );
+  }
+
+  it("opens T08 from the Preview on the collection just compared", async () => {
+    renderAdopt("epure");
+    fireEvent.click(screen.getByRole("button", { name: "Choisir cette collection" }));
+    await waitFor(() =>
+      expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=person&apercu=1&collection=epure"),
+    );
+    expect(routerPush).toHaveBeenCalledOnce();
+  });
+
+  it("without a compared collection, keeps the plain revision URL", async () => {
+    renderAdopt();
+    fireEvent.click(screen.getByRole("button", { name: "Choisir cette collection" }));
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=person&apercu=1"));
   });
 });

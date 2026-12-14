@@ -12,6 +12,7 @@ import {
   type JourneySectionState,
 } from "@/lib/builder/guided-flow/journey";
 import type { SectionId } from "@/config/sections";
+import type { CollectionId } from "@/config/skins";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { useJourney, type JourneyNavigation, type JourneyVisibility } from "./journey-context";
@@ -830,17 +831,25 @@ function ChangeStyleAction({
  * l'ambiance » (leading back to the Preview), where the family confirms —
  * or cancels. The comparison itself never writes anything.
  */
-export function AdoptCollectionLink({ className }: { className?: string }) {
+export function AdoptCollectionLink({ className, collection }: { className?: string; collection?: CollectionId }) {
   const journey = useJourney();
   if (journey === null) return null;
   const reveal = journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === "reveal");
   if (reveal === undefined || !reveal.accessible || reveal.status === "current" || journey.snapshot.revising === "reveal") {
     return null;
   }
-  return <AdoptCollectionAction journey={journey} className={className} />;
+  return <AdoptCollectionAction journey={journey} className={className} collection={collection} />;
 }
 
-function AdoptCollectionAction({ journey, className }: { journey: JourneyNavigation; className?: string }) {
+function AdoptCollectionAction({
+  journey,
+  className,
+  collection,
+}: {
+  journey: JourneyNavigation;
+  className?: string;
+  collection?: CollectionId;
+}) {
   const guard = useGuardedNavigation(journey);
   const pending = guard.activeKey === "adopt";
   return (
@@ -850,7 +859,7 @@ function AdoptCollectionAction({ journey, className }: { journey: JourneyNavigat
         className={className ?? styles.linkButton}
         onClick={() =>
           guard.run("adopt", (startTransition) =>
-            journey.openScreen("reveal", { returnToPreview: true, startTransition }),
+            journey.openScreen("reveal", { returnToPreview: true, collection, startTransition }),
           )
         }
         disabled={guard.busy}

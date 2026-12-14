@@ -153,6 +153,32 @@ export const DECOR_FINGERPRINTS = {
     sha256: "0f7e80cbb86a9e8d12a168538bef3bf51c310c1937a079c8b175c9b3c3ecf8e3",
     bytes: 701,
   },
+  // 13-L2-R1 — illustrations des cartes du sélecteur de collection, recadrées
+  // à l'identique dans les décors Studio (papier ancien + sceau ; papier blanc + Line Art).
+  collectionCardIntemporelAvif: {
+    originalSrc: "/assets/builder/collections/collection-card-intemporel.avif",
+    src: "/assets/fingerprinted/8b63560f89b57e07be78c62faf1b2dafa40304da170182b9e5db75aa09641703-collection-card-intemporel.avif",
+    sha256: "8b63560f89b57e07be78c62faf1b2dafa40304da170182b9e5db75aa09641703",
+    bytes: 29_028,
+  },
+  collectionCardIntemporel: {
+    originalSrc: "/assets/builder/collections/collection-card-intemporel.jpg",
+    src: "/assets/fingerprinted/56a73ca4f15d6db77756a170993737f0df4a53189f679dff0dad71f1974d6956-collection-card-intemporel.jpg",
+    sha256: "56a73ca4f15d6db77756a170993737f0df4a53189f679dff0dad71f1974d6956",
+    bytes: 58_339,
+  },
+  collectionCardEpureAvif: {
+    originalSrc: "/assets/builder/collections/collection-card-epure.avif",
+    src: "/assets/fingerprinted/f41a1334071da2e4090bf12feac1f56fea03d760265a28eca027fa372269a199-collection-card-epure.avif",
+    sha256: "f41a1334071da2e4090bf12feac1f56fea03d760265a28eca027fa372269a199",
+    bytes: 20_586,
+  },
+  collectionCardEpure: {
+    originalSrc: "/assets/builder/collections/collection-card-epure.jpg",
+    src: "/assets/fingerprinted/2d7dd8515c770cdcefbbc06b69523971985a677f6cd9578c0f8e04895f3d515b-collection-card-epure.jpg",
+    sha256: "2d7dd8515c770cdcefbbc06b69523971985a677f6cd9578c0f8e04895f3d515b",
+    bytes: 45_565,
+  },
 } as const;
 
 export type DecorFingerprintKey = keyof typeof DECOR_FINGERPRINTS;

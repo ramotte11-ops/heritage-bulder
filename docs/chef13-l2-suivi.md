@@ -23,7 +23,8 @@ local, STOP intégration distante). Mis à jour à chaque sous-lot commité.
 | L2-B/C3 Sélection + révélation (autre collection, ajuster, confirmer) | **commité** | `fbdd8baf508b889b6ad41e90e929e8526d91d99b` |
 | L2-D « Changer de style » | **commité** | `2c6cf3a7d2237d72c46a45b083b1e3ac6eda3076` |
 | L2-E Comparaison dans l'aperçu privé | **commité** | `e36250abde2953c0c628e65895bf7f24b14634b9` |
-| L2-Q Contrôles, captures, calibration du nom Épure, rapport final | **commité** | voir `git log` (« 13-L2-Q ») |
+| L2-Q Contrôles, captures, calibration du nom Épure, rapport final | **commité** | `8a08b94bc3115b6db86b1b67c96d4f1b15557a73` |
+| L2-R1 Finalisation : illustrations du sélecteur, « Choisir cette collection » direct | **commité** | voir `git log` (« 13-L2-R1 ») |
 
 ## L2-F — réalisé
 
@@ -298,14 +299,48 @@ toutes à 0. Commit `19451782e28da57a63d429b7f88aeabe66ab637a`.
   - Tests : `config/hero-epure-name-fit.test.ts` (4).
 - Six commandes : toutes à 0 (429 fichiers, 7694 tests passés, 2 ignorés).
 
+## L2-R1 — réalisé (mission 13-L2-R1, depuis `8a08b94`)
+
+- **Sélecteur des collections** — la maquette validée sert de référence
+  artistique ; elle n'est pas intégrée telle quelle. Chaque carte existante
+  reçoit en tête une illustration recadrée dans le décor Studio de sa
+  collection (pixels repris à l'identique) :
+  - Intemporel : bande basse de `hero-runtime-light-mobile.png` (papier
+    ancien, feuillages, sceau de cire) ;
+  - Épure : papier blanc texturé + Line Art mobile composés (branche bleu
+    pétrole et terracotta, colombe).
+  - Ressources ajoutées (ajout seul) : `public/assets/builder/collections/
+    collection-card-{intemporel,epure}.{avif,jpg}` et leurs copies
+    empreintées ; `DECOR_FINGERPRINTS` passe de 24 à 28 entrées.
+  - Égalité visuelle : même cadre (941/360 en mobile, 941/420 à partir de
+    40rem), mêmes hauteurs de carte mesurées (300 px mobile, 323 px Desktop).
+  - Inchangés : textes, indicateurs, bouton « Découvrir mon hommage »
+    désactivé tant que rien n'est choisi, aucune présélection, aucun Hero
+    personnalisé dévoilé. Clic sur l'illustration = choix de la carte.
+- **« Choisir cette collection » depuis la comparaison** — T08 s'ouvre
+  directement sur la collection que la famille vient de découvrir
+  (`&collection=<id>`). Claim d'affichage seul, validé côté serveur :
+  uniquement la révision de T08 ouverte depuis l'aperçu, uniquement l'AUTRE
+  collection offerte ; ignoré avant la première confirmation de T08 et avec
+  une seule collection. Confirmation explicite (« Confirmer ce style »),
+  « Annuler » sans écriture et protections inchangés.
+- Périmètre gelé respecté : Masters, Heroes, double cadrage, limites de
+  dézoom et persistance non modifiés. Protections Épure inchangées
+  (`openToFamilies: false`, `COLLECTION_ACCEPTANCE_OWNER_IDS = []`).
+- Tests : 5 cas T08 (`HeroRevealStep.collections.test.tsx`), 2 cas
+  `AdoptCollectionLink` (`ChangeStyleLink.test.tsx`), garde serveur
+  (`page.test.tsx`), empreintes (28).
+- Six commandes : toutes à 0 (429 fichiers, 7705 tests passés, 2 ignorés).
+- Captures R1 (mobile 390 / Desktop 1440, facteur 2, 0 erreur console) et
+  archive unique L2 + R1 dans le bloc-notes de session (non durable).
+
 ## Point de reprise
 
-Mission L2 terminée en local. Rapport final remis. En attente des décisions
-QG (maquette de sélection, intégration distante).
+Missions L2 et L2-R1 terminées en local. Aucun push, aucune PR, aucune
+migration distante, aucune fusion, aucun déploiement.
 
 ## Restant (hors périmètre L2, dépendances)
 
-- Maquette PO de la page de sélection (à réaligner à réception).
 - Renderers Épure des autres rubriques (L3+) : sans eux, l'ouverture d'Épure
   reste impossible (garantie 5) et la comparaison complète répond
   `unavailable`.

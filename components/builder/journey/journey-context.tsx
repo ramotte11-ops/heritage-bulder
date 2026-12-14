@@ -90,6 +90,9 @@ export interface OpenScreenOptions extends NavigationOptions {
    * is not the screen's own (A00 reopened from « L'annonce de décès »).
    * Validated server-side (`REVISION_SECTION_ALIASES`). */
   section?: JourneySection;
+  /** 13-L2-R1 — T08 opens on this collection (« Choisir cette collection »
+   * from the Preview's comparison). Validated server-side; writes nothing. */
+  collection?: CollectionId;
 }
 
 /** Runs `navigate` in the caller's transition when one is given. */
@@ -314,7 +317,7 @@ export function RouteJourneyProvider({
       async openScreen(id, options = {}) {
         if (!(await canLeaveCurrentScreen())) return false;
         const section = options.section ?? journeySectionForScreen(id);
-        const path = `${builderPath}?etape=${id}&rubrique=${section}${options.returnToPreview ? `&${RETURN_TO_PREVIEW_QUERY}` : ""}`;
+        const path = `${builderPath}?etape=${id}&rubrique=${section}${options.returnToPreview ? `&${RETURN_TO_PREVIEW_QUERY}` : ""}${options.collection ? `&collection=${options.collection}` : ""}`;
         startNavigation(options, () => {
           if (snapshot.reviewingSection === null) router.push(path);
           else router.replace(path);

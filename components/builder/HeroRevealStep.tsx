@@ -9,6 +9,7 @@ import type { Media } from "@/types/media";
 import type { LocalHeroRevealPort } from "@/lib/media/local-photo";
 import { translate } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
+import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import {
   commitPageE,
   heroStepProgress,
@@ -51,6 +52,11 @@ interface HeroRevealStepCommonProps {
    * the collection a revision of an already confirmed T08 starts on. A
    * cultural skin, or none, starts on Intemporel (the historical screen). */
   initialSkin?: string;
+  /** 13-L2-R1 — « Choisir cette collection » from the Preview's comparison:
+   * an already confirmed T08 opens directly on this collection. Ignored
+   * unless both collections are offered and T08 is confirmed; it writes
+   * nothing — the explicit confirmation (or « Annuler ») still decides. */
+  initialChoice?: CollectionId;
 }
 
 export interface AuthenticatedHeroRevealStepProps extends HeroRevealStepCommonProps {
@@ -211,7 +217,11 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
 
   const [previewVariant, setPreviewVariant] = useState<SkinVariant>(initialSkinVariant);
   const [phase, setPhase] = useState<"selection" | "reveal">(startsOnSelection ? "selection" : "reveal");
-  const [choice, setChoice] = useState<CollectionId | null>(startsOnSelection ? null : storedSkin);
+  const adopted =
+    isDouble && !startsOnSelection && props.initialChoice !== undefined && collections.includes(props.initialChoice)
+      ? props.initialChoice
+      : null;
+  const [choice, setChoice] = useState<CollectionId | null>(startsOnSelection ? null : (adopted ?? storedSkin));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(false);
 
@@ -387,15 +397,23 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
                   checked={choice === card.id}
                   onChange={() => setChoice(card.id)}
                 />
-                <span className={styles.collectionName}>{translate(language, card.name)}</span>
-                <span className={styles.collectionText}>{translate(language, card.text)}</span>
-                <span className={styles.collectionLooks}>
-                  <span className={styles.swatches} aria-hidden="true">
-                    {card.swatches.map((swatch) => (
-                      <span key={swatch} className={styles.swatch} data-swatch={swatch} />
-                    ))}
+                {/* 13-L2-R1 — illustration recadrée dans le décor Studio de la
+                    collection (référence artistique validée), décorative. */}
+                <picture className={styles.collectionArt}>
+                  <source srcSet={card.art.avif} type="image/avif" />
+                  <img src={card.art.fallback} alt="" width={941} height={420} decoding="async" />
+                </picture>
+                <span className={styles.collectionBody}>
+                  <span className={styles.collectionName}>{translate(language, card.name)}</span>
+                  <span className={styles.collectionText}>{translate(language, card.text)}</span>
+                  <span className={styles.collectionLooks}>
+                    <span className={styles.swatches} aria-hidden="true">
+                      {card.swatches.map((swatch) => (
+                        <span key={swatch} className={styles.swatch} data-swatch={swatch} />
+                      ))}
+                    </span>
+                    {translate(language, card.looks)}
                   </span>
-                  {translate(language, card.looks)}
                 </span>
               </label>
             ))}
@@ -540,6 +558,10 @@ const SELECTION_CARDS = [
     text: "hero.selectionIntemporelText",
     looks: "hero.selectionLightAndDark",
     swatches: ["light", "dark"],
+    art: {
+      avif: DECOR_FINGERPRINTS.collectionCardIntemporelAvif.src,
+      fallback: DECOR_FINGERPRINTS.collectionCardIntemporel.src,
+    },
   },
   {
     id: "epure",
@@ -547,6 +569,10 @@ const SELECTION_CARDS = [
     text: "hero.selectionEpureText",
     looks: "hero.selectionLightOnly",
     swatches: ["light"],
+    art: {
+      avif: DECOR_FINGERPRINTS.collectionCardEpureAvif.src,
+      fallback: DECOR_FINGERPRINTS.collectionCardEpure.src,
+    },
   },
 ] as const satisfies readonly {
   id: CollectionId;
@@ -554,4 +580,5 @@ const SELECTION_CARDS = [
   text: TranslationKey;
   looks: TranslationKey;
   swatches: readonly ("light" | "dark")[];
+  art: { avif: string; fallback: string };
 }[];
