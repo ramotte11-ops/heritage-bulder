@@ -17,7 +17,7 @@ import {
 } from "@/config/hero-epure-tokens";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import { ebGaramondItalic, inter, playfairDisplay } from "@/components/builder/fonts";
-import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
+import { formatHeroDate } from "@/lib/memorial/format-hero-date";
 import { translate } from "@/lib/i18n/translate";
 import {
   EPURE_DEFAULT_HERO_CROP,
@@ -47,6 +47,46 @@ const HIDDEN_MEDIA: Record<HeroEpureFormat, string> = {
 };
 
 const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeight: 0 };
+const MIN_DATES_TRACKING = 0.06;
+const MIN_SINGLE_LINE_DATES_SCALE = 0.88;
+
+/** Preserve the master when it fits. Measure the actual localized text before
+ * reducing tracking, then size. If needed, allow a break between whole dates. */
+function fitDates(el: HTMLParagraphElement, nominalTracking: number): boolean {
+  const width = el.getBoundingClientRect().width;
+  if (width <= 0) return false;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const parts = Array.from(el.children);
+  const measureLine = () => range.getBoundingClientRect().width;
+  const measureLongestDate = () => Math.max(...parts.map((part) => part.getBoundingClientRect().width));
+  const setTracking = (tracking: number) => el.style.setProperty("--epure-dates-spacing", `${tracking}em`);
+  const setScale = (scale: number) => el.style.setProperty("--epure-dates-scale", String(scale));
+
+  const scaleFor = (measure: () => number) => {
+    el.style.removeProperty("--epure-dates-scale");
+    setTracking(nominalTracking);
+    const nominalWidth = measure();
+    if (nominalWidth <= width) return 1;
+
+    setTracking(MIN_DATES_TRACKING);
+    const tightWidth = measure();
+    if (tightWidth > width) return width / tightWidth;
+
+    const fraction = (width - tightWidth) / (nominalWidth - tightWidth);
+    setTracking(MIN_DATES_TRACKING + fraction * (nominalTracking - MIN_DATES_TRACKING));
+    if (measure() > width) setTracking(MIN_DATES_TRACKING);
+    return 1;
+  };
+
+  el.style.whiteSpace = "nowrap";
+  const singleLineScale = scaleFor(measureLine);
+  const wrap = parts.length > 1 && singleLineScale < MIN_SINGLE_LINE_DATES_SCALE;
+  el.style.removeProperty("white-space");
+  const scale = wrap ? scaleFor(measureLongestDate) : singleLineScale;
+  if (scale < 1) setScale(scale);
+  return wrap;
+}
 
 const ASSETS = {
   mobile: {
@@ -87,18 +127,18 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
   const crop = photo?.crop ?? hero.photo?.cropsBySkin?.epure ?? EPURE_DEFAULT_HERO_CROP;
   const geometry = resolveHeroCropGeometry(imageSize, crop, HERO_CROP_PROFILES.epure);
   const underfilled = isHeroCropUnderfilled(geometry);
-  const dates = formatHeroDateRange(hero.birth, hero.death, language);
+  const birth = hero.birth ? formatHeroDate(hero.birth, language) : null;
+  const death = hero.death ? formatHeroDate(hero.death, language) : null;
+  const dates = birth && death ? `${birth} – ${death}` : birth ?? death;
   const name = hero.displayName ?? "";
   const nameScale = epureNameScale(name);
   const phrase = hero.shortPhrase !== null && hero.shortPhrase !== "" ? hero.shortPhrase : null;
   const nameRefs = useRef<Record<HeroEpureFormat, HTMLParagraphElement | null>>({ mobile: null, desktop: null });
+  const datesRefs = useRef<Record<HeroEpureFormat, HTMLParagraphElement | null>>({ mobile: null, desktop: null });
 
-  // 13-L2-Q — the long-name order measured with the real font, on the
-  // format actually shown (the other canvas is `display: none`). Every
-  // length is in canvas units, so the fitted scale holds at any width of
-  // that format: it is recomputed only when the name, the format shown or
-  // the loaded fonts change. Before (and without) layout — server render,
-  // tests — the character-count estimate above stays in place.
+  // Measure with the real fonts on the visible canvas. Lengths are
+  // proportional to the canvas width within each format, so refit when
+  // the content, the breakpoint or the loaded fonts change.
   useLayoutEffect(() => {
     let disposed = false;
     const fit = () => {
@@ -116,7 +156,11 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
         };
         const fitted = fitEpureNameScale(measure);
         el.style.setProperty("--epure-name-scale", String(fitted.scale));
+        el.parentElement?.style.removeProperty("--epure-dates-gap-scale");
+        const datesEl = datesRefs.current[format];
+        const wrappedDates = datesEl !== null && fitDates(datesEl, HERO_EPURE_DATES_LETTER_SPACING_EM[format]);
         fitPhrase(format, el);
+        if (wrappedDates) fitDateGaps(format, datesEl);
       }
     };
     // 13-L3 — vertical budget, once the name rules are exhausted: the
@@ -142,6 +186,20 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
       text.style.setProperty("--epure-phrase-scale", String(fitted.scale));
       text.dataset.heroEpurePhraseScale = String(fitted.scale);
     };
+    // Keep an extra date line inside the canvas when the existing phrase
+    // safeguard has used up the vertical budget. Only the date gaps yield.
+    const fitDateGaps = (format: HeroEpureFormat, datesEl: HTMLParagraphElement) => {
+      const text = datesEl.parentElement;
+      const canvasEl = text?.parentElement;
+      const separator = datesEl.nextElementSibling;
+      if (!text || !canvasEl || !separator) return;
+      const block = text.getBoundingClientRect();
+      const canvas = canvasEl.getBoundingClientRect();
+      const overflow = format === "mobile" ? block.bottom - canvas.bottom : canvas.top - block.top;
+      if (overflow <= 0) return;
+      const gaps = parseFloat(getComputedStyle(datesEl).marginTop) + parseFloat(getComputedStyle(separator).marginTop);
+      if (gaps > 0) text.style.setProperty("--epure-dates-gap-scale", String(Math.max(0, 1 - overflow / gaps)));
+    };
     fit();
     const media = typeof window.matchMedia === "function" ? window.matchMedia(`(min-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX}px)`) : null;
     media?.addEventListener?.("change", fit);
@@ -150,7 +208,7 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
       disposed = true;
       media?.removeEventListener?.("change", fit);
     };
-  }, [name, phrase]);
+  }, [name, phrase, birth, death]);
 
   const photoLayer = (format: HeroEpureFormat) => {
     if (photo === null) return null;
@@ -226,7 +284,12 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
           >
             {name}
           </p>
-          {dates !== null && <p className={styles.dates}>{dates}</p>}
+          {dates !== null && (
+            <p className={styles.dates} ref={(el) => { datesRefs.current[format] = el; }} data-hero-epure-dates="">
+              <span className={styles.datePart}>{birth && death ? `${birth} –` : dates}</span>
+              {birth && death && <> <span className={styles.datePart}>{death}</span></>}
+            </p>
+          )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ASSETS[format].separator} alt="" className={styles.separator} draggable={false} />
           {phrase !== null && (

@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { MemorialContent, StoredMemorialConfig } from "@/types/memorial";
 import type { MediaResolver } from "@/lib/memorial/assembly/media-resolver";
+import { computePublicationPreview } from "@/lib/memorial/publication-preview";
 import {
   FIXTURE_HERO_MEDIA_ID,
   FIXTURE_READ_URL,
   fullAnnouncement,
+  fullAnnouncementWithTraditions,
   throughA02,
 } from "@/lib/memorial/assembly/test-fixtures";
 
@@ -167,6 +169,30 @@ describe("loadMemorialPreviewAction — access", () => {
 });
 
 describe("loadMemorialPreviewAction — the saved draft, assembled for real", () => {
+  it.each(["light", "dark"] as const)("previews a published Intemporel %s memorial switched to Épure", async (skinVariant) => {
+    const draft = fullAnnouncementWithTraditions();
+    const firstPublishedAt = "2026-11-01T00:00:00Z";
+    resumable(draft, { skin: "epure", skinVariant }, { status: "published", firstPublishedAt });
+    const first = computePublicationPreview({ draft, accessLevel: "complet", skin: "intemporel" });
+    if (!first.ok) throw new Error(first.error.code);
+    const rpc = vi.fn().mockResolvedValue({ error: null, data: {
+      revision: 3, accessLevel: "complet", skin: "epure", skinVariant, language: "fr", draft,
+      published: first.projection.content, publishedSkin: "intemporel", publishedSkinVariant: skinVariant,
+      open: true, slug: "jeanne-martin", firstPublishedAt, publishedAt: firstPublishedAt,
+      photos: { [FIXTURE_HERO_MEDIA_ID]: "hero" }, latestVideos: {}, publicVideos: {},
+    } });
+    createServiceRoleSupabaseClient.mockReturnValueOnce({ rpc } as never);
+
+    const result = await loadMemorialPreviewAction("claimed-id");
+    expect(rpc).toHaveBeenCalledWith("read_memorial_republication_v1", expect.any(Object));
+    expect(result.status).toBe("ready");
+    if (result.status !== "ready") return;
+    expect(result.assembled.sections.map(({ rendererKey }) => rendererKey))
+      .toEqual(["HeroEpure", "DeathNoticeEpure", "CeremonyEpure", "RecitDeVieEpure", "TraditionsEpure"]);
+    expect(result.assembled.sections[0]?.props).toMatchObject({ photo: { readUrl: FIXTURE_READ_URL } });
+    expect(result.publication?.republication).toBe("ready");
+  });
+
   it("re-reads the draft for the AUTHORIZED id and returns the real assembled Memorial", async () => {
     const content = fullAnnouncement();
     resumable(content);
@@ -364,7 +390,6 @@ describe("loadMemorialPreviewAction — QG 008 Lot 3: exactly what « Publier »
     resumable(withGallery(8), {}, { accessLevel: "avis" });
     const result = await loadMemorialPreviewAction("claimed-id");
     if (result.status !== "ready") throw new Error("not ready");
-    const { computePublicationPreview } = await import("@/lib/memorial/publication-preview");
     const publishedSix = computePublicationPreview({ draft: withGallery(8), accessLevel: "avis", skin: "intemporel", requestedSelection: [1, 2, 3, 4, 5, 6].map(galleryId) });
     expect(publishedSix.ok && publishedSix.digest).toBe(result.publication?.digest);
     expect(previewGalleryIds(result)).toHaveLength(8);

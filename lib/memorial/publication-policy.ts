@@ -89,13 +89,18 @@ type ValidatedAccessLevel = "avis" | "complet";
  */
 const PUBLIC_RENDERERS: ReadonlySet<RendererKey> = new Set([
   "HeroIntemporel",
+  "HeroEpure",
   "DeathNoticeIntemporel",
   "DeathNoticeV2",
+  "DeathNoticeEpure",
   "CeremonyIntemporel",
   "CeremonyV2",
+  "CeremonyEpure",
   "RecitDeVieIntemporel",
   "RecitDeVieV2",
+  "RecitDeVieEpure",
   "TraditionsV2",
+  "TraditionsEpure",
   "GalleryIntemporel",
   "SymbolicOfferingsV1Section",
   // M8-E3 : « Contributions des proches », réelles sur la page publique.

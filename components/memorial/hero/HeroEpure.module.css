@@ -112,22 +112,29 @@
 
 .dates {
   margin: 0;
+  width: 100%;
   font-family: var(--font-heritage-sans), "Inter", sans-serif;
   font-weight: 400;
   line-height: 1;
   /* 13-L3 — calibrated to the master's ink width (see the tokens). */
   letter-spacing: var(--epure-dates-spacing, 0.22em);
+}
+
+.datePart {
+  display: inline-block;
   white-space: nowrap;
 }
 
 .canvasMobile .dates {
-  margin-top: calc(var(--u) * 31.4);
-  font-size: calc(var(--u) * 45.4);
+  margin-top: calc(var(--u) * 31.4 * var(--epure-dates-gap-scale, 1));
+  font-size: calc(var(--u) * 45.4 * var(--epure-dates-scale, 1));
 }
 
 .canvasDesktop .dates {
-  margin-top: calc(var(--u) * 26.1);
-  font-size: calc(var(--u) * 46.8);
+  /* Name axis at 1259; photo ends at 995. Allow 10 master px of clearance. */
+  max-width: calc(var(--u) * 508);
+  margin-top: calc(var(--u) * 26.1 * var(--epure-dates-gap-scale, 1));
+  font-size: calc(var(--u) * 46.8 * var(--epure-dates-scale, 1));
 }
 
 .separator {
@@ -135,13 +142,13 @@
 }
 
 .canvasMobile .separator {
-  margin-top: calc(var(--u) * 39.9);
+  margin-top: calc(var(--u) * 39.9 * var(--epure-dates-gap-scale, 1));
   width: calc(var(--u) * 465);
   height: calc(var(--u) * 43);
 }
 
 .canvasDesktop .separator {
-  margin-top: calc(var(--u) * 33.6);
+  margin-top: calc(var(--u) * 33.6 * var(--epure-dates-gap-scale, 1));
   width: calc(var(--u) * 472);
   height: calc(var(--u) * 48);
 }
