@@ -6,6 +6,7 @@ import { HeroEpure } from "@/components/memorial/hero/HeroEpure";
 import { DeathNoticeIntemporel } from "@/components/memorial/death-notice/DeathNoticeIntemporel";
 import { DeathNoticeV2 } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
 import { DeathNoticeEpure } from "@/components/memorial/death-notice/epure/DeathNoticeEpure";
+import { CeremonyEpure } from "@/components/memorial/ceremony/epure/CeremonyEpure";
 import { CeremonyIntemporel } from "@/components/memorial/ceremony/CeremonyIntemporel";
 import { CeremonyV2 } from "@/components/memorial/ceremony/v2/CeremonyV2";
 import { RecitDeVieIntemporel } from "@/components/memorial/life-story/RecitDeVieIntemporel";
@@ -33,6 +34,7 @@ export const RENDERER_COMPONENTS: { readonly [K in RendererKey]: ComponentType<R
   DeathNoticeIntemporel,
   DeathNoticeV2,
   DeathNoticeEpure,
+  CeremonyEpure,
   CeremonyIntemporel,
   CeremonyV2,
   RecitDeVieIntemporel,

@@ -128,6 +128,8 @@
   font-size: max(16px, calc(var(--u) * 46));
   line-height: calc(48 / 46);
   overflow-wrap: anywhere;
+  /* The family's line breaks are kept, as in DeathNoticeV2. */
+  white-space: pre-wrap;
 }
 
 /* --- Precisions: Mobile, one full-width row each ------------------------ */
@@ -215,6 +217,7 @@
   font-size: max(14px, calc(var(--u) * 39.5));
   line-height: calc(39 / 39.5);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 /* --- Desktop (≥ 1024 px of real container width) ------------------------ */

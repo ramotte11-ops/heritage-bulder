@@ -19,7 +19,10 @@ function context(content: MemorialContent, overrides: Partial<AdapterContext> = 
   } as AdapterContext;
 }
 
-const PAIRS = [{ section: "deathNotice", epure: "DeathNoticeEpure", intemporel: "DeathNoticeV2" }] as const;
+const PAIRS = [
+  { section: "deathNotice", epure: "DeathNoticeEpure", intemporel: "DeathNoticeV2" },
+  { section: "ceremony", epure: "CeremonyEpure", intemporel: "CeremonyV2" },
+] as const;
 
 describe("13-L4 — Épure editorial adapters", () => {
   for (const pair of PAIRS) {

@@ -9,6 +9,7 @@ import type { HeroEpureProps } from "@/components/memorial/hero/HeroEpure";
 import type { DeathNoticeIntemporelProps } from "@/components/memorial/death-notice/DeathNoticeIntemporel";
 import type { DeathNoticeV2Props } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
 import type { DeathNoticeEpureProps } from "@/components/memorial/death-notice/epure/DeathNoticeEpure";
+import type { CeremonyEpureProps } from "@/components/memorial/ceremony/epure/CeremonyEpure";
 import type { CeremonyIntemporelProps } from "@/components/memorial/ceremony/CeremonyIntemporel";
 import type { CeremonyV2Props } from "@/components/memorial/ceremony/v2/CeremonyV2";
 import type { RecitDeVieIntemporelProps } from "@/components/memorial/life-story/RecitDeVieIntemporel";
@@ -64,6 +65,7 @@ export interface RendererPropsMap {
   DeathNoticeIntemporel: DeathNoticeIntemporelProps;
   DeathNoticeV2: DeathNoticeV2Props;
   DeathNoticeEpure: DeathNoticeEpureProps;
+  CeremonyEpure: CeremonyEpureProps;
   CeremonyIntemporel: CeremonyIntemporelProps;
   CeremonyV2: CeremonyV2Props;
   RecitDeVieIntemporel: RecitDeVieIntemporelProps;
@@ -229,8 +231,16 @@ export const adaptCeremonyIntemporel: RendererAdapter<"CeremonyIntemporel"> = as
 /** C5 — the same fail-closed Ceremony read, adapted to V2's direct
  * `ceremony` contract. Desktop Dark remains identifiable as provisional
  * through the renderer's unchanged token status. */
-export const adaptCeremonyV2: RendererAdapter<"CeremonyV2"> = async (context) => {
-  if (!rendererServesSkin("CeremonyV2", context.skin)) return refuse("skinMismatch");
+export const adaptCeremonyV2: RendererAdapter<"CeremonyV2"> = async (context) => adaptCeremony("CeremonyV2", context);
+
+/** 13-L4 — Cérémonie Épure: the very read of CeremonyV2, Épure only. */
+export const adaptCeremonyEpure: RendererAdapter<"CeremonyEpure"> = async (context) => adaptCeremony("CeremonyEpure", context);
+
+function adaptCeremony(
+  key: "CeremonyV2" | "CeremonyEpure",
+  context: AdapterContext,
+): AdapterResult<"CeremonyV2" | "CeremonyEpure"> {
+  if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
   const inspected = inspectCeremony(context.content);
   if (inspected.status !== "valid") return refuse("contentUnreadable");
 
@@ -488,6 +498,7 @@ export const RENDERER_ADAPTERS: { readonly [K in RendererKey]: RendererAdapter<K
   DeathNoticeIntemporel: adaptDeathNoticeIntemporel,
   DeathNoticeV2: adaptDeathNoticeV2,
   DeathNoticeEpure: adaptDeathNoticeEpure,
+  CeremonyEpure: adaptCeremonyEpure,
   CeremonyIntemporel: adaptCeremonyIntemporel,
   CeremonyV2: adaptCeremonyV2,
   RecitDeVieIntemporel: adaptRecitDeVieIntemporel,

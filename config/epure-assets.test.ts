@@ -7,6 +7,7 @@ import {
   DEATH_NOTICE_EPURE_PRECISIONS,
   DEATH_NOTICE_EPURE_SPRIG_SRC,
 } from "./death-notice-epure-tokens";
+import { CEREMONY_EPURE_PAPER, CEREMONY_EPURE_PICTOS, CEREMONY_EPURE_SPRIG } from "./ceremony-epure-tokens";
 
 /**
  * 13-L4 — every Studio file an Épure editorial rubrique draws is served
@@ -26,6 +27,7 @@ function assetPaths(value: unknown, into: string[] = []): string[] {
 
 const RUBRIQUES: Record<string, unknown> = {
   deathNotice: [DEATH_NOTICE_EPURE_PAPER, DEATH_NOTICE_EPURE_PRECISIONS, DEATH_NOTICE_EPURE_SPRIG_SRC],
+  ceremony: [CEREMONY_EPURE_PAPER, CEREMONY_EPURE_PICTOS, CEREMONY_EPURE_SPRIG],
 };
 
 describe("13-L4 — Épure editorial assets", () => {

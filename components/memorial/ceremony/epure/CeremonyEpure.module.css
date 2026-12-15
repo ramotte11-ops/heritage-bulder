@@ -1,0 +1,642 @@
+/*
+ * 13-L4 — Cérémonie Épure Light. Every length is in canvas px through
+ * `--u` (EpurePaper): Mobile 941 × 1672 below 1024 px of real container
+ * width, Desktop 1671 × 941 from 1024 px (capped at 1448 px). Vertical
+ * distances are the package's baselines converted to box margins
+ * (config/ceremony-epure-tokens.ts, `--m-*` / `--d-*`). Text sizes keep a
+ * floor in readable CSS px; the section then simply grows (paper).
+ */
+
+.content {
+  color: #012126;
+}
+
+.geometry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(var(--u) * var(--m-kickerTop));
+  padding-bottom: calc(var(--u) * var(--m-foot));
+  --rule: rgba(1, 33, 38, 0.85);
+  --accent: #d3583b;
+  --timeline: #6e2d0a;
+  --picto-scale: 0.84;
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.kickerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--u) * 28);
+  width: 100%;
+}
+
+.kickerRule {
+  flex: 0 1 calc(var(--u) * 87);
+  min-width: 0;
+  height: max(1px, calc(var(--u) * 1.5));
+  margin-top: calc(var(--u) * var(--m-kickerRuleTop));
+  background: var(--rule);
+}
+
+.kicker {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(11px, calc(var(--u) * 30));
+  line-height: 1.2;
+  letter-spacing: 0.22em;
+  margin-right: -0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.title {
+  margin: calc(var(--u) * var(--m-titleTop)) 0 0;
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(32px, calc(var(--u) * 98));
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.intro {
+  margin: calc(var(--u) * var(--m-introTop)) 0 0;
+  max-width: calc(var(--u) * 640);
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: max(15px, calc(var(--u) * 37));
+  line-height: 1;
+  text-wrap: balance;
+}
+
+/* --- Cartouches: Mobile, stacked ----------------------------------------- */
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 15);
+  width: calc(var(--u) * 746);
+  margin-top: calc(var(--u) * var(--m-cardsTop));
+}
+
+.card {
+  position: relative;
+  box-sizing: border-box;
+  border: max(1px, calc(var(--u) * 1.6)) solid rgba(1, 33, 38, 0.62);
+  border-radius: calc(var(--u) * 24);
+}
+
+.picto {
+  position: absolute;
+  width: calc(var(--u) * var(--pw) * var(--picto-scale));
+  height: calc(var(--u) * var(--ph) * var(--picto-scale));
+}
+
+.divider {
+  position: absolute;
+  width: max(1px, calc(var(--u) * 1.5));
+  background: rgba(1, 33, 38, 0.8);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  margin: 0;
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(10px, calc(var(--u) * 25));
+  line-height: 1.2;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.underline {
+  display: block;
+  height: max(1px, calc(var(--u) * 3));
+  margin-top: calc(var(--u) * var(--m-underlineTop));
+  background: var(--accent);
+}
+
+/* Stacked (Mobile date and place): picto above, everything centred. */
+.stacked .picto {
+  top: calc(var(--u) * 20);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.stacked .divider {
+  display: none;
+}
+
+.stacked .body {
+  align-items: center;
+  padding: calc(var(--u) * var(--m-labelPad)) calc(var(--u) * 70) 0;
+  text-align: center;
+}
+
+.stacked .label {
+  letter-spacing: 0.2em;
+  margin-right: -0.2em;
+}
+
+.stacked .underline {
+  width: calc(var(--u) * 84);
+}
+
+/* Icon left (Mobile programme and practical). */
+.row .picto {
+  top: calc(var(--u) * 24);
+  left: calc(var(--u) * (93 - var(--pw) * var(--picto-scale) / 2));
+}
+
+.row .divider {
+  top: calc(var(--u) * 30);
+  bottom: calc(var(--u) * 28);
+  left: calc(var(--u) * 175);
+}
+
+.row .body {
+  align-items: flex-start;
+  padding: calc(var(--u) * var(--m-rowLabelPad)) calc(var(--u) * 40) 0 calc(var(--u) * 207);
+  text-align: left;
+}
+
+.row .underline {
+  width: calc(var(--u) * 52);
+}
+
+/* --- Values -------------------------------------------------------------- */
+
+.date,
+.value {
+  margin: 0;
+  max-width: calc(var(--u) * 600);
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  font-weight: 400;
+  font-size: max(14px, calc(var(--u) * 40));
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.date {
+  margin-top: calc(var(--u) * var(--m-valueTop));
+  text-wrap: balance;
+}
+
+.time {
+  margin: calc(var(--u) * var(--m-timeAfterDate)) 0 0;
+  font-family: var(--font-heritage-avis-name), "EB Garamond", serif;
+  font-weight: 600;
+  font-size: max(20px, calc(var(--u) * 54));
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.time[data-alone] {
+  margin-top: calc(var(--u) * var(--m-timeAlone));
+}
+
+.sprig {
+  display: block;
+  width: calc(var(--u) * 82 * var(--picto-scale));
+  height: calc(var(--u) * 43 * var(--picto-scale));
+  margin-top: calc(var(--u) * var(--m-sprigAfterTime));
+  margin-bottom: calc(var(--u) * 20);
+}
+
+.sprig[data-after="date"] {
+  margin-top: calc(var(--u) * var(--m-sprigAfterDate));
+}
+
+/* The family's line breaks are kept, as in CeremonyV2. */
+.keepLines,
+.momentNote,
+.practical {
+  white-space: pre-line;
+}
+
+.placeText {
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  margin-top: calc(var(--u) * var(--m-valueTop));
+  margin-bottom: calc(var(--u) * var(--m-padAfterPlace));
+}
+
+.placeText[data-link] {
+  margin-bottom: 0;
+}
+
+.mapLink {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3em;
+  margin-top: calc(var(--u) * var(--m-linkTop));
+  margin-bottom: calc(var(--u) * var(--m-padAfterLink));
+  color: inherit;
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-size: max(14px, calc(var(--u) * 35));
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.mapLinkText {
+  text-decoration-line: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: max(1px, calc(var(--u) * 1.5));
+  text-underline-offset: calc(var(--u) * (var(--m-linkUnderline) - 0.75));
+  text-decoration-skip-ink: none;
+}
+
+.mapLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.mapLinkArrow {
+  width: 0.72em;
+  height: 0.42em;
+  flex: none;
+}
+
+/* Programme: dots and a line in the chronology colour, time column as wide
+   as the widest time + 18, never before the package's description x. */
+.timeline {
+  --desc-min: 183;
+  display: grid;
+  grid-template-columns: minmax(calc(var(--u) * (var(--desc-min) - 78)), max-content) minmax(0, 1fr);
+  column-gap: calc(var(--u) * 18);
+  align-self: stretch;
+  margin: calc(var(--u) * var(--m-entryTop)) 0 0;
+  padding: 0 0 0 calc(var(--u) * 60);
+  list-style: none;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  font-size: max(13px, calc(var(--u) * 33));
+  line-height: calc(37 / 33);
+}
+
+.timeline[data-timed="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.moment {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.moment + .moment {
+  margin-top: calc(var(--u) * var(--m-entryAfterEntry));
+}
+
+.moment[data-note] + .moment {
+  margin-top: calc(var(--u) * var(--m-entryAfterNote));
+}
+
+.moment:last-child {
+  padding-bottom: calc(var(--u) * var(--m-padAfterEntry));
+}
+
+.moment[data-note]:last-child {
+  padding-bottom: calc(var(--u) * var(--m-padAfterNote));
+}
+
+.dot {
+  position: absolute;
+  top: calc(var(--u) * (var(--m-dotCenter) - 6));
+  left: calc(var(--u) * (22 - 60 - 6));
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+  border-radius: 50%;
+  background: var(--timeline);
+}
+
+.moment:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--u) * var(--m-dotCenter));
+  left: calc(var(--u) * (22 - 60 - 1.25));
+  width: max(1px, calc(var(--u) * 2.5));
+  height: calc(100% + var(--u) * var(--m-entryAfterEntry));
+  background: var(--timeline);
+}
+
+.moment[data-note]:not(:last-child)::after {
+  height: calc(100% + var(--u) * var(--m-entryAfterNote));
+}
+
+.momentTime {
+  white-space: nowrap;
+}
+
+.momentText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.momentNote {
+  margin-top: calc(var(--u) * var(--m-noteTop));
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-size: max(12px, calc(var(--u) * 30));
+  line-height: calc(33 / 30);
+}
+
+.practicalText {
+  margin: calc(var(--u) * var(--m-practicalTop)) 0 calc(var(--u) * var(--m-padAfterPractical));
+}
+
+.practical {
+  margin: 0;
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-size: max(14px, calc(var(--u) * 36));
+  line-height: calc(37 / 36);
+  overflow-wrap: anywhere;
+}
+
+/* --- Footer -------------------------------------------------------------- */
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: calc(var(--u) * var(--m-footerTop));
+  text-align: center;
+}
+
+.footerOrnament {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(var(--u) * 13);
+}
+
+.footerRule {
+  width: calc(var(--u) * 176);
+  height: max(1px, calc(var(--u) * 1.6));
+  margin-top: calc(var(--u) * (var(--m-heartAboveRule) - 0.8));
+  background: var(--rule);
+}
+
+.heart {
+  display: block;
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * var(--m-heartHeight));
+  overflow: visible;
+  color: var(--accent);
+  stroke-width: calc(2 * 122 / 34);
+}
+
+.closing {
+  margin: calc(var(--u) * var(--m-phraseTop)) 0 0;
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-size: max(16px, calc(var(--u) * 42));
+  line-height: calc(50 / 42);
+}
+
+/* --- Desktop (≥ 1024 px of real container width) ------------------------ */
+
+@container (min-width: 1024px) {
+  .geometry {
+    padding-top: calc(var(--u) * var(--d-kickerTop));
+    padding-bottom: calc(var(--u) * var(--d-foot));
+    --picto-scale: 1;
+  }
+
+  .kickerRow {
+    gap: calc(var(--u) * 36);
+  }
+
+  .kickerRule {
+    flex-basis: calc(var(--u) * 116);
+    margin-top: calc(var(--u) * var(--d-kickerRuleTop));
+  }
+
+  .kicker {
+    font-size: max(12px, calc(var(--u) * 34));
+  }
+
+  .title {
+    margin-top: calc(var(--u) * var(--d-titleTop));
+    font-size: max(48px, calc(var(--u) * 122));
+  }
+
+  .intro {
+    margin-top: calc(var(--u) * var(--d-introTop));
+    max-width: calc(var(--u) * 1100);
+    font-size: max(17px, calc(var(--u) * 42));
+    line-height: calc(44 / 42);
+  }
+
+  /* Two columns; a row is as tall as its tallest cartouche; the last odd
+     one is centred. */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, calc(var(--u) * 678));
+    justify-content: center;
+    gap: calc(var(--u) * 18) calc(var(--u) * 21);
+    width: calc(var(--u) * 1377);
+    margin-top: calc(var(--u) * var(--d-cardsTop));
+  }
+
+  .card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(var(--u) * 678);
+  }
+
+  .stacked .picto,
+  .row .picto {
+    top: calc(50% - var(--u) * (8 + var(--ph) / 2));
+    left: calc(var(--u) * (91 - var(--pw) / 2));
+    transform: none;
+  }
+
+  .stacked .divider,
+  .row .divider {
+    display: block;
+    top: calc(var(--u) * 26);
+    bottom: calc(var(--u) * 30);
+    left: calc(var(--u) * 182);
+  }
+
+  .stacked .body,
+  .row .body {
+    align-items: flex-start;
+    padding: calc(var(--u) * var(--d-rowLabelPad)) calc(var(--u) * 26) 0 calc(var(--u) * 215);
+    text-align: left;
+  }
+
+  .label {
+    font-size: max(10px, calc(var(--u) * 24.5));
+    max-width: 100%;
+    /* Opt-in read by useEpureLabelTracking (Desktop only). */
+    --epure-label-fit: 1;
+  }
+
+  .stacked .label {
+    margin-right: 0;
+  }
+
+  .underline,
+  .stacked .underline,
+  .row .underline {
+    width: calc(var(--u) * 60);
+    margin-top: calc(var(--u) * var(--d-underlineTop));
+  }
+
+  /* Date values centred in their column (Master). */
+  [data-card="dateTime"] .date,
+  [data-card="dateTime"] .time,
+  [data-card="dateTime"] .sprig {
+    align-self: center;
+    text-align: center;
+  }
+
+  .date,
+  .value {
+    max-width: 100%;
+  }
+
+  .date {
+    margin-top: calc(var(--u) * var(--d-valueTop));
+  }
+
+  .time {
+    margin-top: calc(var(--u) * var(--d-timeAfterDate));
+    font-size: max(22px, calc(var(--u) * 56));
+  }
+
+  .time[data-alone] {
+    margin-top: calc(var(--u) * var(--d-timeAlone));
+  }
+
+  .sprig {
+    margin-top: calc(var(--u) * var(--d-sprigAfterTime));
+  }
+
+  .sprig[data-after="date"] {
+    margin-top: calc(var(--u) * var(--d-sprigAfterDate));
+  }
+
+  .placeText {
+    align-items: flex-start;
+    margin-top: calc(var(--u) * var(--d-valueTop));
+    margin-bottom: calc(var(--u) * var(--d-padAfterPlace));
+  }
+
+  .placeText[data-link] {
+    margin-bottom: 0;
+  }
+
+  .mapLink {
+    margin-top: calc(var(--u) * var(--d-linkTop));
+    margin-bottom: calc(var(--u) * var(--d-padAfterLink));
+    font-size: max(14px, calc(var(--u) * 36));
+  }
+
+  .mapLinkText {
+    text-underline-offset: calc(var(--u) * (var(--d-linkUnderline) - 0.75));
+  }
+
+  .timeline {
+    --desc-min: 179;
+    margin-top: calc(var(--u) * var(--d-entryTop));
+    margin-right: calc(var(--u) * -12);
+  }
+
+  .moment + .moment {
+    margin-top: calc(var(--u) * var(--d-entryAfterEntry));
+  }
+
+  .moment[data-note] + .moment {
+    margin-top: calc(var(--u) * var(--d-entryAfterNote));
+  }
+
+  .moment:last-child {
+    padding-bottom: calc(var(--u) * var(--d-padAfterEntry));
+  }
+
+  .moment[data-note]:last-child {
+    padding-bottom: calc(var(--u) * var(--d-padAfterNote));
+  }
+
+  .dot {
+    top: calc(var(--u) * (var(--d-dotCenter) - 8.5));
+    left: calc(var(--u) * (24.5 - 60 - 8.5));
+    width: calc(var(--u) * 17);
+    height: calc(var(--u) * 17);
+  }
+
+  .moment:not(:last-child)::after {
+    top: calc(var(--u) * var(--d-dotCenter));
+    left: calc(var(--u) * (24.5 - 60 - 1.25));
+    height: calc(100% + var(--u) * var(--d-entryAfterEntry));
+  }
+
+  .moment[data-note]:not(:last-child)::after {
+    height: calc(100% + var(--u) * var(--d-entryAfterNote));
+  }
+
+  .momentNote {
+    margin-top: calc(var(--u) * var(--d-noteTop));
+    font-size: max(12px, calc(var(--u) * 29.5));
+    line-height: calc(32.5 / 29.5);
+  }
+
+  .practicalText {
+    margin: calc(var(--u) * var(--d-practicalTop)) 0 calc(var(--u) * var(--d-padAfterPractical));
+  }
+
+  .practical {
+    line-height: calc(40 / 36);
+  }
+
+  .footer {
+    margin-top: calc(var(--u) * var(--d-footerTop));
+  }
+
+  .footerOrnament {
+    gap: calc(var(--u) * 31);
+  }
+
+  .footerRule {
+    width: calc(var(--u) * 171);
+    margin-top: calc(var(--u) * (var(--d-heartAboveRule) - 0.8));
+  }
+
+  .heart {
+    width: calc(var(--u) * 40);
+    height: calc(var(--u) * var(--d-heartHeight));
+    stroke-width: calc(2.2 * 122 / 40);
+  }
+
+  .closing {
+    margin-top: calc(var(--u) * var(--d-phraseTop));
+    font-size: max(18px, calc(var(--u) * 50));
+    line-height: calc(60 / 50);
+  }
+}

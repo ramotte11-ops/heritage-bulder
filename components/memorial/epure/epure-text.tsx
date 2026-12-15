@@ -104,6 +104,9 @@ export function useEpureLabelTracking(
   nominal: number,
   min: number,
   key: string,
+  /** Centred labels: a left padding equal to the tracking re-centres the
+   * text (the last letter's spacing). Left-aligned labels: none. */
+  centred = true,
 ) {
   useLayoutEffect(() => {
     const root = ref.current;
@@ -117,7 +120,7 @@ export function useEpureLabelTracking(
         if (getComputedStyle(label).getPropertyValue("--epure-label-fit").trim() !== "1") continue;
         const apply = (tracking: number) => {
           label.style.letterSpacing = `${tracking}em`;
-          label.style.paddingLeft = `${tracking}em`;
+          if (centred) label.style.paddingLeft = `${tracking}em`;
         };
         label.style.whiteSpace = "nowrap";
         const kept = fitEpureLabelTracking(nominal, min, (tracking) => {
@@ -145,7 +148,7 @@ export function useEpureLabelTracking(
     });
     observer.observe(root);
     return () => observer.disconnect();
-  }, [ref, nominal, min, key]);
+  }, [ref, nominal, min, key, centred]);
 }
 
 /**
