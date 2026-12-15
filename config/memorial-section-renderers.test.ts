@@ -46,7 +46,8 @@ describe("SECTION_RENDERERS", () => {
     for (const skin of SKINS.filter((s) => s !== "intemporel")) {
       // 13-L2 — Épure has its OWN Hero renderer; never Intemporel's.
       expect(resolveSectionRenderer("hero", skin)).toBe(skin === "epure" ? "HeroEpure" : null);
-      expect(resolveSectionRenderer("traditions", skin)).toBeNull();
+      // 13-L4 — Épure has its OWN Traditions renderer; never Intemporel's.
+      expect(resolveSectionRenderer("traditions", skin)).toBe(skin === "epure" ? "TraditionsEpure" : null);
     }
     expect(resolveSectionRenderer("hero", null)).toBeNull();
   });
@@ -58,6 +59,10 @@ describe("SECTION_RENDERERS", () => {
       HeroEpure: "hero",
       DeathNoticeIntemporel: "death-notice",
       DeathNoticeV2: "death-notice/v2",
+      DeathNoticeEpure: "death-notice/epure",
+      CeremonyEpure: "ceremony/epure",
+      RecitDeVieEpure: "life-story/epure",
+      TraditionsEpure: "traditions/epure",
       CeremonyIntemporel: "ceremony",
       CeremonyV2: "ceremony/v2",
       RecitDeVieIntemporel: "life-story",

@@ -6,16 +6,20 @@
       "epure": "HeroEpure"
     },
     "deathNotice": {
-      "intemporel": "DeathNoticeV2"
+      "intemporel": "DeathNoticeV2",
+      "epure": "DeathNoticeEpure"
     },
     "ceremony": {
-      "intemporel": "CeremonyV2"
+      "intemporel": "CeremonyV2",
+      "epure": "CeremonyEpure"
     },
     "story": {
-      "intemporel": "RecitDeVieV2"
+      "intemporel": "RecitDeVieV2",
+      "epure": "RecitDeVieEpure"
     },
     "traditions": {
-      "intemporel": "TraditionsV2"
+      "intemporel": "TraditionsV2",
+      "epure": "TraditionsEpure"
     },
     "gallery": {
       "intemporel": "GalleryIntemporel"

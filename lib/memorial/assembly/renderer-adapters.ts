@@ -8,6 +8,10 @@ import type { HeroIntemporelProps } from "@/components/memorial/hero/HeroIntempo
 import type { HeroEpureProps } from "@/components/memorial/hero/HeroEpure";
 import type { DeathNoticeIntemporelProps } from "@/components/memorial/death-notice/DeathNoticeIntemporel";
 import type { DeathNoticeV2Props } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
+import type { DeathNoticeEpureProps } from "@/components/memorial/death-notice/epure/DeathNoticeEpure";
+import type { CeremonyEpureProps } from "@/components/memorial/ceremony/epure/CeremonyEpure";
+import type { RecitDeVieEpureProps } from "@/components/memorial/life-story/epure/RecitDeVieEpure";
+import type { TraditionsEpureProps } from "@/components/memorial/traditions/epure/TraditionsEpure";
 import type { CeremonyIntemporelProps } from "@/components/memorial/ceremony/CeremonyIntemporel";
 import type { CeremonyV2Props } from "@/components/memorial/ceremony/v2/CeremonyV2";
 import type { RecitDeVieIntemporelProps } from "@/components/memorial/life-story/RecitDeVieIntemporel";
@@ -62,6 +66,10 @@ export interface RendererPropsMap {
   HeroEpure: HeroEpureProps;
   DeathNoticeIntemporel: DeathNoticeIntemporelProps;
   DeathNoticeV2: DeathNoticeV2Props;
+  DeathNoticeEpure: DeathNoticeEpureProps;
+  CeremonyEpure: CeremonyEpureProps;
+  RecitDeVieEpure: RecitDeVieEpureProps;
+  TraditionsEpure: TraditionsEpureProps;
   CeremonyIntemporel: CeremonyIntemporelProps;
   CeremonyV2: CeremonyV2Props;
   RecitDeVieIntemporel: RecitDeVieIntemporelProps;
@@ -176,9 +184,9 @@ export const adaptHeroEpure: RendererAdapter<"HeroEpure"> = async (context) => {
  * only <h1>, so the Avis sits at `section` level.
  */
 function adaptDeathNotice(
-  key: "DeathNoticeIntemporel" | "DeathNoticeV2",
+  key: "DeathNoticeIntemporel" | "DeathNoticeV2" | "DeathNoticeEpure",
   context: AdapterContext,
-): AdapterResult<"DeathNoticeIntemporel" | "DeathNoticeV2"> {
+): AdapterResult<"DeathNoticeIntemporel" | "DeathNoticeV2" | "DeathNoticeEpure"> {
   if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
 
   const hero = inspectHero(context.content);
@@ -209,6 +217,11 @@ export const adaptDeathNoticeIntemporel: RendererAdapter<"DeathNoticeIntemporel"
  * refusals, same props): only the renderer differs. */
 export const adaptDeathNoticeV2: RendererAdapter<"DeathNoticeV2"> = async (context) => adaptDeathNotice("DeathNoticeV2", context);
 
+/** 13-L4 — Avis de décès Épure: the same read, the same refusals, the same
+ * props as V2 — one data model, two collections; only the renderer differs. */
+export const adaptDeathNoticeEpure: RendererAdapter<"DeathNoticeEpure"> = async (context) =>
+  adaptDeathNotice("DeathNoticeEpure", context);
+
 export const adaptCeremonyIntemporel: RendererAdapter<"CeremonyIntemporel"> = async (context) => {
   if (!rendererServesSkin("CeremonyIntemporel", context.skin)) return refuse("skinMismatch");
   if (inspectCeremony(context.content).status !== "valid") return refuse("contentUnreadable");
@@ -222,8 +235,16 @@ export const adaptCeremonyIntemporel: RendererAdapter<"CeremonyIntemporel"> = as
 /** C5 — the same fail-closed Ceremony read, adapted to V2's direct
  * `ceremony` contract. Desktop Dark remains identifiable as provisional
  * through the renderer's unchanged token status. */
-export const adaptCeremonyV2: RendererAdapter<"CeremonyV2"> = async (context) => {
-  if (!rendererServesSkin("CeremonyV2", context.skin)) return refuse("skinMismatch");
+export const adaptCeremonyV2: RendererAdapter<"CeremonyV2"> = async (context) => adaptCeremony("CeremonyV2", context);
+
+/** 13-L4 — Cérémonie Épure: the very read of CeremonyV2, Épure only. */
+export const adaptCeremonyEpure: RendererAdapter<"CeremonyEpure"> = async (context) => adaptCeremony("CeremonyEpure", context);
+
+function adaptCeremony(
+  key: "CeremonyV2" | "CeremonyEpure",
+  context: AdapterContext,
+): AdapterResult<"CeremonyV2" | "CeremonyEpure"> {
+  if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
   const inspected = inspectCeremony(context.content);
   if (inspected.status !== "valid") return refuse("contentUnreadable");
 
@@ -274,9 +295,9 @@ export function lifeStoryRendererContent(content: MemorialContent): MemorialCont
  * matter is refused — its fallback would stand in for the family's own
  * text. */
 function adaptLifeStory(
-  key: "RecitDeVieIntemporel" | "RecitDeVieV2",
+  key: "RecitDeVieIntemporel" | "RecitDeVieV2" | "RecitDeVieEpure",
   context: AdapterContext,
-): AdapterResult<"RecitDeVieIntemporel" | "RecitDeVieV2"> {
+): AdapterResult<"RecitDeVieIntemporel" | "RecitDeVieV2" | "RecitDeVieEpure"> {
   if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
   if (
     inspectPersonWords(context.content).status === "corrupted" ||
@@ -298,6 +319,10 @@ export const adaptRecitDeVieIntemporel: RendererAdapter<"RecitDeVieIntemporel"> 
  * matters, same refusals, same props): only the renderer differs. */
 export const adaptRecitDeVieV2: RendererAdapter<"RecitDeVieV2"> = async (context) => adaptLifeStory("RecitDeVieV2", context);
 
+/** 13-L4 — Récit de vie Épure: the very read of RecitDeVieV2, Épure only. */
+export const adaptRecitDeVieEpure: RendererAdapter<"RecitDeVieEpure"> = async (context) =>
+  adaptLifeStory("RecitDeVieEpure", context);
+
 /**
  * Traditions & repères V2 (M1) — the family's confirmed repères
  * (`content.traditions`, written at A09), handed to the validated
@@ -309,8 +334,17 @@ export const adaptRecitDeVieV2: RendererAdapter<"RecitDeVieV2"> = async (context
  * the HERITAGE header and footer alone, never a validated rendering.
  * The Hero's name is the Memorial's only <h1> (QG D3): `section` level.
  */
-export const adaptTraditionsV2: RendererAdapter<"TraditionsV2"> = async (context) => {
-  if (!rendererServesSkin("TraditionsV2", context.skin)) return refuse("skinMismatch");
+export const adaptTraditionsV2: RendererAdapter<"TraditionsV2"> = async (context) => adaptTraditions("TraditionsV2", context);
+
+/** 13-L4 — Traditions Épure: the very read of TraditionsV2, Épure only. */
+export const adaptTraditionsEpure: RendererAdapter<"TraditionsEpure"> = async (context) =>
+  adaptTraditions("TraditionsEpure", context);
+
+function adaptTraditions(
+  key: "TraditionsV2" | "TraditionsEpure",
+  context: AdapterContext,
+): AdapterResult<"TraditionsV2" | "TraditionsEpure"> {
+  if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
 
   const traditions = inspectTraditions(context.content);
   if (traditions.status !== "valid" || traditions.traditions.entries.length === 0) {
@@ -480,6 +514,10 @@ export const RENDERER_ADAPTERS: { readonly [K in RendererKey]: RendererAdapter<K
   HeroEpure: adaptHeroEpure,
   DeathNoticeIntemporel: adaptDeathNoticeIntemporel,
   DeathNoticeV2: adaptDeathNoticeV2,
+  DeathNoticeEpure: adaptDeathNoticeEpure,
+  CeremonyEpure: adaptCeremonyEpure,
+  RecitDeVieEpure: adaptRecitDeVieEpure,
+  TraditionsEpure: adaptTraditionsEpure,
   CeremonyIntemporel: adaptCeremonyIntemporel,
   CeremonyV2: adaptCeremonyV2,
   RecitDeVieIntemporel: adaptRecitDeVieIntemporel,

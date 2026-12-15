@@ -1,0 +1,371 @@
+/*
+ * 13-L4 — Traditions & repères Épure Light. Every length is in canvas px
+ * through `--u` (EpurePaper): Mobile 941 × 1672 below 1024 px of real
+ * container width, Desktop 1671 × 941 from 1024 px (capped at 1448 px).
+ * Vertical distances are the package's baselines converted to box margins
+ * (config/traditions-epure-tokens.ts, `--m-*` / `--d-*`).
+ */
+
+.content {
+  color: #012126;
+}
+
+.geometry {
+  --rule: rgba(1, 33, 38, 0.85);
+  --accent: #d3583b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(var(--u) * var(--m-textTop));
+  padding-bottom: calc(var(--u) * var(--m-foot));
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  text-align: center;
+}
+
+.kickerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--u) * 26);
+  width: 100%;
+}
+
+/* Mobile: no flank rules (Master). */
+.kickerRule {
+  display: none;
+  flex: 0 1 calc(var(--u) * 80);
+  min-width: 0;
+  height: max(1px, calc(var(--u) * 1.5));
+  background: var(--rule);
+}
+
+.kicker {
+  flex: none;
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(11px, calc(var(--u) * 30.5));
+  line-height: 1.2;
+  letter-spacing: 0.13em;
+  margin-right: -0.13em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.kickerAccent {
+  display: block;
+  width: calc(var(--u) * 191);
+  height: max(1px, calc(var(--u) * 2));
+  margin-top: calc(var(--u) * var(--m-accentTop));
+  background: var(--accent);
+}
+
+.title {
+  margin: calc(var(--u) * var(--m-titleTop)) 0 0;
+  max-width: calc(var(--u) * 820);
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(30px, calc(var(--u) * 81));
+  line-height: 1.05;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.separator {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin-top: calc(var(--u) * var(--m-separatorTop));
+}
+
+.separatorRule {
+  width: calc(var(--u) * 100);
+  height: max(1px, calc(var(--u) * 1.6));
+  margin-top: calc(var(--u) * (var(--m-separatorRuleOffset) - 0.8));
+  background: var(--rule);
+}
+
+.separatorSprig {
+  display: block;
+  width: calc(var(--u) * 105 * 0.98);
+  height: calc(var(--u) * 58 * 0.98);
+  margin: 0 calc(var(--u) * (73 - 105 * 0.98 / 2));
+}
+
+.intro {
+  margin: calc(var(--u) * var(--m-introTop)) 0 0;
+  max-width: calc(var(--u) * 668);
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  font-weight: 400;
+  font-size: max(15px, calc(var(--u) * 43));
+  line-height: calc(45 / 43);
+  text-wrap: balance;
+}
+
+/* --- Cards: Mobile, full width x 72–868 --------------------------------- */
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 21);
+  width: calc(var(--u) * 796);
+  margin: calc(var(--u) * var(--m-cardsTop)) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  position: relative;
+  box-sizing: border-box;
+  min-height: calc(var(--u) * 184);
+  border: max(1px, calc(var(--u) * 1.3)) solid rgba(1, 33, 38, 0.27);
+  border-radius: calc(var(--u) * 22);
+  background: rgba(255, 248, 242, 0.85);
+}
+
+.picto {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--u) * (100 - 170 * 0.86 / 2));
+  width: calc(var(--u) * 170 * 0.86);
+  height: calc(var(--u) * 150 * 0.86);
+  transform: translateY(-50%);
+}
+
+.divider {
+  position: absolute;
+  top: calc(var(--u) * 32);
+  bottom: calc(var(--u) * 30);
+  left: calc(var(--u) * (196 - 1));
+  width: max(1px, calc(var(--u) * 2));
+  background: var(--accent);
+}
+
+.entryText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: calc(var(--u) * var(--m-labelPad)) calc(var(--u) * 34) calc(var(--u) * var(--m-bodyPad)) calc(var(--u) * 236);
+}
+
+.entry[data-titled="false"] .entryText {
+  padding-top: calc(var(--u) * var(--m-untitledPad));
+}
+
+.entryTitle {
+  margin: 0;
+  max-width: 100%;
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(10px, calc(var(--u) * 30.5));
+  line-height: 1.2;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.underline {
+  display: block;
+  width: calc(var(--u) * 72);
+  height: max(1px, calc(var(--u) * 2.5));
+  margin-top: calc(var(--u) * var(--m-underlineTop));
+  background: var(--accent);
+}
+
+.entryBody {
+  margin: calc(var(--u) * var(--m-bodyTop)) 0 0;
+  max-width: 100%;
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-size: max(15px, calc(var(--u) * 43));
+  line-height: 1;
+  letter-spacing: 0.025em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.entry[data-titled="false"] .entryBody {
+  margin-top: 0;
+}
+
+/* --- Footer -------------------------------------------------------------- */
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: calc(var(--u) * var(--m-footerTop));
+  text-align: center;
+}
+
+.footerOrnament {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.footerRule {
+  width: calc(var(--u) * 113);
+  height: max(1px, calc(var(--u) * 1.6));
+  margin-top: calc(var(--u) * (var(--m-footRuleOffset) - 0.8));
+  background: var(--rule);
+}
+
+.footerSprig {
+  display: block;
+  width: calc(var(--u) * 104 * 0.92);
+  height: calc(var(--u) * 64 * 0.92);
+  margin: 0 calc(var(--u) * (70 - 104 * 0.92 / 2));
+}
+
+.closing {
+  margin: calc(var(--u) * var(--m-phraseTop)) 0 0;
+  max-width: calc(var(--u) * 440);
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-size: max(16px, calc(var(--u) * 44));
+  line-height: calc(50 / 44);
+  letter-spacing: 0.05em;
+  text-wrap: balance;
+}
+
+/* --- Desktop (≥ 1024 px of real container width) ------------------------ */
+
+@container (min-width: 1024px) {
+  .geometry {
+    padding-top: calc(var(--u) * var(--d-textTop));
+    padding-bottom: calc(var(--u) * var(--d-foot));
+  }
+
+  .kickerRule {
+    display: block;
+    margin-top: calc(var(--u) * var(--d-kickerRuleTop));
+  }
+
+  .kicker {
+    font-size: max(11px, calc(var(--u) * 28));
+    letter-spacing: 0.21em;
+    margin-right: -0.21em;
+  }
+
+  .kickerAccent {
+    width: calc(var(--u) * 168);
+    margin-top: calc(var(--u) * var(--d-accentTop));
+  }
+
+  .title {
+    margin-top: calc(var(--u) * var(--d-titleTop));
+    max-width: calc(var(--u) * 1300);
+    font-size: max(36px, calc(var(--u) * 92));
+  }
+
+  .separator {
+    margin-top: calc(var(--u) * var(--d-separatorTop));
+  }
+
+  .separatorRule {
+    margin-top: calc(var(--u) * (var(--d-separatorRuleOffset) - 0.8));
+  }
+
+  .separatorSprig {
+    width: calc(var(--u) * 105 * 0.92);
+    height: calc(var(--u) * 58 * 0.92);
+    margin: 0 calc(var(--u) * (68 - 105 * 0.92 / 2));
+  }
+
+  .intro {
+    margin-top: calc(var(--u) * var(--d-introTop));
+    max-width: calc(var(--u) * 1134);
+    font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+    font-style: italic;
+    font-size: max(16px, calc(var(--u) * 35));
+    line-height: calc(38 / 35);
+  }
+
+  /* Two columns x 126–1545; a row is as tall as its tallest card; the last
+     odd card is centred. */
+  .entries {
+    display: grid;
+    grid-template-columns: repeat(2, calc(var(--u) * 699.5));
+    justify-content: center;
+    gap: calc(var(--u) * 22) calc(var(--u) * 20);
+    width: calc(var(--u) * 1419);
+    margin-top: calc(var(--u) * var(--d-cardsTop));
+  }
+
+  .entry {
+    min-height: calc(var(--u) * 180);
+  }
+
+  .entry:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(var(--u) * 699.5);
+  }
+
+  .picto {
+    left: calc(var(--u) * (105 - 170 * 0.78 / 2));
+    width: calc(var(--u) * 170 * 0.78);
+    height: calc(var(--u) * 150 * 0.78);
+  }
+
+  .divider {
+    top: calc(var(--u) * 31);
+    left: calc(var(--u) * (206 - 1));
+  }
+
+  .entryText {
+    padding: calc(var(--u) * var(--d-labelPad)) calc(var(--u) * 30) calc(var(--u) * var(--d-bodyPad)) calc(var(--u) * 243);
+  }
+
+  .entry[data-titled="false"] .entryText {
+    padding-top: calc(var(--u) * var(--d-untitledPad));
+  }
+
+  .entryTitle {
+    font-size: max(10px, calc(var(--u) * 27.5));
+  }
+
+  .underline {
+    width: calc(var(--u) * 62);
+    height: max(1px, calc(var(--u) * 3));
+    margin-top: calc(var(--u) * var(--d-underlineTop));
+  }
+
+  .entryBody {
+    margin-top: calc(var(--u) * var(--d-bodyTop));
+    font-size: max(15px, calc(var(--u) * 38));
+    line-height: calc(42 / 38);
+    letter-spacing: 0;
+  }
+
+  .footer {
+    margin-top: calc(var(--u) * var(--d-footerTop));
+  }
+
+  .footerRule {
+    width: calc(var(--u) * 146);
+    margin-top: calc(var(--u) * (var(--d-footRuleOffset) - 0.8));
+  }
+
+  .footerSprig {
+    width: calc(var(--u) * 104 * 0.82);
+    height: calc(var(--u) * 64 * 0.82);
+    margin: 0 calc(var(--u) * (76 - 104 * 0.82 / 2));
+  }
+
+  .closing {
+    margin-top: calc(var(--u) * var(--d-phraseTop));
+    max-width: calc(var(--u) * 1300);
+    font-size: max(17px, calc(var(--u) * 38));
+    line-height: calc(44 / 38);
+    letter-spacing: 0.01em;
+  }
+}

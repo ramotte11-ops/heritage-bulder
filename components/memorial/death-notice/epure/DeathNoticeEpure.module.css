@@ -1,0 +1,390 @@
+/*
+ * 13-L4 — Avis de décès Épure Light. Every length is in canvas px through
+ * `--u` (EpurePaper): Mobile 941 × 1671 below 1024 px of real container
+ * width, Desktop 1672 × 941 from 1024 px (capped at 1448 px). Vertical
+ * distances are the contract's baselines converted to box margins
+ * (config/death-notice-epure-tokens.ts, `--m-*` / `--d-*`). Text sizes keep
+ * a floor in readable CSS px; the section then simply grows (paper).
+ */
+
+.content {
+  color: #012126;
+}
+
+/* The geometry vars live on this element (inline style), so every length
+   that reads them is declared here or below it. */
+.geometry {
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(var(--u) * var(--m-textTop));
+  padding-bottom: calc(var(--u) * var(--m-foot));
+}
+
+[data-count="0"] .geometry {
+  padding-bottom: calc(var(--u) * var(--m-footHeaderOnly));
+}
+
+.keepWord {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--u) * 29);
+  width: calc(var(--u) * 749);
+  max-width: 100%;
+}
+
+.titleRule {
+  flex: 0 1 calc(var(--u) * 94);
+  min-width: 0;
+  height: max(1px, calc(var(--u) * 2));
+  margin-top: calc(var(--u) * (215.5 - var(--m-textTop) - 1));
+  background: #012126;
+}
+
+.title {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(11px, calc(var(--u) * 36));
+  line-height: 1.2;
+  letter-spacing: 0.29em;
+  margin-right: -0.29em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sprig {
+  display: block;
+  width: calc(var(--u) * 211);
+  height: calc(var(--u) * 98);
+  margin-top: calc(var(--u) * var(--m-sprigTop));
+  transform: translateX(calc(var(--u) * -8));
+}
+
+.name {
+  margin: calc(var(--u) * var(--m-nameTop)) 0 0;
+  max-width: calc(var(--u) * 641);
+  font-family: var(--font-heritage-serif), "Playfair Display", serif;
+  font-weight: 500;
+  font-size: max(34px, calc(var(--u) * 95 * var(--epure-name-scale, 1)));
+  line-height: 1;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.dates {
+  margin: calc(var(--u) * var(--m-datesTop)) 0 0;
+  max-width: calc(var(--u) * 641);
+  font-family: var(--font-heritage-sans), "Inter", sans-serif;
+  font-weight: 400;
+  font-size: max(15px, calc(var(--u) * 37));
+  line-height: 1.35;
+  letter-spacing: 0.29em;
+  margin-right: -0.29em;
+}
+
+.dateUnit {
+  white-space: nowrap;
+}
+
+.separator {
+  display: block;
+  flex: none;
+}
+
+.separatorMobile {
+  width: calc(var(--u) * 477);
+  height: calc(var(--u) * 44);
+  margin-top: calc(var(--u) * var(--m-separatorTop));
+  transform: translateX(calc(var(--u) * -1));
+}
+
+.separatorDesktop {
+  display: none;
+}
+
+.announcement {
+  margin: calc(var(--u) * var(--m-announcementTop)) 0 0;
+  max-width: calc(var(--u) * 600);
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: max(16px, calc(var(--u) * 46));
+  line-height: calc(48 / 46);
+  overflow-wrap: anywhere;
+  /* The family's line breaks are kept, as in DeathNoticeV2. */
+  white-space: pre-wrap;
+}
+
+/* --- Precisions: Mobile, one full-width row each ------------------------ */
+
+.precisions {
+  margin: calc(var(--u) * var(--m-rowsAfterAnnouncement)) 0 0 calc(var(--u) * 107);
+  width: calc(var(--u) * 730);
+}
+
+[data-announcement="false"] .precisions {
+  margin-top: calc(var(--u) * var(--m-rowsAfterSeparator));
+}
+
+.precision {
+  position: relative;
+}
+
+.rowRule {
+  display: block;
+  height: max(1px, calc(var(--u) * 2));
+  margin-top: calc(var(--u) * var(--m-ruleTop));
+  background: rgba(1, 33, 38, 0.42);
+}
+
+.columnRule {
+  display: none;
+}
+
+.precisionInner {
+  position: relative;
+  padding-left: calc(var(--u) * 183);
+}
+
+.rowRule + .columnRule + .precisionInner {
+  margin-top: calc(var(--u) * var(--m-labelAfterRule));
+}
+
+.picto {
+  position: absolute;
+  left: calc(var(--u) * 13);
+  top: calc(min(50%, var(--u) * var(--m-pictoCenterMax)) - var(--u) * 56);
+  width: calc(var(--u) * 120);
+  height: calc(var(--u) * 112);
+}
+
+.bar {
+  position: absolute;
+  left: calc(var(--u) * 150);
+  top: calc(var(--u) * var(--m-barTop));
+  bottom: calc(var(--u) * var(--m-barBottom));
+  width: max(1px, calc(var(--u) * 2));
+  background: rgba(1, 33, 38, 0.42);
+}
+
+.precisionText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.label {
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(10px, calc(var(--u) * 26.5));
+  line-height: 1.2;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+}
+
+.underline {
+  display: block;
+  width: calc(var(--u) * 62);
+  height: max(1px, calc(var(--u) * 2.5));
+  margin-top: calc(var(--u) * var(--m-underlineTop));
+  background: #d3583b;
+}
+
+.value {
+  margin: calc(var(--u) * var(--m-valueTop)) 0 0;
+  max-width: calc(var(--u) * 440);
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: max(14px, calc(var(--u) * 39.5));
+  line-height: calc(39 / 39.5);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* --- Desktop (≥ 1024 px of real container width) ------------------------ */
+
+@container (min-width: 1024px) {
+  .geometry {
+    padding-top: calc(var(--u) * var(--d-textTop));
+    padding-bottom: calc(var(--u) * var(--d-foot));
+  }
+
+  [data-count="0"] .geometry {
+    padding-bottom: calc(var(--u) * var(--d-footHeaderOnly));
+  }
+
+  .titleRow {
+    gap: calc(var(--u) * 39);
+    width: calc(var(--u) * 812);
+  }
+
+  .titleRule {
+    flex-basis: calc(var(--u) * 115);
+    margin-top: calc(var(--u) * (94 - var(--d-textTop) - 1));
+  }
+
+  .title {
+    font-size: max(11px, calc(var(--u) * 31.5));
+    letter-spacing: 0.43em;
+    margin-right: -0.43em;
+  }
+
+  .sprig {
+    display: none;
+  }
+
+  .name {
+    margin-top: calc(var(--u) * var(--d-nameTop));
+    max-width: calc(var(--u) * 720);
+    font-size: max(40px, calc(var(--u) * 104.5 * var(--epure-name-scale, 1)));
+  }
+
+  .dates {
+    margin-top: calc(var(--u) * var(--d-datesTop));
+    max-width: calc(var(--u) * 720);
+    font-size: max(16px, calc(var(--u) * 38.5));
+    letter-spacing: 0.27em;
+    margin-right: -0.27em;
+  }
+
+  .separatorMobile {
+    display: none;
+  }
+
+  .separatorDesktop {
+    display: block;
+    width: calc(var(--u) * 448);
+    height: calc(var(--u) * 48.9);
+    margin-top: calc(var(--u) * var(--d-separatorTop));
+    transform: translateX(calc(var(--u) * -1));
+  }
+
+  .announcement {
+    margin-top: calc(var(--u) * var(--d-announcementTop));
+    max-width: calc(var(--u) * 1000);
+    font-size: max(18px, calc(var(--u) * 49));
+    line-height: calc(50 / 49);
+  }
+
+  /* D-A1 — one row of 1 to 5 columns, location included, centred on the
+     axis (x 836 = the canvas centre): adjacent columns of the contract's
+     pitch put each centre at 836 + (i − (n − 1)/2) × pitch. */
+  .precisions {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin: calc(var(--u) * var(--d-columnsAfterAnnouncement)) 0 0;
+    --pitch: 600;
+  }
+
+  [data-announcement="false"] .precisions {
+    margin-top: calc(var(--u) * var(--d-columnsAfterSeparator));
+  }
+
+  .precisions[data-count="2"] {
+    --pitch: 420;
+  }
+
+  .precisions[data-count="3"] {
+    --pitch: 360;
+  }
+
+  .precisions[data-count="4"] {
+    --pitch: 320;
+  }
+
+  .precisions[data-count="5"] {
+    --pitch: 300;
+  }
+
+  .precision {
+    flex: 0 0 calc(var(--u) * var(--pitch));
+  }
+
+  .rowRule {
+    display: none;
+  }
+
+  /* Column rule: only between rendered columns, from 34 below the picto
+     top to 12 below the last baseline of the tallest column (≥ 291). */
+  .columnRule {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: calc(var(--u) * var(--d-ruleTop));
+    bottom: calc(var(--u) * var(--d-ruleBottom));
+    width: max(1px, calc(var(--u) * 2));
+    transform: translateX(-50%);
+    background: rgba(1, 33, 38, 0.42);
+  }
+
+  .precisionInner,
+  .rowRule + .columnRule + .precisionInner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    min-height: calc(var(--u) * var(--d-columnMinHeight));
+    box-sizing: border-box;
+    margin-top: 0;
+    padding-left: 0;
+  }
+
+  .picto {
+    position: static;
+    flex: none;
+  }
+
+  .bar {
+    display: none;
+  }
+
+  .precisionText {
+    align-items: center;
+    width: calc(var(--u) * 2 * var(--col-half));
+    text-align: center;
+  }
+
+  .label {
+    margin-top: calc(var(--u) * var(--d-labelTop));
+    max-width: 100%;
+    font-size: max(10px, calc(var(--u) * 24));
+    line-height: calc(28 / 24);
+    letter-spacing: 0.16em;
+    padding-left: 0.16em;
+    text-wrap: balance;
+    /* Opt-in read by useEpureLabelTracking (Desktop only). */
+    --epure-label-fit: 1;
+  }
+
+  .underline {
+    width: calc(var(--u) * 64);
+    margin-top: calc(var(--u) * var(--d-underlineTop));
+  }
+
+  .value {
+    margin-top: calc(var(--u) * var(--d-valueTop));
+    max-width: min(100%, calc(var(--u) * 236));
+    font-size: max(15px, calc(var(--u) * 38.5));
+    line-height: calc(39.5 / 38.5);
+  }
+}

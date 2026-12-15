@@ -132,11 +132,22 @@ describe("13-L1 — renderer registry guarantees (contrat V1.1 § 3.10 bis)", ()
     }
   });
 
-  it("13-L2: the Hero is the ONLY section with an Épure renderer; every other adapter refuses Épure (skinMismatch, fail closed)", () => {
+  // 13-L2 then 13-L4: the Épure renderers shipped so far. Every other
+  // section stays fail-closed in Épure (noRenderer, skinMismatch).
+  const EPURE_RENDERERS: Readonly<Record<string, string>> = {
+    hero: "HeroEpure",
+    deathNotice: "DeathNoticeEpure",
+    ceremony: "CeremonyEpure",
+    story: "RecitDeVieEpure",
+    traditions: "TraditionsEpure",
+  };
+
+  it("13-L2/13-L4: only the shipped Épure renderers serve Épure; every other adapter refuses Épure (skinMismatch, fail closed)", () => {
     for (const [section, row] of Object.entries(SECTION_RENDERERS)) {
-      expect(row?.epure, section).toBe(section === "hero" ? "HeroEpure" : undefined);
+      expect(row?.epure, section).toBe(EPURE_RENDERERS[section]);
     }
-    for (const key of RENDERER_KEYS) expect(rendererServesSkin(key, "epure")).toBe(key === "HeroEpure");
+    const epureKeys = new Set(Object.values(EPURE_RENDERERS));
+    for (const key of RENDERER_KEYS) expect(rendererServesSkin(key, "epure")).toBe(epureKeys.has(key));
     expect(rendererServesSkin("HeroEpure", "intemporel")).toBe(false);
     for (const key of RENDERER_KEYS) expect(rendererServesSkin(key, null)).toBe(false);
   });
