@@ -529,11 +529,27 @@ d'assemblage.
 Les six commandes AGENTS.md sortent à 0 avant chaque commit. État final :
 437 fichiers de tests, 7748 tests réussis, 8 ignorés.
 
+## L4 — intégration et fusion
+
+- PR #165 ouverte au SHA de tête `0f0e585f6d96166acbb7c730aa563ef44cd0ce4f`.
+  Ses quatre contrôles CI sont verts : Build (Node 24, parité Netlify),
+  Assets deletion guard, Lint · Test · Types, PostgreSQL jetable · Security
+  V1.
+- Aucune migration SQL n'est nécessaire : aucun fichier sous `supabase/`
+  n'est modifié.
+- Fusionnée sur GO Chef 13, épinglée au SHA de tête. Commit de fusion
+  `[skip netlify]` : `3411465527a8e2d234752b8047a2f000d994208c`.
+- Aucun déploiement automatique : le déploiement de production Netlify
+  reste verrouillé sur `6b1eac4242ed7c8a9e29b2c6` (commit `2e3767d`,
+  13/12). Aucune intervention Supabase.
+- Référence du prochain déploiement manuel, sous autorité PO : `main` @
+  `3411465527a8e2d234752b8047a2f000d994208c`.
+
 ## Point de reprise
 
-L4 réalisée en local (`7707de6`, `e20780e`, `8f794d1` + ce suivi) : Hero,
-Avis, Cérémonie, Récit et Traditions disponibles en Épure. Non poussée, en
-attente de réception Chef 13. L5 non engagée.
+L4 fusionnée dans main (`3411465`) : Hero, Avis, Cérémonie, Récit et
+Traditions disponibles en Épure. Pas encore déployée : le déploiement manuel
+relève de la PO. L5 non engagée.
 
 ## Restant (hors périmètre L4, dépendances)
 
