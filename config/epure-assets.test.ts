@@ -8,6 +8,8 @@ import {
   DEATH_NOTICE_EPURE_SPRIG_SRC,
 } from "./death-notice-epure-tokens";
 import { CEREMONY_EPURE_PAPER, CEREMONY_EPURE_PICTOS, CEREMONY_EPURE_SPRIG } from "./ceremony-epure-tokens";
+import { RECIT_EPURE_PAPER } from "./recit-de-vie-epure-tokens";
+import { TRADITIONS_EPURE_PAPER, TRADITIONS_EPURE_PICTO, TRADITIONS_EPURE_SPRIGS } from "./traditions-epure-tokens";
 
 /**
  * 13-L4 — every Studio file an Épure editorial rubrique draws is served
@@ -28,6 +30,8 @@ function assetPaths(value: unknown, into: string[] = []): string[] {
 const RUBRIQUES: Record<string, unknown> = {
   deathNotice: [DEATH_NOTICE_EPURE_PAPER, DEATH_NOTICE_EPURE_PRECISIONS, DEATH_NOTICE_EPURE_SPRIG_SRC],
   ceremony: [CEREMONY_EPURE_PAPER, CEREMONY_EPURE_PICTOS, CEREMONY_EPURE_SPRIG],
+  story: [RECIT_EPURE_PAPER],
+  traditions: [TRADITIONS_EPURE_PAPER, TRADITIONS_EPURE_PICTO, TRADITIONS_EPURE_SPRIGS],
 };
 
 describe("13-L4 — Épure editorial assets", () => {

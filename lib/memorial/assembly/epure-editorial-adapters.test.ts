@@ -22,6 +22,8 @@ function context(content: MemorialContent, overrides: Partial<AdapterContext> = 
 const PAIRS = [
   { section: "deathNotice", epure: "DeathNoticeEpure", intemporel: "DeathNoticeV2" },
   { section: "ceremony", epure: "CeremonyEpure", intemporel: "CeremonyV2" },
+  { section: "story", epure: "RecitDeVieEpure", intemporel: "RecitDeVieV2" },
+  { section: "traditions", epure: "TraditionsEpure", intemporel: "TraditionsV2" },
 ] as const;
 
 describe("13-L4 — Épure editorial adapters", () => {

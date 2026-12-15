@@ -10,6 +10,8 @@ import type { DeathNoticeIntemporelProps } from "@/components/memorial/death-not
 import type { DeathNoticeV2Props } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
 import type { DeathNoticeEpureProps } from "@/components/memorial/death-notice/epure/DeathNoticeEpure";
 import type { CeremonyEpureProps } from "@/components/memorial/ceremony/epure/CeremonyEpure";
+import type { RecitDeVieEpureProps } from "@/components/memorial/life-story/epure/RecitDeVieEpure";
+import type { TraditionsEpureProps } from "@/components/memorial/traditions/epure/TraditionsEpure";
 import type { CeremonyIntemporelProps } from "@/components/memorial/ceremony/CeremonyIntemporel";
 import type { CeremonyV2Props } from "@/components/memorial/ceremony/v2/CeremonyV2";
 import type { RecitDeVieIntemporelProps } from "@/components/memorial/life-story/RecitDeVieIntemporel";
@@ -66,6 +68,8 @@ export interface RendererPropsMap {
   DeathNoticeV2: DeathNoticeV2Props;
   DeathNoticeEpure: DeathNoticeEpureProps;
   CeremonyEpure: CeremonyEpureProps;
+  RecitDeVieEpure: RecitDeVieEpureProps;
+  TraditionsEpure: TraditionsEpureProps;
   CeremonyIntemporel: CeremonyIntemporelProps;
   CeremonyV2: CeremonyV2Props;
   RecitDeVieIntemporel: RecitDeVieIntemporelProps;
@@ -291,9 +295,9 @@ export function lifeStoryRendererContent(content: MemorialContent): MemorialCont
  * matter is refused — its fallback would stand in for the family's own
  * text. */
 function adaptLifeStory(
-  key: "RecitDeVieIntemporel" | "RecitDeVieV2",
+  key: "RecitDeVieIntemporel" | "RecitDeVieV2" | "RecitDeVieEpure",
   context: AdapterContext,
-): AdapterResult<"RecitDeVieIntemporel" | "RecitDeVieV2"> {
+): AdapterResult<"RecitDeVieIntemporel" | "RecitDeVieV2" | "RecitDeVieEpure"> {
   if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
   if (
     inspectPersonWords(context.content).status === "corrupted" ||
@@ -315,6 +319,10 @@ export const adaptRecitDeVieIntemporel: RendererAdapter<"RecitDeVieIntemporel"> 
  * matters, same refusals, same props): only the renderer differs. */
 export const adaptRecitDeVieV2: RendererAdapter<"RecitDeVieV2"> = async (context) => adaptLifeStory("RecitDeVieV2", context);
 
+/** 13-L4 — Récit de vie Épure: the very read of RecitDeVieV2, Épure only. */
+export const adaptRecitDeVieEpure: RendererAdapter<"RecitDeVieEpure"> = async (context) =>
+  adaptLifeStory("RecitDeVieEpure", context);
+
 /**
  * Traditions & repères V2 (M1) — the family's confirmed repères
  * (`content.traditions`, written at A09), handed to the validated
@@ -326,8 +334,17 @@ export const adaptRecitDeVieV2: RendererAdapter<"RecitDeVieV2"> = async (context
  * the HERITAGE header and footer alone, never a validated rendering.
  * The Hero's name is the Memorial's only <h1> (QG D3): `section` level.
  */
-export const adaptTraditionsV2: RendererAdapter<"TraditionsV2"> = async (context) => {
-  if (!rendererServesSkin("TraditionsV2", context.skin)) return refuse("skinMismatch");
+export const adaptTraditionsV2: RendererAdapter<"TraditionsV2"> = async (context) => adaptTraditions("TraditionsV2", context);
+
+/** 13-L4 — Traditions Épure: the very read of TraditionsV2, Épure only. */
+export const adaptTraditionsEpure: RendererAdapter<"TraditionsEpure"> = async (context) =>
+  adaptTraditions("TraditionsEpure", context);
+
+function adaptTraditions(
+  key: "TraditionsV2" | "TraditionsEpure",
+  context: AdapterContext,
+): AdapterResult<"TraditionsV2" | "TraditionsEpure"> {
+  if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
 
   const traditions = inspectTraditions(context.content);
   if (traditions.status !== "valid" || traditions.traditions.entries.length === 0) {
@@ -499,6 +516,8 @@ export const RENDERER_ADAPTERS: { readonly [K in RendererKey]: RendererAdapter<K
   DeathNoticeV2: adaptDeathNoticeV2,
   DeathNoticeEpure: adaptDeathNoticeEpure,
   CeremonyEpure: adaptCeremonyEpure,
+  RecitDeVieEpure: adaptRecitDeVieEpure,
+  TraditionsEpure: adaptTraditionsEpure,
   CeremonyIntemporel: adaptCeremonyIntemporel,
   CeremonyV2: adaptCeremonyV2,
   RecitDeVieIntemporel: adaptRecitDeVieIntemporel,

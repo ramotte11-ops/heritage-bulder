@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Language } from "@/config/languages";
-import type { EpurePaperFormat, EpurePaperTokens } from "@/config/epure-paper";
+import { EPURE_NOISE_ALPHA, type EpurePaperFormat, type EpurePaperTokens } from "@/config/epure-paper";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import styles from "./EpurePaper.module.css";
 
@@ -19,13 +19,15 @@ import styles from "./EpurePaper.module.css";
  * reads, on the Master alone.
  */
 
-const COARSE_NOISE =
-  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='n' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.006' numOctaves='3' stitchTiles='stitch' seed='11'/><feColorMatrix type='saturate' values='0'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='.22'/></feComponentTransfer></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")";
+/** Coarse SVG noise of the engine, `alpha` its opacity (soft-light). */
+function coarseNoise(alpha: number): string {
+  return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='n' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.006' numOctaves='3' stitchTiles='stitch' seed='11'/><feColorMatrix type='saturate' values='0'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='${alpha}'/></feComponentTransfer></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`;
+}
 
 function formatVars(prefix: "m" | "d", format: EpurePaperFormat): Record<string, string | number> {
   return {
     [`--${prefix}-master`]: `image-set(url(${format.master.avif}) type("image/avif"), url(${format.master.webp}) type("image/webp"))`,
-    [`--${prefix}-paper-images`]: `url(${format.grain.src}), ${COARSE_NOISE}, url(${format.tone})`,
+    [`--${prefix}-paper-images`]: `url(${format.grain.src}), ${coarseNoise(format.noiseAlpha ?? EPURE_NOISE_ALPHA)}, url(${format.tone})`,
     [`--${prefix}-grain-w`]: format.grain.tileWidth,
     [`--${prefix}-cw`]: format.canvas.width,
     [`--${prefix}-ch`]: format.canvas.height,

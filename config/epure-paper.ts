@@ -34,7 +34,13 @@ export interface EpurePaperFormat {
   /** Cut line: last row of the top part = cutY − 1. */
   cutY: number;
   fadePx: number;
+  /** Opacity of the engine's coarse noise (soft-light). Default
+   * `EPURE_NOISE_ALPHA`; a dark paper takes less, since soft-light lightens
+   * a dark surface far more than a light one. */
+  noiseAlpha?: number;
 }
+
+export const EPURE_NOISE_ALPHA = 0.22;
 
 export interface EpurePaperTokens {
   mobile: EpurePaperFormat;

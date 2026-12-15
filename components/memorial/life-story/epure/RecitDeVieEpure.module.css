@@ -1,0 +1,229 @@
+/*
+ * 13-L4 — Récit de vie Épure Light. Every length is in canvas px through
+ * `--u` (EpurePaper): Mobile 941 × 1672 below 1024 px of real container
+ * width, Desktop 1671 × 941 from 1024 px (capped at 1448 px). Vertical
+ * distances are the package's baselines converted to box margins
+ * (config/recit-de-vie-epure-tokens.ts, `--m-*` / `--d-*`).
+ */
+
+.content {
+  color: #f7f5f0;
+}
+
+.geometry {
+  --rule: rgba(247, 245, 240, 0.82);
+  --accent: #d3583b;
+  --number: #dd7b57;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(var(--u) * var(--m-textTop));
+  padding-bottom: calc(var(--u) * var(--m-foot));
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  max-width: calc(var(--u) * 760);
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(36px, calc(var(--u) * 122));
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.intro {
+  margin: calc(var(--u) * var(--m-introTop)) 0 0;
+  max-width: calc(var(--u) * 560);
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-size: max(15px, calc(var(--u) * 40));
+  line-height: calc(47 / 40);
+  letter-spacing: 0.025em;
+  overflow-wrap: anywhere;
+}
+
+/* Ivory rule with a terracotta segment, centred on the same line. */
+.divider {
+  position: relative;
+  display: block;
+  width: calc(var(--u) * 123);
+  height: calc(var(--u) * 4);
+  margin-top: calc(var(--u) * var(--m-dividerTop));
+  background: linear-gradient(var(--rule), var(--rule)) center / 100% max(1px, calc(var(--u) * 1.6)) no-repeat;
+}
+
+.divider::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - var(--u) * 27);
+  background: var(--accent);
+}
+
+/* --- Chapters: Mobile, stacked (x 150–840) ------------------------------ */
+
+.chapters {
+  align-self: flex-start;
+  width: calc(var(--u) * 690);
+  margin: calc(var(--u) * var(--m-chaptersTop)) 0 0 calc(var(--u) * 150);
+}
+
+.separator {
+  height: max(1px, calc(var(--u) * 1.6));
+  margin: calc(var(--u) * var(--m-separatorTop)) 0 calc(var(--u) * var(--m-separatorBottom));
+  border: 0;
+  background: var(--rule);
+}
+
+.chapter {
+  position: relative;
+}
+
+.number {
+  position: absolute;
+  top: calc(var(--u) * var(--m-numberTop));
+  left: calc(var(--u) * 76);
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--number);
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  font-weight: 500;
+  font-size: max(44px, calc(var(--u) * 134));
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+}
+
+.rule {
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--u) * var(--m-ruleBottom));
+  left: calc(var(--u) * (179 - 0.8));
+  width: max(1px, calc(var(--u) * 1.6));
+  background: var(--rule);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: calc(var(--u) * var(--m-chapterTitleTop)) 0 0 calc(var(--u) * 222);
+}
+
+.chapterTitle {
+  margin: 0;
+  max-width: calc(var(--u) * 400);
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  font-weight: 400;
+  font-size: max(20px, calc(var(--u) * 63));
+  line-height: calc(51 / 63);
+  overflow-wrap: anywhere;
+}
+
+.accent {
+  display: block;
+  width: calc(var(--u) * 84);
+  height: max(1px, calc(var(--u) * 2.5));
+  margin-top: calc(var(--u) * var(--m-accentTop));
+  background: var(--accent);
+}
+
+.body {
+  margin: calc(var(--u) * var(--m-bodyTop)) 0 0;
+  max-width: calc(var(--u) * 468);
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-size: max(15px, calc(var(--u) * 40));
+  line-height: calc(42 / 40);
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+}
+
+/* --- Desktop: three columns, origins x 112 / 619 / 1126 ------------------ */
+
+@container (min-width: 1024px) {
+  .geometry {
+    padding-top: calc(var(--u) * var(--d-textTop));
+    padding-bottom: calc(var(--u) * var(--d-foot));
+  }
+
+  .title {
+    max-width: calc(var(--u) * 1300);
+  }
+
+  .intro {
+    margin-top: calc(var(--u) * var(--d-introTop));
+    max-width: calc(var(--u) * 1300);
+    font-size: max(16px, calc(var(--u) * 36));
+    line-height: calc(39 / 36);
+    letter-spacing: 0;
+  }
+
+  .divider {
+    width: calc(var(--u) * 156);
+    margin-top: calc(var(--u) * var(--d-dividerTop));
+  }
+
+  .divider::after {
+    inset: 0 calc(50% - var(--u) * 30);
+  }
+
+  .chapters {
+    display: grid;
+    grid-template-columns: repeat(3, calc(var(--u) * 507));
+    width: calc(var(--u) * 1521);
+    margin: calc(var(--u) * var(--d-chaptersTop)) 0 0 calc(var(--u) * 112);
+  }
+
+  /* Each column's rule stops under its own text (Master). */
+  .chapterSlot {
+    align-self: start;
+  }
+
+  .separator {
+    display: none;
+  }
+
+  .number {
+    top: calc(var(--u) * var(--d-numberTop));
+    left: 0;
+    width: calc(var(--u) * 91);
+    transform: none;
+    text-align: right;
+    font-size: max(36px, calc(var(--u) * 106));
+  }
+
+  .rule {
+    bottom: calc(var(--u) * var(--d-ruleBottom));
+    left: calc(var(--u) * (125 - 0.8));
+  }
+
+  .text {
+    padding: calc(var(--u) * var(--d-chapterTitleTop)) 0 0 calc(var(--u) * 156);
+  }
+
+  .chapterTitle {
+    max-width: calc(var(--u) * 320);
+    font-size: max(20px, calc(var(--u) * 50));
+    line-height: calc(40 / 50);
+  }
+
+  .accent {
+    width: calc(var(--u) * 60);
+    height: max(1px, calc(var(--u) * 3));
+    margin-top: calc(var(--u) * var(--d-accentTop));
+  }
+
+  .body {
+    margin-top: calc(var(--u) * var(--d-bodyTop));
+    max-width: calc(var(--u) * 320);
+    font-size: max(15px, calc(var(--u) * 34));
+    line-height: calc(33 / 34);
+    letter-spacing: 0;
+  }
+}
