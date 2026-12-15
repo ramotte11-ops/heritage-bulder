@@ -1,0 +1,107 @@
+/*
+ * 13-L4 — Épure paper engine (see EpurePaper.tsx and config/epure-paper.ts).
+ * `--u` is one canvas pixel at the rendered width: every length of the
+ * rubrique inside is `calc(var(--u) * N)`, N read on the validated Masters.
+ */
+
+.wrap {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.section {
+  position: relative;
+  isolation: isolate;
+  margin-inline: auto;
+  --master: var(--m-master);
+  --paper-images: var(--m-paper-images);
+  --grain-w: var(--m-grain-w);
+  --cw: var(--m-cw);
+  --ch: var(--m-ch);
+  --cut: var(--m-cut);
+  --fade: var(--m-fade);
+  --u: calc(100cqw / var(--cw));
+  --mh: calc(var(--u) * var(--ch));
+}
+
+@container (min-width: 1024px) {
+  .section {
+    max-width: 1448px;
+    --master: var(--d-master);
+    --paper-images: var(--d-paper-images);
+    --grain-w: var(--d-grain-w);
+    --cw: var(--d-cw);
+    --ch: var(--d-ch);
+    --cut: var(--d-cut);
+    --fade: var(--d-fade);
+    --u: calc(min(100cqw, 1448px) / var(--cw));
+  }
+}
+
+/* The whole Master at its natural ratio, anchored at the top. */
+.master {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--mh);
+  background-image: var(--master);
+  background-position: top;
+  background-size: 100% auto;
+  background-repeat: no-repeat;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* The authentic bottom [cut − fade : H], anchored at the section's bottom. */
+.bottom {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: calc(var(--u) * (var(--ch) - var(--cut) + var(--fade)));
+  background-image: var(--master);
+  background-position: bottom;
+  background-size: 100% auto;
+  background-repeat: no-repeat;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Extended section: the Master only shows [0 : cut + fade]. */
+.section[data-extended="true"] .master {
+  height: calc(var(--u) * (var(--cut) + var(--fade)));
+}
+
+/* The central paper, only when the content outgrows the Master: exactly the
+   excess height, plus a fade at each seam. */
+.paper {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--u) * (var(--cut) - var(--fade)));
+  height: calc(var(--ext) + var(--u) * var(--fade) * 2);
+  z-index: 2;
+  background-image: var(--paper-images);
+  background-size: calc(var(--u) * var(--grain-w)) auto, calc(var(--u) * 900) auto, 100% 100%;
+  background-repeat: repeat, repeat, no-repeat;
+  background-blend-mode: multiply, soft-light, normal;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 calc(var(--u) * var(--fade)),
+    #000 calc(100% - var(--u) * var(--fade)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 calc(var(--u) * var(--fade)),
+    #000 calc(100% - var(--u) * var(--fade)),
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.content {
+  position: relative;
+  z-index: 3;
+  min-height: var(--mh);
+  box-sizing: border-box;
+}

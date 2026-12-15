@@ -63,6 +63,8 @@ export const RENDERER_KEYS = [
   "HeroEpure",
   "DeathNoticeIntemporel",
   "DeathNoticeV2",
+  // 13-L4 : Avis de décès Épure Light (paquet 13-C06 validé).
+  "DeathNoticeEpure",
   "CeremonyIntemporel",
   "CeremonyV2",
   "RecitDeVieIntemporel",
@@ -82,7 +84,7 @@ export const SECTION_RENDERERS: Readonly<
   Partial<Record<SectionId, Readonly<Partial<Record<Skin, RendererKey>>>>>
 > = {
   hero: { intemporel: "HeroIntemporel", epure: "HeroEpure" },
-  deathNotice: { intemporel: "DeathNoticeV2" },
+  deathNotice: { intemporel: "DeathNoticeV2", epure: "DeathNoticeEpure" },
   ceremony: { intemporel: "CeremonyV2" },
   story: { intemporel: "RecitDeVieV2" },
   traditions: { intemporel: "TraditionsV2" },
@@ -105,6 +107,7 @@ export const RENDERER_SKINS: Readonly<Record<RendererKey, readonly Skin[]>> = {
   HeroEpure: ["epure"],
   DeathNoticeIntemporel: ["intemporel"],
   DeathNoticeV2: ["intemporel"],
+  DeathNoticeEpure: ["epure"],
   CeremonyIntemporel: ["intemporel"],
   CeremonyV2: ["intemporel"],
   RecitDeVieIntemporel: ["intemporel"],

@@ -6,7 +6,8 @@
       "epure": "HeroEpure"
     },
     "deathNotice": {
-      "intemporel": "DeathNoticeV2"
+      "intemporel": "DeathNoticeV2",
+      "epure": "DeathNoticeEpure"
     },
     "ceremony": {
       "intemporel": "CeremonyV2"

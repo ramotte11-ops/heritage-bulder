@@ -8,6 +8,7 @@ import type { HeroIntemporelProps } from "@/components/memorial/hero/HeroIntempo
 import type { HeroEpureProps } from "@/components/memorial/hero/HeroEpure";
 import type { DeathNoticeIntemporelProps } from "@/components/memorial/death-notice/DeathNoticeIntemporel";
 import type { DeathNoticeV2Props } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
+import type { DeathNoticeEpureProps } from "@/components/memorial/death-notice/epure/DeathNoticeEpure";
 import type { CeremonyIntemporelProps } from "@/components/memorial/ceremony/CeremonyIntemporel";
 import type { CeremonyV2Props } from "@/components/memorial/ceremony/v2/CeremonyV2";
 import type { RecitDeVieIntemporelProps } from "@/components/memorial/life-story/RecitDeVieIntemporel";
@@ -62,6 +63,7 @@ export interface RendererPropsMap {
   HeroEpure: HeroEpureProps;
   DeathNoticeIntemporel: DeathNoticeIntemporelProps;
   DeathNoticeV2: DeathNoticeV2Props;
+  DeathNoticeEpure: DeathNoticeEpureProps;
   CeremonyIntemporel: CeremonyIntemporelProps;
   CeremonyV2: CeremonyV2Props;
   RecitDeVieIntemporel: RecitDeVieIntemporelProps;
@@ -176,9 +178,9 @@ export const adaptHeroEpure: RendererAdapter<"HeroEpure"> = async (context) => {
  * only <h1>, so the Avis sits at `section` level.
  */
 function adaptDeathNotice(
-  key: "DeathNoticeIntemporel" | "DeathNoticeV2",
+  key: "DeathNoticeIntemporel" | "DeathNoticeV2" | "DeathNoticeEpure",
   context: AdapterContext,
-): AdapterResult<"DeathNoticeIntemporel" | "DeathNoticeV2"> {
+): AdapterResult<"DeathNoticeIntemporel" | "DeathNoticeV2" | "DeathNoticeEpure"> {
   if (!rendererServesSkin(key, context.skin)) return refuse("skinMismatch");
 
   const hero = inspectHero(context.content);
@@ -208,6 +210,11 @@ export const adaptDeathNoticeIntemporel: RendererAdapter<"DeathNoticeIntemporel"
 /** Avis de décès V2 — exactly the V1 contract (same matters, same
  * refusals, same props): only the renderer differs. */
 export const adaptDeathNoticeV2: RendererAdapter<"DeathNoticeV2"> = async (context) => adaptDeathNotice("DeathNoticeV2", context);
+
+/** 13-L4 — Avis de décès Épure: the same read, the same refusals, the same
+ * props as V2 — one data model, two collections; only the renderer differs. */
+export const adaptDeathNoticeEpure: RendererAdapter<"DeathNoticeEpure"> = async (context) =>
+  adaptDeathNotice("DeathNoticeEpure", context);
 
 export const adaptCeremonyIntemporel: RendererAdapter<"CeremonyIntemporel"> = async (context) => {
   if (!rendererServesSkin("CeremonyIntemporel", context.skin)) return refuse("skinMismatch");
@@ -480,6 +487,7 @@ export const RENDERER_ADAPTERS: { readonly [K in RendererKey]: RendererAdapter<K
   HeroEpure: adaptHeroEpure,
   DeathNoticeIntemporel: adaptDeathNoticeIntemporel,
   DeathNoticeV2: adaptDeathNoticeV2,
+  DeathNoticeEpure: adaptDeathNoticeEpure,
   CeremonyIntemporel: adaptCeremonyIntemporel,
   CeremonyV2: adaptCeremonyV2,
   RecitDeVieIntemporel: adaptRecitDeVieIntemporel,

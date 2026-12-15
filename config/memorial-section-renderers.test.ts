@@ -58,6 +58,7 @@ describe("SECTION_RENDERERS", () => {
       HeroEpure: "hero",
       DeathNoticeIntemporel: "death-notice",
       DeathNoticeV2: "death-notice/v2",
+      DeathNoticeEpure: "death-notice/epure",
       CeremonyIntemporel: "ceremony",
       CeremonyV2: "ceremony/v2",
       RecitDeVieIntemporel: "life-story",
