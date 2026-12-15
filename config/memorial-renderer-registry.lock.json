@@ -31,7 +31,8 @@
       "intemporel": "ContributionsV1Section"
     },
     "video": {
-      "intemporel": "VideoHommageV1Section"
+      "intemporel": "VideoHommageV1Section",
+      "epure": "VideoHommageV1Section"
     }
   }
 }

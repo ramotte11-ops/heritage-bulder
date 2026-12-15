@@ -40,7 +40,7 @@ type LoadState =
  * clic du visiteur, préchargement `none` pour un flux hébergé). Refermer
  * démonte le lecteur (la vidéo s'arrête).
  */
-export function VideoHommageMore({ source, texts, onSourcesExpired }: { source: VideoHommageMoreSource; texts: VideoHommageTexts; onSourcesExpired?: () => void }) {
+export function VideoHommageMore({ source, texts, onSourcesExpired, dress }: { source: VideoHommageMoreSource; texts: VideoHommageTexts; onSourcesExpired?: () => void; dress?: "epure" }) {
   const [open, setOpen] = useState(false);
   const [loaded, setState] = useState<LoadState>({ status: "idle" });
   const request = useRef(0);
@@ -99,13 +99,13 @@ export function VideoHommageMore({ source, texts, onSourcesExpired }: { source: 
             </button>
           </div>
         )}
-        {open && state.status === "ready" && <MoreStage items={state.items} texts={texts} onExpired={expired} />}
+        {open && state.status === "ready" && <MoreStage items={state.items} texts={texts} onExpired={expired} dress={dress} />}
       </div>
     </div>
   );
 }
 
-function MoreStage({ items, texts, onExpired }: { items: readonly VideoHommageItem[]; texts: VideoHommageTexts; onExpired?: () => void }) {
+function MoreStage({ items, texts, onExpired, dress }: { items: readonly VideoHommageItem[]; texts: VideoHommageTexts; onExpired?: () => void; dress?: "epure" }) {
   const [selectedId, setSelectedId] = useState<string | null>(items[0]?.id ?? null);
   const [playRequest, setPlayRequest] = useState(0);
   const selectedIndex = Math.max(
@@ -128,7 +128,7 @@ function MoreStage({ items, texts, onExpired }: { items: readonly VideoHommageIt
       </div>
       {items.length > 1 && (
         <div className={styles.moreSelectors}>
-          <VideoHommageSelectors items={items} selectedIndex={selectedIndex} texts={texts} onSelect={select} offset={VIDEO_SCENE_SIZE} />
+          <VideoHommageSelectors items={items} selectedIndex={selectedIndex} texts={texts} onSelect={select} offset={VIDEO_SCENE_SIZE} dress={dress} />
         </div>
       )}
     </div>

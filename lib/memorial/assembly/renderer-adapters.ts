@@ -405,6 +405,17 @@ function isNaturalSide(value: number | null | undefined): value is number {
  * Only `{ mediaId, src, alt, width, height, focal, caption }` reaches the
  * renderer — never a storage path or any other internal column.
  */
+/**
+ * 13-L5 — the four media rubriques (Galerie, Offrandes, Contributions,
+ * Vidéo) keep ONE engine for both collections: the same renderer key, the
+ * same rights, the same publication rules. Only their dress follows the
+ * collection, passed as `collection: "epure"`; an Intemporel section's
+ * props are unchanged (no `collection` key).
+ */
+function epureDress(skin: Skin | null): { collection?: "epure" } {
+  return skin === "epure" ? { collection: "epure" } : {};
+}
+
 export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = async (context) => {
   if (!rendererServesSkin("GalleryIntemporel", context.skin)) return refuse("skinMismatch");
 
@@ -503,6 +514,8 @@ export const adaptVideoHommageV1Section: RendererAdapter<"VideoHommageV1Section"
       skinVariant: context.skinVariant,
       language: context.language,
       items: video.items.map((item) => ({ id: item.id, title: item.title, durationSeconds: item.durationSeconds })),
+      // 13-L5 — même moteur, habillage de la collection (Épure seulement : Intemporel inchangé).
+      ...epureDress(context.skin),
     },
   };
 };

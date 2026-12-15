@@ -561,3 +561,517 @@
     font-size: max(14px, 1.6cqw);
   }
 }
+
+/* =====================================================================
+ * 13-L5 — habillage Épure (contrat 13-C09 Vidéo Épure, jetons
+ * TOKENS_VIDEO_EPURE_V1_0). Même moteur, mêmes éléments : seules ces
+ * règles, toutes sous `[data-dress="epure"]`, changent. L'Intemporel n'en
+ * lit aucune.
+ *
+ * Géométrie en pixels source du Master, convertie par `--u` :
+ *   Mobile  : 1 px source = 100cqw / 1024 (scène 1024 × 1240 / 1392 / 1536
+ *             selon 1, 2 ou 3 vidéos dans la scène) ;
+ *   Desktop : 1 px source = 100cqw / 1672 (scène 1672 × 941).
+ * Les textes sont posés par leur ligne de base (k EB Garamond = 0,3545).
+ * ===================================================================== */
+
+.root[data-dress="epure"] {
+  --video-ink: #f7eddc;
+  --video-ink-soft: #ede6d6;
+  --video-ivory: #f5f3ea;
+  --video-focus: #f5f3ea;
+  --video-message: #f7eddc;
+}
+
+/* `--u` sur les descendants du conteneur : une requête de conteneur ne
+   s'applique jamais au conteneur lui-même. */
+.root[data-dress="epure"] .scene,
+.root[data-dress="epure"] .more {
+  --u: calc(100cqw / 1024);
+}
+
+.root[data-dress="epure"] .scene {
+  aspect-ratio: 1024 / var(--video-epure-scene-h, 1536);
+  background-color: var(--video-paper-mobile);
+  /* Pièces Mobile : le bas par-dessus le haut, le milieu périodique dessous. */
+  background-image: var(--video-epure-m768-bas), var(--video-epure-m768-haut), var(--video-epure-m768-milieu);
+  background-position: bottom, top, top;
+  background-size: 100% auto;
+  background-repeat: no-repeat, no-repeat, repeat-y;
+}
+
+@container (min-width: 480px) {
+  .root[data-dress="epure"] .scene {
+    background-image: var(--video-epure-m1024-bas), var(--video-epure-m1024-haut), var(--video-epure-m1024-milieu);
+  }
+}
+
+/* --- Titre : centre du bloc à y 160,8 (une ou deux lignes, mêmes lignes de base que le Master) */
+.root[data-dress="epure"] .heading {
+  inset: 0;
+  top: 0;
+}
+
+.root[data-dress="epure"] .title {
+  position: absolute;
+  left: 50%;
+  top: calc(160.8 * var(--u));
+  width: calc(600 * var(--u));
+  transform: translate(-50%, -50%);
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: calc(95.1 * var(--u));
+  line-height: calc(73 * var(--u));
+  letter-spacing: 0;
+  color: #f7eddc;
+}
+
+.root[data-dress="epure"] .epureDivider {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(262 * var(--u));
+  height: calc(54 * var(--u));
+  display: block;
+}
+
+.root[data-dress="epure"] .epureDivider > span {
+  position: absolute;
+  top: calc(28.2 * var(--u));
+  height: max(1px, calc(1.6 * var(--u)));
+  background: #f3eee2;
+}
+
+.root[data-dress="epure"] .epureDivider > span:first-child {
+  left: calc(335 * var(--u));
+  width: calc(121 * var(--u));
+}
+
+.root[data-dress="epure"] .epureDivider > span:last-child {
+  left: calc(567 * var(--u));
+  width: calc(121 * var(--u));
+}
+
+.root[data-dress="epure"] .epureDivider > img {
+  position: absolute;
+  left: calc(462 * var(--u));
+  top: 0;
+  width: calc(79 * var(--u));
+  height: auto;
+}
+
+/* Sous-titre : ligne de base 356, taille 41,6, interligne 50. */
+.root[data-dress="epure"] .subtitle {
+  position: absolute;
+  left: calc(82 * var(--u));
+  right: calc(82 * var(--u));
+  top: calc(316.25 * var(--u));
+  margin: 0;
+  font-weight: 400;
+  font-size: calc(41.6 * var(--u));
+  line-height: calc(50 * var(--u));
+  color: #ede6d6;
+}
+
+.root[data-dress="epure"] .subtitle::before {
+  content: none;
+}
+
+/* --- Lecteur : boîte 78,416 → 944,865, rayon 24, cadre ivoire 2,2. */
+.root[data-dress="epure"] .playerSlot {
+  top: calc(416 * var(--u));
+  left: calc(78 * var(--u));
+  width: calc(866 * var(--u));
+}
+
+.root[data-dress="epure"] .playerFrame {
+  aspect-ratio: auto;
+  height: calc(449 * var(--u));
+  border-radius: calc(24 * var(--u));
+  border: max(1.5px, calc(2.2 * var(--u))) solid var(--video-ivory);
+  background: #00141b;
+  box-shadow: 0 calc(20 * var(--u)) calc(50 * var(--u)) rgb(0 12 18 / 0.45);
+}
+
+.root[data-dress="epure"] .playerMessage {
+  background: radial-gradient(closest-side, rgb(4 52 64 / 0.7), rgb(0 20 27 / 0.96));
+}
+
+/* --- Sélecteurs : x 83 → 940, premier à y 913, hauteur 130, pas 144. */
+.root[data-dress="epure"] .selectorsSlot {
+  top: calc(913 * var(--u));
+  left: calc(83 * var(--u));
+  width: calc(857 * var(--u));
+}
+
+.root[data-dress="epure"] .selectors {
+  gap: calc(14 * var(--u));
+}
+
+.root[data-dress="epure"] .selector {
+  --row: 130;
+  position: relative;
+  display: block;
+  height: calc(var(--row) * var(--u));
+  padding: 0;
+  border-radius: calc(20 * var(--u));
+  border: max(1px, calc(2 * var(--u))) solid rgb(236 238 228 / 0.78);
+  background: rgb(0 10 16 / 0.1);
+  color: #f7eddc;
+  box-shadow: none;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-weight: 400;
+}
+
+.root[data-dress="epure"] .selector[aria-pressed="true"] {
+  border-color: var(--video-ivory);
+  background: rgb(247 237 220 / 0.07);
+  color: #f7eddc;
+}
+
+.root[data-dress="epure"] .selector:hover {
+  border-color: var(--video-ivory);
+}
+
+.root[data-dress="epure"] .selector:focus-visible {
+  outline: 2px solid var(--video-ivory);
+  outline-offset: 3px;
+}
+
+.root[data-dress="epure"] .epureThumb {
+  position: absolute;
+  left: calc(30 * var(--u));
+  top: calc(16 * var(--u));
+  bottom: calc(16 * var(--u));
+  width: calc(178 * var(--u));
+  overflow: hidden;
+  border-radius: calc(8 * var(--u));
+  background: rgb(0 20 27 / 0.6);
+}
+
+.root[data-dress="epure"] .epureThumb > img,
+.root[data-dress="epure"] .epureThumb > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.root[data-dress="epure"] .epureRule {
+  position: absolute;
+  left: calc(247.5 * var(--u));
+  top: calc(20 * var(--u));
+  bottom: calc(20 * var(--u));
+  width: max(1px, calc(1.6 * var(--u)));
+  background: rgb(236 238 228 / 0.55);
+}
+
+.root[data-dress="epure"] .epureText {
+  position: absolute;
+  left: calc(287 * var(--u));
+  right: calc(91 * var(--u));
+  top: 0;
+  bottom: 0;
+}
+
+/* Titre : ligne de base 52, taille 43,1. */
+.root[data-dress="epure"] .epureTitle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc((52 - 21.55 - 15.28) * var(--u));
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(43.1 * var(--u));
+  line-height: calc(43.1 * var(--u));
+}
+
+/* Caméra (28 × 21, bas sur la ligne de base 102) et durée (taille 31). */
+.root[data-dress="epure"] .epureDuration {
+  position: absolute;
+  left: calc(1 * var(--u));
+  top: calc(81 * var(--u));
+  display: flex;
+  align-items: flex-end;
+  gap: calc(11 * var(--u));
+  height: calc(21 * var(--u));
+  color: #e3ded0;
+  font-size: calc(31 * var(--u));
+  line-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.root[data-dress="epure"] .epureDuration svg {
+  flex: none;
+  width: calc(28 * var(--u));
+  height: calc(21 * var(--u));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.root[data-dress="epure"] .epureDuration > span {
+  line-height: 1;
+  transform: translateY(calc(0.2 * 31 * var(--u)));
+}
+
+/* Cercle de lecture : centre à 54,5 du bord droit, rayon 26,5, trait 2. */
+.root[data-dress="epure"] .epurePlay {
+  position: absolute;
+  right: calc((54.5 - 26.5) * var(--u));
+  top: 50%;
+  width: calc(53 * var(--u));
+  height: calc(53 * var(--u));
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: max(1px, calc(2 * var(--u))) solid var(--video-ivory);
+}
+
+.root[data-dress="epure"] .epurePlay svg {
+  width: 62%;
+  height: 62%;
+  fill: var(--video-ivory);
+}
+
+/* --- « Voir plus de vidéos » : pilule ivoire sous la scène, sur le papier. */
+.root[data-dress="epure"] .more {
+  padding: 0 calc(83 * var(--u)) calc(40 * var(--u));
+}
+
+.root[data-dress="epure"] .moreBar {
+  padding: calc(30 * var(--u)) 0 calc(40 * var(--u));
+}
+
+.root[data-dress="epure"] .moreToggle,
+.root[data-dress="epure"] .moreRetry {
+  min-height: max(44px, calc(80 * var(--u)));
+  padding: 0 calc(45 * var(--u));
+  border: max(1px, calc(1.8 * var(--u))) solid var(--video-ivory);
+  border-radius: 999px;
+  background: transparent;
+  color: #f7eddc;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-style: normal;
+  font-size: max(15px, calc(38 * var(--u)));
+  text-decoration: none;
+}
+
+.root[data-dress="epure"] .moreToggle:hover {
+  background: rgb(247 237 220 / 0.07);
+}
+
+.root[data-dress="epure"] .moreToggle:focus-visible,
+.root[data-dress="epure"] .moreRetry:focus-visible {
+  outline-color: var(--video-ivory);
+}
+
+.root[data-dress="epure"] .moreMessage {
+  color: #ede6d6;
+}
+
+.root[data-dress="epure"] .moreSelectors {
+  padding: 0;
+}
+
+/* Le lecteur du panneau garde le cadre Épure, à la proportion 16 / 9. */
+.root[data-dress="epure"] .morePanel .playerFrame {
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+@container (min-width: 1024px) {
+  .root[data-dress="epure"] .scene,
+  .root[data-dress="epure"] .more {
+    --u: calc(100cqw / 1672);
+  }
+
+  .root[data-dress="epure"] .scene {
+    aspect-ratio: 1672 / 941;
+    background-color: var(--video-paper-desktop);
+    background-image: var(--video-epure-d-1280);
+    background-position: center;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+
+  /* Titre : une ligne, ligne de base 119, taille 86,4. */
+  .root[data-dress="epure"] .title {
+    top: calc((119 - 43.2 - 30.63) * var(--u));
+    width: calc(1400 * var(--u));
+    transform: translateX(-50%);
+    font-size: calc(86.4 * var(--u));
+    line-height: calc(86.4 * var(--u));
+    white-space: nowrap;
+  }
+
+  .root[data-dress="epure"] .epureDivider {
+    top: calc(143 * var(--u));
+    height: calc(58 * var(--u));
+  }
+
+  .root[data-dress="epure"] .epureDivider > span {
+    top: calc(30 * var(--u));
+    height: max(1px, calc(1.5 * var(--u)));
+  }
+
+  .root[data-dress="epure"] .epureDivider > span:first-child {
+    left: calc(663 * var(--u));
+    width: calc(112 * var(--u));
+  }
+
+  .root[data-dress="epure"] .epureDivider > span:last-child {
+    left: calc(895 * var(--u));
+    width: calc(113 * var(--u));
+  }
+
+  .root[data-dress="epure"] .epureDivider > img {
+    left: calc(798 * var(--u));
+    width: calc(76 * var(--u));
+  }
+
+  /* Sous-titre : ligne de base 232, taille 41,4. */
+  .root[data-dress="epure"] .subtitle {
+    left: calc(200 * var(--u));
+    right: calc(200 * var(--u));
+    top: calc((232 - 20.7 - 14.68) * var(--u));
+    font-size: calc(41.4 * var(--u));
+    line-height: calc(41.4 * var(--u));
+    white-space: nowrap;
+  }
+
+  /* Lecteur : boîte 70,296 → 914,750, rayon 22 ; seul : centré (x 414). */
+  .root[data-dress="epure"] .playerSlot,
+  .root[data-dress="epure"] .stage[data-layout="player-only"] .playerSlot {
+    top: calc(296 * var(--u));
+    left: calc(70 * var(--u));
+    width: calc(844 * var(--u));
+  }
+
+  .root[data-dress="epure"] .stage[data-layout="player-only"] .playerSlot {
+    left: calc(414 * var(--u));
+  }
+
+  .root[data-dress="epure"] .playerFrame {
+    height: calc(454 * var(--u));
+    border-radius: calc(22 * var(--u));
+    border-width: max(1.5px, calc(2.2 * var(--u)));
+    box-shadow: 0 1.2cqw 3cqw rgb(0 12 18 / 0.45);
+  }
+
+  /* Liste : x 946 → 1605, lignes 301 / 456 / 611 (hauteur 133) ; deux : centrées sur le lecteur. */
+  .root[data-dress="epure"] .selectorsSlot {
+    top: calc(301 * var(--u));
+    left: calc(946 * var(--u));
+    width: calc(659 * var(--u));
+  }
+
+  .root[data-dress="epure"][data-count="2"] .selectorsSlot {
+    top: calc(379 * var(--u));
+    transform: none;
+  }
+
+  .root[data-dress="epure"] .selectors {
+    gap: calc(22 * var(--u));
+  }
+
+  .root[data-dress="epure"] .selector {
+    --row: 133;
+    height: calc(133 * var(--u));
+    border-radius: calc(18 * var(--u));
+    border-width: max(1px, calc(2 * var(--u)));
+  }
+
+  .root[data-dress="epure"] .epureThumb {
+    left: calc(18 * var(--u));
+    top: calc(17 * var(--u));
+    bottom: calc(17 * var(--u));
+    width: calc(168 * var(--u));
+    border-radius: calc(7 * var(--u));
+  }
+
+  .root[data-dress="epure"] .epureRule {
+    left: calc(213.5 * var(--u));
+  }
+
+  .root[data-dress="epure"] .epureText {
+    left: calc(243 * var(--u));
+    right: calc(85 * var(--u));
+  }
+
+  /* Titre : ligne de base 46, taille 34,9. */
+  .root[data-dress="epure"] .epureTitle {
+    top: calc((46 - 17.45 - 12.37) * var(--u));
+    font-size: calc(34.9 * var(--u));
+    line-height: calc(34.9 * var(--u));
+  }
+
+  /* Caméra 34 × 21 (bas à la ligne de base 100), durée taille 26 à x +45. */
+  .root[data-dress="epure"] .epureDuration {
+    left: calc(1 * var(--u));
+    top: calc(79 * var(--u));
+    gap: calc(11 * var(--u));
+    font-size: calc(26 * var(--u));
+  }
+
+  .root[data-dress="epure"] .epureDuration svg {
+    width: calc(34 * var(--u));
+  }
+
+  .root[data-dress="epure"] .epureDuration > span {
+    transform: translateY(calc(0.2 * 26 * var(--u)));
+  }
+
+  .root[data-dress="epure"] .epurePlay {
+    right: calc((49 - 26) * var(--u));
+    width: calc(52 * var(--u));
+    height: calc(52 * var(--u));
+  }
+
+  /* « Voir plus de vidéos » : centrée sur la liste (x 946 → 1605). */
+  .root[data-dress="epure"] .more {
+    padding: 0 calc(67 * var(--u)) calc(30 * var(--u)) calc(70 * var(--u));
+  }
+
+  .root[data-dress="epure"] .moreBar {
+    display: grid;
+    grid-template-columns: calc(876 * var(--u)) calc(659 * var(--u));
+    padding: calc(30 * var(--u)) 0 calc(36 * var(--u));
+  }
+
+  .root[data-dress="epure"] .moreToggle {
+    grid-column: 2;
+    justify-self: center;
+    min-height: max(44px, calc(63 * var(--u)));
+    font-size: max(15px, calc(30 * var(--u)));
+  }
+
+  .root[data-dress="epure"] .moreStage {
+    grid-template-columns: calc(844 * var(--u)) calc(659 * var(--u));
+    gap: 0 calc(32 * var(--u));
+  }
+
+  .root[data-dress="epure"] .moreStage[data-layout="player-only"] {
+    grid-template-columns: calc(844 * var(--u));
+  }
+}
+
+@container (min-width: 1340px) {
+  .root[data-dress="epure"] .scene {
+    background-image: var(--video-epure-d-1672);
+  }
+}
+
+@media (min-resolution: 1.5dppx) {
+  @container (min-width: 1024px) {
+    .root[data-dress="epure"] .scene {
+      background-image: var(--video-epure-d-1672);
+    }
+  }
+}

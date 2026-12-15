@@ -132,14 +132,16 @@ describe("13-L1 — renderer registry guarantees (contrat V1.1 § 3.10 bis)", ()
     }
   });
 
-  // 13-L2 then 13-L4: the Épure renderers shipped so far. Every other
-  // section stays fail-closed in Épure (noRenderer, skinMismatch).
+  // 13-L2, 13-L4 then 13-L5: the Épure renderers shipped so far. Every
+  // other section stays fail-closed in Épure (noRenderer, skinMismatch).
+  // 13-L5: the media rubriques keep ONE engine — the same key serves both.
   const EPURE_RENDERERS: Readonly<Record<string, string>> = {
     hero: "HeroEpure",
     deathNotice: "DeathNoticeEpure",
     ceremony: "CeremonyEpure",
     story: "RecitDeVieEpure",
     traditions: "TraditionsEpure",
+    video: "VideoHommageV1Section",
   };
 
   it("13-L2/13-L4: only the shipped Épure renderers serve Épure; every other adapter refuses Épure (skinMismatch, fail closed)", () => {
