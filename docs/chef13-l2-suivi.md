@@ -545,14 +545,104 @@ Les six commandes AGENTS.md sortent à 0 avant chaque commit. État final :
 - Référence du prochain déploiement manuel, sous autorité PO : `main` @
   `3411465527a8e2d234752b8047a2f000d994208c`.
 
+## L5 — dernières rubriques Épure (mission 13-L5)
+
+Branche locale `opus/chef13-l5-rubriques-epure`, ouverte depuis main
+`3411465`. Main `7a8c143` (corrections L4-R, PR #166) y est fusionnée
+(`abbdf61`), sans refaire les corrections Codex. Aucun push, aucune PR,
+aucun déploiement Netlify, rien sur Supabase.
+
+Un seul moteur par rubrique pour les deux collections. Les deux habits
+partagent la clé de rendu, l'adaptateur, les droits, les lectures signées et
+les règles de pagination. L'Épure n'est qu'un habit (`collection: "epure"`).
+Les renderers sont déclarés publics dans la projection de publication, et un
+test anti-R01 l'impose pour chaque renderer du registre (`b33e3e0`).
+
+| Rubrique | Commit | Renderer partagé |
+|---|---|---|
+| Vidéo hommage | `c590f6f` | `VideoHommageV1Section` |
+| Offrandes | `1bec7ba` | `SymbolicOfferingsV1` |
+| Contributions | `0c5cb64` | `ContributionsV1Section` |
+| Galerie, Album, Visionneuse + empilement | `9058db8` | `GalleryIntemporel` (moteur A13) |
+
+### Règles fonctionnelles
+
+- Galerie : six photos visibles et « Voir plus » dès la septième, par la
+  règle native A13 (G2…G6, puis Signature 7+). L'Épure est une matière
+  seule : la géométrie et les empreintes A13 sont inchangées.
+- Contributions Épure : quatre visibles et « Voir tous les messages » dès
+  la cinquième. L'Intemporel garde sa règle existante (dès quatre). Sur
+  Desktop Épure, le texte est tronqué par « … » et la carte entière ouvre la
+  lecture (Master C09).
+- Vidéo : la clé, les lectures signées, le « Voir plus » et les droits sont
+  inchangés. Les contrats VID et commerciaux en vigueur ne sont pas touchés.
+
+### Empilement (recouvrement des boutons)
+
+Le correctif ne touche pas au moteur de navigation. Une bande de sécurité
+est ajoutée dans la section elle-même, sous le dernier bouton, selon le seuil
+C09 §5.
+
+| Contrôle | Seuil | Mesuré |
+|---|---|---|
+| Galerie Desktop 1024–1920 | ≥ 64 px | 64,7–67 px |
+| Galerie Mobile 360–430 | ≥ 50 px | 51,5–52 px |
+
+Les trois habits ont été mesurés : Épure, Intemporel Light et Intemporel
+Dark. La bande Mobile est calculée sur la géométrie réelle du CTA.
+Contributions Épure Desktop reçoit aussi sa bande. Offrandes et Vidéo
+avaient déjà au moins 78 px.
+
+Deux défauts du deck préexistants ont été corrigés :
+- Sous le `scale()` d'une carte recouverte, la Galerie mesurait sa largeur
+  visuelle. À 1024 px, elle lisait 1002 et basculait en famille Tablet.
+  Elle lit désormais la largeur de mise en page (`layoutWidth`).
+- Le masque de titre levait une erreur sous transformation, ce qui
+  laissait la Galerie en attente à 1280 et 1440 px dans le deck.
+
+Contrôle réel dans le navigateur, à 360, 390, 430, 1024, 1280, 1440 et
+1920 px :
+- défilement réel jusqu'à l'entrée de la carte suivante ;
+- bouton découvert à l'entrée ;
+- course libre ≥ 55 px Mobile et ≥ 67 px Desktop ;
+- clic souris réel et focus clavier sur le bouton.
+
+### Assets
+
+Ajout seul, nommés `<sha256>-<nom>` et vérifiés par `config/epure-assets.test.ts`,
+sous :
+- `public/assets/video-hommage/epure/v1/` (paquet C09) ;
+- `public/assets/offrandes/epure/v1/` (paquet C09) ;
+- `public/assets/contributions/epure/v1/` (paquet C09) ;
+- `public/assets/gallery/epure/v1/` (paquet C08 : 9 fichiers).
+
+### Captures réelles
+
+Une centaine de captures, à 390 et 1440 px pour les quatre rubriques :
+- Épure en FR, EN et ES ;
+- non-régression Intemporel Light et Dark ;
+- Galerie 4 et 7+ ;
+- Album et Visionneuse ;
+- Contributions 0, 2, 4 et 5+, lecture, album et aperçu Builder ;
+- mesures d'empilement.
+
+Aucune erreur console, aucun débordement horizontal. Un mémorial Épure
+assemble désormais les quatre rubriques. La comparaison complète dans
+l'aperçu privé n'est donc plus limitée par l'absence de renderers Épure.
+
+### Contrôles
+
+Les six commandes AGENTS.md sortent à 0 avant chaque commit. État à
+`9058db8` : 443 fichiers de tests, 7777 tests réussis, 8 ignorés.
+
 ## Point de reprise
 
-L4 fusionnée dans main (`3411465`) : Hero, Avis, Cérémonie, Récit et
-Traditions disponibles en Épure. Pas encore déployée : le déploiement manuel
-relève de la PO. L5 non engagée.
+L5 est terminée en local sur `opus/chef13-l5-rubriques-epure`. Toutes les
+rubriques sont disponibles en Épure : Hero, Avis, Cérémonie, Récit,
+Traditions, Galerie, Offrandes, Contributions et Vidéo. Rien n'est poussé,
+fusionné ni déployé. L'intégration GitHub attend un GO Chef 13.
 
-## Restant (hors périmètre L4, dépendances)
+## Restant (dépendances)
 
-- Renderers Épure des rubriques restantes (offrandes, galerie, contributions,
-  vidéo) : L5. Sans eux, la comparaison complète dans l'aperçu privé répond
-  `unavailable`.
+- Intégration GitHub (push, PR, CI) puis fusion : sur GO Chef 13.
+- Déploiement manuel de production : sous autorité PO.
