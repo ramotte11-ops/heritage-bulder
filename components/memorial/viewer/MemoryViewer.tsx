@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { laBelleAurore } from "@/components/builder/fonts";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import { A13_VIEWER_ASSETS, A13_VIEWER_CONTRACT, A13_VIEWER_MATERIAL, type ViewerTheme } from "@/config/viewer-a13-desktop-v2";
+import { GALLERY_EPURE_VIEWER } from "@/config/gallery-epure-v1";
+import { useA13Collection } from "@/components/memorial/gallery/a13-collection";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { awaitViewerCaptionFont, createViewerCaptionMeasure, viewerCaptionFontStatus, type ViewerCaptionFontGate, type ViewerCaptionMeasure } from "@/lib/memorial/viewer/viewer-caption-measure";
@@ -259,14 +261,29 @@ const viewerOrientation = (): "landscape" | "portrait" | null => {
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 const canAnimate = (el: Element | null): el is HTMLElement => !!el && typeof (el as HTMLElement).animate === "function";
 
-function Paper({ g, theme }: { g: ViewerGeometry; theme: ViewerTheme }) {
+/**
+ * 13-L5 — la matière de la Visionneuse : celle du thème, ou celle d'Épure
+ * (tuiles et encres du paquet 13-C08) sous une Galerie Épure. La géométrie
+ * ne lit ni l'une ni l'autre.
+ */
+function viewerMaterial(theme: ViewerTheme, epure: boolean) {
+  return epure ? GALLERY_EPURE_VIEWER.material : A13_VIEWER_MATERIAL[theme];
+}
+function viewerTiles(theme: ViewerTheme, epure: boolean): { environment: string; paper: string } {
+  return epure
+    ? { environment: GALLERY_EPURE_VIEWER.assets.environment.src, paper: GALLERY_EPURE_VIEWER.assets.paper.src }
+    : { environment: A13_VIEWER_ASSETS.environment[theme].src, paper: A13_VIEWER_ASSETS.paper[theme].src };
+}
+
+function Paper({ g, theme, epure }: { g: ViewerGeometry; theme: ViewerTheme; epure: boolean }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const { box, slices } = g.mask;
   const ox = -box.x;
   const oy = -box.y;
   const T = g.paperTextureSize;
   const inner = (A13_VIEWER_ASSETS.edgeMask.medianContour + 8) * g.s;
-  const shadows = [A13_VIEWER_MATERIAL[theme].shadowMain, A13_VIEWER_MATERIAL[theme].shadowContact].map(parseShadow);
+  const material = viewerMaterial(theme, epure);
+  const shadows = [material.shadowMain, material.shadowContact].map(parseShadow);
   return (
     <svg
       className={styles.paper}
@@ -280,7 +297,7 @@ function Paper({ g, theme }: { g: ViewerGeometry; theme: ViewerTheme }) {
     >
       <defs>
         <pattern id={`${id}p`} patternUnits="userSpaceOnUse" x={ox} y={oy} width={T} height={T}>
-          <image href={A13_VIEWER_ASSETS.paper[theme].src} width={T} height={T} preserveAspectRatio="none" />
+          <image href={viewerTiles(theme, epure).paper} width={T} height={T} preserveAspectRatio="none" />
         </pattern>
         <mask id={`${id}m`} maskUnits="userSpaceOnUse" x={0} y={0} width={box.w} height={box.h} style={{ maskType: "alpha" }}>
           {slices.map((q, i) => (
@@ -316,6 +333,8 @@ function Paper({ g, theme }: { g: ViewerGeometry; theme: ViewerTheme }) {
 }
 
 export function MemoryViewer({ media, theme, origin, language, trigger, container, originIdentity = null, onClosed, onReport }: MemoryViewerProps) {
+  const epure = useA13Collection() === "epure" && theme !== "dark";
+  const tiles = viewerTiles(theme, epure);
   const rootRef = useRef<HTMLDivElement>(null);
   const printRef = useRef<HTMLElement>(null);
   const envRef = useRef<HTMLDivElement>(null);
@@ -395,7 +414,7 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
           if (img.naturalWidth && img.naturalHeight) natural.current = { w: img.naturalWidth, h: img.naturalHeight };
           photoWhole.current = img.complete && img.naturalWidth > 0;
         }),
-        ...[A13_VIEWER_ASSETS.environment[theme].src, A13_VIEWER_ASSETS.paper[theme].src, A13_VIEWER_ASSETS.edgeMask.src].map((src) => decodeImage(src, 2500)),
+        ...[tiles.environment, tiles.paper, A13_VIEWER_ASSETS.edgeMask.src].map((src) => decodeImage(src, 2500)),
       ];
       const source = styleSourceRef.current;
       const host = measureHostRef.current;
@@ -415,7 +434,7 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
     return () => {
       alive = false;
     };
-  }, [media.src, theme, caption, compute]);
+  }, [media.src, theme, caption, compute, tiles.environment, tiles.paper]);
 
   // First frame: focus the close button, play the opening, then report.
   const opened = useRef(false);
@@ -602,10 +621,10 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
     if (!reducedMotion() && canAnimate(img)) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
   }
 
-  const mat = A13_VIEWER_MATERIAL[theme];
+  const mat = viewerMaterial(theme, epure);
   const rootStyle = {
     "--viewer-environment": mat.environment,
-    "--viewer-environment-tile": `url("${A13_VIEWER_ASSETS.environment[theme].src}")`,
+    "--viewer-environment-tile": `url("${tiles.environment}")`,
     "--viewer-caption-ink": mat.captionInk,
     "--viewer-close-ink": mat.closeInk,
   } as CSSProperties;
@@ -621,6 +640,7 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
       style={rootStyle}
       data-a13-viewer=""
       data-a13-viewer-theme={theme}
+      {...(epure ? { "data-a13-collection": "epure" } : {})}
       data-viewer-origin={origin}
       data-viewer-state={g ? "open" : "preparing"}
     >
@@ -654,7 +674,7 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
             aria-busy={photoState === "loading" ? true : undefined}
             style={{ left: placed!.left, top: Math.round(g.paper.y), width: g.paper.w, height: g.paper.h }}
           >
-            <Paper g={g} theme={theme} />
+            <Paper g={g} theme={theme} epure={epure} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={photoRef}

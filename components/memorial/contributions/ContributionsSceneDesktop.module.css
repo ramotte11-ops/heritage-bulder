@@ -420,3 +420,21 @@
   outline: 3px solid #D3583B;
   outline-offset: 4px;
 }
+
+/* 13-L5-E — bande de sécurité Épure : max(0, 64 px − 81 px source à l'échelle), couleur du bas mesurée, raccord 20 px. */
+.epureBand {
+  position: relative;
+  height: max(0px, calc(64px - 81 * 100cqw / 1672));
+  background-color: #faf7f7;
+  pointer-events: none;
+}
+
+.epureBand::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -20px;
+  height: 20px;
+  background: linear-gradient(to bottom, rgb(250 247 247 / 0), #faf7f7);
+}

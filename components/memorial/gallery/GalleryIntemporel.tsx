@@ -13,7 +13,9 @@ import { A13MobileFullAlbum } from "@/components/memorial/album/A13MobileFullAlb
 import { useMemoryViewer, type ViewerOrigin } from "@/components/memorial/viewer/MemoryViewer";
 import { AlbumDownloadsPausedContext, useAlbumLotApproach, useAlbumLots } from "./album-lots";
 import { solveAlbumMobileGeometry } from "@/lib/memorial/album/album-mobile-layout";
+import { A13CollectionProvider } from "./a13-collection";
 import styles from "./GalleryIntemporel.module.css";
+import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 
 /**
  * Dettes D2–D4 — the Memorial's Gallery section (renderer key
@@ -100,6 +102,12 @@ export interface GalleryIntemporelProps {
   title: string;
   subtitle: string;
   language: Language;
+  /**
+   * 13-L5 — collection Épure : même moteur A13, même géométrie (Light), même
+   * règle (six photos visibles, le bouton « Voir plus » (texte i18n) dès la septième) ;
+   * seule la matière change (fonds, papier, encres, Album, Visionneuse).
+   */
+  collection?: "epure";
 }
 
 type View = "gallery" | "album";
@@ -145,7 +153,9 @@ function revealAlbumMemory(album: HTMLElement, mediaIndex: number): void {
   target.focus({ preventScroll: true });
 }
 
-export function GalleryIntemporel({ media: received, theme, title, subtitle, language }: GalleryIntemporelProps) {
+export function GalleryIntemporel({ media: received, theme: themeProp, title, subtitle, language, collection }: GalleryIntemporelProps) {
+  // Épure n'a qu'une ambiance : la géométrie et le moteur Light, habillés de la matière Épure.
+  const theme: SkinVariant = collection === "epure" ? "light" : themeProp;
   // 10-B3-B — the photographs signed so far; later lots on approach.
   const lots = useAlbumLots(received);
   const media = lots.media;
@@ -163,7 +173,7 @@ export function GalleryIntemporel({ media: received, theme, title, subtitle, lan
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const read = () => setWidth(el.getBoundingClientRect().width);
+    const read = () => setWidth(layoutWidth(el));
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
@@ -315,5 +325,9 @@ export function GalleryIntemporel({ media: received, theme, title, subtitle, lan
       {viewer.node}
     </div>
   );
-  return <AlbumDownloadsPausedContext.Provider value={viewer.isOpen && view === "album"}>{tree}</AlbumDownloadsPausedContext.Provider>;
+  return (
+    <A13CollectionProvider collection={collection === "epure" ? "epure" : "intemporel"}>
+      <AlbumDownloadsPausedContext.Provider value={viewer.isOpen && view === "album"}>{tree}</AlbumDownloadsPausedContext.Provider>
+    </A13CollectionProvider>
+  );
 }

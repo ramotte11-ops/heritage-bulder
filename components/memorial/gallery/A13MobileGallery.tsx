@@ -13,6 +13,7 @@ import { runMobileGallery, selectMobileGalleryState, type MobileGalleryRun } fro
 import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GalleryScene";
 import { A13MobileGalleryScene, type A13MobileSceneQa } from "@/components/memorial/gallery/A13MobileGalleryScene";
 import { smallMobileGallery } from "@/lib/memorial/gallery/gallery-small-mobile";
+import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 
 /**
  * A13 Gallery — MOBILE LIGHT section (Handoff V1.7), the Mobile counterpart
@@ -73,9 +74,9 @@ export function A13MobileGallery({ media, title, subtitle, language, onSeeMore, 
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.getBoundingClientRect().width));
+    const ro = new ResizeObserver(() => setWidth(layoutWidth(el)));
     ro.observe(el);
-    setWidth(el.getBoundingClientRect().width);
+    setWidth(layoutWidth(el));
     return () => ro.disconnect();
   }, []);
 

@@ -166,8 +166,15 @@ export async function measureTitleGlyphMask(scene: HTMLElement): Promise<TitleGl
   if (!heading || !micro) return null;
   await document.fonts.ready;
   const box = canvasEl.getBoundingClientRect();
-  const k = box.width / A13_DESKTOP_CANVAS.width;
+  // 13-L5-E — the scene must be LAID OUT at 1670 px (scale 1). The layout width
+  // is read without transforms (`offsetWidth`): an ancestor's visual transform
+  // (the Memorial Cards' recede, `scale(1 − r·p)`, when the Gallery card is
+  // already partly covered at mount) shrinks `getBoundingClientRect` only. Its
+  // factor `v` is divided out of the text positions, so the mask is the one of
+  // the untransformed scene, bit for bit (v = 1 outside such a transform).
+  const k = canvasEl.offsetWidth / A13_DESKTOP_CANVAS.width;
   if (Math.abs(k - 1) > 1e-6) throw new Error("measureTitleGlyphMask: the scene must be rendered at 1670 px (scale 1)");
+  const v = box.width / canvasEl.offsetWidth;
   const W = A13_DESKTOP_CANVAS.width;
   const H = A13_DESKTOP_CANVAS.height;
   let fontsChecked = true;
@@ -193,7 +200,7 @@ export async function measureTitleGlyphMask(scene: HTMLElement): Promise<TitleGl
     const range = document.createRange();
     range.selectNodeContents(node!);
     const r = range.getBoundingClientRect();
-    ctx.fillText(text, r.left - box.left, r.top - box.top + m.fontBoundingBoxAscent);
+    ctx.fillText(text, (r.left - box.left) / v, (r.top - box.top) / v + m.fontBoundingBoxAscent);
     const img = ctx.getImageData(0, 0, W, H).data;
     const bits = new Uint8Array(W * H);
     let xMin = Infinity;

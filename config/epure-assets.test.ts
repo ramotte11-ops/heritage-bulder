@@ -12,6 +12,7 @@ import { RECIT_EPURE_PAPER } from "./recit-de-vie-epure-tokens";
 import { TRADITIONS_EPURE_PAPER, TRADITIONS_EPURE_PICTO, TRADITIONS_EPURE_SPRIGS } from "./traditions-epure-tokens";
 import { OFFERINGS_EPURE_ASSETS } from "./symbolic-offerings-epure-tokens";
 import { CONTRIBUTIONS_EPURE_ASSETS } from "./contributions-epure-v1";
+import { GALLERY_EPURE_ASSETS } from "./gallery-epure-v1";
 import { VIDEO_EPURE_DESKTOP_BACKGROUND, VIDEO_EPURE_MOBILE_BACKGROUND, VIDEO_EPURE_SPRIG } from "./video-epure-tokens";
 
 /**
@@ -39,6 +40,7 @@ const RUBRIQUES: Record<string, unknown> = {
   video: [VIDEO_EPURE_DESKTOP_BACKGROUND, VIDEO_EPURE_MOBILE_BACKGROUND, VIDEO_EPURE_SPRIG],
   symbolicOfferings: OFFERINGS_EPURE_ASSETS,
   testimonials: CONTRIBUTIONS_EPURE_ASSETS,
+  gallery: GALLERY_EPURE_ASSETS,
 };
 
 describe("13-L4 — Épure editorial assets", () => {

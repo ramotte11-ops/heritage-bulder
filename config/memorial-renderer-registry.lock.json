@@ -22,7 +22,8 @@
       "epure": "TraditionsEpure"
     },
     "gallery": {
-      "intemporel": "GalleryIntemporel"
+      "intemporel": "GalleryIntemporel",
+      "epure": "GalleryIntemporel"
     },
     "symbolicOfferings": {
       "intemporel": "SymbolicOfferingsV1Section",

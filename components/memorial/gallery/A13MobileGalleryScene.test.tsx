@@ -205,7 +205,8 @@ function geometryDom(root: HTMLElement) {
     for (const a of ["data-continuation", "href", "fill"]) el.removeAttribute(a);
     if (el.closest("[data-a13-separator]") && el.parentElement?.hasAttribute("data-a13-separator") && el.tagName.toLowerCase() === "svg") el.removeAttribute("viewBox");
     const st = (el as HTMLElement).style;
-    if (st) for (const name of [...st].filter((n) => n.startsWith("--a13-dark-"))) st.removeProperty(name);
+    // Material only: the Dark per-print values and (13-L5-E) the colour of the safety band.
+    if (st) for (const name of [...st].filter((n) => n.startsWith("--a13-dark-") || n === "--a13-cta-band")) st.removeProperty(name);
   });
   clone.querySelector("img[aria-hidden=true]")?.removeAttribute("src");
   return clone.outerHTML;
@@ -344,6 +345,7 @@ describe("A13 Responsive Bridge V1 — Tablet remap of the Mobile scene", () => 
     // Every CSS-px length of the CLOSED scene rules (comments, QA overlay and Dark aside) is remapped above, or is the floor / the focus ring.
     const rules = closed.split("/* QA overlay")[0].replace(/\/\*[\s\S]*?\*\//g, "");
     const declarations = rules.split(/[;{}]/).filter((d) => /\dpx/.test(d)).map((d) => d.trim());
-    expect(declarations).toEqual(["top: -20px", "height: 20px", "max-width: 285px", "font-size: 13px", "line-height: 16px", "font-size: clamp(16px, 4.6cqw, 20px)", "height: max(100%, 44px)", "outline: 2px solid currentColor", "outline-offset: 4px"]);
+    expect(rule(".stage[data-a13-remap] .ctaBand::after")).toEqual(["top: calc(-20px * var(--a13-remap))", "height: calc(20px * var(--a13-remap))"]);
+    expect(declarations).toEqual(["top: -20px", "height: 20px", "top: -20px", "height: 20px", "max-width: 285px", "font-size: 13px", "line-height: 16px", "font-size: clamp(16px, 4.6cqw, 20px)", "height: max(100%, 44px)", "outline: 2px solid currentColor", "outline-offset: 4px"]);
   });
 });

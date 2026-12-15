@@ -165,3 +165,21 @@
   left: 0;
   width: 100%;
 }
+
+/*
+ * 13-L5 — Album ÉPURE (paquet 13-C08), MATIÈRE SEULEMENT : TOP peint une
+ * fois, BODY répété vers le bas (raccord vertical 0,00), encre du titre.
+ */
+[data-a13-collection="epure"] .body {
+  background-color: #fcfafb;
+  background-image: var(--a13-epure-album-top), var(--a13-epure-album-body);
+  background-repeat: no-repeat, repeat-y;
+  background-size:
+    calc(1670 * var(--k)) calc(941 * var(--k)),
+    calc(1670 * var(--k)) calc(941 * var(--k));
+  background-position: 0 0, 0 calc(941 * var(--k));
+}
+
+.stage[data-a13-collection="epure"] .title {
+  color: #073440;
+}

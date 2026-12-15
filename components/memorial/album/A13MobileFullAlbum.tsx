@@ -13,6 +13,7 @@ import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GallerySce
 import { smallMobileAlbum } from "@/lib/memorial/gallery/gallery-small-mobile";
 import { AlbumMobileTable } from "@/components/memorial/album/AlbumMobileTable";
 import { useMemoryViewer, type ViewerReport } from "@/components/memorial/viewer/MemoryViewer";
+import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 
 /**
  * A13 Full Album MOBILE LIGHT — the functional section (Handoff V1.1): ALL
@@ -69,9 +70,9 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.getBoundingClientRect().width));
+    const ro = new ResizeObserver(() => setWidth(layoutWidth(el)));
     ro.observe(el);
-    setWidth(el.getBoundingClientRect().width);
+    setWidth(layoutWidth(el));
     return () => ro.disconnect();
   }, []);
 

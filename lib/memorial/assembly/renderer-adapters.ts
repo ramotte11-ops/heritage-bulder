@@ -460,7 +460,7 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
 
   return {
     ok: true,
-    props: { media, theme: context.skinVariant, title: texts.title, subtitle: texts.subtitle, language: context.language },
+    props: { media, theme: context.skinVariant, title: texts.title, subtitle: texts.subtitle, language: context.language, ...epureDress(context.skin) },
   };
 };
 

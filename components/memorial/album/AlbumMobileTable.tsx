@@ -10,6 +10,8 @@ import { ebGaramond, laBelleAurore } from "@/components/builder/fonts";
 import { DynamicPolaroid } from "@/components/memorial/gallery/DynamicPolaroid";
 import type { PolaroidPhotoVariant } from "@/components/memorial/gallery/PolaroidPhoto";
 import styles from "./AlbumMobileTable.module.css";
+import { GALLERY_EPURE_ALBUM } from "@/config/gallery-epure-v1";
+import { a13CollectionAttr, useA13Collection } from "@/components/memorial/gallery/a13-collection";
 
 /**
  * A13 Full Album MOBILE LIGHT — the rendered table (Handoff V1.1).
@@ -80,7 +82,9 @@ function Shift({ on, offset, height, children }: { on: boolean; offset: number; 
 
 export function AlbumMobileTable({ layout, media, language, onActivate, eagerGroups = 1, qa = false, theme = "light", withTitle = false }: AlbumMobileTableProps) {
   const dark = theme === "dark";
-  const materials = dark ? A13_ALBUM_MOBILE_DARK_MATERIALS : A13_ALBUM_MOBILE_MATERIALS;
+  // 13-L5 — Épure : matière seulement (tuiles TOP / BODY de même format, encres), mise en page Light inchangée.
+  const epure = useA13Collection() === "epure" && !dark;
+  const materials = dark ? A13_ALBUM_MOBILE_DARK_MATERIALS : epure ? GALLERY_EPURE_ALBUM.mobile : A13_ALBUM_MOBILE_MATERIALS;
   const n = layout.prints.length;
   const g = layout.geometry;
   const title = withTitle ? albumMobileTitle(layout.stageWidth, dark ? "dark" : "light") : null;
@@ -97,6 +101,7 @@ export function AlbumMobileTable({ layout, media, language, onActivate, eagerGro
       data-album-groups={g.groups.length}
       data-album-status={layout.status}
       {...(dark ? { "data-a13-theme": "dark" } : {})}
+      {...(epure ? a13CollectionAttr("epure") : {})}
     >
       <div className={styles.canvas} style={{ height: k(height) } as CSSProperties} data-album-height={layout.height.toFixed(3)} data-album-mobile-canvas="" {...(title ? { "data-album-title-offset": offset.toFixed(3) } : {})}>
         <div className={styles.material} aria-hidden="true" data-testid="album-material">

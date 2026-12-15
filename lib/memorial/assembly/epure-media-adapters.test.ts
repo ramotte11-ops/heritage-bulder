@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MemorialContent } from "@/types/memorial";
+import { updateGallery } from "@/lib/memorial/gallery-content";
 import { RENDERER_ADAPTERS, type AdapterContext } from "./renderer-adapters";
 import { fullAnnouncementWithTraditions, recordingResolver } from "./test-fixtures";
 
@@ -49,4 +50,19 @@ describe("13-L5 — one engine, two dresses (media rubriques)", () => {
       expect(await RENDERER_ADAPTERS[key](context(content(), { skin: null }))).toEqual({ ok: false, reason: "skinMismatch" });
     });
   }
+
+  it("GalleryIntemporel: Épure = Intemporel props + collection \"epure\" (same media, same order); Intemporel unchanged", async () => {
+    const ids = [1, 2, 3].map((n) => `${String(n).padStart(8, "0")}-0000-4000-8000-00000000000${n}`);
+    const written = updateGallery(fullAnnouncementWithTraditions(), { items: ids.map((mediaId, i) => ({ mediaId, caption: i === 0 ? "Été" : null })) });
+    if (!written.ok) throw new Error(written.reason);
+    const content = written.content;
+    const resolveMedia = recordingResolver((request) => ({ mediaId: request.mediaId, readUrl: `https://media.test/${request.mediaId}`, width: 1200, height: 900 })).resolve;
+    const epure = await RENDERER_ADAPTERS.GalleryIntemporel(context(content, { resolveMedia }));
+    const intemporel = await RENDERER_ADAPTERS.GalleryIntemporel(context(content, { resolveMedia, skin: "intemporel" }));
+    expect(epure.ok && intemporel.ok).toBe(true);
+    if (!epure.ok || !intemporel.ok) return;
+    expect("collection" in intemporel.props).toBe(false);
+    expect(epure.props).toEqual({ ...intemporel.props, collection: "epure" });
+    expect(epure.props.media.map((m) => m.mediaId)).toEqual(ids);
+  });
 });

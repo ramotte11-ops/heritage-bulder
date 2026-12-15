@@ -172,6 +172,13 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
         </>
         )}
       </section>
+      {/*
+        13-L5-E — bande de sécurité basse (C09 §5) : en Épure, 81 px source sous
+        les boutons ne font pas 64 px CSS sous 1321 px de large ; la bande, dans
+        la matière du fond, comble l'écart pour que la carte suivante de
+        l'empilement ne recouvre jamais les boutons. L'Intemporel n'est pas concerné.
+      */}
+      {epure ? <div className={styles.epureBand} aria-hidden="true" data-contributions-band="" /> : null}
       <ReadingDialog reading={reading} onClose={() => setReading(null)} closeLabel={labels.close} messageFrom={i18n.messageFrom} epure={epure} />
       {viewerOpen && viewing && viewed?.photo ? (
         <ContributionPhotoViewer
