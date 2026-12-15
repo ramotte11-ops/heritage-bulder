@@ -47,9 +47,11 @@ describe("HeroEpure — Hero Épure Light V1.1 FINAL", () => {
   });
 
   it("le texte est en HTML : nom, dates, phrase (deux compositions dessinées + une version accessible)", () => {
-    const { getAllByText } = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" />);
+    const { container, getAllByText } = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" />);
     expect(getAllByText("Élise Martin")).toHaveLength(3);
-    expect(getAllByText("1948 – 2023")).toHaveLength(3);
+    expect(getAllByText("1948 – 2023")).toHaveLength(1);
+    expect(Array.from(container.querySelectorAll("[data-hero-epure-dates]"), (el) => el.textContent))
+      .toEqual(["1948 – 2023", "1948 – 2023"]);
     expect(getAllByText("Toujours dans nos cœurs")).toHaveLength(3);
   });
 

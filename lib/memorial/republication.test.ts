@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MemorialContent } from "@/types/memorial";
-import { FIXTURE_HERO_MEDIA_ID, fullAnnouncementWithTraditions } from "./assembly/test-fixtures";
+import { FIXTURE_HERO_MEDIA_ID, FIXTURE_PERSON_WORDS, fullAnnouncementWithTraditions } from "./assembly/test-fixtures";
 import { commitA03 } from "@/lib/builder/guided-flow/death-notice-step";
 import { commitA09 } from "@/lib/builder/guided-flow/traditions-step";
 import { commitA16 } from "@/lib/builder/guided-flow/video-step";
@@ -132,6 +132,24 @@ describe("republication plan", () => {
 });
 
 describe("republication service", () => {
+  it("commits an Intemporel to Épure switch with the projected Hero and editorial sections", async () => {
+    const basis = fixture({ skin: "epure", publishedSkin: "intemporel", skinVariant: "dark" });
+    const plan = planRepublication(basis);
+    expect(plan?.state).toBe("ready");
+    if (!plan) throw new Error("Missing republication plan");
+    const rpc = vi.fn().mockResolvedValueOnce({ data: basis, error: null }).mockResolvedValueOnce({ error: null });
+    const client = { rpc } as unknown as Pick<SupabaseClient, "rpc">;
+    await expect(republishForOwner(client, {
+      memorialId: "memorial", ownerId: "owner", revision: basis.revision, digest: plan.digest,
+    })).resolves.toBe("republished");
+    expect(rpc).toHaveBeenLastCalledWith("commit_memorial_republication_v1", expect.objectContaining({
+      p_content: expect.objectContaining({
+        hero: basis.draft.hero, deathNotice: basis.draft.deathNotice, ceremony: basis.draft.ceremony,
+        personWords: { text: FIXTURE_PERSON_WORDS }, traditions: basis.draft.traditions,
+      }),
+    }));
+  });
+
   it("uses the server basis, rejects obsolete confirmations and retries on a fresh read", async () => {
     const base = fixture();
     const basis = { ...base, draft: change(base.draft, "personWords", { text: "Nouveau récit." }) };
