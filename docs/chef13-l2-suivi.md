@@ -449,14 +449,94 @@ public).
 - Six commandes AGENTS.md : toutes à 0 (430 fichiers, 7712 tests réussis,
   8 ignorés).
 
+## L4 — rubriques éditoriales Épure (mission 13-L4)
+
+Base `8d103eb` (main). Branche locale `opus/chef13-l4-rubriques-editoriales-epure`.
+Aucun push, aucune PR, aucun déploiement Netlify, rien sur Supabase.
+
+Quatre renderers Épure dédiés, branchés sur le même registre, les mêmes
+adaptateurs et le même modèle de données qu'Intemporel V2. Les deux
+collections reçoivent les mêmes props. Les tests le vérifient : chaque
+adaptateur refuse le skin de l'autre collection, et l'assemblage choisit le
+renderer Épure.
+
+| Rubrique | Commit | Renderer |
+|---|---|---|
+| Avis de décès | `7707de6` | `DeathNoticeEpure` |
+| Cérémonie | `e20780e` | `CeremonyEpure` |
+| Récit de vie + Traditions et repères | `8f794d1` | `RecitDeVieEpure`, `TraditionsEpure` |
+
+### Moteur commun
+
+- `EpurePaper` (`components/memorial/epure/`) assemble le papier de chaque
+  rubrique : haut de format, raccord en fondu, tuile de grain répétée.
+  L'échelle est `--u` (pixel de toile). Le passage Mobile → Desktop se fait à
+  1024 px de conteneur ; le Desktop est plafonné à 1448 px.
+- Les géométries mesurées sur les Masters sont exposées en variables CSS.
+  Les métriques EB Garamond donnent des marges en ligne de base
+  (`epure-text.tsx`).
+- `noiseAlpha` est un jeton par format, valant 0,22 par défaut. Le Récit, sur
+  papier sombre, le met à 0, car le bruit en lumière douce éclaircissait le
+  prolongement d'environ 7 niveaux. Le raccord est désormais à moins d'un
+  niveau.
+- Sur Desktop, les intitulés en capitales resserrent leur interlettrage avant
+  de passer à la ligne, comme sur le Master (`useEpureLabelTracking`).
+- Les retours à la ligne saisis par la famille sont conservés, comme en V2.
+
+### Contenu dynamique
+
+- Avis : 0 à 5 précisions, texte long.
+- Cérémonie : 0 à N moments, adresse et informations pratiques optionnelles.
+- Récit : 1 à 3 chapitres, textes longs.
+- Traditions : 1 à N entrées, titre facultatif.
+
+Les rubriques sont en FR, EN et ES et reprennent les clés i18n V2. Aucun
+nouveau verrou artistique.
+
+### Assets
+
+Ajout seul, sous `public/assets/{death-notice,ceremony,life-story,traditions}/epure/v1/`.
+Un test vérifie, pour chaque chemin des jetons, que le fichier existe et que
+le préfixe SHA-256 de son contenu correspond.
+
+### Captures réelles
+
+52 captures en 390 et 1440 px :
+- Masters en FR, EN et ES ;
+- cas limites de chaque rubrique ;
+- parcours complet en Épure ;
+- non-régression Intemporel Light et Dark.
+
+Aucune erreur console, aucun débordement horizontal, aucun échec
+d'assemblage.
+
+### Écarts connus
+
+- Un nom très long passe sur 4 lignes à 390 px, car le plancher de 34 px
+  l'emporte.
+- Un Avis sans annonce ne s'affiche pas (règle A03 existante, inchangée).
+- La Cérémonie accepte une coupure à un trait d'union, ce que son contrat
+  autorise.
+- L'élision i18n « de Élise » du Récit est hors périmètre ; elle est déjà
+  notée au contrat C08.
+- Les autres rubriques Épure (offrandes, galerie, contributions, vidéo)
+  relèvent de L5 et ne sont pas engagées. Un mémorial Épure les omet donc
+  encore, et la comparaison complète dans l'aperçu privé répond toujours
+  `unavailable`.
+
+### Contrôles
+
+Les six commandes AGENTS.md sortent à 0 avant chaque commit. État final :
+437 fichiers de tests, 7748 tests réussis, 8 ignorés.
+
 ## Point de reprise
 
-L3 intégrée dans main. Épure ouverte sur tout le parcours du builder
-(décision PO), sans migration ni déploiement Netlify. L4 non engagée.
+L4 réalisée en local (`7707de6`, `e20780e`, `8f794d1` + ce suivi) : Hero,
+Avis, Cérémonie, Récit et Traditions disponibles en Épure. Non poussée, en
+attente de réception Chef 13. L5 non engagée.
 
-## Restant (hors périmètre L2, dépendances)
+## Restant (hors périmètre L4, dépendances)
 
-- Renderers Épure des autres rubriques (L3+) : sans eux, l'ouverture d'Épure
-  reste impossible (garantie 5) et la comparaison complète répond
+- Renderers Épure des rubriques restantes (offrandes, galerie, contributions,
+  vidéo) : L5. Sans eux, la comparaison complète dans l'aperçu privé répond
   `unavailable`.
-- Ouverture d'Épure aux familles : changement de code revu, hors L2.
