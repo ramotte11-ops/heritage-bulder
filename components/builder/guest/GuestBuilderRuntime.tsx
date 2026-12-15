@@ -585,8 +585,8 @@ export function GuestBuilderRuntime({
             mode="local"
             language={draft.language!}
             content={draft.content}
-            // 13-L2 — an anonymous visitor: the server-side rule gives the
-            // single tool while Épure stays closed to families.
+            // 13-L2 — an anonymous visitor: the same server-side rule as a
+            // signed-in family (Épure open to every family, PO 2026-12-15).
             collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
             localMedia={{
               photo: runtime.heroPhoto,

@@ -418,12 +418,41 @@ limites de dézoom inchangés). Aucune migration nécessaire.
 - `origin/main` inchangé depuis `d67bd13` : aucune intégration de main
   nécessaire.
 
+## L3 — fusion
+
+- PR #163 fusionnée dans main : `217d1e9f1a1c7e9cdd76889eea123a74f303f300`
+  (`[skip netlify]`, 4 contrôles CI verts, SHA de tête épinglé `4b36a24`).
+
+## Ouverture d'Épure — décision PO du 2026-12-15
+
+La PO demande qu'il n'y ait aucun verrou sur le parcours du builder, quelles
+que soient les rubriques (le builder est en construction, non ouvert au
+public).
+
+- `COLLECTIONS.epure.openToFamilies = true` (`config/skins.ts`) : Épure est
+  proposée à toutes les familles, invitées comme connectées, à la sélection
+  T08, au double cadrage, à l'activation (HH1, droit authentifié), à la cible
+  `skin` et à la (re)publication. Aucun autre verrou applicatif : tout passe
+  par `canUseCollection`. Côté SQL, rien ne fermait Épure ; aucune migration.
+- La liste des comptes de recette reste vide et ne sert plus (aucune
+  collection fermée).
+- Garantie 5 du contrat V1.1 (« une collection ne s'ouvre que si toutes ses
+  rubriques ont un renderer ») : Épure en est exemptée par décision PO ; la
+  garantie reste appliquée à toute autre collection. Conséquence connue :
+  tant que L4+ n'a pas livré les autres rubriques Épure, un mémorial Épure
+  n'affiche que le Hero, et la comparaison complète dans l'aperçu privé
+  répond `unavailable`.
+- Tests adaptés à la nouvelle règle (aucun supprimé ni désactivé) :
+  modèle et contrôle d'accès, garantie 5, cible `skin`, republication,
+  activation HH1 et droit authentifié, `builderCollectionChoices`,
+  `saveSkinAction`, page builder, builder invité (passage par la sélection).
+- Six commandes AGENTS.md : toutes à 0 (430 fichiers, 7712 tests réussis,
+  8 ignorés).
+
 ## Point de reprise
 
-L3 poussée sur `opus/chef13-l3-hero-epure` et intégrée par PR (convention
-`[skip netlify]`). Aucune migration, aucun déploiement Netlify. Épure reste
-fermée aux familles (`openToFamilies = false`,
-`COLLECTION_ACCEPTANCE_OWNER_IDS = []`). L4 non engagée.
+L3 intégrée dans main. Épure ouverte sur tout le parcours du builder
+(décision PO), sans migration ni déploiement Netlify. L4 non engagée.
 
 ## Restant (hors périmètre L2, dépendances)
 

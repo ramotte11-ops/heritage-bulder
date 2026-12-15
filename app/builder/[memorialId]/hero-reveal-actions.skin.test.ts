@@ -58,9 +58,16 @@ describe("saveSkinAction — choix de collection (13-L2)", () => {
     expect(commitConfiguration).not.toHaveBeenCalled();
   });
 
-  it("Épure reste fermée aux familles : refus serveur, aucune écriture", async () => {
-    await expect(saveSkinAction("memorial-a", "intemporel", "epure")).rejects.toThrow("collection_unavailable");
-    expect(commitConfiguration).not.toHaveBeenCalled();
+  it("Épure ouverte à toutes les familles (décision PO 2026-12-15) : choisir Épure écrit la collection", async () => {
+    await expect(saveSkinAction("memorial-a", "intemporel", "epure")).resolves.toEqual({ status: "saved" });
+    expect(commitConfiguration).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      memorialId: "memorial-a",
+      ownerId: "owner-a",
+      target: "skin",
+      expectedValue: "intemporel",
+      value: "epure",
+      mutationTargets: ["configuration.skin"],
+    }));
   });
 
   it("revenir d'Épure à Intemporel écrit seulement la collection, avec les identifiants vérifiés", async () => {

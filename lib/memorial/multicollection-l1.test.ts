@@ -38,11 +38,11 @@ const REPO = path.resolve(import.meta.dirname, "../..");
 const OWNER = "11111111-1111-4111-8111-111111111111";
 
 describe("13-L1 — collection model (contrat V1.1 § 3.1)", () => {
-  it("recognises `epure` as a skin and as a collection, Light only, closed by default", () => {
+  it("recognises `epure` as a skin and as a collection, Light only, open to every family (PO 2026-12-15)", () => {
     expect(SKINS).toContain("epure");
     expect(resolveSkinRuntime("epure")).toEqual({ status: "resolved", skin: "epure" });
     expect(COLLECTION_IDS).toEqual(["intemporel", "epure"]);
-    expect(COLLECTIONS.epure).toEqual({ variants: ["light"], openToFamilies: false });
+    expect(COLLECTIONS.epure).toEqual({ variants: ["light"], openToFamilies: true });
   });
 
   it("keeps Intemporel Light and Dark intact and open", () => {
@@ -79,16 +79,17 @@ describe("13-L1 — collection model (contrat V1.1 § 3.1)", () => {
 });
 
 describe("13-L1 — centralised availability control (Chef 11 § 7)", () => {
-  it("closes Épure to every new choice, anonymous or signed in", () => {
-    expect(canUseCollection("epure", { ownerId: null })).toBe(false);
-    expect(canUseCollection("epure", { ownerId: OWNER })).toBe(false);
-    expect(usableSkinsForOffer("intemporel", { ownerId: OWNER })).toEqual(["intemporel"]);
+  it("opens Épure to every new choice, anonymous or signed in (PO decision 2026-12-15: no lock on the Builder path)", () => {
+    expect(canUseCollection("epure", { ownerId: null })).toBe(true);
+    expect(canUseCollection("epure", { ownerId: OWNER })).toBe(true);
+    expect(usableSkinsForOffer("intemporel", { ownerId: OWNER })).toEqual(["intemporel", "epure"]);
+    expect(usableSkinsForOffer("intemporel", { ownerId: null })).toEqual(["intemporel", "epure"]);
   });
 
-  it("opens a closed collection only to a server-held acceptance account", () => {
-    expect(canUseCollection("epure", { ownerId: OWNER }, [OWNER])).toBe(true);
-    expect(canUseCollection("epure", { ownerId: "someone-else" }, [OWNER])).toBe(false);
-    expect(canUseCollection("epure", { ownerId: null }, [OWNER])).toBe(false);
+  it("an open collection does not depend on any acceptance account", () => {
+    expect(canUseCollection("epure", { ownerId: OWNER }, [])).toBe(true);
+    expect(canUseCollection("epure", { ownerId: "someone-else" }, [OWNER])).toBe(true);
+    expect(canUseCollection("epure", { ownerId: null }, [OWNER])).toBe(true);
   });
 
   it("never gates Intemporel or the cultural skins", () => {
@@ -101,11 +102,11 @@ describe("13-L1 — centralised availability control (Chef 11 § 7)", () => {
     expect(isCollectionChange("epure", null)).toBe(true);
     expect(isCollectionChange("epure", "intemporel")).toBe(true);
     expect(isCollectionChange("epure", "epure")).toBe(false);
-    // Closed Épure: maintaining or republishing an already-published Épure
-    // memorial stays possible; publishing it newly is refused.
+    // Open Épure: maintaining, republishing and publishing it newly are all
+    // possible.
     expect(canPublishCollection("epure", "epure", { ownerId: OWNER })).toBe(true);
-    expect(canPublishCollection("epure", "intemporel", { ownerId: OWNER })).toBe(false);
-    expect(canPublishCollection("epure", null, { ownerId: OWNER })).toBe(false);
+    expect(canPublishCollection("epure", "intemporel", { ownerId: OWNER })).toBe(true);
+    expect(canPublishCollection("epure", null, { ownerId: OWNER })).toBe(true);
     // Returning to Intemporel is always possible.
     expect(canPublishCollection("intemporel", "epure", { ownerId: OWNER })).toBe(true);
   });
@@ -140,9 +141,14 @@ describe("13-L1 — renderer registry guarantees (contrat V1.1 § 3.10 bis)", ()
     for (const key of RENDERER_KEYS) expect(rendererServesSkin(key, null)).toBe(false);
   });
 
-  it("guarantee 5: a collection may be open only if every public Intemporel section has its renderer", () => {
+  it("guarantee 5: a collection may be open only if every public Intemporel section has its renderer (Épure exempted by the PO)", () => {
+    // PO decision of 2026-12-15: no lock anywhere on the Builder path. Épure
+    // opens while only its Hero renderer exists; its other sections stay
+    // fail-closed (13-L2 test above) until their renderers ship. Any other
+    // collection still needs full coverage before it opens.
+    const OPENED_BEFORE_FULL_COVERAGE: readonly string[] = ["epure"];
     for (const id of COLLECTION_IDS) {
-      if (!COLLECTIONS[id].openToFamilies) continue;
+      if (!COLLECTIONS[id].openToFamilies || OPENED_BEFORE_FULL_COVERAGE.includes(id)) continue;
       for (const [section, row] of Object.entries(SECTION_RENDERERS)) {
         if (row?.intemporel) expect(row[id], `${section} × ${id}`).toBeDefined();
       }
@@ -188,13 +194,15 @@ describe("13-L1 — `skin` configuration target (D-B4)", () => {
     }
   });
 
-  it("refuses Épure while closed, before any write", async () => {
+  it("accepts Épure (open to every family) with the stored value as CAS basis", async () => {
     const { repo, commitConfiguration } = repository();
-    await expect(commitAuthorizedConfigurationEdit({
+    await commitAuthorizedConfigurationEdit({
       repository: repo, access: { memorialId: "m", ownerId: OWNER }, snapshot: snapshot(), target: "skin",
       value: "epure", mutations: changedConfigurationMutation("skin", "intemporel", "epure"),
-    })).rejects.toThrow("collection_unavailable");
-    expect(commitConfiguration).not.toHaveBeenCalled();
+    });
+    expect(commitConfiguration).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      target: "skin", expectedValue: "intemporel", value: "epure", mutationTargets: ["configuration.skin"],
+    }));
   });
 
   it("returns to Intemporel with the stored value as CAS basis and never touches skinVariant", async () => {
@@ -253,14 +261,13 @@ describe("13-L1 — republication of a collection change (D-B4)", () => {
     expect(planRepublication(legacy)!.state).toBe("unchanged");
   });
 
-  it("refuses to publish a newly chosen closed collection without calling the write", async () => {
+  it("a newly chosen Épure (open) passes the availability gate at republication", async () => {
     const basis = fixture({ skin: "epure", publishedSkin: "intemporel" });
     const rpc = vi.fn().mockResolvedValue({ data: basis, error: null });
     const client = { rpc } as unknown as Pick<SupabaseClient, "rpc">;
-    await expect(republishForOwner(client, { memorialId: "m", ownerId: OWNER, revision: 8, digest: "x" }))
-      .resolves.toBe("access_refused");
-    expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledWith("read_memorial_republication_v1", expect.anything());
+    // The gate passes; the (stale) digest is what stops this call.
+    await expect(republishForOwner(client, { memorialId: "m", ownerId: OWNER, revision: 8, digest: "stale" }))
+      .resolves.toBe("preview_outdated");
   });
 
   it("maintenance of an already-published Épure memorial is never refused by the availability gate", async () => {

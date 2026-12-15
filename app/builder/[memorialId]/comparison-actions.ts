@@ -29,8 +29,8 @@ import type { MemorialPreviewResult } from "@/components/builder/preview/Builder
  * `publication` (so « Publier » can never act on a comparison), no change
  * to `memorials.skin` / `skin_variant`, to the published copy or to any
  * preference. The collection must be one the server offers this owner
- * (`builderCollectionChoices` — Épure stays closed while its protection
- * holds) and differ from the stored one. Épure renders Light; Intemporel
+ * (`builderCollectionChoices` — Épure is open to every family since the PO
+ * decision of 2026-12-15) and differ from the stored one. Épure renders Light; Intemporel
  * the family's stored ambiance. A collection whose rubriques cannot all
  * be assembled yet simply answers `unavailable`.
  */

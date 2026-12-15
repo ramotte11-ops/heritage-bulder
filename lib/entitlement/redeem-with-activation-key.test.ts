@@ -245,17 +245,20 @@ describe("redeemActivationKey — refusals leak nothing", () => {
 });
 
 describe("13-L1 — HH1 activation and the Épure collection (14-MC-01 / 14-MC-02 / 14-MC-04)", () => {
-  it("14-MC-01: a closed collection is refused before the key-protected redemption — nothing consumed", async () => {
+  it("14-MC-01: Épure (open to every family, PO 2026-12-15) is accepted at the key-protected redemption", async () => {
     const d = deps({ found: entitlement({ offerId: "intemporel" }) });
+    const rawKey = generateActivationKey().rawKey;
 
     const result = await redeemActivationKey(d, {
       identity: IDENTITY,
-      rawActivationKey: generateActivationKey().rawKey,
+      rawActivationKey: rawKey,
       selectedSkin: "epure",
     });
 
-    expect(result).toEqual({ status: "collectionUnavailable" });
-    expect(d.redeemWithActivationKey).not.toHaveBeenCalled();
+    expect(result.status).toBe("redeemed");
+    expect(d.redeemWithActivationKey).toHaveBeenCalledWith(
+      expect.objectContaining({ skinId: "epure", expectedActivationKeyHash: hashOf(rawKey) }),
+    );
   });
 
   it("14-MC-02: without a choice, the offer's defaultSkin (Intemporel) is used — no selection screen", async () => {
