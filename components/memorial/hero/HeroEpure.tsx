@@ -6,9 +6,13 @@ import type { HeroContent, HeroCrop } from "@/types/hero";
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import {
   HERO_EPURE_BREAKPOINT_DESKTOP_PX,
+  HERO_EPURE_DATES_LETTER_SPACING_EM,
+  HERO_EPURE_DESKTOP_SEPARATOR_BOTTOM_PX,
   HERO_EPURE_LAYOUT,
+  HERO_EPURE_VERTICAL_BUDGET,
   epureNameScale,
   fitEpureNameScale,
+  fitEpurePhraseScale,
   type HeroEpureFormat,
 } from "@/config/hero-epure-tokens";
 import { SkinScope } from "@/components/memorial/SkinScope";
@@ -32,6 +36,15 @@ export interface HeroEpureProps {
   photo: { readUrl: string; crop?: HeroCrop | null } | null;
   language: Language;
 }
+
+/** 13-L3 — the hidden format's decor is never downloaded: in each
+ * format's <picture>, a first <source> matching the OTHER format's media
+ * resolves to this inline transparent pixel instead of the real file. */
+const NO_DOWNLOAD_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const HIDDEN_MEDIA: Record<HeroEpureFormat, string> = {
+  mobile: `(min-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX}px)`,
+  desktop: `(max-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX - 0.02}px)`,
+};
 
 const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeight: 0 };
 
@@ -77,6 +90,7 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
   const dates = formatHeroDateRange(hero.birth, hero.death, language);
   const name = hero.displayName ?? "";
   const nameScale = epureNameScale(name);
+  const phrase = hero.shortPhrase !== null && hero.shortPhrase !== "" ? hero.shortPhrase : null;
   const nameRefs = useRef<Record<HeroEpureFormat, HTMLParagraphElement | null>>({ mobile: null, desktop: null });
 
   // 13-L2-Q — the long-name order measured with the real font, on the
@@ -102,7 +116,31 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
         };
         const fitted = fitEpureNameScale(measure);
         el.style.setProperty("--epure-name-scale", String(fitted.scale));
+        fitPhrase(format, el);
       }
+    };
+    // 13-L3 — vertical budget, once the name rules are exhausted: the
+    // phrase shrinks (0,85, then the no-clipping safeguard). Measured on
+    // the text block, in the canvas's own pixels.
+    const fitPhrase = (format: HeroEpureFormat, nameEl: HTMLParagraphElement) => {
+      const text = nameEl.parentElement;
+      const canvasEl = text?.parentElement;
+      if (!text || !canvasEl) return;
+      text.style.removeProperty("--epure-phrase-scale");
+      if (text.querySelector("[data-hero-epure-phrase]") === null) return;
+      const budget = HERO_EPURE_VERTICAL_BUDGET[format];
+      const unit = canvasEl.getBoundingClientRect().width / HERO_EPURE_LAYOUT[format].canvasPx[0];
+      if (!(unit > 0)) return;
+      const overshootAt = (scale: number, limit: "budget" | "canvas") => {
+        text.style.setProperty("--epure-phrase-scale", String(scale));
+        const box = text.getBoundingClientRect();
+        const top = canvasEl.getBoundingClientRect().top;
+        const edge = limit === "budget" ? budget.budgetPx : budget.canvasLimitPx;
+        return budget.edge === "bottom" ? (box.bottom - top) / unit - edge : edge - (box.top - top) / unit;
+      };
+      const fitted = fitEpurePhraseScale(overshootAt);
+      text.style.setProperty("--epure-phrase-scale", String(fitted.scale));
+      text.dataset.heroEpurePhraseScale = String(fitted.scale);
     };
     fit();
     const media = typeof window.matchMedia === "function" ? window.matchMedia(`(min-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX}px)`) : null;
@@ -112,7 +150,7 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
       disposed = true;
       media?.removeEventListener?.("change", fit);
     };
-  }, [name]);
+  }, [name, phrase]);
 
   const photoLayer = (format: HeroEpureFormat) => {
     if (photo === null) return null;
@@ -163,19 +201,23 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
     const vars = {
       "--epure-canvas-w": layout.canvasPx[0],
       "--epure-name-scale": nameScale,
+      "--epure-dates-spacing": `${HERO_EPURE_DATES_LETTER_SPACING_EM[format]}em`,
+      "--epure-separator-bottom": layout.canvasPx[1] - HERO_EPURE_DESKTOP_SEPARATOR_BOTTOM_PX,
     } as CSSProperties;
     return (
       <div className={`${styles.canvas} ${format === "mobile" ? styles.canvasMobile : styles.canvasDesktop}`} style={vars} data-hero-epure-format={format}>
         <picture className={styles.layer}>
+          <source media={HIDDEN_MEDIA[format]} srcSet={NO_DOWNLOAD_PIXEL} />
           <source srcSet={ASSETS[format].paper[0]} type="image/avif" />
           <img src={ASSETS[format].paper[1]} alt="" className={styles.fill} draggable={false} />
         </picture>
         {photoLayer(format)}
         <picture className={styles.layer}>
+          <source media={HIDDEN_MEDIA[format]} srcSet={NO_DOWNLOAD_PIXEL} />
           <source srcSet={ASSETS[format].lineart[0]} type="image/avif" />
           <img src={ASSETS[format].lineart[1]} alt="" className={styles.fill} draggable={false} />
         </picture>
-        <div className={styles.text}>
+        <div className={styles.text} data-hero-epure-phrase-present={phrase !== null ? "true" : "false"} aria-hidden="true">
           <p
             className={styles.name}
             ref={(el) => {
@@ -187,7 +229,11 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
           {dates !== null && <p className={styles.dates}>{dates}</p>}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={ASSETS[format].separator} alt="" className={styles.separator} draggable={false} />
-          {hero.shortPhrase !== null && hero.shortPhrase !== "" && <p className={styles.phrase}>{hero.shortPhrase}</p>}
+          {phrase !== null && (
+            <p className={styles.phrase} data-hero-epure-phrase="">
+              {phrase}
+            </p>
+          )}
         </div>
       </div>
     );
@@ -201,6 +247,14 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
         data-hero-renderer="epure"
       >
         {photo !== null && <span className={styles.srOnly} role="img" aria-label={translate(language, "hero.photoAlt")} />}
+        {/* 13-L3 — QG D3: the Hero's name is the Memorial's only <h1>. The
+            two drawn compositions are presentation only (aria-hidden); the
+            accessible text is given once, whatever the format shown. */}
+        <div className={styles.srOnly}>
+          <h1>{name}</h1>
+          {dates !== null && <p>{dates}</p>}
+          {phrase !== null && <p>{phrase}</p>}
+        </div>
         {canvas("mobile")}
         {canvas("desktop")}
       </section>
