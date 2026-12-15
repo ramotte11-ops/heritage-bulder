@@ -188,7 +188,7 @@ describe("loadMemorialPreviewAction — the saved draft, assembled for real", ()
     expect(result.status).toBe("ready");
     if (result.status !== "ready") return;
     expect(result.assembled.sections.map(({ rendererKey }) => rendererKey))
-      .toEqual(["HeroEpure", "DeathNoticeEpure", "CeremonyEpure", "RecitDeVieEpure", "TraditionsEpure"]);
+      .toEqual(["HeroEpure", "DeathNoticeEpure", "CeremonyEpure", "RecitDeVieEpure", "TraditionsEpure", "SymbolicOfferingsV1Section"]);
     expect(result.assembled.sections[0]?.props).toMatchObject({ photo: { readUrl: FIXTURE_READ_URL } });
     expect(result.publication?.republication).toBe("ready");
   });

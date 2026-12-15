@@ -9,6 +9,7 @@ import {
   type PublicationProjection,
 } from "./publication-policy";
 import { traditionsConfirmationAnswer } from "@/lib/builder/guided-flow/traditions-step";
+import { SECTION_RENDERERS } from "@/config/memorial-section-renderers";
 
 function mediaId(index: number): string {
   return `00000000-0000-4000-8000-${index.toString().padStart(12, "0")}`;
@@ -246,6 +247,19 @@ describe("M1-B1 publication policy", () => {
     expect(publicRenderers).toContain('"SymbolicOfferingsV1Section"');
     expect(premiumSectionIds).toBeDefined();
     expect(premiumSectionIds).not.toContain('"symbolicOfferings"');
+  });
+
+  it("13-L5 (anti-R01): every renderer the registry serves, in any collection, is a public renderer", () => {
+    const source = readFileSync(new URL("./publication-policy.ts", import.meta.url), "utf8");
+    const publicRenderers = source.match(
+      /const PUBLIC_RENDERERS:[\s\S]*?new Set\(\[([\s\S]*?)\]\);/,
+    )?.[1];
+    expect(publicRenderers).toBeDefined();
+    const served = Object.entries(SECTION_RENDERERS).flatMap(([sectionId, bySkin]) =>
+      Object.entries(bySkin ?? {}).map(([skin, key]) => `${sectionId}.${skin}=${key}`));
+    const missing = served.filter((entry) => !publicRenderers!.includes(`"${entry.split("=")[1]}"`));
+    expect(served.some((entry) => entry.includes(".epure="))).toBe(true);
+    expect(missing).toEqual([]);
   });
 
   it("preserves the private source byte-for-byte and shares no gallery references", () => {
