@@ -29,7 +29,13 @@
  */
 
 export type ContributionsFormat = "desktop" | "mobile";
-export type ContributionsTheme = "light" | "dark";
+export type ContributionsTheme = "light" | "dark" | "epure";
+/**
+ * 13-L5 — les thèmes RELEVÉS sur les Masters Intemporel (Light, Dark). Épure
+ * n'y figure pas : ses ancrages, formats et en-tête sont dans
+ * `contributions-epure-v1.ts`, lus par le même moteur.
+ */
+export type ContributionsIntemporelTheme = "light" | "dark";
 export type ContributionsSceneState = "with-contributions" | "empty";
 export type ContributionsSlotId = "R1" | "R2" | "C1" | "P1";
 export type ContributionsCardFormat = "condolence" | "story-tall" | "story-wide" | "polaroid";
@@ -125,7 +131,7 @@ export interface MasterItem {
   zIndex: number;
 }
 
-export const CONTRIBUTIONS_MASTER_ITEMS: Record<ContributionsFormat, Record<ContributionsTheme, Record<ContributionsSlotId, MasterItem>>> = {
+export const CONTRIBUTIONS_MASTER_ITEMS: Record<ContributionsFormat, Record<ContributionsIntemporelTheme, Record<ContributionsSlotId, MasterItem>>> = {
   desktop: {
     light: {
       R1: { format: "story-tall", corners: [{ x: 32, y: 352 }, { x: 415, y: 343 }, { x: 440, y: 688 }, { x: 62, y: 717 }], center: { x: 237.2, y: 525.0 }, size: { width: 381.1, height: 356.1 }, rotationDeg: -2.9, zIndex: 10 },
@@ -167,7 +173,7 @@ export const CONTRIBUTIONS_MASTER_ITEMS: Record<ContributionsFormat, Record<Cont
  * aux deux récits et au Polaroid pour un contrat unique). Desktop et Mobile
  * gardent chacun leurs formats (responsive). Arrondi au pixel.
  */
-export const CONTRIBUTIONS_FORMAT_REFERENCE_THEME: ContributionsTheme = "dark";
+export const CONTRIBUTIONS_FORMAT_REFERENCE_THEME: ContributionsIntemporelTheme = "dark";
 
 const referenceSize = (frame: ContributionsFormat, slot: ContributionsSlotId) => {
   const s = CONTRIBUTIONS_MASTER_ITEMS[frame][CONTRIBUTIONS_FORMAT_REFERENCE_THEME][slot].size;
@@ -236,7 +242,7 @@ export interface ChromeLayout {
   seal: { center: Pt; diameter: number };
 }
 
-export const CONTRIBUTIONS_CHROME: Record<ContributionsSceneState, Record<ContributionsFormat, Record<ContributionsTheme, ChromeLayout>>> = {
+export const CONTRIBUTIONS_CHROME: Record<ContributionsSceneState, Record<ContributionsFormat, Record<ContributionsIntemporelTheme, ChromeLayout>>> = {
   "with-contributions": {
     desktop: {
       light: {

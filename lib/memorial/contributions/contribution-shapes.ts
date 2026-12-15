@@ -67,8 +67,20 @@ function hull(rects: readonly Rect[]): Rect {
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }
 
-export function cardLayout(format: ContributionTextFormat, paper: { width: number; height: number }): CardLayout {
-  const spec = CONTRIBUTIONS_TEXT_CARD_FORMATS[format];
+/**
+ * 13-L5 — zones d'une carte, en fractions du papier. Absentes : celles des
+ * Masters Intemporel (`CONTRIBUTIONS_TEXT_CARD_FORMATS`). Une collection
+ * (Épure) fournit les siennes par sa géométrie ; le moteur est le même.
+ */
+export interface CardZones {
+  body: Zone;
+  signature: Zone;
+  overline: Zone | null;
+  ornaments: readonly Zone[];
+}
+
+export function cardLayout(format: ContributionTextFormat, paper: { width: number; height: number }, zones?: CardZones): CardLayout {
+  const spec = zones ?? CONTRIBUTIONS_TEXT_CARD_FORMATS[format];
   const { width: w, height: h } = paper;
   const body = zoneRect(spec.body, w, h);
   const signature = zoneRect(spec.signature, w, h);
@@ -94,9 +106,14 @@ function polygonBox(poly: Point[]): [number, number, number, number] {
 }
 
 /** Forme CARTE au centre témoin du slot. `s` est ignoré : une carte n'est jamais mise à l'échelle. */
-export function cardShape(v: V2Slot, format: ContributionTextFormat, frameOrSize: ContributionsFormat | { width: number; height: number }): GroupShape<ContributionShapeLayout> {
+export function cardShape(
+  v: V2Slot,
+  format: ContributionTextFormat,
+  frameOrSize: ContributionsFormat | { width: number; height: number },
+  zones?: CardZones,
+): GroupShape<ContributionShapeLayout> {
   // Repère (format commun M4.2) ou taille explicite (géométrie exploratoire M5-B).
-  const card = cardLayout(format, typeof frameOrSize === "string" ? cardPaperSize(format, frameOrSize) : frameOrSize);
+  const card = cardLayout(format, typeof frameOrSize === "string" ? cardPaperSize(format, frameOrSize) : frameOrSize, zones);
   const slot = v2SlotToA13(v);
   const outer0 = slotRectToCanvas(slot, card.paper);
   const photo0 = slotRectToCanvas(slot, paperToLocal(card, card.protectedText));

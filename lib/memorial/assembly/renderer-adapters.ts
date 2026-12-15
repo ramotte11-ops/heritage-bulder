@@ -493,7 +493,8 @@ export const adaptContributionsV1Section: RendererAdapter<"ContributionsV1Sectio
   const hero = inspectHero(context.content);
   const name = hero.status === "valid" ? (hero.hero.displayName ?? "").trim() : "";
   const displayName = name !== "" ? name : null;
-  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, displayName, features: settings.features } };
+  // 13-L5 — même moteur, habillage de la collection (Épure seulement : Intemporel inchangé).
+  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, displayName, features: settings.features, ...epureDress(context.skin) } };
 };
 
 /**

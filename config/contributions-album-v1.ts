@@ -1,4 +1,5 @@
 import type { ContributionsSlotId, ContributionsTheme } from "@/config/contributions-master-measurements";
+import { CONTRIBUTIONS_EPURE_ALBUM_BACKGROUND, CONTRIBUTIONS_EPURE_CARD_ZONES } from "@/config/contributions-epure-v1";
 import { CONTRIBUTIONS_FRAMES } from "@/config/contributions-master-measurements";
 import { CONTRIBUTIONS_MOBILE_BACKGROUND, CONTRIBUTIONS_MOBILE_FRAME_WIDTH } from "@/config/contributions-mobile-v1";
 import { masterGeometry, type ContributionsGeometry } from "@/lib/memorial/contributions/contributions-scene";
@@ -81,6 +82,7 @@ function desktopPlate(theme: ContributionsTheme, phase: ContributionsAlbumPhase)
     band: { x0: master.safeX[0], y0: DESKTOP_BAND_INSET_Y, x1: master.safeX[1], y1: H - DESKTOP_BAND_INSET_Y },
     safeX: master.safeX,
     hitTargetPx: master.hitTargetPx,
+    ...(master.cardZones ? { cardZones: master.cardZones } : {}),
   };
 }
 
@@ -124,6 +126,8 @@ function mobilePlate(theme: ContributionsTheme, phase: ContributionsAlbumPhase):
     band: { x0: 16, y0: MOBILE_BAND_INSET_Y, x1: 925, y1: H - MOBILE_BAND_INSET_Y },
     safeX: [16, 925],
     hitTargetPx: Math.ceil(44 / (320 / W)),
+    // 13-L5 : les cartes Épure gardent leurs zones (C09) dans l'Album.
+    ...(theme === "epure" ? { cardZones: CONTRIBUTIONS_EPURE_CARD_ZONES } : {}),
   };
 }
 
@@ -178,9 +182,12 @@ export const CONTRIBUTIONS_ALBUM_BACKGROUND: Record<ContributionsAlbumFrame, Rec
       middleHeight: 200,
       bottomHeight: 241,
     },
+    // 13-L5 — Épure : haut 480, milieu périodique 240, bas 341 (C09).
+    epure: { ...CONTRIBUTIONS_EPURE_ALBUM_BACKGROUND },
   },
   mobile: {
     light: { ...CONTRIBUTIONS_MOBILE_BACKGROUND.light },
     dark: { ...CONTRIBUTIONS_MOBILE_BACKGROUND.dark },
+    epure: { ...CONTRIBUTIONS_MOBILE_BACKGROUND.epure },
   },
 };

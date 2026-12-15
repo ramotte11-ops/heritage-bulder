@@ -27,9 +27,14 @@ function withVideos(): MemorialContent {
   } as unknown as MemorialContent;
 }
 
+function withContributions(): MemorialContent {
+  return { ...fullAnnouncementWithTraditions(), contributions: { features: { condolences: true, stories: true, photos: true } } } as unknown as MemorialContent;
+}
+
 const SHARED = [
   { key: "VideoHommageV1Section", content: withVideos },
   { key: "SymbolicOfferingsV1Section", content: fullAnnouncementWithTraditions },
+  { key: "ContributionsV1Section", content: withContributions },
 ] as const;
 
 describe("13-L5 — one engine, two dresses (media rubriques)", () => {

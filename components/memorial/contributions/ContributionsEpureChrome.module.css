@@ -1,0 +1,106 @@
+/*
+ * 13-L5 — en-tête et actions Épure des Contributions (jetons C09).
+ * --u = 1 px source, posé par la scène. Polices posées par la rubrique :
+ * EB Garamond SemiBold (titre), Regular / Italic (sous-titre, boutons).
+ */
+
+.ornament {
+  position: absolute;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.rule {
+  position: absolute;
+  pointer-events: none;
+}
+
+.title {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: visible;
+  font-family: var(--font-heritage-avis-name), "EB Garamond", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #002b37;
+}
+
+.subtitle {
+  position: absolute;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-weight: 400;
+  color: #011b30;
+}
+
+.italic {
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-style: italic;
+}
+
+/* Mobile : lignes de base du Master, deux lignes (trois au plus). */
+.wrap {
+  align-items: flex-start;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.primary,
+.secondary {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  margin: 0;
+  padding: 0;
+  border-radius: 999px;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.primary {
+  background: #01505a;
+  color: #f8fafa;
+  border: 0;
+  box-shadow: 0 calc(var(--u) * 3) calc(var(--u) * 8) rgba(1, 40, 50, 0.18);
+}
+
+.primary:hover {
+  background: #01606b;
+}
+
+.secondary {
+  background: transparent;
+  color: #12394a;
+  border: max(1px, calc(var(--u) * 1.6)) solid #023443;
+}
+
+.secondary:hover {
+  background: rgba(2, 52, 67, 0.05);
+}
+
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: max(2px, calc(var(--u) * 2.5)) solid #d3583b;
+  outline-offset: max(2px, calc(var(--u) * 4));
+}
+
+.quill {
+  height: 1.5em;
+  width: auto;
+  flex: none;
+}

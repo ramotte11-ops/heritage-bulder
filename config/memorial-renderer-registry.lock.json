@@ -29,7 +29,8 @@
       "epure": "SymbolicOfferingsV1Section"
     },
     "testimonials": {
-      "intemporel": "ContributionsV1Section"
+      "intemporel": "ContributionsV1Section",
+      "epure": "ContributionsV1Section"
     },
     "video": {
       "intemporel": "VideoHommageV1Section",

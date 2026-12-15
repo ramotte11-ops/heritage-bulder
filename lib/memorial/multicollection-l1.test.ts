@@ -143,6 +143,7 @@ describe("13-L1 — renderer registry guarantees (contrat V1.1 § 3.10 bis)", ()
     traditions: "TraditionsEpure",
     video: "VideoHommageV1Section",
     symbolicOfferings: "SymbolicOfferingsV1Section",
+    testimonials: "ContributionsV1Section",
   };
 
   it("13-L2/13-L4: only the shipped Épure renderers serve Épure; every other adapter refuses Épure (skinMismatch, fail closed)", () => {

@@ -32,3 +32,56 @@
   font-style: italic;
   color: var(--card-text);
 }
+
+/* ── 13-L5 — état vide Épure (proposition C09) ─────────────────────────── */
+
+.epureCard {
+  position: absolute;
+  background-size: calc(var(--u) * 1100) auto;
+  background-position: center;
+  border-radius: calc(var(--u) * 2);
+  filter: drop-shadow(0 calc(var(--u) * 5) calc(var(--u) * 7) rgba(40, 30, 20, 0.24));
+}
+
+.epureCardText {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.epureWelcome,
+.epureInvitation {
+  margin: 0;
+  text-wrap: balance;
+  line-height: 1.3;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  color: #143140;
+}
+
+.epureInvitation {
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-style: italic;
+  color: #011b30;
+}
+
+.epureHeart {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 12);
+}
+
+.epureHeart > span {
+  display: block;
+  background: #1c313e;
+}
+
+.epureSprig {
+  position: absolute;
+  object-fit: contain;
+  pointer-events: none;
+}

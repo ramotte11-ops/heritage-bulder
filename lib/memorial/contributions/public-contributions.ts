@@ -71,8 +71,9 @@ export type ContributionsPublicState =
   /** 1 à 3 : toutes ; dès 4 : la scène M5 et « Voir tous ». */
   | { kind: "contributions"; viewAll: boolean };
 
-export function contributionsPublicState(categories: ContributionFeatures, total: number): ContributionsPublicState {
+/** `viewAllFrom` : seuil de la collection (`contributionsViewAllFrom`) ; Intemporel par défaut. */
+export function contributionsPublicState(categories: ContributionFeatures, total: number, viewAllFrom: number = CONTRIBUTIONS_VIEW_ALL_FROM): ContributionsPublicState {
   if (!categories.condolences && !categories.stories && !categories.photos) return { kind: "closed" };
   if (total <= 0) return { kind: "empty" };
-  return { kind: "contributions", viewAll: total >= CONTRIBUTIONS_VIEW_ALL_FROM };
+  return { kind: "contributions", viewAll: total >= viewAllFrom };
 }

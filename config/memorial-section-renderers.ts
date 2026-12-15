@@ -98,7 +98,7 @@ export const SECTION_RENDERERS: Readonly<
   traditions: { intemporel: "TraditionsV2", epure: "TraditionsEpure" },
   gallery: { intemporel: "GalleryIntemporel" },
   symbolicOfferings: { intemporel: "SymbolicOfferingsV1Section", epure: "SymbolicOfferingsV1Section" },
-  testimonials: { intemporel: "ContributionsV1Section" },
+  testimonials: { intemporel: "ContributionsV1Section", epure: "ContributionsV1Section" },
   video: { intemporel: "VideoHommageV1Section", epure: "VideoHommageV1Section" },
 };
 
@@ -126,7 +126,7 @@ export const RENDERER_SKINS: Readonly<Record<RendererKey, readonly Skin[]>> = {
   TraditionsV2: ["intemporel"],
   GalleryIntemporel: ["intemporel"],
   SymbolicOfferingsV1Section: ["intemporel", "epure"],
-  ContributionsV1Section: ["intemporel"],
+  ContributionsV1Section: ["intemporel", "epure"],
   VideoHommageV1Section: ["intemporel", "epure"],
 };
 

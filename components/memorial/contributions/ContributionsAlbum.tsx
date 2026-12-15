@@ -10,6 +10,8 @@ import type { ContributionContent } from "./ContributionsSceneDesktop";
 import { PreviewCard, PreviewPolaroid, ReadingSheet, type ContributionPreviewType, type OpenedContribution } from "./ContributionCards";
 import base from "./ContributionsSceneMobile.module.css";
 import styles from "./ContributionsAlbum.module.css";
+import { CONTRIBUTIONS_EPURE_FILES } from "@/config/contributions-epure-v1";
+import { ContributionsDressProvider } from "./contributions-dress";
 
 /**
  * M6 — ALBUM COMPLET des Contributions des proches : toutes les
@@ -83,11 +85,12 @@ export function ContributionsAlbum({ frame, theme, items, contents, title, subti
   } as CSSProperties;
 
   return (
+    <ContributionsDressProvider theme={theme} frame={frame}>
     <div className={styles.frame} data-contributions-album={frame} data-album-status={album.status} data-album-count={album.total} data-theme-variant={theme}>
       <section className={`${styles.stage} ${styles[frame]}`} style={vars} aria-labelledby="contributions-album-title">
         <header className={styles.header}>
           {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
-          <img className={styles.emblem} src={ASSETS.emblem[theme]} alt="" />
+          <img className={styles.emblem} src={theme === "epure" ? CONTRIBUTIONS_EPURE_FILES.emblem : ASSETS.emblem[theme]} alt="" />
           <h2 id="contributions-album-title" className={styles.title}>
             {title}
           </h2>
@@ -95,7 +98,7 @@ export function ContributionsAlbum({ frame, theme, items, contents, title, subti
           <div className={styles.divider} aria-hidden="true">
             <span />
             {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
-            <img src={ASSETS.dividerSprig[theme]} alt="" />
+            <img src={theme === "epure" ? CONTRIBUTIONS_EPURE_FILES.dividerSprig : ASSETS.dividerSprig[theme]} alt="" />
             <span />
           </div>
         </header>
@@ -116,6 +119,7 @@ export function ContributionsAlbum({ frame, theme, items, contents, title, subti
       </section>
       {opened ? <ReadingSheet opened={opened} onClose={close} /> : null}
     </div>
+    </ContributionsDressProvider>
   );
 }
 
