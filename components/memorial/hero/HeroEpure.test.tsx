@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import type { HeroContent } from "@/types/hero";
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
-import { epureNameScale, HERO_EPURE_LAYOUT } from "@/config/hero-epure-tokens";
+import { epureNameScale, fitEpurePhraseScale, HERO_EPURE_LAYOUT } from "@/config/hero-epure-tokens";
 
 vi.mock("next/font/google", () => ({
   Allura: () => ({ variable: "--font-heritage-contributions-signature-mock", className: "" }),
@@ -46,11 +46,54 @@ describe("HeroEpure — Hero Épure Light V1.1 FINAL", () => {
     expect(container.querySelector("[data-skin='epure'], [data-heritage-skin='epure']")).not.toBeNull();
   });
 
-  it("le texte est en HTML : nom, dates, phrase", () => {
+  it("le texte est en HTML : nom, dates, phrase (deux compositions dessinées + une version accessible)", () => {
     const { getAllByText } = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" />);
-    expect(getAllByText("Élise Martin")).toHaveLength(2);
-    expect(getAllByText("1948 – 2023")).toHaveLength(2);
-    expect(getAllByText("Toujours dans nos cœurs")).toHaveLength(2);
+    expect(getAllByText("Élise Martin")).toHaveLength(3);
+    expect(getAllByText("1948 – 2023")).toHaveLength(3);
+    expect(getAllByText("Toujours dans nos cœurs")).toHaveLength(3);
+  });
+
+  it("13-L3 — QG D3 : le nom est l'unique <h1>, donné une seule fois ; les compositions dessinées sont de présentation", () => {
+    const { container, getByRole, getAllByRole } = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" />);
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(getByRole("heading", { level: 1 }).textContent).toBe("Élise Martin");
+    for (const format of ["mobile", "desktop"]) {
+      const text = container.querySelector(`[data-hero-epure-format='${format}'] [data-hero-epure-phrase-present]`);
+      expect(text?.getAttribute("aria-hidden")).toBe("true");
+    }
+  });
+
+  it("13-L3 — le décor du format masqué n'est jamais téléchargé (papier et Line Art)", () => {
+    const { container } = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" />);
+    const expected = { mobile: "(min-width: 960px)", desktop: "(max-width: 959.98px)" } as const;
+    for (const format of ["mobile", "desktop"] as const) {
+      const pictures = container.querySelectorAll(`[data-hero-epure-format='${format}'] picture`);
+      expect(pictures).toHaveLength(2);
+      for (const picture of pictures) {
+        const first = picture.querySelector("source");
+        expect(first?.getAttribute("media")).toBe(expected[format]);
+        expect(first?.getAttribute("srcset")).toMatch(/^data:image\/gif;base64,/);
+      }
+    }
+  });
+
+  it("13-L3 — Desktop sans phrase : le bloc garde les positions du master (séparateur ancré à y 473)", () => {
+    const { container } = render(<HeroEpure hero={{ ...HERO, shortPhrase: null }} photo={PHOTO} language="fr" />);
+    const desktop = container.querySelector<HTMLElement>("[data-hero-epure-format='desktop']");
+    expect(desktop?.style.getPropertyValue("--epure-separator-bottom")).toBe("468");
+    expect(desktop?.querySelector("[data-hero-epure-phrase-present]")?.getAttribute("data-hero-epure-phrase-present")).toBe("false");
+    expect(container.querySelector("[data-hero-epure-phrase]")).toBeNull();
+    const withPhrase = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" />).container;
+    expect(withPhrase.querySelector("[data-hero-epure-phrase-present='true']")).not.toBeNull();
+  });
+
+  it("13-L3 — espacement des dates calibré sur la largeur d'encre du master", () => {
+    const { container } = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" />);
+    const spacing = (format: string) =>
+      container.querySelector<HTMLElement>(`[data-hero-epure-format='${format}']`)?.style.getPropertyValue("--epure-dates-spacing");
+    expect(spacing("mobile")).toBe("0.163em");
+    expect(spacing("desktop")).toBe("0.22em");
   });
 
   it("E2H : un seul cadrage ; le champ photo Desktop est la fenêtre mobile à 995 px de large", () => {
@@ -93,5 +136,18 @@ describe("HeroEpure — Hero Épure Light V1.1 FINAL", () => {
     expect(epureNameScale("Marie-Hélène Dup")).toBeCloseTo(0.76, 2);
     expect(epureNameScale("Marie-Hélène Dupont-Lefèvre")).toBe(0.76);
     expect(epureNameScale("Marie-Hélène Dupont-Lefèvre de la Tour")).toBe(0.68);
+  });
+
+  it("13-L3 — budget vertical : la phrase réduit jusqu'à 0,85 ; au-delà, seulement pour ne jamais sortir du canevas (plancher 0,6)", () => {
+    // Dans le budget : rien ne change.
+    expect(fitEpurePhraseScale(() => -1)).toEqual({ scale: 1, safeguard: false });
+    // Budget dépassé de 10 px, résorbé à 0,9 : on s'arrête là.
+    expect(fitEpurePhraseScale((scale, limit) => (limit === "budget" ? (scale - 0.9) * 100 : -50))).toEqual({ scale: 0.9, safeguard: false });
+    // Budget toujours dépassé, mais dans le canevas : 0,85 et la marge de sécurité est consommée.
+    expect(fitEpurePhraseScale((_scale, limit) => (limit === "budget" ? 20 : -20))).toEqual({ scale: 0.85, safeguard: false });
+    // Hors du canevas même à 0,85 : garde-fou jusqu'à rentrer (0,7 ici).
+    expect(fitEpurePhraseScale((scale, limit) => (limit === "budget" ? 40 : (scale - 0.7) * 100))).toEqual({ scale: 0.7, safeguard: true });
+    // Jamais sous 0,6.
+    expect(fitEpurePhraseScale(() => 999)).toEqual({ scale: 0.6, safeguard: true });
   });
 });

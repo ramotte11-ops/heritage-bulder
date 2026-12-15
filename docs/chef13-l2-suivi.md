@@ -352,11 +352,59 @@ toutes à 0. Commit `19451782e28da57a63d429b7f88aeabe66ab637a`.
   8 ignorés).
 - Rapport final L2 + addendum R1 versés dans `docs/chef13-l2-rapport-final.md`.
 
+## L2-II — fusion (mission 13-L2-II)
+
+- PR #162 fusionnée dans main : `d67bd13a6982cbb8a478a26341a91a7fc66a127e`
+  (`[skip netlify]`, production Netlify inchangée).
+- Migration 89 installée sur Supabase B par le Chef 13 (SQL Editor, paquet
+  00/01/99/R1) ; aucune action distante d'Opus.
+
+## L3 — finalisation du Hero Épure (mission 13-L3)
+
+Branche locale `opus/chef13-l3-hero-epure`, depuis `origin/main` `d67bd13`.
+Inventaire ciblé du Hero Épure V1.1 contre les Masters, puis correction des
+seuls écarts (aucune refonte, aucun choix artistique rouvert, recadrage et
+limites de dézoom inchangés). Aucune migration nécessaire.
+
+Écarts corrigés (unités canvas 941×1672 / 1672×941) :
+
+| Écart constaté | Avant | Après | Master |
+|---|---|---|---|
+| Encre des dates « 1948 – 2023 », Mobile | 364 | 338,1 | 338 |
+| Encre des dates, Desktop | 374 (0,22 em conservé) | 375,4 | 374 |
+| Desktop sans phrase : séparateur | 511–559 | 425–473 | 425–473 |
+| Mobile, nom 3 lignes + phrase 2 lignes : bas | 1723 (rogné) | 1670,8 | ≤ 1672 |
+| Desktop, même cas : haut | −5,6 (rogné) | 17,8 | ≥ 0 |
+| Mobile, nom 2 lignes + phrase 2 lignes : bas | hors budget | 1636,5 | budget 1632 / canvas 1672 |
+| Images de décor téléchargées | 8 | 6 | — |
+| `<h1>` | lecture multiple du texte dessiné | un seul `<h1>` (copie accessible unique) | D3 |
+
+- Phrase : réduction par pas de 0,01 jusqu'à 0,85 (contrat
+  `shrinkIfBudgetExceeded`) ; si le bloc sort encore du canvas, garde-fou
+  jusqu'à 0,60 (`data-hero-epure-phrase-scale`). Mesure faite après l'ajustement
+  du nom, dans le même `useLayoutEffect`.
+- Le format masqué (papier, Line Art) n'est plus téléchargé : `<source>`
+  media inverse pointant un pixel transparent.
+- Texte dessiné `aria-hidden` ; nom, dates et phrase exposés une seule fois.
+- Fichiers : `config/hero-epure-tokens.ts`,
+  `components/memorial/hero/HeroEpure.tsx`, `HeroEpure.module.css`,
+  `HeroEpure.test.tsx` (11 tests).
+- Vérification visuelle : rendu réel par `assembleMemorial` →
+  `MemorialAssembly` (chaîne commune aperçu privé / page publique), révélation,
+  double cadrage, Intemporel clair et sombre (non-régression), 390 et 1440 px,
+  0 erreur console, 1 `<h1>` par page. Planches Master | runtime | superposition :
+  séparateur, cœur et dates superposés aux Masters ; nom plus large en Playfair
+  réelle (écart connu L2-Q, absorbé par l'ajustement) ; tiret des dates Desktop
+  légèrement plus court que le Master (glyphe « – » d'Inter, non modifié).
+- Six commandes AGENTS.md : toutes à 0 (430 fichiers, 7712 tests passés,
+  8 ignorés ; lint 0 erreur, 3 avertissements préexistants hors Hero).
+
 ## Point de reprise
 
-L2 intégrée sur sa branche officielle et poussée ; PR ouverte vers main.
-STOP fusion, migration distante et déploiement jusqu'à validation QG.
-Épure reste fermée aux familles. L3 non engagée.
+L3 réalisée sur branche locale, commit local seulement : aucun push, aucune PR,
+aucun déploiement, aucune migration. Épure reste fermée aux familles
+(`openToFamilies = false`, `COLLECTION_ACCEPTANCE_OWNER_IDS = []`). L4 non
+engagée.
 
 ## Restant (hors périmètre L2, dépendances)
 

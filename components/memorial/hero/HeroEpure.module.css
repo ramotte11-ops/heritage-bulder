@@ -86,6 +86,12 @@
   bottom: calc(var(--u) * 382.1);
 }
 
+/* 13-L3 — no phrase: the block keeps the master's positions, anchored on
+ * the separator's bottom (y 473) instead of the phrase's last baseline. */
+.canvasDesktop .text[data-hero-epure-phrase-present="false"] {
+  bottom: calc(var(--u) * var(--epure-separator-bottom));
+}
+
 .name {
   margin: 0;
   font-family: var(--font-heritage-serif), "Playfair Display", serif;
@@ -109,7 +115,8 @@
   font-family: var(--font-heritage-sans), "Inter", sans-serif;
   font-weight: 400;
   line-height: 1;
-  letter-spacing: 0.22em;
+  /* 13-L3 — calibrated to the master's ink width (see the tokens). */
+  letter-spacing: var(--epure-dates-spacing, 0.22em);
   white-space: nowrap;
 }
 
@@ -149,12 +156,12 @@
 
 .canvasMobile .phrase {
   margin-top: calc(var(--u) * 8.2);
-  font-size: calc(var(--u) * 70.9);
+  font-size: calc(var(--u) * 70.9 * var(--epure-phrase-scale, 1));
 }
 
 .canvasDesktop .phrase {
   margin-top: calc(var(--u) * 8);
-  font-size: calc(var(--u) * 67.7);
+  font-size: calc(var(--u) * 67.7 * var(--epure-phrase-scale, 1));
 }
 
 .srOnly {

@@ -71,3 +71,56 @@ export function fitEpureNameScale(measureLinesAt: (scale: number) => number): { 
   }
   return { scale, lines };
 }
+
+/**
+ * 13-L3 — vertical budget (contrats typographiques V1.1, `verticalBudget`
+ * et `phrase.shrinkIfBudgetExceeded`), in canvas pixels: Mobile grows down
+ * (block bottom ≤ 1632), Desktop grows up (block top ≥ 48). Once the name
+ * rules are exhausted, the phrase shrinks down to 0,85 × nominal.
+ *
+ * Beyond the contract, one safeguard only: text is never clipped by the
+ * canvas. If the block still leaves the canvas at 0,85 (a three-line name
+ * and a two-line phrase — exceptional), the phrase keeps shrinking just as
+ * far as needed, never below 0,6. Inside the canvas, the safety margin is
+ * consumed rather than shrinking further.
+ */
+export const HERO_EPURE_VERTICAL_BUDGET = {
+  mobile: { edge: "bottom", budgetPx: 1632, canvasLimitPx: 1672 },
+  desktop: { edge: "top", budgetPx: 48, canvasLimitPx: 0 },
+} as const satisfies Record<HeroEpureFormat, { edge: "bottom" | "top"; budgetPx: number; canvasLimitPx: number }>;
+
+export const HERO_EPURE_PHRASE_MIN = 0.85;
+export const HERO_EPURE_PHRASE_SAFEGUARD_MIN = 0.6;
+
+/** Desktop without a phrase: the block keeps the master's positions — the
+ * separator's bottom stays at y 473 (contrat, `separator.viewBoxCanvas`). */
+export const HERO_EPURE_DESKTOP_SEPARATOR_BOTTOM_PX = 473;
+
+/**
+ * Dates letter-spacing, calibrated with the real Inter 400 to the master's
+ * ink width of « 1948 – 2023 » (contrats : 338 px Mobile, 374 px Desktop;
+ * `letterSpacingEmStart` 0,22 was the starting point to calibrate).
+ */
+export const HERO_EPURE_DATES_LETTER_SPACING_EM = { mobile: 0.163, desktop: 0.22 } as const;
+
+/**
+ * `overshootAt(scale)` lays the phrase out at a scale and answers by how
+ * many canvas pixels the block passes the given limit (≤ 0 = inside).
+ * Shrinks by 0,01 steps: first to the budget down to 0,85, then — only if
+ * the block still leaves the canvas — to the canvas down to 0,6.
+ */
+export function fitEpurePhraseScale(
+  overshootAt: (scale: number, limit: "budget" | "canvas") => number,
+): { scale: number; safeguard: boolean } {
+  const step = 0.01;
+  let scale = 1;
+  while (overshootAt(scale, "budget") > 0 && scale > HERO_EPURE_PHRASE_MIN) {
+    scale = Math.max(HERO_EPURE_PHRASE_MIN, Math.round((scale - step) * 100) / 100);
+  }
+  let safeguard = false;
+  while (overshootAt(scale, "canvas") > 0 && scale > HERO_EPURE_PHRASE_SAFEGUARD_MIN) {
+    safeguard = true;
+    scale = Math.max(HERO_EPURE_PHRASE_SAFEGUARD_MIN, Math.round((scale - step) * 100) / 100);
+  }
+  return { scale, safeguard };
+}
