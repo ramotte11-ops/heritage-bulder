@@ -1210,10 +1210,14 @@ describe("GuestBuilderRuntime", () => {
         revokeObjectUrl={revokeObjectUrl}
       />,
     );
-    await screen.findByRole("button", { name: "Continuer avec cette ambiance" });
+    // Épure ouverte à toutes les familles (décision PO 2026-12-15) : T08 commence
+    // par la sélection artistique ; la famille choisit Intemporel.
+    fireEvent.click(await screen.findByRole("radio", { name: /Intemporel/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Découvrir mon hommage" }));
+    await screen.findByRole("button", { name: "Continuer avec cette collection" });
     expect(first.container.querySelectorAll('img[src="blob:guest-reveal"]')).toHaveLength(3);
     fireEvent.click(screen.getByRole("radio", { name: "Sombre" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette ambiance" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
 
     await screen.findByRole("heading", { name: translate("fr", "ceremony.momentTitle") });
     expect(store.value?.skinVariant).toBe("dark");
@@ -1232,7 +1236,7 @@ describe("GuestBuilderRuntime", () => {
       />,
     );
     await screen.findByRole("heading", { name: translate("fr", "ceremony.momentTitle") });
-    expect(screen.queryByRole("button", { name: "Continuer avec cette ambiance" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continuer avec cette collection" })).toBeNull();
     expect(createObjectUrl).toHaveBeenCalledOnce();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -1719,10 +1723,10 @@ describe("GuestBuilderRuntime", () => {
 
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "preview.view") }));
       fireEvent.click(await screen.findByRole("button", { name: translate("fr", "preview.changeAmbiance") }));
-      await screen.findByRole("button", { name: translate("fr", "hero.revealConfirm") });
+      await screen.findByRole("button", { name: translate("fr", "hero.changeStyleConfirm") });
       expect(screen.getByText(translate("fr", "journey.revisingFromPreview"))).toBeTruthy();
       fireEvent.click(screen.getByRole("radio", { name: translate("fr", "hero.ambianceDark") }));
-      fireEvent.click(screen.getByRole("button", { name: translate("fr", "hero.revealConfirm") }));
+      fireEvent.click(screen.getByRole("button", { name: translate("fr", "hero.changeStyleConfirm") }));
 
       await vi.waitFor(() => expect(view.container.querySelector("[data-memorial-preview]")).toBeTruthy());
       expect(store.value!.skinVariant).toBe("dark");

@@ -63,7 +63,8 @@ export type SkinVariant = (typeof SKIN_VARIANTS)[number];
  * - `openToFamilies`: availability to NEW choices only. Never read at render
  *   time: a published Épure memorial keeps rendering when Épure is closed.
  *   Opening Épure is a reviewed code change (contrat V1.1 § 3.9), never a
- *   runtime switch.
+ *   runtime switch. Épure is open to every family since the PO decision of
+ *   2026-12-15 (no lock anywhere on the Builder path).
  */
 export const COLLECTION_IDS = ["intemporel", "epure"] as const;
 
@@ -76,7 +77,7 @@ export interface CollectionDefinition {
 
 export const COLLECTIONS: Readonly<Record<CollectionId, CollectionDefinition>> = {
   intemporel: { variants: ["light", "dark"], openToFamilies: true },
-  epure: { variants: ["light"], openToFamilies: false },
+  epure: { variants: ["light"], openToFamilies: true },
 };
 
 export function isCollectionId(value: unknown): value is CollectionId {

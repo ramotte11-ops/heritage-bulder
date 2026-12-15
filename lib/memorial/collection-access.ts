@@ -26,10 +26,11 @@ import { COLLECTIONS, isCollectionId, type CollectionId, type Skin } from "@/con
  * list, that list moves to a `server-only` module passed in as
  * `acceptanceOwnerIds`.
  *
- * Closed by default: `COLLECTIONS.epure.openToFamilies` is `false` and the
- * acceptance-account list is empty. The nominative list of acceptance
- * accounts (R1) is fixed by the QG for L6; until then nobody can choose
- * Épure. Opening is a reviewed code change, never a runtime switch.
+ * Épure is open to every family (`COLLECTIONS.epure.openToFamilies` is
+ * `true`, PO decision of 2026-12-15: no lock anywhere on the Builder path).
+ * The acceptance-account list only matters for a collection that is closed;
+ * none is today. Opening or closing is a reviewed code change, never a
+ * runtime switch.
  */
 
 /** Owner ids allowed to choose a closed collection for acceptance (R1).
@@ -64,7 +65,8 @@ export function usableSkinsForOffer(offerId: OfferId, actor: CollectionActor): r
  * selection: both Intemporel-offer collections usable by this actor while
  * the memorial is on one of them (only the Intemporel offer carries two
  * collections; the SQL `skin` target re-checks the offer). A cultural skin,
- * or Épure closed to this actor, gives `["intemporel"]`: the single tool.
+ * or a collection closed to this actor (none today), gives
+ * `["intemporel"]`: the single tool.
  */
 export function builderCollectionChoices(
   skin: string | null | undefined,

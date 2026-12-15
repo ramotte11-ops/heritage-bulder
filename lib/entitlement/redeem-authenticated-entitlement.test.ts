@@ -404,13 +404,13 @@ describe("13-L1 — collection choice at activation (contrat V1.1 § 3.11)", () 
     expect(d.redeem).toHaveBeenCalledWith(expect.objectContaining({ skinId: "intemporel" }));
   });
 
-  it("refuses Épure while closed, before any RPC: nothing redeemed (14-MC-01)", async () => {
+  it("accepts Épure (open to every family, PO 2026-12-15) on the Intemporel offer (14-MC-01)", async () => {
     const d = deps({ entitlementRow: entitlement({ offerId: "intemporel" }) });
     const result = await redeemAuthenticatedEntitlement(d, {
       identity: IDENTITY, entitlementId: ENTITLEMENT_ID, selectedSkin: "epure",
     });
-    expect(result).toEqual({ status: "collectionUnavailable" });
-    expect(d.redeem).not.toHaveBeenCalled();
+    expect(result.status).toBe("redeemed");
+    expect(d.redeem).toHaveBeenCalledWith(expect.objectContaining({ skinId: "epure" }));
   });
 
   it("never lets a cultural offer take Épure", async () => {

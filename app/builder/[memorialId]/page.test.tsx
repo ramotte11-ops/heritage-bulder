@@ -1899,10 +1899,11 @@ describe("BuilderMemorialPage — granted access", () => {
       await result.props.saveSkinVariant("dark");
       expect(saveSkinVariantAction).toHaveBeenCalledWith("authorized-id", "light", "dark");
 
-      // 13-L2 — the collections offered (Épure closed: Intemporel only),
-      // the stored collection, and the one collection write, bound to the
-      // AUTHORIZED memorial and the stored collection as expected value.
-      expect(result.props.collections).toEqual(["intemporel"]);
+      // 13-L2 — the collections offered (Épure open to every family since the
+      // PO decision of 2026-12-15: both, in the offer's order), the stored
+      // collection, and the one collection write, bound to the AUTHORIZED
+      // memorial and the stored collection as expected value.
+      expect(result.props.collections).toEqual(["intemporel", "epure"]);
       expect(result.props.initialSkin).toBe("intemporel");
       await result.props.saveSkin("epure");
       expect(saveSkinAction).toHaveBeenCalledWith("authorized-id", "intemporel", "epure");
@@ -3327,11 +3328,12 @@ describe("BuilderMemorialPage — granted access", () => {
       expect((await callPageRaw()).props.journey.skinVariant).toBe("light");
     });
 
-    it("13-L2-D/E — Épure closed: the journey offers Intemporel only, and the Preview no comparison", async () => {
+    it("13-L2-D/E — Épure open: the journey offers both collections, and the Preview compares with Épure", async () => {
       resumeWith(REAL_DRAFT, PAST_EVERYTHING);
       const raw = await callPageRaw();
-      expect(raw.props.journey.collections).toEqual(["intemporel"]);
-      expect(raw.props.comparison).toBeNull();
+      expect(raw.props.journey.collections).toEqual(["intemporel", "epure"]);
+      expect(raw.props.comparison.collection).toBe("epure");
+      expect(typeof raw.props.comparison.load).toBe("function");
     });
 
     it("hands the host « Gérer les rubriques visibles »: rows from the composition and the save bound to the AUTHORIZED id", async () => {
