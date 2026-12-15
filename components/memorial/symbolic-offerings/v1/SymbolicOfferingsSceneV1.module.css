@@ -482,3 +482,134 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* --- 13-L5-B : habit Épure (même moteur, autre composition) --------------
+   Contrat 13-C09 : fond pétrole, cartes ivoire DYNAMIQUES (plaque, Line Art,
+   titre, filet terre cuite, description), ornements du Master (filets du
+   lockup, rameau séparateur, cœur du pied). Typographie du Master : lockup et
+   textes en EB Garamond Regular, « Un geste » et titres de carte en
+   SemiBold, descriptions en Medium Italic, pied en Italic, script inchangé
+   (La Belle Aurore). Rien ici ne s'applique à l'Intemporel. */
+
+.wrap[data-dress="epure"] .heritage,
+.wrap[data-dress="epure"] .subtitle {
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  font-weight: 400;
+  color: var(--ink-lockup);
+}
+
+.wrap[data-dress="epure"] .title {
+  font-family: var(--font-heritage-avis-name), "EB Garamond", serif;
+  font-weight: 600;
+  letter-spacing: calc(var(--title-track, 0) * 1em);
+  padding-left: calc(var(--title-track, 0) * 1em);
+}
+
+/* Filets du lockup, de part et d'autre de « HOMMAGE » : à l'échelle du
+   lockup (`--lk`), à `--rule-dy` px de canevas de sa ligne de base. */
+.wrap[data-dress="epure"] .subtitle::before,
+.wrap[data-dress="epure"] .subtitle::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--fs) * 0.8545 + var(--lk) * (var(--rule-dy) - var(--rule-sw) / 2));
+  width: calc(var(--lk) * var(--rule-len));
+  height: max(1px, calc(var(--lk) * var(--rule-sw)));
+  background: var(--ornament-lockup);
+}
+
+.wrap[data-dress="epure"] .subtitle::before {
+  right: calc(100% - var(--sub-track) * 1em + var(--lk) * var(--rule-gap));
+}
+
+/* L'espacement précède la première lettre (`padding-left`) et suit la
+   dernière : chaque filet part du bord de l'ENCRE, non de la boîte. */
+.wrap[data-dress="epure"] .subtitle::after {
+  left: calc(100% - var(--sub-track) * 1em + var(--lk) * var(--rule-gap));
+}
+
+/* Filets et ornements fixes (px de canevas). */
+.ornament {
+  pointer-events: none;
+}
+
+.ornRule {
+  height: max(1px, calc(var(--px) * var(--h)));
+  background: var(--ornament-ivory);
+}
+
+.wrap[data-dress="epure"] .intro {
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  font-weight: 400;
+}
+
+.wrap[data-dress="epure"] .footerText {
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+  letter-spacing: calc(var(--track, 0) * 1em);
+  color: var(--ornament-footer);
+}
+
+/* Carte ivoire dynamique : plaque, ombre douce, Line Art, filet. La carte-
+   bouton reste transparente, posée au-dessus (même cible qu'en Intemporel). */
+.face {
+  background: var(--face-fill);
+  border-radius: calc(var(--px) * var(--face-r));
+  box-shadow: 0 calc(var(--px) * 2) calc(var(--px) * 4) rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+
+.faceRule {
+  height: max(1px, calc(var(--px) * var(--h)));
+  background: var(--face-rule);
+  pointer-events: none;
+}
+
+.wrap[data-dress="epure"] .card {
+  border-radius: calc(var(--px) * 28);
+  transition: background-color 0.2s ease;
+}
+
+.wrap[data-dress="epure"] .card:hover {
+  background: rgb(1 33 48 / 0.04);
+}
+
+.wrap[data-dress="epure"] .cardTitle {
+  font-family: var(--font-heritage-avis-name), "EB Garamond", serif;
+  font-weight: 600;
+}
+
+.wrap[data-dress="epure"] .cardText {
+  font-family: var(--font-heritage-epure-medium-italic), "EB Garamond", serif;
+  font-style: italic;
+  font-weight: 500;
+}
+
+/* Scène : la phrase en romain (Master), le bouton et le champ en pilule. */
+.wrap[data-dress="epure"] .confirmText {
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  font-style: normal;
+}
+
+.wrap[data-dress="epure"] .continue {
+  border-width: max(1px, calc(var(--px) * 1.5));
+  border-radius: 9999px;
+  padding-inline: max(18px, calc(var(--px) * 32));
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  font-weight: 400;
+  min-height: 44px;
+}
+
+.wrap[data-dress="epure"] .continue[data-interactive]:hover {
+  background: rgb(243 237 222 / 0.12);
+}
+
+.wrap[data-dress="epure"] .field {
+  border-radius: 9999px;
+  padding-inline: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap[data-dress="epure"] .card {
+    transition: none;
+  }
+}

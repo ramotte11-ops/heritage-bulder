@@ -145,3 +145,17 @@ export const offeringsMediumSerif = EB_Garamond({
   variable: "--font-heritage-offerings-medium",
   display: "swap",
 });
+
+/**
+ * 13-L5-B — Offrandes, habit Épure : les descriptions des cartes du Master
+ * Épure sont composées en EB Garamond Medium Italic (contrat 13-C09 §3).
+ * Graisse/style supplémentaires d'une famille déjà chargée, en export
+ * distinct : les appelants existants ne chargent rien de plus.
+ */
+export const epureMediumItalic = EB_Garamond({
+  subsets: ["latin"],
+  weight: ["500"],
+  style: ["italic"],
+  variable: "--font-heritage-epure-medium-italic",
+  display: "swap",
+});

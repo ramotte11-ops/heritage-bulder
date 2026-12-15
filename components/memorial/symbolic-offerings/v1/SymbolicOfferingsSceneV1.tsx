@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import {
   OFFERINGS_V1_INK,
   OFFERINGS_V1_TOKENS,
   type ImageBase,
+  type ImageSources,
   type OfferingKind,
   type OfferingsV1Box,
   type OfferingsV1Composition,
@@ -15,8 +16,14 @@ import {
   type OfferingsV1Shadow,
   type OfferingsV1Text,
 } from "@/config/symbolic-offerings-v1-tokens";
+import {
+  OFFERINGS_EPURE_INK,
+  OFFERINGS_EPURE_ORNAMENT_INK,
+  OFFERINGS_EPURE_SUBTITLE,
+  OFFERINGS_EPURE_TOKENS,
+} from "@/config/symbolic-offerings-epure-tokens";
 import { SkinScope } from "@/components/memorial/SkinScope";
-import { ebGaramond, ebGaramondItalic, laBelleAurore, offeringsMediumSerif } from "@/components/builder/fonts";
+import { avisNameSerif, ebGaramond, ebGaramondItalic, epureMediumItalic, laBelleAurore, offeringsMediumSerif } from "@/components/builder/fonts";
 import {
   MOTION_END,
   VEIL,
@@ -96,6 +103,11 @@ export interface SymbolicOfferingsV1Props {
   /** Facteur de durée (pilote : 4 = ralenti à 25 %). */
   timeScale?: number;
   onStateChange?: (state: OfferingsV1State) => void;
+  /** 13-L5-B — habit de la collection Épure : MÊME moteur (états,
+   * chorégraphie, transmission, signature, focus), composition et encre
+   * Épure (`config/symbolic-offerings-epure-tokens.ts`). Sans valeur :
+   * l'Intemporel de `skinVariant`, inchangé. */
+  dress?: "epure";
 }
 
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
@@ -133,10 +145,17 @@ export function SymbolicOfferingsV1({
   reducedMotion,
   timeScale = 1,
   onStateChange,
+  dress,
 }: SymbolicOfferingsV1Props) {
-  const tokens = OFFERINGS_V1_TOKENS[skinVariant];
-  const ink = OFFERINGS_V1_INK[skinVariant];
-  const text = OFFERINGS_V1_TEXTS[language];
+  const epure = dress === "epure";
+  const tokens = epure ? OFFERINGS_EPURE_TOKENS : OFFERINGS_V1_TOKENS[skinVariant];
+  const ink = epure ? OFFERINGS_EPURE_INK : OFFERINGS_V1_INK[skinVariant];
+  // Épure : papier pétrole sombre, voile de la transition A assombrissant.
+  const veilVariant: SkinVariant = epure ? "dark" : skinVariant;
+  const text = useMemo<OfferingsV1Texts>(
+    () => (epure ? { ...OFFERINGS_V1_TEXTS[language], subtitle: OFFERINGS_EPURE_SUBTITLE } : OFFERINGS_V1_TEXTS[language]),
+    [epure, language],
+  );
   const systemReduced = useSystemReducedMotion();
   const reduced = reducedMotion ?? systemReduced;
 
@@ -181,7 +200,7 @@ export function SymbolicOfferingsV1({
     if (root !== null && request !== null) {
       const steps: AnimationStep[] =
         request.type === "enter"
-          ? [...transitionSteps(skinVariant), ...gestureSteps(request.offering)]
+          ? [...transitionSteps(veilVariant), ...gestureSteps(request.offering)]
           : request.type === "status"
             ? statusSteps()
             : returnSteps();
@@ -306,11 +325,14 @@ export function SymbolicOfferingsV1({
   }, [state, continueAction, clearPending, reduced, wait, timeScale, signStatus, signature, sign, text]);
 
   return (
-    <SkinScope skin="intemporel" skinVariant={skinVariant}>
+    <SkinScope skin={epure ? "epure" : "intemporel"} skinVariant={skinVariant}>
       <div
         ref={rootRef}
-        className={`${styles.wrap} ${offeringsMediumSerif.variable} ${ebGaramond.variable} ${ebGaramondItalic.variable} ${laBelleAurore.variable}`}
+        className={`${styles.wrap} ${offeringsMediumSerif.variable} ${ebGaramond.variable} ${ebGaramondItalic.variable} ${laBelleAurore.variable}${
+          epure ? ` ${avisNameSerif.variable} ${epureMediumItalic.variable}` : ""
+        }`}
         data-variant={skinVariant}
+        data-dress={dress}
         data-phase={state.phase}
         data-status={state.phase === "scene" ? state.status : undefined}
         data-offering={state.phase === "cards" ? undefined : state.offering}
@@ -328,7 +350,12 @@ export function SymbolicOfferingsV1({
             "--field-hint": ink.fieldHint,
             "--field-focus-fill": ink.fieldFocusFill,
             "--field-focus-line": ink.fieldFocusLine,
-            "--veil": VEIL[skinVariant].color,
+            "--veil": VEIL[veilVariant].color,
+            ...(epure && {
+              "--ornament-lockup": OFFERINGS_EPURE_ORNAMENT_INK.lockupRule,
+              "--ornament-ivory": OFFERINGS_EPURE_ORNAMENT_INK.ivoryRule,
+              "--ornament-footer": OFFERINGS_EPURE_ORNAMENT_INK.footer,
+            }),
           } as CSSProperties
         }
       >
@@ -438,7 +465,7 @@ function Picture({
   eager,
   syncDecode,
 }: {
-  base: ImageBase;
+  base: ImageBase | ImageSources;
   className: string;
   style?: CSSProperties;
   target?: string;
@@ -446,11 +473,15 @@ function Picture({
   /** Réduction des animations : l'image paraît avec le reste de l'état final. */
   syncDecode?: boolean;
 }) {
+  // Base sans extension : `.avif` + `.webp` ; chemin `.webp` : WebP seul ;
+  // paire explicite : deux noms distincts (fonds Épure).
+  const avif = typeof base !== "string" ? base.avif : base.endsWith(".webp") ? null : `${base}.avif`;
+  const webp = typeof base !== "string" ? base.webp : base.endsWith(".webp") ? base : `${base}.webp`;
   return (
     <picture>
-      <source type="image/avif" srcSet={`${base}.avif`} />
+      {avif !== null && <source type="image/avif" srcSet={avif} />}
       <img
-        src={`${base}.webp`}
+        src={webp}
         alt=""
         className={className}
         style={style}
@@ -472,7 +503,37 @@ function Warm({ composition, offering }: { composition: OfferingsV1Composition; 
     <div hidden data-warm={offering}>
       <Picture base={scene.object} className={styles.box} eager />
       {scene.flame !== undefined && <Picture base={scene.flame.image} className={styles.box} eager />}
+      {scene.rays !== undefined && <Picture base={scene.rays.image} className={styles.box} eager />}
     </div>
+  );
+}
+
+/** Filet horizontal fixe, en px de canevas (centré sur `y`). */
+function OrnamentRule({ x1, x2, y, stroke }: { x1: number; x2: number; y: number; stroke: number }) {
+  return <span className={`${styles.box} ${styles.ornRule}`} aria-hidden="true" style={boxVars({ left: x1, top: y - stroke / 2, width: x2 - x1, height: stroke })} />;
+}
+
+/** Épure — séparateur sous le titre : filet, rameau, filet. */
+function Separator({ ornament: o }: { ornament: NonNullable<OfferingsV1Composition["ornaments"]>["separator"] }) {
+  const b = o.sprig.box;
+  return (
+    <span className={styles.ornament} aria-hidden="true" data-ornament="separator">
+      <OrnamentRule x1={b.left - o.gap - o.ruleLength} x2={b.left - o.gap} y={o.y} stroke={o.stroke} />
+      <Picture base={o.sprig.image} className={styles.box} style={boxVars(b)} eager />
+      <OrnamentRule x1={b.left + b.width + o.gap} x2={b.left + b.width + o.gap + o.ruleLength} y={o.y} stroke={o.stroke} />
+    </span>
+  );
+}
+
+/** Épure — ornement du pied (état « cartes ») : filet, cœur, filet. */
+function FooterOrnament({ ornament: o }: { ornament: NonNullable<OfferingsV1Composition["ornaments"]>["footer"] }) {
+  const b = o.heart.box;
+  return (
+    <span className={styles.ornament} aria-hidden="true" data-ornament="footer">
+      <OrnamentRule x1={b.left - o.gap - o.ruleLength} x2={b.left - o.gap} y={o.y} stroke={o.stroke} />
+      <Picture base={o.heart.image} className={styles.box} style={boxVars(b)} />
+      <OrnamentRule x1={b.left + b.width + o.gap} x2={b.left + b.width + o.gap + o.ruleLength} y={o.y} stroke={o.stroke} />
+    </span>
   );
 }
 
@@ -530,8 +591,10 @@ function Composition({
   const inCards = state.phase === "cards";
   const status = state.phase === "scene" ? state.status : null;
   const sel = C.selection;
+  const orn = C.ornaments;
   const lines = text.layouts[layout];
-  const confirmation = offering !== null ? lines.confirmations[offering] : [];
+  const single = (flag: boolean | undefined, block: readonly string[]) => (flag === true ? [block.join(" ")] : block);
+  const confirmation = offering !== null ? single(L.phraseSingleLine, lines.confirmations[offering]) : [];
   const vars = {
     "--canvas-w": C.canvas.width,
     "--canvas-h": C.canvas.height,
@@ -540,6 +603,12 @@ function Composition({
     ...textVars("sub", C.header.subtitle),
     ...textVars("title", C.header.title),
     ...textVars("script", C.header.script),
+    ...(orn !== undefined && {
+      "--rule-dy": orn.subtitleRules.y - C.header.subtitle.baseline,
+      "--rule-len": orn.subtitleRules.length,
+      "--rule-gap": orn.subtitleRules.gap,
+      "--rule-sw": orn.subtitleRules.stroke,
+    }),
     ...(scene !== null && {
       "--conf-size": scene.confirmation.size,
       "--conf-base": L.phraseBaseline,
@@ -570,8 +639,20 @@ function Composition({
 
       {scene !== null && offering !== null && (
         <div className={styles.offering} aria-hidden="true" data-a="offering" style={{ opacity: state.phase === "returning" ? 0 : 1 }}>
-          <Shadow base={scene.object} box={scene.box} shadow={scene.shadows[0]} target="shadowLarge" />
-          <Shadow base={scene.object} box={scene.box} shadow={scene.shadows[1]} target="shadowContact" />
+          {/* Épure : la carte choisie, agrandie ; le Line Art reste sur son ivoire. */}
+          {scene.plate !== undefined && (
+            <span
+              className={`${styles.box} ${styles.face}`}
+              data-plate=""
+              style={{ ...boxVars(scene.plate.box), "--face-fill": scene.plate.fill, "--face-r": scene.plate.radius } as CSSProperties}
+            />
+          )}
+          {scene.shadows !== undefined && (
+            <>
+              <Shadow base={scene.object} box={scene.box} shadow={scene.shadows[0]} target="shadowLarge" />
+              <Shadow base={scene.object} box={scene.box} shadow={scene.shadows[1]} target="shadowContact" />
+            </>
+          )}
           <Picture base={scene.object} className={styles.box} style={boxVars(scene.box)} target="object" eager syncDecode={reduced} />
           {scene.wax !== undefined && (
             <div className={`${styles.box} ${styles.wax} ${styles.masked}`} style={{ ...boxVars(scene.box), ...maskVars(scene.object) }} data-a="wax">
@@ -579,6 +660,10 @@ function Composition({
             </div>
           )}
           {scene.halo !== undefined && <span className={`${styles.box} ${styles.glow}`} style={glowStyle(scene.halo)} data-a="halo" />}
+          {/* Épure : les rayons dessinés jouent le rôle du halo (même cible). */}
+          {scene.rays !== undefined && (
+            <Picture base={scene.rays.image} className={styles.box} style={boxVars(scene.rays.box)} target="halo" eager syncDecode={reduced} />
+          )}
           {scene.flame !== undefined && (
             <Picture
               base={scene.flame.image}
@@ -592,7 +677,7 @@ function Composition({
               }}
             />
           )}
-          {offering === "coeur" && (
+          {offering === "coeur" && scene.plate === undefined && (
             <div className={`${styles.box} ${styles.blur} ${styles.glow} ${styles.heartGlow}`} style={{ ...boxVars(scene.box), "--sigma": 18 } as CSSProperties} data-a="glow">
               <div className={`${styles.fill} ${styles.masked}`} style={{ ...maskVars(scene.object), background: "var(--heart-glow)" }} />
             </div>
@@ -613,6 +698,7 @@ function Composition({
           <span className={`${styles.text} ${styles.title}`}>{text.title}</span>{" "}
           <span className={`${styles.text} ${styles.script}`}>{text.script}</span>
         </TitleTag>
+        {orn !== undefined && <Separator ornament={orn.separator} />}
       </header>
 
       {/* État « cartes » — validé (F1). `data-provisional` n'est plus qu'un
@@ -625,8 +711,8 @@ function Composition({
         inert={!inCards}
         data-provisional="cards-state"
       >
-        <p className={`${styles.lines} ${styles.intro}`} style={linesVars(sel.intro, C.axis, 14, C.canvas.width * 0.62)}>
-          {lines.intro.map((line) => (
+        <p className={`${styles.lines} ${styles.intro}`} style={linesVars(sel.intro, C.axis, 14, sel.intro.maxWidth ?? C.canvas.width * 0.62)}>
+          {single(sel.intro.singleLine, lines.intro).map((line) => (
             <span key={line} className={styles.line}>
               {line}{" "}
             </span>
@@ -640,8 +726,30 @@ function Composition({
             const inner = card.box.width - 24;
             const words = text.cards[card.kind];
             const label = `${words.title} — ${words.description.join(" ")}`;
+            const face = card.face;
             return (
               <li key={card.kind}>
+                {face !== undefined && (
+                  <>
+                    <span
+                      className={`${styles.box} ${styles.face}`}
+                      aria-hidden="true"
+                      data-face={card.kind}
+                      style={{ ...boxVars(card.box), "--face-fill": face.fill, "--face-r": face.radius } as CSSProperties}
+                    />
+                    <Picture base={face.illustration.image} className={styles.box} style={boxVars(face.illustration.box)} />
+                    <span
+                      className={`${styles.box} ${styles.faceRule}`}
+                      aria-hidden="true"
+                      style={
+                        {
+                          ...boxVars({ left: cx - face.rule.length / 2, top: face.rule.y - face.rule.stroke / 2, width: face.rule.length, height: face.rule.stroke }),
+                          "--face-rule": face.rule.color,
+                        } as CSSProperties
+                      }
+                    />
+                  </>
+                )}
                 <button
                   type="button"
                   className={`${styles.box} ${styles.card}`}
@@ -676,8 +784,15 @@ function Composition({
             );
           })}
         </ul>
-        <p className={`${styles.lines} ${styles.intro}`} style={linesVars(sel.footer, C.axis, 13, C.canvas.width * 0.62)}>
-          {lines.footer.map((line) => (
+        {orn !== undefined && <FooterOrnament ornament={orn.footer} />}
+        <p
+          className={`${styles.lines} ${styles.intro} ${styles.footerText}`}
+          style={{
+            ...linesVars(sel.footer, C.axis, 13, sel.footer.maxWidth ?? C.canvas.width * 0.62),
+            ...(sel.footer.trackingEm !== undefined && ({ "--track": sel.footer.trackingEm } as CSSProperties)),
+          }}
+        >
+          {single(sel.footer.singleLine, lines.footer).map((line) => (
             <span key={line} className={styles.line}>
               {line}{" "}
             </span>

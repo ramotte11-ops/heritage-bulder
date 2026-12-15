@@ -27,7 +27,10 @@ function withVideos(): MemorialContent {
   } as unknown as MemorialContent;
 }
 
-const SHARED = [{ key: "VideoHommageV1Section", content: withVideos }] as const;
+const SHARED = [
+  { key: "VideoHommageV1Section", content: withVideos },
+  { key: "SymbolicOfferingsV1Section", content: fullAnnouncementWithTraditions },
+] as const;
 
 describe("13-L5 — one engine, two dresses (media rubriques)", () => {
   for (const { key, content } of SHARED) {

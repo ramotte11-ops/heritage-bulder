@@ -10,6 +10,7 @@ import {
 import { CEREMONY_EPURE_PAPER, CEREMONY_EPURE_PICTOS, CEREMONY_EPURE_SPRIG } from "./ceremony-epure-tokens";
 import { RECIT_EPURE_PAPER } from "./recit-de-vie-epure-tokens";
 import { TRADITIONS_EPURE_PAPER, TRADITIONS_EPURE_PICTO, TRADITIONS_EPURE_SPRIGS } from "./traditions-epure-tokens";
+import { OFFERINGS_EPURE_ASSETS } from "./symbolic-offerings-epure-tokens";
 import { VIDEO_EPURE_DESKTOP_BACKGROUND, VIDEO_EPURE_MOBILE_BACKGROUND, VIDEO_EPURE_SPRIG } from "./video-epure-tokens";
 
 /**
@@ -35,6 +36,7 @@ const RUBRIQUES: Record<string, unknown> = {
   traditions: [TRADITIONS_EPURE_PAPER, TRADITIONS_EPURE_PICTO, TRADITIONS_EPURE_SPRIGS],
   // 13-L5 (paquet 13-C09).
   video: [VIDEO_EPURE_DESKTOP_BACKGROUND, VIDEO_EPURE_MOBILE_BACKGROUND, VIDEO_EPURE_SPRIG],
+  symbolicOfferings: OFFERINGS_EPURE_ASSETS,
 };
 
 describe("13-L4 — Épure editorial assets", () => {

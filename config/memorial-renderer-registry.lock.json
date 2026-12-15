@@ -25,7 +25,8 @@
       "intemporel": "GalleryIntemporel"
     },
     "symbolicOfferings": {
-      "intemporel": "SymbolicOfferingsV1Section"
+      "intemporel": "SymbolicOfferingsV1Section",
+      "epure": "SymbolicOfferingsV1Section"
     },
     "testimonials": {
       "intemporel": "ContributionsV1Section"

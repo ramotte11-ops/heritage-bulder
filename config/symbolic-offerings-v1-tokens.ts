@@ -21,19 +21,40 @@ import type { SkinVariant } from "@/config/skins";
 export type OfferingKind = "bougie" | "lys" | "coeur";
 export const OFFERING_KINDS: readonly OfferingKind[] = ["bougie", "lys", "coeur"];
 
-/** Chemin servi, sans extension : `.avif` (principal) et `.webp` (repli sans perte). */
+/** Chemin servi, sans extension : `.avif` (principal) et `.webp` (repli sans
+ * perte). 13-L5-B : un chemin terminé par `.webp` désigne un WebP seul
+ * (calques Line Art de l'habit Épure, livrés en WebP sans perte). */
 export type ImageBase = string;
+
+/** 13-L5-B — fond servi sous deux noms distincts (paquets Studio nommés
+ * `<sha256>-<nom>` : l'AVIF et le WebP n'ont pas le même préfixe). */
+export interface ImageSources {
+  avif: string;
+  webp: string;
+}
 
 export interface OfferingsV1Text { size: number; baseline: number; trackingEm?: number }
 export interface OfferingsV1Box { left: number; top: number; width: number; height: number }
 export interface OfferingsV1Shadow { dx: number; dy: number; sigma: number; color: string }
 export interface OfferingsV1Glow { cx: number; cy: number; rx: number; ry: number; peak: number; rgb: readonly [number, number, number] }
 
+/** 13-L5-B (Épure) — plaque ivoire dynamique d'une carte. */
+export interface OfferingsV1Plate {
+  box: OfferingsV1Box;
+  fill: string;
+  radius: number;
+}
+
 export interface OfferingsV1Scene {
   object: ImageBase;
   box: OfferingsV1Box;
-  /** Ombre portée large, puis ombre de contact (ordre de composition). */
-  shadows: readonly [OfferingsV1Shadow, OfferingsV1Shadow];
+  /** Ombre portée large, puis ombre de contact (ordre de composition).
+   * Absentes en Épure : le Line Art est posé sur sa carte ivoire. */
+  shadows?: readonly [OfferingsV1Shadow, OfferingsV1Shadow];
+  /** Épure : la carte choisie, agrandie, sous l'illustration. */
+  plate?: OfferingsV1Plate;
+  /** Épure : rayons dessinés de la bougie (cible d'animation « halo »). */
+  rays?: { image: ImageBase; box: OfferingsV1Box };
   /** Bougie seulement : flamme calée sur la mèche, halo, lueur de la cire
    * (`wax` : coordonnées relatives à `box`, limitée à la bougie). */
   flame?: { image: ImageBase; box: OfferingsV1Box; wick: readonly [number, number] };
@@ -51,8 +72,19 @@ export interface OfferingsV1Scene {
   buttonMaxWidth: number;
 }
 
-/** Bloc de lignes centrées : ligne de base de la première, pas entre lignes. */
-export interface OfferingsV1Lines { lines: readonly string[]; size: number; baseline: number; step: number }
+/** Bloc de lignes centrées : ligne de base de la première, pas entre lignes.
+ * 13-L5-B : largeur libre (px de canevas) et approche facultatives. */
+export interface OfferingsV1Lines {
+  lines: readonly string[];
+  size: number;
+  baseline: number;
+  step: number;
+  maxWidth?: number;
+  trackingEm?: number;
+  /** Une seule ligne (Master Épure Desktop) : les lignes du texte vivant
+   * sont jointes ; au-delà de `maxWidth`, le texte repasse à la ligne. */
+  singleLine?: boolean;
+}
 
 /**
  * État « cartes » — validé en F1 (partie artistique des cartes close,
@@ -67,10 +99,16 @@ export interface OfferingsV1Card {
   description: OfferingsV1Lines;
   /** Encres propres à une carte (papier olive du Desktop Dark). */
   ink?: { title: string; body: string };
+  /** 13-L5-B (Épure) — carte DYNAMIQUE : plaque ivoire, illustration Line
+   * Art et filet, dessinés par le composant (aucune carte dans le fond). */
+  face?: Omit<OfferingsV1Plate, "box"> & {
+    illustration: { image: ImageBase; box: OfferingsV1Box };
+    rule: { y: number; length: number; stroke: number; color: string };
+  };
 }
 
-export interface OfferingsV1Selection {
-  decor: ImageBase;
+export interface OfferingsV1Selection<F extends ImageBase | ImageSources = ImageBase | ImageSources> {
+  decor: F;
   intro: OfferingsV1Lines;
   footer: OfferingsV1Lines;
   cards: readonly OfferingsV1Card[];
@@ -103,17 +141,35 @@ export interface OfferingsV1ConfirmationLayout {
    * ses deux lignes validées, le bouton son unique ligne. */
   phraseMaxWidth?: number;
   buttonMaxWidth?: number;
+  /** 13-L5-B — phrase sur une seule ligne (Master Épure Desktop). */
+  phraseSingleLine?: boolean;
 }
 
-export interface OfferingsV1Composition {
+export interface OfferingsV1Composition<F extends ImageBase | ImageSources = ImageBase | ImageSources> {
   canvas: { width: number; height: number };
   confirmationLayout: OfferingsV1ConfirmationLayout;
-  fond: ImageBase;
+  fond: F;
   /** Axe des textes (x). */
   axis: number;
   header: { heritage: OfferingsV1Text; subtitle: OfferingsV1Text; title: OfferingsV1Text; script: OfferingsV1Text };
   scenes: Readonly<Record<OfferingKind, OfferingsV1Scene>>;
-  selection: OfferingsV1Selection;
+  selection: OfferingsV1Selection<F>;
+  /** 13-L5-B (Épure) — ornements du Master : filets du lockup autour du
+   * sous-titre, séparateur (filets + rameau) sous le titre, ornement du pied
+   * (filets + cœur, état « cartes » seulement). px de canevas. */
+  ornaments?: {
+    subtitleRules: { y: number; length: number; gap: number; stroke: number };
+    separator: OfferingsV1OrnamentLine & { sprig: { image: ImageBase; box: OfferingsV1Box } };
+    footer: OfferingsV1OrnamentLine & { heart: { image: ImageBase; box: OfferingsV1Box } };
+  };
+}
+
+/** Ligne d'ornement : deux filets de part et d'autre d'une image. */
+export interface OfferingsV1OrnamentLine {
+  y: number;
+  ruleLength: number;
+  gap: number;
+  stroke: number;
 }
 
 export interface OfferingsV1Ink {
@@ -147,7 +203,8 @@ export const OFFERINGS_V1_INK: Readonly<Record<SkinVariant, OfferingsV1Ink>> = {
   },
 };
 
-export const OFFERINGS_V1_TOKENS: Readonly<Record<SkinVariant, { mobile: OfferingsV1Composition; desktop: OfferingsV1Composition }>> = {
+/** Intemporel : fonds servis sous une base unique (`.avif` + `.webp`). */
+export const OFFERINGS_V1_TOKENS: Readonly<Record<SkinVariant, { mobile: OfferingsV1Composition<ImageBase>; desktop: OfferingsV1Composition<ImageBase> }>> = {
   light: {
     mobile: {
       canvas: { width: 941, height: 1672 },

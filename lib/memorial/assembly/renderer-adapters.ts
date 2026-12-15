@@ -475,7 +475,7 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
 export const adaptSymbolicOfferingsV1Section: RendererAdapter<"SymbolicOfferingsV1Section"> = async (context) => {
   if (!rendererServesSkin("SymbolicOfferingsV1Section", context.skin)) return refuse("skinMismatch");
   if (!isSectionAvailableInLanguage("symbolicOfferings", context.language)) return refuse("textUnavailable");
-  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language } };
+  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, ...epureDress(context.skin) } };
 };
 
 /**
