@@ -399,12 +399,31 @@ limites de dézoom inchangés). Aucune migration nécessaire.
 - Six commandes AGENTS.md : toutes à 0 (430 fichiers, 7712 tests passés,
   8 ignorés ; lint 0 erreur, 3 avertissements préexistants hors Hero).
 
+## L3-I — intégration (mission Chef 13, réception L3)
+
+- SHA L3 validé par le Chef 13 : `6c2cb9fb7612098357842baa91893539128c5941`.
+- Contrôle responsive par la chaîne réelle `assembleMemorial` →
+  `MemorialAssembly`, 3 cas (standard, sans phrase, nom long + phrase de
+  40 caractères) :
+
+| Largeur | Format affiché | Canvas (px) | Débordement horizontal page | Texte hors canvas | Échelle phrase (nom long) | Décors papier / Line Art |
+|---|---|---|---|---|---|---|
+| 768 | mobile | 768×1365 | 0 | 0 | 0,85 | mobile seuls |
+| 959 | mobile | 959×1704 | 0 | 0 | 0,85 | mobile seuls |
+| 960 | desktop | 960×540 | 0 | 0 | 1 | desktop seuls |
+| 1280 | desktop | 1280×720 | 0 | 0 | 1 | desktop seuls |
+
+  Bascule nette entre 959 et 960 px ; un seul `<h1>` et 0 erreur console sur
+  les 12 rendus.
+- `origin/main` inchangé depuis `d67bd13` : aucune intégration de main
+  nécessaire.
+
 ## Point de reprise
 
-L3 réalisée sur branche locale, commit local seulement : aucun push, aucune PR,
-aucun déploiement, aucune migration. Épure reste fermée aux familles
-(`openToFamilies = false`, `COLLECTION_ACCEPTANCE_OWNER_IDS = []`). L4 non
-engagée.
+L3 poussée sur `opus/chef13-l3-hero-epure` et intégrée par PR (convention
+`[skip netlify]`). Aucune migration, aucun déploiement Netlify. Épure reste
+fermée aux familles (`openToFamilies = false`,
+`COLLECTION_ACCEPTANCE_OWNER_IDS = []`). L4 non engagée.
 
 ## Restant (hors périmètre L2, dépendances)
 
