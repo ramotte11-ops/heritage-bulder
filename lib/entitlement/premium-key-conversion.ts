@@ -76,6 +76,10 @@ const REFUSALS: Readonly<Record<string, KeyRefusal>> = {
   key_invalid: "key_refused",
   key_expired: "key_expired",
   key_pending: "key_pending",
+  // Clé retenue en incident après une décision d'autorité (hommage non
+  // convertible à l'instant décidé) : la famille est invitée à patienter,
+  // la clé n'est jamais réutilisable.
+  key_held: "key_pending",
   // Clé gérée par le protocole HH1 : elle ne se consomme que par une
   // opération `redeem` confirmée par l'autorité (fermée en production).
   authority_required: "authority_required",

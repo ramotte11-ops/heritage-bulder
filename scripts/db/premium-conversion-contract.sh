@@ -423,6 +423,6 @@ check "T2 race: crossing key conversions and Stripe grants never deadlock; every
 check "T2: across the whole bench, a key is never consumed twice and a tribute never converted twice by key" "0|0" \
   "$(t2_q "select count(*) from (select entitlement_id from heritage_hh1.consumptions group by 1 having count(*)>1) x;")|$(t2_q "select count(*) from (select memorial_id from memorial_access_events where event='access.upgraded' group by 1 having count(*)>1) x;")"
 check "T2: every consumed key is 'redeemed' and every consumption has its access event" "0|0" \
-  "$(t2_q "select count(*) from heritage_hh1.consumptions c join entitlements e on e.id=c.entitlement_id where e.status<>'redeemed';")|$(t2_q "select count(*) from heritage_hh1.consumptions c where not exists (select 1 from memorial_access_events ev where ev.memorial_id=c.memorial_id and ev.source='activation_key' and ev.external_reference='key:'||c.entitlement_id);")"
+  "$(t2_q "select count(*) from heritage_hh1.consumptions c join entitlements e on e.id=c.entitlement_id where e.status<>'redeemed';")|$(t2_q "select count(*) from heritage_hh1.consumptions c where c.outcome='converted' and not exists (select 1 from memorial_access_events ev where ev.memorial_id=c.memorial_id and ev.source='activation_key' and ev.external_reference='key:'||c.entitlement_id);")"
 
 $DB -c "drop schema t2_bench cascade;" >/dev/null

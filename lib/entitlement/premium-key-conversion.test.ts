@@ -71,7 +71,7 @@ describe("premium key conversion (14-T2)", () => {
   it("maps every database refusal to a closed reason; an unknown answer is never a success", async () => {
     const { rawKey } = generateActivationKey();
     for (const [outcome, reason] of [
-      ["key_invalid", "key_refused"], ["key_expired", "key_expired"], ["key_pending", "key_pending"],
+      ["key_invalid", "key_refused"], ["key_expired", "key_expired"], ["key_pending", "key_pending"], ["key_held", "key_pending"],
       ["already_premium", "already_premium"], ["not_recoverable", "not_recoverable"], ["memorial_closed", "memorial_closed"],
       ["deletion_pending", "deletion_pending"], ["email_unverified", "email_unverified"],
       ["payment_in_progress", "payment_in_progress"], ["refused", "refused"],

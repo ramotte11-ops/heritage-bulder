@@ -59,7 +59,7 @@ create unique index hh1_pending_redeem_memorial
 -- ---------------------------------------------------------------------
 create table heritage_hh1.consumptions (
   entitlement_id uuid primary key references public.entitlements (id),
-  memorial_id uuid not null unique references public.memorials (id),
+  memorial_id uuid not null references public.memorials (id),
   owner_id uuid not null references public.owners (id),
   attempt_id uuid not null unique,
   key_hash text not null check (key_hash ~ '^[0-9a-f]{64}$'),
@@ -70,12 +70,26 @@ create table heritage_hh1.consumptions (
   key_expires_at timestamptz,
   consumed_at timestamptz not null,
   operation_id uuid unique references heritage_hh1.operations (id),
+  -- Issue métier de la consommation : « converted » (l'hommage est passé
+  -- Premium par cette clé) ou « held » (décision d'autorité acceptée mais
+  -- hommage non convertible : clé retenue en incident, jamais réutilisable,
+  -- sortie par une décision explicite et tracée hors de ce lot).
+  outcome text not null default 'converted' check (outcome in ('converted', 'held')),
+  held_reason text check (held_reason in ('memorial_closed', 'not_recoverable', 'already_premium', 'refused')),
   check (key_expires_at is null or consumed_at < key_expires_at),
   -- Un droit géré ne se consomme que par une décision T1 projetée.
-  check ((operation_id is not null) = managed)
+  check ((operation_id is not null) = managed),
+  check ((outcome = 'held') = (held_reason is not null)),
+  -- Seule une décision d'autorité peut retenir une clé en incident.
+  check (outcome = 'converted' or managed)
 );
 comment on table heritage_hh1.consumptions is
-  'Chef 14, 14-T2. Une ligne par clé consommée pour convertir un hommage existant. Ajout seul. consumed_at = conversion effective (memorials.access_level_changed_at) ; pour un droit géré, instant de la décision T1 (operation_id).';
+  'Chef 14, 14-T2. Une ligne par clé consommée pour un hommage existant. Ajout seul. consumed_at = conversion effective (memorials.access_level_changed_at) ; pour un droit géré, instant de la décision T1 (operation_id). outcome : converted, ou held (décision acceptée, hommage non convertible à cet instant : clé retenue en incident, jamais réutilisable).';
+
+-- Un hommage n'est converti que par une seule clé ; une clé retenue en
+-- incident (held) ne le convertit pas.
+create unique index hh1_consumptions_converted_memorial
+  on heritage_hh1.consumptions (memorial_id) where outcome = 'converted';
 
 alter table heritage_hh1.consumptions enable row level security;
 revoke all on table heritage_hh1.consumptions from public, anon, authenticated, service_role;
@@ -424,6 +438,11 @@ begin
 
   select * into c from heritage_hh1.consumptions where entitlement_id = e.id;
   if found then
+    -- Clé retenue en incident (décision acceptée, hommage non converti) :
+    -- jamais présentée comme une conversion, jamais réutilisable.
+    if c.outcome = 'held' then
+      return '{"outcome":"key_held"}';
+    end if;
     if c.memorial_id = m.id and c.owner_id = p_owner_id then
       return jsonb_build_object('outcome', 'converted', 'entitlement', e.id);
     end if;
@@ -539,7 +558,8 @@ begin
 
   select * into c from heritage_hh1.consumptions where attempt_id = p_attempt_id;
   if found then
-    if c.owner_id = p_owner_id and c.memorial_id = p_memorial_id and c.key_hash = p_key_hash then
+    if c.owner_id = p_owner_id and c.memorial_id = p_memorial_id and c.key_hash = p_key_hash
+       and c.outcome = 'converted' then
       return jsonb_build_object('outcome', 'converted', 'state', public.premium_conversion_state_v1(c.memorial_id));
     end if;
     return '{"outcome":"refused"}';
@@ -558,7 +578,8 @@ begin
   -- Tentative concurrente portant le même identifiant : relue sous verrou.
   select * into c from heritage_hh1.consumptions where attempt_id = p_attempt_id;
   if found then
-    if c.owner_id = p_owner_id and c.memorial_id = p_memorial_id and c.key_hash = p_key_hash then
+    if c.owner_id = p_owner_id and c.memorial_id = p_memorial_id and c.key_hash = p_key_hash
+       and c.outcome = 'converted' then
       return jsonb_build_object('outcome', 'converted', 'state', public.premium_conversion_state_v1(c.memorial_id));
     end if;
     return '{"outcome":"refused"}';
@@ -592,10 +613,10 @@ begin
   end if;
 
   insert into heritage_hh1.consumptions
-    (entitlement_id, memorial_id, owner_id, attempt_id, key_hash, managed, origin, key_expires_at, consumed_at)
+    (entitlement_id, memorial_id, owner_id, attempt_id, key_hash, managed, origin, key_expires_at, consumed_at, outcome)
   values
     (v_entitlement, p_memorial_id, p_owner_id, p_attempt_id, p_key_hash, false,
-     v->>'origin', (v->>'keyExpiresAt')::timestamptz, v_at);
+     v->>'origin', (v->>'keyExpiresAt')::timestamptz, v_at, 'converted');
 
   return jsonb_build_object('outcome', 'converted', 'state', public.premium_conversion_state_v1(p_memorial_id));
 end;
@@ -749,6 +770,10 @@ declare
   effective_hash text;
   effective_state text := 'available';
   v_conversion text;
+  v_memorial public.memorials%rowtype;
+  v_event uuid;
+  v_outcome text;
+  v_held text;
 begin
   if (select enabled from heritage_hh1.gate where singleton) is distinct from true then
     raise exception 'HH1 writes closed' using errcode = '42501';
@@ -812,21 +837,64 @@ begin
   end if;
 
   update heritage_hh1.operations set state='applied',proof_digest=attestation_digest,decided_at=decided where id=op_id;
-  -- 14-T2 : la consommation n'a d'effet que si la conversion a lieu, par le
-  -- moteur commun, datée de la décision (rejeu : mêmes dates). Si l'hommage
-  -- n'est plus convertible, la décision est projetée comme une annulation :
-  -- la clé reste disponible, rien n'est consommé.
+  -- 14-T2 : une décision acceptée est TERMINALE pour la clé. Le droit est
+  -- toujours consommé, la consommation toujours journalisée à l'instant
+  -- décidé ; jamais projetée en annulation (la clé ne redevient jamais
+  -- disponible après une acceptation de l'autorité). Son issue métier est
+  -- déterminée À L'INSTANT DÉCIDÉ, à partir des seuls faits durables :
+  --   * fermeture définitive (11-C, rejouée avant HH1 avec son instant
+  --     d'origine) : fermée au plus tard à l'instant décidé -> retenue
+  --     (held, memorial_closed) ; fermée après -> la conversion a précédé
+  --     la fermeture (converted), sans aucune écriture sur l'hommage fermé
+  --     (jamais de résurrection) ;
+  --   * même référence déjà projetée sur cet hommage -> converted (rejeu) ;
+  --   * déjà Premium par un autre circuit, non récupérable à l'instant
+  --     décidé, autre famille -> retenue (held), jamais un double droit ;
+  --   * sinon conversion par le moteur commun, datée de la décision.
+  -- Le reste de l'état (retrait, édition, suppression demandée, paiement
+  -- en attente) ne change pas l'issue. Une adresse non vérifiée suspend la
+  -- projection sans fixer d'issue (voir ci-dessous). Un rejeu après
+  -- restauration redonne donc le même résultat métier.
   if op.kind = 'redeem' then
-    begin
-      v_conversion := public.premium_conversion_core_v1((op.parameters->>'memorialId')::uuid,
-        (op.parameters->>'actorId')::uuid, 'activation_key', 'key:' || op.right_id, decided);
-    exception when sqlstate 'HV403' or sqlstate 'HD409' then
-      v_conversion := 'refused';
-    end;
-    if v_conversion is distinct from 'upgraded' then
-      update heritage_hh1.operations set state='cancelled' where id=op_id;
-      return 'cancelled';
+    select * into v_memorial from public.memorials m
+     where m.id = (op.parameters->>'memorialId')::uuid for update;
+    select ev.memorial_id into v_event from public.memorial_access_events ev
+     where ev.source = 'activation_key' and ev.external_reference = 'key:' || op.right_id;
+    if v_event is not null then
+      if v_event = v_memorial.id then v_outcome := 'converted'; else v_held := 'refused'; end if;
+    elsif v_memorial.id is null then
+      -- Hommage absent de la base restaurée : situation non résolue, le
+      -- rejeu s'arrête (rien n'est projeté, la clé reste réservée).
+      raise exception 'HH1 redemption target missing' using errcode = 'HH409';
+    elsif v_memorial.permanently_deleted_at is not null and v_memorial.permanently_deleted_at > decided then
+      v_outcome := 'converted';
+    elsif v_memorial.permanently_deleted_at is not null or v_memorial.status = 'archived' then
+      v_held := 'memorial_closed';
+    elsif v_memorial.owner_id is distinct from (op.parameters->>'actorId')::uuid then
+      v_held := 'refused';
+    elsif v_memorial.access_level = 'complet' then
+      v_held := 'already_premium';
+    else
+      begin
+        v_conversion := public.premium_conversion_core_v1(v_memorial.id,
+          (op.parameters->>'actorId')::uuid, 'activation_key', 'key:' || op.right_id, decided);
+      exception
+        when sqlstate 'HV403' then
+          -- Adresse de la famille non vérifiée à cet instant (garde QG-004b,
+          -- jamais contournée) : situation non résolue, PAS une issue. Rien
+          -- n'est projeté, l'opération reste réservée (la clé n'est pas
+          -- réutilisable) ; la projection reprend, avec la même issue et les
+          -- mêmes dates, une fois l'adresse vérifiée.
+          raise exception 'HH1 redemption awaiting owner email verification' using errcode = 'HV403';
+        when sqlstate 'HD409' then
+          v_conversion := 'refused';
+      end;
+      if v_conversion = 'upgraded' then v_outcome := 'converted';
+      elsif v_conversion = 'not_recoverable' then v_held := 'not_recoverable';
+      else v_held := 'refused';
+      end if;
     end if;
+    if v_held is not null then v_outcome := 'held'; end if;
   end if;
   if op.kind = 'issue' then
     insert into public.entitlements(id,source,offer_id,status,access_level,activation_key_hash,created_at)
@@ -846,10 +914,11 @@ begin
       where id=op.right_id;
     if op.kind = 'redeem' then
       insert into heritage_hh1.consumptions
-        (entitlement_id, memorial_id, owner_id, attempt_id, key_hash, managed, origin, key_expires_at, consumed_at, operation_id)
+        (entitlement_id, memorial_id, owner_id, attempt_id, key_hash, managed, origin, key_expires_at, consumed_at,
+         operation_id, outcome, held_reason)
       values
         (op.right_id, (op.parameters->>'memorialId')::uuid, (op.parameters->>'actorId')::uuid, op.scope,
-         op.prior_hash, true, op.prior_origin, op.prior_expiry, decided, op.id);
+         op.prior_hash, true, op.prior_origin, op.prior_expiry, decided, op.id, v_outcome, v_held);
     end if;
   end if;
   return 'applied';

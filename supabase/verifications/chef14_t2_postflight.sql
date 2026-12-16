@@ -15,15 +15,15 @@ with f(sig, md5_attendu, definer, service_role) as (values
   ('public.upgrade_memorial_access_v1(uuid,uuid,text,text)', '790e8449566b6d3fad9989f784966de0', true, true),
   ('public.lock_entitlement_memorial_for_deletion_v1(uuid)', '3127a36baa9e371b98390b20d20e76d2', true, true),
   ('public.preview_memorial_key_conversion_v1(uuid,uuid,uuid,text)', '53e76ca30b5358f2bf3316b735210e2d', true, true),
-  ('public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)', '48caadaca1301fdcbc7dd3224add680d', true, true),
+  ('public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)', 'a4525ca192f0918c7c30e16046b7dfbe', true, true),
   ('public.set_memorial_withdrawal_v1(uuid,uuid,uuid,boolean,bigint)', '83c7781069ddde10699b74ab19dab53a', true, true),
   ('public.memorial_publicly_visible_v1(uuid,timestamptz)', '3e8c3239750874865ae72690b8d16ef9', true, false),
   ('public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)', 'eced714f3a2de50f2c6345082f058ae3', true, false),
   ('public.premium_conversion_state_v1(uuid)', '8134462a49d814a3336cc9cc7c092faf', true, false),
-  ('public.premium_key_conversion_check_v1(uuid,uuid,text,timestamptz)', '21ebedbf4a6408e5c8fe9c3126aef908', true, false),
+  ('public.premium_key_conversion_check_v1(uuid,uuid,text,timestamptz)', '5113e3ad4a72a6b3f219fbfc508a4173', true, false),
   ('public.memorials_conversion_continuity_v1()', 'dafc06b29ea9e740572aa19ed212a686', true, false),
   ('heritage_hh1.reserve(uuid,uuid,uuid,text,jsonb,text,integer,text,timestamptz,text,integer)', 'c50bc920d1606e088a2bf91a49cfaee5', false, false),
-  ('heritage_hh1.project(uuid,integer,text,boolean,timestamptz,timestamptz)', '47cb0157f467811fbfe7da06b3dbed50', false, false),
+  ('heritage_hh1.project(uuid,integer,text,boolean,timestamptz,timestamptz)', 'ede38ccb4fc4f43a3af8b6a1f8a06687', false, false),
   ('public.memorial_conversion_recoverable_v1(public.memorials,timestamptz)', 'b83f9bc8e21bd62b11cbaaa9c4cc9fd4', false, false),
   ('heritage_hh1.immutable_consumption()', '4b61f744439635b9d4e81a7554ed8846', false, false)
 ),
@@ -33,7 +33,7 @@ fp as (
 ),
 c(bloc, controle, attendu, constate) as (
   select 'A. version', 'migration enregistrée, texte = fichier GitHub (SHA-256)',
-         '5793d1869cb44b9e2c46a9d1cad608041b37464b2397148341932a69791947df',
+         'ceca6293991eb2ce813c474c421acb13c59949dc5c3d81dea025bd9dd6a10338',
          coalesce((select encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') from supabase_migrations.schema_migrations where version = '20261216090000'), 'absente')
   union all
   select 'A. version', 'dernière version enregistrée et nombre de versions', '20261216090000|90',
@@ -59,6 +59,12 @@ c(bloc, controle, attendu, constate) as (
   select 'D. journal', 'heritage_hh1.consumptions : en ajout seul (déclencheur actif) et vide', 'O|0',
          coalesce((select tgenabled::text from pg_trigger where tgname = 'hh1_consumptions_append_only' and tgrelid = to_regclass('heritage_hh1.consumptions')), 'absent')
          || '|' || (select count(*) from heritage_hh1.consumptions)
+  union all
+  select 'D. journal', 'heritage_hh1.consumptions : issue converted|held, un seul converti par hommage', 'true|true',
+         exists (select 1 from pg_constraint where conrelid = to_regclass('heritage_hh1.consumptions')
+                   and pg_get_constraintdef(oid) like '%outcome = ANY (ARRAY[''converted''::text, ''held''::text])%')::text
+         || '|' || coalesce((select (indisunique and pg_get_indexdef(indexrelid) like '%(memorial_id) WHERE (outcome = ''converted''::text)%')::text
+                     from pg_index where indexrelid = to_regclass('heritage_hh1.hh1_consumptions_converted_memorial')), 'absent')
   union all
   select 'D. journal', 'contrainte heritage_hh1.rights.state', 'CHECK ((state = ANY (ARRAY[''available''::text, ''revoked''::text, ''redeemed''::text])))',
          coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'rights_state_check' and conrelid = to_regclass('heritage_hh1.rights')), 'absente')

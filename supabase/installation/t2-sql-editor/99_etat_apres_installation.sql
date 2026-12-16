@@ -102,7 +102,7 @@ with attendu(version, nom, statut, empreinte) as (values
     ('20261214100000', 'chef10_c4b_refund_core_candidate', 'installee', null),
     ('20261214110000', 'chef14_t1_hh1_foundation', 'installee', null),
     ('20261215090000', 'chef13_l2_hero_crops_by_skin', 'installee', null),
-    ('20261216090000', 'chef14_t2_premium_conversion', 'installee', '5793d1869cb44b9e2c46a9d1cad608041b37464b2397148341932a69791947df')
+    ('20261216090000', 'chef14_t2_premium_conversion', 'installee', 'ceca6293991eb2ce813c474c421acb13c59949dc5c3d81dea025bd9dd6a10338')
 ),
 enregistre as (select version::text as version, name::text as name, statements from supabase_migrations.schema_migrations)
 select controle, attendu, constate, verdict from (

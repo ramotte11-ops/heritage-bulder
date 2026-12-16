@@ -302,22 +302,137 @@ describe.runIf(Boolean(bin))("HH1 redeem on a disposable PostgreSQL (T1 test aut
     expect(await level(f.memorial)).toBe("avis");
   });
 
-  it("projects a decision on a tribute that can no longer be converted as a cancellation, never a consumption", async () => {
+  /** What the key and the decision became: identical on every replay, whatever the tribute looks like. */
+  const keyEvidence = (rightId: string) => sql(`select json_build_object(
+      'right', (select json_build_object('state',r.state,'revision',r.revision,'hash',r.current_hash,'status',e.status,
+        'owner',e.owner_id,'redeemed',e.redeemed_at) from heritage_hh1.rights r join public.entitlements e on e.id=r.id
+        where r.id=${sqlLiteral(rightId)}),
+      'consumption', (select row_to_json(c) from heritage_hh1.consumptions c where c.entitlement_id=${sqlLiteral(rightId)}),
+      'operations', (select json_agg(json_build_object('id',id,'kind',kind,'state',state,'decided',decided_at,'proof',proof_digest)
+        order by decided_at, id) from heritage_hh1.operations where right_id=${sqlLiteral(rightId)}))::text`);
+  const close = (memorial: string, at: string) => sql(`set session_replication_role=replica;
+    update public.memorials set permanently_deleted_at=${at}, status='archived' where id=${sqlLiteral(memorial)}`);
+
+  it("an accepted decision on a tribute closed before it is terminal: the key is retained in incident, never cancelled nor reusable", async () => {
     const fixture = await fresh();
     const key = await giftKey(fixture);
     const f = await family("closed");
     const request = redeem(key.rightId, f.owner, f.memorial);
     fixture.failOnce = "before-confirm";
     await expect(engine(fixture).execute(request)).rejects.toThrow("before-confirm");
-    await sql(`set session_replication_role=replica; update public.memorials set permanently_deleted_at=now(), status='archived'
-      where id=${sqlLiteral(f.memorial)}`);
+    // Definitive closure wins, whatever the pending consumption.
+    await close(f.memorial, "clock_timestamp() - interval '1 hour'");
     await clock(fixture);
-    expect(await engine(fixture).execute(request)).toEqual({ outcome: "cancelled" });
-    expect(await engine(fixture).execute(request)).toEqual({ outcome: "cancelled" });
-    expect(await rightState(key.rightId)).toBe("available|available|1");
-    expect(await sql("select count(*) from heritage_hh1.consumptions")).toBe("0");
-    expect(await level(f.memorial)).toBe("avis");
+    expect(await engine(fixture).execute(request)).toEqual({ outcome: "applied" });
+    expect(await engine(fixture).execute(request)).toEqual({ outcome: "applied" });
+    expect(await rightState(key.rightId)).toBe("redeemed|redeemed|2");
+    const decidedAt = fixture.chain.at(-1)?.value.decidedAt ?? null;
+    expect(await sql(`select outcome||'|'||held_reason||'|'||(consumed_at=${sqlLiteral(decidedAt)}::timestamptz)::text
+      from heritage_hh1.consumptions where entitlement_id=${sqlLiteral(key.rightId)}`)).toBe("held|memorial_closed|true");
+    // No resurrection, no conversion, no access event.
+    expect(await sql(`select access_level||'|'||status||'|'||(permanently_deleted_at is not null)::text
+      from public.memorials where id=${sqlLiteral(f.memorial)}`)).toBe("avis|archived|true");
+    expect(await sql(`select count(*) from public.memorial_access_events where memorial_id=${sqlLiteral(f.memorial)}
+      and event='access.upgraded'`)).toBe("0");
+    // The retained key opens nothing: not another tribute, not /activate, not T1.
+    const other = await family("other-closed");
+    expect(await directConversion(other, key.hash)).toBe("key_held");
+    await expect(engine(fixture).execute(redeem(key.rightId, other.owner, other.memorial))).rejects.toThrow("right unavailable");
+    expect(await level(other.memorial)).toBe("avis");
   });
+
+  it("restore with a different state: the same decision gives the same business result", async () => {
+    const operations = "select jsonb_agg(to_jsonb(o) order by decided_at, id) from heritage_hh1.operations o";
+
+    // A. Snapshot taken WHILE the consumption is reserved; restored state then
+    //    differs in a non-durable way (the family's email is no longer
+    //    verified, which would refuse a NEW reservation): same conversion.
+    {
+      const fixture = await fresh();
+      const key = await giftKey(fixture);
+      const f = await family("restore-a");
+      const request = redeem(key.rightId, f.owner, f.memorial);
+      fixture.failOnce = "before-confirm";
+      await expect(engine(fixture).execute(request)).rejects.toThrow("before-confirm");
+      await sql(`drop database if exists ${snapshot} with (force)`, "postgres");
+      await sql(`create database ${snapshot} template ${db}`, "postgres");
+      await clock(fixture);
+      expect(await engine(fixture).execute(request)).toEqual({ outcome: "applied" });
+      const converted = await evidence(f.memorial);
+      const decided = await sql(operations);
+      await recreate(snapshot);
+      await sql(`delete from public.owner_email_verifications where owner_id=${sqlLiteral(f.owner)}`);
+      fixture.frozen = true;
+      // Unresolved, not an outcome: nothing is projected, the key stays reserved.
+      await expect(engine(fixture).replay()).rejects.toThrow("awaiting owner email verification");
+      expect(await sql(`select state from heritage_hh1.operations where id=${sqlLiteral(request.operationId)}`)).toBe("reserved");
+      expect(await rightState(key.rightId)).toBe("available|available|1");
+      expect(await sql("select count(*) from heritage_hh1.consumptions")).toBe("0");
+      expect(await level(f.memorial)).toBe("avis");
+      await sql(`set role service_role; select public.record_owner_email_verification_v1(
+        (select auth_user_id from public.owners where id=${sqlLiteral(f.owner)}),
+        (select email from public.owners where id=${sqlLiteral(f.owner)}),'email_otp')`);
+      expect(await engine(fixture).replay()).toBe(2);
+      expect(await evidence(f.memorial)).toBe(converted);
+      expect(await sql(operations)).toBe(decided);
+    }
+
+    // B. Converted, then definitively closed AFTER the decision. Restore before
+    //    the consumption, closures replayed first with their original instant:
+    //    still « converted » at the decided instant, the closed tribute is
+    //    never written to (no resurrection).
+    {
+      const fixture = await fresh();
+      const key = await giftKey(fixture);
+      const f = await family("restore-b");
+      await sql(`drop database if exists ${snapshot} with (force)`, "postgres");
+      await sql(`create database ${snapshot} template ${db}`, "postgres");
+      await clock(fixture);
+      expect(await engine(fixture).execute(redeem(key.rightId, f.owner, f.memorial))).toEqual({ outcome: "applied" });
+      const closedAt = await sql("select to_json(clock_timestamp())#>>'{}'");
+      await close(f.memorial, `${sqlLiteral(closedAt)}::timestamptz`);
+      const original = await keyEvidence(key.rightId);
+      expect(await sql(`select outcome from heritage_hh1.consumptions where entitlement_id=${sqlLiteral(key.rightId)}`)).toBe("converted");
+      await recreate(snapshot);
+      await close(f.memorial, `${sqlLiteral(closedAt)}::timestamptz`);
+      fixture.frozen = true;
+      expect(await engine(fixture).replay()).toBe(2);
+      expect(await keyEvidence(key.rightId)).toBe(original);
+      expect(await sql(`select status||'|'||(permanently_deleted_at=${sqlLiteral(closedAt)}::timestamptz)::text
+        from public.memorials where id=${sqlLiteral(f.memorial)}`)).toBe("archived|true");
+      expect(await engine(fixture).replay()).toBe(2);
+      expect(await keyEvidence(key.rightId)).toBe(original);
+    }
+
+    // C. Closed BEFORE the decision (retained in incident). Restore taken
+    //    before the closure: closures replayed first -> retained again,
+    //    identically; the key never becomes available again.
+    {
+      const fixture = await fresh();
+      const key = await giftKey(fixture);
+      const f = await family("restore-c");
+      await sql(`drop database if exists ${snapshot} with (force)`, "postgres");
+      await sql(`create database ${snapshot} template ${db}`, "postgres");
+      const request = redeem(key.rightId, f.owner, f.memorial);
+      fixture.failOnce = "before-confirm";
+      await expect(engine(fixture).execute(request)).rejects.toThrow("before-confirm");
+      const closedAt = await sql("select to_json(clock_timestamp() - interval '1 hour')#>>'{}'");
+      await close(f.memorial, `${sqlLiteral(closedAt)}::timestamptz`);
+      await clock(fixture);
+      expect(await engine(fixture).execute(request)).toEqual({ outcome: "applied" });
+      const original = await keyEvidence(key.rightId);
+      const memorialBefore = await evidence(f.memorial);
+      await recreate(snapshot);
+      expect(await rightState(key.rightId)).toBe("available|available|1");
+      await close(f.memorial, `${sqlLiteral(closedAt)}::timestamptz`);
+      fixture.frozen = true;
+      expect(await engine(fixture).replay()).toBe(2);
+      expect(await keyEvidence(key.rightId)).toBe(original);
+      expect(await evidence(f.memorial)).toBe(memorialBefore);
+      expect(await rightState(key.rightId)).toBe("redeemed|redeemed|2");
+    }
+    await sql(`drop database if exists ${snapshot} with (force)`, "postgres");
+  }, 60_000);
 
   it("replays the consumption after an actual restore, with identical dates, twice", async () => {
     const fixture = await fresh();

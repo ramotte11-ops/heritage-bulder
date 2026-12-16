@@ -115,19 +115,38 @@ Un droit **géré par HH1** ne se consomme que par une opération T1 de type
 2. **confirmation indépendante** par l'autorité (preuve signée T1, instant
    de décision strictement avant l'échéance de la clé, jamais dans le futur
    de la base) ;
-3. **projection** (`heritage_hh1.project`) : la conversion est datée de
-   l'instant décidé par l'autorité ; si l'hommage n'est plus convertible
-   (fermé, déjà Premium entre-temps), l'opération est annulée et la clé
-   reste intacte ;
-4. **rejeu** après restauration : les mêmes preuves rejouées redonnent la
-   même consommation, aux mêmes dates (banc avec vraie restauration de
-   base, deux fois).
+3. **projection** (`heritage_hh1.project`) : une décision **acceptée est
+   terminale pour la clé** : le droit est toujours consommé et la
+   consommation journalisée à l'instant décidé ; elle n'est **jamais**
+   projetée en annulation et la clé ne redevient jamais disponible. Seule
+   une décision refusée par l'autorité annule (clé intacte). L'issue
+   métier est fixée **à l'instant décidé**, à partir des seuls faits
+   durables :
+   - fermeture définitive (11-C, rejouée avant HH1 avec son instant
+     d'origine) au plus tard à l'instant décidé → clé **retenue en
+     incident** (`outcome = held`, `memorial_closed`), sans conversion ni
+     résurrection ; fermeture postérieure → la conversion a précédé la
+     fermeture (`converted`), sans aucune écriture sur l'hommage fermé ;
+   - déjà Premium par un autre circuit, non récupérable à l'instant
+     décidé, autre famille → `held` (jamais un double droit) ;
+   - sinon conversion par le moteur commun, datée de la décision ;
+   - adresse de la famille non vérifiée à cet instant (garde QG-004b,
+     jamais contournée) : **en attente**, rien n'est projeté, l'opération
+     reste réservée (clé non réutilisable) ; reprise avec la même issue et
+     les mêmes dates une fois l'adresse vérifiée.
+   Une clé retenue répond `key_held` (affichée « vérification en cours ») ;
+   sa sortie (réémission, remboursement) est une décision explicite et
+   tracée, hors de ce lot ;
+4. **rejeu** après restauration : même décision → même résultat métier,
+   y compris quand l'état restauré diffère (banc : réservation en cours au
+   moment de la sauvegarde et adresse devenue non vérifiée ; fermeture
+   après la décision ; fermeture avant la décision), deux fois.
 
 Démontré en banc isolé (`lib/entitlement/hh1-redeem.test.ts`, PostgreSQL
 jetable, substitut d'autorité T1 réservé aux tests, `NODE_ENV=test`) et dans
-le banc contrat. Aucun fournisseur ajouté. Réserve connue : une décision
-« annulée » rejouée sur une base restaurée dont l'état diffère peut être
-réévaluée autrement (la preuve d'autorité reste la même).
+le banc contrat. Aucun fournisseur ajouté. Condition opérationnelle T1
+inchangée : rejouer les fermetures définitives avant HH1 et aucune écriture
+commerciale avant la fin du rejeu.
 
 Les clés historiques (non gérées) gardent le chemin direct, avec la même
 durabilité que `/activate`.
@@ -141,7 +160,7 @@ envoi Mux déclenché par la conversion.
 | --- | --- |
 | Migration | `supabase/migrations/20261216090000_chef14_t2_premium_conversion.sql` |
 | Identifiant | `20261216090000` (`chef14_t2_premium_conversion`) |
-| SHA-256 | `5793d1869cb44b9e2c46a9d1cad608041b37464b2397148341932a69791947df` |
+| SHA-256 | `ceca6293991eb2ce813c474c421acb13c59949dc5c3d81dea025bd9dd6a10338` |
 | Retour arrière | `supabase/rollbacks/20261216090000_chef14_t2_premium_conversion.down.sql` (`9ab5121c…`) — refusé dès qu'une clé a été consommée, qu'une opération `redeem` existe ou qu'un hommage est gardé privé (F1) ; restitue un schéma identique (banc) |
 | Blocs SQL Editor B | `supabase/installation/t2-sql-editor/` (générés, `--lot t2`) |
 | Contrôles | `supabase/verifications/chef14_t2_preflight.sql`, `chef14_t2_postflight.sql` |
@@ -166,7 +185,7 @@ repli si elle est absente (jamais « gardé privé » avant migration). Le nouve
 3. Coller `01_installation_20261216090000_chef14_t2_premium_conversion.sql`,
    Run → une ligne « OK — étape 1/1 ». Toute erreur « STOP » : rien n'a été
    modifié, ne pas relancer, copie au QG.
-4. `chef14_t2_postflight.sql` → 54 OK, 5 INFO **identiques** au préflight ;
+4. `chef14_t2_postflight.sql` → 55 OK, 5 INFO **identiques** au préflight ;
    puis `99_etat_apres_installation.sql` → uniquement OK.
 5. Retour arrière : seulement sur décision QG, fichier `R1_…`.
 
