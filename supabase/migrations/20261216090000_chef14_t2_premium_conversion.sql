@@ -4,39 +4,55 @@
 -- Additive. Aucune donnée existante n'est réécrite, aucune date historique
 -- n'est recalculée. Un seul moteur de droits côté hommage :
 -- `premium_conversion_core_v1`, appelé par `upgrade_memorial_access_v1`
--- (Stripe, administration : contrat inchangé) et par la consommation de clé
--- `convert_memorial_with_activation_key_v1` (nouveau).
+-- (Stripe, administration : contrat inchangé), par la consommation directe
+-- d'une clé historique `convert_memorial_with_activation_key_v1`, et par la
+-- projection T1 d'une consommation de droit HH1 géré (`redeem`).
 --
---   A. heritage_hh1.rights : état terminal 'redeemed' (clé consommée).
+--   A. heritage_hh1 : état terminal 'redeemed', opération T1 'redeem'.
 --   B. heritage_hh1.consumptions : journal en ajout seul, une clé -> un
---      hommage -> une tentative.
---   C. Moteur commun + correction F1 : un gratuit publié dont la
---      visibilité publique est échue reste PRIVÉ après conversion (la
---      famille seule décide de le remettre en ligne). Un hommage déjà publié
---      démarre ses dix années à la conversion, y compris s'il est hors ligne
---      pendant une édition.
---   D. Lecture de prévisualisation et consommation de clé.
---   E. Le chemin historique d'activation retrouve l'hommage converti.
+--      hommage -> une tentative (-> une opération T1 pour un droit géré).
+--   C. Moteur commun + F1 : un gratuit publié dont la visibilité publique
+--      est échue reste PRIVÉ après conversion. Cet état est distinct du
+--      retrait volontaire (A3.2, T0/T5-A) : `conversion_kept_private_at`.
+--      Seule la remise en ligne explicite de la famille (11-B) le lève. Un
+--      hommage déjà publié démarre ses dix années à la conversion, y compris
+--      hors ligne pendant une édition.
+--   D. Prévisualisation et consommation directe (clés historiques non
+--      gérées uniquement : même durabilité que /activate).
+--   E. Protocole T1 : réservation, confirmation indépendante, projection et
+--      rejeu de la consommation d'un droit HH1 géré.
+--   F. Le chemin historique d'activation retrouve l'hommage converti.
 --
 -- Ordre des verrous (identique à T1 et à redeem_entitlement) :
---   verrou consultatif 14102(droit) -> entitlements (FOR UPDATE)
---   -> memorials (FOR UPDATE) -> 14103(empreinte, déclencheur T1).
+--   14101(portée) -> 14102(droit) -> entitlements (FOR UPDATE)
+--   -> [operations] -> memorials (FOR UPDATE) -> 14103(empreinte, T1).
 -- Stripe prend commerce_orders -> memorials et ne touche jamais une clé :
--- aucune inversion. Aucun appel fournisseur n'a lieu dans ces fonctions.
+-- aucune inversion. Une consommation réservée bloque l'hommage : un
+-- paiement Stripe qui arrive pendant ce temps est suspendu et tracé
+-- (held, incident upgrade_refused), jamais accordé deux fois. Aucun appel
+-- fournisseur n'a lieu dans ces fonctions.
 
 begin;
 
 -- ---------------------------------------------------------------------
--- A. État terminal d'un droit HH1 consommé
+-- A. Droit HH1 consommé, opération T1 de consommation
 -- ---------------------------------------------------------------------
 -- Le déclencheur T1 `guard_legacy_entitlement` exige que le statut de
--- l'entitlement reste égal à rights.state : la consommation écrit les deux
+-- l'entitlement reste égal à rights.state : la projection écrit les deux
 -- dans la même transaction. Un droit consommé n'est plus « available » :
 -- reserve/project T1 le refusent ensuite (révocation, prolongation,
--- remplacement).
+-- remplacement, seconde consommation).
 alter table heritage_hh1.rights drop constraint rights_state_check;
 alter table heritage_hh1.rights
   add constraint rights_state_check check (state in ('available', 'revoked', 'redeemed'));
+
+alter table heritage_hh1.operations drop constraint operations_kind_check;
+alter table heritage_hh1.operations
+  add constraint operations_kind_check check (kind in ('issue','replace','invalidate','revoke','extend','redeem'));
+-- Une seule consommation en attente de décision par hommage.
+create unique index hh1_pending_redeem_memorial
+  on heritage_hh1.operations ((parameters->>'memorialId'))
+  where state = 'reserved' and kind = 'redeem';
 
 -- ---------------------------------------------------------------------
 -- B. Journal de consommation
@@ -53,10 +69,13 @@ create table heritage_hh1.consumptions (
      'historical_etsy', 'historical_unknown')),
   key_expires_at timestamptz,
   consumed_at timestamptz not null,
-  check (key_expires_at is null or consumed_at < key_expires_at)
+  operation_id uuid unique references heritage_hh1.operations (id),
+  check (key_expires_at is null or consumed_at < key_expires_at),
+  -- Un droit géré ne se consomme que par une décision T1 projetée.
+  check ((operation_id is not null) = managed)
 );
 comment on table heritage_hh1.consumptions is
-  'Chef 14, 14-T2. Une ligne par clé consommée pour convertir un hommage existant. Ajout seul. Les dates sont celles de la conversion effective (memorials.access_level_changed_at).';
+  'Chef 14, 14-T2. Une ligne par clé consommée pour convertir un hommage existant. Ajout seul. consumed_at = conversion effective (memorials.access_level_changed_at) ; pour un droit géré, instant de la décision T1 (operation_id).';
 
 alter table heritage_hh1.consumptions enable row level security;
 revoke all on table heritage_hh1.consumptions from public, anon, authenticated, service_role;
@@ -73,8 +92,129 @@ create trigger hh1_consumptions_append_only
 revoke all on function heritage_hh1.immutable_consumption() from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------
--- C. Moteur commun
+-- C. Moteur commun et continuité de l'hommage
 -- ---------------------------------------------------------------------
+-- F1 : privé à la conversion, sans retrait volontaire. Posé uniquement par
+-- le déclencheur de continuité ; levé uniquement par la remise en ligne
+-- explicite de la famille (set_memorial_withdrawal_v1).
+alter table public.memorials add column conversion_kept_private_at timestamptz;
+alter table public.memorials add constraint memorials_conversion_kept_private_coherent
+  check (conversion_kept_private_at is null or (first_published_at is not null and access_level = 'complet'));
+comment on column public.memorials.conversion_kept_private_at is
+  'Chef 14, 14-T2 (F1). Instant de la conversion Premium d''un hommage publié dont la visibilité gratuite était échue : il reste privé. Ce n''est pas un retrait volontaire. Seule la remise en ligne explicite de la famille l''efface.';
+
+create or replace function public.memorial_publicly_visible_v1(p_memorial_id uuid, p_now timestamptz)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select coalesce((
+    select m.permanently_deleted_at is null and m.voluntarily_withdrawn_at is null
+      and m.conversion_kept_private_at is null
+      and public.memorial_publication_entitled_v1(m,p_now)
+    from public.memorials m where m.id=p_memorial_id
+  ),false);
+$$;
+revoke all on function public.memorial_publicly_visible_v1(uuid,timestamptz)
+  from public, anon, authenticated, service_role;
+
+-- 11-B réutilisé : la remise en ligne lève aussi l'état F1 ; un hommage
+-- gardé privé est « privé » pour l'idempotence, sans retrait fabriqué.
+create or replace function public.set_memorial_withdrawal_v1(
+  p_memorial_id uuid,
+  p_owner_id uuid,
+  p_auth_user_id uuid,
+  p_withdraw boolean,
+  p_expected_revision bigint
+)
+returns text language plpgsql security definer set search_path = ''
+as $$
+declare
+  m public.memorials%rowtype;
+  v_now timestamptz;
+begin
+  if p_memorial_id is null or p_owner_id is null or p_auth_user_id is null
+     or p_withdraw is null or p_expected_revision is null or p_expected_revision < 0 then
+    return 'refused';
+  end if;
+
+  -- Same serialization point as 08-C, first publication and Premium upgrade.
+  -- No owner, entitlement, draft, snapshot, or media write is required.
+  select * into m from public.memorials
+   where id = p_memorial_id and owner_id = p_owner_id
+   for update;
+  if not found or not exists (
+    select 1 from public.owners o where o.id = m.owner_id and o.auth_user_id = p_auth_user_id
+  ) or m.status <> 'published' or m.first_published_at is null then
+    return 'refused';
+  end if;
+
+  v_now := clock_timestamp();
+  if not p_withdraw and not public.memorial_publication_entitled_v1(m, v_now) then
+    return 'expired';
+  end if;
+
+  if m.publication_visibility_revision <> p_expected_revision then
+    if m.publication_visibility_revision - 1 = p_expected_revision
+       and (m.voluntarily_withdrawn_at is not null or m.conversion_kept_private_at is not null) = p_withdraw then
+      return 'confirmed';
+    end if;
+    return 'refused';
+  end if;
+  -- 14-T2 : un hommage gardé privé à la conversion est privé sans retrait
+  -- volontaire ; seule la remise en ligne explicite de la famille le lève.
+  if (m.voluntarily_withdrawn_at is not null or m.conversion_kept_private_at is not null) = p_withdraw then
+    return 'confirmed';
+  end if;
+
+  if p_withdraw and not public.memorial_publication_entitled_v1(m, v_now) then
+    return 'expired';
+  end if;
+
+  -- 08-C also locks the parent before updating the snapshot. Verify the
+  -- existing public version and its required Hero without reading the draft.
+  if not p_withdraw and (
+    m.slug is null or m.slug !~ '^[0-9a-f]{12,64}$'
+    or m.language is null or m.language not in ('fr', 'en', 'es')
+    or m.skin_id not in ('intemporel', 'epure')
+    or m.skin_variant is null or m.skin_variant not in ('light', 'dark')
+    or not exists (
+      select 1 from public.memorial_published_snapshots s
+      join public.media photo
+        on photo.memorial_id = s.memorial_id and photo.owner_id = m.owner_id
+       and photo.id::text = s.content #>> '{hero,photo,mediaId}'
+       and photo.media_type = 'photo' and photo.purpose = 'hero' and photo.status = 'ready'
+      cross join lateral (select s.content #> '{hero,photo,crop}' as crop) hero
+      where s.memorial_id = m.id and s.published_at >= m.first_published_at
+        and s.skin_id in ('intemporel', 'epure')
+        and jsonb_typeof(s.content) = 'object'
+        and jsonb_typeof(s.content -> 'hero') = 'object'
+        and s.content #>> '{guidedFlow,T08,status}' = 'completed'
+        and jsonb_typeof(s.content #> '{hero,displayName}') = 'string'
+        and nullif(btrim(s.content #>> '{hero,displayName}'), '') is not null
+        and case
+          when jsonb_typeof(hero.crop -> 'focalX') = 'number'
+            and jsonb_typeof(hero.crop -> 'focalY') = 'number'
+            and jsonb_typeof(hero.crop -> 'zoom') = 'number'
+          then (hero.crop ->> 'focalX')::numeric between 0 and 1
+            and (hero.crop ->> 'focalY')::numeric between 0 and 1
+            and (hero.crop ->> 'zoom')::numeric > 0
+          else false
+        end
+    )
+  ) then
+    return 'refused';
+  end if;
+
+  update public.memorials
+     set voluntarily_withdrawn_at = case when p_withdraw then v_now else null end,
+         conversion_kept_private_at = null,
+         publication_visibility_revision = publication_visibility_revision + 1
+   where id = m.id;
+  return 'confirmed';
+end;
+$$;
+revoke all on function public.set_memorial_withdrawal_v1(uuid, uuid, uuid, boolean, bigint) from public, anon, authenticated, service_role;
+grant execute on function public.set_memorial_withdrawal_v1(uuid, uuid, uuid, boolean, bigint) to service_role;
+
 -- Récupérable : mêmes bornes que la suppression définitive 11-C. Au-delà,
 -- l'hommage n'est plus récupérable et aucune conversion ne le ressuscite.
 create function public.memorial_conversion_recoverable_v1(m public.memorials, p_now timestamptz)
@@ -92,12 +232,15 @@ revoke all on function public.memorial_conversion_recoverable_v1(public.memorial
 
 -- Seul point d'écriture avis -> complet. Verrou de l'hommage, puis
 -- idempotence par (source, référence), puis décision. Une même référence
--- ne convertit qu'un hommage (index unique du journal d'accès).
+-- ne convertit qu'un hommage (index unique du journal d'accès). p_at : la
+-- projection T1 date la conversion de la décision de l'autorité (rejeu :
+-- mêmes dates) ; sinon l'heure de la base, prise sous le verrou.
 create function public.premium_conversion_core_v1(
   p_memorial_id uuid,
   p_owner_id uuid,
   p_source text,
-  p_external_reference text
+  p_external_reference text,
+  p_at timestamptz default null
 )
 returns text language plpgsql security definer set search_path = ''
 as $$
@@ -129,8 +272,20 @@ begin
     return 'already_complete';
   end if;
 
-  -- Date de conversion effective : prise sous le verrou de l'hommage.
-  v_now := clock_timestamp();
+  -- Une consommation de clé attend la décision de l'autorité T1 pour cet
+  -- hommage : aucun autre circuit ne le convertit entre-temps (Stripe :
+  -- commande suspendue et tracée, jamais un double droit).
+  if exists (select 1 from heritage_hh1.operations o
+              where o.kind = 'redeem' and o.state = 'reserved'
+                and o.parameters->>'memorialId' = p_memorial_id::text
+                and 'key:' || o.right_id is distinct from p_external_reference) then
+    raise exception 'premium conversion pending for this tribute' using errcode = 'HD409';
+  end if;
+
+  v_now := coalesce(p_at, clock_timestamp());
+  if p_at is not null and p_at > clock_timestamp() then
+    raise exception 'conversion instant ahead of the database clock' using errcode = '22023';
+  end if;
   if not public.memorial_conversion_recoverable_v1(m, v_now) then
     return 'not_recoverable';
   end if;
@@ -151,7 +306,7 @@ begin
   return 'upgraded';
 end;
 $$;
-revoke all on function public.premium_conversion_core_v1(uuid, uuid, text, text)
+revoke all on function public.premium_conversion_core_v1(uuid, uuid, text, text, timestamptz)
   from public, anon, authenticated, service_role;
 
 -- Contrat publié inchangé (signature, sources, issues). Stripe
@@ -189,10 +344,11 @@ grant execute on function public.upgrade_memorial_access_v1(uuid, uuid, text, te
 -- S'exécute APRÈS memorials_set_complete_term (ordre alphabétique des
 -- déclencheurs BEFORE) :
 --   F1 — un gratuit publié qui n'était plus publiquement consultable au
---        moment de la conversion reste privé : la conversion pose le choix
---        de retrait (voluntarily_withdrawn_at) que seule la famille lève
---        (set_memorial_withdrawal_v1). Un hommage déjà retiré le reste ; un
---        hommage encore visible le reste ; un brouillon reste un brouillon.
+--        moment de la conversion reste privé : conversion_kept_private_at,
+--        qui n'est PAS un retrait volontaire. Un hommage déjà retiré le
+--        reste ; un hommage encore visible le reste ; un brouillon reste un
+--        brouillon. La révision de visibilité avance (11-B) pour qu'une
+--        action familiale préparée avant la conversion soit relue.
 --   A3 §7 — un hommage déjà publié mais hors ligne (édition) démarre ses
 --        dix années à la conversion effective, comme un hommage en ligne.
 create function public.memorials_conversion_continuity_v1()
@@ -204,7 +360,7 @@ begin
   if old.status = 'published' and old.first_published_at is not null
      and old.voluntarily_withdrawn_at is null
      and not public.memorial_publication_entitled_v1(old, v_at) then
-    new.voluntarily_withdrawn_at := v_at;
+    new.conversion_kept_private_at := v_at;
     new.publication_visibility_revision := old.publication_visibility_revision + 1;
   end if;
 
@@ -226,9 +382,6 @@ create trigger memorials_t2_conversion_continuity
   when (old.access_level = 'avis' and new.access_level = 'complet')
   execute function public.memorials_conversion_continuity_v1();
 
-comment on column public.memorials.voluntarily_withdrawn_at is
-  'Owner publication choice. Expiry leaves it intact. 14-T2: a conversion of a published tribute that was no longer publicly visible sets it (same instant as access_level_changed_at), so only the family can put it back online.';
-
 -- ---------------------------------------------------------------------
 -- D. Prévisualisation et consommation de clé
 -- ---------------------------------------------------------------------
@@ -242,6 +395,7 @@ as $$
     'everPublished', m.first_published_at is not null,
     'publiclyVisible', public.memorial_publicly_visible_v1(m.id, clock_timestamp()),
     'withdrawn', m.voluntarily_withdrawn_at is not null,
+    'keptPrivate', m.conversion_kept_private_at is not null,
     'pendingPublication', m.complete_pending_publication,
     'convertedAt', m.access_level_changed_at,
     'completeStartedAt', m.complete_started_at,
@@ -296,6 +450,11 @@ begin
   if m.access_level = 'complet' then
     return '{"outcome":"already_premium"}';
   end if;
+  if exists (select 1 from heritage_hh1.operations o
+              where o.kind = 'redeem' and o.state = 'reserved'
+                and o.parameters->>'memorialId' = m.id::text) then
+    return '{"outcome":"conversion_pending"}';
+  end if;
   if not public.memorial_conversion_recoverable_v1(m, p_now) then
     return '{"outcome":"not_recoverable"}';
   end if;
@@ -343,6 +502,12 @@ begin
   end if;
   v := public.premium_key_conversion_check_v1(p_owner_id, p_memorial_id, p_key_hash, clock_timestamp());
   if v->>'outcome' = 'refused' then return v; end if;
+  -- Un droit HH1 géré ne se consomme que par le protocole T1 (autorité
+  -- indépendante) : tant qu'il n'est pas raccordé au runtime, la famille
+  -- l'apprend avant toute confirmation.
+  if v->>'outcome' = 'eligible' and (v->>'managed')::boolean then
+    v := jsonb_build_object('outcome', 'authority_required');
+  end if;
   return (v - 'entitlement' - 'managed' - 'origin')
     || jsonb_build_object('state', public.premium_conversion_state_v1(p_memorial_id));
 end;
@@ -351,7 +516,7 @@ revoke all on function public.preview_memorial_key_conversion_v1(uuid, uuid, uui
   from public, anon, authenticated, service_role;
 grant execute on function public.preview_memorial_key_conversion_v1(uuid, uuid, uuid, text) to service_role;
 
--- Consommation. Idempotente par tentative (réponse perdue) et par
+-- Consommation directe (clé historique non gérée). Idempotente par tentative (réponse perdue) et par
 -- (clé, hommage, famille) (réessai avec une nouvelle tentative). Toute
 -- issue autre que 'converted' laisse la clé intacte.
 create function public.convert_memorial_with_activation_key_v1(
@@ -406,6 +571,11 @@ begin
   if v->>'outcome' <> 'eligible' or (v->>'entitlement')::uuid <> v_entitlement then
     return jsonb_build_object('outcome', v->>'outcome');
   end if;
+  -- Chemin direct : clés historiques non gérées seulement (durabilité
+  -- identique à /activate). Un droit HH1 géré passe par la projection T1.
+  if (v->>'managed')::boolean then
+    return '{"outcome":"authority_required"}';
+  end if;
 
   v_outcome := public.premium_conversion_core_v1(p_memorial_id, p_owner_id, 'activation_key', 'key:' || v_entitlement);
   if v_outcome <> 'upgraded' then
@@ -414,12 +584,6 @@ begin
   end if;
   select m.access_level_changed_at into v_at from public.memorials m where m.id = p_memorial_id;
 
-  if (v->>'managed')::boolean then
-    update heritage_hh1.rights set state = 'redeemed' where id = v_entitlement and state = 'available';
-    if not found then
-      raise exception 'premium key conversion diverged: right' using errcode = 'HT409';
-    end if;
-  end if;
   update public.entitlements
      set status = 'redeemed', owner_id = p_owner_id, redeemed_at = v_at
    where id = v_entitlement and status = 'available';
@@ -430,7 +594,7 @@ begin
   insert into heritage_hh1.consumptions
     (entitlement_id, memorial_id, owner_id, attempt_id, key_hash, managed, origin, key_expires_at, consumed_at)
   values
-    (v_entitlement, p_memorial_id, p_owner_id, p_attempt_id, p_key_hash, (v->>'managed')::boolean,
+    (v_entitlement, p_memorial_id, p_owner_id, p_attempt_id, p_key_hash, false,
      v->>'origin', (v->>'keyExpiresAt')::timestamptz, v_at);
 
   return jsonb_build_object('outcome', 'converted', 'state', public.premium_conversion_state_v1(p_memorial_id));
@@ -441,7 +605,261 @@ revoke all on function public.convert_memorial_with_activation_key_v1(uuid, uuid
 grant execute on function public.convert_memorial_with_activation_key_v1(uuid, uuid, uuid, text, uuid) to service_role;
 
 -- ---------------------------------------------------------------------
--- E. Le chemin historique (/activate) retrouve l'hommage converti
+-- E. Protocole T1 : consommation d'un droit HH1 géré (redeem)
+-- ---------------------------------------------------------------------
+-- Mêmes frontières que T1 (porte de test fermée en production, aucun
+-- EXECUTE client) : réservation sous verrous avec toutes les conditions de
+-- la conversion, confirmation par l'autorité indépendante hors base,
+-- projection idempotente datée de la décision, rejeu identique.
+create or replace function heritage_hh1.reserve(
+  op_id uuid, op_scope uuid, target_id uuid, op_kind text, request jsonb, candidate_hash text,
+  expected_revision integer default null, expected_hash text default null,
+  expected_expiry timestamptz default null, expected_origin text default null, replay_months integer default null
+) returns heritage_hh1.operations language plpgsql set search_path = '' as $$
+declare
+  old_operation heritage_hh1.operations%rowtype;
+  entitlement public.entitlements%rowtype;
+  managed heritage_hh1.rights%rowtype;
+  expiry timestamptz;
+  revision integer := 0;
+  v_origin text := request->>'origin';
+  baseline_origin text;
+  v_check jsonb;
+begin
+  if (select enabled from heritage_hh1.gate where singleton) is distinct from true then
+    raise exception 'HH1 writes closed' using errcode = '42501';
+  end if;
+  if op_id is null or op_scope is null or target_id is null or request is null
+     or jsonb_typeof(request) <> 'object' or op_kind is null
+     or op_kind not in ('issue','replace','invalidate','revoke','extend','redeem')
+     or request->>'actorId' is null or request->>'authorizationId' is distinct from op_scope::text
+     or request->>'operationId' is distinct from op_id::text or request->>'rightId' is distinct from target_id::text
+     or request->>'kind' is distinct from op_kind
+     or request - array['operationId','rightId','authorizationId','actorId','kind','origin',
+       'provenanceRef','offerId','policyVersion','extendUntil','memorialId'] <> '{}'::jsonb
+     -- 14-T2 : seule la consommation (redeem) désigne un hommage, et rien d'autre.
+     or (op_kind = 'redeem') <> (request ? 'memorialId')
+     or (op_kind = 'redeem' and (coalesce(request->>'memorialId', '') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or coalesce(request->>'origin', request->>'provenanceRef', request->>'offerId',
+                   request->>'policyVersion', request->>'extendUntil') is not null)) then
+    raise exception 'Invalid HH1 reservation' using errcode = '22023';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(14101, pg_catalog.hashtext(op_scope::text));
+  perform pg_catalog.pg_advisory_xact_lock(14102, pg_catalog.hashtext(target_id::text));
+  select * into old_operation from heritage_hh1.operations where scope = op_scope;
+  if found then
+    if old_operation.id <> op_id or old_operation.right_id <> target_id or old_operation.kind <> op_kind
+       or old_operation.parameters <> request then
+      raise exception 'HH1 operation parameters changed' using errcode = '23505';
+    end if;
+    return old_operation;
+  end if;
+  select * into entitlement from public.entitlements where id = target_id for update;
+  if op_kind = 'issue' then
+    -- Only the isolated, attestation-aware replay adapter supplies this
+    -- value. A backup may predate a policy used by a confirmed issuance.
+    if expected_revision = 0 and replay_months is not null then
+      insert into heritage_hh1.policies (origin,version,months)
+        values (v_origin,(request->>'policyVersion')::integer,replay_months)
+        on conflict (origin,version) do nothing;
+      if not exists (select from heritage_hh1.policies p where p.origin = v_origin
+          and p.version::text = request->>'policyVersion' and p.months = replay_months) then
+        raise exception 'HH1 replay policy mismatch' using errcode = 'HH409';
+      end if;
+    end if;
+    if entitlement.id is not null or v_origin is null
+       or v_origin not in ('stripe_direct','paid_gift','heritage_gift','professional','administrative')
+       or request->>'offerId' is null or request->>'offerId' not in ('intemporel','musulman','juif','hindou')
+       or (v_origin in ('stripe_direct','paid_gift','professional') and request->>'provenanceRef' is null)
+       or (v_origin in ('paid_gift','heritage_gift','professional') and not exists (
+         select from heritage_hh1.policies p where p.origin = v_origin
+           and p.version::text = request->>'policyVersion'))
+       or (v_origin in ('stripe_direct','administrative') and request->>'policyVersion' is not null) then
+      raise exception 'Invalid HH1 issuance' using errcode = '22023';
+    end if;
+  else
+    if not found or entitlement.status <> 'available' then
+      raise exception 'HH1 right unavailable' using errcode = 'HH409';
+    end if;
+    select * into managed from heritage_hh1.rights where id = target_id;
+    expiry := managed.expires_at;
+    revision := coalesce(managed.revision, 0);
+    baseline_origin := coalesce(managed.origin, case when entitlement.source = 'etsy'
+      then 'historical_etsy' else 'historical_unknown' end);
+    if op_kind in ('replace','invalidate','extend','redeem') and entitlement.activation_key_hash is null then
+      raise exception 'HH1 has no current key' using errcode = 'HH409';
+    end if;
+    if op_kind = 'extend' and (expiry is null or request->>'extendUntil' is null
+       or (request->>'extendUntil')::timestamptz <= expiry) then
+      raise exception 'HH1 requires a known expiry and a later extension' using errcode = '22023';
+    end if;
+    -- 14-T2 : la consommation verrouille l'hommage (même ordre que la
+    -- conversion directe : droit, entitlement, hommage) puis vérifie, sous
+    -- ce verrou, toutes les conditions de la conversion. Un rejeu
+    -- (expected_revision fourni) applique une décision déjà prise.
+    if op_kind = 'redeem' then
+      perform 1 from public.memorials m where m.id = (request->>'memorialId')::uuid for update;
+      if expected_revision is null then
+        v_check := public.premium_key_conversion_check_v1((request->>'actorId')::uuid,
+          (request->>'memorialId')::uuid, entitlement.activation_key_hash, clock_timestamp());
+        if v_check->>'outcome' is distinct from 'eligible' then
+          raise exception 'HH1 redemption refused: %', coalesce(v_check->>'outcome', 'refused') using errcode = 'HH409';
+        end if;
+      end if;
+    end if;
+    if entitlement.activation_key_hash is not null then
+      insert into heritage_hh1.fingerprints values (entitlement.activation_key_hash,target_id)
+        on conflict (hash) do nothing;
+    end if;
+  end if;
+  if expected_revision is not null and
+     (revision <> expected_revision or entitlement.activation_key_hash is distinct from expected_hash
+       or expiry is distinct from expected_expiry or baseline_origin is distinct from expected_origin) then
+    raise exception 'HH1 replay prior state mismatch' using errcode = 'HH409';
+  end if;
+  if candidate_hash is not null then
+    perform pg_catalog.pg_advisory_xact_lock(14103, pg_catalog.hashtext(candidate_hash));
+  end if;
+  if (op_kind in ('issue','replace')) <> (candidate_hash is not null)
+     or candidate_hash is not null and exists (
+       select from public.entitlements where activation_key_hash = candidate_hash) then
+    raise exception 'Invalid or reused HH1 fingerprint' using errcode = '23505';
+  end if;
+  if candidate_hash is not null then
+    insert into heritage_hh1.fingerprints values (candidate_hash,target_id);
+  end if;
+  insert into heritage_hh1.operations
+    (id,scope,right_id,kind,parameters,prior_hash,prior_expiry,prior_revision,prior_origin,next_hash)
+    values (op_id,op_scope,target_id,op_kind,request,entitlement.activation_key_hash,expiry,revision,baseline_origin,candidate_hash)
+    returning * into old_operation;
+  return old_operation;
+end
+$$;
+
+create or replace function heritage_hh1.project(
+  op_id uuid, generation integer, attestation_digest text, accepted boolean,
+  decided timestamptz, expires timestamptz
+) returns text language plpgsql set search_path = '' as $$
+declare
+  op heritage_hh1.operations%rowtype;
+  entitlement public.entitlements%rowtype;
+  prior heritage_hh1.rights%rowtype;
+  policy heritage_hh1.policies%rowtype;
+  effective_expiry timestamptz;
+  effective_hash text;
+  effective_state text := 'available';
+  v_conversion text;
+begin
+  if (select enabled from heritage_hh1.gate where singleton) is distinct from true then
+    raise exception 'HH1 writes closed' using errcode = '42501';
+  end if;
+  if attestation_digest is null or attestation_digest !~ '^[0-9a-f]{64}$'
+     or decided is null or generation is null or accepted is null then
+    raise exception 'Invalid HH1 decision' using errcode = '22023';
+  end if;
+  select * into strict op from heritage_hh1.operations where id = op_id;
+  perform pg_catalog.pg_advisory_xact_lock(14102, pg_catalog.hashtext(op.right_id::text));
+  select * into entitlement from public.entitlements where id = op.right_id for update;
+  select * into strict op from heritage_hh1.operations where id = op_id for update;
+  if op.state <> 'reserved' then
+    if op.proof_digest = attestation_digest then return op.state; end if;
+    raise exception 'HH1 decision divergence' using errcode = 'HH409';
+  end if;
+  if generation <> op.authority_generation then
+    raise exception 'HH1 stale decision' using errcode = 'HH409';
+  end if;
+  if not accepted then
+    update heritage_hh1.operations set state='cancelled',proof_digest=attestation_digest,decided_at=decided where id=op_id;
+    return 'cancelled';
+  end if;
+
+  if op.kind = 'issue' then
+    if entitlement.id is not null then raise exception 'HH1 target already exists' using errcode = 'HH409'; end if;
+    select * into policy from heritage_hh1.policies
+      where origin = op.parameters->>'origin' and version::text = op.parameters->>'policyVersion';
+    if found then effective_expiry := ((decided at time zone 'UTC') + make_interval(months => policy.months)) at time zone 'UTC'; end if;
+    effective_hash := op.next_hash;
+  else
+    select * into prior from heritage_hh1.rights where id = op.right_id;
+    if entitlement.status is distinct from 'available'
+       or entitlement.activation_key_hash is distinct from op.prior_hash
+       or coalesce(prior.revision,0) <> op.prior_revision or prior.expires_at is distinct from op.prior_expiry
+       or coalesce(prior.origin, case when entitlement.source='etsy' then 'historical_etsy' else 'historical_unknown' end)
+         is distinct from op.prior_origin then
+      raise exception 'HH1 projection prior state mismatch' using errcode = 'HH409';
+    end if;
+    effective_expiry := case when op.kind = 'extend' then (op.parameters->>'extendUntil')::timestamptz else op.prior_expiry end;
+    if op.kind = 'extend' and effective_expiry <= decided then
+      raise exception 'HH1 extension already expired' using errcode = 'HH409';
+    end if;
+    if op.kind = 'replace' and decided >= op.prior_expiry then
+      raise exception 'HH1 replacement expired' using errcode = 'HH409';
+    end if;
+    -- 14-T2 : une clé se consomme strictement avant son échéance, à
+    -- l'instant décidé par l'autorité, jamais dans le futur de la base.
+    if op.kind = 'redeem' and decided >= op.prior_expiry then
+      raise exception 'HH1 redemption expired' using errcode = 'HH409';
+    end if;
+    if op.kind = 'redeem' and decided > clock_timestamp() then
+      raise exception 'HH1 decision ahead of the database clock' using errcode = 'HH409';
+    end if;
+    effective_hash := case when op.kind in ('extend','redeem') then op.prior_hash else op.next_hash end;
+    if op.kind = 'revoke' then effective_state := 'revoked'; end if;
+    if op.kind = 'redeem' then effective_state := 'redeemed'; end if;
+  end if;
+  if expires is distinct from effective_expiry then
+    raise exception 'HH1 decision expiry mismatch' using errcode = 'HH409';
+  end if;
+
+  update heritage_hh1.operations set state='applied',proof_digest=attestation_digest,decided_at=decided where id=op_id;
+  -- 14-T2 : la consommation n'a d'effet que si la conversion a lieu, par le
+  -- moteur commun, datée de la décision (rejeu : mêmes dates). Si l'hommage
+  -- n'est plus convertible, la décision est projetée comme une annulation :
+  -- la clé reste disponible, rien n'est consommé.
+  if op.kind = 'redeem' then
+    begin
+      v_conversion := public.premium_conversion_core_v1((op.parameters->>'memorialId')::uuid,
+        (op.parameters->>'actorId')::uuid, 'activation_key', 'key:' || op.right_id, decided);
+    exception when sqlstate 'HV403' or sqlstate 'HD409' then
+      v_conversion := 'refused';
+    end;
+    if v_conversion is distinct from 'upgraded' then
+      update heritage_hh1.operations set state='cancelled' where id=op_id;
+      return 'cancelled';
+    end if;
+  end if;
+  if op.kind = 'issue' then
+    insert into public.entitlements(id,source,offer_id,status,access_level,activation_key_hash,created_at)
+      values(op.right_id,'direct',op.parameters->>'offerId','available','complet',effective_hash,decided);
+    insert into heritage_hh1.rights values (op.right_id,op.parameters->>'origin',
+      (op.parameters->>'provenanceRef')::uuid,policy.version,decided,effective_expiry,1,effective_hash,effective_state);
+  else
+    insert into heritage_hh1.rights values (op.right_id,op.prior_origin,
+      prior.provenance_ref,prior.policy_version,coalesce(prior.issued_at,entitlement.created_at),
+      effective_expiry,op.prior_revision+1,effective_hash,effective_state)
+      on conflict (id) do update set expires_at=excluded.expires_at,revision=excluded.revision,
+        current_hash=excluded.current_hash,state=excluded.state;
+    -- 14-T2 : un droit consommé porte sa famille et l'instant décidé.
+    update public.entitlements set status=effective_state,activation_key_hash=effective_hash,
+        owner_id=case when op.kind = 'redeem' then (op.parameters->>'actorId')::uuid else owner_id end,
+        redeemed_at=case when op.kind = 'redeem' then decided else redeemed_at end
+      where id=op.right_id;
+    if op.kind = 'redeem' then
+      insert into heritage_hh1.consumptions
+        (entitlement_id, memorial_id, owner_id, attempt_id, key_hash, managed, origin, key_expires_at, consumed_at, operation_id)
+      values
+        (op.right_id, (op.parameters->>'memorialId')::uuid, (op.parameters->>'actorId')::uuid, op.scope,
+         op.prior_hash, true, op.prior_origin, op.prior_expiry, decided, op.id);
+    end if;
+  end if;
+  return 'applied';
+end
+$$;
+
+revoke all on all functions in schema heritage_hh1 from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------------
+-- F. Le chemin historique (/activate) retrouve l'hommage converti
 -- ---------------------------------------------------------------------
 -- redeem_entitlement (inchangé) lit l'hommage d'un droit « redeemed » par
 -- cette fonction : la même famille qui ressaisit sa clé est conduite vers

@@ -175,8 +175,9 @@ describe.runIf(enabled)("HH1 PostgreSQL disposable database", () => {
 
   it("applies the additive migration with closed privileges and keeps historical redemption", async () => {
     expect(await sql("select enabled from heritage_hh1.gate")).toBe("f");
+    // T1's five tables, plus the 14-T2 consumption journal: all under RLS.
     expect(await sql(`select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace
-      where n.nspname='heritage_hh1' and c.relkind='r' and c.relrowsecurity`)).toBe("5");
+      where n.nspname='heritage_hh1' and c.relkind='r' and c.relrowsecurity`)).toBe("6");
     expect(await sql(`select count(*) from pg_roles r where r.rolname in ('anon','authenticated','service_role')
       and (has_schema_privilege(r.oid,'heritage_hh1','USAGE') or
         exists(select from pg_proc p join pg_namespace n on n.oid=p.pronamespace

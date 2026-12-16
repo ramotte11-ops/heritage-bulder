@@ -8,6 +8,7 @@
  *
  *   status = 'published'
  *   AND voluntarily_withdrawn_at IS NULL
+ *   AND conversion_kept_private_at IS NULL          (14-T2, F1)
  *   AND ((access_level = 'complet' AND NOT complete_pending_publication AND (legacy OR now < complete_until))
  *        OR (access_level = 'avis'
  *            AND free_public_until IS NOT NULL
@@ -36,6 +37,8 @@ export interface PublicVisibilityColumns {
   completeUntil?: unknown;
   completePendingPublication?: unknown;
   voluntarilyWithdrawnAt?: unknown;
+  /** 14-T2 (F1) — private since a Premium conversion; not a withdrawal. */
+  conversionKeptPrivateAt?: unknown;
 }
 
 /**
@@ -73,5 +76,6 @@ export function isMemorialPublicationEntitled(columns: PublicVisibilityColumns, 
 }
 
 export function isMemorialPubliclyVisible(columns: PublicVisibilityColumns, now: Date): boolean {
-  return columns.voluntarilyWithdrawnAt == null && isMemorialPublicationEntitled(columns, now);
+  return columns.voluntarilyWithdrawnAt == null && columns.conversionKeptPrivateAt == null &&
+    isMemorialPublicationEntitled(columns, now);
 }

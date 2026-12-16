@@ -102,7 +102,7 @@ with attendu(version, nom, statut, empreinte) as (values
     ('20261214100000', 'chef10_c4b_refund_core_candidate', 'installee', null),
     ('20261214110000', 'chef14_t1_hh1_foundation', 'installee', null),
     ('20261215090000', 'chef13_l2_hero_crops_by_skin', 'installee', null),
-    ('20261216090000', 'chef14_t2_premium_conversion', 'installee', 'cc78a206d4154fc875f683cd7257a2a7072e3d00619f441436ab154123a91a10')
+    ('20261216090000', 'chef14_t2_premium_conversion', 'installee', '5793d1869cb44b9e2c46a9d1cad608041b37464b2397148341932a69791947df')
 ),
 enregistre as (select version::text as version, name::text as name, statements from supabase_migrations.schema_migrations)
 select controle, attendu, constate, verdict from (
@@ -165,9 +165,17 @@ select controle, attendu, constate, verdict from (
          case when to_regclass('heritage_hh1.consumptions') is not null then 'present' else 'absent' end,
          case when (to_regclass('heritage_hh1.consumptions') is not null) = true then 'OK' else 'ECHEC' end
   union all
-  select 'C. objet ' || 'fonction public.premium_conversion_core_v1(uuid,uuid,text,text)', 'present',
-         case when to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text)') is not null then 'present' else 'absent' end,
-         case when (to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text)') is not null) = true then 'OK' else 'ECHEC' end
+  select 'C. objet ' || 'fonction public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)', 'present',
+         case when to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)') is not null then 'present' else 'absent' end,
+         case when (to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)') is not null) = true then 'OK' else 'ECHEC' end
+  union all
+  select 'C. objet ' || 'colonne public.memorials.conversion_kept_private_at', 'present',
+         case when exists (select 1 from pg_attribute where attrelid = 'public.memorials'::regclass and attname = 'conversion_kept_private_at' and not attisdropped) then 'present' else 'absent' end,
+         case when (exists (select 1 from pg_attribute where attrelid = 'public.memorials'::regclass and attname = 'conversion_kept_private_at' and not attisdropped)) = true then 'OK' else 'ECHEC' end
+  union all
+  select 'C. objet ' || 'index heritage_hh1.hh1_pending_redeem_memorial', 'present',
+         case when to_regclass('heritage_hh1.hh1_pending_redeem_memorial') is not null then 'present' else 'absent' end,
+         case when (to_regclass('heritage_hh1.hh1_pending_redeem_memorial') is not null) = true then 'OK' else 'ECHEC' end
   union all
   select 'C. objet ' || 'fonction public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)', 'present',
          case when to_regprocedure('public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)') is not null then 'present' else 'absent' end,

@@ -2,6 +2,8 @@
 
 Mission 14-T2 du 16 décembre 2026 (GO PO, niveau 2). Base : `main`
 `230f978166ca3845a21489a5ef8aadada6a3b21a` (89 migrations, T1 PR #161 compris).
+Finalisation ciblée (même jour) sur le commit `1ec45f63` : distinction F1,
+raccord au protocole T1, parcours FR/EN/ES, rectification T3.
 
 Aucun travail T2 antérieur n'existait (ni branche, ni fichier) : tout est
 construit sur les fondations T1, le moteur M1-A (`upgrade_memorial_access_v1`)
@@ -15,7 +17,8 @@ Un seul moteur côté hommage, `premium_conversion_core_v1`, appelé par :
 | --- | --- | --- |
 | Stripe Direct (119 € TTC) | `upgrade_memorial_access_v1` (contrat inchangé) | `direct_payment` + référence de commande |
 | Administration | `upgrade_memorial_access_v1` | `admin` + référence |
-| Carte cadeau payante, cadeau HERITAGE gratuit, lot professionnel, clé historique | `convert_memorial_with_activation_key_v1` | `activation_key` + `key:<droit>` |
+| Carte cadeau payante, cadeau HERITAGE gratuit, lot professionnel (droit HH1 géré) | protocole T1 : `heritage_hh1.reserve` → autorité → `heritage_hh1.project` (opération `redeem`) | `activation_key` + `key:<droit>` |
+| Clé historique (non gérée par HH1) | `convert_memorial_with_activation_key_v1` | `activation_key` + `key:<droit>` |
 
 Parcours famille :
 
@@ -43,13 +46,27 @@ Divergence **dans le moteur et dans le banc** :
 
 - moteur : déclencheur commun `memorials_t2_conversion_continuity` (avis →
   complet, quel que soit le circuit). Un hommage publié, non retiré, dont
-  la publication gratuite n'est plus due, reçoit à la conversion le retrait
-  réversible 11-B (`voluntarily_withdrawn_at` = instant de conversion). Il
-  reste privé ; la famille seule le remet en ligne avec la commande 11-B
-  existante (`set_memorial_withdrawal_v1`). Brouillon reste brouillon,
-  publié en ligne reste en ligne, retiré reste retiré ;
-- banc : l'assertion F1 attend désormais « privé », puis la remise en ligne
-  explicite par la famille.
+  la publication gratuite n'est plus due, est **gardé privé** à la
+  conversion : nouvelle colonne `memorials.conversion_kept_private_at`
+  (= instant de conversion), distincte de `voluntarily_withdrawn_at`.
+  **Aucun retrait volontaire n'est fabriqué** : `voluntarily_withdrawn_at`
+  reste vide, l'historique de la famille reste vrai (A3.2, T0/T5-A).
+  Contrainte de cohérence : l'état n'existe que sur un hommage complet déjà
+  publié ;
+- visibilité publique : `memorial_publicly_visible_v1` (et son miroir TS
+  `isMemorialPubliclyVisible`) exige les deux colonnes vides ;
+- remise en ligne : commande 11-B **réutilisée** (`set_memorial_withdrawal_v1`,
+  même jeton de révision). La remise en ligne lève l'état F1 ; demander un
+  retrait sur un hommage gardé privé est confirmé sans rien écrire (il est
+  déjà privé, aucun retrait inventé). Retirer ensuite redevient un retrait
+  volontaire ordinaire ;
+- espace familial : nouvel état `kept_private_after_conversion`, libellé
+  « Privé — Premium actif » (FR/EN/ES) et note « resté privé lors du
+  passage en Premium, car la période gratuite était terminée ; vous seuls
+  décidez de le remettre en ligne », avec l'action « Remettre en ligne ».
+  Un retrait volontaire reste affiché « Privé » ;
+- banc : l'assertion F1 attend « privé, sans retrait volontaire », puis la
+  remise en ligne explicite par la famille.
 
 Durée : jamais publié → dix ans à la première publication effective
 (inchangé) ; déjà publié → dix ans à la conversion, **y compris** un hommage
@@ -67,8 +84,8 @@ de rétroactivité, pas de supplément.
 
 ## 4. Intégrité et concurrence
 
-Ordre des verrous : `14102(droit)` → `entitlements` → `memorials` →
-`14103(empreinte, T1)`. Stripe : `commerce_orders` → `memorials`, jamais de
+Ordre des verrous : `14101(portée)` → `14102(droit)` → `entitlements` →
+[`operations`] → `memorials` → `14103(empreinte, T1)`. Stripe : `commerce_orders` → `memorials`, jamais de
 clé : aucune inversion. Aucun appel fournisseur sous verrou SQL. Qualifié
 par le banc (`scripts/db/premium-conversion-contract.sh`) : deux familles
 une clé, deux clés un hommage, Stripe contre clé (dans les deux ordres,
@@ -82,6 +99,39 @@ Journal `heritage_hh1.consumptions` (ajout seul) : une clé → un hommage →
 une tentative. Droit HH1 consommé → état `redeemed`, que T1 refuse ensuite
 de révoquer, prolonger ou remplacer.
 
+### Raccord au protocole de durabilité T1
+
+Un droit **géré par HH1** ne se consomme que par une opération T1 de type
+`redeem`, jamais par le chemin direct (qui répond `authority_required`) :
+
+1. **réservation** (`heritage_hh1.reserve`, paramètre `memorialId`) : sous
+   les verrous T1 puis celui de l'hommage, toutes les conditions de la
+   conversion sont vérifiées (propriétaire, adresse vérifiée, clé courante
+   et non échue, hommage récupérable, pas de paiement ni de conversion en
+   cours) ; refus → rien n'est réservé. Une seule consommation en attente
+   par hommage (index unique `hh1_pending_redeem_memorial`) ; pendant
+   l'attente, Stripe et les autres clés reçoivent `conversion_pending`
+   (Stripe : commande retenue `held`, incident `upgrade_refused`) ;
+2. **confirmation indépendante** par l'autorité (preuve signée T1, instant
+   de décision strictement avant l'échéance de la clé, jamais dans le futur
+   de la base) ;
+3. **projection** (`heritage_hh1.project`) : la conversion est datée de
+   l'instant décidé par l'autorité ; si l'hommage n'est plus convertible
+   (fermé, déjà Premium entre-temps), l'opération est annulée et la clé
+   reste intacte ;
+4. **rejeu** après restauration : les mêmes preuves rejouées redonnent la
+   même consommation, aux mêmes dates (banc avec vraie restauration de
+   base, deux fois).
+
+Démontré en banc isolé (`lib/entitlement/hh1-redeem.test.ts`, PostgreSQL
+jetable, substitut d'autorité T1 réservé aux tests, `NODE_ENV=test`) et dans
+le banc contrat. Aucun fournisseur ajouté. Réserve connue : une décision
+« annulée » rejouée sur une base restaurée dont l'état diffère peut être
+réévaluée autrement (la preuve d'autorité reste la même).
+
+Les clés historiques (non gérées) gardent le chemin direct, avec la même
+durabilité que `/activate`.
+
 Médias : aucun fichier touché, aucune purge, aucune duplication, aucun
 envoi Mux déclenché par la conversion.
 
@@ -91,8 +141,8 @@ envoi Mux déclenché par la conversion.
 | --- | --- |
 | Migration | `supabase/migrations/20261216090000_chef14_t2_premium_conversion.sql` |
 | Identifiant | `20261216090000` (`chef14_t2_premium_conversion`) |
-| SHA-256 | `cc78a206d4154fc875f683cd7257a2a7072e3d00619f441436ab154123a91a10` |
-| Retour arrière | `supabase/rollbacks/20261216090000_chef14_t2_premium_conversion.down.sql` (`04b284d9…`) — refusé dès qu'une clé a été consommée |
+| SHA-256 | `5793d1869cb44b9e2c46a9d1cad608041b37464b2397148341932a69791947df` |
+| Retour arrière | `supabase/rollbacks/20261216090000_chef14_t2_premium_conversion.down.sql` (`9ab5121c…`) — refusé dès qu'une clé a été consommée, qu'une opération `redeem` existe ou qu'un hommage est gardé privé (F1) ; restitue un schéma identique (banc) |
 | Blocs SQL Editor B | `supabase/installation/t2-sql-editor/` (générés, `--lot t2`) |
 | Contrôles | `supabase/verifications/chef14_t2_preflight.sql`, `chef14_t2_postflight.sql` |
 | Essai local des blocs | `bash scripts/db/test-t2-sql-editor-installation.sh` |
@@ -101,7 +151,8 @@ Compatibilité runtime publié : `upgrade_memorial_access_v1` garde signature,
 sources et issues ; `lock_entitlement_memorial_for_deletion_v1` garde sa
 signature ; les nouvelles fonctions ne sont appelées que par le nouveau code.
 Seul changement observable pour le runtime publié : F1 (un gratuit échu
-converti par Stripe reste privé). Le nouveau code sans la migration affiche
+converti par Stripe reste privé). Le runtime publié lit la colonne F1 avec
+repli si elle est absente (jamais « gardé privé » avant migration). Le nouveau code sans la migration affiche
 « service momentanément indisponible » sans rien consommer.
 
 ### Instructions PO (uniquement sur mission QG nommée)
@@ -110,12 +161,12 @@ converti par Stripe reste privé). Le nouveau code sans la migration affiche
    (projet B). **Jamais le projet A.**
 2. SQL Editor, requête vide : coller `00_etat_avant_installation.sql`, Run →
    uniquement OK. Puis `00b_test_transport.sql` → 1 OK. Puis
-   `supabase/verifications/chef14_t2_preflight.sql` → 10 OK, 5 INFO.
+   `supabase/verifications/chef14_t2_preflight.sql` → 16 OK, 5 INFO.
    Noter les 5 INFO. Un seul ECHEC : STOP, copie au QG.
 3. Coller `01_installation_20261216090000_chef14_t2_premium_conversion.sql`,
    Run → une ligne « OK — étape 1/1 ». Toute erreur « STOP » : rien n'a été
    modifié, ne pas relancer, copie au QG.
-4. `chef14_t2_postflight.sql` → 39 OK, 5 INFO **identiques** au préflight ;
+4. `chef14_t2_postflight.sql` → 54 OK, 5 INFO **identiques** au préflight ;
    puis `99_etat_apres_installation.sql` → uniquement OK.
 5. Retour arrière : seulement sur décision QG, fichier `R1_…`.
 
@@ -129,24 +180,27 @@ Mécanismes existants, aucun verrou fonctionnel ajouté :
   vérification → confirmation → Premium actif, « Reste à payer 0 € » ;
 - refus : ressaisir la même clé sur un autre hommage (refus, rien consommé),
   hommage déjà Premium, clé invalide ;
-- F1 : hommage gratuit publié échu → après conversion il reste privé ;
-  remise en ligne par la commande de visibilité existante ;
+- F1 : hommage gratuit publié échu → après conversion il reste privé,
+  affiché « Privé — Premium actif » (pas « retiré ») ; remise en ligne par
+  la commande de visibilité existante ;
+- langues : `?langue=en` ou `?langue=es` sur `/owner/cle` et
+  `/owner/hommages/<id>/cle` (sinon langue de l'hommage) ;
 - Stripe : mode test uniquement, aucune transaction réelle.
 
-Limites, dites franchement : la porte HH1 étant fermée en production, les
-origines carte payante / cadeau gratuit / lot professionnel ne sont prouvées
-que par le banc automatisé (substitut d'autorité T1, jamais présenté comme
-garantie opérationnelle). La consommation n'est pas ancrée dans l'autorité
-externe T1 (non intégrée au runtime) : une restauration de base antérieure à
-une conversion pourrait perdre la trace de consommation (réserve T5-B). Pour
-une recette de bout en bout sûre, limiter la recette à des clés émises pour
-la recette et noter leur identifiant de droit.
+Modalité sécurisée (A07) : la porte HH1 est fermée en production, donc
+aucun droit géré n'y existe ; la recette PO utilise des **clés
+historiques** (non gérées, chemin direct), générées par « Remplacer la
+clé ». Ce n'est **pas** une qualification opérationnelle de l'autorité :
+les origines carte payante / cadeau gratuit / lot professionnel et le
+raccord réservation → confirmation → projection → rejeu ne sont démontrés
+que par le banc isolé (substitut d'autorité réservé aux tests). Limiter la
+recette à des clés émises pour la recette et noter leur identifiant.
 
 ## 7. Réserves
 
-- Parcours clé en français seulement (lien de carte traduit).
-- Un gratuit échu converti apparaît « retiré » dans l'espace familial
-  jusqu'à la remise en ligne par la famille.
+- Autorité externe T1 réelle non intégrée au runtime (T5-B) : tant que la
+  porte HH1 est fermée, aucune clé gérée n'est consommable en production
+  (réponse `authority_required`) ; le raccord est prouvé en banc isolé.
 - L'offre (`offer_id`) d'une clé n'est pas rapprochée de la collection de
   l'hommage : la collection existante est conservée.
 - `consumptions.memorial_id` est unique : T3 (renouvellement) devra
@@ -160,6 +214,9 @@ la recette et noter leur identifiant de droit.
 
 Renouvellement : réutiliser `premium_conversion_core_v1` comme point d'entrée
 unique (nouvelle source `renewal`), assouplir l'unicité hommage du journal,
-ancrer le terme suivant sur `complete_until` (jamais sur la date du jour), et
-intégrer l'autorité externe T1 au runtime avant toute ouverture commerciale
-(réserve T5-B).
+et faire démarrer **dix nouvelles années calendaires à compter du
+renouvellement effectif** (instant de paiement ou de décision d'autorité),
+**et non** à partir de l'ancienne échéance `complete_until`. Les clés gérées
+passent par l'opération T1 `redeem` ; intégrer l'autorité externe T1 au
+runtime avant toute ouverture commerciale (réserve T5-B). Recommandation
+documentaire seulement : aucun développement T3 dans cette mission.

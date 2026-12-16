@@ -4,14 +4,10 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { StageIntro, surfaceClass } from "@/components/builder/preview/publication/publication-parts";
 import styles from "@/components/builder/preview/publication/publication.module.css";
+import type { Language } from "@/config/languages";
 import {
   INITIAL_KEY_CONVERSION_VIEW,
-  NOTICES,
-  PREMIUM_BENEFITS,
-  PREMIUM_PRICE_LABEL,
-  STAGE_AFTER,
-  STAGE_BEFORE,
-  formatFrenchDate,
+  keyConversionTexts,
   type KeyConversionView,
 } from "@/lib/entitlement/key-conversion-view";
 import pageStyles from "./commerce-page.module.css";
@@ -29,6 +25,7 @@ import keyStyles from "./key-conversion.module.css";
  * La clé saisie reste dans ce formulaire ; l'identifiant de tentative est
  * fixé par la page, si bien qu'un double envoi ou un réessai ne consomme
  * jamais une seconde fois.
+ * Tous les textes viennent du sous-dictionnaire `keyConversion` (FR, EN, ES).
  */
 
 export interface KeyConversionTarget {
@@ -45,12 +42,16 @@ export function KeyConversionFlow({
   target,
   builderHref,
   spaceHref,
+  language,
 }: {
   action: Action;
   target: KeyConversionTarget;
   builderHref: string;
   spaceHref: string;
+  language: Language;
 }) {
+  const t = keyConversionTexts(language);
+  const price = t.text("keyConversion.price");
   const [view, formAction, pending] = useActionState(action, INITIAL_KEY_CONVERSION_VIEW);
   const [key, setKey] = useState("");
 
@@ -58,7 +59,7 @@ export function KeyConversionFlow({
     <figure className={keyStyles.target} data-key-conversion-target="">
       {target.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- URL signée courte, comme la carte de l'espace familial.
-        <img className={keyStyles.photo} src={target.photoUrl} alt={`Photographie de ${target.displayName}`} />
+        <img className={keyStyles.photo} src={target.photoUrl} alt={t.text("keyConversion.photoAlt", { name: target.displayName })} />
       ) : (
         <div className={keyStyles.noPhoto} aria-hidden="true" />
       )}
@@ -72,23 +73,28 @@ export function KeyConversionFlow({
   const backLinks = (
     <div className={`${styles.inviteActions} ${pageStyles.actions}`}>
       <Link href={builderHref} className={`${styles.primary} ${pageStyles.primaryAction}`} data-action-rank="primary">
-        Retour au Builder
+        {t.text("keyConversion.backBuilder")}
       </Link>
       <Link href={spaceHref} className={`${styles.ghost} ${pageStyles.secondaryAction}`} data-action-rank="secondary">
-        Retour à mon espace familial
+        {t.text("keyConversion.backSpace")}
       </Link>
     </div>
   );
 
   if (view.step === "done") {
-    const until = formatFrenchDate(view.completeUntil);
+    const until = t.date(view.completeUntil);
     return (
       <section className={surfaceClass(styles.invite)} aria-labelledby="key-conversion-title" data-key-conversion="done">
         <div className={styles.inviteInner}>
-          <StageIntro eyebrow="Hommage Premium" title="Conversion confirmée" lede={STAGE_AFTER[view.stage]} titleId="key-conversion-title" />
+          <StageIntro
+            eyebrow={t.text("keyConversion.eyebrow")}
+            title={t.text("keyConversion.doneTitle")}
+            lede={t.stageAfter(view.stage)}
+            titleId="key-conversion-title"
+          />
           {portrait}
           <p role="status" className={styles.actionNote}>
-            {until ? `Premium actif jusqu’au ${until}.` : "Les dix années Premium commenceront à la première publication."}
+            {until ? t.text("keyConversion.activeUntil", { date: until }) : t.text("keyConversion.startsAtPublication")}
           </p>
           {backLinks}
         </div>
@@ -100,7 +106,12 @@ export function KeyConversionFlow({
     return (
       <section className={surfaceClass(styles.invite)} aria-labelledby="key-conversion-title" data-key-conversion="stopped">
         <div className={styles.inviteInner}>
-          <StageIntro eyebrow="Hommage Premium" title="Conversion non effectuée" lede={NOTICES[view.notice]} titleId="key-conversion-title" />
+          <StageIntro
+            eyebrow={t.text("keyConversion.eyebrow")}
+            title={t.text("keyConversion.stoppedTitle")}
+            lede={t.notice(view.notice)}
+            titleId="key-conversion-title"
+          />
           {portrait}
           {backLinks}
         </div>
@@ -109,49 +120,45 @@ export function KeyConversionFlow({
   }
 
   const confirming = view.step === "confirm";
-  const expires = confirming ? formatFrenchDate(view.keyExpiresAt) : null;
+  const expires = confirming ? t.date(view.keyExpiresAt) : null;
   return (
     <section className={surfaceClass(styles.invite)} aria-labelledby="key-conversion-title" data-key-conversion={view.step}>
       <div className={styles.inviteInner}>
         <StageIntro
-          eyebrow="Hommage Premium"
-          title={confirming ? "Confirmez l’hommage à convertir" : "Utiliser une clé ou une carte cadeau"}
-          lede={
-            confirming
-              ? "Vérifiez qu’il s’agit bien de l’hommage auquel vous destinez cette clé. Rien n’est utilisé avant votre confirmation."
-              : "Saisissez la clé HERITAGE reçue avec votre carte cadeau ou de la part de votre professionnel. Elle est vérifiée sans être utilisée."
-          }
+          eyebrow={t.text("keyConversion.eyebrow")}
+          title={t.text(confirming ? "keyConversion.confirmTitle" : "keyConversion.enterTitle")}
+          lede={t.text(confirming ? "keyConversion.confirmLede" : "keyConversion.enterLede")}
           titleId="key-conversion-title"
         />
         {portrait}
         {confirming ? (
           <div className={keyStyles.summary} data-key-conversion-summary="">
             <ul className={keyStyles.benefits}>
-              {PREMIUM_BENEFITS.map((benefit) => (
+              {t.benefits.map((benefit) => (
                 <li key={benefit}>{benefit}</li>
               ))}
             </ul>
             <dl className={keyStyles.price}>
               <div>
-                <dt>Hommage Premium</dt>
-                <dd>{PREMIUM_PRICE_LABEL}</dd>
+                <dt>{t.text("keyConversion.priceLabel")}</dt>
+                <dd>{price}</dd>
               </div>
               <div>
-                <dt>Réglé par votre clé</dt>
-                <dd>− {PREMIUM_PRICE_LABEL}</dd>
+                <dt>{t.text("keyConversion.paidByKey")}</dt>
+                <dd>− {price}</dd>
               </div>
               <div className={keyStyles.total}>
-                <dt>Reste à payer</dt>
-                <dd>0 €</dd>
+                <dt>{t.text("keyConversion.remaining")}</dt>
+                <dd>{t.text("keyConversion.zero")}</dd>
               </div>
             </dl>
-            <p className={styles.offerUnder}>{STAGE_BEFORE[view.stage]}</p>
-            {expires ? <p className={styles.actionNote}>Clé valable jusqu’au {expires}.</p> : null}
+            <p className={styles.offerUnder}>{t.stageBefore(view.stage)}</p>
+            {expires ? <p className={styles.actionNote}>{t.text("keyConversion.keyValidUntil", { date: expires })}</p> : null}
           </div>
         ) : null}
         <form action={formAction} className={keyStyles.form}>
           <label className={keyStyles.field}>
-            <span>Clé HERITAGE</span>
+            <span>{t.text("keyConversion.keyField")}</span>
             <input
               type="text"
               name="activationKey"
@@ -169,22 +176,22 @@ export function KeyConversionFlow({
           {confirming ? (
             <label className={keyStyles.confirm}>
               <input type="checkbox" name="confirmTarget" value={target.memorialId} required disabled={pending} />
-              <span>Je confirme vouloir passer l’hommage de {target.displayName} en Premium avec cette clé.</span>
+              <span>{t.text("keyConversion.confirmCheckbox", { name: target.displayName })}</span>
             </label>
           ) : null}
           <input type="hidden" name="intent" value={confirming ? "confirm" : "check"} />
           <button type="submit" disabled={pending} className={`${styles.primary} ${pageStyles.primaryAction}`}>
-            {pending ? "Vérification…" : confirming ? "Confirmer la conversion" : "Vérifier ma clé"}
+            {t.text(pending ? "keyConversion.checking" : confirming ? "keyConversion.confirmButton" : "keyConversion.checkButton")}
           </button>
           {view.notice ? (
             <p role="alert" className={keyStyles.error}>
-              {NOTICES[view.notice]}
+              {t.notice(view.notice)}
             </p>
           ) : null}
         </form>
         <div className={`${styles.inviteActions} ${pageStyles.actions}`}>
           <Link href={spaceHref} className={`${styles.ghost} ${pageStyles.secondaryAction}`} data-action-rank="secondary">
-            Retour à mon espace familial
+            {t.text("keyConversion.backSpace")}
           </Link>
         </div>
       </div>

@@ -21,6 +21,8 @@ export type FamilyTributeState =
   /** Published, but the free notice's public period has ended. */
   | "no_longer_visible"
   | "voluntarily_withdrawn"
+  /** 14-T2 (F1) — Premium, kept private at conversion: only the family puts it online. */
+  | "kept_private_after_conversion"
   | "archived";
 
 export interface FamilyTribute {
@@ -85,19 +87,23 @@ export function buildFamilyTributes(
     const detail = details.get(memorial.id);
     const visibility = memorial.visibility;
     const withdrawn = visibility?.withdrawn === true;
-    const activeAction = visibility?.entitled && (withdrawn || memorial.publicSlug !== null);
+    const keptPrivate = !withdrawn && visibility?.keptPrivate === true;
+    const privateState = withdrawn || keptPrivate;
+    const activeAction = visibility?.entitled && (privateState || memorial.publicSlug !== null);
     return {
       id: memorial.id,
       displayName: memorial.displayName,
       language: memorial.language,
-      state: withdrawn ? "voluntarily_withdrawn" : tributeState(detail?.status, memorial.publicSlug),
+      state: withdrawn
+        ? "voluntarily_withdrawn"
+        : keptPrivate ? "kept_private_after_conversion" : tributeState(detail?.status, memorial.publicSlug),
       years: tributeYears(detail?.birth ?? null, detail?.death ?? null),
       photo: detail?.photo ?? null,
-      publicSlug: withdrawn ? null : memorial.publicSlug,
+      publicSlug: privateState ? null : memorial.publicSlug,
       freeDeadlines: memorial.freeDeadlines ?? null,
       ...(memorial.deletion === undefined ? {} : { deletion: memorial.deletion }),
       ...(visibility && activeAction
-        ? { visibilityAction: { operation: withdrawn ? "restore" : "withdraw", revision: visibility.revision } as const }
+        ? { visibilityAction: { operation: privateState ? "restore" : "withdraw", revision: visibility.revision } as const }
         : {}),
     };
   });

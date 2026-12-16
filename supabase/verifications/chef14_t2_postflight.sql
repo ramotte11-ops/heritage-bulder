@@ -14,12 +14,16 @@
 with f(sig, md5_attendu, definer, service_role) as (values
   ('public.upgrade_memorial_access_v1(uuid,uuid,text,text)', '790e8449566b6d3fad9989f784966de0', true, true),
   ('public.lock_entitlement_memorial_for_deletion_v1(uuid)', '3127a36baa9e371b98390b20d20e76d2', true, true),
-  ('public.preview_memorial_key_conversion_v1(uuid,uuid,uuid,text)', '8b95a7df760281c1dfba37c71ce5960d', true, true),
-  ('public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)', '8037860f1fa39a9c43484340f8c4551c', true, true),
-  ('public.premium_conversion_core_v1(uuid,uuid,text,text)', '2542e2f300360d5834984f2cbef94d57', true, false),
-  ('public.premium_conversion_state_v1(uuid)', '48db44eea4f7c59ee04d6b0ba8497ef1', true, false),
-  ('public.premium_key_conversion_check_v1(uuid,uuid,text,timestamptz)', 'c5eed819a7e73ed98ebbbe59cd68bcc6', true, false),
-  ('public.memorials_conversion_continuity_v1()', '13f9faa32c89e1813066c4ef1629cfd4', true, false),
+  ('public.preview_memorial_key_conversion_v1(uuid,uuid,uuid,text)', '53e76ca30b5358f2bf3316b735210e2d', true, true),
+  ('public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)', '48caadaca1301fdcbc7dd3224add680d', true, true),
+  ('public.set_memorial_withdrawal_v1(uuid,uuid,uuid,boolean,bigint)', '83c7781069ddde10699b74ab19dab53a', true, true),
+  ('public.memorial_publicly_visible_v1(uuid,timestamptz)', '3e8c3239750874865ae72690b8d16ef9', true, false),
+  ('public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)', 'eced714f3a2de50f2c6345082f058ae3', true, false),
+  ('public.premium_conversion_state_v1(uuid)', '8134462a49d814a3336cc9cc7c092faf', true, false),
+  ('public.premium_key_conversion_check_v1(uuid,uuid,text,timestamptz)', '21ebedbf4a6408e5c8fe9c3126aef908', true, false),
+  ('public.memorials_conversion_continuity_v1()', 'dafc06b29ea9e740572aa19ed212a686', true, false),
+  ('heritage_hh1.reserve(uuid,uuid,uuid,text,jsonb,text,integer,text,timestamptz,text,integer)', 'c50bc920d1606e088a2bf91a49cfaee5', false, false),
+  ('heritage_hh1.project(uuid,integer,text,boolean,timestamptz,timestamptz)', '47cb0157f467811fbfe7da06b3dbed50', false, false),
   ('public.memorial_conversion_recoverable_v1(public.memorials,timestamptz)', 'b83f9bc8e21bd62b11cbaaa9c4cc9fd4', false, false),
   ('heritage_hh1.immutable_consumption()', '4b61f744439635b9d4e81a7554ed8846', false, false)
 ),
@@ -29,7 +33,7 @@ fp as (
 ),
 c(bloc, controle, attendu, constate) as (
   select 'A. version', 'migration enregistrée, texte = fichier GitHub (SHA-256)',
-         'cc78a206d4154fc875f683cd7257a2a7072e3d00619f441436ab154123a91a10',
+         '5793d1869cb44b9e2c46a9d1cad608041b37464b2397148341932a69791947df',
          coalesce((select encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') from supabase_migrations.schema_migrations where version = '20261216090000'), 'absente')
   union all
   select 'A. version', 'dernière version enregistrée et nombre de versions', '20261216090000|90',
@@ -59,6 +63,18 @@ c(bloc, controle, attendu, constate) as (
   select 'D. journal', 'contrainte heritage_hh1.rights.state', 'CHECK ((state = ANY (ARRAY[''available''::text, ''revoked''::text, ''redeemed''::text])))',
          coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'rights_state_check' and conrelid = to_regclass('heritage_hh1.rights')), 'absente')
   union all
+  select 'D. journal', 'contrainte heritage_hh1.operations.kind (avec redeem)', 'CHECK ((kind = ANY (ARRAY[''issue''::text, ''replace''::text, ''invalidate''::text, ''revoke''::text, ''extend''::text, ''redeem''::text])))',
+         coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'operations_kind_check' and conrelid = to_regclass('heritage_hh1.operations')), 'absente')
+  union all
+  select 'D. journal', 'index unique : une seule consommation en attente par hommage', 'true|true',
+         coalesce((select indisunique::text || '|' || (pg_get_indexdef(indexrelid) like '%((parameters ->> ''memorialId''::text))%WHERE ((state = ''reserved''::text) AND (kind = ''redeem''::text))%')::text
+                     from pg_index where indexrelid = to_regclass('heritage_hh1.hh1_pending_redeem_memorial')), 'absent')
+  union all
+  select 'E. continuité F1', 'colonne memorials.conversion_kept_private_at présente, vide, contrainte de cohérence', 'timestamp with time zone|0|true',
+         coalesce((select format_type(atttypid, atttypmod) from pg_attribute where attrelid = 'public.memorials'::regclass and attname = 'conversion_kept_private_at' and not attisdropped), 'absente')
+         || '|' || (select count(*) from public.memorials where conversion_kept_private_at is not null)
+         || '|' || exists (select 1 from pg_constraint where conname = 'memorials_conversion_kept_private_coherent' and conrelid = 'public.memorials'::regclass and convalidated)::text
+  union all
   select 'E. continuité F1', 'déclencheur memorials_t2_conversion_continuity actif, avis -> complet seulement', 'O|true',
          coalesce((select tgenabled::text || '|' || (pg_get_triggerdef(oid) like '%BEFORE UPDATE OF access_level ON public.memorials FOR EACH ROW WHEN (((old.access_level = ''avis''::text) AND (new.access_level = ''complet''::text)))%')::text
                      from pg_trigger where tgname = 'memorials_t2_conversion_continuity'), 'absent')
@@ -69,8 +85,9 @@ c(bloc, controle, attendu, constate) as (
   select 'F. inchangés', 'memorial_publication_entitled_v1 inchangé (md5)', '3d2100ef22222b06b79b49b68e22c8d7',
          coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.memorial_publication_entitled_v1(public.memorials,timestamptz)')), 'absente')
   union all
-  select 'F. inchangés', 'aucun droit HH1 consommé, aucune conversion par clé', '0|0',
+  select 'F. inchangés', 'aucun droit HH1 consommé, aucune conversion par clé, aucune opération redeem', '0|0|0',
          (select count(*) from heritage_hh1.rights where state = 'redeemed') || '|' || (select count(*) from public.memorial_access_events where source = 'activation_key')
+         || '|' || (select count(*) from heritage_hh1.operations where kind = 'redeem')
   union all
   select 'G. info (= préflight)', 'porte HH1 (émission T1) ouverte ?', 'information', coalesce((select enabled::text from heritage_hh1.gate), 'absente')
   union all

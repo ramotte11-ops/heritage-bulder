@@ -59,6 +59,25 @@ describe("tribute visibility controls", () => {
     expect(screen.getByRole("dialog", { name: "Remettre votre hommage en ligne ?" })).toBeTruthy();
   });
 
+  it("14-T2 F1: a tribute kept private by its Premium conversion is labelled as such and can be put back online", () => {
+    const submitAction = vi.fn(async () => "confirmed" as const);
+    const kept = { ...tribute, state: "kept_private_after_conversion" as const, publicSlug: null };
+    render(<TributeCard tribute={kept} photo={null} language="fr" notes={[]} visibility={{ operation: "restore", submitAction }} />);
+    expect(screen.getByText("Privé — Premium actif")).toBeTruthy();
+    expect(screen.queryByText("Privé")).toBeNull();
+    expect(screen.getByText(/Vous seuls décidez de le remettre en ligne/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Voir l’hommage" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Gérer l’hommage/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Remettre en ligne" }));
+    expect(screen.getByRole("dialog", { name: "Remettre votre hommage en ligne ?" })).toBeTruthy();
+    cleanup();
+    for (const [language, label] of [["en", "Private — Premium active"], ["es", "Privado — Premium activo"]] as const) {
+      render(<TributeCard tribute={kept} photo={null} language={language} notes={[]} />);
+      expect(screen.getByText(label)).toBeTruthy();
+      cleanup();
+    }
+  });
+
   it("closes on Escape or cancel and restores focus without submitting", () => {
     const submitAction = vi.fn(async () => "confirmed" as const);
     render(<TributeCard tribute={tribute} photo={null} language="fr" notes={[]} visibility={{ operation: "withdraw", submitAction }} />);

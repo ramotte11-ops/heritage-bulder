@@ -159,9 +159,17 @@ select controle, attendu, constate, verdict from (
          case when to_regclass('heritage_hh1.consumptions') is not null then 'present' else 'absent' end,
          case when (to_regclass('heritage_hh1.consumptions') is not null) = false then 'OK' else 'ECHEC' end
   union all
-  select 'C. objet ' || 'fonction public.premium_conversion_core_v1(uuid,uuid,text,text)', 'absent',
-         case when to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text)') is not null then 'present' else 'absent' end,
-         case when (to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text)') is not null) = false then 'OK' else 'ECHEC' end
+  select 'C. objet ' || 'fonction public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)', 'absent',
+         case when to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)') is not null then 'present' else 'absent' end,
+         case when (to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)') is not null) = false then 'OK' else 'ECHEC' end
+  union all
+  select 'C. objet ' || 'colonne public.memorials.conversion_kept_private_at', 'absent',
+         case when exists (select 1 from pg_attribute where attrelid = 'public.memorials'::regclass and attname = 'conversion_kept_private_at' and not attisdropped) then 'present' else 'absent' end,
+         case when (exists (select 1 from pg_attribute where attrelid = 'public.memorials'::regclass and attname = 'conversion_kept_private_at' and not attisdropped)) = false then 'OK' else 'ECHEC' end
+  union all
+  select 'C. objet ' || 'index heritage_hh1.hh1_pending_redeem_memorial', 'absent',
+         case when to_regclass('heritage_hh1.hh1_pending_redeem_memorial') is not null then 'present' else 'absent' end,
+         case when (to_regclass('heritage_hh1.hh1_pending_redeem_memorial') is not null) = false then 'OK' else 'ECHEC' end
   union all
   select 'C. objet ' || 'fonction public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)', 'absent',
          case when to_regprocedure('public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)') is not null then 'present' else 'absent' end,

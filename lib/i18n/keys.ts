@@ -868,6 +868,8 @@ export const TRANSLATION_KEYS = [
   "owner.stateNoLongerVisible",
   "owner.stateArchived",
   "owner.stateWithdrawn",
+  "owner.stateKeptPrivate",
+  "owner.keptPrivateNote",
   "owner.visibilityMenu",
   "owner.withdrawAction",
   "owner.withdrawTitle",

@@ -1,9 +1,11 @@
 # Sourced by test-local.sh (14-T2, Chef 14). Uses its disposable cluster and
 # helpers (check, svc, q8_*, $DB, $PGDATA_DIR). Nothing here is a migration;
 # nothing reaches a real Supabase project. The T1 authority is NOT involved:
-# managed rights are issued directly through heritage_hh1.reserve/project
-# with the disposable test gate, exactly as the T1 suite does — a test-only
-# substitute, never a runtime path.
+# managed rights are issued AND consumed directly through
+# heritage_hh1.reserve/project with the disposable test gate and a fixture
+# attestation digest — a test-only substitute, never a runtime path. The
+# full protocol (independent confirmation, retries, replay after restore) is
+# proven against the T1 test authority in lib/entitlement/hh1-redeem.test.ts.
 #
 #   T2-0  posture: privileges, RLS, append-only journal
 #   T2-1  one engine: historical key, HH1 gift/paid/professional keys, Stripe
@@ -57,6 +59,43 @@ begin
   update heritage_hh1.gate set enabled = false;
   return v;
 end $$;
+-- Consumption of a managed right: T1 reservation (all conversion rules,
+-- under the locks), then projection of an accepted decision.
+create function t2_bench.redeem(p_right uuid, p_memorial uuid) returns text language plpgsql as $$
+declare
+  op uuid := gen_random_uuid(); sc uuid := gen_random_uuid(); req jsonb; v_exp timestamptz; v text;
+begin
+  update heritage_hh1.gate set enabled = true;
+  req := jsonb_build_object('operationId', op, 'rightId', p_right, 'authorizationId', sc,
+           'actorId', (select owner_id from public.memorials where id = p_memorial), 'kind', 'redeem',
+           'origin', null, 'provenanceRef', null, 'offerId', null, 'policyVersion', null, 'extendUntil', null,
+           'memorialId', p_memorial);
+  perform heritage_hh1.reserve(op, sc, p_right, 'redeem', req, null);
+  select prior_expiry into v_exp from heritage_hh1.operations where id = op;
+  v := heritage_hh1.project(op, 1, encode(sha256(convert_to(op::text || 'redeem', 'UTF8')), 'hex'), true, clock_timestamp(), v_exp);
+  update heritage_hh1.gate set enabled = false;
+  return v;
+end $$;
+-- The same, in two steps: reservation now, accepted decision later.
+create function t2_bench.reserve_redeem(p_right uuid, p_memorial uuid, p_op uuid) returns void language plpgsql as $$
+declare sc uuid := gen_random_uuid();
+begin
+  update heritage_hh1.gate set enabled = true;
+  perform heritage_hh1.reserve(p_op, sc, p_right, 'redeem', jsonb_build_object('operationId', p_op, 'rightId', p_right,
+    'authorizationId', sc, 'actorId', (select owner_id from public.memorials where id = p_memorial), 'kind', 'redeem',
+    'origin', null, 'provenanceRef', null, 'offerId', null, 'policyVersion', null, 'extendUntil', null,
+    'memorialId', p_memorial), null);
+  update heritage_hh1.gate set enabled = false;
+end $$;
+create function t2_bench.project_redeem(p_op uuid) returns text language plpgsql as $$
+declare v text; v_exp timestamptz;
+begin
+  update heritage_hh1.gate set enabled = true;
+  select prior_expiry into v_exp from heritage_hh1.operations where id = p_op;
+  v := heritage_hh1.project(p_op, 1, encode(sha256(convert_to(p_op::text || 'redeem', 'UTF8')), 'hex'), true, clock_timestamp(), v_exp);
+  update heritage_hh1.gate set enabled = false;
+  return v;
+end $$;
 create function t2_bench.sid(o uuid) returns text language sql immutable
   as $$ select 'cs_test_' || replace(o::text, '-', '') $$;
 create function t2_bench.session(p_order uuid, p_status text, p_pay text) returns jsonb
@@ -105,6 +144,7 @@ t2_conv_sql() { # $1 memorial, $2 hash, $3 attempt
   local own; own=$(t2_owner_of "$1")
   echo "select convert_memorial_with_activation_key_v1('$own','$(t2_auth "$own")','$1','$2','$3')->>'outcome'"
 }
+t2_redeem() { t2_q "select t2_bench.redeem('$1','$2');"; }  # $1 right, $2 memorial
 t2_conv() { svc "$(t2_conv_sql "$1" "$2" "${3:-$(t2_q "select gen_random_uuid();")}");"; }
 t2_prev() {
   local own; own=$(t2_owner_of "$1")
@@ -147,7 +187,7 @@ echo "-- T2-0 : posture"
 check "T2: only service_role executes preview and conversion; anon/authenticated never" "t|t|f|f|f|f" \
   "$(t2_q "select has_function_privilege('service_role','public.preview_memorial_key_conversion_v1(uuid,uuid,uuid,text)','EXECUTE')||'|'||has_function_privilege('service_role','public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)','EXECUTE')||'|'||has_function_privilege('anon','public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)','EXECUTE')||'|'||has_function_privilege('authenticated','public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)','EXECUTE')||'|'||has_function_privilege('anon','public.preview_memorial_key_conversion_v1(uuid,uuid,uuid,text)','EXECUTE')||'|'||has_function_privilege('authenticated','public.preview_memorial_key_conversion_v1(uuid,uuid,uuid,text)','EXECUTE');" | sed 's/true/t/g;s/false/f/g')"
 check "T2: the common engine, its check and its trigger are private to the database owner" "f|f|f|f|f" \
-  "$(t2_q "select has_function_privilege('service_role','public.premium_conversion_core_v1(uuid,uuid,text,text)','EXECUTE')||'|'||has_function_privilege('service_role','public.premium_key_conversion_check_v1(uuid,uuid,text,timestamptz)','EXECUTE')||'|'||has_function_privilege('service_role','public.memorials_conversion_continuity_v1()','EXECUTE')||'|'||has_function_privilege('service_role','public.premium_conversion_state_v1(uuid)','EXECUTE')||'|'||has_function_privilege('service_role','public.memorial_conversion_recoverable_v1(public.memorials,timestamptz)','EXECUTE');" | sed 's/true/t/g;s/false/f/g')"
+  "$(t2_q "select has_function_privilege('service_role','public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)','EXECUTE')||'|'||has_function_privilege('service_role','public.premium_key_conversion_check_v1(uuid,uuid,text,timestamptz)','EXECUTE')||'|'||has_function_privilege('service_role','public.memorials_conversion_continuity_v1()','EXECUTE')||'|'||has_function_privilege('service_role','public.premium_conversion_state_v1(uuid)','EXECUTE')||'|'||has_function_privilege('service_role','public.memorial_conversion_recoverable_v1(public.memorials,timestamptz)','EXECUTE');" | sed 's/true/t/g;s/false/f/g')"
 check "T2: the consumption journal has RLS and no privilege for any client role" "t|0" \
   "$(t2_q "select c.relrowsecurity::text||'|'||(select count(*) from unnest(array['anon','authenticated','service_role']) r, unnest(array['select','insert','update','delete']) p where has_table_privilege(r,'heritage_hh1.consumptions',p)) from pg_class c where c.oid='heritage_hh1.consumptions'::regclass;" | sed 's/true/t/')"
 svc_expect_error "T2: the published upgrade RPC still refuses the key source (only the consumption path may use it)" \
@@ -195,12 +235,16 @@ echo "-- T2-2 : HH1 gift key on a public free tribute (stays public, ten years f
 T2_M2=$(t2_published t2-public); T2_H2=$(t2_hash); T2_R2=$(t2_hh1_key heritage_gift "$T2_H2" "now()")
 T2_M2_SNAP=$(t2_q "select md5(to_jsonb(s)::text) from memorial_published_snapshots s where memorial_id='$T2_M2';")
 T2_M2_FIRST=$(t2_q "select first_published_at from memorials where id='$T2_M2';")
-check "T2: HH1 heritage_gift key valid 12 calendar months; preview eligible on a public free tribute" "t|eligible|t" \
+check "T2: HH1 heritage_gift key valid 12 calendar months; on a public free tribute the preview asks for the T1 authority" "t|authority_required|t" \
   "$(t2_q "set time zone 'UTC'; select (expires_at = issued_at + interval '12 months')::text from heritage_hh1.rights where id='$T2_R2';" | sed 's/true/t/')|$(t2_prev "$T2_M2" "$T2_H2")|$(t2_visible "$T2_M2" | sed 's/true/t/')"
-check "T2: converted, still public, first publication and snapshot preserved" "converted|t|$T2_M2_FIRST|$T2_M2_SNAP|f" \
-  "$(t2_conv "$T2_M2" "$T2_H2")|$(t2_visible "$T2_M2" | sed 's/true/t/')|$(t2_q "select first_published_at from memorials where id='$T2_M2';")|$(t2_q "select md5(to_jsonb(s)::text) from memorial_published_snapshots s where memorial_id='$T2_M2';")|$(t2_q "select voluntarily_withdrawn_at is not null from memorials where id='$T2_M2';" | sed 's/false/f/')"
+check "T2: a managed HH1 key is never consumed by the direct path (T1 authority required), key intact" "authority_required|authority_required|available|avis" \
+  "$(t2_prev "$T2_M2" "$T2_H2")|$(t2_conv "$T2_M2" "$T2_H2")|$(t2_q "select state from heritage_hh1.rights where id='$T2_R2';")|$(t2_level "$T2_M2")"
+check "T2: converted through the T1 projection, still public, first publication and snapshot preserved" "applied|t|$T2_M2_FIRST|$T2_M2_SNAP|f" \
+  "$(t2_redeem "$T2_R2" "$T2_M2")|$(t2_visible "$T2_M2" | sed 's/true/t/')|$(t2_q "select first_published_at from memorials where id='$T2_M2';")|$(t2_q "select md5(to_jsonb(s)::text) from memorial_published_snapshots s where memorial_id='$T2_M2';")|$(t2_q "select (voluntarily_withdrawn_at is not null or conversion_kept_private_at is not null) from memorials where id='$T2_M2';" | sed 's/false/f/')"
 check "T2: already published -> ten UTC calendar years from the conversion instant" "t|t" \
   "$(t2_q "set time zone 'UTC'; select (complete_started_at=access_level_changed_at)::text||'|'||(complete_until=complete_started_at+interval '10 years')::text from memorials where id='$T2_M2';" | sed 's/true/t/g')"
+check "T2: the managed consumption is tied to its T1 operation and dated at the conversion" "t|t" \
+  "$(t2_q "select (c.operation_id = o.id)::text||'|'||(c.consumed_at = m.access_level_changed_at and o.decided_at = c.consumed_at)::text from heritage_hh1.consumptions c join heritage_hh1.operations o on o.right_id = c.entitlement_id and o.kind = 'redeem' join memorials m on m.id = c.memorial_id where c.entitlement_id = '$T2_R2';" | sed 's/true/t/g')"
 check "T2: the managed right is redeemed in both projections; T1 can no longer revoke it" "redeemed|redeemed|1" \
   "$(t2_q "select state from heritage_hh1.rights where id='$T2_R2';")|$(t2_q "select status from entitlements where id='$T2_R2';")|$($DB -c "select t2_bench.reserve_revoke('$T2_R2', gen_random_uuid());" 2>&1 | grep -c 'HH1 right unavailable' || true)"
 
@@ -209,27 +253,33 @@ echo "-- T2-2 / F1 : expired but recoverable free tribute stays private after co
 T2_M3=$(t2_published t2-f1); t2_expire "$T2_M3"
 T2_M3_SNAP=$(t2_q "select md5(to_jsonb(s)::text) from memorial_published_snapshots s where memorial_id='$T2_M3';")
 T2_M3_SLUG=$(t2_q "select slug from memorials where id='$T2_M3';")
-T2_H3=$(t2_hash); t2_hh1_key paid_gift "$T2_H3" "now()" >/dev/null
+T2_H3=$(t2_hash); T2_R3=$(t2_hh1_key paid_gift "$T2_H3" "now()")
 check "F1-T2: before conversion the expired free tribute is private" "f|0" \
   "$(t2_visible "$T2_M3" | sed 's/false/f/')|$(svc "select count(*) from read_public_memorial_v1('$T2_M3_SLUG');")"
-check "F1-T2: conversion keeps it PRIVATE (no automatic return online), snapshot unchanged" "converted|f|0|$T2_M3_SNAP" \
-  "$(t2_conv "$T2_M3" "$T2_H3")|$(t2_visible "$T2_M3" | sed 's/false/f/')|$(svc "select count(*) from read_public_memorial_v1('$T2_M3_SLUG');")|$(t2_q "select md5(to_jsonb(s)::text) from memorial_published_snapshots s where memorial_id='$T2_M3';")"
-check "F1-T2: the private state is the family's own reversible choice, dated at conversion; ten years run from conversion" "t|t|published" \
-  "$(t2_q "select (voluntarily_withdrawn_at=access_level_changed_at)::text||'|'||(complete_started_at=access_level_changed_at)::text||'|'||status from memorials where id='$T2_M3';" | sed 's/true/t/g')"
+check "F1-T2: conversion keeps it PRIVATE (no automatic return online), snapshot unchanged" "applied|f|0|$T2_M3_SNAP" \
+  "$(t2_redeem "$T2_R3" "$T2_M3")|$(t2_visible "$T2_M3" | sed 's/false/f/')|$(svc "select count(*) from read_public_memorial_v1('$T2_M3_SLUG');")|$(t2_q "select md5(to_jsonb(s)::text) from memorial_published_snapshots s where memorial_id='$T2_M3';")"
+check "F1-T2: kept private at conversion, NOT a voluntary withdrawal (no withdrawal recorded); ten years run from conversion" "t|t|t|published" \
+  "$(t2_q "select (conversion_kept_private_at=access_level_changed_at)::text||'|'||(voluntarily_withdrawn_at is null)::text||'|'||(complete_started_at=access_level_changed_at)::text||'|'||status from memorials where id='$T2_M3';" | sed 's/true/t/g')"
+check "F1-T2: the family reads a distinct state: private after conversion, not withdrawn" "t|f" \
+  "$(t2_q "select (premium_conversion_state_v1('$T2_M3')->>'keptPrivate')||'|'||(premium_conversion_state_v1('$T2_M3')->>'withdrawn');" | sed 's/true/t/g;s/false/f/g')"
 T2_M3_OWN=$(t2_owner_of "$T2_M3"); T2_M3_REV=$(t2_q "select publication_visibility_revision from memorials where id='$T2_M3';")
-check "F1-T2: the family alone puts it back online, explicitly; then it is public" "confirmed|t|1" \
-  "$(svc "select set_memorial_withdrawal_v1('$T2_M3','$T2_M3_OWN','$(t2_auth "$T2_M3_OWN")',false,$T2_M3_REV);")|$(t2_visible "$T2_M3" | sed 's/true/t/')|$(svc "select count(*) from read_public_memorial_v1('$T2_M3_SLUG');")"
+check "F1-T2: asking to withdraw it again records nothing (already private, no withdrawal fabricated)" "confirmed|t|$T2_M3_REV" \
+  "$(svc "select set_memorial_withdrawal_v1('$T2_M3','$T2_M3_OWN','$(t2_auth "$T2_M3_OWN")',true,$T2_M3_REV);")|$(t2_q "select (voluntarily_withdrawn_at is null)::text from memorials where id='$T2_M3';" | sed 's/true/t/')|$(t2_q "select publication_visibility_revision from memorials where id='$T2_M3';")"
+check "F1-T2: the family alone puts it back online with the existing 11-B command; then it is public" "confirmed|t|1|t" \
+  "$(svc "select set_memorial_withdrawal_v1('$T2_M3','$T2_M3_OWN','$(t2_auth "$T2_M3_OWN")',false,$T2_M3_REV);")|$(t2_visible "$T2_M3" | sed 's/true/t/')|$(svc "select count(*) from read_public_memorial_v1('$T2_M3_SLUG');")|$(t2_q "select (conversion_kept_private_at is null and voluntarily_withdrawn_at is null)::text from memorials where id='$T2_M3';" | sed 's/true/t/')"
+check "F1-T2: after that, withdrawal and restoration work as before (11-B)" "confirmed|f|confirmed|t" \
+  "$(svc "select set_memorial_withdrawal_v1('$T2_M3','$T2_M3_OWN','$(t2_auth "$T2_M3_OWN")',true,$((T2_M3_REV + 1)));")|$(t2_visible "$T2_M3" | sed 's/false/f/')|$(svc "select set_memorial_withdrawal_v1('$T2_M3','$T2_M3_OWN','$(t2_auth "$T2_M3_OWN")',false,$((T2_M3_REV + 2)));")|$(t2_visible "$T2_M3" | sed 's/true/t/')"
 T2_M3S=$(t2_published t2-f1-stripe); t2_expire "$T2_M3S"
 check "F1-T2: the same engine rule applies to Stripe (direct_payment) and administration" "upgraded|f|t" \
-  "$(svc "select outcome from upgrade_memorial_access_v1('$T2_M3S','$(t2_owner_of "$T2_M3S")','direct_payment','stripe:cs_test_t2f1');")|$(t2_visible "$T2_M3S" | sed 's/false/f/')|$(t2_q "select voluntarily_withdrawn_at is not null from memorials where id='$T2_M3S';" | sed 's/true/t/')"
+  "$(svc "select outcome from upgrade_memorial_access_v1('$T2_M3S','$(t2_owner_of "$T2_M3S")','direct_payment','stripe:cs_test_t2f1');")|$(t2_visible "$T2_M3S" | sed 's/false/f/')|$(t2_q "select conversion_kept_private_at is not null and voluntarily_withdrawn_at is null from memorials where id='$T2_M3S';" | sed 's/true/t/')"
 
 echo "-- T2-2 : withdrawn stays withdrawn, editing starts its term at conversion"
 T2_M4=$(t2_published t2-withdrawn); T2_M4_OWN=$(t2_owner_of "$T2_M4")
 svc "select set_memorial_withdrawal_v1('$T2_M4','$T2_M4_OWN','$(t2_auth "$T2_M4_OWN")',true,0);" >/dev/null
 T2_M4_W=$(t2_q "select voluntarily_withdrawn_at||'|'||publication_visibility_revision from memorials where id='$T2_M4';")
-T2_H4=$(t2_hash); t2_hh1_key professional "$T2_H4" "now()" >/dev/null
-check "T2: a withdrawn tribute stays withdrawn, same instant and revision" "converted|$T2_M4_W|f" \
-  "$(t2_conv "$T2_M4" "$T2_H4")|$(t2_q "select voluntarily_withdrawn_at||'|'||publication_visibility_revision from memorials where id='$T2_M4';")|$(t2_visible "$T2_M4" | sed 's/false/f/')"
+T2_H4=$(t2_hash); T2_R4=$(t2_hh1_key professional "$T2_H4" "now()")
+check "T2: a withdrawn tribute stays withdrawn (the family's choice), same instant and revision; nothing else recorded" "applied|$T2_M4_W|f|t" \
+  "$(t2_redeem "$T2_R4" "$T2_M4")|$(t2_q "select voluntarily_withdrawn_at||'|'||publication_visibility_revision from memorials where id='$T2_M4';")|$(t2_visible "$T2_M4" | sed 's/false/f/')|$(t2_q "select (conversion_kept_private_at is null)::text from memorials where id='$T2_M4';" | sed 's/true/t/')"
 T2_M5=$(t2_published t2-editing)
 t2_q "set session_replication_role=replica; update memorials set status='editing' where id='$T2_M5';" >/dev/null
 T2_H5=$(t2_hash); t2_hist_key "$T2_H5" >/dev/null
@@ -334,10 +384,23 @@ t2_fg t2-rev-key "$(t2_conv_sql "$T2_MRV" "$T2_HRV" "$(t2_q "select gen_random_u
 check "T2 race: a revocation reserved first -> the key waits for the decision, nothing consumed" "key_pending|available|avis" \
   "$(head -n 1 "$T2_DIR/t2-rev-key")|$(t2_q "select status from entitlements where id='$T2_RRV';")|$(t2_level "$T2_MRV")"
 T2_HRW=$(t2_hash); T2_RRW=$(t2_hh1_key heritage_gift "$T2_HRW" "now()"); T2_MRW=$(t2_draft t2-revoke-late)
-t2_bg t2-rw-key "$(t2_conv_sql "$T2_MRW" "$T2_HRW" "$(t2_q "select gen_random_uuid();")")"; t2_wait t2-rw-key sleep
+PGAPPNAME=t2-rw-key $DB -t -A -c "begin; select t2_bench.redeem('$T2_RRW','$T2_MRW'); select pg_sleep(1.5); commit;" >"$T2_DIR/t2-rw-key" 2>"$T2_DIR/t2-rw-key.err" &
+t2_wait t2-rw-key sleep
 PGAPPNAME=t2-rw-rev $DB -t -A -c "select t2_bench.reserve_revoke('$T2_RRW', gen_random_uuid());" >"$T2_DIR/t2-rw-rev" 2>"$T2_DIR/t2-rw-rev.err" || true; wait
-check "T2 race: conversion first -> the later revocation is refused by T1 (right unavailable)" "converted|1|redeemed" \
+check "T2 race: conversion first -> the later revocation is refused by T1 (right unavailable)" "applied|1|redeemed" \
   "$(head -n 1 "$T2_DIR/t2-rw-key")|$(grep -c 'HH1 right unavailable' "$T2_DIR/t2-rw-rev.err" || true)|$(t2_q "select state from heritage_hh1.rights where id='$T2_RRW';")"
+# A key consumption awaiting its T1 decision holds the tribute: a Stripe
+# payment arriving meanwhile is recorded, suspended and traced, never granted.
+T2_HPS=$(t2_hash); T2_RPS=$(t2_hh1_key paid_gift "$T2_HPS" "now()"); T2_MPS=$(t2_draft t2-pending-stripe)
+T2_OPS=$(t2_open "$T2_MPS"); T2_OPP=$(t2_q "select gen_random_uuid();")
+t2_q "select t2_bench.reserve_redeem('$T2_RPS','$T2_MPS','$T2_OPP');" >/dev/null
+check "T2: Stripe paid while a key awaits its decision -> payment recorded, grant held with an incident, tribute untouched" "paid|held|1|avis" \
+  "$(svc "$(t2_pay_sql "$T2_OPS");")|$(t2_q "select count(*) from commerce_incidents where order_id='$T2_OPS' and incident_type='upgrade_refused';")|$(t2_level "$T2_MPS")"
+T2_HPH=$(t2_hash); t2_hist_key "$T2_HPH" >/dev/null
+check "T2: a historical key on the same tribute meanwhile -> conversion_pending, not consumed" "conversion_pending|available" \
+  "$(t2_conv "$T2_MPS" "$T2_HPH")|$(t2_q "select status from entitlements where activation_key_hash='$T2_HPH';")"
+check "T2: the decision then converts once; the held payment stays traced for an explicit decision" "applied|complet|1|held" \
+  "$(t2_q "select t2_bench.project_redeem('$T2_OPP');")|$(t2_level "$T2_MPS")|$(t2_q "select count(*) from memorial_access_events where memorial_id='$T2_MPS' and event='access.upgraded';")|$(t2_q "select grant_state from commerce_orders where id='$T2_OPS';")"
 # The same attempt sent twice at once (double submit).
 T2_HDS=$(t2_hash); t2_hist_key "$T2_HDS" >/dev/null; T2_MDS=$(t2_draft t2-double); T2_ADS=$(t2_q "select gen_random_uuid();")
 t2_bg t2-ds-a "$(t2_conv_sql "$T2_MDS" "$T2_HDS" "$T2_ADS")"; t2_wait t2-ds-a sleep

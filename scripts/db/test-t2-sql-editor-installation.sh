@@ -17,7 +17,7 @@
 #   5. que le schéma obtenu (tables, fonctions, contraintes, DROITS) est
 #      IDENTIQUE à une application classique du fichier ;
 #   6. que les hommages existants et leurs copies publiées sont intacts ;
-#   7. le retour arrière (dont son refus dès qu'une clé a été consommée), le
+#   7. le retour arrière (dont ses refus : clé consommée, hommage gardé privé F1), le
 #      retour au schéma initial et la réinstallation.
 #
 # Usage : bash scripts/db/test-t2-sql-editor-installation.sh
@@ -105,7 +105,7 @@ check "00_etat_avant : aucun ECHEC" "0" "$(koc ed "$(F '00_*')")"
 check "00b_test_transport : 1 migration OK" "1" "$(rows ed "$(F '00b_*')" | grep -c '|OK$' || true)"
 check "préflight T2 : s'exécute sans erreur SQL" "0" "$(sqlerr ed "$VER/chef14_t2_preflight.sql")"
 check "préflight T2 : aucun ECHEC" "0" "$(koc ed "$VER/chef14_t2_preflight.sql")"
-check "préflight T2 : 10 OK et 5 INFO" "10|5" "$(okc ed "$VER/chef14_t2_preflight.sql")|$(rows ed "$VER/chef14_t2_preflight.sql" | grep -c '|INFO$' || true)"
+check "préflight T2 : 16 OK et 5 INFO" "16|5" "$(okc ed "$VER/chef14_t2_preflight.sql")|$(rows ed "$VER/chef14_t2_preflight.sql" | grep -c '|INFO$' || true)"
 INFO0="$(rows ed "$VER/chef14_t2_preflight.sql" | grep '|INFO$' | cut -d'|' -f2,4)"
 
 echo "== 2. Refus avant la moindre écriture"
@@ -130,7 +130,7 @@ check "étape 1 relancée : STOP déjà installée" "1" "$(run ed "$(F '01_*')" 
 check "historique final : 90 versions, dernière 20261216090000" "90|20261216090000" "$(hist ed)"
 check "postflight T2 : s'exécute sans erreur SQL" "0" "$(sqlerr ed "$VER/chef14_t2_postflight.sql")"
 check "postflight T2 : aucun ECHEC" "0" "$(koc ed "$VER/chef14_t2_postflight.sql")"
-check "postflight T2 : 39 OK et 5 INFO" "39|5" "$(okc ed "$VER/chef14_t2_postflight.sql")|$(rows ed "$VER/chef14_t2_postflight.sql" | grep -c '|INFO$' || true)"
+check "postflight T2 : 54 OK et 5 INFO" "54|5" "$(okc ed "$VER/chef14_t2_postflight.sql")|$(rows ed "$VER/chef14_t2_postflight.sql" | grep -c '|INFO$' || true)"
 check "postflight T2 : INFO identiques au préflight (aucune donnée réécrite)" "$INFO0" "$(rows ed "$VER/chef14_t2_postflight.sql" | grep '|INFO$' | cut -d'|' -f2,4)"
 check "99_etat_apres : s'exécute sans erreur SQL" "0" "$(sqlerr ed "$(F '99_*')")"
 check "99_etat_apres : aucun ECHEC" "0" "$(koc ed "$(F '99_*')")"
@@ -149,6 +149,11 @@ $P -d rb -c "set session_replication_role = replica;
   values ('$ENT', '$MEM', '$OWNER', gen_random_uuid(), repeat('a', 64), false, 'historical_unknown', null, now());" >/dev/null
 check "R1 avec une clé consommée : refus, rien de modifié" "1|90" \
   "$(run rb "$(F 'R1_*')" | grep -m1 -c '14-T2 rollback refused' || true)|$($P -d rb -t -A -c "select count(*) from supabase_migrations.schema_migrations;")"
+$P -d postgres -c "drop database rb;"
+clone rb ed
+$P -d rb -c "update memorials set conversion_kept_private_at = now() where id = '$MEM';" >/dev/null
+check "R1 avec un hommage gardé privé (F1) : refus, rien de modifié" "1|90|1" \
+  "$(run rb "$(F 'R1_*')" | grep -m1 -c 'kept private by its Premium conversion' || true)|$($P -d rb -t -A -c "select count(*) from supabase_migrations.schema_migrations;")|$($P -d rb -t -A -c "select count(*) from memorials where conversion_kept_private_at is not null;")"
 $P -d postgres -c "drop database rb;"
 clone rb ed
 check "R1 sans consommation : verdict OK" "1" "$(run rb "$(F 'R1_*')" | grep -c 'OK — retour arrière 1/1' || true)"

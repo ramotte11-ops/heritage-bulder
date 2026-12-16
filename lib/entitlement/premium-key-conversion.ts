@@ -46,12 +46,14 @@ export type KeyRefusal =
   | "key_refused"
   | "key_expired"
   | "key_pending"
+  | "authority_required"
   | "already_premium"
   | "not_recoverable"
   | "memorial_closed"
   | "deletion_pending"
   | "email_unverified"
   | "payment_in_progress"
+  | "conversion_pending"
   | "refused";
 
 export type KeyConversionResult =
@@ -74,12 +76,17 @@ const REFUSALS: Readonly<Record<string, KeyRefusal>> = {
   key_invalid: "key_refused",
   key_expired: "key_expired",
   key_pending: "key_pending",
+  // Clé gérée par le protocole HH1 : elle ne se consomme que par une
+  // opération `redeem` confirmée par l'autorité (fermée en production).
+  authority_required: "authority_required",
   already_premium: "already_premium",
   not_recoverable: "not_recoverable",
   memorial_closed: "memorial_closed",
   deletion_pending: "deletion_pending",
   email_unverified: "email_unverified",
   payment_in_progress: "payment_in_progress",
+  // Une conversion par clé gérée est réservée pour cet hommage et attend sa décision.
+  conversion_pending: "conversion_pending",
   refused: "refused",
 };
 

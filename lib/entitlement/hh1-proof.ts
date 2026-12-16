@@ -40,7 +40,7 @@ export function calendarExpiry(issuedAt: string, months: number): string {
   return date.toISOString();
 }
 
-export type Kind = "issue" | "replace" | "invalidate" | "revoke" | "extend";
+export type Kind = "issue" | "replace" | "invalidate" | "revoke" | "extend" | "redeem";
 export type Origin = "stripe_direct" | "paid_gift" | "heritage_gift" | "professional" | "administrative";
 
 export type Request = {
@@ -54,6 +54,12 @@ export type Request = {
   offerId: "intemporel" | "musulman" | "juif" | "hindou" | null;
   policyVersion: number | null;
   extendUntil: string | null;
+  /**
+   * 14-T2 — only a consumption (`redeem`) names the tribute it converts;
+   * `actorId` is then the owner and `authorizationId` the family's attempt.
+   * Absent from every other kind, so their canonical form is unchanged.
+   */
+  memorialId?: string;
 };
 
 export type Candidate = {
@@ -103,12 +109,18 @@ export type Head = {
 export type Signed<T> = { value: T; signature: string };
 
 export function assertRequest(request: Request): void {
-  const { operationId, rightId, authorizationId, actorId, kind, origin, provenanceRef, offerId, policyVersion, extendUntil } = request;
-  const definedKeys = canonical({ operationId, rightId, authorizationId, actorId, kind, origin, provenanceRef, offerId, policyVersion, extendUntil });
+  const { operationId, rightId, authorizationId, actorId, kind, origin, provenanceRef, offerId, policyVersion, extendUntil, memorialId } = request;
+  const redeem = kind === "redeem";
+  if (redeem !== (typeof memorialId === "string") || (memorialId !== undefined && typeof memorialId !== "string")) {
+    throw new Error("Invalid HH1 request");
+  }
+  const base = { operationId, rightId, authorizationId, actorId, kind, origin, provenanceRef, offerId, policyVersion, extendUntil };
+  const definedKeys = canonical(redeem ? { ...base, memorialId: memorialId as string } : base);
   if (canonical(request) !== definedKeys ||
-      [operationId, rightId, authorizationId, actorId, ...(provenanceRef ? [provenanceRef] : [])].some((id) => !opaqueId.test(id)) ||
+      [operationId, rightId, authorizationId, actorId, ...(provenanceRef ? [provenanceRef] : []), ...(redeem ? [memorialId as string] : [])]
+        .some((id) => !opaqueId.test(id)) ||
       (provenanceRef !== null && !opaqueId.test(provenanceRef)) ||
-      !["issue", "replace", "invalidate", "revoke", "extend"].includes(kind)) {
+      !["issue", "replace", "invalidate", "revoke", "extend", "redeem"].includes(kind)) {
     throw new Error("Invalid HH1 request");
   }
   if (kind === "issue") {
@@ -154,6 +166,9 @@ export function decisionExpiry(candidate: Candidate, instant: string): string | 
   }
   if (candidate.request.kind === "replace" && candidate.priorExpiry !== null && instant >= candidate.priorExpiry) {
     throw new Error("HH1 replacement expired");
+  }
+  if (candidate.request.kind === "redeem" && candidate.priorExpiry !== null && instant >= candidate.priorExpiry) {
+    throw new Error("HH1 redemption expired");
   }
   return candidate.priorExpiry;
 }

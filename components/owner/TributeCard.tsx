@@ -18,6 +18,7 @@ const STATE_LABELS: Record<FamilyTributeState, TranslationKey> = {
   editing: "owner.stateEditing",
   no_longer_visible: "owner.stateNoLongerVisible",
   voluntarily_withdrawn: "owner.stateWithdrawn",
+  kept_private_after_conversion: "owner.stateKeptPrivate",
   archived: "owner.stateArchived",
 };
 
@@ -71,7 +72,9 @@ export function TributeCard({
   const name = tribute.displayName ?? translate(language, "owner.defaultName");
   const builderPath = `/builder/${encodeURIComponent(tribute.id)}`;
   const published = tribute.state === "published" && tribute.publicSlug !== null;
-  const canManageVisibility = visibility?.operation === "withdraw" ? published : tribute.state === "voluntarily_withdrawn";
+  const canManageVisibility = visibility?.operation === "withdraw"
+    ? published
+    : tribute.state === "voluntarily_withdrawn" || tribute.state === "kept_private_after_conversion";
 
   return (
     <article className={styles.card} data-tribute={tribute.id} data-tribute-state={tribute.state}>
@@ -126,6 +129,12 @@ export function TributeCard({
         {commerce && COMMERCE_LABELS[commerce.view] ? (
           <p className={styles.meta} data-tribute-commerce={commerce.view}>
             {translate(language, COMMERCE_LABELS[commerce.view] as TranslationKey)}
+          </p>
+        ) : null}
+
+        {tribute.state === "kept_private_after_conversion" ? (
+          <p className={styles.meta} data-tribute-kept-private="">
+            {translate(language, "owner.keptPrivateNote")}
           </p>
         ) : null}
 

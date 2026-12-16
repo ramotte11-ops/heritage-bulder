@@ -75,6 +75,7 @@ describe("premium key conversion (14-T2)", () => {
       ["already_premium", "already_premium"], ["not_recoverable", "not_recoverable"], ["memorial_closed", "memorial_closed"],
       ["deletion_pending", "deletion_pending"], ["email_unverified", "email_unverified"],
       ["payment_in_progress", "payment_in_progress"], ["refused", "refused"],
+      ["authority_required", "authority_required"], ["conversion_pending", "conversion_pending"],
     ] as const) {
       const { service } = setup({ outcome });
       await expect(service.convert(owner, memorial, rawKey, attempt)).resolves.toEqual({ kind: "refused", reason, state: null });
