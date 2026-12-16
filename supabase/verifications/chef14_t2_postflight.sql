@@ -10,6 +10,11 @@
 -- Les lignes INFO doivent être IDENTIQUES à celles du préflight (la
 -- migration ne réécrit aucune donnée).
 -- =====================================================================
+-- Empreintes des corps : md5 de prosrc après normalisation des fins de ligne
+-- (CRLF -> LF). Un corps installé depuis un poste Windows via le SQL Editor
+-- est enregistré avec CRLF (cas constaté en production pour
+-- upgrade_memorial_access_v1, M1-A) : même texte, même comportement. Toute
+-- autre différence, même d'un caractère, reste un ECHEC.
 
 with f(sig, md5_attendu, definer, service_role) as (values
   ('public.upgrade_memorial_access_v1(uuid,uuid,text,text)', '790e8449566b6d3fad9989f784966de0', true, true),
@@ -39,7 +44,7 @@ c(bloc, controle, attendu, constate) as (
   select 'A. version', 'dernière version enregistrée et nombre de versions', '20261216090000|90',
          (select max(version) || '|' || count(*) from supabase_migrations.schema_migrations)
   union all
-  select 'B. corps', sig || ' (md5 de prosrc)', md5_attendu, coalesce(md5(prosrc), 'absente') from fp
+  select 'B. corps', sig || ' (md5 de prosrc, fins de ligne normalisées)', md5_attendu, coalesce(md5(replace(prosrc, E'\r\n', E'\n')), 'absente') from fp
   union all
   select 'C. droits', sig || ' : SECURITY DEFINER, search_path vide', definer::text || '|true',
          coalesce(prosecdef::text || '|' || coalesce(proconfig = array['search_path=""'], false)::text, 'absente') from fp
@@ -86,10 +91,10 @@ c(bloc, controle, attendu, constate) as (
                      from pg_trigger where tgname = 'memorials_t2_conversion_continuity'), 'absent')
   union all
   select 'F. inchangés', 'redeem_entitlement (chemin /activate) inchangé (md5)', 'c533f1d20545c62de5cdb751e5bd734a',
-         coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.redeem_entitlement(uuid,uuid,text,text,text)')), 'absente')
+         coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('public.redeem_entitlement(uuid,uuid,text,text,text)')), 'absente')
   union all
   select 'F. inchangés', 'memorial_publication_entitled_v1 inchangé (md5)', '3d2100ef22222b06b79b49b68e22c8d7',
-         coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.memorial_publication_entitled_v1(public.memorials,timestamptz)')), 'absente')
+         coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('public.memorial_publication_entitled_v1(public.memorials,timestamptz)')), 'absente')
   union all
   select 'F. inchangés', 'aucun droit HH1 consommé, aucune conversion par clé, aucune opération redeem', '0|0|0',
          (select count(*) from heritage_hh1.rights where state = 'redeemed') || '|' || (select count(*) from public.memorial_access_events where source = 'activation_key')

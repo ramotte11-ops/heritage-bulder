@@ -108,6 +108,32 @@ check "préflight T2 : aucun ECHEC" "0" "$(koc ed "$VER/chef14_t2_preflight.sql"
 check "préflight T2 : 16 OK et 5 INFO" "16|5" "$(okc ed "$VER/chef14_t2_preflight.sql")|$(rows ed "$VER/chef14_t2_preflight.sql" | grep -c '|INFO$' || true)"
 INFO0="$(rows ed "$VER/chef14_t2_preflight.sql" | grep '|INFO$' | cut -d'|' -f2,4)"
 
+echo "== 1b. Production réelle : corps M1-A enregistré avec des fins de ligne CRLF"
+# Constat du préflight sur le projet B : upgrade_memorial_access_v1 y porte le
+# corps M1-A exact, enregistré avec CRLF (md5 brut 73b5377a…). Même texte,
+# même comportement : le contrôle normalise les fins de ligne, et seulement elles.
+M1A="public.upgrade_memorial_access_v1(uuid,uuid,text,text)"
+clone crlf base89
+$P -d crlf -c "do \$x\$ begin execute replace(pg_get_functiondef('$M1A'::regprocedure), E'\n', E'\r\n'); end \$x\$;" >/dev/null
+# Le déclencheur C3 referme les droits de toute fonction redéfinie ; M1-A les
+# rétablit lui-même (même ligne que 20261024180000).
+$P -d crlf -c "grant execute on function $M1A to service_role;" >/dev/null
+check "B simulé : md5 brut du corps = valeur constatée en production" "73b5377a147dfd4ef4cdc62b29c747f6" \
+  "$($P -d crlf -t -A -c "select md5(prosrc) from pg_proc where oid = '$M1A'::regprocedure;")"
+check "B simulé : droits d'exécution inchangés" \
+  "$($P -d base89 -t -A -c "select proacl::text from pg_proc where oid = '$M1A'::regprocedure;")" \
+  "$($P -d crlf -t -A -c "select proacl::text from pg_proc where oid = '$M1A'::regprocedure;")"
+check "B simulé : préflight 16 OK, 5 INFO, aucun ECHEC" "16|5|0" \
+  "$(okc crlf "$VER/chef14_t2_preflight.sql")|$(rows crlf "$VER/chef14_t2_preflight.sql" | grep -c '|INFO$' || true)|$(koc crlf "$VER/chef14_t2_preflight.sql")"
+clone tamper crlf
+$P -d tamper -c "do \$x\$ begin execute replace(pg_get_functiondef('$M1A'::regprocedure), 'already_complete', 'already_completE'); end \$x\$;" >/dev/null
+check "corps réellement modifié (une lettre) : préflight ECHEC sur M1-A" "1" \
+  "$(rows tamper "$VER/chef14_t2_preflight.sql" | grep -c 'upgrade_memorial_access_v1.*ECHEC$' || true)"
+$P -d postgres -c "drop database tamper;"
+check "B simulé : étape 1 OK, postflight 55 OK sans ECHEC, 99 sans ECHEC" "1|55|0|0" \
+  "$(run crlf "$(F '01_*')" | grep -c 'OK — étape 1/1' || true)|$(okc crlf "$VER/chef14_t2_postflight.sql")|$(koc crlf "$VER/chef14_t2_postflight.sql")|$(koc crlf "$(F '99_*')")"
+$P -d postgres -c "drop database crlf;"
+
 echo "== 2. Refus avant la moindre écriture"
 clone neg ed
 S0="$(schema neg)"

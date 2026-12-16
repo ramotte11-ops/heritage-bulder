@@ -9,6 +9,11 @@
 -- rapport au QG, aucune réparation directe en base.
 -- Les lignes INFO sont à noter : le postflight les redemande à l'identique.
 -- =====================================================================
+-- Empreintes des corps : md5 de prosrc après normalisation des fins de ligne
+-- (CRLF -> LF). Un corps installé depuis un poste Windows via le SQL Editor
+-- est enregistré avec CRLF (cas constaté en production pour
+-- upgrade_memorial_access_v1, M1-A) : même texte, même comportement. Toute
+-- autre différence, même d'un caractère, reste un ECHEC.
 
 with c(bloc, controle, attendu, constate) as (values
   ('A. départ', 'migration 14-T2 non enregistrée', 'absente',
@@ -24,26 +29,26 @@ with c(bloc, controle, attendu, constate) as (values
    || (to_regprocedure('public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)') is not null)::text || '|'
    || exists (select 1 from pg_attribute where attrelid = 'public.memorials'::regclass and attname = 'conversion_kept_private_at' and not attisdropped)::text || '|'
    || (to_regclass('heritage_hh1.hh1_pending_redeem_memorial') is not null)::text),
-  ('B. corps remplacés', 'upgrade_memorial_access_v1 = corps M1-A (md5 de prosrc)', 'b303cabbc7157b86303bf5112ddc941b',
-   coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.upgrade_memorial_access_v1(uuid,uuid,text,text)')), 'absente')),
-  ('B. corps remplacés', 'lock_entitlement_memorial_for_deletion_v1 = corps 11-C (md5 de prosrc)', '77e26534a78acc398b0d88d98efbd16e',
-   coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.lock_entitlement_memorial_for_deletion_v1(uuid)')), 'absente')),
-  ('B. corps remplacés', 'heritage_hh1.reserve = corps T1 (md5 de prosrc)', 'c1d70fa5fde95d27b86876ee73d28fd5',
-   coalesce((select md5(prosrc) from pg_proc where pronamespace = 'heritage_hh1'::regnamespace and proname = 'reserve'), 'absente')),
-  ('B. corps remplacés', 'heritage_hh1.project = corps T1 (md5 de prosrc)', '1eaeadcba1bb9fd04918449d00b83bbe',
-   coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('heritage_hh1.project(uuid,integer,text,boolean,timestamptz,timestamptz)')), 'absente')),
-  ('B. corps remplacés', 'memorial_publicly_visible_v1 = corps 11-C (md5 de prosrc)', '6aa97f44235af8eff58326cff4a0e3d1',
-   coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.memorial_publicly_visible_v1(uuid,timestamptz)')), 'absente')),
-  ('B. corps remplacés', 'set_memorial_withdrawal_v1 = corps 13-L1 (md5 de prosrc)', 'ce754537359a57dd91eb484247c044f1',
-   coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.set_memorial_withdrawal_v1(uuid,uuid,uuid,boolean,bigint)')), 'absente')),
+  ('B. corps remplacés', 'upgrade_memorial_access_v1 = corps M1-A (md5 de prosrc, fins de ligne normalisées)', 'b303cabbc7157b86303bf5112ddc941b',
+   coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('public.upgrade_memorial_access_v1(uuid,uuid,text,text)')), 'absente')),
+  ('B. corps remplacés', 'lock_entitlement_memorial_for_deletion_v1 = corps 11-C (md5 de prosrc, fins de ligne normalisées)', '77e26534a78acc398b0d88d98efbd16e',
+   coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('public.lock_entitlement_memorial_for_deletion_v1(uuid)')), 'absente')),
+  ('B. corps remplacés', 'heritage_hh1.reserve = corps T1 (md5 de prosrc, fins de ligne normalisées)', 'c1d70fa5fde95d27b86876ee73d28fd5',
+   coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where pronamespace = 'heritage_hh1'::regnamespace and proname = 'reserve'), 'absente')),
+  ('B. corps remplacés', 'heritage_hh1.project = corps T1 (md5 de prosrc, fins de ligne normalisées)', '1eaeadcba1bb9fd04918449d00b83bbe',
+   coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('heritage_hh1.project(uuid,integer,text,boolean,timestamptz,timestamptz)')), 'absente')),
+  ('B. corps remplacés', 'memorial_publicly_visible_v1 = corps 11-C (md5 de prosrc, fins de ligne normalisées)', '6aa97f44235af8eff58326cff4a0e3d1',
+   coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('public.memorial_publicly_visible_v1(uuid,timestamptz)')), 'absente')),
+  ('B. corps remplacés', 'set_memorial_withdrawal_v1 = corps 13-L1 (md5 de prosrc, fins de ligne normalisées)', 'ce754537359a57dd91eb484247c044f1',
+   coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('public.set_memorial_withdrawal_v1(uuid,uuid,uuid,boolean,bigint)')), 'absente')),
   ('B. corps remplacés', 'contrainte heritage_hh1.operations.kind = T1', 'CHECK ((kind = ANY (ARRAY[''issue''::text, ''replace''::text, ''invalidate''::text, ''revoke''::text, ''extend''::text])))',
    coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'operations_kind_check' and conrelid = to_regclass('heritage_hh1.operations')), 'absente')),
   ('B. corps remplacés', 'contrainte heritage_hh1.rights.state = T1', 'CHECK ((state = ANY (ARRAY[''available''::text, ''revoked''::text])))',
    coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'rights_state_check' and conrelid = to_regclass('heritage_hh1.rights')), 'absente')),
   ('C. dépendances inchangées', 'redeem_entitlement (chemin /activate) = corps 11-C (md5)', 'c533f1d20545c62de5cdb751e5bd734a',
-   coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.redeem_entitlement(uuid,uuid,text,text,text)')), 'absente')),
+   coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('public.redeem_entitlement(uuid,uuid,text,text,text)')), 'absente')),
   ('C. dépendances inchangées', 'memorial_publication_entitled_v1 (règle F1) = corps courant (md5)', '3d2100ef22222b06b79b49b68e22c8d7',
-   coalesce((select md5(prosrc) from pg_proc where oid = to_regprocedure('public.memorial_publication_entitled_v1(public.memorials,timestamptz)')), 'absente')),
+   coalesce((select md5(replace(prosrc, E'\r\n', E'\n')) from pg_proc where oid = to_regprocedure('public.memorial_publication_entitled_v1(public.memorials,timestamptz)')), 'absente')),
   ('C. dépendances inchangées', 'aucune opération HH1 en attente (reserved)', '0',
    (select count(*)::text from heritage_hh1.operations where state = 'reserved')),
   ('C. dépendances inchangées', 'aucun droit HH1 hors available|revoked', '0',
