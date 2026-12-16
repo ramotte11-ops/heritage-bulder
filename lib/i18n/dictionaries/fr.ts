@@ -1032,6 +1032,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "commerce.planVerifying": "Paiement en cours de confirmation",
   "commerce.planReview": "Paiement en vérification complémentaire",
   "commerce.discoverComplete": "Découvrir l'hommage complet",
+  "commerce.useKey": "J'ai une clé ou une carte cadeau",
   "commerce.offerEyebrow": "L'hommage complet",
   "commerce.offerTitle": "Prolonger la mémoire de votre proche",
   "commerce.offerLede": "Votre hommage reste le même : son adresse, ses textes, ses photographies et les contributions de vos proches. L'hommage complet lui ouvre toutes ses rubriques, pour dix ans.",

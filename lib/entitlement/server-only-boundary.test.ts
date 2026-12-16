@@ -55,6 +55,11 @@ const SERVER_ONLY_MODULES = [
   // code the user controls.
   "lib/adapters/supabase/memorial-ownership-repository.ts",
   "lib/auth/heritage-session.ts",
+  // Chef 14, 14-T2: key-based Premium conversion. Hashes the typed key and
+  // calls the service-role RPCs; the browser only ever sees
+  // lib/entitlement/key-conversion-view.ts.
+  "lib/entitlement/premium-key-conversion.ts",
+  "lib/adapters/supabase/premium-key-conversion-repository.ts",
   // Mission 030: the media engine. Both adapters run with the
   // service-role client over `media` and over the private
   // `memorial-media` bucket — `authenticated` holds no privilege on

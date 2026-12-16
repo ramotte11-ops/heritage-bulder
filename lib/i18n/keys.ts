@@ -1257,6 +1257,7 @@ export const TRANSLATION_KEYS = [
   "commerce.planVerifying",
   "commerce.planReview",
   "commerce.discoverComplete",
+  "commerce.useKey",
   "commerce.offerEyebrow",
   "commerce.offerTitle",
   "commerce.offerLede",

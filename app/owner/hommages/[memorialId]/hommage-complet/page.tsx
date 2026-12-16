@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isLanguage, type Language } from "@/config/languages";
 import { authorizeMemorialForRequest } from "@/lib/auth/heritage-session";
@@ -86,6 +87,10 @@ export default async function CompleteTributeOfferPage({
           spaceHref={spaceHref}
         />
       )}
+      {/* 14-T2 — même moteur de droits, autre moyen d'acquisition : la clé ou la carte cadeau. */}
+      <p data-complete-offer-key="">
+        <Link href={`/owner/hommages/${encodeURIComponent(tribute.id)}/cle`}>{translate(language, "commerce.useKey")}</Link>
+      </p>
     </CommercePage>
   );
 }

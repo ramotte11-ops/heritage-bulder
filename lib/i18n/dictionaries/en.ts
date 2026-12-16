@@ -1045,6 +1045,7 @@ export const en: Record<TranslationKey, string> = {
   "commerce.planVerifying": "Payment being confirmed",
   "commerce.planReview": "Payment under additional check",
   "commerce.discoverComplete": "Discover the complete tribute",
+  "commerce.useKey": "I have a key or a gift card",
   "commerce.offerEyebrow": "The complete tribute",
   "commerce.offerTitle": "Extend the memory of your loved one",
   "commerce.offerLede": "Your tribute stays the same: its address, its words, its photographs and your loved ones' contributions. The complete tribute opens all its sections, for ten years.",

@@ -169,6 +169,15 @@ export function TributeCard({
               {translate(language, "commerce.discoverComplete")}
             </Link>
           ) : null}
+          {tribute.state !== "archived" && commerce?.view !== "confirmed" && commerce?.view !== "already_complete" ? (
+            <Link
+              href={`/owner/hommages/${encodeURIComponent(tribute.id)}/cle`}
+              className={styles.textLink}
+              data-tribute-use-key=""
+            >
+              {translate(language, "commerce.useKey")}
+            </Link>
+          ) : null}
           {tribute.photo === null ? (
             <Link href={heroPhotoPath(builderPath) as string} className={styles.textLink} data-tribute-add-photo="">
               {translate(language, "owner.addPhoto")}
