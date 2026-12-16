@@ -105,6 +105,7 @@ export const enKeyConversion = {
 export const en: Record<TranslationKey, string> = {
   "common.continue": "Continue",
   "common.back": "Back",
+  "memorial.backToMemorial": "Back to the memorial",
   "common.cancel": "Cancel",
   "common.save": "Save",
   "common.pleaseWait": "Just a moment…",
@@ -510,6 +511,7 @@ export const en: Record<TranslationKey, string> = {
   "contributionsStep.photosShort": "Photos",
   "contributionsStep.previewLabel": "Preview of the section",
   "contributionsStep.previewNote": "Preview with fictional examples: they will never be published.",
+  "contributionsStep.previewViewAllNote": "In the preview, the example messages do not open: once published, this button opens every message received.",
   "contributionsStep.previewEmpty": "Choose above what your loved ones will be able to share: the cards will appear here.",
   "contributionsStep.previewUnavailable": "The artistic preview of this section is currently available in French only.",
   "contributionsStep.skip": "Skip this step",

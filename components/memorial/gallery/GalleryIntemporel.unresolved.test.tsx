@@ -136,7 +136,7 @@ describe("« Voir plus de souvenirs » — Mobile, Small Mobile and Tablet", () 
         });
         fireEvent.click(cta);
         expect(root.dataset.galleryView, `${w} ${tw}×${th}`).toBe("album");
-        const album = root.querySelector<HTMLElement>("[data-memorial-gallery-album] [data-testid=a13-mobile-full-album]")!;
+        const album = document.querySelector<HTMLElement>("[data-memorial-gallery-album] [data-testid=a13-mobile-full-album]")!;
         await waitFor(() => expect(album.dataset.albumStatus, `${w} ${tw}×${th}`).toBe("PASS"));
         const srcs = [...album.querySelectorAll<HTMLElement>("[data-testid=album-memory-table] [data-print][role=button] img")].map((i) => i.getAttribute("src"));
         expect(srcs).toEqual(media.map((m) => m.src));
@@ -154,14 +154,14 @@ describe("« Voir plus de souvenirs » — Mobile, Small Mobile and Tablet", () 
     fireEvent.click(cta);
     expect(root.dataset.galleryView).toBe("gallery");
     expect(gallery.parentElement!.dataset.memorialGalleryScene).toBe("shown");
-    expect(root.querySelector("[data-memorial-gallery-album]")).toBeNull();
+    expect(document.querySelector("[data-memorial-gallery-album]")).toBeNull();
     expect(document.activeElement).toBe(cta);
     expect(scrollTo).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith("Gallery: Mobile Album composition unresolved — the Gallery stays shown.");
     error.mockRestore();
   });
 
-  it("B: an Album that still reports a STOP once open returns to the Gallery exactly like « Retour » (scroll restored, focus on the CTA)", async () => {
+  it("B: an Album that still reports a STOP once open returns to the Gallery exactly like « Retour à l'hommage » (the memorial never moved, focus on the CTA)", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { root, gallery, cta } = await mountAt(390, 9);
     engine.layoutStop = true;
@@ -169,8 +169,9 @@ describe("« Voir plus de souvenirs » — Mobile, Small Mobile and Tablet", () 
     fireEvent.click(cta);
     await waitFor(() => expect(root.dataset.galleryView).toBe("gallery"));
     expect(gallery.parentElement!.dataset.memorialGalleryScene).toBe("shown");
-    expect(root.querySelector("[data-memorial-gallery-album]")).toBeNull();
-    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, top: 900, behavior: "instant" });
+    expect(document.querySelector("[data-memorial-gallery-album]")).toBeNull();
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(document.documentElement.hasAttribute("data-secondary-page-open")).toBe(false);
     expect(document.activeElement).toBe(cta);
     error.mockRestore();
   });

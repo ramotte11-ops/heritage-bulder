@@ -172,6 +172,15 @@ export const CONTRIBUTIONS_EPURE_CONDOLENCE_FRAME = {
   cornerReturns: { desktop: true, mobile: false },
 } as const;
 
+/**
+ * 13-L6 R07 — lisibilité des cartes : le corps du Master (ci-dessus) est
+ * conservé tant que le message tient dans sa zone ; un message plus long fait
+ * d'abord RÉDUIRE le corps, jusqu'à ce plancher (fraction du corps du
+ * Master), avant toute troncature. Au-delà seulement, « … » et lecture
+ * intégrale par la carte. Aucune géométrie ne change.
+ */
+export const CONTRIBUTIONS_EPURE_BODY_MIN_SCALE = 0.76;
+
 /** Polaroid : légende (Allura) et repère « agrandir » Mobile (fractions du papier). */
 export const CONTRIBUTIONS_EPURE_POLAROID = {
   captionSizeOfH: 0.079,

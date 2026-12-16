@@ -94,6 +94,25 @@ describe("BuilderPreviewHost — 13-L2-E comparison", () => {
     expect(loadPreview).toHaveBeenCalledOnce();
   });
 
+  it("13-L6 R12 — « Voir avec l'autre collection » shows « Un instant… » at once, disabled until the comparison really ends", async () => {
+    let finish: (value: unknown) => void = () => {};
+    const load = vi.fn(() => new Promise((resolve) => (finish = resolve)));
+    await renderOpen({ load });
+    const button = screen.getByRole("button", { name: "Voir avec l'autre collection" });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(button.textContent).toBe("Un instant…");
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(button); // no double submission
+    expect(load).toHaveBeenCalledOnce();
+    await act(async () => {
+      finish({ status: "ready", assembled: await assembled("dark") });
+    });
+    expect(screen.getByRole("button", { name: "Revenir à ma collection" })).toBeTruthy();
+  });
+
   it("a comparison that cannot be assembled keeps the family's own Preview and says so", async () => {
     const { container } = await renderOpen({ load: vi.fn(async () => ({ status: "unavailable" as const })) });
     await act(async () => {

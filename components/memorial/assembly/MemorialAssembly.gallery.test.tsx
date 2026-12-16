@@ -111,9 +111,9 @@ describe("the Preview's rendering path mounts the Gallery as a Memorial section"
     await waitFor(() => expect(root.querySelector("[data-testid=cta-7plus]")).not.toBeNull());
     expect(root.querySelector("[data-testid=a13-pilot-scene]")!.getAttribute("data-a13-theme")).toBe("dark");
     fireEvent.click(root.querySelector("[data-testid=cta-7plus]")!);
-    expect(root.querySelectorAll("[data-testid=album-memory-table] [data-print]")).toHaveLength(8);
-    expect(root.querySelector("[data-testid=album-memory-table]")!.getAttribute("data-a13-theme")).toBe("dark");
-    fireEvent.click(root.querySelector<HTMLButtonElement>("[data-memorial-gallery-album] button")!);
+    expect(document.querySelectorAll("[data-testid=album-memory-table] [data-print]")).toHaveLength(8);
+    expect(document.querySelector("[data-testid=album-memory-table]")!.getAttribute("data-a13-theme")).toBe("dark");
+    fireEvent.click(document.querySelector<HTMLButtonElement>("[data-secondary-page-back]")!);
     expect(document.activeElement).toBe(root.querySelector("[data-testid=cta-7plus]"));
   });
 

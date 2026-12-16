@@ -87,6 +87,8 @@ describe("guest Builder import graph", () => {
       // d'un visiteur sur la page PUBLIQUE seulement. Dans le Builder (hôte « preview »),
       // la rubrique montre la démonstration et ne rend jamais ce composant.
       "components/memorial/contributions/ContributionsV1Section.tsx -> ./PublicDepositLetter",
+      // 13-L6 R11 — only an already-published memorial's private Preview reads its real contributions (never the guest).
+      "components/memorial/contributions/PreviewRealContributions.tsx -> @/app/hommage/[slug]/contribution-actions",
       // VID-08 — hls.js, chargé seulement pour un flux HÉBERGÉ dans un navigateur
       // sans HLS natif. L'aperçu invité ne lit que des fichiers locaux : jamais atteint.
       "components/memorial/video/use-stream-playback.ts -> hls.js",

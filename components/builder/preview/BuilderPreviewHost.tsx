@@ -20,6 +20,7 @@ import { heroPhotoPath } from "./hero-photo-path";
 import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import { translate } from "@/lib/i18n/translate";
 import { createPreviewFlushRegistry, PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
+import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembly";
 import { AlbumLotProvider } from "@/components/memorial/gallery/album-lots";
 import type { AlbumLotLoader } from "@/lib/memorial/gallery/album-lot-types";
@@ -36,6 +37,8 @@ import { DraftRevisionProvider } from "@/lib/builder/draft-revision";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
 import { DraftConflictNotice } from "@/components/builder/DraftConflictNotice";
 import styles from "./BuilderPreviewHost.module.css";
+import type { PreviewContributions } from "@/lib/memorial/contributions/preview-contributions";
+import { PreviewRealContributions } from "@/components/memorial/contributions/PreviewRealContributions";
 
 /**
  * Étape 3 — the real Preview, hosted once around every Builder screen
@@ -96,7 +99,10 @@ export type MemorialPreviewResult =
    * Builder's server Preview: what « Publier » would publish. The guest
    * Builder and the development pilots never carry it.
    */
-  | { status: "ready"; assembled: AssembledMemorial; publication?: PreviewPublication }
+  /** 13-L6 R11 — `contributions`: the memorial's REAL published contributions,
+   * read by the public reader, for a memorial already published. Absent:
+   * never published, the contributions rubrique shows its M7 demonstration. */
+  | { status: "ready"; assembled: AssembledMemorial; publication?: PreviewPublication; contributions?: PreviewContributions }
   | { status: "unavailable" }
   | { status: "locked" }
   /** QG 008 Lot 3 (E1) — the authenticated Builder's server Preview: the
@@ -224,6 +230,9 @@ export function BuilderPreviewHost({
   const [phase, setPhase] = useState<Phase>("closed");
   const [assembled, setAssembled] = useState<AssembledMemorial | null>(null);
   const [publication, setPublication] = useState<PreviewPublication | null>(null);
+  // 13-L6 R11 — the real published contributions of each assembly shown.
+  const [contributions, setContributions] = useState<PreviewContributions | null>(null);
+  const [comparedContributions, setComparedContributions] = useState<PreviewContributions | null>(null);
   // 13-L2-E — the other collection's assembly, shown in place of the
   // family's own while comparing. Local state only: nothing is saved, the
   // publication panel is withdrawn, closing the Preview forgets it.
@@ -293,6 +302,7 @@ export function BuilderPreviewHost({
       builderScrollY.current = window.scrollY;
       setAssembled(result.assembled);
       setPublication(result.publication ?? null);
+      setContributions(result.contributions ?? null);
       setPhase("open");
     } finally {
       busy.current = false;
@@ -302,7 +312,9 @@ export function BuilderPreviewHost({
   const close = useCallback(() => {
     setAssembled(null);
     setPublication(null);
+    setContributions(null);
     setCompared(null);
+    setComparedContributions(null);
     setCompareFailed(false);
     setPhase("closed");
   }, []);
@@ -323,6 +335,7 @@ export function BuilderPreviewHost({
       return;
     }
     window.scrollTo(0, 0);
+    setComparedContributions(result.contributions ?? null);
     setCompared(result.assembled);
   }, [comparison]);
 
@@ -339,6 +352,7 @@ export function BuilderPreviewHost({
       if (result.status !== "ready" || result.assembled.status !== "assembled") return false;
       setAssembled(result.assembled);
       setPublication(result.publication ?? null);
+      setContributions(result.contributions ?? null);
       return true;
     },
     [loadPreview],
@@ -436,11 +450,13 @@ export function BuilderPreviewHost({
         <main className={styles.preview} data-memorial-preview="">
           <div className={styles.bar}>
             <button ref={backButtonRef} type="button" className={styles.back} onClick={close}>
+              <BackPicto />
               {translate(language, "preview.backToCreation")}
             </button>
             {compared === null ? (
               <>
-                <ChangeAmbianceLink className={styles.back} />
+                {/* 13-L6 R02 — Épure n'a qu'une ambiance (V1) : pas de « Changer l'ambiance ». */}
+                {assembled?.skin !== "epure" && <ChangeAmbianceLink className={styles.back} />}
                 {comparison !== null && (
                   <button
                     type="button"
@@ -449,16 +465,20 @@ export function BuilderPreviewHost({
                     aria-busy={comparing || undefined}
                     onClick={() => void compare()}
                   >
-                    {translate(language, "preview.compareOther")}
+                    {/* 13-L6 R12 — retour visible immédiat, tenu jusqu'à la fin réelle. */}
+                    <PendingActionLabel pending={comparing} pendingLabel={translate(language, "common.pleaseWait")}>
+                      {translate(language, "preview.compareOther")}
+                    </PendingActionLabel>
                   </button>
                 )}
               </>
             ) : (
               <>
                 <button type="button" className={styles.back} onClick={() => setCompared(null)}>
+                  <BackPicto />
                   {translate(language, "preview.compareBack")}
                 </button>
-                <AdoptCollectionLink className={styles.back} collection={comparison?.collection} />
+                <AdoptCollectionLink className={styles.primaryAction} collection={comparison?.collection} />
               </>
             )}
           </div>
@@ -478,13 +498,15 @@ export function BuilderPreviewHost({
             {/* VID-08 — what the video rubrique can really play here: local
                 files of this session, or the family's hosted videos. */}
             <VideoPreviewProvider load={videoHosting}>
-              {albumLots ? (
-                <AlbumLotProvider load={albumLots}>
+              <PreviewRealContributions contributions={compared !== null ? comparedContributions : contributions}>
+                {albumLots ? (
+                  <AlbumLotProvider load={albumLots}>
+                    <MemorialAssembly assembled={compared ?? assembled} />
+                  </AlbumLotProvider>
+                ) : (
                   <MemorialAssembly assembled={compared ?? assembled} />
-                </AlbumLotProvider>
-              ) : (
-                <MemorialAssembly assembled={compared ?? assembled} />
-              )}
+                )}
+              </PreviewRealContributions>
             </VideoPreviewProvider>
           </OfferingsPreviewProvider>
           {/* VID-15 — décision PO : l'aperçu commence par le Hero. « Publier »
@@ -537,5 +559,14 @@ export function BuilderPreviewHost({
     <DraftRevisionProvider initialRevision={draftRevision} initialContent={draftContent}>
       {hosted}
     </DraftRevisionProvider>
+  );
+}
+
+/** 13-L6 R01 — discreet « back » chevron of the bar's return actions. */
+function BackPicto() {
+  return (
+    <svg className={styles.picto} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

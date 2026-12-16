@@ -14,7 +14,7 @@ import type { CardLayout } from "@/lib/memorial/contributions/contribution-shape
 import { useContributionsLabels } from "./contributions-labels-context";
 import { useContributionsPhotoRecovery } from "./contributions-photo-recovery";
 import { ContributionPhotoViewer } from "./ContributionPhotoViewer";
-import { CONTRIBUTIONS_EPURE_CHROME, CONTRIBUTIONS_EPURE_FILES } from "@/config/contributions-epure-v1";
+import { CONTRIBUTIONS_EPURE_BODY_MIN_SCALE, CONTRIBUTIONS_EPURE_CHROME, CONTRIBUTIONS_EPURE_FILES } from "@/config/contributions-epure-v1";
 import { contributionsDress, type ContributionsDress } from "./contributions-dress";
 import { EpureCondolenceFrame } from "./ContributionCards";
 import { EpureActions, EpureHeader } from "./ContributionsEpureChrome";
@@ -255,7 +255,7 @@ function TextCard({
           </p>
         ) : null}
         {content?.text ? (
-          <ClampedBody rect={card.body} fontSize={bodySize} lineHeight={dress.lineHeight[card.format]} color={condolence ? dress.ink.condolence : dress.ink.story} text={content.text} author={content.author} labels={labels} onRead={onRead} inlineReadMore={!spec} />
+          <ClampedBody rect={card.body} fontSize={bodySize} minFontSize={spec ? bodySize * CONTRIBUTIONS_EPURE_BODY_MIN_SCALE : bodySize} lineHeight={dress.lineHeight[card.format]} color={condolence ? dress.ink.condolence : dress.ink.story} text={content.text} author={content.author} labels={labels} onRead={onRead} inlineReadMore={!spec} />
         ) : null}
         {spec && content?.text ? (
           // Épure (Master C09) : pas de lien « Lire plus » dans la carte ; le texte
@@ -329,7 +329,8 @@ function fitOrnament(zone: Rect, ratio: number): Rect {
 
 function ClampedBody({
   rect,
-  fontSize,
+  fontSize: nominalSize,
+  minFontSize,
   lineHeight,
   color,
   text,
@@ -340,6 +341,8 @@ function ClampedBody({
 }: {
   rect: Rect;
   fontSize: number;
+  /** 13-L6 R07 — Épure : plancher du corps avant troncature (par défaut : le corps nominal, aucune réduction). */
+  minFontSize?: number;
   lineHeight: number;
   color: string;
   text: string;
@@ -349,16 +352,28 @@ function ClampedBody({
   /** Épure : faux — la lecture passe par la carte entière (voir TextCard). */
   inlineReadMore?: boolean;
 }) {
-  const capacity = bodyLineCapacity(rect.height, fontSize, lineHeight);
+  const floor = Math.min(nominalSize, minFontSize ?? nominalSize);
   const measureRef = useRef<HTMLParagraphElement>(null);
-  const [overflowing, setOverflowing] = useState(false);
+  const [fit, setFit] = useState<{ size: number; overflowing: boolean }>({ size: nominalSize, overflowing: false });
   useLayoutEffect(() => {
     const el = measureRef.current;
     if (!el) return;
-    // Copie invisible, non bornée : le texte entier tient-il dans la capacité ?
+    // Copie invisible, non bornée : à quel corps (du nominal au plancher) le texte entier
+    // tient-il dans la capacité ? Le corps du Master est gardé dès qu'il suffit.
+    const linesAt = (size: number) => {
+      el.style.fontSize = u(size);
+      const lh = parseFloat(getComputedStyle(el).lineHeight);
+      return lh > 0 ? Math.round(el.scrollHeight / lh) : 0;
+    };
     const measure = () => {
-      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
-      setOverflowing(lineHeight > 0 && Math.round(el.scrollHeight / lineHeight) > capacity);
+      let size = nominalSize;
+      let overflowing = linesAt(size) > bodyLineCapacity(rect.height, size, lineHeight);
+      while (overflowing && size > floor) {
+        size = Math.max(floor, Math.round((size - nominalSize * 0.02) * 100) / 100);
+        overflowing = linesAt(size) > bodyLineCapacity(rect.height, size, lineHeight);
+      }
+      el.style.fontSize = "";
+      setFit((prev) => (prev.size === size && prev.overflowing === overflowing ? prev : { size, overflowing }));
     };
     measure();
     let alive = true;
@@ -366,11 +381,13 @@ function ClampedBody({
     return () => {
       alive = false;
     };
-  }, [capacity, text]);
+  }, [nominalSize, floor, rect.height, lineHeight, text]);
+  const { size: fontSize, overflowing } = fit;
+  const capacity = bodyLineCapacity(rect.height, fontSize, lineHeight);
   // Trop long : dernière ligne réservée à « Lire plus » ; le corps garde sa taille.
   const lines = overflowing && inlineReadMore ? Math.max(1, capacity - 1) : capacity;
   return (
-    <div className={styles.body} style={{ ...box(rect), fontSize: u(fontSize), lineHeight, color }} data-overflowing={overflowing ? "" : undefined}>
+    <div className={styles.body} style={{ ...box(rect), fontSize: u(fontSize), lineHeight, color }} data-overflowing={overflowing ? "" : undefined} data-body-scale={fontSize === nominalSize ? undefined : (fontSize / nominalSize).toFixed(2)}>
       <p ref={measureRef} className={styles.bodyMeasure} aria-hidden="true">
         {text}
       </p>

@@ -450,6 +450,10 @@
   line-height: 1.15;
   color: var(--hero-ink-accent);
   max-width: 100%;
+  /* 13-L6 R09 — a run without spaces wider than the box (repeated wide
+   * letters) breaks inside the run instead of crossing into the photograph;
+   * ordinary phrases wrap at their spaces exactly as before. */
+  overflow-wrap: anywhere;
 }
 
 /* --- Mobile Text Contract V1 REV1 — below 960px ------------------------

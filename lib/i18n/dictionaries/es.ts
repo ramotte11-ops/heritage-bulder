@@ -103,6 +103,7 @@ export const esFamilyManagement: Record<keyof typeof enFamilyManagement, string>
 export const es: Partial<Record<TranslationKey, string>> = {
   "common.continue": "Continuar",
   "common.back": "Atrás",
+  "memorial.backToMemorial": "Volver al homenaje",
   "common.cancel": "Cancelar",
   "common.save": "Guardar",
   "common.pleaseWait": "Un momento…",
@@ -501,6 +502,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "contributionsStep.photosShort": "Fotos",
   "contributionsStep.previewLabel": "Vista previa de la sección",
   "contributionsStep.previewNote": "Vista previa con ejemplos ficticios: nunca se publicarán.",
+  "contributionsStep.previewViewAllNote": "En la vista previa, los mensajes de ejemplo no se abren: tras la publicación, este botón abre todos los mensajes recibidos.",
   "contributionsStep.previewEmpty": "Elija arriba lo que sus seres queridos podrán compartir: las tarjetas aparecerán aquí.",
   "contributionsStep.previewUnavailable": "La vista previa artística de esta sección solo está disponible en francés por ahora.",
   "contributionsStep.skip": "Omitir este paso",

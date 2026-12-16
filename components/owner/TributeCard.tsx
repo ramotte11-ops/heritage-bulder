@@ -155,8 +155,10 @@ export function TributeCard({
                 {translate(language, "owner.viewTributeShort")}
                 <ArrowIcon className={styles.pillIcon} />
               </Link>
-              <Link href={builderPath} className={styles.textLink} data-tribute-edit="">
+              {/* 13-L6 R06 — « Modifier » : un vrai bouton secondaire, à côté de « Voir l'hommage ». */}
+              <Link href={builderPath} className={styles.pill} data-tribute-edit="">
                 <PendingLinkLabel pendingLabel={translate(language, "owner.openingBuilder")}>
+                  <PencilIcon className={styles.pillIcon} />
                   {translate(language, "owner.editTribute")}
                 </PendingLinkLabel>
               </Link>

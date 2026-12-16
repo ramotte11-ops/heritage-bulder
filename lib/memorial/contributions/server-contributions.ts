@@ -43,6 +43,20 @@ export function createVisitorContributionDeps(): VisitorContributionDeps {
   };
 }
 
+/**
+ * 13-L6 R11 — la seule LECTURE publique des contributions (aperçu privé d'un
+ * hommage publié) : dépôt, jetons de formulaire et stockage d'envoi n'y sont
+ * pas construits. Mêmes adaptateurs et mêmes règles que la page publique.
+ */
+export function createPublicContributionReadDeps(): Pick<VisitorContributionDeps, "repository" | "signPublicPhoto"> {
+  const client = createServiceRoleSupabaseClient();
+  const signStorage = createStorageSigner(client);
+  return {
+    repository: new SupabaseContributionRepository(client),
+    signPublicPhoto: (slug, path) => signPublicStorageRead({ client, slug, sign: (ttl) => signStorage(path, ttl) }),
+  };
+}
+
 export function createFamilyContributionDeps(): FamilyContributionDeps {
   const client = createServiceRoleSupabaseClient({ confirmStorageDeletion: true });
   return {

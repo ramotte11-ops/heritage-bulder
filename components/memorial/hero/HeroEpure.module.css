@@ -155,6 +155,11 @@
 
 .phrase {
   margin: 0;
+  /* 13-L6 R09 — the phrase never leaves its column: a run without spaces wider
+   * than the column (e.g. repeated wide letters) breaks inside the run; any
+   * phrase with ordinary words is unaffected. The vertical fit then applies. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
   font-weight: 400;

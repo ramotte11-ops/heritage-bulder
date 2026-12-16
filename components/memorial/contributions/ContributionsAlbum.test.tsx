@@ -101,13 +101,17 @@ describe("M6 Contributions — hôte scène ↔ Album", () => {
     act(() => fireEvent.click(viewAll));
     expect(host.dataset.contributionsView).toBe("album");
     expect(view.container.querySelector("[data-contributions-scene-host]")?.getAttribute("data-contributions-scene-host")).toBe("parked");
-    expect(view.container.querySelectorAll("[data-contributions-album] [data-item-id]")).toHaveLength(10);
-    const back = view.container.querySelector<HTMLButtonElement>("[data-album-back]")!;
-    expect(back.textContent).toContain("Retour");
+    // 13-L6 R04 — l'Album est une page secondaire hors de la pile : elle seule défile.
+    const page = document.querySelector<HTMLElement>("[data-contributions-album-host]")!;
+    expect(page.parentElement).toBe(document.body);
+    expect(document.querySelectorAll("[data-contributions-album] [data-item-id]")).toHaveLength(10);
+    const back = document.querySelector<HTMLButtonElement>("[data-album-back]")!;
+    expect(back.textContent).toContain("Retour à l'hommage");
     expect(document.activeElement).toBe(back);
     act(() => fireEvent.click(back));
     expect(host.dataset.contributionsView).toBe("scene");
-    expect(view.container.querySelector("[data-contributions-album]")).toBeNull();
+    expect(document.querySelector("[data-contributions-album]")).toBeNull();
+    expect(document.documentElement.hasAttribute("data-secondary-page-open")).toBe(false);
     expect(document.activeElement).toBe(viewAll);
   });
 
