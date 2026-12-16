@@ -6164,10 +6164,24 @@ F1_FREE_SLUG=06f100000002
 # Install an old, expired free publication using fixture-only trigger bypass.
 $DB -c "insert into memorial_published_snapshots (memorial_id,content,published_at) values ('$F1_FREE','{}',now()-interval '50 days'); set session_replication_role=replica; update memorials set slug='$F1_FREE_SLUG', language='fr', status='published', first_published_at=now()-interval '50 days', free_public_until=now()-interval '5 days',free_private_until=now()+interval '2 days' where id='$F1_FREE';" >/dev/null
 check "F1: expired free publication is hidden" "0" "$(svc "select count(*) from read_public_memorial_v1('$F1_FREE_SLUG');")"
-check "F1: upgrading restores visibility without republication" "upgraded|1" \
-  "$(svc "select outcome from upgrade_memorial_access_v1('$F1_FREE','$F1_OWNER','direct_payment','test-06f1-published');")|$(svc "select count(*) from read_public_memorial_v1('$F1_FREE_SLUG');")"
+# 14-T2 (F1): the historical expectation « upgrading restores visibility
+# without republication » contradicted A3.2. The ENGINE was corrected
+# (memorials_conversion_continuity_v1, common to Stripe, administration and
+# keys): an expired-but-recoverable free tribute stays private after the
+# conversion, dated at conversion. That private state is NOT a voluntary
+# withdrawal (A3.2, T0/T5-A): it has its own column, and no withdrawal is
+# recorded on the family's behalf.
+check "F1: upgrading keeps an expired free publication private (A3.2; the family decides republication)" "upgraded|0|t|t" \
+  "$(svc "select outcome from upgrade_memorial_access_v1('$F1_FREE','$F1_OWNER','direct_payment','test-06f1-published');")|$(svc "select count(*) from read_public_memorial_v1('$F1_FREE_SLUG');")|$($DB -t -A -c "select (conversion_kept_private_at = access_level_changed_at)::text || '|' || (voluntarily_withdrawn_at is null)::text from memorials where id='$F1_FREE';" | sed 's/true/t/g')"
 check "F1: upgrade replay keeps both historical and contract clocks" "already_complete|t" \
   "$(svc "select outcome from upgrade_memorial_access_v1('$F1_FREE','$F1_OWNER','direct_payment','test-06f1-published');")|$($DB -t -A -c "select first_published_at < complete_started_at and complete_started_at=access_level_changed_at from memorials where id='$F1_FREE';")"
+# 14-T2: only the family puts the converted tribute back online. The sections
+# below (rollback, R2) need an ACTIVE, PUBLIC premium tribute: record that
+# explicit family choice here. Fixture write, because this snapshot ('{}')
+# carries no Hero for set_memorial_withdrawal_v1's checks; the RPC path
+# itself is exercised in scripts/db/premium-conversion-contract.sh.
+$DB -c "update memorials set conversion_kept_private_at=null, publication_visibility_revision=publication_visibility_revision+1 where id='$F1_FREE';" >/dev/null
+check "F1: once the family puts it back online, the converted tribute is public" "1" "$(svc "select count(*) from read_public_memorial_v1('$F1_FREE_SLUG');")"
 F1_SECOND_OWNER=$(q8_owner f1-second-owner)
 F1_UNPUBLISHED=$(q8_draft "$F1_SECOND_OWNER")
 check "F1: upgrading an unpublished draft waits for publication" "upgraded|t" \
@@ -6708,6 +6722,9 @@ source "$REPO_ROOT/scripts/db/epure-rollback-s5-contract.sh"
 
 echo "== 13-L2: Épure crop storage (hero.photo.cropsBySkin), zoom floors after publication, republication, rollback =="
 source "$REPO_ROOT/scripts/db/hero-crops-contract.sh"
+
+echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
+source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"
 
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then

@@ -18,6 +18,7 @@ const STATE_LABELS: Record<FamilyTributeState, TranslationKey> = {
   editing: "owner.stateEditing",
   no_longer_visible: "owner.stateNoLongerVisible",
   voluntarily_withdrawn: "owner.stateWithdrawn",
+  kept_private_after_conversion: "owner.stateKeptPrivate",
   archived: "owner.stateArchived",
 };
 
@@ -71,7 +72,9 @@ export function TributeCard({
   const name = tribute.displayName ?? translate(language, "owner.defaultName");
   const builderPath = `/builder/${encodeURIComponent(tribute.id)}`;
   const published = tribute.state === "published" && tribute.publicSlug !== null;
-  const canManageVisibility = visibility?.operation === "withdraw" ? published : tribute.state === "voluntarily_withdrawn";
+  const canManageVisibility = visibility?.operation === "withdraw"
+    ? published
+    : tribute.state === "voluntarily_withdrawn" || tribute.state === "kept_private_after_conversion";
 
   return (
     <article className={styles.card} data-tribute={tribute.id} data-tribute-state={tribute.state}>
@@ -129,6 +132,12 @@ export function TributeCard({
           </p>
         ) : null}
 
+        {tribute.state === "kept_private_after_conversion" ? (
+          <p className={styles.meta} data-tribute-kept-private="">
+            {translate(language, "owner.keptPrivateNote")}
+          </p>
+        ) : null}
+
         {notes.map((note) => (
           <p key={note.kind} className={styles.meta} data-free-deadline={note.kind}>
             {note.text}
@@ -167,6 +176,15 @@ export function TributeCard({
               data-tribute-complete-offer=""
             >
               {translate(language, "commerce.discoverComplete")}
+            </Link>
+          ) : null}
+          {tribute.state !== "archived" && commerce?.view !== "confirmed" && commerce?.view !== "already_complete" ? (
+            <Link
+              href={`/owner/hommages/${encodeURIComponent(tribute.id)}/cle`}
+              className={styles.textLink}
+              data-tribute-use-key=""
+            >
+              {translate(language, "commerce.useKey")}
             </Link>
           ) : null}
           {tribute.photo === null ? (

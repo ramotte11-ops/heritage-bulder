@@ -3,6 +3,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { ActivateForm } from "@/components/activate/ActivateForm";
 import { EtsyClaimButton } from "@/components/activate/EtsyClaimButton";
 import { isEtsyChannelConfigured } from "@/lib/integration/etsy/config";
+import Link from "next/link";
 import styles from "./page.module.css";
 
 /**
@@ -138,6 +139,12 @@ export default async function ActivatePage({
           <ActivateForm />
         </>
       )}
+
+      {/* Chef 14, 14-T2 — une clé peut aussi passer en Premium un hommage déjà commencé. */}
+      <p className={styles.notice} data-activate-convert="">
+        Vous avez déjà commencé un hommage gratuit ?{" "}
+        <Link href="/owner/cle">Utilisez votre clé ou votre carte cadeau pour le passer en Premium</Link>.
+      </p>
     </main>
   );
 }

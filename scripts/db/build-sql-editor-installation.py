@@ -31,7 +31,7 @@ VID-10 : deux lots, chacun dans son dossier et avec son point de départ :
 Chaque lot ne considère que les migrations jusqu'à sa dernière étape : un
 lot plus récent ne périme jamais les fichiers d'un lot plus ancien.
 
-Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid]
+Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
   --lot   : un seul lot (par défaut : tous).
 """
@@ -125,15 +125,46 @@ VID_STEPS = [
        "exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'memorial_videos' and column_name = 'ready_at')")]),
 ]
 
+# Chef 14, 14-T2 — conversion Premium commune. Point de départ attendu : les
+# 89 versions du dépôt (dernière 20261215090000, 13-L2 ; T1 HH1 compris). Si
+# la production diffère, le fichier 00 le montre et l'étape s'arrête d'elle-même.
+T2_STEPS = [
+    ("20261216090000", "chef14_t2_premium_conversion",
+     [("table", "heritage_hh1.consumptions",
+       "to_regclass('heritage_hh1.consumptions') is not null"),
+      ("fonction", "public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)",
+       "to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)') is not null"),
+      ("colonne", "public.memorials.conversion_kept_private_at",
+       "exists (select 1 from pg_attribute where attrelid = 'public.memorials'::regclass"
+       " and attname = 'conversion_kept_private_at' and not attisdropped)"),
+      ("index", "heritage_hh1.hh1_pending_redeem_memorial",
+       "to_regclass('heritage_hh1.hh1_pending_redeem_memorial') is not null"),
+      ("fonction", "public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)",
+       "to_regprocedure('public.convert_memorial_with_activation_key_v1(uuid,uuid,uuid,text,uuid)') is not null"),
+      ("déclencheur", "memorials_t2_conversion_continuity",
+       "exists (select 1 from pg_trigger where tgname = 'memorials_t2_conversion_continuity')")],
+     [("table T1", "heritage_hh1.rights",
+       "to_regclass('heritage_hh1.rights') is not null"),
+      ("fonction T1", "heritage_hh1.project(uuid,integer,text,boolean,timestamptz,timestamptz)",
+       "to_regprocedure('heritage_hh1.project(uuid,integer,text,boolean,timestamptz,timestamptz)') is not null"),
+      ("fonction 11-B", "public.set_memorial_withdrawal_v1(uuid,uuid,uuid,boolean,bigint)",
+       "to_regprocedure('public.set_memorial_withdrawal_v1(uuid,uuid,uuid,boolean,bigint)') is not null"),
+      ("fonction 11-C", "public.lock_entitlement_memorial_for_deletion_v1(uuid)",
+       "to_regprocedure('public.lock_entitlement_memorial_for_deletion_v1(uuid)') is not null"),
+      ("fonction M1-A", "public.upgrade_memorial_access_v1(uuid,uuid,text,text)",
+       "to_regprocedure('public.upgrade_memorial_access_v1(uuid,uuid,text,text)') is not null")]),
+]
+
 LOTS = {
     "m8": {"steps": M8_STEPS, "previous": "20261116100000", "base_count": 44, "folder": "m8-sql-editor"},
     "vid": {"steps": VID_STEPS, "previous": "20261122090000", "base_count": 49, "folder": "vid-sql-editor"},
+    "t2": {"steps": T2_STEPS, "previous": "20261215090000", "base_count": 89, "folder": "t2-sql-editor"},
 }
 LOT = "m8"
 STEPS = M8_STEPS
 PREVIOUS = "20261116100000"          # dernière version enregistrée en production (QG, M8-DB-02)
 BASE_COUNT = 44                       # versions enregistrées avant l'étape 1
-WORDS = {3: "TROIS", 5: "CINQ"}
+WORDS = {1: "UNE", 3: "TROIS", 5: "CINQ"}
 
 
 def select_lot(name: str) -> None:
@@ -475,7 +506,16 @@ order by controle;
 
 def info_rows() -> str:
     """Comptages seulement, aucune donnée de famille."""
-    if LOT == "m8":
+    if LOT == "t2":
+        items = [("hommages en offre complète (nombre)",
+                  "select count(*)::text from public.memorials where access_level = 'complet'"),
+                 ("droits HH1 (disponibles|révoqués|consommés)",
+                  "select (select count(*) from heritage_hh1.rights where state = 'available') || '|' || "
+                  "(select count(*) from heritage_hh1.rights where state = 'revoked') || '|' || "
+                  "(select count(*) from heritage_hh1.rights where state not in ('available','revoked'))"),
+                 ("clés historiques disponibles (nombre)",
+                  "select count(*)::text from public.entitlements where status = 'available'")]
+    elif LOT == "m8":
         items = [("offrandes symboliques (nombre)", "select count(*)::text from public.symbolic_offerings"),
                  ("messages (nombre)", "select count(*)::text from public.messages"),
                  ("médias (nombre)", "select count(*)::text from public.media")]
@@ -600,10 +640,13 @@ def transport_file() -> str:
         rows.append(f"  ({lit(version + '_' + name)}, {lit(sha(text))},\n   {b64_literal(text)})")
     n = step_total()
     biggest = " (y compris le plus gros, E1)" if LOT == "m8" else ""
-    head = header(f"TEST DE TRANSPORT DES {WORDS[n]} MIGRATIONS (LECTURE SEULE)", [
+    title = "TEST DE TRANSPORT DE LA MIGRATION" if n == 1 else f"TEST DE TRANSPORT DES {WORDS[n]} MIGRATIONS"
+    what = ("que le texte, encodé comme dans le fichier 01," if n == 1
+            else f"que les {WORDS[n].lower()} textes, encodés comme dans les fichiers 01 à {n:02d},")
+    head = header(f"{title} (LECTURE SEULE)", [
         "Ne modifie RIEN : une seule requête SELECT, aucune donnée de famille.",
-        f"Vérifie que les {WORDS[n].lower()} textes, encodés comme dans les fichiers 01 à {n:02d},",
-        f"arrivent intacts dans PostgreSQL{biggest}.",
+        f"Vérifie {what}",
+        f"arrive{'' if n == 1 else 'nt'} intact{'' if n == 1 else 's'} dans PostgreSQL{biggest}.",
         f"Attendu : {n} lignes OK. Une ligne ECHEC ou une erreur : STOP, prévenir le QG.",
         "",
         *COMMON[:4]])

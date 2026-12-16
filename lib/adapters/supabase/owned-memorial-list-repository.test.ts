@@ -48,7 +48,7 @@ describe("SupabaseOwnedMemorialListRepository.listOwnedMemorials", () => {
     await new SupabaseOwnedMemorialListRepository(client).listOwnedMemorials("owner-1");
 
     expect(memorialsQuery.select).toHaveBeenCalledWith(
-      "id, created_at, language, status, slug, access_level, free_public_until, first_published_at, free_publish_until, free_draft_until, complete_until, complete_pending_publication, voluntarily_withdrawn_at, publication_visibility_revision, permanently_deleted_at, free_private_until, free_draft_recovery_until",
+      "id, created_at, language, status, slug, access_level, free_public_until, first_published_at, free_publish_until, free_draft_until, complete_until, complete_pending_publication, voluntarily_withdrawn_at, publication_visibility_revision, permanently_deleted_at, free_private_until, free_draft_recovery_until, conversion_kept_private_at",
     );
     expect(memorialsQuery.eq).toHaveBeenCalledWith("owner_id", "owner-1");
     expect(memorialsQuery.order).toHaveBeenCalledWith("created_at", { ascending: true });
@@ -102,6 +102,16 @@ describe("SupabaseOwnedMemorialListRepository.listOwnedMemorials", () => {
       .toMatchObject([{ publicSlug: slug }]);
     expect(memorialsQuery.eq.mock.calls).toEqual([["owner_id", "owner-1"], ["owner_id", "owner-1"]]);
     expect(memorialsQuery.select.mock.calls[1][0]).not.toContain("complete_until");
+  });
+
+  it("14-T2 F1: before the conversion migration, reads again without the kept-private column (never kept private)", async () => {
+    const { client, memorialsQuery } = fakeClient({ data: [M1], error: null });
+    memorialsQuery.returns.mockResolvedValueOnce({
+      data: null, error: { code: "42703", message: "column memorials.conversion_kept_private_at does not exist" },
+    });
+    expect(await new SupabaseOwnedMemorialListRepository(client).listOwnedMemorials("owner-1")).toHaveLength(1);
+    expect(memorialsQuery.select.mock.calls[1][0]).not.toContain("conversion_kept_private_at");
+    expect(memorialsQuery.select.mock.calls[1][0]).toContain("voluntarily_withdrawn_at");
   });
 
   it("still returns the memorials (names null) when only the name read fails — the family can still reach them", async () => {

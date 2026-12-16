@@ -93,6 +93,16 @@ describe("isMemorialPubliclyVisible — fails closed", () => {
     }
   });
 
+  it("14-T2 F1: a tribute kept private by its conversion stays hidden, without being a withdrawal", () => {
+    const columns = {
+      status: "published", accessLevel: "complet", freePublicUntil: PAST, completeUntil: FUTURE,
+      voluntarilyWithdrawnAt: null, conversionKeptPrivateAt: PAST, completePendingPublication: false,
+    };
+    expect(isMemorialPublicationEntitled(columns, NOW)).toBe(true);
+    expect(isMemorialPubliclyVisible(columns, NOW)).toBe(false);
+    expect(isMemorialPubliclyVisible({ ...columns, conversionKeptPrivateAt: null }, NOW)).toBe(true);
+  });
+
   it("refuses a Premium contract pending publication even when it has no deadline", () => {
     expect(isMemorialPubliclyVisible({
       status: "published", accessLevel: "complet", freePublicUntil: null, completePendingPublication: true,

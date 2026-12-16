@@ -21,6 +21,7 @@ interface MemorialListRow {
   complete_pending_publication?: unknown;
   voluntarily_withdrawn_at?: unknown;
   publication_visibility_revision?: unknown;
+  conversion_kept_private_at?: unknown;
   first_published_at?: unknown;
   free_publish_until?: unknown;
   free_draft_until?: unknown;
@@ -75,12 +76,18 @@ function visibilityColumns(row: MemorialListRow) {
     completeUntil: row.complete_until,
     completePendingPublication: row.complete_pending_publication,
     voluntarilyWithdrawnAt: row.voluntarily_withdrawn_at,
+    conversionKeptPrivateAt: row.conversion_kept_private_at,
   };
 }
 
 function isMissingWithdrawalSchema(error: { code?: string; message?: string } | null): boolean {
   return error?.code === "42703" &&
     /\b(?:voluntarily_withdrawn_at|publication_visibility_revision)\b/u.test(error.message ?? "");
+}
+
+/** 14-T2 — the F1 column is absent until its migration is installed. */
+function isMissingConversionPrivateColumn(error: { code?: string; message?: string } | null): boolean {
+  return error?.code === "42703" && /\bconversion_kept_private_at\b/u.test(error.message ?? "");
 }
 
 function ownerVisibilityOf(row: MemorialListRow, now: Date): OwnedMemorialSummary["visibility"] {
@@ -90,6 +97,7 @@ function ownerVisibilityOf(row: MemorialListRow, now: Date): OwnedMemorialSummar
       storedInstant(row.first_published_at) === null || !isPublicSlugShape(row.slug)) return undefined;
   return {
     withdrawn: row.voluntarily_withdrawn_at !== null,
+    keptPrivate: row.conversion_kept_private_at != null,
     revision,
     entitled: isMemorialPublicationEntitled(visibilityColumns(row), now),
   };
@@ -149,7 +157,8 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
     const premiumColumns = `${MEMORIAL_LIST_COLUMNS}, complete_until, complete_pending_publication`;
     const withdrawalColumns = `${premiumColumns}, voluntarily_withdrawn_at, publication_visibility_revision`;
     const deletionColumns = `${withdrawalColumns}, permanently_deleted_at, free_private_until, free_draft_recovery_until`;
-    const current = await readMemorials(deletionColumns);
+    const conversion = await readMemorials(`${deletionColumns}, conversion_kept_private_at`);
+    const current = isMissingConversionPrivateColumn(conversion.error) ? await readMemorials(deletionColumns) : conversion;
     const checked = isMissingDeletionColumn(current.error) ? await readMemorials(withdrawalColumns) : current;
     const compatible = isMissingWithdrawalSchema(checked.error) ? await readMemorials(premiumColumns) : checked;
     const { data, error } = isMissingPremiumColumn(compatible.error, "complete_until")

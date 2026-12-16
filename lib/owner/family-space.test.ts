@@ -48,14 +48,26 @@ const SUMMARY = { id: "a", displayName: "Jeanne", createdAt: "2026-01-01T00:00:0
 describe("buildFamilyTributes", () => {
   it("keeps a withdrawn tribute private after expiry and hides the restore action", () => {
     const [active, expired] = buildFamilyTributes([
-      { ...SUMMARY, publicSlug: "stale-slug", visibility: { withdrawn: true, revision: 1, entitled: true } },
-      { ...SUMMARY, id: "expired", visibility: { withdrawn: true, revision: 1, entitled: false } },
+      { ...SUMMARY, publicSlug: "stale-slug", visibility: { withdrawn: true, keptPrivate: false, revision: 1, entitled: true } },
+      { ...SUMMARY, id: "expired", visibility: { withdrawn: true, keptPrivate: false, revision: 1, entitled: false } },
     ], new Map());
     expect(active).toMatchObject({
       state: "voluntarily_withdrawn", publicSlug: null, visibilityAction: { operation: "restore", revision: 1 },
     });
     expect(expired).toMatchObject({ state: "voluntarily_withdrawn", publicSlug: null });
     expect(expired.visibilityAction).toBeUndefined();
+  });
+
+  it("14-T2 F1: a tribute kept private by its Premium conversion is not a voluntary withdrawal, and can be put back online", () => {
+    const [kept, both] = buildFamilyTributes([
+      { ...SUMMARY, publicSlug: "slug", visibility: { withdrawn: false, keptPrivate: true, revision: 4, entitled: true } },
+      // Une demande de retrait explicite de la famille l'emporte toujours.
+      { ...SUMMARY, id: "both", visibility: { withdrawn: true, keptPrivate: true, revision: 5, entitled: true } },
+    ], new Map());
+    expect(kept).toMatchObject({
+      state: "kept_private_after_conversion", publicSlug: null, visibilityAction: { operation: "restore", revision: 4 },
+    });
+    expect(both).toMatchObject({ state: "voluntarily_withdrawn", visibilityAction: { operation: "restore", revision: 5 } });
   });
 
   it("keeps the list's order and enriches each tribute from ITS OWN details", () => {
