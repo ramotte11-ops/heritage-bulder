@@ -174,6 +174,17 @@ converti par Stripe reste privé). Le runtime publié lit la colonne F1 avec
 repli si elle est absente (jamais « gardé privé » avant migration). Le nouveau code sans la migration affiche
 « service momentanément indisponible » sans rien consommer.
 
+Constat T2-INT (préflight du projet B, 16 décembre 2026) :
+`upgrade_memorial_access_v1` y porte le corps M1-A **exact**, enregistré avec
+des fins de ligne Windows (CRLF) : md5 brut `73b5377a147dfd4ef4cdc62b29c747f6`,
+md5 après conversion CRLF → LF `b303cabbc7157b86303bf5112ddc941b` (attendu).
+Aucun littéral ni dollar-quote multiligne dans ce corps : le retour chariot
+n'y apparaît que dans des blancs ou en fin de commentaire, sans effet
+fonctionnel. Les empreintes des pré/postflights normalisent désormais les
+fins de ligne, et seulement elles (banc : un corps CRLF passe, une lettre
+modifiée échoue). Le bloc d'installation décode la migration depuis base64 :
+les corps qu'il installe sont en LF.
+
 ### Instructions PO (uniquement sur mission QG nommée)
 
 1. Navigateur sur `supabase.com/dashboard/project/nudqzbdfnjzlnyffllgs/`
