@@ -19,7 +19,31 @@ import { VIDEO_SCENE_SIZE } from "@/lib/memorial/video/video-capacity";
 import { VideoHommageMore, type VideoHommageMoreSource } from "./VideoHommageMore";
 import { VideoHommagePlayer } from "./VideoHommagePlayer";
 import { VideoHommageSelectors } from "./VideoHommageSelectors";
+import {
+  VIDEO_EPURE_DESKTOP_BACKGROUND,
+  VIDEO_EPURE_MOBILE_BACKGROUND,
+  VIDEO_EPURE_SPRIG,
+  videoEpureMobileSceneHeight,
+  type EpureVideoImage,
+} from "@/config/video-epure-tokens";
 import styles from "./VideoHommageV1.module.css";
+
+/** 13-L5 — `image-set` AVIF puis WebP d'une image Épure (fond posé par la feuille de style). */
+const imageSet = (image: EpureVideoImage) => `image-set(url("${image.avif}") type("image/avif"), url("${image.webp}") type("image/webp"))`;
+
+/** 13-L5 — fonds vierges Épure, transmis à la feuille de style en variables. */
+const EPURE_BACKGROUNDS = {
+  "--video-paper-mobile": VIDEO_EPURE_MOBILE_BACKGROUND.paper,
+  "--video-paper-desktop": VIDEO_EPURE_DESKTOP_BACKGROUND.paper,
+  "--video-epure-d-1280": imageSet(VIDEO_EPURE_DESKTOP_BACKGROUND.w1280),
+  "--video-epure-d-1672": imageSet(VIDEO_EPURE_DESKTOP_BACKGROUND.w1672),
+  "--video-epure-m768-haut": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.haut),
+  "--video-epure-m768-milieu": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.milieu),
+  "--video-epure-m768-bas": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.bas),
+  "--video-epure-m1024-haut": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.haut),
+  "--video-epure-m1024-milieu": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.milieu),
+  "--video-epure-m1024-bas": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.bas),
+};
 
 /** Les polices des Masters, posées par la rubrique elle-même (convention des rubriques V2). */
 const SCENE_FONTS = [ebGaramond, ebGaramondItalic].map((font) => font.variable).join(" ");
@@ -48,6 +72,13 @@ export interface VideoHommageV1Props {
   headingLevel?: "page" | "section";
   /** VID-08 — renouvellement des adresses signées expirées, si l'hôte le permet. */
   onSourcesExpired?: () => void;
+  /**
+   * 13-L5 — habillage de la collection (contrat 13-C09 Vidéo Épure). Absent :
+   * Master Intemporel, inchangé. `epure` : fonds vierges Épure, titre posé
+   * par la rubrique (traduit, accessible), cadres et sélecteurs Épure. Même
+   * lecteur, mêmes sélecteurs, mêmes règles : seul l'habillage change.
+   */
+  dress?: "epure";
 }
 
 /**
@@ -76,7 +107,7 @@ export interface VideoHommageV1Props {
  * Présentation (VID-05B, décision PO) : Master Light, textes et commandes
  * Light dans les deux ambiances du mémorial (`VIDEO_HOMMAGE_PRESENTATION_VARIANT`).
  */
-export function VideoHommageV1({ items, more, skinVariant, language, headingLevel = "section", onSourcesExpired }: VideoHommageV1Props) {
+export function VideoHommageV1({ items, more, skinVariant, language, headingLevel = "section", onSourcesExpired, dress }: VideoHommageV1Props) {
   const texts = VIDEO_HOMMAGE_TEXTS[language];
   const shown = useMemo(() => items.slice(0, VIDEO_SCENE_SIZE), [items]);
   const known = useMemo(() => items.slice(VIDEO_SCENE_SIZE), [items]);
@@ -104,18 +135,23 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
   const currentTitle = current === null ? null : videoDisplayTitle(current, selectedIndex, texts.defaultTitle);
   // Master Light universel : la présentation ne suit pas l'ambiance du mémorial.
   const presentation = VIDEO_HOMMAGE_PRESENTATION_VARIANT;
-  const paper = {
-    "--video-paper-mobile": VIDEO_MASTERS.mobile[presentation].paper,
-    "--video-paper-desktop": VIDEO_MASTERS.desktop[presentation].paper,
-  } as CSSProperties;
+  const epure = dress === "epure";
+  const paperVars: Record<string, string> = epure
+    ? { ...EPURE_BACKGROUNDS, "--video-epure-scene-h": String(videoEpureMobileSceneHeight(shown.length)) }
+    : {
+        "--video-paper-mobile": VIDEO_MASTERS.mobile[presentation].paper,
+        "--video-paper-desktop": VIDEO_MASTERS.desktop[presentation].paper,
+      };
+  const paper = paperVars as CSSProperties;
 
   return (
-    <SkinScope skin="intemporel" skinVariant={presentation}>
+    <SkinScope skin={epure ? "epure" : "intemporel"} skinVariant={presentation}>
       <section
         className={`${styles.root} ${SCENE_FONTS}`}
         aria-labelledby={headingId}
         style={extra === null ? undefined : paper}
         data-video-hommage=""
+        data-dress={epure ? "epure" : undefined}
         data-variant={presentation}
         data-memorial-variant={skinVariant}
         data-count={shown.length}
@@ -123,7 +159,7 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
         data-masters={VIDEO_MASTERS_INSTALLED ? "installed" : "absent"}
       >
         <div className={styles.scene} style={paper}>
-          {VIDEO_MASTERS_INSTALLED && (
+          {!epure && VIDEO_MASTERS_INSTALLED && (
             <>
               <MasterPicture layout="mobile" skinVariant={presentation} />
               <MasterPicture layout="desktop" skinVariant={presentation} />
@@ -134,6 +170,14 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
               <Heading id={headingId} className={styles.title}>
                 {texts.title}
               </Heading>
+              {epure && (
+                <span className={styles.epureDivider} aria-hidden="true">
+                  <span />
+                  {/* eslint-disable-next-line @next/next/no-img-element -- ornement du paquet, taille native */}
+                  <img src={VIDEO_EPURE_SPRIG.src} width={VIDEO_EPURE_SPRIG.width} height={VIDEO_EPURE_SPRIG.height} alt="" draggable={false} />
+                  <span />
+                </span>
+              )}
               <p className={styles.subtitle}>{texts.subtitle}</p>
             </header>
             <div className={styles.stage} data-layout={shown.length > 1 ? "with-selectors" : "player-only"}>
@@ -142,13 +186,13 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
               </div>
               {shown.length > 1 && (
                 <div className={styles.selectorsSlot}>
-                  <VideoHommageSelectors items={shown} selectedIndex={selectedIndex} texts={texts} onSelect={select} />
+                  <VideoHommageSelectors items={shown} selectedIndex={selectedIndex} texts={texts} onSelect={select} dress={dress} />
                 </div>
               )}
             </div>
           </div>
         </div>
-        {extra !== null && <VideoHommageMore source={extra} texts={texts} onSourcesExpired={onSourcesExpired} />}
+        {extra !== null && <VideoHommageMore source={extra} texts={texts} onSourcesExpired={onSourcesExpired} dress={dress} />}
       </section>
     </SkinScope>
   );

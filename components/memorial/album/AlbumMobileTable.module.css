@@ -149,3 +149,12 @@
   left: 0;
   width: 100%;
 }
+
+/* 13-L5 — Album Mobile ÉPURE : tuiles TOP / BODY Épure (mêmes boîtes, mêmes fondus), sous-couche et encre. */
+.stage[data-a13-collection="epure"] .material {
+  background-color: #fcfafb;
+}
+
+.stage[data-a13-collection="epure"] .title {
+  color: #073440;
+}

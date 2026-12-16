@@ -348,3 +348,93 @@
   outline: max(2px, calc(var(--u) * 2)) solid var(--gold);
   outline-offset: max(2px, calc(var(--u) * 3));
 }
+
+/* ── 13-L5 — habit Épure (jetons C09) : mêmes éléments, autres matières ── */
+
+.frame[data-theme-variant="epure"] .caption {
+  font-family: var(--font-heritage-contributions-signature), "Brush Script MT", cursive;
+  line-height: 1.05;
+  gap: 0;
+}
+
+.frame[data-theme-variant="epure"] .polaroid {
+  background-size: calc(var(--u) * 1100) auto;
+  border-radius: calc(var(--u) * 1);
+}
+
+.frame[data-theme-variant="epure"] .polaroidWindow {
+  background: #e9e4dc;
+  box-shadow: inset 0 0 calc(var(--u) * 1.5) rgba(0, 30, 40, 0.18);
+}
+
+.frame[data-theme-variant="epure"] .overline {
+  letter-spacing: 0.1em;
+}
+
+.frame[data-theme-variant="epure"] .readMore {
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+}
+
+.frame[data-theme-variant="epure"] .readMore:focus-visible,
+.frame[data-theme-variant="epure"] .photoButton:focus-visible {
+  outline-color: #d3583b;
+}
+
+.reading[data-theme-variant="epure"] {
+  border: 1.6px solid #01505a;
+  border-radius: 6px;
+  background: #fbf4ed;
+  color: #143140;
+}
+
+.reading[data-theme-variant="epure"]::backdrop {
+  background: rgba(1, 33, 48, 0.59);
+}
+
+.reading[data-theme-variant="epure"] .readingAuthor {
+  color: #0c2839;
+}
+
+.reading[data-theme-variant="epure"] .readingClose {
+  border-color: #023443;
+  color: #12394a;
+}
+
+.reading[data-theme-variant="epure"] .readingClose:focus-visible {
+  outline: 2px solid #d3583b;
+  outline-offset: 3px;
+}
+
+/* Épure : la carte entière ouvre la lecture (Master C09, repère flèche). */
+.readCard {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.readCard:focus-visible {
+  outline: 3px solid #D3583B;
+  outline-offset: 4px;
+}
+
+/* 13-L5-E — bande de sécurité Épure : max(0, 64 px − 81 px source à l'échelle), couleur du bas mesurée, raccord 20 px. */
+.epureBand {
+  position: relative;
+  height: max(0px, calc(64px - 81 * 100cqw / 1672));
+  background-color: #faf7f7;
+  pointer-events: none;
+}
+
+.epureBand::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -20px;
+  height: 20px;
+  background: linear-gradient(to bottom, rgb(250 247 247 / 0), #faf7f7);
+}

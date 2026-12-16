@@ -25,3 +25,10 @@
   border-color: #3a3026;
   color: #e6d9c5;
 }
+
+/* 13-L5-B — habit Épure : papier pétrole, encre ivoire. */
+.notice[data-dress="epure"] {
+  background: #022c37;
+  border-color: #1e4a55;
+  color: #f3edde;
+}

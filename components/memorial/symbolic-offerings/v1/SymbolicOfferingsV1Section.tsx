@@ -25,9 +25,12 @@ import styles from "./SymbolicOfferingsV1Section.module.css";
 export interface SymbolicOfferingsV1SectionProps {
   skinVariant: SkinVariant;
   language: Language;
+  /** 13-L5-B — collection Épure : même moteur, même hôte, mêmes droits ;
+   * seul l'habit change (`SymbolicOfferingsV1` `dress`). */
+  collection?: "epure";
 }
 
-export function SymbolicOfferingsV1Section({ skinVariant, language }: SymbolicOfferingsV1SectionProps) {
+export function SymbolicOfferingsV1Section({ skinVariant, language, collection }: SymbolicOfferingsV1SectionProps) {
   const host = useOfferingsPreview();
   if (host === null) return null;
 
@@ -40,6 +43,7 @@ export function SymbolicOfferingsV1Section({ skinVariant, language }: SymbolicOf
           transmit={host.transmit}
           continueAction={host.continueAction ?? null}
           sign={host.sign}
+          dress={collection}
         />
       </div>
     );
@@ -47,7 +51,7 @@ export function SymbolicOfferingsV1Section({ skinVariant, language }: SymbolicOf
 
   return (
     <div data-offerings-preview="" lang={language}>
-      <p role="note" className={styles.notice} data-variant={skinVariant}>
+      <p role="note" className={styles.notice} data-variant={skinVariant} data-dress={collection}>
         {OFFERINGS_V1_TEXTS[language].previewNotice}
       </p>
       <SymbolicOfferingsV1
@@ -55,6 +59,7 @@ export function SymbolicOfferingsV1Section({ skinVariant, language }: SymbolicOf
         language={language}
         transmit={host.transmit}
         continueAction="returnToCards"
+        dress={collection}
       />
     </div>
   );

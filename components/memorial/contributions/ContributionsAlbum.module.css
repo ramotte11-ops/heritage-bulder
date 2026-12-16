@@ -144,3 +144,16 @@
   width: 20px;
   height: 18px;
 }
+
+/* ── 13-L5 — en-tête de l'Album, habit Épure (jetons C09) ─────────────── */
+
+.frame[data-theme-variant="epure"] .title {
+  font-family: var(--font-heritage-avis-name), "EB Garamond", Georgia, serif;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.frame[data-theme-variant="epure"] .subtitle {
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-style: italic;
+}

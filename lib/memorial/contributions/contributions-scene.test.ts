@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONTRIBUTIONS_CARD_BAND, CONTRIBUTIONS_MASTER_ITEMS, type ContributionsFormat, type ContributionsTheme } from "@/config/contributions-master-measurements";
+import { CONTRIBUTIONS_CARD_BAND, CONTRIBUTIONS_MASTER_ITEMS, type ContributionsFormat, type ContributionsIntemporelTheme } from "@/config/contributions-master-measurements";
 import { cardLayout, cardPaperSize } from "@/lib/memorial/contributions/contribution-shapes";
 import {
   contributionAnchorRuns,
@@ -11,7 +11,7 @@ import {
 import { EXPECTED_STOPS, expectSceneInvariants, itemsOf } from "@/lib/memorial/contributions/contributions-scene-matrix";
 
 const FRAMES: ContributionsFormat[] = ["desktop", "mobile"];
-const THEMES: ContributionsTheme[] = ["light", "dark"];
+const THEMES: ContributionsIntemporelTheme[] = ["light", "dark"];
 const RATIOS: [number, number][] = [[3, 4], [4, 3], [1, 1], [9, 16], [16, 9], [239, 100]];
 
 describe("M4.1 Contributions — règle d'affichage de la PO", () => {

@@ -10,10 +10,11 @@ import {
   type ContributionsSlotId,
   type ContributionsTheme,
 } from "@/config/contributions-master-measurements";
+import { CONTRIBUTIONS_EPURE_VIEW_ALL_FROM, contributionsEpureGeometry } from "@/config/contributions-epure-v1";
 import { GroupSession, type AlbumSolverProfile, type GroupFailure } from "@/lib/memorial/album/album-group-solver";
 import type { PhotoSource } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
 import type { Point } from "@/lib/memorial/gallery/dynamic-polaroid-qa";
-import { cardLayout, cardPaperSize, cardShape, polaroidShape, type ContributionShapeLayout, type ContributionTextFormat } from "@/lib/memorial/contributions/contribution-shapes";
+import { cardLayout, cardPaperSize, cardShape, polaroidShape, type CardZones, type ContributionShapeLayout, type ContributionTextFormat } from "@/lib/memorial/contributions/contribution-shapes";
 
 /**
  * M4.1 — SCÈNE PRINCIPALE des Contributions des proches, COMPOSITION
@@ -78,11 +79,20 @@ export interface ContributionsSceneVisibility {
   viewAll: boolean;
 }
 
+/**
+ * 13-L5 — seuil de « Voir tous les messages » d'une collection : Intemporel
+ * dès 4 (règle M5, inchangée) ; Épure à partir de la cinquième (mission L5 :
+ * quatre contributions visibles, « Voir plus » dès la cinquième).
+ */
+export function contributionsViewAllFrom(theme?: ContributionsTheme): number {
+  return theme === "epure" ? CONTRIBUTIONS_EPURE_VIEW_ALL_FROM : CONTRIBUTIONS_VIEW_ALL_FROM;
+}
+
 /** La règle d'affichage de la PO, sans aucune autre règle. */
-export function contributionsSceneVisibility(total: number): ContributionsSceneVisibility {
+export function contributionsSceneVisibility(total: number, theme?: ContributionsTheme): ContributionsSceneVisibility {
   const n = Number.isInteger(total) && total > 0 ? total : 0;
   if (n === 0) return { state: "empty", visibleCount: 0, viewAll: false };
-  return { state: "contributions", visibleCount: Math.min(n, CONTRIBUTIONS_SCENE_CAPACITY), viewAll: n >= CONTRIBUTIONS_VIEW_ALL_FROM };
+  return { state: "contributions", visibleCount: Math.min(n, CONTRIBUTIONS_SCENE_CAPACITY), viewAll: n >= contributionsViewAllFrom(theme) };
 }
 
 /**
@@ -199,6 +209,8 @@ export interface ContributionsGeometry {
   band: Box;
   safeX: readonly [number, number];
   hitTargetPx: number;
+  /** 13-L5 — zones des cartes propres à une collection (Épure) ; absentes : Intemporel. */
+  cardZones?: Readonly<Partial<Record<ContributionTextFormat, CardZones>>>;
 }
 
 const MASTER_GEOMETRY = new Map<string, ContributionsGeometry>();
@@ -207,7 +219,14 @@ const MASTER_GEOMETRY = new Map<string, ContributionsGeometry>();
 export function masterGeometry(frame: ContributionsFormat, theme: ContributionsTheme): ContributionsGeometry {
   const key = `${frame}-${theme}`;
   let g = MASTER_GEOMETRY.get(key);
-  if (!g) {
+  if (g) return g;
+  // 13-L5 : Épure, même moteur, ses propres ancrages, formats et zones (C09).
+  if (theme === "epure") {
+    g = contributionsEpureGeometry(frame);
+    MASTER_GEOMETRY.set(key, g);
+    return g;
+  }
+  {
     const items = CONTRIBUTIONS_MASTER_ITEMS[frame][theme];
     const contract = CONTRIBUTIONS_A13_REUSE_CONTRACT.solverProfile[frame];
     const anchor = (id: ContributionsSlotId) => ({ center: items[id].center, rotationDeg: items[id].rotationDeg, zIndex: items[id].zIndex });
@@ -374,7 +393,7 @@ function profileIn(g: ContributionsGeometry, formats: readonly ContributionForma
     minima: (slots) => slots.map(() => ({ photo: 1, outer: search.minVisiblePaper })),
     shapeFor: (v, source, s, i) => {
       const f = formats[i];
-      return f === "polaroid" ? polaroidShape(v, source, s) : cardShape(v, f, g.formats[f]);
+      return f === "polaroid" ? polaroidShape(v, source, s) : cardShape(v, f, g.formats[f], g.cardZones?.[f]);
     },
     forbiddenZones: forbiddenZonesOf(g),
   };
@@ -425,7 +444,7 @@ function coverAllowance(
     return paperSlack * (side === "top" ? height : width);
   }
   const size = g.formats[f];
-  const hull = cardLayout(f, size).protectedText;
+  const hull = cardLayout(f, size, g.cardZones?.[f]).protectedText;
   const text = { left: hull.x, right: size.width - (hull.x + hull.width), top: hull.y, bottom: size.height - (hull.y + hull.height) }[side];
   return Math.min(text, paperSlack * (side === "left" || side === "right" ? size.width : size.height));
 }
@@ -617,7 +636,7 @@ export function solveContributionsScene(
   const { frame, theme } = options;
   const search = options.search ?? CONTRIBUTIONS_SCENE_SEARCH;
   const g = options.geometry ?? masterGeometry(frame, theme);
-  const vis = contributionsSceneVisibility(items.length);
+  const vis = contributionsSceneVisibility(items.length, options.theme);
   const head = { ...vis, frame, theme, provisional: frame === "mobile", total: items.length };
   const none = { placements: [], anchors: null, stats: null };
   if (vis.state === "empty") return { ...head, ...none, status: "CONTRIBUTIONS_EMPTY", detail: null, trials: [] };

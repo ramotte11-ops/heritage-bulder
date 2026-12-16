@@ -21,6 +21,8 @@ import { ebGaramond, ebGaramondItalic, laBelleAurore } from "@/components/builde
 import { DynamicPolaroid } from "./DynamicPolaroid";
 import type { PolaroidPhotoVariant } from "./PolaroidPhoto";
 import styles from "./A13MobileGalleryScene.module.css";
+import { GALLERY_EPURE_BACKGROUNDS, GALLERY_EPURE_MOBILE_BOTTOM_CONTINUATION, GALLERY_EPURE_MOBILE_SEPARATOR_ART } from "@/config/gallery-epure-v1";
+import { a13CollectionAttr, useA13Collection } from "./a13-collection";
 
 /**
  * A13 Gallery — MOBILE LIGHT scene (Handoff V1.7): the ONE common
@@ -127,7 +129,12 @@ const k = (v: number) => `calc(${v} * var(--k))`;
 const box = (r: A13MobileRect) => ({ left: k(r.x), top: k(r.y), width: k(r.width), height: k(r.height) });
 const pts = (p: Pts) => p.map((q) => `${q.x},${q.y}`).join(" ");
 
-type SeparatorArt = typeof A13_MOBILE_SEPARATOR_ART | typeof A13_MOBILE_DARK_SEPARATOR_ART;
+/** 13-L5-E — marge minimale sous le CTA 7+ (rayon de carte Mobile 26 + 24 px CSS, rapport 13-C09 §5). */
+export const A13_MOBILE_CTA_BAND_THRESHOLD_CSS = 50;
+/** Sub-pixel allowance so the measured margin never rounds below the threshold. */
+const A13_MOBILE_CTA_BAND_ALLOWANCE_CSS = 2;
+
+type SeparatorArt = typeof A13_MOBILE_SEPARATOR_ART | typeof A13_MOBILE_DARK_SEPARATOR_ART | typeof GALLERY_EPURE_MOBILE_SEPARATOR_ART;
 
 /** Runtime separator: two short rules + the shared leaf sprig (contract parts, CSS px of the `stageWidth` frame, drawn × `remap`). */
 function Separator({ width, height, art, remap }: { width: number; height: number; art: SeparatorArt; remap: number }) {
@@ -170,6 +177,8 @@ export function A13MobileGalleryScene({
   language,
 }: A13MobileGallerySceneProps) {
   const dark = theme === "dark";
+  // 13-L5 — Épure : matière seulement (fond, séparateur, continuation, encres), géométrie Light inchangée.
+  const epure = useA13Collection() === "epure" && !dark;
   const tb = A13_MOBILE_TITLE_BLOCK;
   /** A per-viewport CSS-px token of the `stageWidth` frame, on this stage. */
   const v = (t: Parameters<typeof resolveByViewport>[0]) => resolveByViewport(t, stageWidth) * remap;
@@ -177,11 +186,11 @@ export function A13MobileGalleryScene({
   const titleBlock: CSSProperties = { top: `${tb.topCss * remap}px`, width: `${v(tb.protectedBlockWidthCss)}px`, height: `${v(tb.protectedBlockBottomCss)}px`, zIndex: A13_MOBILE_LAYER_Z.runtimeTitle };
   const bridged = remap !== 1 ? { style: { "--a13-remap": remap } as CSSProperties, "data-a13-remap": remap } : {};
   return (
-    <div className={`${styles.stage} ${laBelleAurore.variable}`} data-testid="a13-mobile-scene" data-state={stateId} data-profile="mobile" {...(dark ? { "data-a13-theme": "dark" } : {})} {...bridged}>
+    <div className={`${styles.stage} ${laBelleAurore.variable}`} data-testid="a13-mobile-scene" data-state={stateId} data-profile="mobile" {...(dark ? { "data-a13-theme": "dark" } : {})} {...(epure ? a13CollectionAttr("epure") : {})} {...bridged}>
       <div className={styles.canvas} style={{ aspectRatio: `${A13_MOBILE_CANVAS.width} / ${stageHeight}` }} data-a13-mobile-canvas="" data-stage-height={stageHeight}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={dark ? A13_MOBILE_DARK_BACKGROUND.src : A13_MOBILE_BACKGROUND.src}
+          src={dark ? A13_MOBILE_DARK_BACKGROUND.src : epure ? GALLERY_EPURE_BACKGROUNDS.mobile.src : A13_MOBILE_BACKGROUND.src}
           alt=""
           aria-hidden="true"
           className={styles.background}
@@ -196,7 +205,7 @@ export function A13MobileGalleryScene({
             style={{ top: k(A13_MOBILE_BACKGROUND.height), height: k(extension), zIndex: A13_MOBILE_LAYER_Z.background }}
             aria-hidden="true"
             data-testid="stage-extension"
-            data-continuation={dark ? A13_MOBILE_DARK_BOTTOM_CONTINUATION.baseColor : A13_MOBILE_BOTTOM_CONTINUATION.baseColor}
+            data-continuation={dark ? A13_MOBILE_DARK_BOTTOM_CONTINUATION.baseColor : epure ? GALLERY_EPURE_MOBILE_BOTTOM_CONTINUATION.baseColor : A13_MOBILE_BOTTOM_CONTINUATION.baseColor}
           />
         ) : null}
         <div className={styles.group} style={{ transform: `translateY(${k(translateY)})` }} data-testid="print-group" data-translate-y={translateY}>
@@ -222,7 +231,7 @@ export function A13MobileGalleryScene({
           ))}
         </div>
         <header className={styles.titleBlock} style={titleBlock} data-testid="title-block">
-          <Separator width={resolveByViewport(tb.separator.widthCss, stageWidth)} height={resolveByViewport(tb.separator.heightCss, stageWidth)} remap={remap} art={dark ? A13_MOBILE_DARK_SEPARATOR_ART : A13_MOBILE_SEPARATOR_ART} />
+          <Separator width={resolveByViewport(tb.separator.widthCss, stageWidth)} height={resolveByViewport(tb.separator.heightCss, stageWidth)} remap={remap} art={dark ? A13_MOBILE_DARK_SEPARATOR_ART : epure ? GALLERY_EPURE_MOBILE_SEPARATOR_ART : A13_MOBILE_SEPARATOR_ART} />
           <h2
             className={`${styles.title} ${ebGaramond.className}`}
             style={{ marginTop: `${v(tb.separatorToTitleGapCss)}px`, fontSize: `${v(tb.title.fontSizeCss)}px`, maxWidth: `${v(tb.title.maxWidthCss)}px` }}
@@ -277,6 +286,27 @@ export function A13MobileGalleryScene({
           </svg>
         ) : null}
       </div>
+      {/*
+        13-L5-E — bande de sécurité basse (C09 §5) : sous la scène 7+, dans la
+        matière de la continuation, elle porte la marge sous le BOUTON à 50 px
+        CSS (rayon de carte + 24) : la carte suivante de l'empilement ne le
+        recouvre jamais. Hors scène : la géométrie, la respiration du moteur
+        et ses empreintes ne bougent pas.
+      */}
+      {cta ? (
+        <div
+          className={styles.ctaBand}
+          aria-hidden="true"
+          data-a13-cta-band=""
+          style={
+            {
+              // max(0, 50 px − marge réelle sous le bouton) : la marge est lue sur la géométrie du moteur (source px × 100cqw / 941).
+              height: `max(0px, calc(${A13_MOBILE_CTA_BAND_THRESHOLD_CSS + A13_MOBILE_CTA_BAND_ALLOWANCE_CSS}px${remap !== 1 ? " * var(--a13-remap)" : ""} - ${Math.round((stageHeight - cta.box.y - cta.box.height) * 1000) / 1000} * 100cqw / ${A13_MOBILE_CANVAS.width}))`,
+              "--a13-cta-band": dark ? A13_MOBILE_DARK_BOTTOM_CONTINUATION.baseColor : epure ? GALLERY_EPURE_MOBILE_BOTTOM_CONTINUATION.baseColor : A13_MOBILE_BOTTOM_CONTINUATION.baseColor,
+            } as CSSProperties
+          }
+        />
+      ) : null}
     </div>
   );
 }

@@ -49,6 +49,11 @@ import type { Skin } from "./skins";
  *    visit (published, complete offer, ready at publication); in the
  *    Builder Preview, the files still on the device and the family's
  *    hosted videos. No host, no video: nothing is drawn.
+ *  - 13-L5 — Galerie, Offrandes, Contributions et Vidéo keep ONE engine
+ *    for both collections: the same renderer key serves `intemporel` and
+ *    `epure` (its adapter passes `collection: "epure"` to the Épure
+ *    dress), so the rights, the publication policy and the public host
+ *    stay the very same code.
  *  - `condolences`, `memoryMessage`: no renderer — deliberately absent
  *    (VID-08: condolences live inside the Contributions des proches).
  *
@@ -91,10 +96,10 @@ export const SECTION_RENDERERS: Readonly<
   ceremony: { intemporel: "CeremonyV2", epure: "CeremonyEpure" },
   story: { intemporel: "RecitDeVieV2", epure: "RecitDeVieEpure" },
   traditions: { intemporel: "TraditionsV2", epure: "TraditionsEpure" },
-  gallery: { intemporel: "GalleryIntemporel" },
-  symbolicOfferings: { intemporel: "SymbolicOfferingsV1Section" },
-  testimonials: { intemporel: "ContributionsV1Section" },
-  video: { intemporel: "VideoHommageV1Section" },
+  gallery: { intemporel: "GalleryIntemporel", epure: "GalleryIntemporel" },
+  symbolicOfferings: { intemporel: "SymbolicOfferingsV1Section", epure: "SymbolicOfferingsV1Section" },
+  testimonials: { intemporel: "ContributionsV1Section", epure: "ContributionsV1Section" },
+  video: { intemporel: "VideoHommageV1Section", epure: "VideoHommageV1Section" },
 };
 
 /**
@@ -119,10 +124,10 @@ export const RENDERER_SKINS: Readonly<Record<RendererKey, readonly Skin[]>> = {
   RecitDeVieIntemporel: ["intemporel"],
   RecitDeVieV2: ["intemporel"],
   TraditionsV2: ["intemporel"],
-  GalleryIntemporel: ["intemporel"],
-  SymbolicOfferingsV1Section: ["intemporel"],
-  ContributionsV1Section: ["intemporel"],
-  VideoHommageV1Section: ["intemporel"],
+  GalleryIntemporel: ["intemporel", "epure"],
+  SymbolicOfferingsV1Section: ["intemporel", "epure"],
+  ContributionsV1Section: ["intemporel", "epure"],
+  VideoHommageV1Section: ["intemporel", "epure"],
 };
 
 /** False for an unresolved skin (`null`): never served, never another skin. */

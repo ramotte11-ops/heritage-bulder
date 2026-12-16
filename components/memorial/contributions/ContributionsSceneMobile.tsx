@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { ContributionsTheme } from "@/config/contributions-master-measurements";
+import type { ContributionsIntemporelTheme } from "@/config/contributions-master-measurements";
 import { CONTRIBUTIONS_CARD_INK, CONTRIBUTIONS_LINE_HEIGHT, CONTRIBUTIONS_PALETTE, CONTRIBUTIONS_RENDER_ASSETS as ASSETS } from "@/config/contributions-render-v1";
 import {
   CONTRIBUTIONS_MOBILE_BACKGROUND,
@@ -27,7 +27,8 @@ import styles from "./ContributionsSceneMobile.module.css";
  */
 
 export interface ContributionsSceneMobileProps {
-  theme: ContributionsTheme;
+  /** Géométries exploratoires M5-B : Intemporel seulement. */
+  theme: ContributionsIntemporelTheme;
   layout: ContributionsMobileLayout;
   placements: readonly ContributionScenePlacement[];
   contents: Readonly<Record<string, ContributionContent>>;

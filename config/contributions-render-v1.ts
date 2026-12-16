@@ -117,6 +117,19 @@ export const CONTRIBUTIONS_PALETTE: Record<ContributionsTheme, ContributionsPale
     outlineText: "#efe2c8",
     cardShadow: "drop-shadow(0 calc(var(--u) * 8) calc(var(--u) * 12) rgba(0, 0, 0, 0.55)) drop-shadow(0 calc(var(--u) * 1) calc(var(--u) * 2) rgba(0, 0, 0, 0.45))",
   },
+  // 13-L5 — Épure (jetons C09) : encres pétrole, bouton plein pétrole, ombre douce.
+  epure: {
+    title: "#002B37",
+    text: "#011B30",
+    rule: "#284D5C",
+    gold: "#D3583B",
+    buttonFill: "#01505A",
+    buttonBorder: "#01505A",
+    buttonText: "#F8FAFA",
+    outlineBorder: "#023443",
+    outlineText: "#12394A",
+    cardShadow: "drop-shadow(0 calc(var(--u) * 5) calc(var(--u) * 7) rgba(40, 30, 20, 0.24))",
+  },
 };
 
 /** Encres des cartes (identiques dans les deux thèmes : l'habillage ne change pas). */

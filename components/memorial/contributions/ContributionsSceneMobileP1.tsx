@@ -10,6 +10,9 @@ import type { ContributionContent } from "./ContributionsSceneDesktop";
 import { PreviewCard, PreviewPolaroid, ReadingSheet, type OpenedContribution } from "./ContributionCards";
 import { useContributionsLabels } from "./contributions-labels-context";
 import base from "./ContributionsSceneMobile.module.css";
+import { CONTRIBUTIONS_EPURE_CHROME } from "@/config/contributions-epure-v1";
+import { ContributionsDressProvider } from "./contributions-dress";
+import { EpureActions, EpureHeader } from "./ContributionsEpureChrome";
 
 /**
  * M5-C — Mobile P1 : scène 2 × 2 COMPACTE à contempler, cartes que l'on
@@ -56,6 +59,10 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
   const palette = CONTRIBUTIONS_PALETTE[theme];
   const bg = CONTRIBUTIONS_MOBILE_BACKGROUND[theme];
   const chrome = layout.chrome;
+  // 13-L5 : Épure, même scène et mêmes cartes ; hauteur, en-tête et actions de son Master (C09).
+  const epure = theme === "epure";
+  const epureChrome = CONTRIBUTIONS_EPURE_CHROME.mobile;
+  const height = epure ? (viewAll ? epureChrome.heightWithViewAll : epureChrome.height) : layout.height;
   const [opened, setOpened] = useState<Opened | null>(null);
   const sorted = [...placements].sort((a, b) => a.zIndex - b.zIndex);
   const vars = {
@@ -69,7 +76,7 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
     "--outline-border": palette.outlineBorder,
     "--outline-text": palette.outlineText,
     "--card-shadow": palette.cardShadow,
-    aspectRatio: `${W} / ${layout.height}`,
+    aspectRatio: `${W} / ${height}`,
     backgroundImage: `url(${bg.top}), url(${bg.bottom}), url(${bg.middle})`,
     backgroundSize: "100% auto, 100% auto, 100% auto",
     backgroundPosition: "top center, bottom center, top center",
@@ -92,8 +99,12 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
   }, [opened]);
 
   return (
-    <div className={base.frame} data-contributions-scene="mobile" data-layout={layout.id} data-interactive="" data-theme-variant={theme}>
+    <ContributionsDressProvider theme={theme} frame="mobile">
+    <div className={base.frame} data-contributions-scene="mobile" data-layout={epure ? "epure" : layout.id} data-interactive="" data-theme-variant={theme}>
       <section className={base.stage} style={vars} aria-label={title}>
+        {epure ? <EpureHeader chrome={epureChrome} title={title} subtitle={subtitle} /> : null}
+        {epure ? null : (
+        <>
         {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
         <img className={base.ornament} src={ASSETS.emblem[theme]} alt="" style={fromBox(chrome.emblem)} />
         <h2 className={base.title} style={{ ...fromBox(chrome.title), fontSize: px(TYPE.title) }} data-fit-check="">
@@ -106,6 +117,8 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
         <span className={base.rule} style={{ left: u(dividerX + 60), top: u(dividerY), width: u(170) }} aria-hidden="true" />
         {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
         <img className={base.ornament} src={ASSETS.dividerSprig[theme]} alt="" style={fromBox(chrome.leafDivider)} />
+        </>
+        )}
 
         <ul className={base.cards}>
           {sorted.map((p) => {
@@ -122,6 +135,9 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
           })}
         </ul>
 
+        {epure ? <EpureActions chrome={epureChrome} viewAll={viewAll} labels={{ leaveMessage: LABELS.leaveMessage, viewAll: LABELS.viewAll }} onViewAll={onViewAll} /> : null}
+        {epure ? null : (
+        <>
         <button type="button" className={base.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: px(TYPE.button) }} data-action="leave-message">
           <QuillIcon />
           <span>{LABELS.leaveMessage}</span>
@@ -140,9 +156,12 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
         <p className={base.closing} style={{ ...fromBox(chrome.closingPhrase), fontSize: px(TYPE.closing) }} data-fit-check="">
           {closing}
         </p>
+        </>
+        )}
       </section>
       {opened ? <ReadingSheet opened={opened} onClose={close} /> : null}
     </div>
+    </ContributionsDressProvider>
   );
 }
 

@@ -19,6 +19,7 @@ export function VideoHommageSelectors({
   texts,
   onSelect,
   offset = 0,
+  dress,
 }: {
   items: readonly VideoHommageItem[];
   selectedIndex: number;
@@ -26,6 +27,8 @@ export function VideoHommageSelectors({
   onSelect(index: number): void;
   /** 10-B3-D — position de la première vidéo (3 pour les vidéos supplémentaires : « Souvenir 4 »). */
   offset?: number;
+  /** 13-L5 — habillage Épure : vignette, séparateur, titre, caméra et durée, cercle de lecture (même bouton, même nom accessible). */
+  dress?: "epure";
 }) {
   return (
     <ul className={styles.selectors} aria-label={texts.selectorsLabel} data-video-selectors={items.length}>
@@ -43,16 +46,22 @@ export function VideoHommageSelectors({
               data-video-selector={offset + index}
               onClick={() => onSelect(index)}
             >
-              <span className={styles.selectorIcon} aria-hidden="true">
-                <svg viewBox="0 0 24 24" focusable="false">
-                  <path d="M9 7.5v9l7.5-4.5z" />
-                </svg>
-              </span>
-              <span className={styles.selectorTitle}>{title}</span>
-              {duration !== null && (
+              {dress === "epure" ? (
+                <EpureSelectorBody item={item} title={title} duration={duration} />
+              ) : (
                 <>
-                  <span className={styles.selectorRule} aria-hidden="true" />
-                  <span className={styles.selectorDuration}>{duration}</span>
+                  <span className={styles.selectorIcon} aria-hidden="true">
+                    <svg viewBox="0 0 24 24" focusable="false">
+                      <path d="M9 7.5v9l7.5-4.5z" />
+                    </svg>
+                  </span>
+                  <span className={styles.selectorTitle}>{title}</span>
+                  {duration !== null && (
+                    <>
+                      <span className={styles.selectorRule} aria-hidden="true" />
+                      <span className={styles.selectorDuration}>{duration}</span>
+                    </>
+                  )}
                 </>
               )}
             </button>
@@ -60,5 +69,46 @@ export function VideoHommageSelectors({
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * 13-L5 — contenu d'un sélecteur Épure (contrat 13-C09 § 2) : vignette
+ * (image `posterUrl` signée du flux ; vidéo locale : sa première image, sans
+ * réseau), séparateur vertical, titre (points de suspension CSS), caméra et
+ * durée, cercle de lecture. Tout est décoratif : le nom accessible reste
+ * celui du bouton.
+ */
+function EpureSelectorBody({ item, title, duration }: { item: VideoHommageItem; title: string; duration: string | null }) {
+  const source = item.status === "ready" ? item.source : undefined;
+  return (
+    <>
+      <span className={styles.epureThumb} aria-hidden="true">
+        {source?.kind === "stream" && source.posterUrl !== undefined ? (
+          // eslint-disable-next-line @next/next/no-img-element -- adresse signée par le serveur, hors optimiseur d'images
+          <img src={source.posterUrl} alt="" loading="lazy" decoding="async" draggable={false} />
+        ) : source?.kind === "local" ? (
+          <video src={source.url} preload="metadata" muted playsInline tabIndex={-1} />
+        ) : null}
+      </span>
+      <span className={styles.epureRule} aria-hidden="true" />
+      <span className={styles.epureText}>
+        <span className={styles.epureTitle}>{title}</span>
+        {duration !== null && (
+          <span className={styles.epureDuration}>
+            <svg viewBox="0 0 34 21" aria-hidden="true" focusable="false">
+              <rect x="0.8" y="1.8" width="22" height="17.4" rx="3" />
+              <path d="M24.4 8.2 33 3.6v13.8l-8.6-4.6z" />
+            </svg>
+            <span>{duration}</span>
+          </span>
+        )}
+      </span>
+      <span className={styles.epurePlay} aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M9.4 7.2v9.6l7.6-4.8z" />
+        </svg>
+      </span>
+    </>
   );
 }

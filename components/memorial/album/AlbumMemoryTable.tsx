@@ -9,6 +9,8 @@ import { albumDesktopTitleBox, albumTitleOffset } from "@/lib/memorial/album/alb
 import { DynamicPolaroid } from "@/components/memorial/gallery/DynamicPolaroid";
 import type { PolaroidPhotoVariant } from "@/components/memorial/gallery/PolaroidPhoto";
 import styles from "./AlbumMemoryTable.module.css";
+import { GALLERY_EPURE_ALBUM } from "@/config/gallery-epure-v1";
+import { a13CollectionAttr, useA13Collection } from "@/components/memorial/gallery/a13-collection";
 
 /**
  * A13 — ALBUM COMPLET DESKTOP LIGHT — the extensible memory table (pilot).
@@ -90,6 +92,8 @@ function Shift({ on, offset, height, children }: { on: boolean; offset: number; 
 
 export function AlbumMemoryTable({ layout, media, onActivate, eagerGroups = 1, qa = false, language, theme = "light", withTitle = false }: AlbumMemoryTableProps) {
   const n = layout.prints.length;
+  // 13-L5 — Épure : matière seulement (fonds TOP / BODY, encres), mise en page Light inchangée.
+  const epure = useA13Collection() === "epure" && theme !== "dark";
   const label = translate(language, "album.label");
   const offset = withTitle ? albumTitleOffset(layout.prints.map((p) => p.outer), albumDesktopTitleBox()) : 0;
   return (
@@ -109,7 +113,15 @@ export function AlbumMemoryTable({ layout, media, onActivate, eagerGroups = 1, q
               "--a13-dark-album-body": `url("${A13_ALBUM_DARK_BACKGROUNDS.body.src}")`,
             } as CSSProperties,
           }
-        : {})}
+        : epure
+          ? {
+              ...a13CollectionAttr("epure"),
+              style: {
+                "--a13-epure-album-top": `url("${GALLERY_EPURE_ALBUM.desktop.top.src}")`,
+                "--a13-epure-album-body": `url("${GALLERY_EPURE_ALBUM.desktop.body.src}")`,
+              } as CSSProperties,
+            }
+          : {})}
     >
       <div className={styles.canvas} style={{ height: k(layout.height + offset) } as CSSProperties} data-album-height={layout.height.toFixed(2)} {...(withTitle ? { "data-album-title-offset": offset.toFixed(2) } : {})}>
         <div className={styles.body} aria-hidden="true" />

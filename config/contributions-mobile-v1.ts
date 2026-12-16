@@ -1,5 +1,6 @@
 import type { Box, ContributionsTheme } from "@/config/contributions-master-measurements";
 import type { ContributionsGeometry } from "@/lib/memorial/contributions/contributions-scene";
+import { CONTRIBUTIONS_EPURE_MOBILE_BACKGROUND, contributionsEpureGeometry } from "@/config/contributions-epure-v1";
 
 /**
  * M5-B — Contributions des proches, MOBILE : géométries EXPLORATOIRES.
@@ -156,8 +157,9 @@ const H_COLUMN_2 = HEADER_END + 2 * COLUMN_PITCH + 40 + FOOTER;
 const COLUMN_ORDER = ["R1", "C1", "R2", "P1"] as const;
 const COLUMN_ROWS = [["R1"], ["C1"], ["R2"], ["P1"]] as const;
 
-function layout(id: ContributionsMobileLayoutId, label: string, H: number, capacity: number, ruleChange: string | null, make: (theme: ContributionsTheme) => ContributionsGeometry): ContributionsMobileLayout {
-  return { id, label, height: H, sceneCapacity: capacity, ruleChange, chrome: chromeFor(H), geometry: { light: make("light"), dark: make("dark") } };
+function layout(id: ContributionsMobileLayoutId, label: string, H: number, capacity: number, ruleChange: string | null, make: (theme: "light" | "dark") => ContributionsGeometry): ContributionsMobileLayout {
+  // 13-L5 : Épure n'a qu'une composition Mobile, celle de son Master (C09), lue par le même moteur.
+  return { id, label, height: H, sceneCapacity: capacity, ruleChange, chrome: chromeFor(H), geometry: { light: make("light"), dark: make("dark"), epure: contributionsEpureGeometry("mobile") } };
 }
 
 export const CONTRIBUTIONS_MOBILE_LAYOUTS: Record<ContributionsMobileLayoutId, ContributionsMobileLayout> = {
@@ -197,6 +199,7 @@ export const CONTRIBUTIONS_MOBILE_BACKGROUND: Record<ContributionsTheme, { top: 
     middleHeight: 960,
     bottomHeight: 571,
   },
+  epure: { ...CONTRIBUTIONS_EPURE_MOBILE_BACKGROUND },
 };
 
 export const CONTRIBUTIONS_MOBILE_FRAME_WIDTH = W;

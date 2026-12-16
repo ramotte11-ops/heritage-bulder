@@ -10,7 +10,9 @@ import type { ContributionsFeatures } from "@/lib/memorial/contributions/contrib
 import type { ContributionSceneItem } from "@/lib/memorial/contributions/contributions-scene";
 import { albumOrder, contributionsPublicState, selectSceneContributions } from "@/lib/memorial/contributions/public-contributions";
 import type { PublicContribution } from "@/lib/memorial/contributions/public-contribution-types";
-import { ebGaramond, ebGaramondItalic, laBelleAurore, offeringsMediumSerif } from "@/components/builder/fonts";
+import { avisNameSerif, ebGaramond, ebGaramondItalic, laBelleAurore, offeringsMediumSerif } from "@/components/builder/fonts";
+import { contributionsViewAllFrom } from "@/lib/memorial/contributions/contributions-scene";
+import type { ContributionsTheme } from "@/config/contributions-master-measurements";
 import { contributionsSignatureScript } from "./contribution-fonts";
 import { ContributionsBuilderPreview } from "./ContributionsBuilderPreview";
 import { ContributionsSection } from "./ContributionsSection";
@@ -28,6 +30,8 @@ const PublicDepositLetter = dynamic(() => import("./PublicDepositLetter"), { ssr
 
 /** Les polices des Masters, posées par la rubrique elle-même (même liste que l'aperçu M7). */
 const SCENE_FONTS = [ebGaramond, ebGaramondItalic, offeringsMediumSerif, laBelleAurore, contributionsSignatureScript].map((f) => f.variable).join(" ");
+/** 13-L5 — Épure : titre en EB Garamond SemiBold (jetons C09). */
+const EPURE_FONTS = `${SCENE_FONTS} ${avisNameSerif.variable}`;
 
 /**
  * M8-E3 — la rubrique « Contributions des proches » dans le Mémorial
@@ -51,6 +55,12 @@ export interface ContributionsV1SectionProps {
   displayName: string | null;
   /** Les choix A15 de la copie lue (brouillon dans le Builder, copie publiée en public). */
   features: ContributionsFeatures;
+  /**
+   * 13-L5 — habit de collection : `epure` pour la collection Épure (même
+   * moteur, mêmes scènes ; en-tête, cartes et seuil « Voir tous » Épure).
+   * Absent : Intemporel, Light ou Dark selon `skinVariant`.
+   */
+  collection?: "epure";
 }
 
 function toScene(c: PublicContribution): { item: ContributionSceneItem; content: ContributionContent } | null {
@@ -68,8 +78,10 @@ function toScene(c: PublicContribution): { item: ContributionSceneItem; content:
   };
 }
 
-export function ContributionsV1Section({ skinVariant, language, displayName, features }: ContributionsV1SectionProps) {
+export function ContributionsV1Section({ skinVariant, language, displayName, features, collection }: ContributionsV1SectionProps) {
   const host = useContributionsHost();
+  const theme: ContributionsTheme = collection === "epure" ? "epure" : skinVariant;
+  const fonts = theme === "epure" ? EPURE_FONTS : SCENE_FONTS;
   const labels = useMemo(() => contributionsLabels(language), [language]);
   const texts = useMemo(() => contributionsTexts(language, displayName), [language, displayName]);
 
@@ -134,15 +146,16 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
     ).map((c) => byId.get(c.id)!);
     // « Voir tous » et l'état vide suivent le TOTAL publié (vue d'ensemble), pas les pages déjà lues.
     const count = Math.max(total, mapped.length + extras.length);
-    return { state: contributionsPublicState(categories, mapped.length + extras.length === 0 ? 0 : count), items: mapped.map((m) => m.item), scene, contents };
-  }, [host.mode, live.initial, live.items, live.sceneExtras]);
+    return { state: contributionsPublicState(categories, mapped.length + extras.length === 0 ? 0 : count, contributionsViewAllFrom(theme)), items: mapped.map((m) => m.item), scene, contents };
+  }, [host.mode, live.initial, live.items, live.sceneExtras, theme]);
 
   if (host.mode === "preview") {
     return (
-      <section className={SCENE_FONTS} data-contributions-host="preview" aria-label={texts.title}>
+      <section className={fonts} data-contributions-host="preview" aria-label={texts.title}>
         <ContributionsBuilderPreview
           features={features}
           skinVariant={skinVariant}
+          theme={theme}
           language={language}
           labels={{
             region: translate(language, "contributionsStep.previewLabel"),
@@ -159,7 +172,7 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
   return (
     <div
       ref={sectionRef}
-      className={SCENE_FONTS}
+      className={fonts}
       data-contributions-host="public"
       data-contributions-state={publicView.state.kind}
       data-contributions-deposit={deposit ? "open" : "none"}
@@ -168,7 +181,7 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
       <ContributionsLabelsProvider value={labels}>
         <ContributionsPhotoRecoveryProvider value={live.recoverPhoto}>
         <ContributionsSection
-          theme={skinVariant}
+          theme={theme}
           items={publicView.items}
           sceneItems={publicView.scene}
           contents={publicView.contents}
@@ -191,7 +204,7 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
           categories={live.initial.categories}
           onClose={closeLetter}
           returnFocusRef={opener}
-          fontsClassName={SCENE_FONTS}
+          fontsClassName={fonts}
           onDeposited={onDeposited}
         />
       ) : null}

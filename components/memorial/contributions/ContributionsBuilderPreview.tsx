@@ -4,6 +4,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import { CONTRIBUTIONS_MOBILE_LAYOUTS } from "@/config/contributions-mobile-v1";
+import type { ContributionsTheme } from "@/config/contributions-master-measurements";
+import { contributionsViewAllFrom } from "@/lib/memorial/contributions/contributions-scene";
 import { builderDemoScene, visibleDemoPlacements, type BuilderDemoFrame } from "@/lib/memorial/contributions/builder-demo";
 import type { ContributionsFeatures } from "@/lib/memorial/contributions/contributions-settings";
 import { DEMO_CLOSING, DEMO_SUBTITLE, DEMO_TITLE } from "@/lib/memorial/contributions/demo-contributions";
@@ -37,6 +39,8 @@ const SCENE_FONTS = [ebGaramond, ebGaramondItalic, offeringsMediumSerif, laBelle
 export interface ContributionsBuilderPreviewProps {
   features: ContributionsFeatures;
   skinVariant: SkinVariant;
+  /** 13-L5 — thème de la scène (Épure : habit Épure) ; absent : `skinVariant`. */
+  theme?: ContributionsTheme;
   language: Language;
   /** Libellés de l'étape (Builder), dans la langue du mémorial. */
   labels: { region: string; note: string; empty: string; unavailable: string };
@@ -48,7 +52,9 @@ export const CONTRIBUTIONS_SCENE_LANGUAGES: readonly Language[] = ["fr"];
 /** La scène Desktop dès 64 rem (1024 px) de fenêtre : elle mesure alors de 992 à 1180 px. */
 export const CONTRIBUTIONS_BUILDER_DESKTOP_QUERY = "(min-width: 64rem)";
 
-export function ContributionsBuilderPreview({ features, skinVariant, language, labels }: ContributionsBuilderPreviewProps) {
+export function ContributionsBuilderPreview({ features, skinVariant, theme: themeProp, language, labels }: ContributionsBuilderPreviewProps) {
+  const theme: ContributionsTheme = themeProp ?? skinVariant;
+  const viewAllFrom = contributionsViewAllFrom(theme);
   const ref = useRef<HTMLElement>(null);
   // Desktop ou Mobile : le point de rupture de la FENÊTRE (64 rem), celui de la mise en page de l'aperçu.
   const [desktop, setDesktop] = useState<boolean | null>(null);
@@ -62,7 +68,7 @@ export function ContributionsBuilderPreview({ features, skinVariant, language, l
 
   const available = CONTRIBUTIONS_SCENE_LANGUAGES.includes(language);
   const frame: BuilderDemoFrame | null = desktop === null ? null : desktop ? "desktop" : "mobile";
-  const scene = frame && available ? builderDemoScene(frame, skinVariant) : null;
+  const scene = frame && available ? builderDemoScene(frame, theme) : null;
   const placements = scene ? visibleDemoPlacements(scene, features) : [];
 
   return (
@@ -73,20 +79,20 @@ export function ContributionsBuilderPreview({ features, skinVariant, language, l
         </p>
       ) : (
         <>
-          <p role="note" className={styles.notice} data-variant={skinVariant}>
+          <p role="note" className={styles.notice} data-variant={theme === "epure" ? "epure" : skinVariant}>
             {placements.length ? labels.note : labels.empty}
           </p>
           {scene ? (
             <div className={styles.stage} data-demo-scene="">
               {scene.frame === "desktop" ? (
-                <ContributionsSceneDesktop theme={skinVariant} placements={placements} contents={scene.contents} viewAll={placements.length >= 4} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />
+                <ContributionsSceneDesktop theme={theme} placements={placements} contents={scene.contents} viewAll={placements.length >= viewAllFrom} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />
               ) : (
                 <ContributionsSceneMobileP1
-                  theme={skinVariant}
+                  theme={theme}
                   layout={CONTRIBUTIONS_MOBILE_LAYOUTS["grille-2x2"]}
                   placements={placements}
                   contents={scene.contents}
-                  viewAll={placements.length >= 4}
+                  viewAll={placements.length >= viewAllFrom}
                   title={DEMO_TITLE}
                   subtitle={DEMO_SUBTITLE}
                   closing={DEMO_CLOSING}

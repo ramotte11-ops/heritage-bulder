@@ -207,7 +207,8 @@ describe("Offrandes V1 — rendu", () => {
 describe("Offrandes V1 — registre (M3 : Preview du Builder seulement)", () => {
   it("une rubrique branchée sur ce composant, plus aucune réservation", () => {
     expect(RENDERER_KEYS).toContain("SymbolicOfferingsV1Section");
-    expect(SECTION_RENDERERS.symbolicOfferings).toEqual({ intemporel: "SymbolicOfferingsV1Section" });
+    // 13-L5-B : un seul moteur pour les deux collections (l'Épure en est un habit).
+    expect(SECTION_RENDERERS.symbolicOfferings).toEqual({ intemporel: "SymbolicOfferingsV1Section", epure: "SymbolicOfferingsV1Section" });
     expect(RESERVED_MEMORIAL_SLOTS).toEqual([]);
   });
 

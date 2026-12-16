@@ -5,7 +5,6 @@ import { CONTRIBUTIONS_CHROME, CONTRIBUTIONS_FRAMES, CONTRIBUTIONS_TYPOGRAPHY, t
 import {
   bodyLineCapacity,
   CONTRIBUTIONS_CARD_INK,
-  CONTRIBUTIONS_LINE_HEIGHT,
   CONTRIBUTIONS_PALETTE,
   CONTRIBUTIONS_RENDER_ASSETS as ASSETS,
 } from "@/config/contributions-render-v1";
@@ -15,6 +14,10 @@ import type { CardLayout } from "@/lib/memorial/contributions/contribution-shape
 import { useContributionsLabels } from "./contributions-labels-context";
 import { useContributionsPhotoRecovery } from "./contributions-photo-recovery";
 import { ContributionPhotoViewer } from "./ContributionPhotoViewer";
+import { CONTRIBUTIONS_EPURE_CHROME, CONTRIBUTIONS_EPURE_FILES } from "@/config/contributions-epure-v1";
+import { contributionsDress, type ContributionsDress } from "./contributions-dress";
+import { EpureCondolenceFrame } from "./ContributionCards";
+import { EpureActions, EpureHeader } from "./ContributionsEpureChrome";
 import styles from "./ContributionsSceneDesktop.module.css";
 
 /**
@@ -63,8 +66,12 @@ const box = (r: Rect): CSSProperties => ({ left: u(r.x), top: u(r.y), width: u(r
 export function ContributionsSceneDesktop({ theme, placements, contents, viewAll, title, subtitle, closing, labels: labelsProp, onViewAll }: ContributionsSceneDesktopProps) {
   const i18n = useContributionsLabels();
   const labels = labelsProp ?? { leaveMessage: i18n.leaveMessage, viewAll: i18n.viewAll, readMore: i18n.readMore, close: i18n.close, condolenceOverline: i18n.condolenceOverline };
-  const chrome = CONTRIBUTIONS_CHROME["with-contributions"].desktop[theme];
+  // 13-L5 : Épure, même scène et mêmes cartes ; en-tête, actions et habit Épure.
+  const epure = theme === "epure";
+  const chrome = CONTRIBUTIONS_CHROME["with-contributions"].desktop[epure ? "light" : theme];
   const palette = CONTRIBUTIONS_PALETTE[theme];
+  const dress = contributionsDress(theme, "desktop");
+  const epureChrome = CONTRIBUTIONS_EPURE_CHROME.desktop;
   const [reading, setReading] = useState<{ author: string; text: string } | null>(null);
   // A15 — photographie ouverte en grand (visionneuse commune) ; le focus revient au Polaroid à la fermeture.
   const [viewing, setViewing] = useState<{ itemId: string; trigger: HTMLElement } | null>(null);
@@ -103,10 +110,21 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
 
   return (
     <div className={styles.frame} data-contributions-scene="desktop" data-theme-variant={theme}>
-      <section className={styles.stage} style={{ ...vars, aspectRatio: `${W} / ${H}`, backgroundImage: `url(${ASSETS.background[theme]})` }} aria-label={title}>
+      <section
+        className={styles.stage}
+        style={
+          epure
+            ? { ...vars, "--u": `calc(100cqw / ${epureChrome.width})`, aspectRatio: `${epureChrome.width} / ${epureChrome.height}`, backgroundImage: `url(${CONTRIBUTIONS_EPURE_FILES.backgroundDesktop})` } as CSSProperties
+            : { ...vars, aspectRatio: `${W} / ${H}`, backgroundImage: `url(${ASSETS.background[epure ? "light" : theme]})` }
+        }
+        aria-label={title}
+      >
+        {epure ? <EpureHeader chrome={epureChrome} title={title} subtitle={subtitle} /> : null}
         {/* En-tête */}
+        {epure ? null : (
+        <>
         {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique de la scène, dimensionné en unités de scène */}
-        <img className={styles.ornament} src={ASSETS.emblem[theme]} alt="" style={fromBox(chrome.emblem)} />
+        <img className={styles.ornament} src={ASSETS.emblem[epure ? "light" : theme]} alt="" style={fromBox(chrome.emblem)} />
         <h2 className={styles.title} style={{ ...fromBox(chrome.title), fontSize: u(TYPE.title) }}>
           {title}
         </h2>
@@ -116,22 +134,27 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
         <span className={styles.rule} style={{ left: u(dividerCenterX - 175), top: u(dividerCenterY), width: u(125) }} aria-hidden="true" />
         <span className={styles.rule} style={{ left: u(dividerCenterX + 50), top: u(dividerCenterY), width: u(125) }} aria-hidden="true" />
         {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
-        <img className={styles.ornament} src={ASSETS.dividerSprig[theme]} alt="" style={fromBox(chrome.leafDivider)} />
+        <img className={styles.ornament} src={ASSETS.dividerSprig[epure ? "light" : theme]} alt="" style={fromBox(chrome.leafDivider)} />
+        </>
+        )}
 
         {/* Contributions : profondeur du moteur */}
         <ul className={styles.cards}>
           {sorted.map((p) => (
             <li key={p.itemId} className={styles.cardSlot} style={{ zIndex: p.zIndex }} data-contribution={p.kind} data-format={p.format} data-anchor={p.anchorId}>
               {p.layout.kind === "card" ? (
-                <TextCard placement={p} card={p.layout.card} content={contents[p.itemId]} labels={labels} onRead={setReading} />
+                <TextCard placement={p} card={p.layout.card} content={contents[p.itemId]} labels={labels} onRead={setReading} dress={dress} />
               ) : (
-                <PolaroidCard placement={p} content={contents[p.itemId]} onOpen={openPhoto} />
+                <PolaroidCard placement={p} content={contents[p.itemId]} onOpen={openPhoto} dress={dress} />
               )}
             </li>
           ))}
         </ul>
 
         {/* Actions et pied */}
+        {epure ? <EpureActions chrome={epureChrome} viewAll={viewAll} labels={labels} onViewAll={onViewAll} /> : null}
+        {epure ? null : (
+        <>
         <button type="button" className={styles.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: u(TYPE.button) }} data-action="leave-message">
           <QuillIcon />
           <span>{labels.leaveMessage}</span>
@@ -146,8 +169,17 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
         <p className={styles.closing} style={{ ...fromBox(chrome.closingPhrase), fontSize: u(TYPE.closing) }}>
           {closing}
         </p>
+        </>
+        )}
       </section>
-      <ReadingDialog reading={reading} onClose={() => setReading(null)} closeLabel={labels.close} messageFrom={i18n.messageFrom} />
+      {/*
+        13-L5-E — bande de sécurité basse (C09 §5) : en Épure, 81 px source sous
+        les boutons ne font pas 64 px CSS sous 1321 px de large ; la bande, dans
+        la matière du fond, comble l'écart pour que la carte suivante de
+        l'empilement ne recouvre jamais les boutons. L'Intemporel n'est pas concerné.
+      */}
+      {epure ? <div className={styles.epureBand} aria-hidden="true" data-contributions-band="" /> : null}
+      <ReadingDialog reading={reading} onClose={() => setReading(null)} closeLabel={labels.close} messageFrom={i18n.messageFrom} epure={epure} />
       {viewerOpen && viewing && viewed?.photo ? (
         <ContributionPhotoViewer
           photo={viewed.photo}
@@ -180,49 +212,79 @@ function TextCard({
   content,
   labels,
   onRead,
+  dress,
 }: {
   placement: ContributionScenePlacement;
   card: CardLayout;
   content: ContributionContent | undefined;
   labels: SceneLabels;
   onRead: (r: { author: string; text: string }) => void;
+  dress: ContributionsDress;
 }) {
   const i18n = useContributionsLabels();
   const condolence = card.format === "condolence";
-  const tall = card.format === "story-tall";
-  const paper = condolence ? ASSETS.paper.petrol : tall ? ASSETS.paper.ivory : ASSETS.paper.peach;
-  const bodySize = condolence ? TYPE.condolenceBody : TYPE.storyBody;
+  const w = card.paper.width;
+  const h = card.paper.height;
+  const spec = dress.cards?.[card.format] ?? null;
+  const paper = dress.paper[card.format];
+  const sprig = dress.sprig[card.format];
+  // Épure : corps proportionnels au papier (jetons C09) ; Intemporel : relevé M0.
+  const bodySize = spec ? spec.bodySizeOfH * h : condolence ? TYPE.condolenceBody : TYPE.storyBody;
+  const signatureSize = spec ? spec.signatureSizeOfH.desktop * h : TYPE.signature;
+  const overlineSize = spec?.overline ? spec.overline.sizeOfH * h : TYPE.overline;
   const ornament = card.ornaments[condolence ? 1 : 0];
-  const ruleY = card.format === "story-tall" ? 0.76 : card.format === "story-wide" ? 0.72 : null;
+  const rule = dress.rule[card.format];
+  const glyph = dress.glyph?.card(card.format) ?? null;
   return (
     <div className={styles.cardShadow} style={placedBox(placement, card.paper)}>
       <article
         className={`${styles.card} ${condolence ? styles.condolence : styles.story}`}
-        style={{ backgroundImage: `url(${paper})`, ...(condolence ? {} : { clipPath: deckledEdge(placement.itemId, card.paper.width, card.paper.height) }) }}
+        style={{ backgroundImage: `url(${paper})`, ...(condolence || !dress.deckle ? {} : { clipPath: deckledEdge(placement.itemId, w, h) }) }}
         aria-label={content ? (condolence ? i18n.condolenceOf(content.author) : i18n.storyOf(content.author)) : undefined}
       >
-        {condolence ? <CondolenceFrame /> : null}
-        {condolence && card.ornaments[0] ? <HeartIcon rect={card.ornaments[0]} color={CONTRIBUTIONS_CARD_INK.condolenceSignature} /> : null}
+        {condolence ? dress.condolenceFrame ? <EpureCondolenceFrame color={dress.ink.condolenceFrame} frame={dress.condolenceFrame} className={styles.frameSvg} /> : <CondolenceFrame /> : null}
+        {condolence && card.ornaments[0] ? <HeartIcon rect={card.ornaments[0]} color={dress.ink.condolenceSignature} /> : null}
         {ornament ? (
           // eslint-disable-next-line @next/next/no-img-element -- ornement statique de la carte
-          <img className={styles.cardOrnament} src={condolence ? ASSETS.condolenceSprig : ASSETS.storySprig} alt="" style={box(fitOrnament(ornament, condolence ? 72 / 95 : 87 / 135))} />
+          <img className={styles.cardOrnament} src={sprig.src} alt="" style={box(fitOrnament(ornament, sprig.ratio))} />
         ) : null}
+        {glyph ? <ExpandMark rect={{ x: glyph[0] * w, y: glyph[1] * h, width: (glyph[2] - glyph[0]) * w, height: (glyph[3] - glyph[1]) * h }} color={dress.glyph!.color(card.format)} /> : null}
         {condolence && card.overline ? (
-          <p className={styles.overline} style={{ ...box(card.overline), fontSize: u(TYPE.overline) }}>
+          <p className={styles.overline} style={{ ...box(card.overline), fontSize: u(overlineSize), color: dress.ink.condolenceOverline, ...(spec?.overline ? { letterSpacing: `${spec.overline.tracking}em` } : {}) }}>
             {labels.condolenceOverline}
           </p>
         ) : null}
         {content?.text ? (
-          <ClampedBody rect={card.body} fontSize={bodySize} text={content.text} author={content.author} labels={labels} onRead={onRead} condolence={condolence} />
+          <ClampedBody rect={card.body} fontSize={bodySize} lineHeight={dress.lineHeight[card.format]} color={condolence ? dress.ink.condolence : dress.ink.story} text={content.text} author={content.author} labels={labels} onRead={onRead} inlineReadMore={!spec} />
         ) : null}
-        {ruleY !== null ? <span className={styles.signatureRule} style={{ left: u(card.paper.width * 0.43), width: u(card.paper.width * 0.16), top: u(card.paper.height * ruleY) }} aria-hidden="true" /> : null}
+        {spec && content?.text ? (
+          // Épure (Master C09) : pas de lien « Lire plus » dans la carte ; le texte
+          // se tronque (« … ») et la carte entière ouvre la lecture (repère flèche).
+          <ReadCardButton label={`${labels.readMore} — ${content.author}`} author={content.author} text={content.text} onRead={onRead} />
+        ) : null}
+        {rule !== null ? <span className={styles.signatureRule} style={{ left: u(w * rule.x[0]), width: u(w * (rule.x[1] - rule.x[0])), top: u(h * rule.y), background: dress.ink.storyRule }} aria-hidden="true" /> : null}
         {content ? (
-          <p className={`${styles.signature} ${condolence ? styles.signatureGold : ""}`} style={{ ...box(card.signature), fontSize: u(TYPE.signature) }}>
+          <p className={`${styles.signature} ${condolence ? styles.signatureGold : ""}`} style={{ ...box(card.signature), fontSize: u(signatureSize), color: condolence ? dress.ink.condolenceSignature : dress.ink.storySignature }}>
             {content.author}
           </p>
         ) : null}
       </article>
     </div>
+  );
+}
+
+/** Épure : la carte entière ouvre la lecture (bouton transparent, focus visible). */
+function ReadCardButton({ label, author, text, onRead }: { label: string; author: string; text: string; onRead: (r: { author: string; text: string }) => void }) {
+  return <button type="button" className={styles.readCard} aria-label={label} onClick={() => onRead({ author, text })} />;
+}
+
+/** Repère « agrandir » (Épure, Desktop) : décoratif, la carte entière ouvre la lecture. */
+function ExpandMark({ rect, color }: { rect: Rect; color: string }) {
+  return (
+    <svg className={styles.cardOrnament} viewBox="0 0 24 24" aria-hidden="true" style={box(rect)}>
+      <circle cx="12" cy="12" r="10.2" fill="none" stroke={color} strokeWidth="1.3" />
+      <path d="M8.4 15.6 15.6 8.4M11 8.4h4.6V13" fill="none" stroke={color} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -268,21 +330,26 @@ function fitOrnament(zone: Rect, ratio: number): Rect {
 function ClampedBody({
   rect,
   fontSize,
+  lineHeight,
+  color,
   text,
   author,
   labels,
   onRead,
-  condolence,
+  inlineReadMore = true,
 }: {
   rect: Rect;
   fontSize: number;
+  lineHeight: number;
+  color: string;
   text: string;
   author: string;
   labels: SceneLabels;
   onRead: (r: { author: string; text: string }) => void;
-  condolence: boolean;
+  /** Épure : faux — la lecture passe par la carte entière (voir TextCard). */
+  inlineReadMore?: boolean;
 }) {
-  const capacity = bodyLineCapacity(rect.height, fontSize);
+  const capacity = bodyLineCapacity(rect.height, fontSize, lineHeight);
   const measureRef = useRef<HTMLParagraphElement>(null);
   const [overflowing, setOverflowing] = useState(false);
   useLayoutEffect(() => {
@@ -301,16 +368,16 @@ function ClampedBody({
     };
   }, [capacity, text]);
   // Trop long : dernière ligne réservée à « Lire plus » ; le corps garde sa taille.
-  const lines = overflowing ? Math.max(1, capacity - 1) : capacity;
+  const lines = overflowing && inlineReadMore ? Math.max(1, capacity - 1) : capacity;
   return (
-    <div className={styles.body} style={{ ...box(rect), fontSize: u(fontSize), lineHeight: CONTRIBUTIONS_LINE_HEIGHT, color: condolence ? CONTRIBUTIONS_CARD_INK.condolence : CONTRIBUTIONS_CARD_INK.story }} data-overflowing={overflowing ? "" : undefined}>
+    <div className={styles.body} style={{ ...box(rect), fontSize: u(fontSize), lineHeight, color }} data-overflowing={overflowing ? "" : undefined}>
       <p ref={measureRef} className={styles.bodyMeasure} aria-hidden="true">
         {text}
       </p>
       <p className={styles.bodyText} style={{ WebkitLineClamp: lines }}>
         {text}
       </p>
-      {overflowing ? (
+      {overflowing && inlineReadMore ? (
         <button type="button" className={styles.readMore} onClick={() => onRead({ author, text })}>
           {labels.readMore}
         </button>
@@ -323,11 +390,13 @@ function PolaroidCard({
   placement,
   content,
   onOpen,
+  dress,
 }: {
   placement: ContributionScenePlacement;
   content: ContributionContent | undefined;
   /** A15 — ouvre la photographie en grand ; le Polaroid lui-même n'est pas modifié. */
   onOpen?: (itemId: string, trigger: HTMLElement) => void;
+  dress: ContributionsDress;
 }) {
   const LABELS = useContributionsLabels();
   const recoverPhoto = useContributionsPhotoRecovery();
@@ -336,16 +405,16 @@ function PolaroidCard({
   const photo = content?.photo;
   return (
     <div className={styles.cardShadow} style={placedBox(placement, l.outer)}>
-      <figure className={styles.polaroid} style={{ backgroundImage: `url(${ASSETS.paper.polaroid})` }}>
+      <figure className={styles.polaroid} style={{ backgroundImage: `url(${dress.paper.polaroid})` }}>
         <div className={styles.polaroidWindow} style={box(l.window)}>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- photo de démonstration, cadre calculé par le moteur A13
             <img className={styles.polaroidPhoto} src={photo.src} alt={content?.caption ?? ""} style={box(l.photo)} onError={() => recoverPhoto(placement.itemId)} />
           ) : null}
         </div>
-        <span className={styles.tape} aria-hidden="true" />
+        {dress.tape ? <span className={styles.tape} aria-hidden="true" /> : null}
         {content ? (
-          <figcaption className={styles.caption} style={{ ...box(l.band), fontSize: u(TYPE.caption) }}>
+          <figcaption className={styles.caption} style={{ ...box(l.band), fontSize: u(dress.captionSizeOfH ? dress.captionSizeOfH * l.outer.height : TYPE.caption), color: dress.ink.polaroidCaption }}>
             {content.caption ? <span>{content.caption}</span> : null}
             <span>{content.author}</span>
           </figcaption>
@@ -409,7 +478,7 @@ function QuillIcon() {
   );
 }
 
-function ReadingDialog({ reading, onClose, closeLabel, messageFrom }: { reading: { author: string; text: string } | null; onClose: () => void; closeLabel: string; messageFrom: (name: string) => string }): ReactNode {
+function ReadingDialog({ reading, onClose, closeLabel, messageFrom, epure = false }: { reading: { author: string; text: string } | null; onClose: () => void; closeLabel: string; messageFrom: (name: string) => string; epure?: boolean }): ReactNode {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -418,7 +487,7 @@ function ReadingDialog({ reading, onClose, closeLabel, messageFrom }: { reading:
     if (!reading && d.open) d.close();
   }, [reading]);
   return (
-    <dialog ref={ref} className={styles.reading} onClose={onClose} aria-label={reading ? messageFrom(reading.author) : undefined}>
+    <dialog ref={ref} className={styles.reading} data-theme-variant={epure ? "epure" : undefined} onClose={onClose} aria-label={reading ? messageFrom(reading.author) : undefined}>
       {reading ? (
         <>
           <p className={styles.readingText}>{reading.text}</p>

@@ -23,6 +23,12 @@
   color: #f1e5cc;
 }
 
+/* 13-L5 — Épure : barre ivoire, encre pétrole. */
+.theme-epure .albumBar {
+  background: #faf7f7;
+  color: #12394a;
+}
+
 .back {
   display: inline-flex;
   align-items: center;

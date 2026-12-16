@@ -4,6 +4,8 @@ import type { PolaroidLayout } from "@/lib/memorial/gallery/dynamic-polaroid-lay
 import type { CaptionLayout } from "@/lib/memorial/gallery/caption-layout";
 import { A13_CTA_7PLUS } from "@/config/gallery-a13-multi-state-manifests";
 import { A13_DARK_BACKGROUND, type A13Theme } from "@/config/gallery-a13-dark-material";
+import { GALLERY_EPURE_BACKGROUNDS } from "@/config/gallery-epure-v1";
+import { a13CollectionAttr, useA13Collection } from "./a13-collection";
 import type { Language } from "@/config/languages";
 import { translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, ebGaramondItalic, laBelleAurore } from "@/components/builder/fonts";
@@ -116,17 +118,21 @@ export function A13GalleryScene({
   language,
   qaTitleMaskRects = [],
 }: A13GallerySceneProps) {
+  // 13-L5 — Épure : matière seulement (fond, encres, papier), géométrie Light inchangée.
+  const collection = useA13Collection();
+  const epure = collection === "epure" && theme !== "dark";
   return (
     <div
       className={`${styles.stage} ${laBelleAurore.variable}`}
       data-testid="a13-pilot-scene"
       data-state={stateId}
       {...(theme === "dark" ? { "data-a13-theme": "dark" } : {})}
+      {...(epure ? a13CollectionAttr("epure") : {})}
     >
       <div className={styles.canvas}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={theme === "dark" ? A13_DARK_BACKGROUND.src : A13_DESKTOP_BACKGROUND_SRC}
+          src={theme === "dark" ? A13_DARK_BACKGROUND.src : epure ? GALLERY_EPURE_BACKGROUNDS.desktop.src : A13_DESKTOP_BACKGROUND_SRC}
           alt=""
           aria-hidden="true"
           className={styles.background}
@@ -294,6 +300,14 @@ export function A13GalleryScene({
           </button>
         ) : null}
       </div>
+      {/*
+        13-L5-E — bande de sécurité basse (C09 §5) : sous la scène 7+, dans la
+        matière du fond, pour que la carte suivante de l'empilement ne recouvre
+        jamais le CTA. Hauteur = max(0, 64 px − marge actuelle), la marge étant
+        les 19 px source sous le CTA (941 − 922) à l'échelle rendue. Hors scène :
+        ni la géométrie, ni le solveur, ni le CTA ne bougent.
+      */}
+      {cta ? <div className={styles.ctaBand} aria-hidden="true" data-a13-cta-band="" /> : null}
     </div>
   );
 }

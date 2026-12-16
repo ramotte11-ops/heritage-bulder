@@ -6,7 +6,7 @@ import type { ContributionsTheme } from "@/config/contributions-master-measureme
 import { CONTRIBUTIONS_MOBILE_LAYOUTS } from "@/config/contributions-mobile-v1";
 import type { ContributionsAlbumFrame } from "@/config/contributions-album-v1";
 import { translate } from "@/lib/i18n/translate";
-import { solveContributionsScene, type ContributionSceneItem } from "@/lib/memorial/contributions/contributions-scene";
+import { contributionsViewAllFrom, solveContributionsScene, type ContributionSceneItem } from "@/lib/memorial/contributions/contributions-scene";
 import { createContributionsAlbumComposer, type ContributionsAlbumComposer, type ContributionsAlbumResult } from "@/lib/memorial/contributions/contributions-album";
 import { ContributionsSceneDesktop, type ContributionContent } from "./ContributionsSceneDesktop";
 import { ContributionsSceneMobileP1 } from "./ContributionsSceneMobileP1";
@@ -115,8 +115,8 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
       ? solveContributionsScene(visible, { frame: "desktop", theme })
       : solveContributionsScene(visible, { frame: "mobile", theme, geometry: CONTRIBUTIONS_MOBILE_LAYOUTS["grille-2x2"].geometry[theme] });
   }, [frame, items, sceneItems, theme]);
-  // « Voir tous » suit la règle PO sur le TOTAL (dès 4), pas sur la tranche visible.
-  const viewAll = items.length >= 4;
+  // « Voir tous » suit la règle PO sur le TOTAL (Intemporel dès 4, Épure dès 5), pas sur la tranche visible.
+  const viewAll = items.length >= contributionsViewAllFrom(theme);
 
   // Composition PROGRESSIVE : les premières planches à l'ouverture (l'écran est rempli
   // aussitôt), les suivantes par tranches de quelques ms, sans bloquer la page.

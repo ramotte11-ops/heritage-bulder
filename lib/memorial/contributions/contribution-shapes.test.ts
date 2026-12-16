@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CONTRIBUTIONS_COMMON_FORMATS, CONTRIBUTIONS_MASTER_ITEMS, type ContributionsFormat, type ContributionsTheme } from "@/config/contributions-master-measurements";
+import { CONTRIBUTIONS_COMMON_FORMATS, CONTRIBUTIONS_MASTER_ITEMS, type ContributionsFormat, type ContributionsIntemporelTheme } from "@/config/contributions-master-measurements";
 import type { Point } from "@/lib/memorial/gallery/dynamic-polaroid-qa";
 import { cardLayout, cardPaperSize, cardShape, polaroidShape, type ContributionTextFormat } from "@/lib/memorial/contributions/contribution-shapes";
 import { contributionAnchorSlot } from "@/lib/memorial/contributions/contributions-scene";
 
 const FRAMES: ContributionsFormat[] = ["desktop", "mobile"];
-const THEMES: ContributionsTheme[] = ["light", "dark"];
+const THEMES: ContributionsIntemporelTheme[] = ["light", "dark"];
 const TEXT_FORMATS: ContributionTextFormat[] = ["condolence", "story-tall", "story-wide"];
 const SOURCE = { condolence: "C1", "story-tall": "R1", "story-wide": "R2" } as const;
 

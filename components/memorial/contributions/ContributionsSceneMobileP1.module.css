@@ -260,3 +260,47 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* ── 13-L5 — habit Épure (jetons C09) ─────────────────────────────────── */
+
+[data-theme-variant="epure"] .caption {
+  font-family: var(--font-heritage-contributions-signature), "Brush Script MT", cursive;
+  line-height: 1.25;
+}
+
+[data-theme-variant="epure"] .cardButton:focus-visible {
+  outline-color: #d3583b;
+}
+
+.reading[data-theme-variant="epure"]::backdrop {
+  background: rgba(1, 33, 48, 0.59);
+}
+
+.reading[data-theme-variant="epure"] .sheetStory {
+  border: 1.6px solid #01505a;
+  border-radius: 6px;
+  color: #143140;
+}
+
+.reading[data-theme-variant="epure"] .sheetSignature:not(.signatureGold) {
+  color: #0c2839;
+}
+
+.reading[data-theme-variant="epure"] .sheetCondolence .sheetSignature {
+  color: #fbd87c;
+}
+
+.reading[data-theme-variant="epure"] .sheetOverline {
+  color: #fcfdfd;
+  letter-spacing: 0.1em;
+}
+
+.reading[data-theme-variant="epure"] .close {
+  background: #01505a;
+  border-color: #01505a;
+  color: #f8fafa;
+}
+
+.reading[data-theme-variant="epure"] .close:focus-visible {
+  outline-color: #d3583b;
+}

@@ -6,6 +6,7 @@ import {
   CONTRIBUTIONS_FRAMES,
   CONTRIBUTIONS_TYPOGRAPHY,
   type ContributionsFormat,
+  type ContributionsIntemporelTheme,
   type ContributionsTheme,
 } from "@/config/contributions-master-measurements";
 import { CONTRIBUTIONS_EMPTY_CARD_ORNAMENTS, CONTRIBUTIONS_PALETTE, CONTRIBUTIONS_RENDER_ASSETS as ASSETS, type ContributionsEmptyCardOrnament } from "@/config/contributions-render-v1";
@@ -13,6 +14,7 @@ import desktop from "./ContributionsSceneDesktop.module.css";
 import mobile from "./ContributionsSceneMobile.module.css";
 import styles from "./ContributionsSceneEmpty.module.css";
 import { useContributionsLabels } from "./contributions-labels-context";
+import { ContributionsSceneEmptyEpure } from "./ContributionsSceneEmptyEpure";
 
 /**
  * M8-E3 — l'état public SANS contribution (Masters M0 « état vide »).
@@ -60,7 +62,13 @@ const fromBox = (b: { x0: number; y0: number; x1: number; y1: number }): CSSProp
   height: u(b.y1 - b.y0),
 });
 
-export function ContributionsSceneEmpty({ frame, theme, title, subtitle, closing }: ContributionsSceneEmptyProps) {
+export function ContributionsSceneEmpty(props: ContributionsSceneEmptyProps) {
+  // 13-L5 : Épure, sa propre composition dynamique (aucun Master d'état vide Épure).
+  if (props.theme === "epure") return <ContributionsSceneEmptyEpure frame={props.frame} title={props.title} subtitle={props.subtitle} />;
+  return <ContributionsSceneEmptyIntemporel {...props} theme={props.theme} />;
+}
+
+function ContributionsSceneEmptyIntemporel({ frame, theme, title, subtitle, closing }: ContributionsSceneEmptyProps & { theme: ContributionsIntemporelTheme }) {
   const labels = useContributionsLabels();
   const chrome = CONTRIBUTIONS_CHROME.empty[frame][theme];
   const palette = CONTRIBUTIONS_PALETTE[theme];

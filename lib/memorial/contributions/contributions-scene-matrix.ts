@@ -1,11 +1,11 @@
 import { expect } from "vitest";
-import { CONTRIBUTIONS_CARD_BAND, type ContributionsFormat, type ContributionsTheme } from "@/config/contributions-master-measurements";
+import type { ContributionsFormat, ContributionsTheme } from "@/config/contributions-master-measurements";
 import { visibleFraction } from "@/lib/memorial/album/album-group-solver";
 import { convexIntersectionArea } from "@/lib/memorial/gallery/dynamic-polaroid-qa";
-import { cardPaperSize } from "@/lib/memorial/contributions/contribution-shapes";
 import {
   CONTRIBUTIONS_SCENE_SEARCH,
-  contributionsForbiddenZones,
+  forbiddenZonesOf,
+  masterGeometry,
   solveContributionsScene,
   type ContributionKind,
   type ContributionSceneItem,
@@ -47,14 +47,16 @@ export function itemsOf(seq: string, photo: { width: number; height: number } = 
 const MOBILE_THREE_CONDOLENCES = ["CCC", "CCCC", "CCCP", "CCCR", "CCPC", "CCRC", "CPCC", "CRCC", "PCCC", "RCCC"] as const;
 
 export const EXPECTED_STOPS: Record<ContributionsFormat, Record<ContributionsTheme, readonly string[]>> = {
-  desktop: { light: [], dark: [] },
-  mobile: { light: MOBILE_THREE_CONDOLENCES, dark: MOBILE_THREE_CONDOLENCES },
+  desktop: { light: [], dark: [], epure: [] },
+  mobile: { light: MOBILE_THREE_CONDOLENCES, dark: MOBILE_THREE_CONDOLENCES, epure: [] },
 };
 
 /** Invariants artistiques et d'accessibilité d'une scène résolue. */
 export function expectSceneInvariants(r: ContributionsSceneResult, items: readonly ContributionSceneItem[]) {
-  const zones = contributionsForbiddenZones(r.frame);
-  const band = CONTRIBUTIONS_CARD_BAND[r.frame];
+  // 13-L5 : zones, bande et formats de la géométrie du thème (identiques en Light et Dark).
+  const g = masterGeometry(r.frame, r.theme);
+  const zones = forbiddenZonesOf(g);
+  const band = g.band;
   // Chaque contribution visible est posée une fois, avec SA forme.
   expect(r.placements.map((p) => p.itemId).sort()).toEqual(items.slice(0, 4).map((i) => i.id).sort());
   for (const p of r.placements) {
@@ -64,7 +66,7 @@ export function expectSceneInvariants(r: ContributionsSceneResult, items: readon
     if (item.kind === "story") expect(["story-tall", "story-wide"]).toContain(p.format);
     if (item.kind === "photo") expect(p.format).toBe("polaroid");
     if (p.layout.kind === "card") {
-      const size = cardPaperSize(p.layout.card.format, r.frame);
+      const size = g.formats[p.layout.card.format];
       expect([p.layout.card.paper.width, p.layout.card.paper.height]).toEqual([size.width, size.height]);
       expect(p.scale).toBe(1);
     } else expect(p.scale).toBeGreaterThanOrEqual(CONTRIBUTIONS_SCENE_SEARCH.polaroidScale.hard[0] - 1e-9);
