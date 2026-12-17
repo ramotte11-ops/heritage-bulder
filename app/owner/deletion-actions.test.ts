@@ -21,7 +21,6 @@ beforeEach(() => {
   vi.stubEnv("HERITAGE_MEMORIAL_DELETION", "enabled");
   vi.stubEnv("HERITAGE_DELETION_REGISTER_EPOCH", memorial);
   vi.stubEnv("HERITAGE_DELETION_BLOBS_SITE", intent);
-  vi.stubEnv("HERITAGE_DELETION_BLOBS_TOKEN", "local-fixture");
   vi.stubEnv("HERITAGE_DELETION_RECEIPT_KEY", "a".repeat(64));
   mocks.actor.mockResolvedValue(owner);
 });
@@ -79,7 +78,7 @@ describe("owner deletion action", () => {
   });
 
   it("refuses preparation when the register environment is incomplete", async () => {
-    vi.stubEnv("HERITAGE_DELETION_BLOBS_TOKEN", "");
+    vi.stubEnv("HERITAGE_DELETION_BLOBS_SITE", "");
     expect(await action(memorial, "draft", "fr", "confirm", intent)).toEqual({ outcome: "unavailable" });
     expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.resume).not.toHaveBeenCalled();

@@ -3,8 +3,14 @@ import { spawnSync } from "node:child_process";
 import { deletionDigest, deletionKey, deletionUuid, emptyDeletionDigest, openDeletionReceipt, readDeletionEvidence, registerNextDeletion, signDeletionEvidence,
   verifyDeletionRestore } from "../../lib/owner/deletion-ledger.ts";
 import { deletionRegisterConfiguration } from "../../lib/owner/deletion-register-configuration.ts";
-import { netlifyDeletionRegister } from "../../lib/owner/netlify-deletion-register.ts";
+import { netlifyDeletionRegister, operatorDeletionRegisterAccess } from "../../lib/owner/netlify-deletion-register.ts";
 import { cleanupScopeSha256, ordinaryCleanupProof, verifyOrdinaryCleanupProof } from "../../lib/media/ordinary-cleanup-proof.mjs";
+
+// Operator workstation only: HERITAGE_RECOVERY_BLOBS_TOKEN is created for the
+// intervention and revoked afterwards. The hosted runtime never holds it.
+function operatorRegister() {
+  return netlifyDeletionRegister(process.env, undefined, operatorDeletionRegisterAccess());
+}
 
 function needed(name) {
   const value = process.env[name];
@@ -62,7 +68,7 @@ async function main() {
       from public.memorial_deletion_register where singleton and epoch=${sqlLiteral(epoch)} and not exists(
         select from public.memorial_deletion_operations where finalized_at is null);`));
     if (!Number.isSafeInteger(tip.rank) || tip.rank < 0 || tip.rank === Number.MAX_SAFE_INTEGER) throw new Error("Invalid rank");
-    const register = netlifyDeletionRegister();
+    const register = operatorRegister();
     let seen = emptyDeletionDigest;
     if (tip.rank > 0) {
       const envelope = await register.read(epoch, tip.rank);
@@ -86,7 +92,7 @@ async function main() {
       const head = JSON.parse(runSql(source, `select jsonb_build_object('id',id,'rank',rank,'envelope',envelope)
         from public.memorial_deletion_operations where finalized_at is null and receipt_failure='conflict' limit 1;`));
       if (!deletionUuid(head.id) || openDeletionReceipt(config.key, epoch, head.rank, head.envelope).id !== head.id ||
-          await netlifyDeletionRegister().read(epoch, head.rank) !== head.envelope) throw new Error("Register conflict persists");
+          await operatorRegister().read(epoch, head.rank) !== head.envelope) throw new Error("Register conflict persists");
       const parameters = [epoch,config.digest,head.id,deletionDigest(head.envelope)].map(sqlLiteral).join(",");
       if (runSql(source, `select public.resolve_memorial_deletion_receipt_conflict_v1(${parameters});`) !== "t") {
         throw new Error("Register conflict resolution refused");
@@ -107,7 +113,7 @@ async function main() {
         async finish(value, id, digest) {
           return runSql(source, `select public.finish_memorial_deletion_receipt_v2(${[value,config.digest,id,digest].map(sqlLiteral).join(",")});`) === "t";
         },
-      }, netlifyDeletionRegister(), epoch, config.key);
+      }, operatorRegister(), epoch, config.key);
       process.stdout.write(JSON.stringify({ resumed: resumed !== null }) + "\n");
       return;
     }
@@ -123,7 +129,7 @@ async function main() {
   const signedCut = readFileSync(needed("HERITAGE_RECOVERY_CUT_FILE"), "utf8").trim();
   const candidate = readDeletionEvidence(publicKey, "cut", signedCut);
   if (candidate?.target !== target.origin || candidate?.epoch !== epoch) throw new Error("Cut is for a different recovery target");
-  const { cut, receipts } = await verifyDeletionRestore(netlifyDeletionRegister(), deletionKey(process.env.HERITAGE_DELETION_RECEIPT_KEY),
+  const { cut, receipts } = await verifyDeletionRestore(operatorRegister(), deletionKey(process.env.HERITAGE_DELETION_RECEIPT_KEY),
     publicKey, signedCut, incident);
   const scope = [sqlLiteral(incident), sqlLiteral(cut.epoch), String(cut.rank), sqlLiteral(cut.digest)].join(",");
   if (command === "replay") {
