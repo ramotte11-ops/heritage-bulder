@@ -239,6 +239,8 @@ $DB -f "$REPO_ROOT/scripts/db/voluntary-withdrawal-contract.sql"
 
 echo "== 11-E.3-A: guarded purge and combined photo cleanup =="
 $DB -f "$REPO_ROOT/scripts/db/deletion-register-fixture.sql"
+# Chef 15 B3: copy of the register as the fixture leaves it (rank 0, qualified).
+$PSQL -d postgres -c "create database heritage_register_requalify template $DB_NAME;" >/dev/null
 $DB -f "$REPO_ROOT/scripts/db/deletion-register-contract.sql"
 $DB -f "$REPO_ROOT/scripts/db/ordinary-cleanup-ack-contract.sql"
 $PSQL -d postgres -c "create database heritage_register_concurrency template $DB_NAME;"
@@ -293,6 +295,7 @@ end;
 $test$;
 SQL
 $PSQL -d postgres -c "drop database heritage_register_concurrency;"
+source "$REPO_ROOT/scripts/db/deletion-requalification-contract.sh"
 $DB -f "$REPO_ROOT/scripts/db/purge-hardening-contract.sql"
 $DB -f "$REPO_ROOT/scripts/db/purge-consolidation-contract.sql"
 
