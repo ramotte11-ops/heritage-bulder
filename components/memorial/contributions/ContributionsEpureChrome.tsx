@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Box } from "@/config/contributions-master-measurements";
 import { CONTRIBUTIONS_EPURE_FILES as FILES, CONTRIBUTIONS_EPURE_INK as INK, type EpureChrome, type EpureLine } from "@/config/contributions-epure-v1";
 import styles from "./ContributionsEpureChrome.module.css";
+import { LeaveMessageAction } from "./LeaveMessageAction";
 
 /**
  * 13-L5 — en-tête et actions de la scène Épure (jetons C09) : emblème entre
@@ -102,11 +103,11 @@ export function EpureActions({
   const leave = viewAll ? chrome.leave : chrome.leaveAlone;
   return (
     <>
-      <button type="button" className={styles.primary} style={{ ...fromBox(leave), fontSize: u(chrome.buttonText) }} data-action="leave-message">
+      <LeaveMessageAction className={styles.primary} style={{ ...fromBox(leave), fontSize: u(chrome.buttonText) }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- pictogramme statique du bouton */}
         <img className={styles.quill} src={FILES.quill} alt="" />
         <span>{labels.leaveMessage}</span>
-      </button>
+      </LeaveMessageAction>
       {viewAll ? (
         <button
           type="button"

@@ -20,11 +20,20 @@ describe("M4.1 Contributions — règle d'affichage de la PO", () => {
     [1, "contributions", 1, false],
     [2, "contributions", 2, false],
     [3, "contributions", 3, false],
-    [4, "contributions", 4, true],
+    // 13-L6 (arbitrage PO) : quatre visibles, « Voir tous » à partir de la cinquième.
+    [4, "contributions", 4, false],
     [5, "contributions", 4, true],
     [40, "contributions", 4, true],
   ] as const)("%i contribution(s) → %s, %i visible(s), « Voir tous » %s", (n, state, visible, viewAll) => {
     expect(contributionsSceneVisibility(n)).toEqual({ state, visibleCount: visible, viewAll });
+  });
+
+  it("13-L6 : Intemporel (Light, Dark) et Épure partagent la même règle", () => {
+    for (const n of [0, 1, 3, 4, 5, 9]) {
+      const ref = contributionsSceneVisibility(n, "epure");
+      expect(contributionsSceneVisibility(n, "light")).toEqual(ref);
+      expect(contributionsSceneVisibility(n, "dark")).toEqual(ref);
+    }
   });
 
   it("0 contribution : état vide, aucun placement, aucune résolution", () => {

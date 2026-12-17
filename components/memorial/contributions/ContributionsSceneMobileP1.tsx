@@ -9,6 +9,7 @@ import type { ContributionScenePlacement } from "@/lib/memorial/contributions/co
 import type { ContributionContent } from "./ContributionsSceneDesktop";
 import { PreviewCard, PreviewPolaroid, ReadingSheet, type OpenedContribution } from "./ContributionCards";
 import { useContributionsLabels } from "./contributions-labels-context";
+import { LeaveMessageAction } from "./LeaveMessageAction";
 import base from "./ContributionsSceneMobile.module.css";
 import { CONTRIBUTIONS_EPURE_CHROME } from "@/config/contributions-epure-v1";
 import { ContributionsDressProvider } from "./contributions-dress";
@@ -138,10 +139,10 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
         {epure ? <EpureActions chrome={epureChrome} viewAll={viewAll} labels={{ leaveMessage: LABELS.leaveMessage, viewAll: LABELS.viewAll }} onViewAll={onViewAll} /> : null}
         {epure ? null : (
         <>
-        <button type="button" className={base.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: px(TYPE.button) }} data-action="leave-message">
+        <LeaveMessageAction className={base.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: px(TYPE.button) }}>
           <QuillIcon />
           <span>{LABELS.leaveMessage}</span>
-        </button>
+        </LeaveMessageAction>
         {viewAll ? (
           <button type="button" className={base.secondaryAction} style={{ ...fromBox(chrome.viewAllButton), fontSize: px(TYPE.viewAll) }} data-action="view-all" onClick={onViewAll ? (e) => onViewAll(e.currentTarget) : undefined}>
             <span>{LABELS.viewAll}</span>

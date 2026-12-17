@@ -591,6 +591,7 @@ export const en: Record<TranslationKey, string> = {
   "contributionsScene.emptyWelcome": "This space will welcome the thoughts, memories and words of loved ones.",
   "contributionsScene.emptyInvitation": "Leave the first message in their memory.",
   "contributionsScene.leaveMessage": "Leave a message",
+  "contributionsScene.previewLeaveNote": "Your loved ones will be able to leave a message from your published memorial.",
   "contributionsScene.viewAll": "See all messages",
   "contributionsScene.readMore": "Read more",
   "contributionsScene.close": "Close",

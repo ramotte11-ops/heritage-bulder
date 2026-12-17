@@ -115,15 +115,24 @@ describe("M6 Contributions — hôte scène ↔ Album", () => {
     expect(document.activeElement).toBe(viewAll);
   });
 
-  it("règle PO inchangée : 1 à 3 contributions, pas de « Voir tous » ; dès 4, l'Album est accessible", () => {
-    for (const n of [1, 2, 3]) {
+  it("règle PO (13-L6) : 1 à 4 contributions, pas de « Voir tous » ; dès 5, l'Album est accessible", () => {
+    for (const n of [1, 2, 3, 4]) {
       const { items, contents } = demo("CRP", n);
       render(<ContributionsSection theme="dark" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />);
       expect(screen.queryByRole("button", { name: /Voir tous les messages/ })).toBeNull();
       cleanup();
     }
-    const { items, contents } = demo("CRP", 4);
+    const { items, contents } = demo("CRP", 5);
     render(<ContributionsSection theme="dark" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />);
+    expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
+  });
+
+  it("13-L6 : « Voir tous » suit le total publié décidé par l'hôte, pas la tranche déjà lue", () => {
+    const { items, contents } = demo("CRP", 4);
+    render(<ContributionsSection theme="light" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} viewAll />);
+    expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
+    cleanup();
+    render(<ContributionsSection theme="light" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} albumHasMore />);
     expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
   });
 });

@@ -101,6 +101,22 @@ describe("M7 — ContributionsPreparation", () => {
     expect(view.container.querySelector("[data-contributions-scene]")?.getAttribute("data-contributions-scene")).toBe("mobile");
   });
 
+  it("13-L6 : aperçu privé — aucun « Laisser un message » inactif, une indication discrète à sa place (Desktop et Mobile)", () => {
+    if (typeof window.matchMedia !== "function") window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+    for (const desktop of [true, false]) {
+      vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: desktop && query === "(min-width: 64rem)", media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }) as MediaQueryList);
+      const view = render(<Host />);
+      fireEvent.click(sw("condolences"));
+      expect(view.container.querySelectorAll("[data-contribution]").length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: translate("fr", "contributionsScene.leaveMessage") })).toBeNull();
+      expect(view.container.querySelector('[data-action="leave-message"]')).toBeNull();
+      const note = view.container.querySelector<HTMLElement>("[data-leave-message-note]");
+      expect(note?.textContent).toBe("Vos proches pourront laisser un message depuis votre hommage publié.");
+      cleanup();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("hors du français : aucun texte de scène non validé, un message neutre à la place", () => {
     const view = render(<Host language="en" />);
     expect(view.container.querySelector("[data-contributions-scene]")).toBeNull();

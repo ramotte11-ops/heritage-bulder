@@ -722,6 +722,7 @@ export const TRANSLATION_KEYS = [
   "contributionsScene.emptyWelcome",
   "contributionsScene.emptyInvitation",
   "contributionsScene.leaveMessage",
+  "contributionsScene.previewLeaveNote",
   "contributionsScene.viewAll",
   "contributionsScene.readMore",
   "contributionsScene.close",

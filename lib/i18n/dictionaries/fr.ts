@@ -577,6 +577,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "contributionsScene.emptyWelcome": "Cet espace accueillera les pensées, les souvenirs et les mots des proches.",
   "contributionsScene.emptyInvitation": "Laissez le premier message en sa mémoire.",
   "contributionsScene.leaveMessage": "Laisser un message",
+  "contributionsScene.previewLeaveNote": "Vos proches pourront laisser un message depuis votre hommage publié.",
   "contributionsScene.viewAll": "Voir tous les messages",
   "contributionsScene.readMore": "Lire plus",
   "contributionsScene.close": "Fermer",

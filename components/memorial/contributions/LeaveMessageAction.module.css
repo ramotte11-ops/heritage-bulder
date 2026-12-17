@@ -1,0 +1,25 @@
+/*
+ * 13-L6 — indication d'aperçu à la place de « Laisser un message » : même
+ * cadre que le bouton du Master (position, largeur, hauteur), sans fond ni
+ * bordure, texte plus petit et en italique, dans l'encre de la rubrique.
+ */
+.note {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 0.5em;
+  text-align: center;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-style: italic;
+  color: var(--text, #3a3029);
+  pointer-events: none;
+}
+
+.noteText {
+  font-size: 0.68em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}

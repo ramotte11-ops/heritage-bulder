@@ -66,6 +66,12 @@ export interface ContributionsSectionProps {
    */
   albumHasMore?: boolean;
   onAlbumEndReached?: () => void;
+  /**
+   * 13-L6 — décision « Voir tous » prise par l'hôte sur le TOTAL publié
+   * (`contributionsPublicState`). Absente (pilotes, tests M5–M7) : la règle
+   * de la collection appliquée à `items`, ou d'autres pages annoncées.
+   */
+  viewAll?: boolean;
 }
 
 type View = "scene" | "album";
@@ -84,7 +90,7 @@ const ALBUM_FIRST_BUDGET_MS = 24;
 const ALBUM_SLICE_BUDGET_MS = 8;
 const ALBUM_SLICE_MAX_PLATES = 3;
 
-export function ContributionsSection({ theme, items, contents, title, subtitle, closing, language = "fr", sceneItems, closingEmpty, albumHasMore = false, onAlbumEndReached }: ContributionsSectionProps) {
+export function ContributionsSection({ theme, items, contents, title, subtitle, closing, language = "fr", sceneItems, closingEmpty, albumHasMore = false, onAlbumEndReached, viewAll: viewAllFromHost }: ContributionsSectionProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -114,8 +120,9 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
       ? solveContributionsScene(visible, { frame: "desktop", theme })
       : solveContributionsScene(visible, { frame: "mobile", theme, geometry: CONTRIBUTIONS_MOBILE_LAYOUTS["grille-2x2"].geometry[theme] });
   }, [frame, items, sceneItems, theme]);
-  // « Voir tous » suit la règle PO sur le TOTAL (Intemporel dès 4, Épure dès 5), pas sur la tranche visible.
-  const viewAll = items.length >= contributionsViewAllFrom(theme);
+  // « Voir tous » suit la règle PO sur le TOTAL (dès 5 dans les deux collections, 13-L6), pas sur la
+  // tranche déjà lue : l'hôte public le décide sur le total ; sinon, d'autres pages annoncées comptent.
+  const viewAll = viewAllFromHost ?? (items.length >= contributionsViewAllFrom(theme) || albumHasMore);
 
   // Composition PROGRESSIVE : les premières planches à l'ouverture (l'écran est rempli
   // aussitôt), les suivantes par tranches de quelques ms, sans bloquer la page.

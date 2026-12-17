@@ -12,6 +12,7 @@ import type { Rect } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
 import type { ContributionScenePlacement } from "@/lib/memorial/contributions/contributions-scene";
 import type { CardLayout } from "@/lib/memorial/contributions/contribution-shapes";
 import { useContributionsLabels } from "./contributions-labels-context";
+import { LeaveMessageAction } from "./LeaveMessageAction";
 import { useContributionsPhotoRecovery } from "./contributions-photo-recovery";
 import { ContributionPhotoViewer } from "./ContributionPhotoViewer";
 import { CONTRIBUTIONS_EPURE_BODY_MIN_SCALE, CONTRIBUTIONS_EPURE_CHROME, CONTRIBUTIONS_EPURE_FILES } from "@/config/contributions-epure-v1";
@@ -155,10 +156,10 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
         {epure ? <EpureActions chrome={epureChrome} viewAll={viewAll} labels={labels} onViewAll={onViewAll} /> : null}
         {epure ? null : (
         <>
-        <button type="button" className={styles.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: u(TYPE.button) }} data-action="leave-message">
+        <LeaveMessageAction className={styles.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: u(TYPE.button) }}>
           <QuillIcon />
           <span>{labels.leaveMessage}</span>
-        </button>
+        </LeaveMessageAction>
         {viewAll && chrome.viewAllButton ? (
           <button type="button" className={styles.secondaryAction} style={{ ...fromBox(chrome.viewAllButton), fontSize: u(TYPE.viewAll) }} onClick={onViewAll ? (e) => onViewAll(e.currentTarget) : undefined}>
             <span>{labels.viewAll}</span>

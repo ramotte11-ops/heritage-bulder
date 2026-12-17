@@ -22,8 +22,9 @@ import { cardLayout, cardPaperSize, cardShape, polaroidShape, type CardZones, ty
  * nouveau moteur ni nouveau Master.
  *
  * 1. Règle d'affichage PO (et elle seule) : 0 → état vide validé ; 1 à 3 →
- *    toutes visibles, pas d'accès à la collection ; dès 4 → « Voir tous les
- *    messages » ; au-delà de 4 → quatre dans la scène. Les quatre sont celles
+ *    toutes visibles, pas d'accès à la collection ; 4 → les quatre, sans
+ *    « Voir tous » ; dès 5 → quatre dans la scène et « Voir tous les
+ *    messages » (13-L6, harmonisé avec Épure). Les quatre sont celles
  *    que l'appelant place en tête : ce module n'en choisit aucune.
  * 2. Décision PO O-A : les emplacements du Master (R1, C1, R2, P1) ne sont
  *    plus réservés à un type, ce sont des ANCRAGES (centre, inclinaison,
@@ -70,8 +71,14 @@ export interface ContributionSceneItem {
 
 /** Nombre maximal de contributions dans la scène principale. */
 export const CONTRIBUTIONS_SCENE_CAPACITY = 4;
-/** Nombre de contributions à partir duquel « Voir tous les messages » apparaît. */
-export const CONTRIBUTIONS_VIEW_ALL_FROM = 4;
+/**
+ * Nombre de contributions à partir duquel « Voir tous les messages » apparaît.
+ * 13-L6 (arbitrage PO du 17/12/2026) : harmonisé sur Épure — quatre visibles
+ * dans la scène, « Voir tous » à partir de la CINQUIÈME contribution publique
+ * autorisée, dans les deux collections (auparavant 4 en Intemporel : le bouton
+ * menait à un Album qui ne montrait rien de plus que la scène).
+ */
+export const CONTRIBUTIONS_VIEW_ALL_FROM = 5;
 
 export interface ContributionsSceneVisibility {
   state: "empty" | "contributions";
@@ -80,9 +87,9 @@ export interface ContributionsSceneVisibility {
 }
 
 /**
- * 13-L5 — seuil de « Voir tous les messages » d'une collection : Intemporel
- * dès 4 (règle M5, inchangée) ; Épure à partir de la cinquième (mission L5 :
- * quatre contributions visibles, « Voir plus » dès la cinquième).
+ * 13-L5 — seuil de « Voir tous les messages » d'une collection. 13-L6 : les
+ * deux collections partagent désormais la même règle (dès la cinquième) ; la
+ * fonction reste le point d'entrée unique par collection.
  */
 export function contributionsViewAllFrom(theme?: ContributionsTheme): number {
   return theme === "epure" ? CONTRIBUTIONS_EPURE_VIEW_ALL_FROM : CONTRIBUTIONS_VIEW_ALL_FROM;

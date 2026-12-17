@@ -20,6 +20,7 @@ import type { ContributionContent } from "./ContributionsSceneDesktop";
 import { ContributionsLabelsProvider } from "./contributions-labels-context";
 import { useContributionsHost, useLivePublicContributions } from "./contributions-host";
 import { ContributionsPhotoRecoveryProvider } from "./contributions-photo-recovery";
+import { PreviewLeaveNoteProvider } from "./LeaveMessageAction";
 
 /**
  * M8-E6-F — « La lettre des proches » et son transport réel, chargés
@@ -42,8 +43,9 @@ const EPURE_FONTS = `${SCENE_FONTS} ${avisNameSerif.variable}`;
  *  - Page publique (hôte `public`) : les contributions RÉELLES, filtrées par
  *    les catégories EN VIGUEUR (O9) :
  *      0 publiée → Master M0 de l'état vide ;
- *      1 à 3     → toutes, sans « Voir tous » ;
- *      4 et plus → scène M5 (sélection O8) et « Voir tous » → Album P1.
+ *      1 à 4     → toutes, sans « Voir tous » ;
+ *      5 et plus → scène M5 (sélection O8) et « Voir tous » → Album P1
+ *                  (13-L6 : même seuil en Intemporel et en Épure).
  *    Aucune catégorie en vigueur → aucune rubrique.
  * Scènes, Album, Light/Dark, animations et pile des cartes : les composants
  * M4–M6 tels quels.
@@ -191,6 +193,8 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
       onClick={deposit ? onSectionClick : undefined}
     >
       <ContributionsLabelsProvider value={labels}>
+        {/* 13-L6 — aperçu privé du propriétaire : pas de dépôt, une indication à la place du bouton. */}
+        <PreviewLeaveNoteProvider value={host.mode === "public" && host.ownerPreview ? translate(language, "contributionsScene.previewLeaveNote") : null}>
         <ContributionsPhotoRecoveryProvider value={live.recoverPhoto}>
         <ContributionsSection
           theme={theme}
@@ -204,8 +208,10 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
           language={language}
           albumHasMore={live.hasMore}
           onAlbumEndReached={live.loadNextPage}
+          viewAll={publicView.state.kind === "contributions" && publicView.state.viewAll}
         />
         </ContributionsPhotoRecoveryProvider>
+        </PreviewLeaveNoteProvider>
       </ContributionsLabelsProvider>
       {writing && deposit && live.initial ? (
         <PublicDepositLetter

@@ -26,11 +26,11 @@ describe("M5-B Contributions — prototype Mobile", () => {
     for (const t of ["light", "dark"] as const) for (const src of [CONTRIBUTIONS_MOBILE_BACKGROUND[t].top, CONTRIBUTIONS_MOBILE_BACKGROUND[t].middle, CONTRIBUTIONS_MOBILE_BACKGROUND[t].bottom]) expect(existsSync(path.join(process.cwd(), "public", src)), src).toBe(true);
   });
 
-  it("colonne, quatre contributions : quatre identités graphiques, deux boutons", () => {
+  it("colonne, quatre contributions : quatre identités graphiques, « Laisser un message » sans « Voir tous » (13-L6)", () => {
     const view = renderMobile("colonne", "RCRP", "dark");
     expect(view.container.querySelectorAll("[data-contribution]")).toHaveLength(4);
     expect(screen.getByRole("button", { name: "Laisser un message" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Voir tous les messages/ })).toBeNull();
   });
 
   it("le corps du texte est en px CSS fixes (jamais réduit avec la largeur)", () => {

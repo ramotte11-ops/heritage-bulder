@@ -147,6 +147,32 @@ describe("M8-E3 — Aperçu du Builder : démonstration seulement (O10)", () => 
 });
 
 
+describe("13-L6 — dépôt depuis l'aperçu privé", () => {
+  const four = () => initial([cond("a", 1), story("b", 2), cond("c", 3), photo("d", 4)]);
+  it("aperçu propriétaire : l'indication remplace le bouton inactif (FR/EN/ES)", () => {
+    const notes = {
+      fr: "Vos proches pourront laisser un message depuis votre hommage publié.",
+      en: "Your loved ones will be able to leave a message from your published memorial.",
+      es: "Sus seres queridos podrán dejar un mensaje desde su homenaje publicado.",
+    } as const;
+    for (const language of ["fr", "en", "es"] as const) {
+      const view = render(<ContributionsV1Section skinVariant="dark" language={language} displayName="Élise Martin" features={ALL} />, {
+        wrapper: ({ children }: { children: ReactNode }) => <PublicContributionsProvider initial={four()} ownerPreview>{children}</PublicContributionsProvider>,
+      });
+      expect(view.container.querySelector('[data-contributions-host="owner-preview"]')).not.toBeNull();
+      expect(view.container.querySelector('[data-action="leave-message"]')).toBeNull();
+      expect(view.container.querySelector("[data-leave-message-note]")?.textContent).toBe(notes[language]);
+      cleanup();
+    }
+  });
+
+  it("page publique : le bouton « Laisser un message » des Masters, sans indication", () => {
+    const view = renderPublic(four());
+    expect(view.container.querySelector('[data-action="leave-message"]')).not.toBeNull();
+    expect(view.container.querySelector("[data-leave-message-note]")).toBeNull();
+  });
+});
+
 describe("M8-E3 — pagination progressive et liens expirés", () => {
   it("pagination réelle : rien n'est lu d'avance ; les pages suivantes arrivent quand l'Album ouvert approche de sa fin, ordre P1", async () => {
     const first = [cond("k1", 20), story("s1", 19), cond("k2", 18), cond("k3", 17)];

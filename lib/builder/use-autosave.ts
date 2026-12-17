@@ -167,13 +167,23 @@ export function useAutosave<T = MemorialContent>({ content, persist }: UseAutosa
   }, [controller]);
 
   const isFirstContentRender = useRef(true);
+  // 13-L6 — the last `content` this effect has seen. React re-runs a
+  // mount's effects (StrictMode replay, effect re-subscription after
+  // `controller` resumes) with the SAME `content` object: past the
+  // first-render guard, that replay used to schedule a save of an
+  // unchanged value and show « Enregistrement… » on a Builder just
+  // opened. Only a NEW content value is an edit worth saving.
+  const lastSeenContent = useRef<T | undefined>(undefined);
   useEffect(() => {
     if (isFirstContentRender.current) {
       // The mount value is what was just loaded (or the demo fixture)
       // — never something to immediately "autosave" back.
       isFirstContentRender.current = false;
+      lastSeenContent.current = content;
       return;
     }
+    if (Object.is(content, lastSeenContent.current)) return;
+    lastSeenContent.current = content;
     controller?.notifyContentChanged(content);
   }, [content, controller]);
 
