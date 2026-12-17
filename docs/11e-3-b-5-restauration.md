@@ -33,6 +33,16 @@ Le runtime atteint le registre avec l’accès Blobs que Netlify injecte à chaq
 
 L’outil opérateur s’exécute hors de Netlify. `qualify`, `settle`, `resolve`, `replay`, `inventory` et `release` lisent ou écrivent le registre avec `HERITAGE_RECOVERY_BLOBS_TOKEN`. Cet accès est créé par le titulaire du compte Netlify pour une intervention, avec la durée la plus courte proposée. Il est exporté dans le seul terminal opérateur, puis révoqué à la fin de l’intervention. Il n’est jamais placé dans Netlify, dans le dépôt ou dans le dossier d’incident. `cut` et les commandes d’admission n’en ont pas besoin. Aucune opération courante n’exige d’intervention humaine.
 
+Deux vues réservées aux administrateurs, en lecture seule, s’ouvrent sur le site ou sur l’adresse permanente d’un déploiement de production :
+- `/admin/maintenance` donne l’état du registre, lu par l’accès natif du déploiement (`head-read-verified` attendu), ainsi que l’état de la file et de la reprise.
+- `/admin/maintenance/requalification` sert au passage à l’accès natif (Chef 15, B3). Le déploiement calcule lui-même l’empreinte native : la clé ne quitte pas le runtime. Il vérifie :
+  - que la variable de l’ancien jeton reproduit exactement l’empreinte historique, grâce à la fonction d’état existante ;
+  - le reçu de tête et l’absence du rang suivant, par lecture forte.
+
+  Le résultat est un script SQL Editor. Les constats y figurent en commentaires. La partie exécutable appelle `qualify_memorial_deletion_register_v1` sous gardes atomiques, ou refuse sans rien modifier. Une fois la qualification native en place, la page ne fait plus qu’un contrôle en lecture seule.
+
+  Après la suppression de la variable de l’ancien jeton, la correspondance historique n’est plus calculable. Toute requalification ultérieure (époque, site ou clé) passe alors par `qualify`, selon la procédure ci-dessus.
+
 ## Commande opérateur
 
 Node 24 et `psql` sont nécessaires. Le script exige une connexion PostgreSQL directe dont le nom DNS correspond au projet et dont le TLS utilise `sslmode=verify-full`. Les variables de connexion et les clés ne sont jamais fournies dans les arguments ni imprimées. Les paramètres sont décrits dans `.env.example`. Exécuter l’outil uniquement depuis l’environnement opérateur approuvé, après vérification de la cible. Les noms de fichiers ci-dessous sont des exemples de chemins privés.
