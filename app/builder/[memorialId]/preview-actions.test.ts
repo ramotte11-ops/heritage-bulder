@@ -93,6 +93,11 @@ const { createOwnerDraftMediaResolver, resolverCalls } = vi.hoisted(() => {
 // mock keeps its historical name so every assertion below still applies.
 vi.mock("@/lib/memorial/assembly/owner-draft-batch-resolver", () => ({ createOwnerDraftBatchResolver: createOwnerDraftMediaResolver }));
 
+// 13-L6 R11 — la lecture publique des contributions (serveur) est simulée.
+const { loadPublicContributionsInitial } = vi.hoisted(() => ({ loadPublicContributionsInitial: vi.fn() }));
+vi.mock("@/lib/memorial/contributions/visitor-contributions", () => ({ loadPublicContributionsInitial }));
+vi.mock("@/lib/memorial/contributions/server-contributions", () => ({ createPublicContributionReadDeps: vi.fn(() => ({})) }));
+vi.mock("@/config/contributions-deposit-readiness", () => ({ CONTRIBUTIONS_DEPOSIT_PUBLIC_READY: true }));
 const { loadMemorialPreviewAction } = await import("./preview-actions");
 
 const OWNER_ACTOR = { audience: "owner", identity: { id: "auth-a" }, owner: { id: "owner-a" }, isHeritageAdmin: false };

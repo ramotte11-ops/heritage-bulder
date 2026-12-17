@@ -68,7 +68,7 @@ export type ContributionsPublicState =
   | { kind: "closed" }
   /** Catégories ouvertes, aucune contribution publiée : Master M0. */
   | { kind: "empty" }
-  /** 1 à 3 : toutes ; dès 4 : la scène M5 et « Voir tous ». */
+  /** 1 à 4 : toutes ; dès 5 : la scène M5 et « Voir tous » (13-L6, deux collections). */
   | { kind: "contributions"; viewAll: boolean };
 
 /** `viewAllFrom` : seuil de la collection (`contributionsViewAllFrom`) ; Intemporel par défaut. */

@@ -105,6 +105,7 @@ export const frFamilyManagement: Record<keyof typeof enFamilyManagement, string>
 export const fr: Partial<Record<TranslationKey, string>> = {
   "common.continue": "Continuer",
   "common.back": "Retour",
+  "memorial.backToMemorial": "Retour à l'hommage",
   "common.cancel": "Annuler",
   "common.save": "Enregistrer",
   "common.pleaseWait": "Un instant…",
@@ -496,6 +497,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "contributionsStep.photosShort": "Photos",
   "contributionsStep.previewLabel": "Aperçu de la rubrique",
   "contributionsStep.previewNote": "Aperçu avec des exemples fictifs : ils ne seront jamais publiés.",
+  "contributionsStep.previewViewAllNote": "Dans l'aperçu, les messages d'exemple ne s'ouvrent pas : après publication, ce bouton ouvre tous les messages reçus.",
   "contributionsStep.previewEmpty": "Choisissez ci-dessus ce que vos proches pourront partager : les cartes apparaîtront ici.",
   "contributionsStep.previewUnavailable": "L’aperçu artistique de cette rubrique est pour l’instant disponible en français uniquement.",
   "contributionsStep.skip": "Passer cette étape",
@@ -575,6 +577,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "contributionsScene.emptyWelcome": "Cet espace accueillera les pensées, les souvenirs et les mots des proches.",
   "contributionsScene.emptyInvitation": "Laissez le premier message en sa mémoire.",
   "contributionsScene.leaveMessage": "Laisser un message",
+  "contributionsScene.previewLeaveNote": "Vos proches pourront laisser un message depuis votre hommage publié.",
   "contributionsScene.viewAll": "Voir tous les messages",
   "contributionsScene.readMore": "Lire plus",
   "contributionsScene.close": "Fermer",

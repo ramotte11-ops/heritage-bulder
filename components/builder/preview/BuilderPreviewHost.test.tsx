@@ -409,6 +409,33 @@ describe("correction Light / Dark — « Changer l'ambiance » in the Preview", 
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=person&apercu=1"));
   });
 
+  it("13-L6 R02 — Épure has a single ambiance (V1): no « Changer l'ambiance » in its Preview; Intemporel keeps it", async () => {
+    async function epureResult(): Promise<HostResult> {
+      const assembled = await assembleMemorial(
+        { skin: "epure", skinVariant: "light", language: "fr", content: fullAnnouncement() },
+        { resolveMedia: recordingResolver().resolve },
+      );
+      return { status: "ready", assembled };
+    }
+    const view = render(
+      <BuilderPreviewHost available language="fr" loadPreview={epureResult} journey={journey}>
+        <Step persist={okPersist} />
+      </BuilderPreviewHost>,
+    );
+    await openPreview();
+    expect(screen.queryByRole("button", { name: CHANGE })).toBeNull();
+    // « Revenir à la création » stays, as a real button.
+    expect(screen.getByRole("button", { name: BACK }).tagName).toBe("BUTTON");
+    view.unmount();
+    render(
+      <BuilderPreviewHost available language="fr" loadPreview={readyResult} journey={journey}>
+        <Step persist={okPersist} />
+      </BuilderPreviewHost>,
+    );
+    await openPreview();
+    expect(screen.getByRole("button", { name: CHANGE })).toBeTruthy();
+  });
+
   it("recette Builder V1 — the Preview closes when the route brings T08 under revision, even through the same screen component", async () => {
     const view = render(
       <BuilderPreviewHost available language="fr" loadPreview={readyResult} journey={journey}>

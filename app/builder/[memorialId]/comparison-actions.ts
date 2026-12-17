@@ -1,6 +1,10 @@
 "use server";
 
 import { getHeritageActor, authorizeMemorialForRequest } from "@/lib/auth/heritage-session";
+import { startPreviewContributions } from "@/lib/memorial/contributions/preview-contributions";
+import { loadPublicContributionsInitial } from "@/lib/memorial/contributions/visitor-contributions";
+import { createPublicContributionReadDeps } from "@/lib/memorial/contributions/server-contributions";
+import { CONTRIBUTIONS_DEPOSIT_PUBLIC_READY } from "@/config/contributions-deposit-readiness";
 import { createSupabaseMemorialPublicationRepository } from "@/lib/adapters/supabase/memorial-publication-repository";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 import { createServerMediaEngineDeps } from "@/lib/media/server-media-engine";
@@ -39,8 +43,9 @@ export async function loadMemorialComparisonAction(
   collection: unknown,
 ): Promise<MemorialPreviewResult> {
   if (!isCollectionId(collection)) throw new Error("Comparison refused.");
-  const actor = await getHeritageActor();
-  const access = await authorizeMemorialForRequest(memorialId);
+  // 13-L6 R13 — les deux résolutions restent indépendantes (chacune rejoue la
+  // session), mais ne s'attendent plus l'une l'autre.
+  const [actor, access] = await Promise.all([getHeritageActor(), authorizeMemorialForRequest(memorialId)]);
   if (access.status !== "granted") throw new Error("Comparison refused.");
 
   const supabase = await createServerSupabaseClient();
@@ -66,6 +71,13 @@ export async function loadMemorialComparisonAction(
   const preview = computePublicationPreview({ draft: content, accessLevel: snapshot.accessLevel, skin: collection });
   if (!preview.ok) return { status: "unavailable" };
 
+  // 13-L6 R11/R13 — un hommage déjà publié montre ses contributions RÉELLES
+  // (lecture publique), lues en parallèle de l'assemblage.
+  const contributionsRead = startPreviewContributions(snapshot, {
+    publicReadReady: CONTRIBUTIONS_DEPOSIT_PUBLIC_READY,
+    read: (slug) => loadPublicContributionsInitial(createPublicContributionReadDeps(), slug),
+  });
+
   const resolveMedia = createOwnerDraftBatchResolver(createServerMediaEngineDeps(), actor, access.memorialId, {
     deferGalleryAfter: ALBUM_LOT_SIZE,
   });
@@ -82,5 +94,6 @@ export async function loadMemorialComparisonAction(
     shown.previewOnlySections,
   );
   if (assembled.status !== "assembled") return { status: "unavailable" };
-  return { status: "ready", assembled };
+  const contributions = await contributionsRead.settle(assembled);
+  return { status: "ready", assembled, ...(contributions === undefined ? {} : { contributions }) };
 }

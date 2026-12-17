@@ -54,7 +54,8 @@ describe("M5-A Contributions — scène rendue", () => {
     expect(screen.getByText("Marie et Pierre")).toBeTruthy();
     expect(screen.getByText("Nos dimanches au jardin.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Laisser un message" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
+    // 13-L6 (arbitrage PO) : quatre contributions tiennent dans la scène, « Voir tous » dès la cinquième.
+    expect(screen.queryByRole("button", { name: /Voir tous les messages/ })).toBeNull();
   });
 
   it("quatre condoléances : quatre cartes bleu pétrole, signatures distinctes", () => {

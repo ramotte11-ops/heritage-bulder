@@ -209,6 +209,7 @@
 export const TRANSLATION_KEYS = [
   "common.continue",
   "common.back",
+  "memorial.backToMemorial",
   "common.cancel",
   "common.save",
   "common.pleaseWait",
@@ -640,6 +641,7 @@ export const TRANSLATION_KEYS = [
   "contributionsStep.photosShort",
   "contributionsStep.previewLabel",
   "contributionsStep.previewNote",
+  "contributionsStep.previewViewAllNote",
   "contributionsStep.previewEmpty",
   "contributionsStep.previewUnavailable",
   "contributionsStep.skip",
@@ -720,6 +722,7 @@ export const TRANSLATION_KEYS = [
   "contributionsScene.emptyWelcome",
   "contributionsScene.emptyInvitation",
   "contributionsScene.leaveMessage",
+  "contributionsScene.previewLeaveNote",
   "contributionsScene.viewAll",
   "contributionsScene.readMore",
   "contributionsScene.close",

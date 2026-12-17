@@ -29,14 +29,27 @@
   color: var(--heritage-text-secondary);
 }
 
+/* 13-L6 R06 — « Retour à mon espace » : bouton secondaire léger (pilule, picto). */
 .link {
   align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--heritage-border-selected);
+  border-radius: var(--heritage-radius-pill);
+  background: var(--heritage-surface-card);
   font-family: var(--heritage-font-family-sans);
   font-weight: 600;
   font-size: 0.875rem;
-  color: var(--heritage-text-secondary);
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
+  color: var(--heritage-text-primary);
+  text-decoration: none;
+}
+
+.link:hover {
+  background: var(--heritage-surface-selected);
+  border-color: var(--heritage-accent-primary);
 }
 
 .link:focus-visible {

@@ -101,25 +101,38 @@ describe("M6 Contributions — hôte scène ↔ Album", () => {
     act(() => fireEvent.click(viewAll));
     expect(host.dataset.contributionsView).toBe("album");
     expect(view.container.querySelector("[data-contributions-scene-host]")?.getAttribute("data-contributions-scene-host")).toBe("parked");
-    expect(view.container.querySelectorAll("[data-contributions-album] [data-item-id]")).toHaveLength(10);
-    const back = view.container.querySelector<HTMLButtonElement>("[data-album-back]")!;
-    expect(back.textContent).toContain("Retour");
+    // 13-L6 R04 — l'Album est une page secondaire hors de la pile : elle seule défile.
+    const page = document.querySelector<HTMLElement>("[data-contributions-album-host]")!;
+    expect(page.parentElement).toBe(document.body);
+    expect(document.querySelectorAll("[data-contributions-album] [data-item-id]")).toHaveLength(10);
+    const back = document.querySelector<HTMLButtonElement>("[data-album-back]")!;
+    expect(back.textContent).toContain("Retour à l'hommage");
     expect(document.activeElement).toBe(back);
     act(() => fireEvent.click(back));
     expect(host.dataset.contributionsView).toBe("scene");
-    expect(view.container.querySelector("[data-contributions-album]")).toBeNull();
+    expect(document.querySelector("[data-contributions-album]")).toBeNull();
+    expect(document.documentElement.hasAttribute("data-secondary-page-open")).toBe(false);
     expect(document.activeElement).toBe(viewAll);
   });
 
-  it("règle PO inchangée : 1 à 3 contributions, pas de « Voir tous » ; dès 4, l'Album est accessible", () => {
-    for (const n of [1, 2, 3]) {
+  it("règle PO (13-L6) : 1 à 4 contributions, pas de « Voir tous » ; dès 5, l'Album est accessible", () => {
+    for (const n of [1, 2, 3, 4]) {
       const { items, contents } = demo("CRP", n);
       render(<ContributionsSection theme="dark" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />);
       expect(screen.queryByRole("button", { name: /Voir tous les messages/ })).toBeNull();
       cleanup();
     }
-    const { items, contents } = demo("CRP", 4);
+    const { items, contents } = demo("CRP", 5);
     render(<ContributionsSection theme="dark" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />);
+    expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
+  });
+
+  it("13-L6 : « Voir tous » suit le total publié décidé par l'hôte, pas la tranche déjà lue", () => {
+    const { items, contents } = demo("CRP", 4);
+    render(<ContributionsSection theme="light" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} viewAll />);
+    expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
+    cleanup();
+    render(<ContributionsSection theme="light" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} albumHasMore />);
     expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
   });
 });

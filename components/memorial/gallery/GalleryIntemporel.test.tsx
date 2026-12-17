@@ -113,7 +113,7 @@ describe("Gallery (in the Memorial)", () => {
     expect(gallery.dataset.galleryState).toBe("G6");
     expect(scene(gallery).querySelectorAll("[data-print][role=button]")).toHaveLength(6);
     expect(root.querySelector("[data-testid=cta-7plus]")).toBeNull();
-    expect(root.querySelector("[data-memorial-gallery-album]")).toBeNull();
+    expect(document.querySelector("[data-memorial-gallery-album]")).toBeNull();
   });
 
   it("2–5 photographs: G2–G5, no CTA", { timeout: 240000 }, async () => {
@@ -152,29 +152,35 @@ describe("Signature 7+ → Full Album (local state) → back", () => {
     expect(cta.tagName).toBe("BUTTON");
     expect(cta.textContent).toBe("Voir plus de souvenirs");
     fireEvent.click(cta);
-    const album = root.querySelector<HTMLElement>("[data-memorial-gallery-album]")!;
+    const album = document.querySelector<HTMLElement>("[data-memorial-gallery-album]")!;
     expect(root.dataset.galleryView).toBe("album");
     const prints = [...album.querySelectorAll<HTMLElement>("[data-testid=album-memory-table] [data-print]")];
     expect(prints.map((p) => p.querySelector("img")!.getAttribute("src"))).toEqual(media.map((m) => m.src));
     expect(window.location.href).toBe(href);
   });
 
-  it("opening: Gallery parked (not unmounted), Album brought to the top, focus on its 'Retour' control", async () => {
+  it("opening (13-L6 R03/R04): Gallery parked (not unmounted), the Album on its own secondary page, the memorial frozen, focus on « Retour à l'hommage »", async () => {
     const { root, gallery } = await mount(7);
     scrollY = 1840;
     fireEvent.click(root.querySelector("[data-testid=cta-7plus]")!);
-    const back = root.querySelector<HTMLButtonElement>("[data-memorial-gallery-album] button")!;
-    expect(back.textContent).toBe("Retour");
+    const back = document.querySelector<HTMLButtonElement>("[data-secondary-page-back]")!;
+    expect(back.textContent).toBe("Retour à l'hommage");
     expect(document.activeElement).toBe(back);
     expect(gallery.isConnected).toBe(true);
     expect(gallery.parentElement!.dataset.memorialGalleryScene).toBe("parked");
-    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, top: root.getBoundingClientRect().top + 1840, behavior: "instant" });
+    // Hors de la pile des cartes : la page est un enfant direct de <body>, qui défile seule.
+    const page = document.querySelector<HTMLElement>("[data-memorial-gallery-page]")!;
+    expect(page.parentElement).toBe(document.body);
+    expect(root.contains(page)).toBe(false);
+    expect(page.contains(document.querySelector("[data-memorial-gallery-album]"))).toBe(true);
+    expect(document.documentElement.hasAttribute("data-secondary-page-open")).toBe(true);
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it("a print of the Album opens the Viewer (origin Album)", async () => {
     const { media, root } = await mount(9);
     fireEvent.click(root.querySelector("[data-testid=cta-7plus]")!);
-    const prints = root.querySelectorAll<HTMLElement>("[data-testid=album-memory-table] [data-print][role=button]");
+    const prints = document.querySelectorAll<HTMLElement>("[data-testid=album-memory-table] [data-print][role=button]");
     fireEvent.click(prints[8]);
     await waitFor(() => expect(viewerState()).toBe("open"));
     const v = document.querySelector<HTMLElement>("[data-a13-viewer]")!;
@@ -182,18 +188,20 @@ describe("Signature 7+ → Full Album (local state) → back", () => {
     expect(v.querySelector("[data-viewer-photo]")!.getAttribute("src")).toBe(media[8].src);
   });
 
-  it("returning: Album gone, Gallery shown again (same composition), scroll restored, focus back on the CTA", async () => {
+  it("returning (13-L6 R04): Album gone, Gallery shown again (same composition), the memorial never moved, document unlocked, focus back on the CTA", async () => {
     const { root, gallery } = await mount(7);
     const before = scene(gallery).innerHTML;
     scrollY = 1840;
     fireEvent.click(root.querySelector("[data-testid=cta-7plus]")!);
     scrollY = 0;
-    fireEvent.click(root.querySelector<HTMLButtonElement>("[data-memorial-gallery-album] button")!);
+    fireEvent.click(document.querySelector<HTMLButtonElement>("[data-secondary-page-back]")!);
     expect(root.dataset.galleryView).toBe("gallery");
-    expect(root.querySelector("[data-memorial-gallery-album]")).toBeNull();
+    expect(document.querySelector("[data-memorial-gallery-album]")).toBeNull();
     expect(gallery.parentElement!.dataset.memorialGalleryScene).toBe("shown");
     expect(scene(gallery).innerHTML).toBe(before);
-    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, top: 1840, behavior: "instant" });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(document.documentElement.hasAttribute("data-secondary-page-open")).toBe(false);
+    expect(document.querySelector("[data-memorial-gallery-page]")).toBeNull();
     expect(document.activeElement).toBe(root.querySelector("[data-testid=cta-7plus]"));
   });
 
@@ -204,7 +212,7 @@ describe("Signature 7+ → Full Album (local state) → back", () => {
     fireEvent.click(cta); // a native <button> turns Enter/Space into click
     fireEvent.keyDown(document, { key: "Escape" });
     expect(root.dataset.galleryView).toBe("album");
-    const back = root.querySelector<HTMLButtonElement>("[data-memorial-gallery-album] button")!;
+    const back = document.querySelector<HTMLButtonElement>("[data-secondary-page-back]")!;
     expect(back.type).toBe("button");
     fireEvent.keyDown(back, { key: "Tab" });
     expect(document.activeElement).toBe(back);
@@ -287,7 +295,7 @@ describe("A13 Responsive Bridge V1 — one family per width, wired in the real h
       expect(root.dataset.galleryView).toBe("album");
       expect(gallery.isConnected).toBe(true);
       expect(gallery.parentElement!.dataset.memorialGalleryScene).toBe("parked");
-      const album = root.querySelector<HTMLElement>("[data-memorial-gallery-album] [data-testid=a13-mobile-full-album]")!;
+      const album = document.querySelector<HTMLElement>("[data-memorial-gallery-album] [data-testid=a13-mobile-full-album]")!;
       await waitFor(() => expect(album.dataset.albumStatus).toBe("PASS"));
       expect(album.dataset.albumFamily, String(w)).toBe(w > 430 ? "tablet" : w < 375 ? "small" : undefined);
       const table = album.querySelector<HTMLElement>("[data-testid=album-memory-table]")!;
@@ -302,30 +310,27 @@ describe("A13 Responsive Bridge V1 — one family per width, wired in the real h
       fireEvent.click(v.querySelector("[data-viewer-close]")!);
       await waitFor(() => expect(document.querySelector("[data-a13-viewer]")).toBeNull());
 
-      scrollY = 0;
-      fireEvent.click(root.querySelector<HTMLButtonElement>("[data-memorial-gallery-album] button")!);
+      scrollTo.mockClear();
+      fireEvent.click(document.querySelector<HTMLButtonElement>("[data-secondary-page-back]")!);
       expect(root.dataset.galleryView).toBe("gallery");
       expect(gallery.parentElement!.dataset.memorialGalleryScene).toBe("shown");
-      expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, top: 900, behavior: "instant" });
+      // 13-L6 R04 — le mémorial n'a jamais bougé derrière la page secondaire : rien à restaurer.
+      expect(scrollTo).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(root.querySelector("[data-testid=cta-7plus]"));
       cleanup();
     }
   });
 
-  it("Mobile-derived Album: the page grows once the Album has measured itself — it is brought up again, unless the visitor scrolled", async () => {
+  it("Mobile-derived Album (13-L6 R04): it lays itself out inside its own page — the memorial behind never scrolls, whatever the Album's height", async () => {
     const { root } = await mountAt(390, 9);
     await waitFor(() => expect(mobileGallery(root)!.dataset.galleryOutcome).toBe("resolved"));
     scrollY = 900;
     fireEvent.click(root.querySelector("[data-testid=cta-7plus]")!);
-    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, top: 900, behavior: "instant" });
-    expect(document.activeElement).toBe(root.querySelector("[data-memorial-gallery-album] button"));
-    scrollTo.mockClear();
-    resize(390); // the Album laid itself out: the page is taller now
-    expect(scrollTo).toHaveBeenCalledWith({ left: 0, top: 900, behavior: "instant" });
-    scrollTo.mockClear();
-    scrollY = 1500; // the visitor scrolled meanwhile: leave the page where it is
+    expect(document.activeElement).toBe(document.querySelector("[data-secondary-page-back]"));
+    resize(390); // the Album laid itself out: its page is taller now
     resize(390);
     expect(scrollTo).not.toHaveBeenCalled();
+    expect(document.documentElement.hasAttribute("data-secondary-page-open")).toBe(true);
   });
 
   it("Tablet = the 430 authority remapped: same run, same Album table DOM; only the CSS-px lengths scale by W / 430", async () => {
@@ -341,7 +346,7 @@ describe("A13 Responsive Bridge V1 — one family per width, wired in the real h
       const sep = title.querySelector("svg")!;
       const block = { top: parseFloat(title.style.top), width: parseFloat(title.style.width), height: parseFloat(title.style.height), font: parseFloat(title.querySelector("h2")!.style.fontSize), sepW: Number(sep.getAttribute("width")), viewBox: sep.getAttribute("viewBox") };
       fireEvent.click(root.querySelector("[data-testid=cta-7plus]")!);
-      const album = root.querySelector<HTMLElement>("[data-testid=a13-mobile-full-album]")!;
+      const album = document.querySelector<HTMLElement>("[data-testid=a13-mobile-full-album]")!;
       await waitFor(() => expect(album.dataset.albumStatus).toBe("PASS"));
       const table = album.querySelector<HTMLElement>("[data-testid=album-memory-table]")!.outerHTML;
       const remap = scene.style.getPropertyValue("--a13-remap");
@@ -373,10 +378,10 @@ describe("A13 Responsive Bridge V1 — one family per width, wired in the real h
     expect(root.dataset.a13Family).toBe("horizontal");
     expect(root.dataset.galleryView).toBe("album");
     expect(root.querySelector("[data-testid=a13-mobile-full-album], [data-testid=a13-mobile-gallery]")).toBeNull();
-    const table = root.querySelector<HTMLElement>("[data-memorial-gallery-album] [data-testid=album-memory-table]")!;
+    const table = document.querySelector<HTMLElement>("[data-memorial-gallery-album] [data-testid=album-memory-table]")!;
     expect(table.dataset.a13Theme).toBe("dark");
     expect([...table.querySelectorAll("[data-print] img")].map((i) => i.getAttribute("src"))).toEqual(media.map((m) => m.src));
-    fireEvent.click(root.querySelector<HTMLButtonElement>("[data-memorial-gallery-album] button")!);
+    fireEvent.click(document.querySelector<HTMLButtonElement>("[data-secondary-page-back]")!);
     const gallery = desktopGallery(root)!;
     await waitFor(() => expect(gallery.dataset.galleryState).toBe("G6_SIGNATURE_7PLUS"));
     expect(gallery.querySelector("[data-testid=a13-pilot-scene]")!.getAttribute("data-a13-theme")).toBe("dark");
@@ -394,7 +399,7 @@ describe("A13 Responsive Bridge V1 — one family per width, wired in the real h
       const { media, root } = await mountAt(from, 9, theme);
       await waitFor(() => expect(root.querySelector("[data-testid=cta-7plus]")).not.toBeNull(), { timeout: 60000 });
       fireEvent.click(root.querySelector("[data-testid=cta-7plus]")!);
-      const table = () => root.querySelector<HTMLElement>("[data-memorial-gallery-album] [data-testid=album-memory-table]");
+      const table = () => document.querySelector<HTMLElement>("[data-memorial-gallery-album] [data-testid=album-memory-table]");
       const print7 = () => table()?.querySelector<HTMLElement>('[data-media-index="7"] [data-print][role=button]') ?? null;
       const openPrint7 = async () => {
         const print = print7()!;
@@ -424,7 +429,10 @@ describe("A13 Responsive Bridge V1 — one family per width, wired in the real h
       expect(v.querySelector("[data-viewer-photo]")!.getAttribute("src")).toBe(media[7].src);
       fireEvent.keyDown(document, { key: "Escape" });
       await waitFor(() => expect(document.querySelector("[data-a13-viewer]")).toBeNull());
-      expect([...document.body.children].filter((el) => el.hasAttribute("inert"))).toEqual([]);
+      // 13-L6 — la Visionneuse a rendu la main à la page secondaire, intacte ; seul le mémorial derrière reste inerte.
+      const page = document.querySelector<HTMLElement>("[data-memorial-gallery-page]")!;
+      expect(page.hasAttribute("inert")).toBe(false);
+      expect([...document.body.children].filter((el) => el.hasAttribute("inert"))).not.toContain(page);
       await waitFor(() => expect(document.activeElement).toBe(print7()));
       expect(root.dataset.galleryView).toBe("album");
       cleanup();

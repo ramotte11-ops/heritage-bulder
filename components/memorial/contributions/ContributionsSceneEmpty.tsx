@@ -14,6 +14,7 @@ import desktop from "./ContributionsSceneDesktop.module.css";
 import mobile from "./ContributionsSceneMobile.module.css";
 import styles from "./ContributionsSceneEmpty.module.css";
 import { useContributionsLabels } from "./contributions-labels-context";
+import { LeaveMessageAction } from "./LeaveMessageAction";
 import { ContributionsSceneEmptyEpure } from "./ContributionsSceneEmptyEpure";
 
 /**
@@ -129,12 +130,12 @@ function ContributionsSceneEmptyIntemporel({ frame, theme, title, subtitle, clos
           </p>
         ) : null}
 
-        <button type="button" className={base.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: fontFor(frame, "button", type.button) }} data-action="leave-message">
+        <LeaveMessageAction className={base.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: fontFor(frame, "button", type.button) }}>
           <svg className={base.quill} viewBox="0 0 48 48" aria-hidden="true">
             <path d="M40 6c-9 2-19 9-25 20-2 4-3 8-4 12m29-32c-1 9-7 19-17 25-3 2-7 3-12 3m29-28L11 38m2 3c6 1 14 1 22-1" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <span>{labels.leaveMessage}</span>
-        </button>
+        </LeaveMessageAction>
         <Heart base={base} x={W / 2} y={chrome.heartDividerY} span={frame === "desktop" ? 170 : 230} />
         <p className={base.closing} style={{ ...fromBox(chrome.closingPhrase), fontSize: fontFor(frame, "closing", type.closing) }}>
           {closing}

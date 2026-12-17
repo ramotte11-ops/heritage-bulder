@@ -35,7 +35,19 @@ export interface PublicContributionDeposit {
 
 export type ContributionsHostValue =
   | { mode: "preview" }
-  | { mode: "public"; initial: PublicContributionsInitial | null; loadMore?: LoadMoreContributions; renewPhotos?: RenewContributionPhotos; deposit?: PublicContributionDeposit };
+  | {
+      mode: "public";
+      initial: PublicContributionsInitial | null;
+      loadMore?: LoadMoreContributions;
+      renewPhotos?: RenewContributionPhotos;
+      deposit?: PublicContributionDeposit;
+      /**
+       * 13-L6 R11 — l'aperçu privé d'un hommage déjà publié : contributions
+       * réelles (lecture publique), sans dépôt, limitées aux catégories que
+       * le brouillon garde ouvertes.
+       */
+      ownerPreview?: boolean;
+    };
 
 const ContributionsHostContext = createContext<ContributionsHostValue>({ mode: "preview" });
 
@@ -44,15 +56,21 @@ export function PublicContributionsProvider({
   loadMore,
   renewPhotos,
   deposit,
+  ownerPreview,
   children,
 }: {
   initial: PublicContributionsInitial | null;
   loadMore?: LoadMoreContributions;
   renewPhotos?: RenewContributionPhotos;
   deposit?: PublicContributionDeposit;
+  ownerPreview?: boolean;
   children: ReactNode;
 }) {
-  return <ContributionsHostContext.Provider value={{ mode: "public", initial, loadMore, renewPhotos, deposit }}>{children}</ContributionsHostContext.Provider>;
+  const value = useMemo<ContributionsHostValue>(
+    () => ({ mode: "public", initial, loadMore, renewPhotos, deposit, ...(ownerPreview ? { ownerPreview: true } : {}) }),
+    [initial, loadMore, renewPhotos, deposit, ownerPreview],
+  );
+  return <ContributionsHostContext.Provider value={value}>{children}</ContributionsHostContext.Provider>;
 }
 
 export function useContributionsHost(): ContributionsHostValue {

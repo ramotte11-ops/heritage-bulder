@@ -12,7 +12,7 @@ import { ContributionsSceneDesktop, type ContributionContent } from "./Contribut
 import { ContributionsSceneMobileP1 } from "./ContributionsSceneMobileP1";
 import { ContributionsAlbum } from "./ContributionsAlbum";
 import { ContributionsSceneEmpty } from "./ContributionsSceneEmpty";
-import styles from "./ContributionsSection.module.css";
+import { SecondaryPage } from "@/components/memorial/secondary-page/SecondaryPage";
 
 /**
  * M6 — hôte de la rubrique « Contributions des proches » : la scène
@@ -66,6 +66,12 @@ export interface ContributionsSectionProps {
    */
   albumHasMore?: boolean;
   onAlbumEndReached?: () => void;
+  /**
+   * 13-L6 — décision « Voir tous » prise par l'hôte sur le TOTAL publié
+   * (`contributionsPublicState`). Absente (pilotes, tests M5–M7) : la règle
+   * de la collection appliquée à `items`, ou d'autres pages annoncées.
+   */
+  viewAll?: boolean;
 }
 
 type View = "scene" | "album";
@@ -84,11 +90,10 @@ const ALBUM_FIRST_BUDGET_MS = 24;
 const ALBUM_SLICE_BUDGET_MS = 8;
 const ALBUM_SLICE_MAX_PLATES = 3;
 
-export function ContributionsSection({ theme, items, contents, title, subtitle, closing, language = "fr", sceneItems, closingEmpty, albumHasMore = false, onAlbumEndReached }: ContributionsSectionProps) {
+export function ContributionsSection({ theme, items, contents, title, subtitle, closing, language = "fr", sceneItems, closingEmpty, albumHasMore = false, onAlbumEndReached, viewAll: viewAllFromHost }: ContributionsSectionProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
-  const sceneScrollY = useRef(0);
   const previousView = useRef<View>("scene");
   const [width, setWidth] = useState<number | null>(null);
   const [view, setView] = useState<View>("scene");
@@ -115,8 +120,9 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
       ? solveContributionsScene(visible, { frame: "desktop", theme })
       : solveContributionsScene(visible, { frame: "mobile", theme, geometry: CONTRIBUTIONS_MOBILE_LAYOUTS["grille-2x2"].geometry[theme] });
   }, [frame, items, sceneItems, theme]);
-  // « Voir tous » suit la règle PO sur le TOTAL (Intemporel dès 4, Épure dès 5), pas sur la tranche visible.
-  const viewAll = items.length >= contributionsViewAllFrom(theme);
+  // « Voir tous » suit la règle PO sur le TOTAL (dès 5 dans les deux collections, 13-L6), pas sur la
+  // tranche déjà lue : l'hôte public le décide sur le total ; sinon, d'autres pages annoncées comptent.
+  const viewAll = viewAllFromHost ?? (items.length >= contributionsViewAllFrom(theme) || albumHasMore);
 
   // Composition PROGRESSIVE : les premières planches à l'ouverture (l'écran est rempli
   // aussitôt), les suivantes par tranches de quelques ms, sans bloquer la page.
@@ -143,7 +149,6 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
       }
       triggerRef.current = trigger;
       setAlbumSource(items);
-      sceneScrollY.current = window.scrollY;
       setAlbum(first);
       setView("album");
     },
@@ -181,40 +186,18 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
     return () => clearTimeout(timer);
   }, [view, album]);
 
-  // Focus et défilement : aux transitions seulement.
+  // Focus : aux transitions seulement. 13-L6 R04 — l'Album est une page
+  // secondaire qui défile seule : l'hommage derrière n'a pas bougé, sa
+  // position n'a rien à restaurer.
   useEffect(() => {
     const previous = previousView.current;
     previousView.current = view;
-    const root = rootRef.current;
-    if (!root || previous === view) return;
-    if (view === "album") {
-      const host = root.querySelector<HTMLElement>("[data-contributions-album-host]") ?? root;
-      // L'Album en haut de l'écran. Dans la pile des cartes mémorielles, l'épinglage de la
-      // rubrique est recalculé après le changement de hauteur : on réajuste une fois la mise
-      // en page stabilisée — sauf si le visiteur a défilé entre-temps.
-      const reveal = () => {
-        const off = host.getBoundingClientRect().top;
-        if (Math.abs(off) > 1) window.scrollTo({ left: 0, top: window.scrollY + off, behavior: "instant" });
-        return window.scrollY;
-      };
-      let landed = reveal();
-      backRef.current?.focus({ preventScroll: true });
-      let raf = 0;
-      let passes = 0;
-      const again = () => {
-        if (Math.abs(window.scrollY - landed) > 1 || ++passes > 4) return;
-        landed = reveal();
-        raf = requestAnimationFrame(again);
-      };
-      raf = requestAnimationFrame(again);
-      return () => cancelAnimationFrame(raf);
-    } else {
-      window.scrollTo({ left: 0, top: sceneScrollY.current, behavior: "instant" });
-      triggerRef.current?.focus({ preventScroll: true });
-    }
+    if (previous === view) return;
+    if (view === "album") backRef.current?.focus({ preventScroll: true });
+    else triggerRef.current?.focus({ preventScroll: true });
   }, [view]);
 
-  const back = translate(language, "common.back");
+  const back = translate(language, "memorial.backToMemorial");
   return (
     <div ref={rootRef} data-contributions-section="" data-contributions-view={view} data-contributions-frame={frame ?? "pending"}>
       {frame && items.length === 0 ? (
@@ -222,7 +205,8 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
         <ContributionsSceneEmpty frame={frame} theme={theme} title={title} subtitle={subtitle} closing={closingEmpty ?? closing} />
       ) : frame && scene ? (
         <>
-          <div className={view === "album" ? styles.parked : undefined} data-contributions-scene-host={view === "album" ? "parked" : "shown"}>
+          {/* 13-L6 R04 — derrière la page secondaire, inerte, à sa hauteur : l'hommage ne bouge pas. */}
+          <div data-contributions-scene-host={view === "album" ? "parked" : "shown"}>
             {scene.status !== "PASS" ? null : frame === "desktop" ? (
               <ContributionsSceneDesktop theme={theme} placements={scene.placements} contents={contents} viewAll={viewAll} title={title} subtitle={subtitle} closing={closing} onViewAll={openAlbum} />
             ) : (
@@ -240,16 +224,18 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
             )}
           </div>
           {view === "album" && album ? (
-            <div data-contributions-album-host="" className={styles[`theme-${theme}`]}>
-              <div className={styles.albumBar}>
-                <button ref={backRef} type="button" className={styles.back} onClick={closeAlbum} data-album-back="">
-                  <span aria-hidden="true">←</span>
-                  <span>{back}</span>
-                </button>
-              </div>
+            <SecondaryPage
+              tone={theme}
+              backLabel={back}
+              onBack={closeAlbum}
+              backRef={backRef}
+              anchor={rootRef}
+              data={{ "data-contributions-album-host": "" }}
+              backData={{ "data-album-back": "" }}
+            >
               <ContributionsAlbum frame={album.frame} theme={theme} items={items} contents={contents} title={title} subtitle={subtitle} album={album} />
               {albumHasMore && album.complete && onAlbumEndReached ? <AlbumEndSentinel onReached={onAlbumEndReached} /> : null}
-            </div>
+            </SecondaryPage>
           ) : null}
         </>
       ) : null}

@@ -54,10 +54,11 @@ describe("M8-E3 — O8 : sélection de la scène", () => {
 });
 
 describe("M8-E3 — états publics", () => {
-  it("fermée, vide (M0), contributions (Voir tous dès 4)", () => {
+  it("fermée, vide (M0), contributions (Voir tous dès 5, 13-L6)", () => {
     expect(contributionsPublicState({ condolences: false, stories: false, photos: false }, 9)).toEqual({ kind: "closed" });
     expect(contributionsPublicState(ALL, 0)).toEqual({ kind: "empty" });
     expect(contributionsPublicState(ALL, 3)).toEqual({ kind: "contributions", viewAll: false });
-    expect(contributionsPublicState(ALL, 4)).toEqual({ kind: "contributions", viewAll: true });
+    expect(contributionsPublicState(ALL, 4)).toEqual({ kind: "contributions", viewAll: false });
+    expect(contributionsPublicState(ALL, 5)).toEqual({ kind: "contributions", viewAll: true });
   });
 });

@@ -1,0 +1,101 @@
+/*
+ * 13-L6 R03/R04/R05 — page secondaire d'un hommage (Album de la galerie,
+ * Album des contributions). Une couche plein écran, hors de la pile des
+ * cartes mémorielles : elle seule défile, l'hommage derrière reste figé.
+ * Le fond est celui de l'Album lui-même : aucune bande au-dessus.
+ */
+.page {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000; /* sous la Visionneuse (2147483000), au-dessus de la pile */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: var(--secondary-page-ground, #f4efe6);
+}
+
+.page:focus {
+  outline: none;
+}
+
+/* Le retour flotte sur le haut de l'Album, toujours atteignable : hauteur nulle, pas de bande. */
+.backDock {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  height: 0;
+  overflow: visible;
+}
+
+.back {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  min-height: 44px;
+  padding: 10px 18px 10px 14px;
+  border-radius: 999px;
+  font-family: var(--font-heritage-sans, system-ui), system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.back svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.back:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* Intemporel Light : ivoire, encre brune. */
+.tone-light .back {
+  background: rgba(250, 246, 238, 0.94);
+  color: #2f2924;
+  border: 1px solid rgba(47, 41, 36, 0.18);
+}
+
+.tone-light .back:hover {
+  background: #fffaf1;
+}
+
+/* Intemporel Dark : nuit chaude, encre crème. */
+.tone-dark .back {
+  background: rgba(24, 20, 16, 0.9);
+  color: #f1e5cc;
+  border: 1px solid rgba(241, 229, 204, 0.35);
+}
+
+.tone-dark .back:hover {
+  background: rgba(40, 33, 26, 0.95);
+}
+
+/* Épure : ivoire, encre pétrole. */
+.tone-epure .back {
+  background: rgba(250, 247, 247, 0.95);
+  color: #12394a;
+  border: 1px solid rgba(18, 57, 74, 0.22);
+}
+
+.tone-epure .back:hover {
+  background: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back {
+    transition: none;
+  }
+}

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CONTRIBUTIONS_MOBILE_LAYOUTS } from "@/config/contributions-mobile-v1";
 import { ContributionsSceneMobileP1, P1_PREVIEW_TYPE } from "@/components/memorial/contributions/ContributionsSceneMobileP1";
 import type { ContributionContent } from "@/components/memorial/contributions/ContributionsSceneDesktop";
-import { solveContributionsScene } from "@/lib/memorial/contributions/contributions-scene";
+import { contributionsSceneVisibility, solveContributionsScene } from "@/lib/memorial/contributions/contributions-scene";
 import { DEMO_CLOSING, DEMO_SUBTITLE, DEMO_TITLE, demoContributions } from "@/lib/memorial/contributions/demo-contributions";
 
 /** M5-C — Mobile P1 : cartes consultables, lecture agrandie accessible, règles d'affichage inchangées. */
@@ -27,8 +27,9 @@ function renderP1(combo: string, theme: "light" | "dark" = "light") {
   const items = all.slice(0, layout.sceneCapacity);
   const scene = solveContributionsScene(items, { frame: "mobile", theme, geometry: layout.geometry[theme] });
   expect(scene.status).toBe("PASS");
+  // « Voir tous » suit le TOTAL (toutes les contributions), pas les quatre placées dans la scène.
   const contents: Record<string, ContributionContent> = Object.fromEntries(all.map((it) => [it.id, it.content]));
-  return render(<ContributionsSceneMobileP1 theme={theme} layout={layout} placements={scene.placements} contents={contents} viewAll={scene.viewAll} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />);
+  return render(<ContributionsSceneMobileP1 theme={theme} layout={layout} placements={scene.placements} contents={contents} viewAll={contributionsSceneVisibility(all.length, theme).viewAll} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />);
 }
 
 const openButtons = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>("[data-open-card]")];
@@ -103,16 +104,13 @@ describe("M5-C Contributions — Mobile P1 interactif", () => {
     for (const b of bodies) expect(b.style.fontSize).toBe(`${P1_PREVIEW_TYPE.body}px`);
   });
 
-  it("règles PO : 1 à 3 sans « Voir tous », dès 4 avec, au-delà 4 dans la scène", () => {
-    for (const combo of ["R", "CR", "CRP"]) {
+  it("règles PO (13-L6) : 1 à 4 sans « Voir tous », dès 5 avec, au-delà 4 dans la scène", () => {
+    for (const combo of ["R", "CR", "CRP", "RCRP"]) {
       renderP1(combo);
       expect(screen.queryByRole("button", { name: /Voir tous les messages/ })).toBeNull();
       cleanup();
     }
-    let view = renderP1("RCRP");
-    expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
-    cleanup();
-    view = renderP1("RCRPCR");
+    const view = renderP1("RCRPCR");
     expect(openButtons(view.container)).toHaveLength(4);
     expect(screen.getByRole("button", { name: /Voir tous les messages/ })).toBeTruthy();
   });

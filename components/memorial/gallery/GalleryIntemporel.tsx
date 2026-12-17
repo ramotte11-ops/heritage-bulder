@@ -14,7 +14,7 @@ import { useMemoryViewer, type ViewerOrigin } from "@/components/memorial/viewer
 import { AlbumDownloadsPausedContext, useAlbumLotApproach, useAlbumLots } from "./album-lots";
 import { solveAlbumMobileGeometry } from "@/lib/memorial/album/album-mobile-layout";
 import { A13CollectionProvider } from "./a13-collection";
-import styles from "./GalleryIntemporel.module.css";
+import { SecondaryPage } from "@/components/memorial/secondary-page/SecondaryPage";
 import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 
 /**
@@ -122,15 +122,15 @@ const desktopDerived = (s: A13ResponsiveSelection | null) => s?.family === "desk
  * measured, never a hard-coded height — so the Album's first control is
  * visible and reachable.
  */
-function uncoverFromStickyChrome(target: HTMLElement): void {
+function uncoverFromStickyChrome(target: HTMLElement, scroller: HTMLElement): void {
   const rect = target.getBoundingClientRect();
   const hit = document.elementFromPoint?.(rect.left + rect.width / 2, rect.top + rect.height / 2);
   if (!hit || target.contains(hit)) return;
   for (let el: Element | null = hit; el && el !== document.body; el = el.parentElement) {
     const position = getComputedStyle(el).position;
-    if (position === "sticky" || position === "fixed") {
+    if (position === "sticky" || position === "fixed" || position === "absolute") {
       const overlap = el.getBoundingClientRect().bottom - rect.top;
-      if (overlap > 0) window.scrollBy({ left: 0, top: -overlap, behavior: "instant" });
+      if (overlap > 0) scroller.scrollBy({ left: 0, top: -overlap, behavior: "instant" });
       return;
     }
   }
@@ -141,14 +141,14 @@ function uncoverFromStickyChrome(target: HTMLElement): void {
  * Album (its print, by `data-media-index`) on screen and focused; if that print
  * cannot be found, the new Album itself on screen and focused.
  */
-function revealAlbumMemory(album: HTMLElement, mediaIndex: number): void {
+function revealAlbumMemory(album: HTMLElement, scroller: HTMLElement, mediaIndex: number): void {
   const container = album.querySelector<HTMLElement>("[data-testid=album-memory-table]") ?? album;
   const print = container.querySelector<HTMLElement>(`[data-media-index="${mediaIndex}"] [data-print]`);
   const target = print ?? container;
   const r = target.getBoundingClientRect();
   const off = print ? r.top < 0 || r.bottom > window.innerHeight : r.bottom <= 0 || r.top >= window.innerHeight;
-  if (off) window.scrollTo({ left: window.scrollX, top: window.scrollY + (print ? r.top + r.height / 2 - window.innerHeight / 2 : r.top), behavior: "instant" });
-  uncoverFromStickyChrome(target);
+  if (off) scroller.scrollBy({ left: 0, top: print ? r.top + r.height / 2 - window.innerHeight / 2 : r.top, behavior: "instant" });
+  uncoverFromStickyChrome(target, scroller);
   if (!print && !container.hasAttribute("tabindex")) container.setAttribute("tabindex", "-1");
   target.focus({ preventScroll: true });
 }
@@ -164,7 +164,8 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
   const [width, setWidth] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const galleryScrollY = useRef(0);
+  // 13-L6 R04 — la page secondaire défile seule : l'hommage derrière ne bouge pas.
+  const albumScrollerRef = useRef<HTMLDivElement | null>(null);
   const previousView = useRef<View>("gallery");
   // The Viewer of the Mobile-derived Gallery and of both Albums (the Desktop Gallery owns its own).
   const viewer = useMemoryViewer();
@@ -201,45 +202,19 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
       console.error("Gallery: Mobile Album composition unresolved — the Gallery stays shown.");
       return;
     }
-    galleryScrollY.current = window.scrollY;
     setView("album");
   }, [mobileAlbum, media]);
   const closeAlbum = useCallback(() => setView("gallery"), []);
 
-  // Focus and scroll follow the transitions only.
+  // Focus follows the transitions only. The memorial behind the Album never
+  // scrolled (13-L6 R04): closing needs no scroll restore, only the focus.
   useEffect(() => {
     const previous = previousView.current;
     previousView.current = view;
     const root = rootRef.current;
     if (!root || previous === view) return;
-    if (view === "album") {
-      const top = root.getBoundingClientRect().top + window.scrollY;
-      const back = backRef.current;
-      const reveal = () => {
-        window.scrollTo({ left: 0, top, behavior: "instant" });
-        if (back) uncoverFromStickyChrome(back);
-      };
-      reveal();
-      back?.focus({ preventScroll: true });
-      // A Mobile-derived Album lays itself out once it has measured its own width: until then the page
-      // can end right below "Retour" and the browser clamps the scroll. Bring the Album up again as it
-      // grows — unless the visitor has scrolled in the meantime.
-      const album = root.querySelector<HTMLElement>("[data-memorial-gallery-album]");
-      const clamped = () => window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 1;
-      if (!album || !clamped()) return;
-      let landed = window.scrollY;
-      const ro = new ResizeObserver(() => {
-        if (Math.abs(window.scrollY - landed) > 1) return ro.disconnect();
-        reveal();
-        landed = window.scrollY;
-        if (!clamped()) ro.disconnect();
-      });
-      ro.observe(album);
-      return () => ro.disconnect();
-    } else {
-      window.scrollTo({ left: 0, top: galleryScrollY.current, behavior: "instant" });
-      root.querySelector<HTMLElement>("[data-testid=cta-7plus]")?.focus({ preventScroll: true });
-    }
+    if (view === "album") backRef.current?.focus({ preventScroll: true });
+    else root.querySelector<HTMLElement>("[data-testid=cta-7plus]")?.focus({ preventScroll: true });
   }, [view]);
 
   // Same request as the sections' own: the media, its natural size and caption, the memorial's theme, the origin.
@@ -281,11 +256,12 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
     const a = albumViewer.current;
     if (viewerOpen || !a) return;
     albumViewer.current = null;
-    const album = rootRef.current?.querySelector<HTMLElement>("[data-memorial-gallery-album]");
-    if (a.switched && album) revealAlbumMemory(album, a.mediaIndex);
+    const scroller = albumScrollerRef.current;
+    const album = scroller?.querySelector<HTMLElement>("[data-memorial-gallery-album]");
+    if (a.switched && album && scroller) revealAlbumMemory(album, scroller, a.mediaIndex);
   }, [viewerOpen]);
 
-  useAlbumLotApproach(rootRef, view === "album", lots);
+  useAlbumLotApproach(albumScrollerRef, view === "album", lots);
 
   const desktop = desktopDerived(selection);
   const tree = (
@@ -299,7 +275,9 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
     >
       {family !== null ? (
         <>
-          <div className={view === "album" ? styles.parked : undefined} data-memorial-gallery-scene={view === "album" ? "parked" : "shown"}>
+          {/* 13-L6 R04 — « parked » : derrière la page secondaire, inerte, à sa place et à sa
+              hauteur (aucun repli) : la page de l'hommage ne change pas d'un pixel. */}
+          <div data-memorial-gallery-scene={view === "album" ? "parked" : "shown"}>
             {desktop ? (
               <A13DesktopGallery key="desktop" media={media} theme={theme} title={title} subtitle={subtitle} language={language} onSeeMore={openAlbum} />
             ) : (
@@ -307,18 +285,23 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
             )}
           </div>
           {view === "album" ? (
-            <div data-memorial-gallery-album="">
-              <div className={styles.albumBar}>
-                <button ref={backRef} type="button" className={styles.back} onClick={closeAlbum}>
-                  {translate(language, "common.back")}
-                </button>
+            <SecondaryPage
+              tone={collection === "epure" ? "epure" : theme}
+              backLabel={translate(language, "memorial.backToMemorial")}
+              onBack={closeAlbum}
+              backRef={backRef}
+              anchor={rootRef}
+              scrollerRef={albumScrollerRef}
+              data={{ "data-memorial-gallery-page": "" }}
+            >
+              <div data-memorial-gallery-album="">
+                {desktop ? (
+                  <A13DesktopFullAlbum key="desktop" media={media} theme={theme} language={language} onOpenMemory={openAlbumMemory} withTitle />
+                ) : (
+                  <A13MobileFullAlbum key="mobile" responsive media={media} theme={theme} language={language} onOpenMemory={openAlbumMemory} onUnavailable={closeAlbum} withTitle />
+                )}
               </div>
-              {desktop ? (
-                <A13DesktopFullAlbum key="desktop" media={media} theme={theme} language={language} onOpenMemory={openAlbumMemory} withTitle />
-              ) : (
-                <A13MobileFullAlbum key="mobile" responsive media={media} theme={theme} language={language} onOpenMemory={openAlbumMemory} onUnavailable={closeAlbum} withTitle />
-              )}
-            </div>
+            </SecondaryPage>
           ) : null}
         </>
       ) : null}

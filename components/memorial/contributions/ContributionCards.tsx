@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CONTRIBUTIONS_LINE_HEIGHT } from "@/config/contributions-render-v1";
+import { CONTRIBUTIONS_EPURE_BODY_MIN_SCALE } from "@/config/contributions-epure-v1";
 import type { Rect } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
 import type { ContributionScenePlacement } from "@/lib/memorial/contributions/contributions-scene";
 import type { CardLayout } from "@/lib/memorial/contributions/contribution-shapes";
@@ -116,18 +117,43 @@ function FitLine({ children, max, min, className, style, title }: { children: st
   );
 }
 
-/** Corps d'aperçu : lignes entières seulement (mesurées), points de suspension. */
-function PreviewBody({ rect, text, color, size, lineHeight = CONTRIBUTIONS_LINE_HEIGHT }: { rect: Rect; text: string; color: string; size: number; lineHeight?: number }) {
+/**
+ * Corps d'aperçu : lignes entières seulement (mesurées), points de suspension.
+ * 13-L6 R07 — `minSize` (Épure) : un message qui ne tient pas fait d'abord
+ * réduire le corps jusqu'à ce plancher ; la troncature ne vient qu'après.
+ */
+function PreviewBody({ rect, text, color, size: nominalSize, minSize, lineHeight = CONTRIBUTIONS_LINE_HEIGHT }: { rect: Rect; text: string; color: string; size: number; minSize?: number; lineHeight?: number }) {
   const zoneRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
   const [lines, setLines] = useState(0);
+  const [size, setSize] = useState(nominalSize);
+  const floor = Math.min(nominalSize, minSize ?? nominalSize);
   useLayoutEffect(() => {
     const zone = zoneRef.current;
     const t = textRef.current;
     if (!zone || !t) return;
-    const measure = () => {
+    const capacityAt = (s: number) => {
+      zone.style.fontSize = px(s);
       const lh = parseFloat(getComputedStyle(t).lineHeight);
-      if (lh > 0) setLines(Math.max(0, Math.floor(zone.clientHeight / lh + 1e-6)));
+      return lh > 0 ? { lines: Math.max(0, Math.floor(zone.clientHeight / lh + 1e-6)), lh } : { lines: 0, lh: 0 };
+    };
+    const needed = (lh: number) => {
+      t.style.setProperty("-webkit-line-clamp", "unset");
+      const n = lh > 0 ? Math.round(t.scrollHeight / lh) : 0;
+      t.style.removeProperty("-webkit-line-clamp");
+      return n;
+    };
+    const measure = () => {
+      let s = nominalSize;
+      let cap = capacityAt(s);
+      while (s > floor && needed(cap.lh) > cap.lines) {
+        s = Math.max(floor, Math.round((s - nominalSize * 0.02) * 100) / 100);
+        cap = capacityAt(s);
+      }
+      // Le style laissé en place est celui que React rendra (même valeur) : rien ne saute.
+      zone.style.fontSize = px(s);
+      setSize(s);
+      setLines(cap.lines);
     };
     measure();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
@@ -138,9 +164,9 @@ function PreviewBody({ rect, text, color, size, lineHeight = CONTRIBUTIONS_LINE_
       alive = false;
       ro?.disconnect();
     };
-  }, [text]);
+  }, [text, nominalSize, floor]);
   return (
-    <div ref={zoneRef} className={base.body} style={{ ...box(rect), fontSize: px(size), lineHeight, color }} data-capacity={lines} data-fit-check="">
+    <div ref={zoneRef} className={base.body} style={{ ...box(rect), fontSize: px(size), lineHeight, color }} data-capacity={lines} data-fit-check="" data-body-scale={size === nominalSize ? undefined : (size / nominalSize).toFixed(2)}>
       <p ref={textRef} className={base.bodyText} style={{ WebkitLineClamp: Math.max(1, lines), visibility: lines > 0 ? "visible" : "hidden" }}>
         {text}
       </p>
@@ -211,7 +237,7 @@ export function PreviewCard({
             </FitLine>
           </p>
         ) : null}
-        {content?.text ? <PreviewBody rect={card.body} text={content.text} color={condolence ? dress.ink.condolence : dress.ink.story} size={type.body} lineHeight={dress.lineHeight[card.format]} /> : null}
+        {content?.text ? <PreviewBody rect={card.body} text={content.text} color={condolence ? dress.ink.condolence : dress.ink.story} size={type.body} minSize={dress.collection === "epure" ? type.body * CONTRIBUTIONS_EPURE_BODY_MIN_SCALE : undefined} lineHeight={dress.lineHeight[card.format]} /> : null}
         {rule !== null ? <span className={base.signatureRule} style={{ left: u(w * rule.x[0]), width: u(w * (rule.x[1] - rule.x[0])), top: u(h * rule.y), background: dress.ink.storyRule }} aria-hidden="true" /> : null}
         {content ? (
           <p className={styles.lineZone} style={box(wide(card.signature))}>

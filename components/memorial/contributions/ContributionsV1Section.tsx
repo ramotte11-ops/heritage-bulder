@@ -20,6 +20,7 @@ import type { ContributionContent } from "./ContributionsSceneDesktop";
 import { ContributionsLabelsProvider } from "./contributions-labels-context";
 import { useContributionsHost, useLivePublicContributions } from "./contributions-host";
 import { ContributionsPhotoRecoveryProvider } from "./contributions-photo-recovery";
+import { PreviewLeaveNoteProvider } from "./LeaveMessageAction";
 
 /**
  * M8-E6-F — « La lettre des proches » et son transport réel, chargés
@@ -42,8 +43,9 @@ const EPURE_FONTS = `${SCENE_FONTS} ${avisNameSerif.variable}`;
  *  - Page publique (hôte `public`) : les contributions RÉELLES, filtrées par
  *    les catégories EN VIGUEUR (O9) :
  *      0 publiée → Master M0 de l'état vide ;
- *      1 à 3     → toutes, sans « Voir tous » ;
- *      4 et plus → scène M5 (sélection O8) et « Voir tous » → Album P1.
+ *      1 à 4     → toutes, sans « Voir tous » ;
+ *      5 et plus → scène M5 (sélection O8) et « Voir tous » → Album P1
+ *                  (13-L6 : même seuil en Intemporel et en Épure).
  *    Aucune catégorie en vigueur → aucune rubrique.
  * Scènes, Album, Light/Dark, animations et pile des cartes : les composants
  * M4–M6 tels quels.
@@ -132,7 +134,16 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
   );
   const publicView = useMemo(() => {
     if (host.mode !== "public" || live.initial === null) return null;
-    const { categories, total } = live.initial;
+    const { total } = live.initial;
+    // 13-L6 R11 — dans l'aperçu privé, une catégorie que le brouillon ferme
+    // n'est plus montrée (elle le reste en public jusqu'à la republication).
+    const categories = host.ownerPreview
+      ? {
+          condolences: live.initial.categories.condolences && features.condolences,
+          stories: live.initial.categories.stories && features.stories,
+          photos: live.initial.categories.photos && features.photos,
+        }
+      : live.initial.categories;
     // L'Album : les pages lues, continues, ordre P1. La scène O8 y ajoute les
     // plus récentes des catégories absentes de ces pages.
     const album = albumOrder(live.items, categories);
@@ -145,9 +156,11 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
       categories,
     ).map((c) => byId.get(c.id)!);
     // « Voir tous » et l'état vide suivent le TOTAL publié (vue d'ensemble), pas les pages déjà lues.
-    const count = Math.max(total, mapped.length + extras.length);
+    // Une catégorie fermée par le brouillon (aperçu) sort du total : seules les contributions lues comptent alors.
+    const narrowed = categories !== live.initial.categories && (Object.keys(categories) as (keyof typeof categories)[]).some((k) => categories[k] !== live.initial!.categories[k]);
+    const count = narrowed ? mapped.length + extras.length : Math.max(total, mapped.length + extras.length);
     return { state: contributionsPublicState(categories, mapped.length + extras.length === 0 ? 0 : count, contributionsViewAllFrom(theme)), items: mapped.map((m) => m.item), scene, contents };
-  }, [host.mode, live.initial, live.items, live.sceneExtras, theme]);
+  }, [host, live.initial, live.items, live.sceneExtras, theme, features]);
 
   if (host.mode === "preview") {
     return (
@@ -162,6 +175,7 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
             note: translate(language, "contributionsStep.previewNote"),
             empty: translate(language, "contributionsStep.previewEmpty"),
             unavailable: translate(language, "contributionsStep.previewUnavailable"),
+            viewAllNote: translate(language, "contributionsStep.previewViewAllNote"),
           }}
         />
       </section>
@@ -173,12 +187,14 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
     <div
       ref={sectionRef}
       className={fonts}
-      data-contributions-host="public"
+      data-contributions-host={host.mode === "public" && host.ownerPreview ? "owner-preview" : "public"}
       data-contributions-state={publicView.state.kind}
       data-contributions-deposit={deposit ? "open" : "none"}
       onClick={deposit ? onSectionClick : undefined}
     >
       <ContributionsLabelsProvider value={labels}>
+        {/* 13-L6 — aperçu privé du propriétaire : pas de dépôt, une indication à la place du bouton. */}
+        <PreviewLeaveNoteProvider value={host.mode === "public" && host.ownerPreview ? translate(language, "contributionsScene.previewLeaveNote") : null}>
         <ContributionsPhotoRecoveryProvider value={live.recoverPhoto}>
         <ContributionsSection
           theme={theme}
@@ -192,8 +208,10 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
           language={language}
           albumHasMore={live.hasMore}
           onAlbumEndReached={live.loadNextPage}
+          viewAll={publicView.state.kind === "contributions" && publicView.state.viewAll}
         />
         </ContributionsPhotoRecoveryProvider>
+        </PreviewLeaveNoteProvider>
       </ContributionsLabelsProvider>
       {writing && deposit && live.initial ? (
         <PublicDepositLetter

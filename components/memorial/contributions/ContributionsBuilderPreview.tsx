@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import { CONTRIBUTIONS_MOBILE_LAYOUTS } from "@/config/contributions-mobile-v1";
@@ -14,6 +14,8 @@ import { ContributionsSceneMobileP1 } from "./ContributionsSceneMobileP1";
 import { ebGaramond, ebGaramondItalic, laBelleAurore, offeringsMediumSerif } from "@/components/builder/fonts";
 import { contributionsSignatureScript } from "./contribution-fonts";
 import styles from "./ContributionsBuilderPreview.module.css";
+import { PreviewLeaveNoteProvider } from "./LeaveMessageAction";
+import { translate } from "@/lib/i18n/translate";
 
 /** Les polices de la scène (Masters), posées par l'aperçu lui-même : l'écran du Builder ne les charge pas. */
 const SCENE_FONTS = [ebGaramond, ebGaramondItalic, offeringsMediumSerif, laBelleAurore, contributionsSignatureScript].map((f) => f.variable).join(" ");
@@ -43,7 +45,8 @@ export interface ContributionsBuilderPreviewProps {
   theme?: ContributionsTheme;
   language: Language;
   /** Libellés de l'étape (Builder), dans la langue du mémorial. */
-  labels: { region: string; note: string; empty: string; unavailable: string };
+  /** `viewAllNote` (13-L6 R08) : ce que dit « Voir tous les messages » dans la démonstration, qui n'a pas d'Album. */
+  labels: { region: string; note: string; empty: string; unavailable: string; viewAllNote?: string };
 }
 
 /** Langues dont les textes de la scène sont validés (ceux des Masters). */
@@ -70,38 +73,48 @@ export function ContributionsBuilderPreview({ features, skinVariant, theme: them
   const frame: BuilderDemoFrame | null = desktop === null ? null : desktop ? "desktop" : "mobile";
   const scene = frame && available ? builderDemoScene(frame, theme) : null;
   const placements = scene ? visibleDemoPlacements(scene, features) : [];
+  // 13-L6 R08 — la démonstration n'a pas d'Album : « Voir tous les messages »
+  // le dit, au lieu de rester sans effet perceptible.
+  const [viewAllAsked, setViewAllAsked] = useState(false);
+  const onViewAll = useCallback(() => setViewAllAsked(true), []);
 
   return (
     <section ref={ref} className={`${styles.preview} ${SCENE_FONTS}`} aria-label={labels.region} data-contributions-builder-preview="" data-frame={frame ?? "pending"} data-visible-count={placements.length}>
-      {!available ? (
-        <p role="note" className={styles.notice}>
-          {labels.unavailable}
-        </p>
-      ) : (
-        <>
-          <p role="note" className={styles.notice} data-variant={theme === "epure" ? "epure" : skinVariant}>
-            {placements.length ? labels.note : labels.empty}
+      <PreviewLeaveNoteProvider value={translate(language, "contributionsScene.previewLeaveNote")}>
+        {!available ? (
+          <p role="note" className={styles.notice}>
+            {labels.unavailable}
           </p>
-          {scene ? (
-            <div className={styles.stage} data-demo-scene="">
-              {scene.frame === "desktop" ? (
-                <ContributionsSceneDesktop theme={theme} placements={placements} contents={scene.contents} viewAll={placements.length >= viewAllFrom} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />
-              ) : (
-                <ContributionsSceneMobileP1
-                  theme={theme}
-                  layout={CONTRIBUTIONS_MOBILE_LAYOUTS["grille-2x2"]}
-                  placements={placements}
-                  contents={scene.contents}
-                  viewAll={placements.length >= viewAllFrom}
-                  title={DEMO_TITLE}
-                  subtitle={DEMO_SUBTITLE}
-                  closing={DEMO_CLOSING}
-                />
-              )}
-            </div>
-          ) : null}
-        </>
-      )}
+        ) : (
+          <>
+            <p role="note" className={styles.notice} data-variant={theme === "epure" ? "epure" : skinVariant}>
+              {placements.length ? labels.note : labels.empty}
+            </p>
+            <p role="status" className={styles.notice} data-demo-view-all-note="" hidden={!viewAllAsked}>
+              {viewAllAsked ? (labels.viewAllNote ?? labels.note) : null}
+            </p>
+            {scene ? (
+              <div className={styles.stage} data-demo-scene="">
+                {scene.frame === "desktop" ? (
+                  <ContributionsSceneDesktop theme={theme} placements={placements} contents={scene.contents} viewAll={placements.length >= viewAllFrom} onViewAll={onViewAll} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />
+                ) : (
+                  <ContributionsSceneMobileP1
+                    theme={theme}
+                    layout={CONTRIBUTIONS_MOBILE_LAYOUTS["grille-2x2"]}
+                    placements={placements}
+                    contents={scene.contents}
+                    viewAll={placements.length >= viewAllFrom}
+                    onViewAll={onViewAll}
+                    title={DEMO_TITLE}
+                    subtitle={DEMO_SUBTITLE}
+                    closing={DEMO_CLOSING}
+                  />
+                )}
+              </div>
+            ) : null}
+          </>
+        )}
+      </PreviewLeaveNoteProvider>
     </section>
   );
 }

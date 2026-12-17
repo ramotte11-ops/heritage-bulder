@@ -25,6 +25,12 @@ vi.mock("@/lib/memorial/publication-preview", () => ({ computePublicationPreview
 const { builderCollectionChoices } = vi.hoisted(() => ({ builderCollectionChoices: vi.fn() }));
 vi.mock("@/lib/memorial/collection-access", () => ({ builderCollectionChoices }));
 
+// 13-L6 R11 — la lecture publique des contributions (serveur) est simulée.
+const { loadPublicContributionsInitial } = vi.hoisted(() => ({ loadPublicContributionsInitial: vi.fn() }));
+vi.mock("@/lib/memorial/contributions/visitor-contributions", () => ({ loadPublicContributionsInitial }));
+vi.mock("@/lib/memorial/contributions/server-contributions", () => ({ createPublicContributionReadDeps: vi.fn(() => ({})) }));
+vi.mock("@/config/contributions-deposit-readiness", () => ({ CONTRIBUTIONS_DEPOSIT_PUBLIC_READY: true }));
+
 const { loadMemorialComparisonAction } = await import("./comparison-actions");
 
 const CONTENT = throughA02();
@@ -54,6 +60,26 @@ beforeEach(() => {
 });
 
 describe("loadMemorialComparisonAction", () => {
+  it("13-L6 R11 — a published memorial compares with its REAL contributions, never the demonstration", async () => {
+    const real = { categories: { condolences: true, stories: true, photos: true }, total: 1, items: [{ id: "c1" }], sceneExtras: [], complete: true, nextCursor: null };
+    load.mockResolvedValue(snapshot({ status: "published", firstPublishedAt: "2026-12-01T10:00:00Z", slug: "test-recette-a15" }));
+    const withSection = { ...ASSEMBLED, sections: [{ rendererKey: "ContributionsV1Section" }] };
+    assembleMemorial.mockResolvedValue(withSection);
+    loadPublicContributionsInitial.mockResolvedValue(real);
+
+    const result = await loadMemorialComparisonAction("claimed-id", "epure");
+
+    expect(result).toEqual({ status: "ready", assembled: withSection, contributions: { slug: "test-recette-a15", initial: real } });
+    expect(loadPublicContributionsInitial).toHaveBeenCalledWith(expect.anything(), "test-recette-a15");
+  });
+
+  it("13-L6 R11 — a never-published draft reads no contribution (M7 demonstration)", async () => {
+    assembleMemorial.mockResolvedValue({ ...ASSEMBLED, sections: [{ rendererKey: "ContributionsV1Section" }] });
+    const result = await loadMemorialComparisonAction("claimed-id", "epure");
+    expect(result).not.toHaveProperty("contributions");
+    expect(loadPublicContributionsInitial).not.toHaveBeenCalled();
+  });
+
   it("assembles the saved draft with the other collection — Épure in Light — and no publication", async () => {
     const result = await loadMemorialComparisonAction("claimed-id", "epure");
 

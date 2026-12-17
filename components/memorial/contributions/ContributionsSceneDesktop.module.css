@@ -238,6 +238,17 @@
   color: #2b2622;
   text-align: center;
   white-space: nowrap;
+  /* 13-L6 R10 — la légende reste dans son Polaroid : une ligne trop longue se
+   * termine par des points de suspension ; le texte intégral s'ouvre avec la
+   * photographie (visionneuse) et figure dans le nom accessible de la carte. */
+  overflow: hidden;
+}
+
+.caption > span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .primaryAction,
