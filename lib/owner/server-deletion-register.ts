@@ -1,11 +1,15 @@
 import { createServiceRoleSupabaseClient } from "../supabase/service-role-client";
 import { DeletionReceiptConflict, registerNextDeletion, type DeletionReceipt } from "./deletion-ledger";
 import { deletionRegisterConfiguration } from "./deletion-register-configuration";
-import { netlifyDeletionRegister } from "./netlify-deletion-register";
+import { netlifyDeletionRegister, runtimeDeletionRegisterAccess } from "./netlify-deletion-register";
 
 export async function resumeNextMemorialDeletion(): Promise<string | null> {
   const configuration = deletionRegisterConfiguration();
   if (!configuration) throw new Error("Deletion register configuration unavailable");
+  // Only the published production deploy appends receipts. Elsewhere the
+  // request stays durable, untouched, for the published deploy's next attempt.
+  const access = runtimeDeletionRegisterAccess();
+  if (!access?.writable) throw new Error("Deletion register unavailable for this deploy");
   const { epoch, digest, key } = configuration;
   const repository = createServiceRoleSupabaseClient();
   const deadline = AbortSignal.timeout(10_000);
@@ -30,7 +34,7 @@ export async function resumeNextMemorialDeletion(): Promise<string | null> {
       if (error) throw new Error("Deletion finalization unavailable");
       return data === true;
     },
-  }, netlifyDeletionRegister(process.env, deadline), epoch, key); }
+  }, netlifyDeletionRegister(process.env, deadline, access), epoch, key); }
   catch (error) {
     if (claimed) {
       try {
