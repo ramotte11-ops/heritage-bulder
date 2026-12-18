@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "@/config/languages";
 import type { SectionId } from "@/config/sections";
-import { cormorantGaramond, ebGaramond, ebGaramondItalic, inter, offeringsMediumSerif } from "@/components/builder/fonts";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
@@ -18,17 +17,12 @@ import styles from "./publication.module.css";
  * Affichage seulement : aucune donnée n'est lue ni envoyée ici.
  */
 
-/** Typographies de l'hommage, appliquées comme le font ses rubriques. */
-export const PUBLICATION_FONTS = [cormorantGaramond, ebGaramond, ebGaramondItalic, inter, offeringsMediumSerif]
-  .map((font) => font.variable)
-  .join(" ");
+// Server-safe: also imported by Server Components (see publication-surface.ts).
+import { surfaceClass } from "./publication-surface";
+export { PUBLICATION_FONTS, surfaceClass } from "./publication-surface";
 
 /** Signature de marque, identique dans les trois langues (comme les Offrandes). */
 const LOCKUP = { heritage: "HERITAGE", subtitle: "Hommage intemporel" } as const;
-
-export function surfaceClass(extra?: string): string {
-  return [styles.surface, PUBLICATION_FONTS, extra].filter(Boolean).join(" ");
-}
 
 const SECTION_LABEL_KEYS: Partial<Record<SectionId, TranslationKey>> = {
   hero: "publish.recapHero",

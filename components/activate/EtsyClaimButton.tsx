@@ -2,8 +2,10 @@
 
 import { useActionState } from "react";
 import { startEtsyClaimAction } from "@/app/activate/actions";
+import type { Language } from "@/config/languages";
 import { INITIAL_ACTIVATE_STATE } from "@/lib/entitlement/activate-form-state";
-import styles from "./EtsyClaimButton.module.css";
+import { activateText } from "@/lib/entitlement/activate-texts";
+import defaultStyles from "./EtsyClaimButton.module.css";
 
 /**
  * Mission 019B — the nominal action on `/activate`.
@@ -22,21 +24,26 @@ import styles from "./EtsyClaimButton.module.css";
  * paragraph): Mission 019C's visual language is reused, not redesigned.
  * On success this never renders anything — the action redirects to Etsy.
  */
-export function EtsyClaimButton() {
+export function EtsyClaimButton({
+  language = "fr",
+  appearance = {},
+}: { language?: Language; appearance?: { form?: string; submit?: string; error?: string } } = {}) {
   const [state, formAction, isPending] = useActionState(
     startEtsyClaimAction,
     INITIAL_ACTIVATE_STATE,
   );
+  const styles = { ...defaultStyles, ...appearance };
+  const t = (key: Parameters<typeof activateText>[1]) => activateText(language, key);
 
   return (
     <form action={formAction} className={styles.form}>
       <button type="submit" disabled={isPending} className={styles.submit}>
-        {isPending ? "Redirection vers Etsy…" : "Confirmer mon achat Etsy"}
+        {isPending ? t("activate.etsyPending") : t("activate.etsySubmit")}
       </button>
 
       {state.status === "error" && (
         <p role="alert" className={styles.error}>
-          {state.message}
+          {state.code === "etsyUnavailable" ? t("activate.etsyUnavailable") : state.message}
         </p>
       )}
     </form>

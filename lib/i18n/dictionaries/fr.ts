@@ -1,5 +1,5 @@
 import type { TranslationKey } from "../keys";
-import type { enFamilyManagement, enKeyConversion } from "./en";
+import type { enActivate, enFamilyManagement, enKeyConversion } from "./en";
 
 export const frKeyConversion: Record<keyof typeof enKeyConversion, string> = {
   "keyConversion.eyebrow": "Hommage Premium",
@@ -1134,3 +1134,29 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "commerce.yearsFromActivation": "de visibilité publique, à compter de l'activation de l'hommage complet.",
 };
 
+/** T2-UX (UX-04) — /activate, FR/EN/ES. */
+export const frActivate: Record<keyof typeof enActivate, string> = {
+  "activate.pageTitle": "Activer votre accès — HERITAGE",
+  "activate.eyebrow": "Clé d’activation",
+  "activate.title": "Activer votre accès",
+  "activate.signInLede": "Connectez-vous d’abord à votre compte HERITAGE, puis revenez ici pour confirmer votre achat.",
+  "activate.etsyLede": "Confirmez votre achat pour ouvrir votre espace HERITAGE. Rien à saisir : nous vérifions directement auprès de la boutique.",
+  "activate.keyLede": "Saisissez la clé d’activation HERITAGE reçue avec votre achat pour confirmer votre accès.",
+  "activate.recoverySummary": "Vous avez une clé d’activation ?",
+  "activate.convertLead": "Vous avez déjà commencé un hommage gratuit ?",
+  "activate.convertLink": "Utilisez votre clé ou votre carte cadeau pour le passer en Premium",
+  "activate.claim.recovery": "Votre achat n’a pas pu être confirmé automatiquement. Si vous disposez d’une clé d’activation HERITAGE, vous pouvez l’utiliser ci-dessous.",
+  "activate.claim.support": "Nous n’avons pas pu confirmer cet achat automatiquement. Notre équipe peut le faire pour vous — contactez-nous et nous nous en occupons.",
+  "activate.claim.retry": "La confirmation n’a pas abouti pour le moment. Merci de réessayer dans quelques instants.",
+  "activate.claim.failed": "Nous n’avons pas pu confirmer cet accès. Merci de réessayer.",
+  "activate.keyLabel": "Clé d’activation HERITAGE",
+  "activate.keySubmit": "Activer mon accès",
+  "activate.keyPending": "Vérification…",
+  "activate.error.missing": "Merci de saisir votre clé d’activation HERITAGE.",
+  "activate.error.rateLimited": "Trop de tentatives. Merci de réessayer dans quelques minutes.",
+  "activate.error.failed": "Nous n’avons pas pu confirmer cet accès. Vérifiez vos informations et réessayez.",
+  "activate.etsySubmit": "Confirmer mon achat Etsy",
+  "activate.etsyPending": "Redirection vers Etsy…",
+  "activate.etsyUnavailable": "La confirmation par Etsy n’est pas disponible pour le moment. Merci de réessayer dans quelques instants.",
+  "activate.languages": "Langue",
+};

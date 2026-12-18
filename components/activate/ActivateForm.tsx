@@ -2,8 +2,19 @@
 
 import { useActionState } from "react";
 import { activateHeritageAccessAction } from "@/app/activate/actions";
+import type { Language } from "@/config/languages";
 import { INITIAL_ACTIVATE_STATE } from "@/lib/entitlement/activate-form-state";
-import styles from "./ActivateForm.module.css";
+import { activateText } from "@/lib/entitlement/activate-texts";
+import defaultStyles from "./ActivateForm.module.css";
+
+/** T2-UX (UX-04) — the page's own look for the form; same elements, same behaviour. */
+export interface ActivateFormAppearance {
+  form?: string;
+  field?: string;
+  submit?: string;
+  success?: string;
+  error?: string;
+}
 
 /**
  * Mission 019C — the activation key form for an already-authenticated
@@ -17,11 +28,25 @@ import styles from "./ActivateForm.module.css";
  * redirect into the Builder, which still runs on demo fixtures today
  * (Mission 021 wires the real one).
  */
-export function ActivateForm() {
+export function ActivateForm({
+  language = "fr",
+  appearance = {},
+}: { language?: Language; appearance?: ActivateFormAppearance } = {}) {
   const [state, formAction, isPending] = useActionState(
     activateHeritageAccessAction,
     INITIAL_ACTIVATE_STATE,
   );
+  const styles = { ...defaultStyles, ...appearance };
+  const t = (key: Parameters<typeof activateText>[1]) => activateText(language, key);
+  // A known refusal is said in the page's language; anything else keeps the server's own words.
+  const errorText =
+    state.code === "missing"
+      ? t("activate.error.missing")
+      : state.code === "rateLimited"
+        ? t("activate.error.rateLimited")
+        : state.code === "failed"
+          ? t("activate.error.failed")
+          : state.message;
 
   if (state.status === "success") {
     return (
@@ -34,7 +59,7 @@ export function ActivateForm() {
   return (
     <form action={formAction} className={styles.form}>
       <label className={styles.field}>
-        <span>Clé d&rsquo;activation HERITAGE</span>
+        <span>{t("activate.keyLabel")}</span>
         <input
           type="text"
           name="activationKey"
@@ -48,12 +73,12 @@ export function ActivateForm() {
       </label>
 
       <button type="submit" disabled={isPending} className={styles.submit}>
-        {isPending ? "Vérification…" : "Activer mon accès"}
+        {isPending ? t("activate.keyPending") : t("activate.keySubmit")}
       </button>
 
       {state.status === "error" && (
         <p role="alert" className={styles.error}>
-          {state.message}
+          {errorText}
         </p>
       )}
     </form>

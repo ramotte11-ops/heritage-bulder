@@ -1147,3 +1147,29 @@ export const en: Record<TranslationKey, string> = {
   "commerce.yearsFromActivation": "of public visibility, from the activation of the complete tribute.",
 };
 
+/** T2-UX (UX-04) — /activate, FR/EN/ES. */
+export const enActivate = {
+  "activate.pageTitle": "Activate your access — HERITAGE",
+  "activate.eyebrow": "Activation key",
+  "activate.title": "Activate your access",
+  "activate.signInLede": "First sign in to your HERITAGE account, then come back here to confirm your purchase.",
+  "activate.etsyLede": "Confirm your purchase to open your HERITAGE space. Nothing to type: we check directly with the shop.",
+  "activate.keyLede": "Enter the HERITAGE activation key you received with your purchase to confirm your access.",
+  "activate.recoverySummary": "Do you have an activation key?",
+  "activate.convertLead": "Already started a free tribute?",
+  "activate.convertLink": "Use your key or gift card to make it Premium",
+  "activate.claim.recovery": "Your purchase could not be confirmed automatically. If you have a HERITAGE activation key, you can use it below.",
+  "activate.claim.support": "We could not confirm this purchase automatically. Our team can do it for you — contact us and we will take care of it.",
+  "activate.claim.retry": "The confirmation did not go through for now. Please try again in a few moments.",
+  "activate.claim.failed": "We could not confirm this access. Please try again.",
+  "activate.keyLabel": "HERITAGE activation key",
+  "activate.keySubmit": "Activate my access",
+  "activate.keyPending": "Checking…",
+  "activate.error.missing": "Please enter your HERITAGE activation key.",
+  "activate.error.rateLimited": "Too many attempts. Please try again in a few minutes.",
+  "activate.error.failed": "We could not confirm this access. Check your details and try again.",
+  "activate.etsySubmit": "Confirm my Etsy purchase",
+  "activate.etsyPending": "Redirecting to Etsy…",
+  "activate.etsyUnavailable": "Confirmation through Etsy is not available right now. Please try again in a few moments.",
+  "activate.languages": "Language",
+} as const;

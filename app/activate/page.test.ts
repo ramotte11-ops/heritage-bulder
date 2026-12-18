@@ -19,6 +19,15 @@ const { getAuthenticatedUser, isEtsyChannelConfigured } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/supabase/session", () => ({ getAuthenticatedUser }));
 vi.mock("@/lib/integration/etsy/config", () => ({ isEtsyChannelConfigured }));
+// T2-UX (UX-04) — the page now uses the commercial screens' surface, whose fonts come from next/font.
+vi.mock("next/font/google", () => ({
+  Allura: () => ({ variable: "--font-mock", className: "" }),
+  Cormorant_Garamond: () => ({ variable: "--font-mock", className: "" }),
+  La_Belle_Aurore: () => ({ variable: "--font-mock", className: "" }),
+  EB_Garamond: () => ({ variable: "--font-mock", className: "" }),
+  Playfair_Display: () => ({ variable: "--font-mock", className: "" }),
+  Inter: () => ({ variable: "--font-mock", className: "" }),
+}));
 
 const { default: ActivatePage } = await import("./page");
 const { LoginForm } = await import("@/components/auth/LoginForm");
@@ -182,6 +191,47 @@ describe("ActivatePage", () => {
           expect(text.toLowerCase()).not.toContain(forbidden);
         }
       }
+    });
+  });
+
+  /** T2-UX (UX-04) — the commercial frame and three languages; same branches. */
+  describe("T2-UX — FR / EN / ES", () => {
+    function propsWith(searchParams: { claim?: string; langue?: string }) {
+      return { searchParams: Promise.resolve(searchParams) };
+    }
+
+    it("speaks French by default and passes the language to the forms", async () => {
+      getAuthenticatedUser.mockResolvedValue({ id: "auth-user-1", email: "famille@example.test" });
+      const page = await ActivatePage(propsWith({}));
+      expect(findByType(page, EtsyClaimButton)?.props.language).toBe("fr");
+      expect(collectText(page).join(" ")).toContain("Vous avez une clé d’activation ?");
+    });
+
+    it.each([
+      ["en", "Do you have an activation key?", "Your purchase could not be confirmed automatically."],
+      ["es", "¿Tiene una clave de activación?", "Su compra no se ha podido confirmar automáticamente."],
+    ] as const)("%s — the whole page, the purchase notice included", async (langue, summary, notice) => {
+      getAuthenticatedUser.mockResolvedValue({ id: "auth-user-1", email: "famille@example.test" });
+      const page = await ActivatePage(propsWith({ langue, claim: "recovery" }));
+      const text = collectText(page).join(" ");
+      expect(text).toContain(summary);
+      expect(text).toContain(notice);
+      expect(findByType(page, ActivateForm)?.props.language).toBe(langue);
+      expect(findByType(page, "details")?.props.open).toBe(true);
+    });
+
+    it("signed out: the sign-in form in the chosen language, still returning to /activate", async () => {
+      getAuthenticatedUser.mockResolvedValue(null);
+      const page = await ActivatePage(propsWith({ langue: "es" }));
+      const login = findByType(page, LoginForm);
+      expect(login?.props.language).toBe("es");
+      expect(login?.props.next).toBe("/activate");
+    });
+
+    it("ignores an unknown language and falls back to French", async () => {
+      getAuthenticatedUser.mockResolvedValue({ id: "auth-user-1", email: "famille@example.test" });
+      const page = await ActivatePage(propsWith({ langue: "de" }));
+      expect(findByType(page, EtsyClaimButton)?.props.language).toBe("fr");
     });
   });
 });

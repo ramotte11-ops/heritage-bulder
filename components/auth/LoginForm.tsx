@@ -1,5 +1,6 @@
 "use client";
 
+import type { Language } from "@/config/languages";
 import { AccountAccess } from "./AccountAccess";
 import styles from "./LoginForm.module.css";
 
@@ -17,10 +18,10 @@ import styles from "./LoginForm.module.css";
  * signed in — e.g. "/activate". Validated server-side
  * (lib/auth/return-path.ts) on every call. Never a secret.
  */
-export function LoginForm({ next }: { next?: string } = {}) {
+export function LoginForm({ next, language = "fr" }: { next?: string; language?: Language } = {}) {
   return (
     <AccountAccess
-      language="fr"
+      language={language}
       next={next}
       initialStep="signin"
       classNames={{
