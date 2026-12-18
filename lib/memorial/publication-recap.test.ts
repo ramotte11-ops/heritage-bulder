@@ -114,7 +114,39 @@ describe("describePublicationRecap — 05-R2-B portrait and ambiance", () => {
       death: null,
       photoUrl: "https://storage.test/hero",
       focal: { x: 0.4, y: 0.3 },
+      crop: { focalX: 0.4, focalY: 0.3, zoom: 1 },
+      cropProfile: "intemporel",
     });
+  });
+
+  it("T2-UX UX-08: reads the family's framing from the stored Hero, as the real adapter gives only the photo URL", () => {
+    const stored = { focalX: 0.2, focalY: 0.15, zoom: 2.1 };
+    const real = section("hero", "HeroIntemporel", {
+      hero: { displayName: "Rani Facteur", birth: null, death: null, shortPhrase: null, photo: { mediaId: "m", crop: stored } },
+      photo: { readUrl: "https://storage.test/hero" },
+    });
+    const portrait = describePublicationRecap({ assembled: assembled([real]), publication: { accessLevel: "avis" } }).portrait;
+    expect(portrait?.crop).toEqual(stored);
+    expect(portrait?.focal).toEqual({ x: 0.2, y: 0.15 });
+    expect(portrait?.cropProfile).toBe("intemporel");
+  });
+
+  it("T2-UX UX-08: Épure uses its own crop, or its own prepositioning — never Intemporel's", () => {
+    const epureCrop = { focalX: 0.6, focalY: 0.1, zoom: 1.4 };
+    const withEpure = section("hero", "HeroEpure", {
+      hero: { displayName: "Rani Facteur", birth: null, death: null, shortPhrase: null, photo: { mediaId: "m", crop: { focalX: 0.9, focalY: 0.9, zoom: 3 }, cropsBySkin: { epure: epureCrop } } },
+      photo: { readUrl: "https://storage.test/hero" },
+    });
+    const first = describePublicationRecap({ assembled: assembled([withEpure]), publication: { accessLevel: "avis" } }).portrait;
+    expect(first?.crop).toEqual(epureCrop);
+    expect(first?.cropProfile).toBe("epure");
+
+    const withoutEpure = section("hero", "HeroEpure", {
+      hero: { displayName: "Rani Facteur", birth: null, death: null, shortPhrase: null, photo: { mediaId: "m", crop: { focalX: 0.9, focalY: 0.9, zoom: 3 } } },
+      photo: { readUrl: "https://storage.test/hero" },
+    });
+    expect(describePublicationRecap({ assembled: assembled([withoutEpure]), publication: { accessLevel: "avis" } }).portrait?.crop)
+      .toEqual({ focalX: 0.5, focalY: 0, zoom: 1 });
   });
 
   it("no assembled Hero, or an unreadable one: no portrait, light by default", () => {
@@ -187,9 +219,7 @@ describe("05-R1 — the recap's sentences match the implemented rules", () => {
         "publish.recapLocked",
         "publish.shareTitle",
         "publish.shareLink",
-        "publish.shareQr",
         "publish.shareCompleteAccess",
-        "publish.shareCemetery",
       ] as const;
       for (const key of keys) {
         expect(translate(language, key)).not.toMatch(/\b10\b|\bdix\b|\bten\b|\bdiez\b|trois mois|three months|tres meses|douze|twelve|doce|archiv|récupér|recover|recuper/i);
@@ -213,14 +243,12 @@ describe("05-R1 — the recap's sentences match the implemented rules", () => {
   });
 });
 
-describe("05-R1-C — sharing: link and QR code, never a promise of permanent access", () => {
+describe("05-R1-C — sharing: the link, never a promise of permanent access", () => {
   const SHARE_KEYS = [
     "publish.shareTitle",
     "publish.shareLink",
-    "publish.shareQr",
     "publish.shareFreeAccess",
     "publish.shareCompleteAccess",
-    "publish.shareCemetery",
   ] as const;
 
   it.each(["fr", "en", "es"] as const)("%s — no « permanent », « forever » or « always » wording", (language) => {
@@ -233,8 +261,9 @@ describe("05-R1-C — sharing: link and QR code, never a promise of permanent ac
     expect(translate(language, "publish.shareFreeAccess")).toMatch(/\b45\b/);
   });
 
-  it.each(["fr", "en", "es"] as const)("%s — the QR code is announced, not described as already available", (language) => {
-    // No generator exists yet (05-R1-C audit): future tense, never « disponible » / « available now ».
-    expect(translate(language, "publish.shareQr")).not.toMatch(/disponible|available|téléchar|download|descarg/i);
+  it.each(["fr", "en", "es"] as const)("%s — T2-UX UX-13: no QR code is mentioned while none exists", (language) => {
+    for (const key of SHARE_KEYS) {
+      expect(translate(language, key)).not.toMatch(/\bQR\b/i);
+    }
   });
 });

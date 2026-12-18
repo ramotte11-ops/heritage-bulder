@@ -57,6 +57,12 @@ export interface PreviewPublication {
    * the publication guard remains unchanged and server-enforced. */
   otherActiveFreeDrafts: number;
   /**
+   * T2-UX (UX-10) — the published tribute's public slug, for « Voir mon
+   * hommage » / « Copier l'adresse » / « Partager ». Display only, present
+   * only once the tribute is published with a well-formed stored slug.
+   */
+  publicSlug?: string;
+  /**
    * 05-R2-B — the signed-in account's address, the one a verification code
    * would be sent to (display only; the server re-reads it when sending).
    * Absent or `null` when unknown.

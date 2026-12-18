@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Language } from "@/config/languages";
 import type { SectionId } from "@/config/sections";
 import { cormorantGaramond, ebGaramond, ebGaramondItalic, inter, offeringsMediumSerif } from "@/components/builder/fonts";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
+import { HERO_CROP_PROFILES, resolveHeroCropGeometry, type HeroCropImageSize } from "@/lib/memorial/hero-crop-geometry";
 import type { PublicationRecap, PublicationRecapPortrait } from "@/lib/memorial/publication-recap";
 import styles from "./publication.module.css";
 
@@ -54,6 +55,51 @@ export function portraitDates(portrait: PublicationRecapPortrait | null, languag
 
 function focalPosition(portrait: PublicationRecapPortrait): string | undefined {
   return portrait.focal === null ? undefined : `${portrait.focal.x * 100}% ${portrait.focal.y * 100}%`;
+}
+
+/**
+ * T2-UX (UX-08) — the portrait inside the Polaroid, framed exactly as the
+ * Hero frames it: the collection's own crop window and the same geometry
+ * (`resolveHeroCropGeometry`, focal point AND zoom) from the photo's real
+ * dimensions, read once it has loaded. Until then — or if it never loads —
+ * the focal point alone, as before. Below the cover zoom (Intemporel), the
+ * freed bottom is the Polaroid's own paper, as in the Hero.
+ */
+function PortraitWindow({ portrait, photoUrl }: { portrait: PublicationRecapPortrait; photoUrl: string }) {
+  const [size, setSize] = useState<HeroCropImageSize | null>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const profile = HERO_CROP_PROFILES[portrait.cropProfile];
+  const measure = (img: HTMLImageElement) => {
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) setSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
+  };
+  // A cached photo can finish loading before hydration: no `load` event then.
+  useEffect(() => {
+    if (image.current?.complete) measure(image.current);
+  }, [photoUrl]);
+  const geometry = size === null ? null : resolveHeroCropGeometry(size, portrait.crop, profile);
+  return (
+    <div className={styles.inviteWindow} style={{ aspectRatio: String(profile.windowRatio) }} data-portrait-crop={portrait.cropProfile}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- owner-only signed URL, never optimized */}
+      <img
+        ref={image}
+        src={photoUrl}
+        alt=""
+        onLoad={(event) => measure(event.currentTarget)}
+        className={geometry === null ? styles.invitePhotoCover : styles.invitePhotoPlaced}
+        data-portrait-framed={geometry === null ? undefined : ""}
+        style={
+          geometry === null
+            ? { objectPosition: focalPosition(portrait) }
+            : {
+                left: `${geometry.leftPercent}%`,
+                top: `${geometry.topPercent}%`,
+                width: `${geometry.widthPercent}%`,
+                height: `${geometry.heightPercent}%`,
+              }
+        }
+      />
+    </div>
+  );
 }
 
 export function Fleuron({ className }: { className?: string }) {
@@ -144,8 +190,7 @@ export function PublicationInvitation({
       <div className={styles.inviteInner} data-portrait={portrait?.photoUrl ? "" : undefined}>
         {portrait?.photoUrl ? (
           <figure className={styles.inviteFrame}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- owner-only signed URL, never optimized */}
-            <img src={portrait.photoUrl} alt="" style={{ objectPosition: focalPosition(portrait) }} />
+            <PortraitWindow portrait={portrait} photoUrl={portrait.photoUrl} />
           </figure>
         ) : null}
         <div className={styles.inviteText}>

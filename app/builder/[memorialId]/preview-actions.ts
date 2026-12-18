@@ -24,6 +24,7 @@ import {
 } from "@/lib/memorial/publication-preview";
 import type { MemorialPublicationSnapshot } from "@/lib/memorial/publish-memorial";
 import { heroPhotoUsable } from "@/lib/memorial/publish-from-preview";
+import { isPublicSlugShape } from "@/lib/memorial/public/read-public-memorial";
 import type { AccessLevel } from "@/config/access-levels";
 import type {
   PreviewGalleryChoice,
@@ -271,6 +272,8 @@ async function describePublication(
     premiumSections: preview.premiumSections,
     readiness,
     otherActiveFreeDrafts,
+    // T2-UX (UX-10) — display only: the address the success screen offers.
+    ...(readiness === "published" && isPublicSlugShape(snapshot.slug) ? { publicSlug: snapshot.slug } : {}),
   };
 }
 

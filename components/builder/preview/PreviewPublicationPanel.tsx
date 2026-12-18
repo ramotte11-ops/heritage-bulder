@@ -10,6 +10,7 @@ import { PendingActionLabel } from "../PendingActionLabel";
 import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
 import { OfferChoice } from "./publication/OfferChoice";
+import { PublishedActions } from "./publication/PublishedActions";
 import { OpenGlyph, PublicationInvitation, PublicationStage, Seal } from "./publication/publication-parts";
 import styles from "./publication/publication.module.css";
 
@@ -134,11 +135,7 @@ export function PreviewPublicationPanel({
           state="done"
           title={t(outcome === "published" ? "publish.done" : "publish.alreadyPublished")}
         >
-          <div className={styles.inviteActions}>
-            <button type="button" className={styles.ghost} onClick={onBackToCreation}>
-              {t("preview.backToCreation")}
-            </button>
-          </div>
+          <PublishedActions language={language} publicSlug={publication.publicSlug ?? null} onBackToCreation={onBackToCreation} />
         </PublicationInvitation>
       </div>
     );
@@ -189,6 +186,15 @@ export function PreviewPublicationPanel({
     inFlight.current = false;
     setPending(false);
     setOutcome(result);
+    // T2-UX (UX-10) — one read of the Preview, to learn the public address
+    // the database has just given the tribute. Read only; if it fails the
+    // success screen keeps its other ways out.
+    if ((result === "published" || result === "already_published") && publication.publicSlug === undefined) {
+      const selected = selection === undefined ? undefined : [...selection];
+      void Promise.resolve()
+        .then(() => reload(selected))
+        .catch(() => false);
+    }
     if (operation === "republish") return;
     // QG 004-B — the address must be proven once: the check opens in the same stage.
     if (result === "email_unverified") {

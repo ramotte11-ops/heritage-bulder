@@ -213,6 +213,7 @@ export function PublicationRecap({ language, recap, premiumTerm, picker, account
         </section>
 
         <div className={styles.side}>
+          <div className={styles.sideInner}>
           {duration}
           {showPrivate ? (
             <section className={styles.privateCard} aria-labelledby="publication-private-title" data-publication-recap-private="">
@@ -226,6 +227,7 @@ export function PublicationRecap({ language, recap, premiumTerm, picker, account
               {free ? <p className={`${styles.fine} ${styles.privateFine}`}>{t("publish.freeReserved")}</p> : null}
             </section>
           ) : null}
+          </div>
         </div>
 
         {picker?.node}
@@ -238,12 +240,9 @@ export function PublicationRecap({ language, recap, premiumTerm, picker, account
           <h3 id="publication-share-title" className={styles.noteTitle}>
             {t("publish.shareTitle")}
           </h3>
-          <p>
-            {t("publish.shareLink")} {t("publish.shareQr")}
-          </p>
-          <p className={styles.fine}>
-            {t(free ? "publish.shareFreeAccess" : "publish.shareCompleteAccess")} {t("publish.shareCemetery")}
-          </p>
+          {/* T2-UX (UX-13) — the link only: no QR code exists yet, so none is announced. */}
+          <p>{t("publish.shareLink")}</p>
+          <p className={styles.fine}>{t(free ? "publish.shareFreeAccess" : "publish.shareCompleteAccess")}</p>
         </section>
         <section className={styles.note} aria-labelledby="publication-after-title" data-publication-recap-locks="">
           <h3 id="publication-after-title" className={styles.noteTitle}>

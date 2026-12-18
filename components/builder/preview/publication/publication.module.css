@@ -260,12 +260,31 @@ a.ghost {
   box-shadow: 0 1px 1px rgb(60 44 22 / 0.12), 0 22px 40px -18px rgb(60 44 22 / 0.5);
 }
 
-.inviteFrame img {
-  display: block;
+/* T2-UX (UX-08) — the collection's crop window (its ratio is set inline),
+   the photo placed by the Hero's own geometry. */
+.inviteWindow {
+  position: relative;
+  overflow: hidden;
   width: 100%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
+  aspect-ratio: 4 / 5;
+  background: var(--frame);
+}
+
+.invitePhotoCover,
+.invitePhotoPlaced {
+  display: block;
   filter: saturate(0.92);
+}
+
+.invitePhotoCover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.invitePhotoPlaced {
+  position: absolute;
+  max-width: none;
 }
 
 .inviteText {
@@ -308,6 +327,60 @@ a.ghost {
   min-height: 3.5rem;
   padding: 0 2.4rem;
   font-size: 1rem;
+}
+
+/* T2-UX (UX-10) — the success actions, in the invitation's own vocabulary. */
+.publishedActions {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+}
+
+.publishedPrimary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+a.primary {
+  text-decoration: none;
+}
+
+.publishedStatus {
+  min-height: 1.3em;
+  margin: 0;
+  font-family: var(--f-sans);
+  font-size: 0.875rem;
+  color: var(--body);
+}
+
+.publishedStatus:empty {
+  min-height: 0;
+}
+
+.publishedAddress {
+  display: block;
+  width: min(100%, 30rem);
+}
+
+.publishedAddress input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--heritage-radius-control, 12px);
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--f-sans);
+  font-size: 0.875rem;
+}
+
+.publishedSecondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.4rem;
 }
 
 .inviteNote {
@@ -457,7 +530,15 @@ a.ghost {
   align-items: start;
 }
 
+/* T2-UX (UX-09) — Chromium bounds a sticky grid item by the WHOLE grid, not
+   its row: the side card stayed pinned while the photo picker (the next row)
+   scrolled over it. The column now stretches over its own row and only its
+   inner stack sticks, so it stops where the row ends. */
 .side {
+  align-self: stretch;
+}
+
+.sideInner {
   position: sticky;
   top: 0;
   display: grid;
@@ -1596,6 +1677,20 @@ a.ghost {
     width: 100%;
   }
 
+  .publishedActions,
+  .publishedPrimary {
+    width: 100%;
+    justify-items: stretch;
+  }
+
+  .publishedPrimary {
+    flex-direction: column;
+  }
+
+  .publishedSecondary {
+    justify-content: center;
+  }
+
   .inviteActions .primary {
     width: 100%;
     padding: 0 1.25rem;
@@ -1653,7 +1748,7 @@ a.ghost {
   }
 
   .columns,
-  .side {
+  .sideInner {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
   }
@@ -1685,8 +1780,11 @@ a.ghost {
   }
 
   .side {
-    position: static;
     order: 2;
+  }
+
+  .sideInner {
+    position: static;
   }
 
   .privateCard,
