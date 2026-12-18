@@ -351,7 +351,7 @@ function ContributionItem({
           {item.authorName}
         </h3>
         <p className={styles.chips}>
-          <span className={styles.chip} data-chip="type">
+          <span className={styles.chip} data-chip="type" data-type={item.type}>
             {translate(language, TYPE_LABELS[item.type])}
           </span>
           <span className={styles.chip} data-chip="status" data-status={item.status}>

@@ -46,18 +46,21 @@ export default async function KeyTargetSelectionPage({
 }) {
   const space = await loadFamilySpace();
   if (space.status === "visitor") redirect("/login?next=/owner/cle");
-  const tributes = space.status === "ready" ? space.tributes.filter((tribute) => tribute.state !== "archived") : [];
+  const living = space.status === "ready" ? space.tributes.filter((tribute) => tribute.state !== "archived") : [];
+  // T2-UX (UX-06) — un hommage déjà Premium ne se propose plus à la conversion
+  // (affichage seulement : le serveur refuse de toute façon une seconde clé).
+  const tributes = living.filter((tribute) => !tribute.premium);
   const query = await searchParams;
   const languageParam = typeof query.langue === "string" && isLanguage(query.langue) ? query.langue : null;
   const language: Language =
-    languageParam ?? tributes.find((tribute) => tribute.language !== null)?.language ?? "fr";
+    languageParam ?? living.find((tribute) => tribute.language !== null)?.language ?? "fr";
   const t = keyConversionTexts(language);
   const carry = languageParam ? `?langue=${languageParam}` : "";
 
   return (
     <CommercePage language={language} ambiance="light">
       <title>{t.text("keyConversion.selectPageTitle")}</title>
-      <section className={surfaceClass(styles.invite)} aria-labelledby="key-target-title" data-key-target-selection="">
+      <section className={surfaceClass(styles.invite)} data-ambiance="light" aria-labelledby="key-target-title" data-key-target-selection="">
         <div className={styles.inviteInner}>
           <StageIntro
             eyebrow={t.text("keyConversion.eyebrow")}
@@ -66,7 +69,9 @@ export default async function KeyTargetSelectionPage({
             titleId="key-target-title"
           />
           {tributes.length === 0 ? (
-            <p className={styles.actionNote}>{t.text("keyConversion.selectEmpty")}</p>
+            <p className={styles.actionNote}>
+              {t.text(living.length > 0 ? "keyConversion.selectAllPremium" : "keyConversion.selectEmpty")}
+            </p>
           ) : (
             <ul className={pageStyles.actions} data-key-target-list="">
               {tributes.map((tribute) => {

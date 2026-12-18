@@ -101,10 +101,13 @@ export function ContributionsCard({
   language,
   summary,
   href,
+  condolencesHref,
 }: {
   language: Language;
   summary: FamilyContributionsSummary;
   href: string;
+  /** T2-UX (UX-11) — la vue « publiées », où les condoléances arrivent directement. */
+  condolencesHref?: string;
 }) {
   const pending = summary.status === "ready" ? summary.pending : null;
   return (
@@ -130,6 +133,15 @@ export function ContributionsCard({
           <ArrowIcon className={styles.textLinkIcon} />
         </Link>
       </p>
+      {condolencesHref ? (
+        <p className={styles.featureFoot} data-contributions-condolences="">
+          <span className={styles.featureBody}>{translate(language, "owner.contribCondolencesNote")}</span>{" "}
+          <Link href={condolencesHref} className={styles.textLink} data-contributions-condolences-open="">
+            {translate(language, "owner.contribCondolencesOpen")}
+            <ArrowIcon className={styles.textLinkIcon} />
+          </Link>
+        </p>
+      ) : null}
     </section>
   );
 }

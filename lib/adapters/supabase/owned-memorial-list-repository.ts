@@ -50,6 +50,13 @@ function freeDeadlinesOf(row: MemorialListRow): OwnedMemorialSummary["freeDeadli
   return publishUntil === null && draftUntil === null ? null : { publishUntil, draftUntil };
 }
 
+/** T2-UX (UX-05) — display only: Premium, and when its ten years end or begin. */
+function premiumOf(row: MemorialListRow): OwnedMemorialSummary["premium"] {
+  if (row.access_level !== "complet") return null;
+  if (row.complete_pending_publication === true) return { startsAtPublication: true, until: null };
+  return { startsAtPublication: false, until: storedInstant(row.complete_until) };
+}
+
 interface DraftNameRow {
   memorial_id: string;
   display_name: unknown;
@@ -194,6 +201,7 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
     return rows.map((row) => {
       const visibility = ownerVisibilityOf(row, now);
       const deletion = deletionKindOf(row, now);
+      const premium = premiumOf(row);
       return {
         id: row.id,
         displayName: names.get(row.id) ?? null,
@@ -201,6 +209,7 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
         language: typeof row.language === "string" && isLanguage(row.language) ? row.language : null,
         publicSlug: isMemorialPubliclyVisible(visibilityColumns(row), now) && isPublicSlugShape(row.slug) ? row.slug : null,
         freeDeadlines: freeDeadlinesOf(row),
+        ...(premium === null ? {} : { premium }),
         ...(visibility === undefined ? {} : { visibility }),
         ...(deletion === undefined ? {} : { deletion }),
       };

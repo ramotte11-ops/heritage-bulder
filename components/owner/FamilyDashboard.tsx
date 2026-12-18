@@ -71,6 +71,16 @@ function tributeNotes(
   return notes;
 }
 
+/** T2-UX (UX-05) — Premium, worded apart from the publication state:
+ * its real end once it has begun, or when it will begin for a draft. */
+function premiumText(tribute: FamilyTribute, language: Language): string | null {
+  const premium = tribute.premium ?? null;
+  if (premium === null) return null;
+  if (premium.startsAtPublication) return translate(language, "owner.premiumStartsAtPublication");
+  const until = premium.until === null ? null : formatDate(premium.until, language);
+  return until === null ? "" : translateWith(language, "owner.premiumUntil", { date: until });
+}
+
 export type FamilyDashboardView =
   | {
       status: "tributes";
@@ -187,6 +197,7 @@ export function FamilyDashboard({
                     photo={view.photos.get(tribute.id) ?? null}
                     language={language}
                     notes={tributeNotes(tribute, publication, language, now)}
+                    premium={premiumText(tribute, language)}
                     commerce={view.commerce?.get(tribute.id)}
                     deletion={deletionEnabled && tribute.deletion ? {
                       kind: tribute.deletion,
@@ -229,6 +240,7 @@ export function FamilyDashboard({
               language={language}
               summary={view.contributions}
               href={`/owner/hommages/${encodeURIComponent(view.selected.id)}/contributions${query({})}`}
+              condolencesHref={`/owner/hommages/${encodeURIComponent(view.selected.id)}/contributions${query({ vue: "published" })}`}
             />
             <OfferingsCard attentions={view.attentions} language={language} />
             <AttentionsCard

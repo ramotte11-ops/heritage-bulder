@@ -190,6 +190,14 @@
   color: var(--family-ink-soft);
 }
 
+/* T2-UX (UX-11) — une condoléance se reconnaît d'un coup d'œil : fond doux,
+   sans rivaliser avec le statut. */
+.chip[data-chip="type"][data-type="condolence"] {
+  border-color: var(--family-ink-soft);
+  background: var(--family-rule);
+  color: var(--family-ink);
+}
+
 .chip[data-status="published"] {
   border-color: var(--family-olive);
   color: var(--family-olive);
