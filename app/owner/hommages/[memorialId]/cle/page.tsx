@@ -6,7 +6,7 @@ import { CommercePage } from "@/components/commerce/CommercePage";
 import { KeyConversionFlow } from "@/components/commerce/KeyConversionFlow";
 import { createServerMediaEngineDeps } from "@/lib/media/server-media-engine";
 import { loadFamilySpace } from "@/lib/owner/load-family-space";
-import { loadTributePhotos } from "@/lib/owner/load-tribute-photos";
+import { loadTributePhotos, type FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
 import { keyConversionTexts } from "@/lib/entitlement/key-conversion-view";
 import { keyConversionAction } from "./actions";
 
@@ -47,11 +47,11 @@ export default async function KeyConversionPage({
     (typeof query.langue === "string" && isLanguage(query.langue) ? query.langue : null) ?? tribute.language ?? "fr";
   const t = keyConversionTexts(language);
 
-  let photoUrl: string | null = null;
+  let photo: FamilyTributePhoto | null = null;
   try {
-    photoUrl = (await loadTributePhotos(createServerMediaEngineDeps(), space.actor, [tribute])).get(tribute.id)?.readUrl ?? null;
+    photo = (await loadTributePhotos(createServerMediaEngineDeps(), space.actor, [tribute])).get(tribute.id) ?? null;
   } catch {
-    photoUrl = null;
+    photo = null;
   }
 
   const attemptId = randomUUID();
@@ -64,10 +64,12 @@ export default async function KeyConversionPage({
           memorialId: tribute.id,
           displayName: tribute.displayName ?? t.text("keyConversion.defaultName"),
           years: tribute.years,
-          photoUrl,
+          photoUrl: photo?.readUrl ?? null,
+          photoFrame: photo?.frame ?? null,
         }}
         builderHref={`/builder/${encodeURIComponent(tribute.id)}`}
         spaceHref={`/owner?hommage=${encodeURIComponent(tribute.id)}`}
+        publicHref={tribute.publicSlug ? `/hommage/${encodeURIComponent(tribute.publicSlug)}` : null}
         language={language}
       />
     </CommercePage>

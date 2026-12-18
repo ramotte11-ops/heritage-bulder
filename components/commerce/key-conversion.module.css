@@ -1,47 +1,103 @@
 /* Chef 14, 14-T2 — compléments sobres du parcours « clé », dans le cadre
-   existant des écrans commerciaux (aucune nouvelle direction artistique). */
+   existant des écrans commerciaux (aucune nouvelle direction artistique).
+
+   T2-UX, UX-01 — densité. Le parcours emprunte la surface de « La dernière
+   page » (publication.module.css : papier, grain, filet champagne) mais pas
+   ses respirations de scène de publication (6,5 rem de marges, 4,5 rem
+   entre chaque bloc, 2,5 rem sous l'introduction). Ces réglages-là sont
+   resserrés ICI, par des sélecteurs plus précis : la feuille partagée de la
+   publication n'est pas modifiée. */
+
+.flow[data-key-conversion] {
+  padding: 2.5rem 2rem 2.75rem;
+}
+
+.flow .inner {
+  grid-template-columns: minmax(0, 40rem);
+  gap: 1.25rem;
+  align-items: start;
+  justify-items: stretch;
+  text-align: start;
+}
+
+.flow .inner > div:first-of-type {
+  margin-bottom: 0;
+}
+
+.flow .inner :global(h2) {
+  font-size: clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem);
+}
 
 .target {
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin: 1.25rem 0 0;
+  margin: 0;
 }
 
 .target figcaption {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.2rem;
 }
 
-.photo,
-.noPhoto {
-  width: 4.5rem;
-  height: 4.5rem;
-  border-radius: 0.5rem;
-  object-fit: cover;
+/* Même fenêtre 4:5 et même placement que la carte de l'espace familial
+   (cadrage confirmé par la famille, `resolveHeroCropGeometry`). */
+.window {
+  position: relative;
+  width: 3.75rem;
+  aspect-ratio: 4 / 5;
   flex: none;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.photo {
+  position: absolute;
+  display: block;
+  max-width: none;
+}
+
+.photoCover {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .noPhoto {
+  position: absolute;
+  inset: 0;
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: inherit;
 }
 
+/* Confirmation : avantages à gauche, montant et conséquence à droite sur
+   grand écran ; une seule colonne sur mobile. */
 .summary {
-  margin-top: 1.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1.25rem 1.75rem;
+  align-items: start;
 }
 
 .benefits {
-  margin: 0 0 1rem;
+  margin: 0;
   padding-left: 1.1rem;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.3rem;
+}
+
+.aside {
+  display: grid;
+  gap: 0.6rem;
 }
 
 .price {
   display: grid;
-  gap: 0.35rem;
-  margin: 0 0 1rem;
+  gap: 0.3rem;
+  margin: 0;
 }
 
 .price div {
@@ -57,14 +113,25 @@
 .total {
   font-weight: 600;
   border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  padding-top: 0.35rem;
+  padding-top: 0.3rem;
+}
+
+.stage,
+.validity {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.validity {
+  opacity: 0.8;
 }
 
 .form {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin-top: 1.25rem;
+  margin: 0;
 }
 
 .field {
@@ -82,12 +149,93 @@
   color: inherit;
 }
 
+/* UX-03 — la clé vérifiée, masquée. */
+.verified {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+}
+
+.verifiedLabel {
+  font-weight: 600;
+}
+
+.verifiedKey {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.changeKey {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
 .confirm {
   display: flex;
   gap: 0.6rem;
   align-items: flex-start;
 }
 
+.formActions,
+.flow .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 0.25rem;
+  justify-content: flex-start;
+}
+
+.until {
+  margin: 0;
+}
+
 .error {
+  margin: 0;
   color: color-mix(in srgb, currentColor 70%, #dc2626);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .flow[data-key-conversion] {
+    padding: 1.75rem 1.1rem 2rem;
+  }
+
+  .flow .inner {
+    gap: 1rem;
+    justify-items: stretch;
+    text-align: start;
+  }
+
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+
+  .formActions,
+  .flow .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .formActions > *,
+  .flow .actions > * {
+    width: 100%;
+    min-width: 0;
+  }
 }
