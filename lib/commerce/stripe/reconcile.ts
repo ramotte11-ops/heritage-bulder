@@ -1,7 +1,7 @@
 import type { AbsenceInventory, ClaimedOrder, CommerceRepository } from "./commerce-repository";
 import { createPaymentSync } from "./payment-sync";
 import type { CommerceEnvironment } from "./normalize";
-import { PaymentProviderError, isProviderError, type PaymentProvider } from "./provider";
+import { PaymentProviderError, isCoherentCreatedCheckoutSession, isProviderError, type PaymentProvider } from "./provider";
 
 /**
  * SERVER ONLY. 10-C.1-B (B6), consolidé 10-C.1-B-R1 (R2, R3) — rapprochement
@@ -233,7 +233,7 @@ export async function runCommerceReconcile(deps: ReconcileDeps, limits: Reconcil
     summary.replayed += 1;
     try {
       const created = await provider.createCheckoutSession(replayed.createParams, replayed.idempotencyKey);
-      if (created.clientReferenceId === order.orderId && created.url !== null && created.expiresAt === replayed.createParams.expires_at) {
+      if (isCoherentCreatedCheckoutSession(created, order.orderId, replayed.createParams.expires_at, deps.environment)) {
         await repository.recordSession(order.orderId, created.id, created.url, new Date(created.expiresAt * 1000).toISOString());
       }
     } catch {

@@ -91,6 +91,32 @@ describe("reconciliation (B6)", () => {
     expect(repository.calls).not.toContain("resolveAbsent");
     expect(repository.calls).not.toContain("recordSession");
   });
+  it.each([
+    ["consistent", {}, true],
+    ["other environment", { livemode: true }, false],
+    ["other environment reference", { id: "cs_live_Wrong" }, false],
+    ["invalid reference", { id: "invalid" }, false],
+    ["other origin", { url: "https://checkout.stripe.com.example.test/pay" }, false],
+    ["other order", { clientReferenceId: "other" }, false],
+    ["other expiry", { expiresAt: NOW + 7200 }, false],
+  ] as const)("replays and records only a coherent session: %s", async (_label, change, accepted) => {
+    const expiresAt = NOW + 3600;
+    const { fake, repository, run } = setup({ ...unknownOrder, replayOpen: true }, {
+      beginReplay: async () => ({
+        outcome: "replay", idempotencyKey: "stored-key",
+        createParams: { client_reference_id: ORDER, expires_at: expiresAt },
+      }),
+      recordSession: async () => ({ outcome: "recorded" }),
+    });
+    fake.createCheckoutSession = async () => ({
+      id: "cs_test_Replayed", url: "https://checkout.stripe.com/c/pay/cs_test_Replayed",
+      clientReferenceId: ORDER, expiresAt, livemode: false, ...change,
+    });
+    expect((await run()).replayed).toBe(1);
+    expect(repository.calls.includes("recordSession")).toBe(accepted);
+    expect(repository.calls).not.toContain("markCreateFailed");
+    expect(repository.calls).not.toContain("resolveAbsent");
+  });
   it("expires an open session flagged must_expire, then re-reads it", async () => {
     const { fake, applied, run } = setup({ ...unknownOrder, paymentState: "open", checkoutSessionId: "cs_test_Flag", mustExpire: true });
     fake.seedSession({ id: "cs_test_Flag", expiresAt: NOW + 3600 });

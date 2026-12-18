@@ -114,7 +114,7 @@ Le plafond de 50 % reste une garde technique provisoire. Aucun taux de commissio
 
 ## B6 — rapprochement
 
-`runCommerceReconcile` ne s'exécute que sur `HERITAGE_COMMERCE_RECONCILE=enabled`. Aucune fonction planifiée ne l'appelle dans ce dépôt.
+`scheduledCommerceReconcile` ne lance `runCommerceReconcile` que sur `HERITAGE_COMMERCE_RECONCILE=enabled` et avec sa configuration complète. Depuis 10-C, la fonction Netlify `commerce-reconcile` la raccorde toutes les cinq minutes, exclusivement sur un déploiement publié de contexte production configuré en mode test.
 
 Bornes par défaut :
 - 20 commandes, 20 événements et 10 orphelins par passage ;

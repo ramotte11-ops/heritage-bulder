@@ -36,7 +36,10 @@ export type SignatureCheck = { ok: true; event: Stripe.Event } | { ok: false; re
 
 export function verifyStripeSignature(input: { rawBody: string; header: string | null; secrets: readonly string[]; nowMs: number }): SignatureCheck {
   if (input.header === null || input.header === "") return { ok: false, reason: "missing" };
-  const timestamp = /(?:^|,)\s*t=(\d{1,12})(?:,|$)/.exec(input.header)?.[1];
+  // Le SDK retient le dernier t=. Refuser les doublons garantit que
+  // notre contrôle temporel porte sur l'horodatage effectivement signé.
+  const timestampFields = input.header.split(",").filter((field) => /^\s*t=/.test(field));
+  const timestamp = timestampFields.length === 1 ? /^t=(\d{1,12})$/.exec(timestampFields[0])?.[1] : undefined;
   if (timestamp === undefined || !/(?:^|,)\s*v1=[0-9a-f]{64}(?:,|$)/i.test(input.header)) return { ok: false, reason: "malformed" };
   if (Math.abs(Math.floor(input.nowMs / 1000) - Number(timestamp)) > WEBHOOK_TOLERANCE_SECONDS) return { ok: false, reason: "stale" };
   for (const secret of input.secrets) {

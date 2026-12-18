@@ -162,6 +162,8 @@ describe("checkout service (B2)", () => {
     ["expiry changed", { expiresAt: NOW + 3600 }],
     ["other order", { clientReferenceId: "44444444-4444-4444-8444-444444444444" }],
     ["live session in test", { livemode: true }],
+    ["live session reference in test", { id: "cs_live_Wrong" }],
+    ["other checkout origin", { url: "https://checkout.stripe.com.example.test/pay" }],
     ["no URL", { url: null }],
   ])("an incoherent response (%s) is uncertain, never recorded nor handed out", async (_label, change) => {
     const { fake, repository } = setup(create);
