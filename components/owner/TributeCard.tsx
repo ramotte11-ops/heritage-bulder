@@ -58,6 +58,7 @@ export function TributeCard({
   visibility,
   deletion,
   commerce,
+  premium = null,
 }: {
   tribute: FamilyTribute;
   photo: FamilyTributePhoto | null;
@@ -68,10 +69,15 @@ export function TributeCard({
   deletion?: TributeDeletionControl;
   /** 10-C.1-C — absent tant que le parcours de paiement n'est pas ouvert. */
   commerce?: TributeCommerce;
+  /** T2-UX (UX-05) — Premium, déjà formulé (échéance ou début) ; `null` pour un hommage gratuit. */
+  premium?: string | null;
 }) {
   const name = tribute.displayName ?? translate(language, "owner.defaultName");
   const builderPath = `/builder/${encodeURIComponent(tribute.id)}`;
   const published = tribute.state === "published" && tribute.publicSlug !== null;
+  // UX-05 / UX-06 — le niveau d'accès, distinct du statut de publication. Pour
+  // l'affichage seulement : le serveur refuse toujours une clé sur un Premium.
+  const isPremium = premium !== null || (tribute.premium ?? null) !== null;
   const canManageVisibility = visibility?.operation === "withdraw"
     ? published
     : tribute.state === "voluntarily_withdrawn" || tribute.state === "kept_private_after_conversion";
@@ -126,7 +132,15 @@ export function TributeCard({
           {translate(language, STATE_LABELS[tribute.state])}
         </p>
 
-        {commerce && COMMERCE_LABELS[commerce.view] ? (
+        {isPremium ? (
+          <p className={styles.premium} data-tribute-premium="">
+            <span className={styles.premiumMark}>{translate(language, "owner.premiumMark")}</span>
+            {premium ? <span className={styles.premiumTerm}>{premium}</span> : null}
+          </p>
+        ) : null}
+
+        {/* Pas de second libellé commercial quand la marque Premium le dit déjà. */}
+        {commerce && COMMERCE_LABELS[commerce.view] && !isPremium ? (
           <p className={styles.meta} data-tribute-commerce={commerce.view}>
             {translate(language, COMMERCE_LABELS[commerce.view] as TranslationKey)}
           </p>
@@ -180,7 +194,7 @@ export function TributeCard({
               {translate(language, "commerce.discoverComplete")}
             </Link>
           ) : null}
-          {tribute.state !== "archived" && commerce?.view !== "confirmed" && commerce?.view !== "already_complete" ? (
+          {tribute.state !== "archived" && !isPremium && commerce?.view !== "confirmed" && commerce?.view !== "already_complete" ? (
             <Link
               href={`/owner/hommages/${encodeURIComponent(tribute.id)}/cle`}
               className={styles.textLink}

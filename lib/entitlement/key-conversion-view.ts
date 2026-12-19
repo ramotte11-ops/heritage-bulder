@@ -73,7 +73,8 @@ const DATE_LOCALES: Readonly<Record<Language, string>> = { en: "en-GB", fr: "fr-
 
 export interface KeyConversionTexts {
   text(key: KeyConversionTextKey, values?: Readonly<Record<string, string>>): string;
-  benefits: readonly string[];
+  /** Les avantages Premium ; la durée n'y est dite qu'une fois, avec son vrai point de départ. */
+  benefits(stage: KeyConversionStage): readonly string[];
   stageBefore(stage: KeyConversionStage): string;
   stageAfter(stage: KeyConversionStage): string;
   notice(notice: KeyConversionNotice): string;
@@ -87,8 +88,8 @@ export function keyConversionTexts(language: Language): KeyConversionTexts {
     dictionary[key].replace(/\{(\w+)\}/g, (whole, name: string) => (Object.hasOwn(values, name) ? values[name] : whole));
   return {
     text,
-    benefits: [
-      text("keyConversion.benefit1"),
+    benefits: (stage) => [
+      text(stage === "draft" ? "keyConversion.term.draft" : "keyConversion.term.started"),
       text("keyConversion.benefit2"),
       text("keyConversion.benefit3"),
       text("keyConversion.benefit4"),

@@ -33,6 +33,8 @@ const { createServiceRoleSupabaseClient } = vi.hoisted(() => ({
   createServiceRoleSupabaseClient: vi.fn(() => ({ fake: "service-role" })),
 }));
 vi.mock("@/lib/supabase/service-role-client", () => ({ createServiceRoleSupabaseClient }));
+// T2-UX (UX-10) — the public slug shape comes from the server-only public reader.
+vi.mock("server-only", () => ({}));
 
 const { SupabaseMemorialConfigRepository } = vi.hoisted(() => ({
   SupabaseMemorialConfigRepository: vi.fn(function (this: Record<string, unknown>) {
@@ -121,7 +123,7 @@ const MEMORIAL: StoredMemorialConfig = {
 function resumable(
   content: MemorialContent,
   memorial: Partial<StoredMemorialConfig> = {},
-  publication: { status?: string; firstPublishedAt?: string | null; accessLevel?: string; revision?: number } = {},
+  publication: { status?: string; firstPublishedAt?: string | null; accessLevel?: string; revision?: number; slug?: string | null } = {},
 ) {
   const config = { ...MEMORIAL, ...memorial };
   loadPublicationSnapshot.mockResolvedValue({
@@ -130,7 +132,7 @@ function resumable(
     language: config.language,
     skin: config.skin,
     skinVariant: config.skinVariant,
-    slug: "jeanne-martin",
+    slug: publication.slug === undefined ? "jeanne-martin" : publication.slug,
     accessLevel: publication.accessLevel ?? "complet",
     draft: { content, updatedAt: "2026-01-01T00:00:00.000Z", revision: publication.revision ?? 3 },
   });
@@ -433,6 +435,21 @@ describe("loadMemorialPreviewAction — QG 008 Lot 3: exactly what « Publier »
     resumable(fullAnnouncement(), {}, { status: "published", firstPublishedAt: "2026-11-01T00:00:00Z" });
     const result = await loadMemorialPreviewAction("claimed-id");
     expect(result.status === "ready" && result.publication?.readiness).toBe("published");
+  });
+
+  it("T2-UX UX-10: a published memorial gives its public slug for the success screen — display only", async () => {
+    resumable(fullAnnouncement(), {}, { status: "published", firstPublishedAt: "2026-11-01T00:00:00Z", slug: "0123456789abcdef" });
+    const result = await loadMemorialPreviewAction("claimed-id");
+    expect(result.status === "ready" && result.publication?.publicSlug).toBe("0123456789abcdef");
+  });
+
+  it("T2-UX UX-10: no public slug for a draft, nor for a stored slug publication never produces", async () => {
+    resumable(fullAnnouncement(), {}, { slug: "0123456789abcdef" });
+    const draft = await loadMemorialPreviewAction("claimed-id");
+    expect(draft.status === "ready" && draft.publication).not.toHaveProperty("publicSlug");
+    resumable(fullAnnouncement(), {}, { status: "published", firstPublishedAt: "2026-11-01T00:00:00Z", slug: "jeanne-martin" });
+    const odd = await loadMemorialPreviewAction("claimed-id");
+    expect(odd.status === "ready" && odd.publication).not.toHaveProperty("publicSlug");
   });
 
   it.each(["ready", "editing", "archived"])("a %s memorial is never offered « Publier » from the Preview", async (status) => {

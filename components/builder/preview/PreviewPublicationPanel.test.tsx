@@ -59,7 +59,7 @@ function recap(overrides: Partial<PublicationRecap> = {}): PublicationRecap {
   return {
     offer: "free",
     ambiance: "light",
-    portrait: { name: "Éléonore Vasseur", birth: { precision: "year", year: 1938 }, death: { precision: "year", year: 2026 }, photoUrl: "https://storage.test/hero", focal: { x: 0.5, y: 0.3 } },
+    portrait: { name: "Éléonore Vasseur", birth: { precision: "year", year: 1938 }, death: { precision: "year", year: 2026 }, photoUrl: "https://storage.test/hero", focal: { x: 0.5, y: 0.3 }, crop: { focalX: 0.5, focalY: 0.3, zoom: 1 }, cropProfile: "intemporel" },
     visible: [
       { sectionId: "hero", archived: false },
       { sectionId: "deathNotice", archived: false },
@@ -226,6 +226,26 @@ describe("PreviewPublicationPanel — outcomes", () => {
     expect(await screen.findByText("Votre hommage est déjà publié.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Revenir à la création" }));
     expect(onBackToCreation).toHaveBeenCalledOnce();
+  });
+
+  it("T2-UX UX-10: once published, reads the Preview once for the public address, and keeps the way back", async () => {
+    const { reload, onBackToCreation } = renderPanel({ outcome: "published" });
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
+    expect(await screen.findByText("Votre hommage est publié.")).toBeTruthy();
+    expect(reload).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "Retour à mon espace famille" }).getAttribute("href")).toBe("/owner");
+    fireEvent.click(screen.getByRole("button", { name: "Revenir à la création" }));
+    expect(onBackToCreation).toHaveBeenCalledOnce();
+  });
+
+  it("T2-UX UX-10: a published tribute with its address offers « Voir mon hommage » in a new tab and « Copier l’adresse »", () => {
+    const { reload } = renderPanel({ publication: publication({ readiness: "published", publicSlug: "abc123def456" }) });
+    const view = screen.getByRole("link", { name: /Voir mon hommage/ });
+    expect(view.getAttribute("href")).toBe("/hommage/abc123def456");
+    expect(view.getAttribute("target")).toBe("_blank");
+    expect(screen.getByRole("button", { name: "Copier l’adresse" })).toBeTruthy();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("preview_outdated → the Preview is reloaded and the family is told to check it", async () => {
@@ -586,7 +606,7 @@ describe("PreviewPublicationPanel — 05-R2-B interface C, the free tribute", ()
     expect(privateBlock.textContent).toContain("Le récit de vie");
     expect(privateBlock.textContent).toContain("Rubrique que vous avez masquée.");
 
-    expect(dialog.querySelector("[data-publication-recap-share]")!.textContent).toContain("QR code");
+    expect(dialog.querySelector("[data-publication-recap-share]")!.textContent).not.toContain("QR");
     expect(dialog.querySelector("[data-publication-recap-locks]")!.textContent).toContain(
       "le nom, les dates de naissance et de décès, la langue et le choix de l’annonce restent verrouillés",
     );

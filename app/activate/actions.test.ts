@@ -91,6 +91,7 @@ describe("activateHeritageAccessAction", () => {
     // The rate-limit message never reveals a duration derived from server
     // internals, and never anything about the key's own validity.
     expect(state.message).not.toContain("400");
+    expect(state.code).toBe("rateLimited");
   });
 
   it("maps every other refusal to the same generic failure message", async () => {
@@ -103,6 +104,8 @@ describe("activateHeritageAccessAction", () => {
 
     expect(state.status).toBe("error");
     expect(state.message).toMatch(/n'avons pas pu confirmer/i);
+    // T2-UX (UX-04) — the same single code: the page translates it, nothing more is revealed.
+    expect(state.code).toBe("failed");
   });
 
   it("refuses an unauthenticated caller with the same generic message, never a session hint", async () => {
@@ -164,6 +167,7 @@ describe("startEtsyClaimAction", () => {
       // one is unreachable from the rendered page, the other is an
       // operator's problem, and neither is a family's business.
       expect(state.message).toMatch(/n'est pas disponible/i);
+      expect(state.code).toBe("etsyUnavailable");
     },
   );
 });

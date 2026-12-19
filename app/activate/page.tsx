@@ -4,6 +4,15 @@ import { ActivateForm } from "@/components/activate/ActivateForm";
 import { EtsyClaimButton } from "@/components/activate/EtsyClaimButton";
 import { isEtsyChannelConfigured } from "@/lib/integration/etsy/config";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { LANGUAGES, isLanguage, type Language } from "@/config/languages";
+import { CommercePage } from "@/components/commerce/CommercePage";
+import { StageIntro } from "@/components/builder/preview/publication/publication-parts";
+import { surfaceClass } from "@/components/builder/preview/publication/publication-surface";
+import surface from "@/components/builder/preview/publication/publication.module.css";
+import commerce from "@/components/commerce/commerce-page.module.css";
+import keyStyles from "@/components/commerce/key-conversion.module.css";
+import { activateText, type ActivateTextKey } from "@/lib/entitlement/activate-texts";
 import styles from "./page.module.css";
 
 /**
@@ -43,6 +52,13 @@ import styles from "./page.module.css";
  * Builder is handed an authorised memorial and knows nothing about where
  * it came from.
  *
+ * ## T2-UX (UX-04) — the commercial screens' frame, in three languages
+ *
+ * The page now sits in the light frame of the other commercial screens
+ * (`CommercePage`, the key conversion's surface and controls) and speaks
+ * FR, EN or ES (`?langue=`, French by default). Same branches, same forms,
+ * same Server Actions, same redirects: only the words and the look changed.
+ *
  * `dynamic = "force-dynamic"` because the answer depends on who is
  * asking — a cached render of this page would be a cached render of
  * somebody's session state.
@@ -55,14 +71,11 @@ export const dynamic = "force-dynamic";
  * which sentence to show. An unrecognised value is ignored entirely.
  */
 const CLAIM_NOTICES = {
-  recovery:
-    "Votre achat n’a pas pu être confirmé automatiquement. Si vous disposez d’une clé d’activation HERITAGE, vous pouvez l’utiliser ci-dessous.",
-  support:
-    "Nous n'avons pas pu confirmer cet achat automatiquement. Notre équipe peut le faire pour vous — contactez-nous et nous nous en occupons.",
-  retry:
-    "La confirmation n'a pas abouti pour le moment. Merci de réessayer dans quelques instants.",
-  failed: "Nous n'avons pas pu confirmer cet accès. Merci de réessayer.",
-} as const;
+  recovery: "activate.claim.recovery",
+  support: "activate.claim.support",
+  retry: "activate.claim.retry",
+  failed: "activate.claim.failed",
+} as const satisfies Record<string, ActivateTextKey>;
 
 type ClaimNotice = keyof typeof CLAIM_NOTICES;
 
@@ -72,79 +85,124 @@ function parseClaimNotice(value: string | undefined): ClaimNotice | null {
     : null;
 }
 
+const LANGUAGE_LABELS: Readonly<Record<Language, string>> = { fr: "Français", en: "English", es: "Español" };
+const LANGUAGE_ORDER: readonly Language[] = ["fr", "en", "es"];
+
+function ActivateFrame({
+  language,
+  lede,
+  claim,
+  children,
+}: {
+  language: Language;
+  lede: string;
+  claim: ClaimNotice | null;
+  children: ReactNode;
+}) {
+  const t = (key: ActivateTextKey) => activateText(language, key);
+  const hrefFor = (target: Language) => {
+    const query = new URLSearchParams({ langue: target, ...(claim ? { claim } : {}) });
+    return `/activate?${query.toString()}`;
+  };
+  return (
+    <CommercePage language={language} ambiance="light">
+      <title>{t("activate.pageTitle")}</title>
+      <section
+        className={`${surfaceClass(surface.invite)} ${keyStyles.flow}`}
+        data-ambiance="light"
+        aria-labelledby="activate-title"
+        data-activate=""
+      >
+        <div className={`${surface.inviteInner} ${keyStyles.inner}`}>
+          <nav className={styles.languages} aria-label={t("activate.languages")}>
+            {LANGUAGE_ORDER.filter((code) => (LANGUAGES as readonly string[]).includes(code)).map((code) => (
+              <Link
+                key={code}
+                href={hrefFor(code)}
+                lang={code}
+                hrefLang={code}
+                aria-current={code === language ? "true" : undefined}
+                className={styles.language}
+              >
+                {LANGUAGE_LABELS[code]}
+              </Link>
+            ))}
+          </nav>
+          <StageIntro eyebrow={t("activate.eyebrow")} title={t("activate.title")} lede={lede} titleId="activate-title" />
+          {children}
+        </div>
+      </section>
+    </CommercePage>
+  );
+}
+
 export default async function ActivatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ claim?: string }>;
+  searchParams: Promise<{ claim?: string; langue?: string | string[] }>;
 }) {
   const user = await getAuthenticatedUser();
+  const { claim, langue } = await searchParams;
+  const language: Language = typeof langue === "string" && isLanguage(langue) ? langue : "fr";
+  const t = (key: ActivateTextKey) => activateText(language, key);
+  const notice = parseClaimNotice(claim);
 
   if (!user) {
     // Unchanged from Mission 019C. The session has to exist before a
     // claim, whichever way the family proves their purchase, because it
     // is the identity the right will be attributed to.
     return (
-      <main className={styles.main}>
-        <p className={styles.eyebrow}>HERITAGE</p>
-        <h1 className={styles.title}>Activer votre accès</h1>
-        <p className={styles.notice}>
-          Connectez-vous d&rsquo;abord grâce au lien magique envoyé par email, puis revenez ici
-          pour confirmer votre achat.
-        </p>
-        <LoginForm next="/activate" />
-      </main>
+      <ActivateFrame language={language} lede={t("activate.signInLede")} claim={notice}>
+        <div className={styles.access}>
+          <LoginForm next="/activate" language={language} />
+        </div>
+      </ActivateFrame>
     );
   }
 
-  const { claim } = await searchParams;
-  const notice = parseClaimNotice(claim);
   const etsyAvailable = isEtsyChannelConfigured();
 
   // The key path opens by itself when the Etsy round-trip found nothing,
   // and whenever Etsy is not an option on this deployment at all.
   const recoveryOpen = notice === "recovery" || !etsyAvailable;
+  const formAppearance = {
+    form: keyStyles.form,
+    field: keyStyles.field,
+    submit: `${surface.primary} ${commerce.primaryAction} ${styles.submit}`,
+    error: keyStyles.error,
+    success: styles.status,
+  };
+  const carry = language === "fr" ? "" : `?langue=${language}`;
 
   return (
-    <main className={styles.main}>
-      <p className={styles.eyebrow}>HERITAGE</p>
-      <h1 className={styles.title}>Activer votre accès</h1>
-
+    <ActivateFrame language={language} lede={t(etsyAvailable ? "activate.etsyLede" : "activate.keyLede")} claim={notice}>
       {notice && (
         <p role="status" className={styles.claimNotice}>
-          {CLAIM_NOTICES[notice]}
+          {t(CLAIM_NOTICES[notice])}
         </p>
       )}
 
       {etsyAvailable ? (
         <>
-          <p className={styles.notice}>
-            Confirmez votre achat pour ouvrir votre espace HERITAGE. Rien à saisir : nous
-            vérifions directement auprès de la boutique.
-          </p>
-          <EtsyClaimButton />
+          <EtsyClaimButton
+            language={language}
+            appearance={{ form: keyStyles.form, submit: formAppearance.submit, error: keyStyles.error }}
+          />
 
           <details className={styles.recovery} open={recoveryOpen}>
-            <summary className={styles.recoverySummary}>
-              Vous avez une clé d&rsquo;activation ?
-            </summary>
-            <ActivateForm />
+            <summary className={styles.recoverySummary}>{t("activate.recoverySummary")}</summary>
+            <ActivateForm language={language} appearance={formAppearance} />
           </details>
         </>
       ) : (
-        <>
-          <p className={styles.notice}>
-            Saisissez la clé d&rsquo;activation HERITAGE reçue avec votre achat pour confirmer
-            votre accès.
-          </p>
-          <ActivateForm />
-        </>
+        <ActivateForm language={language} appearance={formAppearance} />
       )}
 
       {/* Chef 14, 14-T2 — une clé peut aussi passer en Premium un hommage déjà commencé. */}
-      <p className={styles.notice} data-activate-convert="">
-        Vous avez déjà commencé un hommage gratuit ?{" "}
-        <Link href="/owner/cle">Utilisez votre clé ou votre carte cadeau pour le passer en Premium</Link>.
+      <p className={styles.convert} data-activate-convert="">
+        {t("activate.convertLead")}{" "}
+        <Link href={`/owner/cle${carry}`}>{t("activate.convertLink")}</Link>.
       </p>
-    </main>
+    </ActivateFrame>
   );
 }

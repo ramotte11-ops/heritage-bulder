@@ -8,6 +8,13 @@
 export interface ActivateFormState {
   status: "idle" | "success" | "error";
   message: string;
+  /**
+   * T2-UX (UX-04) — which of the (already generic) refusals this is, so the
+   * page can say it in the family's language. Additive: `message` is unchanged.
+   */
+  code?: ActivateErrorCode;
 }
+
+export type ActivateErrorCode = "missing" | "rateLimited" | "failed" | "etsyUnavailable";
 
 export const INITIAL_ACTIVATE_STATE: ActivateFormState = { status: "idle", message: "" };

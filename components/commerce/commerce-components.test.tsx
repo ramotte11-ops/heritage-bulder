@@ -252,7 +252,7 @@ describe("OfferChoice — 10-C.1-C", () => {
     const recap: PublicationRecap = {
       offer: "free",
       ambiance: "light",
-      portrait: { name: "Éléonore Vasseur", birth: null, death: null, photoUrl: null, focal: null },
+      portrait: { name: "Éléonore Vasseur", birth: null, death: null, photoUrl: null, focal: null, crop: { focalX: 0.5, focalY: 0.5, zoom: 1 }, cropProfile: "intemporel" },
       visible: [{ sectionId: "hero", archived: false }],
       galleryCount: 2,
       videoCount: null,

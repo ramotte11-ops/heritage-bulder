@@ -1,6 +1,7 @@
 import type { SectionId } from "@/config/sections";
 import type { SkinVariant } from "@/config/skins";
-import type { HeroDate } from "@/types/hero";
+import type { HeroCrop, HeroDate } from "@/types/hero";
+import { EPURE_DEFAULT_HERO_CROP, NEUTRAL_HERO_CROP } from "@/lib/memorial/hero-crop-geometry";
 import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import type { AssembledSection } from "@/lib/memorial/assembly/renderer-adapters";
 import type { PreviewPublication } from "@/lib/memorial/publication-preview-types";
@@ -51,6 +52,15 @@ export interface PublicationRecapPortrait {
   photoUrl: string | null;
   /** The family's framing (`hero.photo.crop` focal point), 0–1. */
   focal: { x: number; y: number } | null;
+  /**
+   * T2-UX (UX-08) — the collection's whole crop (focal point AND zoom), read
+   * where the Hero itself reads it: the stored Hero content. The assembled
+   * Hero props carry only the photo URL, so reading the crop there alone
+   * always gave a centred photo, never the family's framing.
+   */
+  crop: HeroCrop;
+  /** Which collection's crop window (`HERO_CROP_PROFILES`) frames it. */
+  cropProfile: "intemporel" | "epure";
 }
 
 export interface PublicationRecap {
@@ -141,13 +151,17 @@ function unit(value: unknown): number | null {
 }
 
 function portraitOf(flow: readonly AssembledSection[]): PublicationRecapPortrait | null {
-  const hero = flow.find((section) => section.rendererKey === "HeroIntemporel");
-  if (hero === undefined || hero.rendererKey !== "HeroIntemporel") return null;
+  const hero = flow.find((section) => section.rendererKey === "HeroIntemporel" || section.rendererKey === "HeroEpure");
+  if (hero === undefined || (hero.rendererKey !== "HeroIntemporel" && hero.rendererKey !== "HeroEpure")) return null;
   const { hero: content, photo } = hero.props;
   if (content === undefined || content === null) return null;
-  const crop = photo?.crop ?? null;
-  const x = unit(crop?.focalX);
-  const y = unit(crop?.focalY);
+  // The same precedence as each Hero renderer (HeroIntemporel / HeroEpure).
+  const epure = hero.rendererKey === "HeroEpure";
+  const crop: HeroCrop = epure
+    ? photo?.crop ?? content.photo?.cropsBySkin?.epure ?? EPURE_DEFAULT_HERO_CROP
+    : photo?.crop ?? content.photo?.crop ?? NEUTRAL_HERO_CROP;
+  const x = unit(crop.focalX);
+  const y = unit(crop.focalY);
   const name = typeof content.displayName === "string" && content.displayName.trim() !== "" ? content.displayName.trim() : null;
   return {
     name,
@@ -155,5 +169,7 @@ function portraitOf(flow: readonly AssembledSection[]): PublicationRecapPortrait
     death: content.death ?? null,
     photoUrl: typeof photo?.readUrl === "string" && photo.readUrl !== "" ? photo.readUrl : null,
     focal: x !== null && y !== null ? { x, y } : null,
+    crop,
+    cropProfile: epure ? "epure" : "intemporel",
   };
 }

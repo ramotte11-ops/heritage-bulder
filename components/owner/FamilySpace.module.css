@@ -771,6 +771,33 @@
   color: var(--family-ink-soft);
 }
 
+/* T2-UX (UX-05) — Premium : un filet champagne et une petite capitale, à
+   part du badge de publication ; jamais un second badge plein. */
+.premium {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  color: var(--family-ink-soft);
+}
+
+.premiumMark {
+  padding: 0.0625rem 0.4375rem;
+  border: 1px solid #c9a96a;
+  border-radius: 0.25rem;
+  color: #8a6a2e;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.premiumTerm {
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 40rem) {
   .body {
     gap: 0.5rem;

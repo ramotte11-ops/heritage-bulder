@@ -39,6 +39,8 @@ export interface FamilyTribute {
   visibilityAction?: { operation: "withdraw" | "restore"; revision: number };
   deletion?: OwnedMemorialSummary["deletion"];
   freeDeadlines: { publishUntil: string | null; draftUntil: string | null } | null;
+  /** T2-UX (UX-05) — Premium access, distinct from the publication state. Display only. */
+  premium?: { startsAtPublication: boolean; until: string | null } | null;
 }
 
 function yearOf(date: HeroDate | null): string | null {
@@ -101,6 +103,7 @@ export function buildFamilyTributes(
       photo: detail?.photo ?? null,
       publicSlug: privateState ? null : memorial.publicSlug,
       freeDeadlines: memorial.freeDeadlines ?? null,
+      premium: memorial.premium ?? null,
       ...(memorial.deletion === undefined ? {} : { deletion: memorial.deletion }),
       ...(visibility && activeAction
         ? { visibilityAction: { operation: privateState ? "restore" : "withdraw", revision: visibility.revision } as const }

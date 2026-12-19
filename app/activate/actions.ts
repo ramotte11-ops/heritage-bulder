@@ -46,7 +46,7 @@ export async function activateHeritageAccessAction(
   const rawActivationKey = String(formData.get("activationKey") ?? "").trim();
 
   if (rawActivationKey === "") {
-    return { status: "error", message: MISSING_KEY_MESSAGE };
+    return { status: "error", message: MISSING_KEY_MESSAGE, code: "missing" };
   }
 
   const outcome = await runHeritageActivationAttempt(rawActivationKey);
@@ -57,7 +57,7 @@ export async function activateHeritageAccessAction(
     // a Server Action can always be invoked directly, bypassing whatever
     // the page rendered. Refused the same generic way, never a hint that
     // the session is the problem.
-    return { status: "error", message: GENERIC_FAILURE_MESSAGE };
+    return { status: "error", message: GENERIC_FAILURE_MESSAGE, code: "failed" };
   }
 
   switch (outcome.result.status) {
@@ -79,9 +79,9 @@ export async function activateHeritageAccessAction(
       redirect(`/builder/${outcome.result.memorialId}`);
     // falls through — unreachable, redirect() never returns
     case "rateLimited":
-      return { status: "error", message: RATE_LIMITED_MESSAGE };
+      return { status: "error", message: RATE_LIMITED_MESSAGE, code: "rateLimited" };
     case "failed":
-      return { status: "error", message: GENERIC_FAILURE_MESSAGE };
+      return { status: "error", message: GENERIC_FAILURE_MESSAGE, code: "failed" };
   }
 }
 
@@ -117,5 +117,5 @@ export async function startEtsyClaimAction(): Promise<ActivateFormState> {
   // deployment has no Etsy configuration" — the first is already
   // impossible to reach from the rendered page, and the second is an
   // operator's problem, not a family's.
-  return { status: "error", message: ETSY_UNAVAILABLE_MESSAGE };
+  return { status: "error", message: ETSY_UNAVAILABLE_MESSAGE, code: "etsyUnavailable" };
 }

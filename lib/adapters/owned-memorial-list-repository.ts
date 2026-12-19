@@ -41,6 +41,12 @@ export interface OwnedMemorialSummary {
    * are preserved for the account-authorized per-tribute reminder.
    * `null` otherwise. They never decide the account's free right. */
   freeDeadlines?: { publishUntil: string | null; draftUntil: string | null } | null;
+  /** T2-UX (UX-05) — the access level, for display only: `null` for a free
+   * tribute. `startsAtPublication` for a Premium tribute never published
+   * (the ten years begin at its first publication); otherwise `until` is the
+   * real stored end (`complete_until`), `null` if unreadable. Never used for
+   * any decision: every server-side right check stays where it is. */
+  premium?: { startsAtPublication: boolean; until: string | null } | null;
 }
 
 export interface OwnedMemorialListRepository {

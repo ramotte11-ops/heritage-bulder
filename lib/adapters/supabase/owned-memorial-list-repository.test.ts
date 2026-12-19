@@ -269,3 +269,30 @@ describe("SupabaseOwnedMemorialListRepository — QG 004-B free deadlines remind
     expect(await deadlinesOf({ access_level: "complet", first_published_at: null, free_publish_until: "2026-11-20T10:00:00Z" })).toBeNull();
   });
 });
+
+describe("SupabaseOwnedMemorialListRepository — T2-UX Premium mark (display only)", () => {
+  async function premiumOfRow(columns: Record<string, unknown>) {
+    const { client } = fakeClient({ data: [{ ...M1, ...columns }], error: null });
+    const [summary] = await new SupabaseOwnedMemorialListRepository(client, () => new Date("2026-12-18T10:00:00Z")).listOwnedMemorials("owner-1");
+    return summary.premium;
+  }
+
+  it("is absent for a free notice", async () => {
+    expect(await premiumOfRow({ access_level: "avis", complete_until: "2036-12-18T10:00:00Z" })).toBeUndefined();
+  });
+
+  it("says when the ten years end once they have begun", async () => {
+    expect(await premiumOfRow({ access_level: "complet", complete_until: "2036-12-18T10:00:00Z", complete_pending_publication: false }))
+      .toEqual({ startsAtPublication: false, until: "2036-12-18T10:00:00Z" });
+  });
+
+  it("says the ten years begin at the first publication for a converted draft — never an invented date", async () => {
+    expect(await premiumOfRow({ access_level: "complet", complete_until: null, complete_pending_publication: true }))
+      .toEqual({ startsAtPublication: true, until: null });
+  });
+
+  it("keeps the mark without a date when the stored end is unreadable", async () => {
+    expect(await premiumOfRow({ access_level: "complet", complete_until: "pas une date" }))
+      .toEqual({ startsAtPublication: false, until: null });
+  });
+});
