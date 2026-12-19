@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_COST, LIMITS, MEASURED, PATHS, fitsLimit, monthlyComputeCredits, pathWorstCaseMs, reconcilerGuaranteedBatch,
+import { DEFAULT_COST, HH1_DECISION_CALLS, hh1DecisionMs, LIMITS, MEASURED, PATHS, fitsLimit, monthlyComputeCredits, pathWorstCaseMs, reconcilerGuaranteedBatch,
   RECONCILER, sdkCallWorstCaseMs, tailAfterDeadlineMs, writeDecisionTypicalMs, writeDecisionWorstCaseMs } from "./latency-model";
 
 const call = { attemptTimeoutMs: 3_000 };
@@ -64,5 +64,21 @@ describe("B2.7 — modèle de coût mensuel", () => {
     const base = monthlyComputeCredits();
     const tenfold = monthlyComputeCredits({ ...DEFAULT_COST, decisionsPerMonth: 10_000 });
     expect(tenfold.decisions).toBeCloseTo(base.decisions * 10, 6);
+  });
+});
+
+describe("Vague 2 — budget réel d'une décision HH1 (réserve chiffrée)", () => {
+  it("7 écritures et 23 lectures fortes : ≈ 8,5 s en p50 et ≈ 10,2 s en p99 aux latences T5-B1 inter-régions", () => {
+    expect(HH1_DECISION_CALLS).toEqual({ writes: 7, strongReads: 23 });
+    expect(hh1DecisionMs("p50")).toBe(8_469);
+    expect(hh1DecisionMs("p99")).toBe(10_163);
+    // Le p99 dépasse l'échéance utilisateur de 10 s : « confirmation en cours », jamais un refus.
+    expect(hh1DecisionMs("p99")).toBeGreaterThan(PATHS[0].deadlineMs);
+  });
+
+  it("levier trustAck (C2) : ≈ 6,3 s en p50, ≈ 7,8 s en p99, sous l'échéance", () => {
+    expect(hh1DecisionMs("p50", { trustAck: true })).toBe(6_292);
+    expect(hh1DecisionMs("p99", { trustAck: true })).toBe(7_790);
+    expect(hh1DecisionMs("p99", { trustAck: true })).toBeLessThan(PATHS[0].deadlineMs);
   });
 });

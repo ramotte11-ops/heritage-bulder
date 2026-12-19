@@ -112,3 +112,20 @@ export function monthlyComputeCredits(p: CostParameters = DEFAULT_COST): {
   const reconciliations = credits(p.reconciliationsPerMonth * p.secondsPerReconciliation);
   return { decisions, dailyCheck, reconciliations, total: decisions + dailyCheck + reconciliations };
 }
+
+/**
+ * Vague 2 — appels Blobs mesurés d'une décision HH1 complète par l'adaptateur
+ * (admission, reçu, confirmation, chaînage, index, tête, relecture du reçu par
+ * Hh1Durability) : verrouillé par lib/entitlement/hh1-budget.test.ts.
+ */
+export const HH1_DECISION_CALLS = { writes: 7, strongReads: 23 } as const;
+
+/**
+ * Durée d'une décision, appels séquentiels, aux latences T5-B1 (fonctions
+ * us-east-2 → Blobs eu-central-1). `trustAck` supprime la relecture des 7
+ * écritures acceptées (C2, prouvé en réel : 960 accusés, 0 contredit).
+ */
+export function hh1DecisionMs(percentile: "p50" | "p99", options: { trustAck?: boolean } = {}): number {
+  const reads = HH1_DECISION_CALLS.strongReads - (options.trustAck ? HH1_DECISION_CALLS.writes : 0);
+  return HH1_DECISION_CALLS.writes * MEASURED.write[percentile] + reads * MEASURED.strongRead[percentile];
+}

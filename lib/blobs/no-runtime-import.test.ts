@@ -30,7 +30,7 @@ const importsTestingHarness = /["'][^"']*blobs\/testing\/[^"']*["']|["']\.\/test
 // par des tests ou entre eux ; les harnais de test, que par des tests.
 const wave2 = [
   "lib/entitlement/hh1-authority-blobs.ts", "lib/entitlement/hh1-keys.ts", "lib/entitlement/hh1-continuity.ts",
-  "lib/entitlement/hh1-sinks/blobs-sink.ts",
+  "lib/entitlement/hh1-reconcile.ts", "lib/entitlement/hh1-sinks/blobs-sink.ts", "lib/blobs/deadline-fetch.ts",
 ];
 const testOnly = ["lib/entitlement/hh1-sinks/memory-sink.ts", "lib/entitlement/testing/hh1-pg-harness.ts"];
 const moduleName = (file: string) => file.split("/").pop()!.replace(/\.ts$/, "");
