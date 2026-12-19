@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 // non-test) n'importe lib/blobs/**. Le banc lib/blobs/testing/** n'est
 // importable que par des tests. Ce verrou est levé explicitement, en
 // modifiant ce test, par la vague qui sera autorisée à brancher le module.
+// Étendu en vague 2 aux modules HH1 sur Blobs (exigence 7).
 
 const root = join(import.meta.dirname, "..", "..");
 const scanned = ["app", "components", "lib", "netlify", "scripts", "config", "types", "proxy.ts", "next.config.ts"];
@@ -25,6 +26,15 @@ function walk(path: string): string[] {
 const importsBlobsModule = /(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'](?:@\/lib\/blobs|[./]*\/?blobs|(?:\.\.?\/)+(?:lib\/)?blobs)(?:\/[^"']*)?["']/;
 const importsTestingHarness = /["'][^"']*blobs\/testing\/[^"']*["']|["']\.\/testing\/[^"']*["']/;
 
+// Vague 2 (exigence 7) : les modules HH1 sur Blobs ne sont importables que
+// par des tests ou entre eux ; les harnais de test, que par des tests.
+const wave2 = ["lib/entitlement/hh1-authority-blobs.ts", "lib/entitlement/hh1-keys.ts"];
+const testOnly = ["lib/entitlement/testing/hh1-pg-harness.ts"];
+const moduleName = (file: string) => file.split("/").pop()!.replace(/\.ts$/, "");
+const importsModule = (source: string, file: string) =>
+  new RegExp(`(?:from\\s+|import\\s*\\(\\s*)["'][^"']*\\b${moduleName(file)}["']`).test(source);
+
+
 describe("CR-0.3 — lib/blobs/** n'est branché sur aucun chemin runtime", () => {
   const files = scanned.flatMap((entry) => walk(join(root, entry)));
   const display = (file: string) => relative(root, file).split(sep).join("/");
@@ -36,7 +46,9 @@ describe("CR-0.3 — lib/blobs/** n'est branché sur aucun chemin runtime", () =
 
   it("aucun fichier non-test hors lib/blobs n'importe lib/blobs", () => {
     const offenders = files
-      .filter((file) => !testFile.test(file) && !display(file).startsWith("lib/blobs/"))
+      // Seuls les modules de la vague 2, eux-mêmes verrouillés ci-dessous, peuvent importer lib/blobs.
+      .filter((file) => !testFile.test(file) && !display(file).startsWith("lib/blobs/") &&
+        !wave2.includes(display(file)) && !testOnly.includes(display(file)))
       .filter((file) => importsBlobsModule.test(readFileSync(file, "utf8")))
       .map(display);
     expect(offenders).toEqual([]);
@@ -56,7 +68,31 @@ describe("CR-0.3 — lib/blobs/** n'est branché sur aucun chemin runtime", () =
     expect(source).not.toMatch(/require\s*\(/);
   });
 
+  it("vague 2 : les modules HH1 sur Blobs ne sont importés que par des tests ou entre eux", () => {
+    for (const file of [...wave2, ...testOnly]) expect(files.map(display), file).toContain(file);
+    const offenders = files.filter((file) => !testFile.test(file) && !wave2.includes(display(file)) &&
+      !testOnly.includes(display(file)))
+      .flatMap((file) => {
+        const source = readFileSync(file, "utf8");
+        return wave2.filter((target) => importsModule(source, target)).map((target) => `${display(file)} → ${target}`);
+      });
+    expect(offenders).toEqual([]);
+  });
+
+  it("vague 2 : les harnais de test (puits mémoire, base jetable) ne sont importés que par des tests", () => {
+    const offenders = files.filter((file) => !testFile.test(file))
+      .flatMap((file) => {
+        const source = readFileSync(file, "utf8");
+        return testOnly.filter((target) => importsModule(source, target)).map((target) => `${display(file)} → ${target}`);
+      });
+    expect(offenders).toEqual([]);
+  });
+
   it("le détecteur reconnaît bien les formes d'import interdites", () => {
+    expect(importsModule('import { Hh1BlobsAuthority } from "@/lib/entitlement/hh1-authority-blobs";',
+      "lib/entitlement/hh1-authority-blobs.ts")).toBe(true);
+    expect(importsModule('import { MemorySink } from "./hh1-sinks/memory-sink";', "lib/entitlement/hh1-sinks/memory-sink.ts")).toBe(true);
+    expect(importsModule('import { x } from "./hh1-authority-blobs-v2";', "lib/entitlement/hh1-authority-blobs.ts")).toBe(false);
     for (const line of [
       'import { writeDecision } from "@/lib/blobs/write-decision";',
       'import { writeDecision } from "../blobs/write-decision";',
