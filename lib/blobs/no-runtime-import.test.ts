@@ -28,8 +28,11 @@ const importsTestingHarness = /["'][^"']*blobs\/testing\/[^"']*["']|["']\.\/test
 
 // Vague 2 (exigence 7) : les modules HH1 sur Blobs ne sont importables que
 // par des tests ou entre eux ; les harnais de test, que par des tests.
-const wave2 = ["lib/entitlement/hh1-authority-blobs.ts", "lib/entitlement/hh1-keys.ts"];
-const testOnly = ["lib/entitlement/testing/hh1-pg-harness.ts"];
+const wave2 = [
+  "lib/entitlement/hh1-authority-blobs.ts", "lib/entitlement/hh1-keys.ts", "lib/entitlement/hh1-continuity.ts",
+  "lib/entitlement/hh1-sinks/blobs-sink.ts",
+];
+const testOnly = ["lib/entitlement/hh1-sinks/memory-sink.ts", "lib/entitlement/testing/hh1-pg-harness.ts"];
 const moduleName = (file: string) => file.split("/").pop()!.replace(/\.ts$/, "");
 const importsModule = (source: string, file: string) =>
   new RegExp(`(?:from\\s+|import\\s*\\(\\s*)["'][^"']*\\b${moduleName(file)}["']`).test(source);
