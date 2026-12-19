@@ -1,5 +1,6 @@
 # HH1 — Budgets d'exécution Netlify et coûts récurrents (lot B2.7)
 
+**Vague 2 :** implémentée en isolé ; écarts et précisions dans `docs/hh1-t5b2-vague2.md` §2 (ils prévalent sur ce document).
 **Statut :** modèle de vague 1, exécutable et testé : `lib/blobs/testing/latency-model.ts` et son test. Le
 réconciliateur, le contrôle planifié et l'alerte sont prévus en **vague 2** (logique pure), puis raccordés aux
 fonctions Netlify après un GO d'exécution (CR-7.4). **Aucun raccordement en vague 1.**
