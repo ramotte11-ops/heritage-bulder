@@ -8,7 +8,10 @@ import { describe, expect, it } from "vitest";
 // non-test) n'importe lib/blobs/**. Le banc lib/blobs/testing/** n'est
 // importable que par des tests. Ce verrou est levé explicitement, en
 // modifiant ce test, par la vague qui sera autorisée à brancher le module.
-// Étendu en vague 2 aux modules HH1 sur Blobs (exigence 7).
+// Étendu en vague 2 aux modules HH1 sur Blobs (exigence 7), puis en vague 3
+// aux puits S2/S3, aux ancrages Stripe, à l'orchestration, à la politique des
+// opérations non résolues et aux textes de statut (restriction « aucun
+// branchement runtime » maintenue).
 
 const root = join(import.meta.dirname, "..", "..");
 const scanned = ["app", "components", "lib", "netlify", "scripts", "config", "types", "proxy.ts", "next.config.ts"];
@@ -31,8 +34,12 @@ const importsTestingHarness = /["'][^"']*blobs\/testing\/[^"']*["']|["']\.\/test
 const wave2 = [
   "lib/entitlement/hh1-authority-blobs.ts", "lib/entitlement/hh1-keys.ts", "lib/entitlement/hh1-continuity.ts",
   "lib/entitlement/hh1-reconcile.ts", "lib/entitlement/hh1-sinks/blobs-sink.ts", "lib/blobs/deadline-fetch.ts",
+  // Vague 3.
+  "lib/entitlement/hh1-sinks/storage-sink.ts", "lib/entitlement/hh1-sinks/database-sink.ts",
+  "lib/entitlement/hh1-sinks/stripe-anchor.ts",
 ];
-const testOnly = ["lib/entitlement/hh1-sinks/memory-sink.ts", "lib/entitlement/testing/hh1-pg-harness.ts"];
+const testOnly = ["lib/entitlement/hh1-sinks/memory-sink.ts", "lib/entitlement/testing/hh1-pg-harness.ts",
+  "lib/entitlement/testing/hh1-fake-stores.ts"];
 const moduleName = (file: string) => file.split("/").pop()!.replace(/\.ts$/, "");
 const importsModule = (source: string, file: string) =>
   new RegExp(`(?:from\\s+|import\\s*\\(\\s*)["'][^"']*\\b${moduleName(file)}["']`).test(source);

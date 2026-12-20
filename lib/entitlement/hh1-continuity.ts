@@ -14,6 +14,18 @@
 // commerciale. Aucun runtime n'importe ce module en vague 2.
 import { canonical, digest, type Decision, type Signed } from "./hh1-proof";
 
+/**
+ * Vague 3 — issue d'écriture ou de lecture inconnue sur un puits (réseau,
+ * échéance, réponse perdue) : jamais un refus ni un conflit. La reprise
+ * identique tranchera ; le message ne porte aucune valeur (W8).
+ */
+export class Hh1SinkUnresolved extends Error {
+  constructor(sink: string, step: string) {
+    super(`HH1 sink outcome unresolved at ${sink} ${step}`);
+    this.name = "Hh1SinkUnresolved";
+  }
+}
+
 /** Unité copiée : la décision signée et son reçu scellé (sans reçu, le rejeu échoue). */
 export type Hh1Record = { decision: Signed<Decision>; receipt: string };
 

@@ -14,7 +14,7 @@
 //   signal de mode sûr. Il rend la main à l'échéance sans attendre ses
 //   lectures abandonnées.
 import { Hh1AuthorityUnresolved } from "./hh1-authority-blobs";
-import { verifyRecord, type Hh1Record, type Hh1Sink, type Verifier, type Witness } from "./hh1-continuity";
+import { Hh1SinkUnresolved, verifyRecord, type Hh1Record, type Hh1Sink, type Verifier, type Witness } from "./hh1-continuity";
 import { canonical, digest, type Request } from "./hh1-proof";
 
 export type ReconcileEntry = {
@@ -46,7 +46,7 @@ export type ReconcileOptions = {
 };
 
 function transient(error: unknown): boolean {
-  if (error instanceof Hh1AuthorityUnresolved) return true;
+  if (error instanceof Hh1AuthorityUnresolved || error instanceof Hh1SinkUnresolved) return true;
   const name = (error as { name?: string })?.name;
   return name === "AbortError" || name === "TimeoutError";
 }
