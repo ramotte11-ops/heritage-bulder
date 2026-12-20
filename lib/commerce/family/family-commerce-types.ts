@@ -16,8 +16,12 @@ export type FamilyCommerceView =
   | "confirmed"
   /** Hommage complet par un autre moyen, ou déjà complet. */
   | "already_complete"
-  /** Paiement reçu ou session en cours de traitement : vérification. */
+  /** Paiement encore incertain : vérification. */
   | "verifying"
+  /** Paiement confirmé en base, droit Premium encore en attente. */
+  | "activation_pending"
+  /** Paiement reçu, attribution nécessitant une décision complémentaire. */
+  | "activation_review"
   /** Moyen de paiement différé (traitement en cours chez le fournisseur). */
   | "deferred"
   /** Paiement non finalisé : session ouverte, expirée ou abandonnée. */

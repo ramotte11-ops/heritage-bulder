@@ -57,7 +57,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Seule destination de paiement remise au navigateur : Stripe Checkout hébergé. */
 export const CHECKOUT_URL = /^https:\/\/checkout\.stripe\.com\/[A-Za-z0-9/_#%.=&?-]{1,2000}$/;
 
-const SETTLING: ReadonlySet<FamilyCommerceView> = new Set(["verifying", "deferred"]);
+const SETTLING: ReadonlySet<FamilyCommerceView> = new Set(["verifying", "deferred", "activation_pending"]);
 const REVIEW_GRANTS: ReadonlySet<string> = new Set(["held", "refused_mismatch", "refused_duplicate"]);
 
 function viewOf(status: OwnerCommerceStatus, context: "space" | "return"): FamilyCommerceView {
@@ -65,23 +65,25 @@ function viewOf(status: OwnerCommerceStatus, context: "space" | "return"): Famil
   const latest = status.latest;
   const paid = latest !== null && (latest.paymentState === "paid" || latest.paymentState === "no_charge");
   if (latest?.grantState === "refused_deleted") return "closed";
-  if (status.block === "incident_open") return "review";
-  if (paid && REVIEW_GRANTS.has(latest.grantState)) return "review";
+  if (status.block === "incident_open" || (paid && REVIEW_GRANTS.has(latest.grantState))) {
+    return latest?.paymentState === "paid" ? "activation_review" : "review";
+  }
   if (status.accessLevel !== "avis") return latest?.grantState === "granted" ? "confirmed" : "already_complete";
   if (status.deletionPending) return "closed";
   if (latest === null) return "free";
   switch (latest.paymentState) {
     case "creating":
     case "unknown":
-    case "paid":
     case "no_charge":
       return "verifying";
+    case "paid":
+      return "activation_pending";
     case "processing":
       return "deferred";
     case "open":
       return "not_finalized";
     case "failed":
-      return context === "return" ? "failed" : "free";
+      return "failed";
     default:
       // expired, create_failed : plus aucune tentative engagée.
       return context === "return" ? "not_finalized" : "free";

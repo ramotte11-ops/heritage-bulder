@@ -452,6 +452,8 @@ export default async function BuilderMemorialPage({
   // Chef 10, 10-C.1-C — « Choisir l'hommage complet », lié à l'hommage
   // AUTORISÉ ; le serveur re-décide tout (lib/commerce/family).
   const startCompleteCheckout = startCompleteCheckoutAction.bind(null, access.memorialId);
+  const keyConversionHref = memorialLanguage === null ? undefined
+    : `/owner/hommages/${encodeURIComponent(access.memorialId)}/cle?langue=${memorialLanguage}&apercu=1`;
   // B03 — the route's own path, built from the AUTHORIZED id only: where
   // « Mon parcours » sends the family back to resume (and, with
   // `?etape=`, to revise one screen).
@@ -504,6 +506,7 @@ export default async function BuilderMemorialPage({
         loadPreview={loadPreview}
         publish={publish}
         startCompleteCheckout={startCompleteCheckout}
+        keyConversionHref={keyConversionHref}
         // VID-08 — the family's hosted videos for the Preview's video rubrique,
         // bound to the AUTHORIZED id (same action as A16).
         videoHosting={loadVideoHosting}

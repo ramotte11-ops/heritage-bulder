@@ -28,10 +28,12 @@ export type TributeCommerce = Pick<FamilyCommerceStatus, "view" | "canStart">;
 const COMMERCE_LABELS: Partial<Record<FamilyCommerceView, TranslationKey>> = {
   free: "commerce.planFree",
   not_finalized: "commerce.planFree",
-  failed: "commerce.planFree",
+  failed: "commerce.planFailed",
   confirmed: "commerce.planComplete",
   already_complete: "commerce.planComplete",
   verifying: "commerce.planVerifying",
+  activation_pending: "commerce.planActivationPending",
+  activation_review: "commerce.planActivationPending",
   deferred: "commerce.planVerifying",
   review: "commerce.planReview",
 };

@@ -1,15 +1,18 @@
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/supabase/session";
 import { sanitizeReturnPath } from "@/lib/auth/return-path";
+import { isLanguage } from "@/config/languages";
+import { translate } from "@/lib/i18n/translate";
 import { LoginForm } from "@/components/auth/LoginForm";
 import styles from "./page.module.css";
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string }>;
+  searchParams: Promise<{ error?: string; next?: string; langue?: string }>;
 }) {
-  const { error, next: rawNext } = await searchParams;
+  const { error, next: rawNext, langue } = await searchParams;
+  const language = typeof langue === "string" && isLanguage(langue) ? langue : "fr";
   // Mission 019C: a caller (e.g. /activate) may ask to be returned here
   // after signing in. Sanitized before it drives anything — see
   // lib/auth/return-path.ts.
@@ -22,20 +25,19 @@ export default async function LoginPage({
   }
 
   return (
-    <main className={styles.main}>
-      <h1 className={styles.title}>Connexion</h1>
+    <main className={styles.main} lang={language}>
+      <h1 className={styles.title}>{translate(language, "account.loginTitle")}</h1>
       <p className={styles.subtitle}>
-        Connectez-vous avec votre adresse e-mail et votre mot de passe.
+        {translate(language, "account.loginLede")}
       </p>
 
       {error === "auth" && (
         <p className={styles.callbackError} role="alert">
-          Ce lien n&rsquo;est plus valide ou a expiré. Connectez-vous avec votre mot de passe,
-          ou utilisez « Mot de passe oublié ».
+          {translate(language, "account.loginCallbackError")}
         </p>
       )}
 
-      <LoginForm next={next} />
+      <LoginForm next={next} language={language} />
     </main>
   );
 }

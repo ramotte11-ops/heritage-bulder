@@ -88,7 +88,7 @@ export function CompleteCheckoutButton({
   const t = (key: TranslationKey) => translate(language, key);
 
   async function choose() {
-    if (inFlight.current || disabled) return;
+    if (inFlight.current || disabled || awaitingDecision) return;
     inFlight.current = true;
     setPending(true);
     setResult(null);
@@ -121,13 +121,14 @@ export function CompleteCheckoutButton({
     : result?.kind === "price_changed" ? translateWith(language, message.key, { price: formatOfferPrice(result.price, language) })
     : t(message.key);
   const busy = pending || redirecting;
+  const awaitingDecision = result?.kind === "pending" || result?.kind === "verifying" || result?.kind === "review" || result?.kind === "already_complete";
 
   return (
     <>
       <button
         type="button"
         className={className}
-        disabled={disabled || busy}
+        disabled={disabled || busy || awaitingDecision}
         aria-busy={busy || undefined}
         aria-describedby={message ? messageId : undefined}
         onClick={() => void choose()}

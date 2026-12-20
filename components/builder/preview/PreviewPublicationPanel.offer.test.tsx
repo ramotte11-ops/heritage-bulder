@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { Language } from "@/config/languages";
 import type { PreviewOfferChoice, PreviewPublication, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
 import type { PublicationRecap } from "@/lib/memorial/publication-recap";
+import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 import { OfferChoice, formatOfferPrice } from "./publication/OfferChoice";
 
@@ -71,7 +72,7 @@ function recap(overrides: Partial<PublicationRecap> = {}): PublicationRecap {
   };
 }
 
-function renderPanel(options: { publication?: PreviewPublication; recap?: PublicationRecap; outcome?: PublishFromPreviewOutcome; language?: Language } = {}) {
+function renderPanel(options: { publication?: PreviewPublication; recap?: PublicationRecap; outcome?: PublishFromPreviewOutcome; language?: Language; keyConversionHref?: string; startCheckout?: (price: PresentedQuote | null) => Promise<FamilyStartResult> } = {}) {
   const publish = vi.fn(async () => options.outcome ?? ("published" as PublishFromPreviewOutcome));
   const reload = vi.fn(async () => true);
   render(
@@ -83,6 +84,8 @@ function renderPanel(options: { publication?: PreviewPublication; recap?: Public
       reload={reload}
       builderPath="/builder/memorial-a"
       onBackToCreation={vi.fn()}
+      keyConversionHref={options.keyConversionHref}
+      startCompleteCheckout={options.startCheckout}
     />,
   );
   return { publish, reload };
@@ -120,6 +123,38 @@ describe("10-B1 — activation : sans description du serveur, rien ne change", (
 });
 
 describe("10-B1 — A → E → C", () => {
+  it.each(["fr", "en", "es"] as const)("UX14: only the authorized key conversion of the current tribute is linked (%s)", (language) => {
+    const href = `/owner/hommages/memorial-a/cle?langue=${language}&apercu=1`;
+    const { publish } = renderPanel({ language, keyConversionHref: href });
+    openA();
+    const link = document.querySelector("[data-offer-key]");
+    expect(link?.tagName).toBe("A");
+    expect(link?.getAttribute("href")).toBe(href);
+    expect(publish).not.toHaveBeenCalled();
+    expect(confirmButton()).toBeNull();
+  });
+
+  it("UX14: blocks other choices while starting Checkout and restores them on a refusal", async () => {
+    let finish!: (result: FamilyStartResult) => void;
+    const start = vi.fn(() => new Promise<FamilyStartResult>((resolve) => { finish = resolve; }));
+    const chosen = offer();
+    const { publish } = renderPanel({
+      publication: publication({ offerChoice: { ...chosen, complete: { ...chosen.complete, acquisition: "checkout" } } }),
+      keyConversionHref: "/owner/hommages/memorial-a/cle?langue=fr&apercu=1",
+      startCheckout: start,
+    });
+    openA();
+    const checkout = document.querySelector<HTMLButtonElement>("[data-complete-checkout]")!;
+    fireEvent.click(checkout);
+    fireEvent.click(checkout);
+    expect(start).toHaveBeenCalledOnce();
+    expect(document.querySelector<HTMLButtonElement>("[data-offer-choose=free]")?.disabled).toBe(true);
+    expect(document.querySelector("[data-offer-key]")?.getAttribute("href")).toBeNull();
+    expect(publish).not.toHaveBeenCalled();
+    finish({ kind: "refused" });
+    await waitFor(() => expect(document.querySelector("[data-offer-key]")?.getAttribute("href")).toContain("/owner/hommages/memorial-a/cle"));
+    expect(document.querySelector<HTMLButtonElement>("[data-offer-choose=free]")?.disabled).toBe(false);
+  });
   it("« Publier mon hommage » opens E, inside the same publication stage; nothing can be confirmed there", () => {
     renderPanel();
     openA();

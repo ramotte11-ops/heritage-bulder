@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Language } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
+import { publicTributeUrl } from "@/lib/memorial/public/public-tribute-url";
 import styles from "./publication.module.css";
 
 type CopyState = "idle" | "copied" | "fallback";
@@ -45,7 +46,7 @@ export function PublishedActions({
     if (copy === "fallback") field.current?.select();
   }, [copy]);
 
-  const absolute = () => (publicPath === null ? "" : new URL(publicPath, window.location.origin).toString());
+  const absolute = () => (publicSlug === null ? "" : publicTributeUrl(publicSlug));
 
   const copyAddress = async () => {
     setCopy("idle");

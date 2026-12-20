@@ -1,7 +1,7 @@
 "use server";
 
 import type { Language } from "@/config/languages";
-import type { SkinVariant } from "@/config/skins";
+import type { Skin, SkinVariant } from "@/config/skins";
 import { buildFounderAtelierContent, resolveFounderAtelierMedia } from "@/lib/admin/founder-atelier-fixture";
 import { assembleMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import { setSectionVisibility } from "@/lib/memorial/section-visibility";
@@ -100,6 +100,7 @@ export async function loadPreviewPilotAction(
   hidden: readonly string[] = [],
   videos = false,
   publication: PreviewPilotPublication | null = null,
+  skin: Extract<Skin, "intemporel" | "epure"> = "intemporel",
   requestedSelection?: unknown,
 ): Promise<MemorialPreviewResult> {
   if (process.env.NODE_ENV === "production") return { status: "unavailable" };
@@ -107,12 +108,12 @@ export async function loadPreviewPilotAction(
   if (videos) content = withPilotVideos(content);
   for (const id of hidden) {
     if (!(SECTION_IDS as readonly string[]).includes(id)) continue;
-    const next = setSectionVisibility(content, id as SectionId, false, "intemporel");
+    const next = setSectionVisibility(content, id as SectionId, false, skin);
     if (next.ok) content = next.content;
   }
   if (publication === null) {
     const assembled = await assembleMemorial(
-      { skin: "intemporel", skinVariant, language, content },
+      { skin, skinVariant, language, content },
       { resolveMedia: resolveFounderAtelierMedia },
     );
     return assembled.status === "assembled" ? { status: "ready", assembled } : { status: "unavailable" };
@@ -121,15 +122,15 @@ export async function loadPreviewPilotAction(
   // 05-R2-B — le même calcul que loadMemorialPreviewAction : la projection
   // de publication pour ce niveau, l'aperçu qui en découle (avec la vidéo
   // « aperçu seulement » d'un avis) et la description de la publication.
-  let preview = computePublicationPreview({ draft: content, accessLevel: publication.accessLevel, skin: "intemporel", requestedSelection });
+  let preview = computePublicationPreview({ draft: content, accessLevel: publication.accessLevel, skin, requestedSelection });
   if (!preview.ok && requestedSelection !== undefined) {
-    preview = computePublicationPreview({ draft: content, accessLevel: publication.accessLevel, skin: "intemporel" });
+    preview = computePublicationPreview({ draft: content, accessLevel: publication.accessLevel, skin });
   }
   if (!preview.ok) return { status: "unavailable" };
   const shown = builderPreviewContent({ draft: content, projection: preview.projection.content, accessLevel: publication.accessLevel });
   const assembled = markPreviewOnlySections(
     await assembleMemorial(
-      { skin: "intemporel", skinVariant, language, content: shown.content },
+      { skin, skinVariant, language, content: shown.content },
       { resolveMedia: resolvePublicationPilotMedia },
     ),
     shown.previewOnlySections,

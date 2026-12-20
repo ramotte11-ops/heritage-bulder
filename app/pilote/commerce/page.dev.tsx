@@ -6,11 +6,12 @@ import type { FamilyTribute } from "@/lib/owner/family-space";
 import { CommercePage } from "@/components/commerce/CommercePage";
 import { CommerceStatusPanel, type CommerceScreen } from "@/components/commerce/CommerceStatusPanel";
 import { CompleteOfferPage } from "@/components/commerce/CompleteOfferPage";
+import { KeyConversionFlow } from "@/components/commerce/KeyConversionFlow";
 import { FamilyShell } from "@/components/owner/FamilyShell";
 import { translate } from "@/lib/i18n/translate";
 import { TributeCard, type TributeCommerce } from "@/components/owner/TributeCard";
 import styles from "@/components/owner/FamilySpace.module.css";
-import { pilotRefreshAction, pilotStartAction } from "./pilot-actions";
+import { pilotKeyConversionAction, pilotRefreshAction, pilotStartAction } from "./pilot-actions";
 
 /**
  * 10-C.1-C — PILOTE du parcours familial de paiement, données FICTIVES.
@@ -27,7 +28,7 @@ import { pilotRefreshAction, pilotStartAction } from "./pilot-actions";
  *                  &price=<centimes affichés>&next=<centimes en vigueur>   (10-C.2, fictifs)
  */
 const VIEWS: readonly FamilyCommerceView[] = [
-  "free", "confirmed", "already_complete", "verifying", "deferred", "not_finalized", "failed", "review", "closed",
+  "free", "confirmed", "already_complete", "verifying", "activation_pending", "activation_review", "deferred", "not_finalized", "failed", "review", "closed",
 ];
 const PILOT_PRICE_CENTS = 11_900;
 
@@ -60,7 +61,7 @@ export default async function CommercePilotPage({
   const status: FamilyCommerceStatus | null = view === undefined ? null : {
     view,
     canStart: view === "free" || view === "not_finalized" || view === "failed",
-    settling: view === "verifying" || view === "deferred",
+    settling: view === "verifying" || view === "deferred" || view === "activation_pending",
     language,
     ambiance,
     neverPublished,
@@ -71,7 +72,16 @@ export default async function CommercePilotPage({
       <p data-pilot-banner style={{ margin: 0, padding: "8px 16px", font: "600 13px system-ui, sans-serif", textAlign: "center", color: ambiance === "dark" ? "#efe6d6" : "#2b2118" }}>
         Pilote 10-C.1-C — données fictives, aucune session, aucun paiement.
       </p>
-      {screen === "offer" ? (
+      {screen === "key" ? (
+        <KeyConversionFlow
+          action={pilotKeyConversionAction}
+          target={{ memorialId: "pilot-tribute", displayName: "Camille Durand", years: "1938 – 2024", photoUrl: null }}
+          builderHref={`/pilote/preview?publish=avis&offer=1&checkout=1&lang=${language}`}
+          spaceHref={spaceHref}
+          returnToPreview
+          language={language}
+        />
+      ) : screen === "offer" ? (
         <CompleteOfferPage
           language={language}
           ambiance={ambiance}

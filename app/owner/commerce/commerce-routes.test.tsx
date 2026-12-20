@@ -129,6 +129,15 @@ describe("/owner/commerce/retour", () => {
     expect(document.body.textContent).not.toContain("cs_test_Abc");
   });
 
+  it("UX14: a confirmed payment on a draft returns to that tribute's preview without publishing it", async () => {
+    const engine = runtime({ returnFromCheckout: vi.fn(async () => ({ kind: "state" as const, memorialId: MEMORIAL, status: status({ neverPublished: true, language: "fr" }) })) });
+    familyCommerceRuntime.mockReturnValue(engine);
+    getHeritageActor.mockResolvedValue(owner);
+    render(await ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_Abc" }) }));
+    expect(screen.getByRole("link", { name: "Poursuivre mon hommage" }).getAttribute("href")).toBe(`/builder/${MEMORIAL}?apercu=1`);
+    expect(screen.getByText(/n'est pas publié automatiquement/)).toBeTruthy();
+  });
+
   it("a signed-in person with no tribute, or the commerce closed, learns nothing", async () => {
     familyCommerceRuntime.mockReturnValue(runtime());
     getHeritageActor.mockResolvedValue({ ...owner, audience: "authenticated", owner: null });
@@ -153,6 +162,18 @@ describe("/owner/commerce/annule", () => {
     expect(engine.start).not.toHaveBeenCalled();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Votre paiement n'a pas été finalisé.");
     expect(screen.getByText("Votre hommage est toujours disponible, tel que vous l'avez laissé.")).toBeTruthy();
+  });
+
+  it("UX14: a draft with activation pending keeps a way back but offers no new payment", async () => {
+    const engine = runtime({ status: vi.fn(async () => status({ view: "activation_pending", canStart: false, language: "fr", neverPublished: true })) });
+    familyCommerceRuntime.mockReturnValue(engine);
+    getHeritageActor.mockResolvedValue(owner);
+    authorizeMemorialForRequest.mockResolvedValue({ status: "granted", ownerId: OWNER, memorialId: MEMORIAL });
+    render(await CancelPage({ searchParams: Promise.resolve({ memorial: MEMORIAL }) }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("paiement est confirmé");
+    expect(screen.queryByRole("button", { name: "Reprendre le paiement" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Poursuivre mon hommage" }).getAttribute("href")).toBe(`/builder/${MEMORIAL}?apercu=1`);
+    expect(engine.start).not.toHaveBeenCalled();
   });
 
   it("a forged tribute id is « unknown »", async () => {

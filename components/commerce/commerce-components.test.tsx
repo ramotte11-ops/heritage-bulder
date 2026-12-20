@@ -82,12 +82,12 @@ describe("CompleteCheckoutButton", () => {
     ["closed", "commerce.closedTitle"],
     ["refused", "commerce.refused"],
     ["unavailable", "commerce.unavailableText"],
-  ] as const)("%s: a calm message, no navigation, the button usable again", async (kind, key) => {
+  ] as const)("%s: a calm message, with no second payment during uncertainty", async (kind, key) => {
     const { navigate, element } = button(async () => ({ kind }) as FamilyStartResult);
     fireEvent.click(element);
     await screen.findByText(translate("fr", key));
     expect(navigate).not.toHaveBeenCalled();
-    expect(element).toHaveProperty("disabled", false);
+    expect(element).toHaveProperty("disabled", ["pending", "verifying", "review", "already_complete"].includes(kind));
   });
 
   it("an unverified address opens the existing verification step", async () => {
@@ -316,7 +316,7 @@ describe("10-C.1-C-R1 — hiérarchie des actions et formulations", () => {
         pollDelaysMs={[]}
       />,
     );
-    expect(ranks()).toEqual(["Vérifier à nouveau:primary", "Retour à mon espace famille:secondary"]);
+    expect(ranks()).toEqual(["Vérifier à nouveau:primary", "Poursuivre mon hommage:secondary", "Retour à mon espace famille:secondary"]);
     expect(document.querySelector("[data-complete-checkout]")).toBeNull();
   });
 
@@ -330,7 +330,7 @@ describe("10-C.1-C-R1 — hiérarchie des actions et formulations", () => {
         spaceHref="/owner"
       />,
     );
-    expect(ranks()).toEqual(["Retour à mon espace famille:primary"]);
+    expect(ranks()).toEqual(["Poursuivre mon hommage:primary", "Retour à mon espace famille:secondary"]);
     expect(document.querySelector("[data-complete-checkout]")).toBeNull();
   });
 

@@ -2,6 +2,17 @@
 
 import type { CommerceStatusResult } from "@/lib/commerce/family/family-commerce-types";
 import type { FamilyCommerceStatus, FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import type { KeyConversionView } from "@/lib/entitlement/key-conversion-view";
+
+/** Local demonstration only: neither a key nor a right is read or written. */
+export async function pilotKeyConversionAction(_previous: KeyConversionView, form: FormData): Promise<KeyConversionView> {
+  if (process.env.NODE_ENV === "production") return { step: "stopped", notice: "refused" };
+  if (form.get("intent") === "check") return { step: "confirm", stage: "draft", keyExpiresAt: null, notice: null };
+  if (form.get("intent") === "confirm" && form.get("confirmTarget") === "pilot-tribute") {
+    return { step: "done", stage: "draft", completeUntil: null };
+  }
+  return { step: "confirm", stage: "draft", keyExpiresAt: null, notice: "confirmation_required" };
+}
 
 /**
  * 10-C.1-C — actions du PILOTE (page de développement `page.dev.tsx`).
