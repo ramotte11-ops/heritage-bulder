@@ -87,7 +87,7 @@ async function loadCommerce(ownerId: string | null, tributes: readonly FamilyTri
     tributes.map(async (tribute) => {
       try {
         const status = await runtime.status(ownerId, tribute.id, "space");
-        return status === null ? null : ([tribute.id, { view: status.view, canStart: status.canStart }] as const);
+        return status === null ? null : ([tribute.id, { view: status.view, presentation: status.presentation, canStart: status.canStart }] as const);
       } catch {
         return null;
       }

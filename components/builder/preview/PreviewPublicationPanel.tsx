@@ -62,6 +62,7 @@ export interface PreviewPublicationPanelProps {
    * comportement 10-B1.
    */
   startCompleteCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
+  keyConversionHref?: string;
 }
 
 const ERROR_KEYS = {
@@ -86,9 +87,12 @@ export function PreviewPublicationPanel({
   builderPath,
   onBackToCreation,
   startCompleteCheckout,
+  keyConversionHref,
 }: PreviewPublicationPanelProps) {
   const [stage, setStage] = useState<StageMode | null>(null);
   const [pending, setPending] = useState(false);
+  const [checkoutPending, setCheckoutPending] = useState(false);
+  const checkoutInFlight = useRef(false);
   const [reloading, setReloading] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
   const [outcome, setOutcome] = useState<PublishFromPreviewOutcome | null>(null);
@@ -112,7 +116,7 @@ export function PreviewPublicationPanel({
   useEffect(() => {
     if (stage === null) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !inFlight.current) {
+      if (event.key === "Escape" && !inFlight.current && !checkoutInFlight.current) {
         event.stopPropagation();
         setStage(null);
       }
@@ -145,7 +149,26 @@ export function PreviewPublicationPanel({
 
   const heroMissing = readiness === "hero_photo_required" || outcome === "hero_photo_required";
   const selection = gallery.selection;
-  const busy = pending || reloading;
+  const busy = pending || reloading || checkoutPending;
+
+  // The commercial choice shares the stage with the payment departure.
+  // While the server answers, keep the other choices unavailable.
+  async function startCheckout(presented: PresentedQuote | null): Promise<FamilyStartResult> {
+    if (startCompleteCheckout === undefined || checkoutInFlight.current || inFlight.current) return { kind: "pending" };
+    checkoutInFlight.current = true;
+    setCheckoutPending(true);
+    let redirecting = false;
+    try {
+      const result = await startCompleteCheckout(presented);
+      redirecting = result.kind === "redirect";
+      return result;
+    } finally {
+      if (!redirecting) {
+        checkoutInFlight.current = false;
+        setCheckoutPending(false);
+      }
+    }
+  }
   const free = publication.accessLevel === "avis";
 
   async function changeSelection(mediaId: string, checked: boolean) {
@@ -216,6 +239,7 @@ export function PreviewPublicationPanel({
   }
 
   function closeStage() {
+    if (checkoutInFlight.current) return;
     if (outcome === "email_unverified") setOutcome(null);
     setStage(null);
   }
@@ -392,7 +416,7 @@ export function PreviewPublicationPanel({
 
   const confirmLabel = t(pending ? "publish.pending" : "publish.confirm");
   const cancelButton = (
-    <button type="button" className={styles.ghost} disabled={pending} onClick={closeStage}>
+    <button type="button" className={styles.ghost} disabled={pending || checkoutPending} onClick={closeStage}>
       {t("publish.cancel")}
     </button>
   );
@@ -419,8 +443,9 @@ export function PreviewPublicationPanel({
           busy={busy}
           // The free choice opens C — the publication itself is unchanged:
           // the server re-reads the level in the database when confirming.
-          onChooseFree={() => setStage("recap")}
-          startCheckout={startCompleteCheckout}
+          onChooseFree={() => { if (!checkoutInFlight.current) setStage("recap"); }}
+          startCheckout={startCompleteCheckout === undefined ? undefined : startCheckout}
+          keyConversionHref={keyConversionHref}
         />
       </PublicationStage>
     );

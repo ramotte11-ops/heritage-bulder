@@ -44,6 +44,8 @@ describe("KeyConversionFlow", () => {
     });
     expect(await screen.findByRole("heading", { name: confirmTitle })).toBeTruthy();
     expect(screen.getByText(remaining)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("119");
+    expect(document.body.textContent).toMatch(/(?:€0|0 €)/);
     expect(screen.getByText(validity)).toBeTruthy();
     expect(screen.getByRole("checkbox")).toBeTruthy();
   });
@@ -51,6 +53,14 @@ describe("KeyConversionFlow", () => {
   it("A8: sits in the light ambiance, so the surface gives its olive primary action", () => {
     flow("fr", { step: "enter", notice: null });
     expect(document.querySelector("[data-key-conversion]")?.getAttribute("data-ambiance")).toBe("light");
+  });
+
+  it("UX14: leaving the key form from E returns to the same preview without consumption", () => {
+    const action = vi.fn(async (): Promise<KeyConversionView> => ({ step: "enter", notice: null }));
+    render(<KeyConversionFlow action={action} target={target} builderHref="/builder/m-1?apercu=1" spaceHref="/owner" language="fr" returnToPreview />);
+    expect(screen.getByRole("link", { name: "Retour au Builder" }).getAttribute("href")).toBe("/builder/m-1?apercu=1");
+    expect(action).not.toHaveBeenCalled();
+    expect(screen.queryByText("Reste à payer")).toBeNull();
   });
 
   it("names the refusal of an authority-managed key in the screen's language", async () => {

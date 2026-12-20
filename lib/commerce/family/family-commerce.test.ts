@@ -94,6 +94,25 @@ describe("10-C.1-C — familyStatus : ce que la famille voit", () => {
     expect(result.settling).toBe(view === "verifying" || view === "deferred");
   });
 
+  it("UX-14-B.1: failure preserves both C1C states while the family space shows the refusal", () => {
+    const read = status({ latest: latest("failed", "not_applicable") });
+    expect(familyStatus(read, "return")).toMatchObject({ view: "failed", canStart: true });
+    expect(familyStatus(read, "space")).toMatchObject({ view: "free", presentation: "failed", canStart: true });
+  });
+
+  it.each(["space", "return"] as const)("UX-14-B.1: incompatible payment in %s stays generic review, with no second payment", (context) => {
+    const read = status({ block: "incident_open", latest: latest("paid", "held") });
+    expect(familyStatus(read, context)).toMatchObject({ view: "review", canStart: false, settling: false });
+    expect(familyStatus(read, context).presentation).toBeUndefined();
+  });
+
+  it("UX-14-B.1: only a paid verification displays activation pending", () => {
+    const read = status({ block: "payment_under_review", latest: latest("paid") });
+    expect(familyStatus(read, "space")).toMatchObject({ view: "verifying", presentation: "activation_pending", canStart: false, settling: true });
+    expect(familyStatus(status({ latest: latest("unknown") }), "space").presentation).toBeUndefined();
+    expect(familyStatus(status({ latest: latest("paid", "held") }), "space").presentation).toBeUndefined();
+  });
+
   it("never offers a start on a tribute with an attempt in progress, even if its view would allow it", () => {
     expect(familyStatus(status({ block: "attempt_in_progress" }), "space").canStart).toBe(false);
     expect(familyStatus(status({ block: "payment_under_review" }), "space").canStart).toBe(false);
@@ -220,7 +239,7 @@ describe("10-C.1-C — returnFromCheckout : le retour n'est jamais une preuve", 
 
   it("the provider or database failing during the sync still shows the state known in the database", async () => {
     const { family } = harness({ syncError: true, read: status({ block: "payment_under_review", latest: latest("paid") }) });
-    await expect(family.returnFromCheckout(OWNER, SESSION)).resolves.toMatchObject({ kind: "state", status: { view: "verifying", settling: true } });
+    await expect(family.returnFromCheckout(OWNER, SESSION)).resolves.toMatchObject({ kind: "state", status: { view: "verifying", presentation: "activation_pending", settling: true } });
   });
 
   it("Chef 11 recovery not released: no read, no sync", async () => {

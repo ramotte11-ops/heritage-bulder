@@ -66,6 +66,7 @@ export function KeyConversionFlow({
   builderHref,
   spaceHref,
   publicHref = null,
+  returnToPreview = false,
   language,
 }: {
   action: Action;
@@ -74,10 +75,10 @@ export function KeyConversionFlow({
   spaceHref: string;
   /** L'adresse publique, seulement quand l'hommage est réellement en ligne. */
   publicHref?: string | null;
+  returnToPreview?: boolean;
   language: Language;
 }) {
   const t = keyConversionTexts(language);
-  const price = t.text("keyConversion.price");
   const [view, formAction, pending] = useActionState(action, INITIAL_KEY_CONVERSION_VIEW);
   const [key, setKey] = useState("");
   // « Modifier la clé » : retour à la saisie sans recharger la page, pour la
@@ -224,11 +225,7 @@ export function KeyConversionFlow({
             <dl className={keyStyles.price}>
               <div>
                 <dt>{t.text("keyConversion.priceLabel")}</dt>
-                <dd>{price}</dd>
-              </div>
-              <div>
-                <dt>{t.text("keyConversion.paidByKey")}</dt>
-                <dd>− {price}</dd>
+                <dd>{t.text("keyConversion.paidByKey")}</dd>
               </div>
               <div className={keyStyles.total}>
                 <dt>{t.text("keyConversion.remaining")}</dt>
@@ -299,6 +296,11 @@ export function KeyConversionFlow({
               {t.text(confirming ? "keyConversion.confirmButton" : "keyConversion.checkButton")}
             </PendingActionLabel>
           </button>
+          {returnToPreview && !pending ? (
+            <Link href={builderHref} className={`${styles.ghost} ${pageStyles.secondaryAction}`} data-action-rank="secondary">
+              {t.text("keyConversion.backBuilder")}
+            </Link>
+          ) : null}
           {spaceLink}
         </div>
         {view.notice && !editingKey ? (

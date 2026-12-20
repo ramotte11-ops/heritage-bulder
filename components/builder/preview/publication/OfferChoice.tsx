@@ -30,8 +30,8 @@ import styles from "./publication.module.css";
  *   page fournit l'action liée (`startCheckout`), le même bouton, au même
  *   endroit, mène vers le paiement sécurisé (CompleteCheckoutButton). Les
  *   droits ne viennent que du paiement vérifié, jamais de ce clic.
- * - « Vous possédez déjà une clé HERITAGE ? » n'est jamais un lien vers
- *   /activate (qui crée un NOUVEL hommage) : il le dit, dans la carte.
+ * - « Vous possédez déjà une clé HERITAGE ? » ouvre la conversion T2 de
+ *   l'hommage autorisé, lorsque la page fournit cette destination.
  *
  * Affichage seulement. Le tarif vient des données du serveur, jamais du code.
  */
@@ -47,6 +47,7 @@ export interface OfferChoiceProps {
    * 10-C.2 — reçoit le tarif affiché ; le serveur le compare au tarif applicable.
    */
   startCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
+  keyConversionHref?: string;
 }
 
 const FREE_UNAVAILABLE: Record<Exclude<PreviewOfferChoice["free"]["eligibility"], "eligible">, TranslationKey> = {
@@ -128,7 +129,7 @@ export function CompleteOfferSummary({
   );
 }
 
-export function OfferChoice({ language, offer, titleId, onChooseFree, busy = false, startCheckout }: OfferChoiceProps) {
+export function OfferChoice({ language, offer, titleId, onChooseFree, busy = false, startCheckout, keyConversionHref }: OfferChoiceProps) {
   const t = (key: TranslationKey) => translate(language, key);
   const [completeChosen, setCompleteChosen] = useState(false);
   const [keyAsked, setKeyAsked] = useState(false);
@@ -221,11 +222,23 @@ export function OfferChoice({ language, offer, titleId, onChooseFree, busy = fal
             </p>
             </>
           )}
+          {keyConversionHref !== undefined ? (
+            <a
+              className={styles.offerKey}
+              href={busy ? undefined : keyConversionHref}
+              aria-disabled={busy || undefined}
+              data-offer-key=""
+            >
+              {t("offer.keyLink")}
+            </a>
+          ) : (
+          <>
           <button
             type="button"
             className={styles.offerKey}
             aria-expanded={keyAsked}
             aria-controls={keyNoticeId}
+            disabled={busy}
             onClick={() => setKeyAsked(true)}
             data-offer-key=""
           >
@@ -234,6 +247,8 @@ export function OfferChoice({ language, offer, titleId, onChooseFree, busy = fal
           <p id={keyNoticeId} className={styles.offerNotice} role="status" hidden={!keyAsked} data-offer-key-soon="">
             {keyAsked ? t("offer.keySoon") : null}
           </p>
+          </>
+          )}
         </section>
       </div>
     </div>

@@ -31,10 +31,10 @@ export const metadata: Metadata = {
 type Search = { memorial?: string | string[]; langue?: string | string[] };
 
 export default async function CommerceCancelPage({ searchParams = Promise.resolve({}) }: { searchParams?: Promise<Search> } = {}) {
-  const actor = await getHeritageActor();
-  if (actor.audience === "visitor") redirect("/login?next=/owner");
   const query = await searchParams;
   const languageParam = typeof query.langue === "string" && isLanguage(query.langue) ? query.langue : null;
+  const actor = await getHeritageActor();
+  if (actor.audience === "visitor") redirect(`/login?next=/owner${languageParam ? `&langue=${languageParam}` : ""}`);
 
   const runtime = familyCommerceRuntime();
   let screen: CommerceScreen = { kind: "unavailable" };
@@ -72,7 +72,7 @@ export default async function CommerceCancelPage({ searchParams = Promise.resolv
         refresh={memorialId === null ? undefined : readCommerceStatusAction.bind(null, memorialId, "return")}
         startCheckout={memorialId === null ? undefined : startCompleteCheckoutAction.bind(null, memorialId)}
         price={price}
-        builderHref={memorialId === null ? null : `/builder/${encodeURIComponent(memorialId)}`}
+        builderHref={memorialId === null ? null : `/builder/${encodeURIComponent(memorialId)}${status?.neverPublished ? "?apercu=1" : ""}`}
         spaceHref={memorialId === null ? "/owner" : `/owner?hommage=${encodeURIComponent(memorialId)}`}
       />
     </CommercePage>

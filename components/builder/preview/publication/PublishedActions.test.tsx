@@ -36,7 +36,7 @@ describe("PublishedActions", () => {
     setClipboard(writeText);
     const { container } = render(<PublishedActions language="fr" publicSlug="abc123def456" onBackToCreation={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Copier l’adresse" }));
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/hommage/abc123def456`);
+    expect(writeText).toHaveBeenCalledWith("https://herelys.com/hommage/abc123def456");
     expect(screen.queryByText("Adresse copiée.")).toBeNull();
     await act(async () => resolve());
     expect(screen.getByText("Adresse copiée.")).toBeTruthy();
@@ -50,7 +50,7 @@ describe("PublishedActions", () => {
     expect(screen.queryByText("Address copied.")).toBeNull();
     expect(screen.getByText("Select the address below to copy it.")).toBeTruthy();
     expect((container.querySelector("[data-published-address]") as HTMLInputElement).value)
-      .toBe(`${window.location.origin}/hommage/abc123def456`);
+      .toBe("https://herelys.com/hommage/abc123def456");
   });
 
   it("falls back to the selectable address without any clipboard", async () => {
@@ -70,7 +70,7 @@ describe("PublishedActions", () => {
     Object.defineProperty(navigator, "share", { configurable: true, value: share });
     render(<PublishedActions language="fr" publicSlug="abc123def456" onBackToCreation={() => {}} />);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Partager" })));
-    expect(share).toHaveBeenCalledWith({ url: `${window.location.origin}/hommage/abc123def456` });
+    expect(share).toHaveBeenCalledWith({ url: "https://herelys.com/hommage/abc123def456" });
     expect(screen.queryByText(/Sélectionnez l’adresse/)).toBeNull();
   });
 

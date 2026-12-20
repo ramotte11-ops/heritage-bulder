@@ -40,6 +40,7 @@ export default async function PreviewPilotPage({
   if (process.env.NODE_ENV === "production") notFound();
   const params = await searchParams;
   const variant: SkinVariant = params.variant === "dark" ? "dark" : "light";
+  const skin = params.skin === "epure" ? "epure" : "intemporel";
   const language: Language = params.lang === "en" || params.lang === "es" ? params.lang : "fr";
   const hidden = typeof params.hidden === "string" ? params.hidden.split(",").filter(Boolean) : [];
   const videos = params.videos === "1";
@@ -62,9 +63,10 @@ export default async function PreviewPilotPage({
     <BuilderPreviewHost
       available
       language={language}
-      loadPreview={loadPreviewPilotAction.bind(null, variant, language, hidden, videos, publication)}
+      loadPreview={loadPreviewPilotAction.bind(null, variant, language, hidden, videos, publication, skin)}
       publish={publication === null ? undefined : publishPilotAction.bind(null, outcome)}
       startCompleteCheckout={params.checkout === "1" ? pilotStartAction.bind(null, typeof params.start === "string" ? params.start : "pending", 11_900) : undefined}
+      keyConversionHref={params.offer === "1" ? `/pilote/commerce?screen=key&lang=${language}` : undefined}
       videoHosting={videos && hls !== null ? loadVideoHostingPilotAction.bind(null, hls) : undefined}
     >
       <main style={{ padding: "48px 16px", fontFamily: "system-ui, sans-serif", textAlign: "center" }}>

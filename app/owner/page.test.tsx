@@ -45,6 +45,9 @@ vi.mock("@/lib/adapters/supabase/family-space-repository", () => ({ SupabaseFami
 const { loadOwnerFreePublicationStatus } = vi.hoisted(() => ({ loadOwnerFreePublicationStatus: vi.fn() }));
 vi.mock("@/lib/memorial/load-owner-free-publication-status", () => ({ loadOwnerFreePublicationStatus }));
 
+const { familyCommerceRuntime } = vi.hoisted(() => ({ familyCommerceRuntime: vi.fn() }));
+vi.mock("@/lib/commerce/family/runtime", () => ({ familyCommerceRuntime }));
+
 const { createServerMediaEngineDeps, createMediaReadUrl } = vi.hoisted(() => ({
   createServerMediaEngineDeps: vi.fn(() => ({ engine: "deps" })),
   createMediaReadUrl: vi.fn(),
@@ -127,10 +130,27 @@ beforeEach(() => {
   createServerMediaEngineDeps.mockClear();
   redirect.mockClear();
   loadOwnerFreePublicationStatus.mockResolvedValue({ status: "opens_on_next_save", activeFreeDrafts: 0, maxFreeDrafts: 3 });
+  familyCommerceRuntime.mockReset();
+  familyCommerceRuntime.mockReturnValue(null);
   getPendingContributionCounts.mockResolvedValue({ status: "ok", counts: [] });
   listTributeDetails.mockResolvedValue(new Map());
   countOfferings.mockResolvedValue({ coeur: 0, bougie: 0, lys: 0 });
   listOfferings.mockResolvedValue({ offerings: [], hasMore: false });
+});
+
+describe("OwnerPage — UX-14-B.1 commerce presentation", () => {
+  it("passes the display-only status through to the family card", async () => {
+    getHeritageActor.mockResolvedValue(OWNER);
+    listOwnedMemorials.mockResolvedValue([DRAFT]);
+    const status = vi.fn(async () => ({ view: "free", presentation: "failed", canStart: true }));
+    familyCommerceRuntime.mockReturnValue({ status });
+
+    const card = cardOf(await render(), ID_2);
+    expect(status).toHaveBeenCalledWith("owner-1", ID_2, "space");
+    expect(card).toContain('data-tribute-commerce="failed"');
+    expect(card).toContain("Paiement non abouti");
+    expect(card).toContain("data-tribute-complete-offer");
+  });
 });
 
 describe("OwnerPage — session and access (unchanged guarantees)", () => {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "@/config/languages";
 import type { CommerceStatusResult } from "@/lib/commerce/family/family-commerce-types";
-import type { FamilyCommerceStatus, FamilyCommerceView, FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyCommercePresentation, FamilyCommerceStatus, FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate } from "@/lib/i18n/translate";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
@@ -39,14 +39,15 @@ export type CommerceScreen =
 
 export const STATUS_POLL_DELAYS_MS = [3_000, 6_000, 12_000, 24_000] as const;
 
-const COPY: Record<FamilyCommerceView | "unknown" | "unavailable", { title: TranslationKey; text: TranslationKey }> = {
+const COPY: Record<FamilyCommercePresentation | "unknown" | "unavailable", { title: TranslationKey; text: TranslationKey }> = {
   confirmed: { title: "commerce.confirmedTitle", text: "commerce.confirmedText" },
   already_complete: { title: "commerce.alreadyCompleteTitle", text: "commerce.alreadyCompleteText" },
   verifying: { title: "commerce.verifyingTitle", text: "commerce.verifyingText" },
+  activation_pending: { title: "commerce.activationPendingTitle", text: "commerce.activationPendingText" },
   deferred: { title: "commerce.deferredTitle", text: "commerce.deferredText" },
   not_finalized: { title: "commerce.notFinalizedTitle", text: "commerce.notFinalizedText" },
   free: { title: "commerce.notFinalizedTitle", text: "commerce.notFinalizedText" },
-  failed: { title: "commerce.failedTitle", text: "commerce.notFinalizedText" },
+  failed: { title: "commerce.failedTitle", text: "commerce.failedText" },
   review: { title: "commerce.reviewTitle", text: "commerce.reviewText" },
   closed: { title: "commerce.closedTitle", text: "commerce.closedText" },
   unknown: { title: "commerce.unknownTitle", text: "commerce.unknownText" },
@@ -138,14 +139,17 @@ export function CommerceStatusPanel({
     }
   }
 
-  const kind: FamilyCommerceView | "unknown" | "unavailable" = status?.view ?? (screen.kind === "state" ? "unavailable" : screen.kind);
+  const kind = status?.presentation ?? status?.view ?? (screen.kind === "state" ? "unavailable" : screen.kind);
   const copy = COPY[kind];
-  const done = kind === "confirmed" || kind === "already_complete";
+  const done = status?.view === "confirmed" || status?.view === "already_complete";
   const resumable = status !== null && status.canStart && startCheckout !== undefined;
+  const canReturnToBuilder = status !== null && status.view !== "closed" && builderHref !== null &&
+    (done || resumable || status.neverPublished);
+  const builderPrimary = canReturnToBuilder && !resumable && !exhausted;
 
   // 10-C.1-C-R1 : une seule action principale par écran ; le retour à
   // l'espace devient principal lorsqu'il est la seule action proposée.
-  const hasPrimary = (done && builderHref !== null) || resumable || exhausted;
+  const hasPrimary = builderPrimary || resumable || exhausted;
 
   return (
     <section
@@ -204,11 +208,12 @@ export function CommerceStatusPanel({
                 </PendingActionLabel>
               </button>
             ) : null}
-            {!done && resumable && builderHref !== null ? (
-              <Link href={builderHref} className={SECONDARY} data-action-rank="secondary">
+            {!done && canReturnToBuilder ? (
+              <Link href={builderHref} className={builderPrimary ? PRIMARY : SECONDARY} data-action-rank={builderPrimary ? "primary" : "secondary"}>
                 {t("commerce.continue")}
               </Link>
-            ) : (
+            ) : null}
+            {(!resumable || !canReturnToBuilder || done) ? (
               <Link
                 href={spaceHref}
                 className={hasPrimary ? SECONDARY : PRIMARY}
@@ -217,7 +222,7 @@ export function CommerceStatusPanel({
               >
                 {t("commerce.backToSpace")}
               </Link>
-            )}
+            ) : null}
           </div>
         </div>
       </div>

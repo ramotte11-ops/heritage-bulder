@@ -128,6 +128,8 @@ export interface BuilderPreviewHostProps {
   /** Chef 10, 10-C.1-C — the bound `startCompleteCheckoutAction`, passed
    * ONLY by the authenticated Builder page, next to `publish`. */
   startCompleteCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
+  /** Link to key conversion for the same authorized tribute. */
+  keyConversionHref?: string;
   /** Revision read with the draft rendered by this route. Required by the
    * real Builder; omitted only by isolated host tests. */
   draftRevision?: number;
@@ -214,6 +216,7 @@ export function BuilderPreviewHost({
   loadPreview,
   publish,
   startCompleteCheckout,
+  keyConversionHref,
   draftRevision,
   draftContent,
   journey = null,
@@ -522,6 +525,7 @@ export function BuilderPreviewHost({
               builderPath={journey?.builderPath ?? null}
               onBackToCreation={close}
               startCompleteCheckout={startCompleteCheckout}
+              keyConversionHref={keyConversionHref}
             />
           )}
         </main>

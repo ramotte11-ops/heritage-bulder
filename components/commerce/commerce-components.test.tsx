@@ -82,12 +82,12 @@ describe("CompleteCheckoutButton", () => {
     ["closed", "commerce.closedTitle"],
     ["refused", "commerce.refused"],
     ["unavailable", "commerce.unavailableText"],
-  ] as const)("%s: a calm message, no navigation, the button usable again", async (kind, key) => {
+  ] as const)("%s: a calm message, with no second payment during uncertainty", async (kind, key) => {
     const { navigate, element } = button(async () => ({ kind }) as FamilyStartResult);
     fireEvent.click(element);
     await screen.findByText(translate("fr", key));
     expect(navigate).not.toHaveBeenCalled();
-    expect(element).toHaveProperty("disabled", false);
+    expect(element).toHaveProperty("disabled", ["pending", "verifying", "review", "already_complete"].includes(kind));
   });
 
   it("an unverified address opens the existing verification step", async () => {
@@ -109,6 +109,14 @@ describe("CompleteCheckoutButton", () => {
 });
 
 describe("CommerceStatusPanel", () => {
+  it.each(["fr", "en", "es"] as const)("activation pending in %s uses the presentation state without offering payment", (language) => {
+    const start = vi.fn();
+    render(<CommerceStatusPanel language={language} ambiance="light" initial={{ kind: "state", status: familyStatus({ view: "verifying", presentation: "activation_pending", canStart: false, settling: true }) }} startCheckout={start} builderHref="/builder/m" spaceHref="/owner" />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(translate(language, "commerce.activationPendingTitle"));
+    expect(document.querySelector("[data-complete-checkout]")).toBeNull();
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it("confirmed: « activé » only when the database granted it; no automatic publication", () => {
     render(
       <CommerceStatusPanel language="fr" ambiance="dark" initial={{ kind: "state", status: familyStatus({ view: "confirmed", canStart: false }) }} builderHref="/builder/m" spaceHref="/owner" />,
@@ -316,7 +324,7 @@ describe("10-C.1-C-R1 — hiérarchie des actions et formulations", () => {
         pollDelaysMs={[]}
       />,
     );
-    expect(ranks()).toEqual(["Vérifier à nouveau:primary", "Retour à mon espace famille:secondary"]);
+    expect(ranks()).toEqual(["Vérifier à nouveau:primary", "Poursuivre mon hommage:secondary", "Retour à mon espace famille:secondary"]);
     expect(document.querySelector("[data-complete-checkout]")).toBeNull();
   });
 
@@ -330,7 +338,7 @@ describe("10-C.1-C-R1 — hiérarchie des actions et formulations", () => {
         spaceHref="/owner"
       />,
     );
-    expect(ranks()).toEqual(["Retour à mon espace famille:primary"]);
+    expect(ranks()).toEqual(["Poursuivre mon hommage:primary", "Retour à mon espace famille:secondary"]);
     expect(document.querySelector("[data-complete-checkout]")).toBeNull();
   });
 

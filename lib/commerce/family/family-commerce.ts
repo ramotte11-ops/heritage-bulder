@@ -98,8 +98,15 @@ export function familyStatus(status: OwnerCommerceStatus, context: "space" | "re
     !status.deletionPending &&
     (status.block === null || status.block === "session_open");
   const language = status.language === "fr" || status.language === "en" || status.language === "es" ? status.language : null;
+  // Only refine the display of the two historical states. Reviews, including
+  // incompatible payments, retain their generic copy and closed actions.
+  const presentation =
+    view === "free" && status.latest?.paymentState === "failed" ? "failed" :
+    view === "verifying" && status.latest?.paymentState === "paid" ? "activation_pending" :
+    undefined;
   return {
     view,
+    ...(presentation === undefined ? {} : { presentation }),
     canStart,
     settling: SETTLING.has(view),
     language,

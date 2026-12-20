@@ -16,7 +16,7 @@ export type FamilyCommerceView =
   | "confirmed"
   /** Hommage complet par un autre moyen, ou déjà complet. */
   | "already_complete"
-  /** Paiement reçu ou session en cours de traitement : vérification. */
+  /** Paiement ou attribution en cours de vérification. */
   | "verifying"
   /** Moyen de paiement différé (traitement en cours chez le fournisseur). */
   | "deferred"
@@ -29,8 +29,12 @@ export type FamilyCommerceView =
   /** Hommage définitivement fermé (ou suppression en cours). */
   | "closed";
 
+/** Libellé de présentation complémentaire, sans changer l'état contractuel. */
+export type FamilyCommercePresentation = FamilyCommerceView | "activation_pending";
+
 export interface FamilyCommerceStatus {
   view: FamilyCommerceView;
+  presentation?: "failed" | "activation_pending";
   /** Le serveur proposerait un départ vers le paiement (il re-décide toujours). */
   canStart: boolean;
   /** Un état qui peut encore évoluer seul : consultation bornée permise. */

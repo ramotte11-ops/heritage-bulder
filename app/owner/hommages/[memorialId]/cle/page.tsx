@@ -7,6 +7,7 @@ import { KeyConversionFlow } from "@/components/commerce/KeyConversionFlow";
 import { createServerMediaEngineDeps } from "@/lib/media/server-media-engine";
 import { loadFamilySpace } from "@/lib/owner/load-family-space";
 import { loadTributePhotos, type FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
+import { isMediaIdentifier } from "@/lib/media/media-path";
 import { keyConversionTexts } from "@/lib/entitlement/key-conversion-view";
 import { keyConversionAction } from "./actions";
 
@@ -36,15 +37,22 @@ export default async function KeyConversionPage({
   params: Promise<{ memorialId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const space = await loadFamilySpace();
-  if (space.status === "visitor") redirect("/login");
-  if (space.status !== "ready") notFound();
   const { memorialId } = await params;
+  const query = await searchParams;
+  const explicitLanguage = typeof query.langue === "string" && isLanguage(query.langue) ? query.langue : null;
+  const space = await loadFamilySpace();
+  if (space.status === "visitor") {
+    const next = isMediaIdentifier(memorialId) ? `/owner/hommages/${memorialId}/cle` : "/owner";
+    const login = new URLSearchParams({ next });
+    if (explicitLanguage !== null) login.set("langue", explicitLanguage);
+    redirect(`/login?${login}`);
+  }
+  if (space.status !== "ready") notFound();
   const tribute = space.tributes.find((candidate) => candidate.id === memorialId);
   if (!tribute) notFound();
-  const query = await searchParams;
-  const language: Language =
-    (typeof query.langue === "string" && isLanguage(query.langue) ? query.langue : null) ?? tribute.language ?? "fr";
+  const language: Language = explicitLanguage ?? tribute.language ?? "fr";
+  const returnToPreview = query.apercu === "1" && tribute.state === "in_preparation";
+  const builderHref = `/builder/${encodeURIComponent(tribute.id)}${returnToPreview ? "?apercu=1" : ""}`;
   const t = keyConversionTexts(language);
 
   let photo: FamilyTributePhoto | null = null;
@@ -67,7 +75,8 @@ export default async function KeyConversionPage({
           photoUrl: photo?.readUrl ?? null,
           photoFrame: photo?.frame ?? null,
         }}
-        builderHref={`/builder/${encodeURIComponent(tribute.id)}`}
+        builderHref={builderHref}
+        returnToPreview={returnToPreview}
         spaceHref={`/owner?hommage=${encodeURIComponent(tribute.id)}`}
         publicHref={tribute.publicSlug ? `/hommage/${encodeURIComponent(tribute.publicSlug)}` : null}
         language={language}
