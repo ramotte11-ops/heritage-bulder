@@ -147,3 +147,81 @@ Voir `docs/hh1-contrat-stripe.md`. Points à vérifier :
 
 Ce sont R1 à R7 et R3-1 (`docs/hh1-t5b2-vague3.md` §9), ainsi que les décisions produit révélées D-V3-1 à
 D-V3-3 (§6).
+
+## 9. Compléments de la préparation de vague 4 : priorités de la PO et réserve du Chef 10
+
+Les §1 à §8 sont dans leur état réceptionné (`0b0575e`). Cette section ajoute les points que la PO et le Chef 10
+demandent d'examiner en priorité. Les modules de la préparation entrent dans le périmètre :
+
+- `hh1-payment-facts.ts`, `hh1-escalation.ts`, `hh1-epoch.ts` ;
+- `hh1-sinks/third-party-witness.ts` ;
+- les modifications de `hh1-unresolved.ts`, `hh1-family-status.ts` et `stripe-anchor.ts`.
+
+Documents de référence :
+
+- `docs/hh1-v4-preparation.md` ;
+- `docs/hh1-v4-transition-chef10.md` ;
+- `docs/hh1-v4-ceremonie.md` ;
+- `docs/hh1-v4-qualification.md`.
+
+### 9.1 R3-1 — perte simultanée (priorité PO)
+
+- Vérifier que le témoin tiers inaltérable (`Hh1ThirdPartyWitness`) est **réellement indépendant** de Netlify, de
+  Supabase et de Stripe : aucune donnée partagée, aucun secret partagé, rétention non contournable par HERITAGE.
+- Vérifier qu'il couvre les activations **sans paiement Stripe**. Test : S1, le témoin Netlify et la base reviennent
+  ensemble au rang 2, et le résultat est `gap`.
+- Juger le caractère proportionné : coût, automatisme, absence de maintenance PO. Juger aussi les options écartées
+  (`docs/hh1-v4-preparation.md` §5).
+
+### 9.2 Triple protection (priorité PO)
+
+- Confirmer la lecture « S1 **et** S2 **et** S3 avant toute confirmation » : le seuil de deux copies désigne les deux
+  copies, toutes deux requises (`docs/hh1-v4-preparation.md` §6). Point à vérifier : `Hh1SecuredProjection.secure`
+  écrit toutes les copies configurées et lève si une seule manque.
+- Vérifier le tableau des cas où une copie manque, et leur réparation automatique.
+- Confirmer qu'aucun module de la préparation n'abaisse ce seuil.
+
+### 9.3 R6 — ancrage Stripe et réserve du Chef 10 (priorité Chef 10)
+
+- **Stripe ne garantit aucune écriture conditionnelle sur les métadonnées.** Lecture, écriture et relecture ne sont
+  pas une garantie contre toutes les courses : le test « RÉSERVE » de `v4-prep.test.ts` montre l'écrasement.
+- Vérifier que l'unicité de la valeur canonique est **entièrement** portée en amont :
+  - `anchorOrderDecision` refuse toute décision étrangère à la commande ;
+  - I1 et I2 sont tenus par l'autorité ;
+  - la valeur est fonction pure de la décision.
+- Rechercher tout chemin d'ancrage qui contournerait `anchorOrderDecision`.
+- Vérifier la distinction entre restriction applicative et permission Stripe (par ressource, Write inclut Read,
+  POST = écriture), et la proposition de clé dédiée au moindre privilège.
+
+### 9.4 Autres points nouveaux
+
+- **D-V3-1 :** la course remboursement / attribution (6 manches sur PostgreSQL local). Une acceptation antérieure
+  n'est jamais révoquée. Un refus pour remboursement intégral n'est jamais émis sans autorité joignable.
+- **D-V3-3 :** l'absence de prélèvement n'est jamais déduite d'un échec technique (`paymentFacts`, liste de charges
+  complète exigée). L'autorisation temporaire n'est jamais masquée.
+- **Époques (R5) :** le scellement de 120 s suffit-il à exclure tout écrivain légitime ? Considérer les réessais du
+  SDK Blobs sous échéance, et une requête déjà reçue par le serveur après l'abandon du client. Le cas de violation
+  est détecté (`anomaly`, test sur l'émulateur).
+- **Transition d'autorité :** l'interrupteur monotone lu `FOR SHARE` des deux côtés exclut-il toute fenêtre de double
+  autorité ? Considérer l'isolement READ COMMITTED et une mise à jour concurrente de l'interrupteur.
+
+### 9.5 Mutations ciblées de la préparation
+
+12 mutations, toutes détectées après l'ajout d'un test de défense en profondeur (W7) :
+
+| N° | Mutation | Tests en échec |
+|---|---|---|
+| W1 | Liaison commande retirée dans `anchorOrderDecision` | 1 |
+| W2 | Liste de charges incomplète acceptée comme preuve | 1 |
+| W3 | Remboursement intégral → attribution | 2 |
+| W4 | Remboursement partiel → refus | 4 |
+| W5 | Anomalie de sécurité rétrogradée en alerte | 2 |
+| W6 | Opération reliée pendant le scellement | 1 |
+| W7 | Rang au-delà d'une tête gelée lu comme décision | 1 |
+| W8 | Échec de paiement affiché sans vérification | 1 |
+| W9 | Témoin tiers qui recule | 1 |
+| W10 | Autorisation temporaire masquée | 1 |
+| W11 | Priorité d'alerte qui redescend | 1 |
+| W12 | Drainage écourté | 1 |
+
+Script : joint au rapport de préparation.

@@ -1,5 +1,7 @@
 # HH1 — Spécification des clés : certificats, révocation, trousseau (lot B2.5)
 
+**Préparation vague 4 :** procédure d'installation unique et de gestion automatique des secrets : `docs/hh1-v4-ceremonie.md` (prévaut sur ce document pour la cérémonie).
+
 **Vague 2 :** implémentée en isolé ; écarts et précisions dans `docs/hh1-t5b2-vague2.md` §2 (ils prévalent sur ce document).
 **Statut :** spécification de vague 1. Le code de vérification est prévu en **vague 2**, dans
 `lib/entitlement/hh1-keys*.ts`. La cérémonie, c'est-à-dire la génération réelle des clés et le séquestre, attend

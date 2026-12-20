@@ -1,5 +1,7 @@
 # HH1 × Stripe — contrat commun proposé (T5-B2, vague 3)
 
+**Préparation vague 4 :** avis favorable du Chef 10 sur ce contrat (SHA `0b0575e`). Conditions complémentaires, autorité unique, permissions et correspondance des états : `docs/hh1-v4-transition-chef10.md` (prévaut sur ce document).
+
 **Statut :** proposition de contrat, **implémentée en isolé** côté HH1 (`lib/entitlement/hh1-sinks/stripe-anchor.ts`),
 non raccordée. **Aucune modification** du chantier du Chef 10 ni de sa PR #174. Les points marqués « à convenir »
 appellent l'accord du Chef 10 avant tout raccordement.
