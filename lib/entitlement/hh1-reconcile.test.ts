@@ -2,9 +2,10 @@ import { generateKeyPairSync, randomBytes, randomUUID, type KeyObject } from "no
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startBlobsEmulator, type BlobsEmulator } from "../blobs/testing/blobs-emulator";
 import { Hh1AuthorityUnresolved, Hh1BlobsAuthority } from "./hh1-authority-blobs";
-import { recordText, type Verifier, type Witness } from "./hh1-continuity";
+import { Hh1SinkUnresolved, recordText, type Verifier, type Witness } from "./hh1-continuity";
 import { canonical, digest, sealCandidate, verifySigned, type Candidate, type Header, type Request } from "./hh1-proof";
 import { checkRequiresSafeMode, reconcile, scheduledCheck, type ReconcileOptions } from "./hh1-reconcile";
+import { Hh1CopyConflict } from "./hh1-secure";
 import { Hh1BlobsSink } from "./hh1-sinks/blobs-sink";
 import { MemorySink } from "./hh1-sinks/memory-sink";
 
@@ -41,6 +42,17 @@ describe("reconcile — rejeu identique sous budget", () => {
     }));
     expect(report.entries.map((e) => e.result)).toEqual(["unresolved", "unresolved"]);
     expect(report.alert).toBe(false);
+  });
+
+  it("vague 3 : copie requise injoignable → en attente ; copie divergente → échec signalé (mode sûr)", async () => {
+    const [a, b] = [request(), request()];
+    const report = await reconcile(options([a, b], async (r) => {
+      if (r === a) throw new Hh1SinkUnresolved("S3", "put");
+      throw new Hh1CopyConflict(4, ["S2"]);
+    }));
+    expect(report).toEqual({ stopped: "done", alert: true, entries: [
+      { operationId: a.operationId, result: "unresolved" },
+      { operationId: b.operationId, result: "failed", reason: "HH1 copy conflict at rank 4" }] });
   });
 
   it("ne commence jamais une décision qui ne pourrait pas finir dans le passage", async () => {

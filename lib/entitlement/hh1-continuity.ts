@@ -42,13 +42,23 @@ export interface Hh1Sink {
 /** Point fixe externe : ancrage Stripe, dernière coupe vérifiée par le contrôle planifié, coupe de confiance. */
 export type Witness = { source: string; rank: number; digest: string | null };
 
+/**
+ * Vague 3 — témoin d'anti-retour : une décision que la projection a déjà
+ * APPLIQUÉE (identifiant d'opération et digest de l'attestation signée,
+ * `proof_digest`). Elle doit figurer dans la chaîne de l'époque vérifiée :
+ * sinon la chaîne a perdu une décision dont un droit a pris effet (trou).
+ * L'appelant ne fournit que les décisions de l'époque vérifiée.
+ */
+export type AppliedWitness = { operationId: string; attestation: string };
+export type ContinuityOptions = { applied?: readonly AppliedWitness[] };
+
 /** Vérification d'une décision signée : en production, Hh1KeyRing.assertDecision. */
 export type Verifier = (entry: Signed<Decision>) => Decision;
 
 export type Continuity =
   | { status: "ok"; rank: number; digest: string | null }
   | { status: "behind"; rank: number; digest: string | null; behind: { source: string; rank: number }[] }
-  | { status: "gap"; missing: { source: string; ranks: number[] }[]; uncovered: Witness[] }
+  | { status: "gap"; missing: { source: string; ranks: number[] }[]; uncovered: Witness[]; unprovenApplied?: string[] }
   | { status: "divergent"; rank: number; sources: string[]; reason: string };
 
 /** Le mode sûr est requis pour tout statut autre que `ok`. */
@@ -143,7 +153,8 @@ function checkRecord(text: string, epoch: string, rank: number, previous: string
 
 type Analysis = { continuity: Continuity; scans: Scan[]; reference: string[] };
 
-async function analyse(epoch: string, sources: Record<string, Hh1Sink>, witnesses: Witness[], verify: Verifier): Promise<Analysis> {
+async function analyse(epoch: string, sources: Record<string, Hh1Sink>, witnesses: Witness[], verify: Verifier,
+  options: ContinuityOptions = {}): Promise<Analysis> {
   const names = Object.keys(sources);
   if (names.length === 0) throw new Error("HH1 continuity needs at least one source");
   const scans = await Promise.all(names.map((name) => scan(epoch, name, sources[name], verify)));
@@ -173,7 +184,17 @@ async function analyse(epoch: string, sources: Record<string, Hh1Sink>, witnesse
     .map((s) => ({ source: s.source, ranks: s.missing }));
   const digestAt = (r: number) => r === 0 ? null : digest(canonical((JSON.parse(reference[r - 1]) as Hh1Record).decision.value));
   const uncovered = witnesses.filter((w) => w.rank > rank || w.rank < 0 || digestAt(w.rank) !== w.digest);
-  if (missing.length || uncovered.length) return { scans, reference, continuity: { status: "gap", missing, uncovered } };
+  // Anti-retour : chaque décision appliquée par la projection doit être prouvée par la chaîne de référence.
+  const attestations = new Map(reference.map((text) => {
+    const { decision } = JSON.parse(text) as Hh1Record;
+    return [decision.value.operationId, digest(canonical(decision))] as const;
+  }));
+  const unprovenApplied = (options.applied ?? []).filter((a) => attestations.get(a.operationId) !== a.attestation)
+    .map((a) => a.operationId);
+  if (missing.length || uncovered.length || unprovenApplied.length) {
+    return { scans, reference, continuity: { status: "gap", missing, uncovered,
+      ...(unprovenApplied.length ? { unprovenApplied } : {}) } };
+  }
 
   // 3. En retard / conforme.
   const behind = scans.filter((s) => s.prefix.length < rank).map((s) => ({ source: s.source, rank: s.prefix.length }));
@@ -184,8 +205,8 @@ async function analyse(epoch: string, sources: Record<string, Hh1Sink>, witnesse
 
 /** Vérifie toutes les sources contre les témoins. Lecture seule. */
 export async function checkContinuity(epoch: string, sources: Record<string, Hh1Sink>, witnesses: Witness[],
-  verify: Verifier): Promise<Continuity> {
-  return (await analyse(epoch, sources, witnesses, verify)).continuity;
+  verify: Verifier, options: ContinuityOptions = {}): Promise<Continuity> {
+  return (await analyse(epoch, sources, witnesses, verify, options)).continuity;
 }
 
 export type RebuildResult =
@@ -200,9 +221,9 @@ export type RebuildResult =
  * retrouve les rangs déjà écrits.
  */
 export async function rebuild(epoch: string, target: string, sources: Record<string, Hh1Sink>, witnesses: Witness[],
-  verify: Verifier): Promise<RebuildResult> {
+  verify: Verifier, options: ContinuityOptions = {}): Promise<RebuildResult> {
   if (!(target in sources)) throw new Error("HH1 rebuild target is not a source");
-  const before = await analyse(epoch, sources, witnesses, verify);
+  const before = await analyse(epoch, sources, witnesses, verify, options);
   const { continuity } = before;
   if (continuity.status === "ok") return { rebuilt: true, written: 0, continuity };
   if (continuity.status !== "behind") return { rebuilt: false, reason: `continuity ${continuity.status}`, continuity };
@@ -220,12 +241,13 @@ export async function rebuild(epoch: string, target: string, sources: Record<str
   for (let rank = start + 1; rank <= continuity.rank; rank++) {
     const outcome = await sources[target].put(epoch, rank, before.reference[rank - 1]);
     if (outcome === "conflict") {
-      return { rebuilt: false, reason: `conflict at rank ${rank}`, continuity: await checkContinuity(epoch, sources, witnesses, verify) };
+      return { rebuilt: false, reason: `conflict at rank ${rank}`,
+        continuity: await checkContinuity(epoch, sources, witnesses, verify, options) };
     }
     if (outcome === "stored") written++;
   }
   await sources[target].seal?.(epoch, continuity.rank, continuity.digest);
-  const after = await checkContinuity(epoch, sources, witnesses, verify);
+  const after = await checkContinuity(epoch, sources, witnesses, verify, options);
   const targetDone = after.status === "ok" || (after.status === "behind" && !after.behind.some((b) => b.source === target));
   return targetDone
     ? { rebuilt: true, written, continuity: after }

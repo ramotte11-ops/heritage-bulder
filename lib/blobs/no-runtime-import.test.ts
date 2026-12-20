@@ -36,7 +36,7 @@ const wave2 = [
   "lib/entitlement/hh1-reconcile.ts", "lib/entitlement/hh1-sinks/blobs-sink.ts", "lib/blobs/deadline-fetch.ts",
   // Vague 3.
   "lib/entitlement/hh1-sinks/storage-sink.ts", "lib/entitlement/hh1-sinks/database-sink.ts",
-  "lib/entitlement/hh1-sinks/stripe-anchor.ts",
+  "lib/entitlement/hh1-sinks/stripe-anchor.ts", "lib/entitlement/hh1-secure.ts", "lib/entitlement/hh1-cut-witness.ts",
 ];
 const testOnly = ["lib/entitlement/hh1-sinks/memory-sink.ts", "lib/entitlement/testing/hh1-pg-harness.ts",
   "lib/entitlement/testing/hh1-fake-stores.ts"];
