@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "@/config/languages";
 import type { CommerceStatusResult } from "@/lib/commerce/family/family-commerce-types";
-import type { FamilyCommerceStatus, FamilyCommerceView, FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyCommercePresentation, FamilyCommerceStatus, FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate } from "@/lib/i18n/translate";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
@@ -39,12 +39,11 @@ export type CommerceScreen =
 
 export const STATUS_POLL_DELAYS_MS = [3_000, 6_000, 12_000, 24_000] as const;
 
-const COPY: Record<FamilyCommerceView | "unknown" | "unavailable", { title: TranslationKey; text: TranslationKey }> = {
+const COPY: Record<FamilyCommercePresentation | "unknown" | "unavailable", { title: TranslationKey; text: TranslationKey }> = {
   confirmed: { title: "commerce.confirmedTitle", text: "commerce.confirmedText" },
   already_complete: { title: "commerce.alreadyCompleteTitle", text: "commerce.alreadyCompleteText" },
   verifying: { title: "commerce.verifyingTitle", text: "commerce.verifyingText" },
   activation_pending: { title: "commerce.activationPendingTitle", text: "commerce.activationPendingText" },
-  activation_review: { title: "commerce.activationReviewTitle", text: "commerce.activationReviewText" },
   deferred: { title: "commerce.deferredTitle", text: "commerce.deferredText" },
   not_finalized: { title: "commerce.notFinalizedTitle", text: "commerce.notFinalizedText" },
   free: { title: "commerce.notFinalizedTitle", text: "commerce.notFinalizedText" },
@@ -140,11 +139,11 @@ export function CommerceStatusPanel({
     }
   }
 
-  const kind: FamilyCommerceView | "unknown" | "unavailable" = status?.view ?? (screen.kind === "state" ? "unavailable" : screen.kind);
+  const kind = status?.presentation ?? status?.view ?? (screen.kind === "state" ? "unavailable" : screen.kind);
   const copy = COPY[kind];
-  const done = kind === "confirmed" || kind === "already_complete";
+  const done = status?.view === "confirmed" || status?.view === "already_complete";
   const resumable = status !== null && status.canStart && startCheckout !== undefined;
-  const canReturnToBuilder = status !== null && kind !== "closed" && builderHref !== null &&
+  const canReturnToBuilder = status !== null && status.view !== "closed" && builderHref !== null &&
     (done || resumable || status.neverPublished);
   const builderPrimary = canReturnToBuilder && !resumable && !exhausted;
 

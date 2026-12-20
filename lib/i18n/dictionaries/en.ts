@@ -1112,8 +1112,6 @@ export const en: Record<TranslationKey, string> = {
   "commerce.verifyingTitle": "We are checking your payment.",
   "commerce.activationPendingTitle": "Your payment is confirmed. Activation is in progress.",
   "commerce.activationPendingText": "No further payment is needed. Your tribute is kept as you prepared it. We will confirm activation as soon as it is complete.",
-  "commerce.activationReviewTitle": "Your payment is confirmed. Activation needs an additional check.",
-  "commerce.activationReviewText": "Your tribute is kept. Please do not make another payment: we will contact you if necessary.",
   "commerce.verifyingText": "No further payment is needed while we check. You can leave this page: your family space will show your tribute's up-to-date status.",
   "commerce.deferredTitle": "Your payment is being processed.",
   "commerce.deferredText": "Some payment methods take a few days. No further payment is needed: your complete tribute will be activated as soon as it is confirmed.",

@@ -1249,8 +1249,6 @@ export const TRANSLATION_KEYS = [
   "commerce.verifyingText",
   "commerce.activationPendingTitle",
   "commerce.activationPendingText",
-  "commerce.activationReviewTitle",
-  "commerce.activationReviewText",
   "commerce.deferredTitle",
   "commerce.deferredText",
   "commerce.notFinalizedTitle",

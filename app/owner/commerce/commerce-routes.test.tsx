@@ -165,7 +165,7 @@ describe("/owner/commerce/annule", () => {
   });
 
   it("UX14: a draft with activation pending keeps a way back but offers no new payment", async () => {
-    const engine = runtime({ status: vi.fn(async () => status({ view: "activation_pending", canStart: false, language: "fr", neverPublished: true })) });
+    const engine = runtime({ status: vi.fn(async () => status({ view: "verifying", presentation: "activation_pending", canStart: false, language: "fr", neverPublished: true })) });
     familyCommerceRuntime.mockReturnValue(engine);
     getHeritageActor.mockResolvedValue(owner);
     authorizeMemorialForRequest.mockResolvedValue({ status: "granted", ownerId: OWNER, memorialId: MEMORIAL });
@@ -216,5 +216,14 @@ describe("TributeCard — 10-C.1-C", () => {
     const offer = document.querySelector("[data-tribute-complete-offer]");
     expect(offer !== null).toBe(link);
     if (offer) expect(offer.getAttribute("href")).toBe(`/owner/hommages/${MEMORIAL}/hommage-complet`);
+  });
+
+  it.each([
+    ["free", "failed", true, "Paiement non abouti"],
+    ["verifying", "activation_pending", false, "Paiement confirmé · activation en attente"],
+  ] as const)("UX-14-B.1: %s displays %s without changing payment eligibility", (view, presentation, canStart, label) => {
+    render(<TributeCard tribute={tribute} photo={null} language="fr" notes={[]} commerce={{ view, presentation, canStart }} />);
+    expect(document.querySelector("[data-tribute-commerce]")?.textContent).toBe(label);
+    expect(document.querySelector("[data-tribute-complete-offer]") !== null).toBe(canStart);
   });
 });

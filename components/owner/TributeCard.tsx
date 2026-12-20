@@ -6,7 +6,7 @@ import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { FamilyTribute, FamilyTributeState } from "@/lib/owner/family-space";
 import type { FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
-import type { FamilyCommerceStatus, FamilyCommerceView } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyCommercePresentation, FamilyCommerceStatus } from "@/lib/commerce/family/family-commerce-types";
 import { ArrowIcon, CheckIcon, EmptyPhotoOrnament, PencilIcon } from "./FamilyIcons";
 import { TributeVisibilityMenu, type TributeVisibilityControl } from "./TributeVisibilityMenu";
 import type { TributeDeletionControl } from "./TributeDeletionDialog";
@@ -23,9 +23,9 @@ const STATE_LABELS: Record<FamilyTributeState, TranslationKey> = {
 };
 
 /** Chef 10, 10-C.1-C — ce que la carte dit du paiement (relu en base par la page). */
-export type TributeCommerce = Pick<FamilyCommerceStatus, "view" | "canStart">;
+export type TributeCommerce = Pick<FamilyCommerceStatus, "view" | "presentation" | "canStart">;
 
-const COMMERCE_LABELS: Partial<Record<FamilyCommerceView, TranslationKey>> = {
+const COMMERCE_LABELS: Partial<Record<FamilyCommercePresentation, TranslationKey>> = {
   free: "commerce.planFree",
   not_finalized: "commerce.planFree",
   failed: "commerce.planFailed",
@@ -33,7 +33,6 @@ const COMMERCE_LABELS: Partial<Record<FamilyCommerceView, TranslationKey>> = {
   already_complete: "commerce.planComplete",
   verifying: "commerce.planVerifying",
   activation_pending: "commerce.planActivationPending",
-  activation_review: "commerce.planActivationPending",
   deferred: "commerce.planVerifying",
   review: "commerce.planReview",
 };
@@ -80,6 +79,7 @@ export function TributeCard({
   // UX-05 / UX-06 — le niveau d'accès, distinct du statut de publication. Pour
   // l'affichage seulement : le serveur refuse toujours une clé sur un Premium.
   const isPremium = premium !== null || (tribute.premium ?? null) !== null;
+  const commercePresentation = commerce?.presentation ?? commerce?.view;
   const canManageVisibility = visibility?.operation === "withdraw"
     ? published
     : tribute.state === "voluntarily_withdrawn" || tribute.state === "kept_private_after_conversion";
@@ -142,9 +142,9 @@ export function TributeCard({
         ) : null}
 
         {/* Pas de second libellé commercial quand la marque Premium le dit déjà. */}
-        {commerce && COMMERCE_LABELS[commerce.view] && !isPremium ? (
-          <p className={styles.meta} data-tribute-commerce={commerce.view}>
-            {translate(language, COMMERCE_LABELS[commerce.view] as TranslationKey)}
+        {commercePresentation && COMMERCE_LABELS[commercePresentation] && !isPremium ? (
+          <p className={styles.meta} data-tribute-commerce={commercePresentation}>
+            {translate(language, COMMERCE_LABELS[commercePresentation] as TranslationKey)}
           </p>
         ) : null}
 

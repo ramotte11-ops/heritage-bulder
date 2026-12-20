@@ -28,7 +28,7 @@ import { pilotKeyConversionAction, pilotRefreshAction, pilotStartAction } from "
  *                  &price=<centimes affichés>&next=<centimes en vigueur>   (10-C.2, fictifs)
  */
 const VIEWS: readonly FamilyCommerceView[] = [
-  "free", "confirmed", "already_complete", "verifying", "activation_pending", "activation_review", "deferred", "not_finalized", "failed", "review", "closed",
+  "free", "confirmed", "already_complete", "verifying", "deferred", "not_finalized", "failed", "review", "closed",
 ];
 const PILOT_PRICE_CENTS = 11_900;
 
@@ -57,11 +57,13 @@ export default async function CommercePilotPage({
 
   if (screen === "cards") return <PilotCards language={language} />;
 
-  const view = VIEWS.find((value) => value === screen);
+  const view = screen === "activation_pending" ? "verifying" :
+    screen === "activation_review" ? "review" : VIEWS.find((value) => value === screen);
   const status: FamilyCommerceStatus | null = view === undefined ? null : {
     view,
+    ...(screen === "activation_pending" ? { presentation: "activation_pending" } as const : {}),
     canStart: view === "free" || view === "not_finalized" || view === "failed",
-    settling: view === "verifying" || view === "deferred" || view === "activation_pending",
+    settling: view === "verifying" || view === "deferred",
     language,
     ambiance,
     neverPublished,

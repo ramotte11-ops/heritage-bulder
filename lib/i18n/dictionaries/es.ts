@@ -1103,8 +1103,6 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "commerce.verifyingTitle": "Estamos verificando su pago.",
   "commerce.activationPendingTitle": "Su pago está confirmado. La activación está en curso.",
   "commerce.activationPendingText": "No se necesita ningún otro pago. Su homenaje se conserva tal como lo ha preparado. Confirmaremos su activación cuando se complete.",
-  "commerce.activationReviewTitle": "Su pago está confirmado. La activación requiere una verificación adicional.",
-  "commerce.activationReviewText": "Su homenaje se conserva. No realice ningún otro pago: nos pondremos en contacto con usted si es necesario.",
   "commerce.verifyingText": "No es necesario ningún nuevo pago durante esta verificación. Puede salir de esta página: su espacio familiar mostrará el estado actualizado de su homenaje.",
   "commerce.deferredTitle": "Su pago se está procesando.",
   "commerce.deferredText": "Algunos medios de pago tardan unos días. No es necesario ningún nuevo pago: su homenaje completo se activará en cuanto se confirme.",

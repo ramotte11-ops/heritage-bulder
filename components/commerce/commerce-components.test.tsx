@@ -109,6 +109,14 @@ describe("CompleteCheckoutButton", () => {
 });
 
 describe("CommerceStatusPanel", () => {
+  it.each(["fr", "en", "es"] as const)("activation pending in %s uses the presentation state without offering payment", (language) => {
+    const start = vi.fn();
+    render(<CommerceStatusPanel language={language} ambiance="light" initial={{ kind: "state", status: familyStatus({ view: "verifying", presentation: "activation_pending", canStart: false, settling: true }) }} startCheckout={start} builderHref="/builder/m" spaceHref="/owner" />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(translate(language, "commerce.activationPendingTitle"));
+    expect(document.querySelector("[data-complete-checkout]")).toBeNull();
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it("confirmed: « activé » only when the database granted it; no automatic publication", () => {
     render(
       <CommerceStatusPanel language="fr" ambiance="dark" initial={{ kind: "state", status: familyStatus({ view: "confirmed", canStart: false }) }} builderHref="/builder/m" spaceHref="/owner" />,

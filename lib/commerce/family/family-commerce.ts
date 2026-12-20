@@ -57,7 +57,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Seule destination de paiement remise au navigateur : Stripe Checkout hébergé. */
 export const CHECKOUT_URL = /^https:\/\/checkout\.stripe\.com\/[A-Za-z0-9/_#%.=&?-]{1,2000}$/;
 
-const SETTLING: ReadonlySet<FamilyCommerceView> = new Set(["verifying", "deferred", "activation_pending"]);
+const SETTLING: ReadonlySet<FamilyCommerceView> = new Set(["verifying", "deferred"]);
 const REVIEW_GRANTS: ReadonlySet<string> = new Set(["held", "refused_mismatch", "refused_duplicate"]);
 
 function viewOf(status: OwnerCommerceStatus, context: "space" | "return"): FamilyCommerceView {
@@ -65,25 +65,23 @@ function viewOf(status: OwnerCommerceStatus, context: "space" | "return"): Famil
   const latest = status.latest;
   const paid = latest !== null && (latest.paymentState === "paid" || latest.paymentState === "no_charge");
   if (latest?.grantState === "refused_deleted") return "closed";
-  if (status.block === "incident_open" || (paid && REVIEW_GRANTS.has(latest.grantState))) {
-    return latest?.paymentState === "paid" ? "activation_review" : "review";
-  }
+  if (status.block === "incident_open") return "review";
+  if (paid && REVIEW_GRANTS.has(latest.grantState)) return "review";
   if (status.accessLevel !== "avis") return latest?.grantState === "granted" ? "confirmed" : "already_complete";
   if (status.deletionPending) return "closed";
   if (latest === null) return "free";
   switch (latest.paymentState) {
     case "creating":
     case "unknown":
+    case "paid":
     case "no_charge":
       return "verifying";
-    case "paid":
-      return "activation_pending";
     case "processing":
       return "deferred";
     case "open":
       return "not_finalized";
     case "failed":
-      return "failed";
+      return context === "return" ? "failed" : "free";
     default:
       // expired, create_failed : plus aucune tentative engagée.
       return context === "return" ? "not_finalized" : "free";
@@ -100,8 +98,15 @@ export function familyStatus(status: OwnerCommerceStatus, context: "space" | "re
     !status.deletionPending &&
     (status.block === null || status.block === "session_open");
   const language = status.language === "fr" || status.language === "en" || status.language === "es" ? status.language : null;
+  // Only refine the display of the two historical states. Reviews, including
+  // incompatible payments, retain their generic copy and closed actions.
+  const presentation =
+    view === "free" && status.latest?.paymentState === "failed" ? "failed" :
+    view === "verifying" && status.latest?.paymentState === "paid" ? "activation_pending" :
+    undefined;
   return {
     view,
+    ...(presentation === undefined ? {} : { presentation }),
     canStart,
     settling: SETTLING.has(view),
     language,
