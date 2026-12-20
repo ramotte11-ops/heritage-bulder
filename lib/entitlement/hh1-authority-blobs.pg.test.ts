@@ -120,7 +120,7 @@ describe.runIf(Boolean(pgBin))("HH1 Blobs authority with the real PostgreSQL pro
     expect(await engine().replay()).toBe(4);
     expect(await sql(snapshots)).toBe(before);
     for (let rank = 1; rank <= 4; rank++) expect(ring.assertDecision((await authority().at(rank))!).rank).toBe(rank);
-  });
+  }, 120_000);
 
   it("origines distinctes, expiration refusée, annulation par génération 2, puis rejeu", async () => {
     await reset();
@@ -147,7 +147,7 @@ describe.runIf(Boolean(pgBin))("HH1 Blobs authority with the real PostgreSQL pro
     await authority().freeze();
     expect(await engine().replay()).toBe(7);
     expect(await sql(`select expires_at::date from heritage_hh1.rights where id=${id(newer)}`)).toBe("2027-07-31");
-  });
+  }, 120_000);
 
   it("exigence 4 — interruption à chaque écriture d'execute (deux variantes) : appliqué exactement une fois", async () => {
     await reset();
@@ -180,7 +180,7 @@ describe.runIf(Boolean(pgBin))("HH1 Blobs authority with the real PostgreSQL pro
     }
     expect(await sql("select count(*) from heritage_hh1.rights")).toBe(String(1 + requests.length));
     expect(await sql("select count(*) from heritage_hh1.operations where state='applied'")).toBe(String(1 + requests.length));
-  });
+  }, 120_000);
 
   it("interruptions de part et d'autre du commit SQL, puis reçu perdu : le rejeu refuse sans rien projeter", async () => {
     await reset();
@@ -203,7 +203,7 @@ describe.runIf(Boolean(pgBin))("HH1 Blobs authority with the real PostgreSQL pro
     await authority().freeze();
     await expect(engine().replay()).rejects.toThrow("receipt missing");
     expect(await sql("select count(*) from heritage_hh1.rights")).toBe("0");
-  });
+  }, 120_000);
 
   it("exigence 3 — course génération 1 contre génération 2 : autorité et projection concordent, 12 manches", async () => {
     await reset();
@@ -233,6 +233,6 @@ describe.runIf(Boolean(pgBin))("HH1 Blobs authority with the real PostgreSQL pro
     await authority().freeze();
     expect(await engine().replay()).toBe(12);
     expect(await sql(snapshot)).toBe(live);
-  });
+  }, 120_000);
 
 });

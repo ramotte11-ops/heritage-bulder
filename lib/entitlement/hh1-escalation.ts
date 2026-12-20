@@ -134,10 +134,19 @@ export function foldAlerts(open: readonly Hh1Alert[], signals: readonly Operatio
  * Notification à la famille quand l'opération est résolue après une
  * confirmation différée (la famille a pu quitter la page). Une seule par
  * opération : `id` sert de clé d'idempotence à l'envoi.
+ *
+ * Arbitrage PO vague 4 n° 1 : une famille à qui `payment.authorization` a
+ * promis « Nous vous informerons dès que la situation sera clarifiée »
+ * (`promised`) est notifiée sur TOUT état clarifié — activation, échec
+ * vérifié, remboursement confirmé, paiement confirmé en cours d'activation —
+ * jamais sur un état encore incertain.
  */
-export function resolutionNotice(operationId: string, familyWasDeferred: boolean, status: FamilyStatusKey):
-  { id: string; status: FamilyStatusKey } | null {
-  if (!familyWasDeferred) return null;
-  if (status !== "activated" && status !== "not_completed" && status !== "payment.failed" && status !== "payment.failed.hold") return null;
+export function resolutionNotice(operationId: string, familyWasDeferred: boolean, status: FamilyStatusKey,
+  promised = false): { id: string; status: FamilyStatusKey } | null {
+  const final: readonly FamilyStatusKey[] = [
+    "activated", "not_completed", "payment.failed", "refund.confirmed", "refund.confirmed.premium_kept",
+  ];
+  const clarified: readonly FamilyStatusKey[] = [...final, "paid.pending.durable", "paid.pending.recording"];
+  if (!(promised ? clarified : familyWasDeferred ? final : []).includes(status)) return null;
   return { id: `hh1-resolution/${operationId}`, status };
 }

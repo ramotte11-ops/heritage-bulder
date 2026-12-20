@@ -92,5 +92,5 @@ describe.runIf(Boolean(pgBin))("HH1 continuity end to end on the real PostgreSQL
     expect(await sql(snapshot)).toBe(live);
     // Une opération déjà décidée est retrouvée par la chaîne reconstruite, sans nouvelle décision.
     expect(await engine().execute(request)).toEqual({ outcome: "applied" });
-  });
+  }, 120_000);
 });

@@ -40,6 +40,7 @@ const wave2 = [
   "lib/entitlement/hh1-unresolved.ts", "lib/entitlement/hh1-family-status.ts", "lib/entitlement/hh1-capacity.ts",
   // Préparation vague 4 (arbitrages D-V3, époques, témoin tiers).
   "lib/entitlement/hh1-payment-facts.ts", "lib/entitlement/hh1-escalation.ts", "lib/entitlement/hh1-epoch.ts",
+  "lib/entitlement/hh1-recovery.ts",
   "lib/entitlement/hh1-sinks/third-party-witness.ts",
 ];
 const testOnly = ["lib/entitlement/hh1-sinks/memory-sink.ts", "lib/entitlement/testing/hh1-pg-harness.ts",

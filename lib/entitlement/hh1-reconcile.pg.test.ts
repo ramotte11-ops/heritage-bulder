@@ -86,7 +86,7 @@ describe.runIf(Boolean(pgBin))("HH1 reconciler on the real PostgreSQL projection
     const ranks = new Set<number>();
     for (const request of requests) ranks.add((await authority.decision(request.operationId))!.value.rank);
     expect(ranks.size).toBe(7);
-  });
+  }, 120_000);
 
   it("stockage injoignable : tout reste en attente (unresolved), rien n'est refusé ni projeté ; le passage suivant conclut", async () => {
     await database.reset();

@@ -17,11 +17,24 @@
 //   si l'échec est définitif ET l'absence de prélèvement vérifiée
 //   (hh1-payment-facts : `noChargeVerified`), jamais déduite d'un échec
 //   technique ;
-// - autorisation bancaire temporaire : message distinct, PROPOSÉ et soumis à
-//   la validation de la PO (`PROPOSED_FAMILY_STATUS`) ;
+// - autorisation bancaire temporaire : texte VALIDÉ par la PO (arbitrage
+//   vague 4 n° 1, `payment.authorization`), affiché SEULEMENT si la demande
+//   est enregistrée durablement, le suivi disponible ET la notification de
+//   clarification réellement acheminable (hh1-escalation `resolutionNotice`,
+//   `promised`) ; sinon « Nous vérifions votre paiement » ;
 // - paiement non soldé, état incertain ou contradictoire : « Nous vérifions
 //   votre paiement » ;
 // - paiement confirmé : formulation de la PO, mot pour mot.
+//
+// Vague 4 — arbitrages PO n° 3 et 4 :
+// - remboursement INTÉGRAL : « Votre remboursement est confirmé » (texte PO)
+//   SEULEMENT après confirmation effective (`payment === "refunded"`, aucun
+//   remboursement en cours) ; si un droit Premium est déjà acquis, variante
+//   adaptée `refund.confirmed.premium_kept` (PROPOSÉE, à relire par la PO) :
+//   aucun droit n'est révoqué automatiquement ;
+// - remboursement PARTIEL : aucune réduction de droit ; la famille voit le
+//   parcours normal (activation en cours puis activée), sans affirmation sur
+//   le paiement.
 //
 // Aucun runtime n'importe ce module (verrou no-runtime-import).
 import type { Language } from "@/config/languages";
@@ -38,10 +51,17 @@ export type FamilyStatusKey =
   | "not_completed"
   | "payment.verifying"
   | "payment.failed"
-  | "payment.failed.hold";
+  | "payment.authorization"
+  | "refund.confirmed"
+  | "refund.confirmed.premium_kept";
 
 /** Formulations proposées, à faire valider par la PO avant tout raccordement. */
-export const PROPOSED_FAMILY_STATUS: readonly FamilyStatusKey[] = ["payment.failed.hold"];
+export const PROPOSED_FAMILY_STATUS: readonly FamilyStatusKey[] = ["refund.confirmed.premium_kept"];
+
+/** Textes validés mot pour mot par la PO (FR) ; EN et ES sont des traductions fidèles. */
+export const PO_VALIDATED_FAMILY_STATUS: readonly FamilyStatusKey[] = [
+  "paid.pending.recording", "payment.authorization", "refund.confirmed",
+];
 
 export type FamilyStatusFacts = {
   /** Demande enregistrée durablement (réservation présente dans la projection, relue). */
@@ -59,26 +79,41 @@ export type FamilyStatusFacts = {
   noChargeVerified?: boolean;
   /** Autorisation bancaire temporaire présente (hh1-payment-facts). */
   authorizationHold?: boolean;
+  /**
+   * La notification de clarification promise peut réellement être acheminée
+   * (canal famille configuré et suivi durable de l'opération). Sans elle, le
+   * texte « Nous vous informerons… » n'est jamais affiché.
+   */
+  notificationAvailable?: boolean;
 };
 
 export function familyStatus(facts: FamilyStatusFacts): FamilyStatusKey {
+  // Arbitrage PO n° 4 : un remboursement intégral confirmé ne révoque jamais un droit acquis.
+  if (facts.payment === "refunded") {
+    return facts.outcome === "applied" ? "refund.confirmed.premium_kept" : "refund.confirmed";
+  }
   if (facts.outcome === "applied") return "activated";
   const canLeave = facts.recorded && facts.trackingAvailable;
+  // Arbitrage PO n° 3 : remboursement partiel = paiement conservé, aucune réduction de droit.
+  // Aucune affirmation sur le paiement : parcours générique.
   const paid = facts.payment === "confirmed";
-  // D-V3-3 : l'échec n'est affiché comme tel que s'il est définitif ET l'absence de prélèvement vérifiée.
-  if (facts.payment === "failed") {
-    if (facts.authorizationHold) return "payment.failed.hold";
-    return facts.noChargeVerified ? "payment.failed" : "payment.verifying";
+  // Arbitrage PO n° 1 : l'autorisation temporaire n'est évoquée que si chaque promesse du texte est tenue.
+  const unsettled = facts.payment === "failed" || facts.payment === "pending" || facts.payment === "unknown";
+  if (unsettled && facts.authorizationHold) {
+    if (canLeave && facts.notificationAvailable) return "payment.authorization";
+    return "payment.verifying";
   }
-  // Remboursement (intégral, partiel, en cours) ou litige : aucune promesse d'activation.
-  if (facts.payment === "refunded" || facts.payment === "partially_refunded" || facts.payment === "refund_pending" ||
-      facts.payment === "disputed") {
+  // D-V3-3 : l'échec n'est affiché comme tel que s'il est définitif ET l'absence de prélèvement vérifiée.
+  if (facts.payment === "failed") return facts.noChargeVerified && !facts.authorizationHold ? "payment.failed" : "payment.verifying";
+  // Remboursement en cours ou litige : aucune promesse d'activation.
+  if (facts.payment === "refund_pending" || facts.payment === "disputed") {
     if (facts.outcome === "cancelled") return "not_completed";
     return canLeave ? "checking" : "payment.verifying";
   }
-  // Un refus projeté ne contredit jamais un paiement confirmé à l'écran : incident à examiner.
+  // Un refus projeté ne contredit jamais un paiement confirmé (ou partiellement remboursé) : incident à examiner.
   if (facts.outcome === "cancelled") {
     if (paid) return canLeave ? "checking" : "paid.pending.recording";
+    if (facts.payment === "partially_refunded") return canLeave ? "checking" : "payment.verifying";
     return facts.payment === "none" ? "not_completed" : "payment.verifying";
   }
   // Paiement non soldé ou incertain : on vérifie le paiement, on ne finalise rien encore.
@@ -136,9 +171,17 @@ export const FAMILY_STATUS_TEXTS: Readonly<Record<Language, Readonly<Record<Fami
       title: "Votre paiement n’a pas abouti",
       body: "Aucun montant n’a été prélevé. Votre hommage est conservé. Vous pouvez réessayer lorsque vous le souhaitez.",
     },
-    "payment.failed.hold": {
-      title: "Votre paiement n’a pas abouti",
-      body: "Votre banque peut afficher temporairement une réservation du montant : ce n’est pas un prélèvement, elle sera levée. Votre hommage est conservé.",
+    "payment.authorization": {
+      title: "Votre paiement est en cours de vérification",
+      body: "Une autorisation temporaire peut apparaître sur votre compte bancaire. Cela ne signifie pas nécessairement que votre paiement a été encaissé. Votre hommage est conservé. Nous vous informerons dès que la situation sera clarifiée. Vous n’avez pas besoin de renouveler votre paiement pour le moment.",
+    },
+    "refund.confirmed": {
+      title: "Votre remboursement est confirmé",
+      body: "Le remboursement intégral de votre paiement a été effectué. Le délai d’apparition sur votre compte dépend de votre établissement bancaire. Votre hommage et tous vos souvenirs sont conservés dans votre espace famille. Vous pourrez choisir de poursuivre votre hommage à tout moment.",
+    },
+    "refund.confirmed.premium_kept": {
+      title: "Votre remboursement est confirmé",
+      body: "Le remboursement intégral de votre paiement a été effectué. Le délai d’apparition sur votre compte dépend de votre établissement bancaire. Votre hommage, tous vos souvenirs et les droits Premium déjà acquis sont conservés dans votre espace famille.",
     },
   },
   en: {
@@ -182,9 +225,17 @@ export const FAMILY_STATUS_TEXTS: Readonly<Record<Language, Readonly<Record<Fami
       title: "Your payment did not go through",
       body: "No amount has been charged. Your tribute is kept safe. You can try again whenever you wish.",
     },
-    "payment.failed.hold": {
-      title: "Your payment did not go through",
-      body: "Your bank may temporarily show a reservation of the amount: it is not a charge and it will be released. Your tribute is kept safe.",
+    "payment.authorization": {
+      title: "Your payment is being verified",
+      body: "A temporary authorisation may appear on your bank account. This does not necessarily mean that your payment has been collected. Your tribute is kept safe. We will let you know as soon as the situation is clarified. You do not need to renew your payment for now.",
+    },
+    "refund.confirmed": {
+      title: "Your refund is confirmed",
+      body: "The full refund of your payment has been made. The time it takes to appear on your account depends on your bank. Your tribute and all your memories are kept safe in your family space. You can choose to continue your tribute at any time.",
+    },
+    "refund.confirmed.premium_kept": {
+      title: "Your refund is confirmed",
+      body: "The full refund of your payment has been made. The time it takes to appear on your account depends on your bank. Your tribute, all your memories and the Premium rights already acquired are kept safe in your family space.",
     },
   },
   es: {
@@ -228,9 +279,17 @@ export const FAMILY_STATUS_TEXTS: Readonly<Record<Language, Readonly<Record<Fami
       title: "Su pago no se ha completado",
       body: "No se ha cobrado ningún importe. Su homenaje se conserva. Pueden volver a intentarlo cuando lo deseen.",
     },
-    "payment.failed.hold": {
-      title: "Su pago no se ha completado",
-      body: "Su banco puede mostrar temporalmente una reserva del importe: no es un cobro y se liberará. Su homenaje se conserva.",
+    "payment.authorization": {
+      title: "Su pago está en proceso de verificación",
+      body: "Es posible que aparezca una autorización temporal en su cuenta bancaria. Esto no significa necesariamente que su pago se haya cobrado. Su homenaje se conserva. Les informaremos en cuanto se aclare la situación. Por el momento, no necesitan renovar su pago.",
+    },
+    "refund.confirmed": {
+      title: "Su reembolso está confirmado",
+      body: "Se ha efectuado el reembolso íntegro de su pago. El plazo en que aparecerá en su cuenta depende de su entidad bancaria. Su homenaje y todos sus recuerdos se conservan en su espacio familiar. Podrán elegir continuar su homenaje en cualquier momento.",
+    },
+    "refund.confirmed.premium_kept": {
+      title: "Su reembolso está confirmado",
+      body: "Se ha efectuado el reembolso íntegro de su pago. El plazo en que aparecerá en su cuenta depende de su entidad bancaria. Su homenaje, todos sus recuerdos y los derechos Premium ya adquiridos se conservan en su espacio familiar.",
     },
   },
 };

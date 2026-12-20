@@ -127,7 +127,7 @@ describe("CR-3.2 / CR-3.3 — concurrence", () => {
     const { rank, operations } = await verifyChain(authority(w), w);
     expect(rank).toBe(20);
     expect(operations).toEqual(new Set(requests.map((r) => r.operationId)));
-  });
+  }, 60_000);
 
   it("20 confirmations concurrentes de la MÊME opération : une seule décision, un seul rang, octets identiques", async () => {
     const w = world();
@@ -142,7 +142,7 @@ describe("CR-3.2 / CR-3.3 — concurrence", () => {
       authority(w).confirm(header, digest(stored), candidate, true)));
     expect(new Set(results.map((r) => canonical(r)))).toHaveProperty("size", 1);
     expect((await verifyChain(authority(w), w)).rank).toBe(1);
-  });
+  }, 60_000);
 
   it("rejeu concurrent d'opérations déjà décidées : aucune double attribution", async () => {
     const w = world();
@@ -191,7 +191,7 @@ describe("Exigence 2 — une décision confirmée est préservée", () => {
         expect(canonical((admission as PromiseFulfilledResult<Signed<Decision> | null>).value!)).toBe(canonical(decided));
       }
     }
-  });
+  }, 60_000);
 
   it("admission : génération sautée, paramètres changés, autorisation réutilisée par une autre opération → refus", async () => {
     const w = world();

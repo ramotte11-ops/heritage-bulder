@@ -242,7 +242,7 @@ describe.runIf(Boolean(bin))("HH1 redeem on a disposable PostgreSQL (T1 test aut
     expect(await sql(`set role service_role; select memorial_id||'|'||outcome from public.redeem_entitlement_with_activation_key(
       ${sqlLiteral(key.rightId)},${sqlLiteral(key.hash)},${sqlLiteral(f.owner)},'person','intemporel','light')`))
       .toBe(`${f.memorial}|already_redeemed`);
-  });
+  }, 60_000);
 
   it("refuses an ineligible target at reservation, before any decision, and keeps the key", async () => {
     const fixture = await fresh();
@@ -259,7 +259,7 @@ describe.runIf(Boolean(bin))("HH1 redeem on a disposable PostgreSQL (T1 test aut
     expect(fixture.chain.length).toBe(decisions);
     expect(await rightState(key.rightId)).toBe("available|available|1");
     expect(await sql("select count(*) from heritage_hh1.operations where kind='redeem'")).toBe("0");
-  });
+  }, 60_000);
 
   it("holds the tribute while a consumption awaits its decision: Stripe and other keys never convert it twice", async () => {
     const fixture = await fresh();
@@ -285,7 +285,7 @@ describe.runIf(Boolean(bin))("HH1 redeem on a disposable PostgreSQL (T1 test aut
     expect(await sql(`select count(*) from public.memorial_access_events where memorial_id=${sqlLiteral(f.memorial)}
       and event='access.upgraded'`)).toBe("1");
     expect(await rightState(second.rightId)).toBe("available|available|1");
-  });
+  }, 60_000);
 
   it("never consumes an expired key: the authority refuses to decide, the cancellation keeps the key", async () => {
     const fixture = await fresh();
@@ -300,7 +300,7 @@ describe.runIf(Boolean(bin))("HH1 redeem on a disposable PostgreSQL (T1 test aut
     expect(await engine(fixture).execute(request, false, 2)).toEqual({ outcome: "cancelled" });
     expect(await rightState(key.rightId)).toBe("available|available|1");
     expect(await level(f.memorial)).toBe("avis");
-  });
+  }, 60_000);
 
   /** What the key and the decision became: identical on every replay, whatever the tribute looks like. */
   const keyEvidence = (rightId: string) => sql(`select json_build_object(
@@ -339,7 +339,7 @@ describe.runIf(Boolean(bin))("HH1 redeem on a disposable PostgreSQL (T1 test aut
     expect(await directConversion(other, key.hash)).toBe("key_held");
     await expect(engine(fixture).execute(redeem(key.rightId, other.owner, other.memorial))).rejects.toThrow("right unavailable");
     expect(await level(other.memorial)).toBe("avis");
-  });
+  }, 60_000);
 
   it("restore with a different state: the same decision gives the same business result", async () => {
     const operations = "select jsonb_agg(to_jsonb(o) order by decided_at, id) from heritage_hh1.operations o";
@@ -457,5 +457,5 @@ describe.runIf(Boolean(bin))("HH1 redeem on a disposable PostgreSQL (T1 test aut
     expect(await engine(fixture).replay()).toBe(2);
     expect(await evidence(f.memorial)).toBe(converted);
     await sql(`drop database if exists ${snapshot} with (force)`, "postgres");
-  });
+  }, 60_000);
 });

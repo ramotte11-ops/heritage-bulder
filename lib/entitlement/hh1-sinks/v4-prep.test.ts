@@ -4,7 +4,7 @@ import { checkContinuity, Hh1SinkUnresolved, type Hh1Sink } from "../hh1-continu
 import type { Decision, Signed } from "../hh1-proof";
 import { FakeObjectStore, FakeStripeAnchors } from "../testing/hh1-fake-stores";
 import {
-  anchorDecision, anchorIdempotencyKey, anchorOrderDecision, anchorValue, HH1_ANCHOR_KEY, stripeDirectIds, type Hh1StripeAnchorPort,
+  anchorBinding, anchorDecision, anchorIdempotencyKey, anchorOrderDecision, anchorValue, HH1_ANCHOR_KEY, stripeDirectIds, type Hh1StripeAnchorPort,
 } from "./stripe-anchor";
 import { Hh1ThirdPartyWitness } from "./third-party-witness";
 
@@ -66,6 +66,29 @@ describe("Ancrage Stripe — unicité garantie en amont par l'autorité (complé
     expect(resultA).toBe("stored");
     expect(resultB).toBe("stored");
     expect(metadata[HH1_ANCHOR_KEY]).toBe(anchorValue(b.value));
+  });
+
+  it("liaison à la commande : l'écrasement concurrent de la réserve est DÉTECTÉ (le paiement de A portant l'ancrage de B est « misbound »)", () => {
+    const orderA = randomUUID();
+    const orderB = randomUUID();
+    const a = decisionFor(stripeDirectIds(environment, orderA).operationId, 1);
+    const b = decisionFor(stripeDirectIds(environment, orderB).operationId, 2);
+    expect(anchorBinding(anchorValue(a.value), a, { environment, orderId: orderA })).toBe("bound");
+    // Entrelacement de la réserve ci-dessus : le paiement de A porte la valeur de B.
+    expect(anchorBinding(anchorValue(b.value), b, { environment, orderId: orderA })).toBe("misbound");
+    // Valeur au bon rang mais contenu différent de la copie (falsification ou rang réemployé).
+    const forged = anchorValue({ ...a.value, candidateDigest: "d".repeat(64) });
+    expect(anchorBinding(forged, a, { environment, orderId: orderA })).toBe("misbound");
+    // Refus ancré, environnement étranger, valeur illisible ou absente.
+    const refused = { ...a, value: { ...a.value, accepted: false } };
+    expect(anchorBinding(anchorValue(refused.value), refused, { environment, orderId: orderA })).toBe("misbound");
+    expect(anchorBinding(anchorValue(decisionFor(a.value.operationId, 1, "other").value), a, { environment, orderId: orderA })).toBe("misbound");
+    expect(anchorBinding("n'importe quoi", a, { environment, orderId: orderA })).toBe("misbound");
+    expect(anchorBinding(undefined, null, { environment, orderId: orderA })).toBe("misbound");
+    // Aucune copie au rang désigné : la continuité tranche (trou, mode sûr), jamais une preuve.
+    expect(anchorBinding(anchorValue(a.value), null, { environment, orderId: orderA })).toBe("unverifiable");
+    // Appel contre une copie d'un autre rang : erreur de programmation, jamais un verdict.
+    expect(() => anchorBinding(anchorValue(a.value), b, { environment, orderId: orderA })).toThrow("wrong rank");
   });
 
   it("clé d'idempotence Stripe : stable pour une même écriture, distincte pour une autre valeur ou un autre paiement", () => {

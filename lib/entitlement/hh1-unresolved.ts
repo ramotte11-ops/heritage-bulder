@@ -25,9 +25,14 @@
 //   D-V3-1 Remboursement INTÉGRAL définitivement confirmé, aucun droit acquis
 //          (l'autorité répond et ne détient aucune décision) : aucun nouveau
 //          droit, refus enregistré. Le contenu de l'hommage n'est jamais
-//          touché (HH1 ne porte que le droit). Remboursement partiel, en
-//          cours, litige ou droit déjà attribué : aucune action automatique,
-//          jamais de révocation. Course remboursement / attribution : la même
+//          touché (HH1 ne porte que le droit). Remboursement en cours,
+//          litige ou droit déjà attribué : aucune action automatique,
+//          jamais de révocation.
+//   Vague 4, arbitrage PO n° 3 : un remboursement PARTIEL n'entraîne aucune
+//          réduction automatique des droits Premium ni de leur durée ; il est
+//          traité comme un paiement confirmé (attribution achevée, jamais
+//          annulée). Écart avec le commerce Chef 10 (`refund_recorded` retient
+//          avant attribution) : à aligner, hh1-v4-transition-chef10.md. Course remboursement / attribution : la même
 //          exclusion (CAS) tranche ; une acceptation antérieure l'emporte et
 //          n'est jamais révoquée (incident `refund_recorded` côté Chef 10).
 //   D-V3-2 Une attente ne devient incident qu'au-delà d'une heure ; l'alerte à
@@ -41,6 +46,7 @@ import type { Request } from "./hh1-proof";
  * État du paiement lié, lu dans le commerce (contrat Chef 10, correspondance :
  * hh1-payment-facts.ts), "none" si l'opération n'en a pas.
  * - "refunded" : remboursement INTÉGRAL définitivement confirmé (aucun en cours) ;
+ * - "partially_refunded" : remboursement partiel abouti, aucun en cours (droits intacts) ;
  * - "refund_pending" : un remboursement est créé, pas encore abouti ;
  * - "disputed" : litige ouvert ou perdu.
  */
@@ -116,7 +122,9 @@ export function decideUnresolved(facts: UnresolvedFacts, policy: UnresolvedPolic
   // L'autorité répond et ne détient AUCUNE décision. L'état du PAIEMENT prime sur l'origine
   // déclarée : un paiement lisible, quel que soit le type d'opération, est toujours protégé.
   // 4. Paiement confirmé : l'attribution est due. Jamais d'annulation, même si l'achèvement échoue.
-  if (facts.payment === "confirmed") {
+  // Arbitrage PO vague 4 n° 3 : un remboursement PARTIEL ne réduit aucun droit ni sa durée ;
+  // le paiement reste dû pour sa part conservée, l'attribution s'achève à l'identique.
+  if (facts.payment === "confirmed" || facts.payment === "partially_refunded") {
     return facts.lastFailure === "impossible" || facts.lastFailure === "unknown"
       ? { action: "hold", reason: "confirmed payment cannot be honoured automatically" }
       : { action: "complete" };
@@ -130,8 +138,7 @@ export function decideUnresolved(facts: UnresolvedFacts, policy: UnresolvedPolic
     return paymentRelated(facts.request) ? { action: "cancel", reason: "fully refunded before attribution" }
       : { action: "hold", reason: "payment attached to an unpaid operation" };
   }
-  // D-V3-1 : remboursement partiel ou litige → aucune action automatique, décision humaine.
-  if (facts.payment === "partially_refunded") return { action: "hold", reason: "partially refunded before attribution" };
+  // D-V3-1 : litige → aucune action automatique, décision humaine.
   if (facts.payment === "disputed") return { action: "hold", reason: "disputed before attribution" };
   if (facts.payment === "failed") {
     // 7. Paiement définitivement échoué (jamais encaissé) d'une attribution payante : refus enregistré.

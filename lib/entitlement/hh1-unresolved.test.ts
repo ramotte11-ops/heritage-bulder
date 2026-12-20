@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { LANGUAGES } from "@/config/languages";
 import {
-  FAMILY_STATUS_TEXTS, familyStatus, PROPOSED_FAMILY_STATUS, type FamilyStatusFacts, type FamilyStatusKey,
+  FAMILY_STATUS_TEXTS, familyStatus, PO_VALIDATED_FAMILY_STATUS, PROPOSED_FAMILY_STATUS, type FamilyStatusFacts, type FamilyStatusKey,
 } from "./hh1-family-status";
 import type { Request } from "./hh1-proof";
 import {
@@ -72,13 +72,13 @@ describe("D — invariants de l'annulation, sur les 2 160 combinaisons de faits"
     }
   });
 
-  it("D-V3-1 : remboursement intégral définitif sans droit acquis → aucun nouveau droit ; partiel, en cours, litige ou droit acquis → aucune action automatique", () => {
+  it("D-V3-1 : remboursement intégral définitif sans droit acquis → aucun nouveau droit ; en cours, litige ou droit acquis → aucune action automatique", () => {
     for (const f of ALL) {
       const action = decideUnresolved(f).action;
-      if (f.payment === "refunded" || f.payment === "partially_refunded" || f.payment === "refund_pending" || f.payment === "disputed") {
+      if (f.payment === "refunded" || f.payment === "refund_pending" || f.payment === "disputed") {
         // Un droit déjà décidé n'est jamais révoqué : il est seulement re-projeté.
         if (f.authority === "accepted" || f.authority === "refused") { expect(action).toBe("complete"); continue; }
-        // Aucun remboursement, partiel ou non, ne mène à une attribution automatique.
+        // Aucun remboursement intégral ou en cours, aucun litige ne mène à une attribution automatique.
         expect(action, JSON.stringify(f)).not.toBe("complete");
       }
       if (f.payment === "partially_refunded" || f.payment === "disputed" || f.payment === "refund_pending") {
@@ -86,6 +86,13 @@ describe("D — invariants de l'annulation, sur les 2 160 combinaisons de faits"
       }
     }
     expect(decideUnresolved(facts({ request: stripe(), payment: "refunded" }))).toEqual({ action: "cancel", reason: "fully refunded before attribution" });
+  });
+
+  it("arbitrage PO vague 4 n° 3 : un remboursement partiel se comporte exactement comme un paiement confirmé (aucune réduction de droit)", () => {
+    for (const f of ALL.filter((f) => f.payment === "partially_refunded")) {
+      expect(decideUnresolved(f), JSON.stringify(f)).toEqual(decideUnresolved({ ...f, payment: "confirmed" }));
+      expect(decideUnresolved(f).action).not.toBe("cancel");
+    }
   });
 
   it("D-V3-2 : l'attente au-delà d'une heure devient un incident signalé, jamais un refus", () => {
@@ -103,7 +110,8 @@ describe("D — décisions attendues", () => {
       facts({ request: stripe(), payment: "confirmed", lastFailure: "impossible" }), "hold"],
     ["paiement échoué (jamais encaissé) → refus enregistré", facts({ request: stripe(), payment: "failed" }), "cancel"],
     ["remboursement intégral définitif avant attribution → refus enregistré (D-V3-1)", facts({ request: stripe(), payment: "refunded" }), "cancel"],
-    ["remboursement partiel avant attribution → mode sûr, décision humaine (D-V3-1)", facts({ request: stripe(), payment: "partially_refunded" }), "hold"],
+    ["remboursement partiel avant attribution → attribution achevée, droits intacts (arbitrage PO n° 3)", facts({ request: stripe(), payment: "partially_refunded" }), "complete"],
+    ["remboursement partiel, achèvement impossible → mode sûr, jamais annulé", facts({ request: stripe(), payment: "partially_refunded", lastFailure: "impossible" }), "hold"],
     ["remboursement en cours → attente (D-V3-1, incertitude)", facts({ request: stripe(), payment: "refund_pending" }), "wait"],
     ["litige avant attribution → mode sûr (D-V3-1)", facts({ request: stripe(), payment: "disputed" }), "hold"],
     ["remboursement rattaché à une opération non payante → mode sûr", facts({ payment: "refunded" }), "hold"],
@@ -146,8 +154,8 @@ describe("Arbitrage 3 — messages aux familles (FR, EN, ES)", () => {
   const ALL_FACTS: FamilyStatusFacts[] = [true, false].flatMap((recorded) => [true, false].flatMap((trackingAvailable) =>
     PAYMENTS.flatMap((payment) => (["applied", "cancelled", null] as const).flatMap((outcome) =>
       ([undefined, "complete", "wait", "cancel", "hold"] as const).flatMap((policy) => [false, true].flatMap((escalated) =>
-        [false, true].flatMap((noChargeVerified) => [false, true].map((authorizationHold) =>
-          ({ recorded, trackingAvailable, payment, outcome, policy, escalated, noChargeVerified, authorizationHold })))))))));
+        [false, true].flatMap((noChargeVerified) => [false, true].flatMap((authorizationHold) => [false, true].map((notificationAvailable) =>
+          ({ recorded, trackingAvailable, payment, outcome, policy, escalated, noChargeVerified, authorizationHold, notificationAvailable }))))))))));
   const keys = Object.keys(FAMILY_STATUS_TEXTS.fr) as FamilyStatusKey[];
 
   it("les trois langues ont exactement les mêmes messages, tous non vides", () => {
@@ -172,8 +180,50 @@ describe("Arbitrage 3 — messages aux familles (FR, EN, ES)", () => {
       "Nous vérifions votre paiement. Votre hommage est conservé. Pour le moment, vous n’avez aucune démarche supplémentaire à effectuer." });
     expect(FAMILY_STATUS_TEXTS.fr["paid.pending.recording"]).toEqual({ title: "Votre paiement est bien confirmé", body:
       "Nous finalisons l’activation de votre hommage Premium. Vous n’avez rien à refaire." });
-    // Le message d'autorisation temporaire est une PROPOSITION, à faire valider par la PO.
-    expect(PROPOSED_FAMILY_STATUS).toEqual(["payment.failed.hold"]);
+    // Seule l'adaptation « droits Premium déjà acquis » reste une proposition soumise à la PO.
+    expect(PROPOSED_FAMILY_STATUS).toEqual(["refund.confirmed.premium_kept"]);
+  });
+
+  it("arbitrages PO vague 4 n° 1 et 4 : textes validés repris mot pour mot, EN et ES fidèles", () => {
+    expect(FAMILY_STATUS_TEXTS.fr["payment.authorization"]).toEqual({ title: "Votre paiement est en cours de vérification", body:
+      "Une autorisation temporaire peut apparaître sur votre compte bancaire. Cela ne signifie pas nécessairement que votre paiement a été encaissé. Votre hommage est conservé. Nous vous informerons dès que la situation sera clarifiée. Vous n’avez pas besoin de renouveler votre paiement pour le moment." });
+    expect(FAMILY_STATUS_TEXTS.fr["refund.confirmed"]).toEqual({ title: "Votre remboursement est confirmé", body:
+      "Le remboursement intégral de votre paiement a été effectué. Le délai d’apparition sur votre compte dépend de votre établissement bancaire. Votre hommage et tous vos souvenirs sont conservés dans votre espace famille. Vous pourrez choisir de poursuivre votre hommage à tout moment." });
+    expect(PO_VALIDATED_FAMILY_STATUS).toEqual(["paid.pending.recording", "payment.authorization", "refund.confirmed"]);
+    expect(FAMILY_STATUS_TEXTS.en["payment.authorization"].title).toBe("Your payment is being verified");
+    expect(FAMILY_STATUS_TEXTS.es["refund.confirmed"].title).toBe("Su reembolso está confirmado");
+  });
+
+  it("arbitrage PO n° 1 : l'autorisation temporaire n'est évoquée que si chaque promesse est tenue (enregistré, suivi, notification)", () => {
+    for (const f of ALL_FACTS) {
+      const key = familyStatus(f);
+      if (key === "payment.authorization") {
+        expect(f.authorizationHold && f.recorded && f.trackingAvailable && f.notificationAvailable, JSON.stringify(f)).toBe(true);
+        expect(["failed", "pending", "unknown"]).toContain(f.payment);
+        expect(f.outcome).not.toBe("applied");
+      }
+      if (f.authorizationHold && ["failed", "pending", "unknown"].includes(f.payment) && f.outcome !== "applied") {
+        expect(key, JSON.stringify(f)).toBe(f.recorded && f.trackingAvailable && f.notificationAvailable ? "payment.authorization" : "payment.verifying");
+      }
+    }
+  });
+
+  it("arbitrage PO n° 4 : « remboursement confirmé » seulement après confirmation effective ; droit acquis jamais révoqué", () => {
+    for (const f of ALL_FACTS) {
+      const key = familyStatus(f);
+      if (key === "refund.confirmed" || key === "refund.confirmed.premium_kept") expect(f.payment).toBe("refunded");
+      if (f.payment === "refunded") expect(key).toBe(f.outcome === "applied" ? "refund.confirmed.premium_kept" : "refund.confirmed");
+    }
+    for (const language of LANGUAGES) {
+      // Aucune annonce de perte de droit ; la variante « droit acquis » ne propose pas de « poursuivre ».
+      expect(FAMILY_STATUS_TEXTS[language]["refund.confirmed.premium_kept"].body).toMatch(/Premium/);
+    }
+  });
+
+  it("arbitrage PO n° 3 : un remboursement partiel ne produit aucune affirmation sur le paiement, ni refus, ni remboursement", () => {
+    for (const f of ALL_FACTS.filter((f) => f.payment === "partially_refunded")) {
+      expect(["pending.durable", "pending.recording", "delayed", "checking", "activated", "payment.verifying"]).toContain(familyStatus(f));
+    }
   });
 
   it("D-V3-3 : chaque affirmation sur le paiement est soutenue par un état vérifié", () => {
@@ -195,13 +245,13 @@ describe("Arbitrage 3 — messages aux familles (FR, EN, ES)", () => {
       // Un échec technique ou non vérifié n'est jamais présenté comme un échec de paiement.
       if (f.payment === "failed" && !f.noChargeVerified && !f.authorizationHold && f.outcome !== "applied") expect(key).toBe("payment.verifying");
       // Une autorisation temporaire n'est jamais masquée par « aucun montant prélevé ».
-      if (f.payment === "failed" && f.authorizationHold && f.outcome !== "applied") expect(key).toBe("payment.failed.hold");
+      if (f.payment === "failed" && f.authorizationHold && f.outcome !== "applied") expect(key).not.toBe("payment.failed");
       // Paiement non soldé : jamais « nous finalisons l'activation ».
       if ((f.payment === "pending" || f.payment === "unknown") && f.outcome === null) {
-        expect(["payment.verifying", "delayed"]).toContain(key);
+        expect(["payment.verifying", "delayed", "payment.authorization"]).toContain(key);
       }
-      // Remboursement ou litige : aucune promesse d'activation.
-      if (["refunded", "partially_refunded", "refund_pending", "disputed"].includes(f.payment) && f.outcome === null) {
+      // Remboursement en cours ou litige : aucune promesse d'activation.
+      if (["refund_pending", "disputed"].includes(f.payment) && f.outcome === null) {
         expect(["checking", "payment.verifying"]).toContain(key);
       }
     }
@@ -223,7 +273,7 @@ describe("Arbitrage 3 — messages aux familles (FR, EN, ES)", () => {
   it("« activé » seulement après application ; un paiement confirmé n'est jamais suivi d'un message d'échec", () => {
     for (const f of ALL_FACTS) {
       const key = familyStatus(f);
-      expect(key === "activated").toBe(f.outcome === "applied");
+      expect(key === "activated").toBe(f.outcome === "applied" && f.payment !== "refunded");
       if (f.payment === "confirmed") expect(key).not.toBe("not_completed");
       if (f.outcome === null) expect(key).not.toBe("not_completed");
     }

@@ -85,7 +85,9 @@ describe("Correspondance Stripe → SQL → HH1 (toutes les combinaisons)", () =
         expect(definitiveFailure || fullRefund, JSON.stringify(f)).toBe(true);
       }
       if (f.paymentState === "paid" && f.financialState === "collected" && f.amountRefundPending === 0) expect(action).toBe("complete");
-      if (f.paymentState === "paid" && f.financialState !== "collected" && f.financialState !== "refunded") expect(action).not.toBe("complete");
+      // Arbitrage PO vague 4 n° 3 : un remboursement partiel abouti ne réduit aucun droit, l'attribution s'achève.
+      if (f.paymentState === "paid" && f.financialState === "partially_refunded" && f.amountRefundPending === 0) expect(action).toBe("complete");
+      if (f.paymentState === "paid" && !["collected", "refunded", "partially_refunded"].includes(f.financialState)) expect(action).not.toBe("complete");
     }
   });
 });

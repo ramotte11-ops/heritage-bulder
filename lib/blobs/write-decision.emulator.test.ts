@@ -41,7 +41,7 @@ describe("CR-2.2 — concurrence : 20 créations simultanées, un seul gagnant",
       for (const o of lost) expect(o.current.value).toBe(winner);
       expect(await atomic.store("decisions").get(k, { type: "text", consistency: "strong" })).toBe(winner);
     }
-  });
+  }, 60_000);
 
   it("témoin : l'émulateur brut (non atomique) laisse plusieurs « gagnants » — le test ci-dessus dépend bien de l'atomicité", async () => {
     let witnessed = false;

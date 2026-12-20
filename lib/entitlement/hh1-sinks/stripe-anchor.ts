@@ -164,3 +164,37 @@ export async function anchorOrderDecision(port: Hh1StripeAnchorPort, payment: st
 export function anchorIdempotencyKey(payment: string, entry: Signed<Decision>): string {
   return `hh1-anchor-${createHash("sha256").update(`${payment}:${anchorValue(entry.value)}`, "utf8").digest("hex").slice(0, 48)}`;
 }
+
+export type AnchorBinding =
+  /** L'ancrage désigne une décision ACCEPTÉE de l'opération dérivée de CETTE commande. */
+  | "bound"
+  /** Ancrage illisible, d'un autre environnement, d'une autre décision ou d'une autre commande : alerte P1. */
+  | "misbound"
+  /** Aucune copie ne couvre encore le rang désigné : trou ou retard, tranché par la continuité (mode sûr). */
+  | "unverifiable";
+
+/**
+ * Réserve de concurrence de l'ancrage (complément Chef 10, §1) : Stripe
+ * n'offrant aucune écriture conditionnelle, un ancrage écrasé ne peut être
+ * EMPÊCHÉ ; il doit être DÉTECTÉ. La continuité vérifie déjà que le témoin
+ * correspond à la copie de son rang ; ce contrôle ajoute la LIAISON à la
+ * commande : la décision désignée doit être celle de l'opération dérivée de
+ * la commande payée (stripeDirectIds), acceptée, dans le même environnement.
+ * Un paiement portant l'ancrage d'une autre commande (rang réemployé,
+ * écrasement concurrent, falsification) est « misbound », jamais une preuve.
+ * `entryAtRank` : décision copiée au rang (époque, rang) désigné, ou null.
+ */
+export function anchorBinding(value: string | undefined, entryAtRank: Signed<Decision> | null,
+  order: { environment: string; orderId: string }): AnchorBinding {
+  const anchor = value ? parseAnchor(value) : null;
+  if (anchor === null || anchor.environment !== order.environment) return "misbound";
+  if (entryAtRank === null) return "unverifiable";
+  const decision = entryAtRank.value;
+  if (decision.epoch !== anchor.epoch || decision.rank !== anchor.rank) {
+    throw new Error("HH1 anchor binding checked against the wrong rank");
+  }
+  if (digest(canonical(decision)) !== anchor.digest) return "misbound";
+  const { operationId } = stripeDirectIds(order.environment, order.orderId);
+  return decision.environment === order.environment && decision.operationId === operationId && decision.accepted === true
+    ? "bound" : "misbound";
+}

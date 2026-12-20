@@ -219,7 +219,7 @@ describe.runIf(enabled)("HH1 PostgreSQL disposable database", () => {
     await expect(sql(`set role service_role; select outcome from public.redeem_entitlement_with_activation_key(
       ${sqlLiteral(old)},repeat('c',64),${sqlLiteral(owner)},'person','intemporel','light')`)).rejects
       .toThrow("requires an independent decision");
-  });
+  }, 60_000);
 
   it("observes historical consumption winning and preserves commercial evidence on refused replacement", async () => {
     const old = randomUUID();
@@ -241,7 +241,7 @@ describe.runIf(enabled)("HH1 PostgreSQL disposable database", () => {
     expect(fixture.chain).toHaveLength(0);
     expect(await sql(`select source||':'||status from public.entitlements where id=${sqlLiteral(old)}`)).toBe("etsy:redeemed");
     expect(await sql(`select count(*) from public.memorials where entitlement_id=${sqlLiteral(old)}`)).toBe("1");
-  });
+  }, 60_000);
 
   it("keeps all origins distinct and applies validity only to new issuances", async () => {
     await reset();

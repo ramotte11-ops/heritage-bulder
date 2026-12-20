@@ -225,3 +225,46 @@ Documents de référence :
 | W12 | Drainage écourté | 1 |
 
 Script : joint au rapport de préparation.
+
+## 10. Finalisation isolée de la vague 4 : cinq arbitrages PO
+
+Les §1 à §9 sont inchangés. Document de référence : `docs/hh1-v4-finalisation.md` ; contrat de récupération :
+`docs/hh1-v4-recuperation.md`. Nouveaux éléments dans le périmètre :
+
+- `hh1-recovery.ts` (nouveau) ; `anchorBinding` dans `stripe-anchor.ts` ;
+- les modifications de `hh1-family-status.ts`, `hh1-unresolved.ts`, `hh1-escalation.ts` ;
+- le modèle de bascule `hh1-transition.pg.test.ts` ;
+- les délais explicites ajoutés à 20 tests d'E/S lourds (§7 du document de finalisation).
+
+### 10.1 Points à examiner en priorité
+
+- **Promesses des messages (arbitrages 1 et 4).** Chaque phrase affichée est-elle soutenue par un fait vérifié ?
+  En particulier : `payment.authorization` exige `notificationAvailable` ; `resolutionNotice(…, promised)` notifie
+  sur tout état clarifié et jamais sur un état incertain ; `refund.confirmed` exige un remboursement intégral
+  **sans** remboursement en cours.
+- **Remboursement partiel (arbitrage 3).** Vérifier qu'aucun chemin HH1 ne réduit un droit ou sa durée, et que
+  l'équivalence avec un paiement confirmé est complète. Constater l'écart avec la règle du Chef 10
+  (`refund_recorded`), à aligner avant bascule.
+- **Bascule d'autorité.** Le défaut de la variante A est-il bien démontré, et la variante B suffit-elle sous READ
+  COMMITTED ? Considérer une commande créée pendant la bascule, une reprise concurrente, et l'attente de la bascule
+  derrière des `FOR SHARE` successifs.
+- **Ancrage.** `anchorBinding` couvre-t-il toutes les formes d'écrasement ? Rechercher un verdict `bound` possible
+  pour une autre commande.
+- **Récupération.** Les domaines déclarés sont-ils complets ? Rechercher un domaine commun oublié (identité
+  d'administration, identifiant Supabase du projet dédié, journaux). Le refus du projet applicatif est-il justifié ?
+- **Délais de tests.** Confirmer qu'aucune assertion n'a été affaiblie et que les délais ne concernent que des
+  tests mesurés lourds.
+
+### 10.2 Mutations ciblées de la finalisation
+
+| N° | Mutation | Attendu |
+|---|---|---|
+| F1 | `payment.authorization` sans exiger `notificationAvailable` | Détectée (1 test en échec) |
+| F2 | `refund.confirmed` affiché avec un remboursement en cours (`refund_pending`) | Détectée (3 tests en échec) |
+| F3 | Remboursement partiel → mode sûr (retour à l'ancienne règle) | Détectée (3 tests en échec) |
+| F4 | `resolutionNotice` muet sur un paiement confirmé après promesse | Détectée (1 test en échec) |
+| F5 | `anchorBinding` sans contrôle de l'opération dérivée | Détectée (1 test en échec) |
+| F6 | `assertSeparated` qui ignore un domaine partagé | Détectée (1 test en échec) |
+| F7 | `combineParts` sans vérification d'empreinte | Détectée (1 test en échec) |
+
+7 mutations sur 7 détectées (passage exécuté le 20 décembre 2026, fichiers restaurés après chaque mutation).

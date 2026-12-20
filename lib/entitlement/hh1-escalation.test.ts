@@ -88,5 +88,16 @@ describe("D-V3-2 — notification de la famille à la résolution", () => {
     for (const pending of ["pending.durable", "payment.verifying", "checking", "delayed", "paid.pending.durable"] as const) {
       expect(resolutionNotice("op", true, pending)).toBeNull();
     }
+    expect(resolutionNotice("op", true, "refund.confirmed")).toEqual({ id: "hh1-resolution/op", status: "refund.confirmed" });
+  });
+
+  it("arbitrage PO vague 4 n° 1 : la promesse « Nous vous informerons » est tenue sur tout état clarifié, jamais sur une incertitude", () => {
+    for (const clarified of ["activated", "not_completed", "payment.failed", "refund.confirmed", "refund.confirmed.premium_kept",
+      "paid.pending.durable", "paid.pending.recording"] as const) {
+      expect(resolutionNotice("op", false, clarified, true)).toEqual({ id: "hh1-resolution/op", status: clarified });
+    }
+    for (const uncertain of ["payment.verifying", "payment.authorization", "checking", "delayed", "pending.durable", "pending.recording"] as const) {
+      expect(resolutionNotice("op", true, uncertain, true)).toBeNull();
+    }
   });
 });

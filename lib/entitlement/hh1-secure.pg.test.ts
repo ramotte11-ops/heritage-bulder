@@ -286,5 +286,5 @@ describe.runIf(Boolean(pgBin))("Vague 3, B — sécurisation avant confirmation 
     expect(await database.sql(snapshot)).toBe(live);
     expect(await checkContinuity(t.w.epoch, sources, [witness], t.verify, { applied: await database.applied() }))
       .toMatchObject({ status: "ok", rank: 5 });
-  });
+  }, 120_000);
 });

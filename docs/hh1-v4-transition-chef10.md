@@ -135,7 +135,33 @@ deux côtés.
 | Idempotence | Journal d'événements Stripe (Chef 10), plus identifiants dérivés commande → opération (HH1), plus `proof_digest` de la projection |
 | Incidents | Les types et priorités du commerce sont inchangés. Les alertes HH1 rejoignent la même file (`docs/hh1-v4-preparation.md` §3) |
 
+**Constat de la finalisation (modèle PostgreSQL, `lib/entitlement/hh1-transition.pg.test.ts`) :** l'interrupteur
+seul **ne suffit pas**. Une commande attribuée par le commerce juste avant la bascule est attribuée une seconde fois
+par HH1 juste après : chaque transaction a raison isolément. Démontré sur base jetable (variante A : deux
+attributions). Correctif prouvé (variante B, plus 40 commandes traitées par les deux chemins pendant une bascule,
+puis reprise : exactement une attribution chacune) — les **deux** chemins suivent le même ordre de verrous :
+
+1. verrou de la **ligne de commande** (`FOR UPDATE`) ;
+2. lecture de l'interrupteur (`FOR SHARE`) ;
+3. refus si la commande est déjà attribuée (`granted`), quel que soit l'auteur.
+
+Ce verrou est **en base**, jamais en mémoire locale. La migration réelle reste à écrire en mission dédiée.
+
+Observation annexe : des verrous `FOR SHARE` compatibles ne font pas la queue derrière un `UPDATE` en attente. Une
+demande HH1 lancée avant la validation de la bascule lit donc encore « commerce » et est refusée, puis reprise par le
+rapprochement. C'est sûr, mais la bascule peut attendre tant que des lectures se succèdent : elle doit être faite à
+faible trafic, avec un délai d'attente de verrou explicite.
+
 **À convenir avec le Chef 10 :**
+
+- **remboursement partiel (arbitrage PO n° 3, écart à aligner).** `commerce_payment_incompatibility_v1` renvoie
+  `refund_recorded` dès que `amount_refunded > 0` : le commerce **retient** aujourd'hui un ordre partiellement
+  remboursé avant attribution. HH1 l'achève désormais, sans réduction de droit. La règle commerciale du Chef 10 doit
+  distinguer le remboursement intégral (aucun nouveau droit) du partiel (attribution intégrale). Sans cet
+  alignement, l'ordre resterait `held` côté commerce pendant que HH1 attribuerait : incohérence à proscrire avant
+  bascule ;
+- **remboursement intégral après un droit acquis (arbitrage n° 4) :** aucune révocation automatique ; l'incident
+  `refund_recorded` du commerce reste une information, jamais une action sur le droit ;
 
 - l'état d'ordre après un **refus** HH1 pour remboursement intégral (D-V3-1). Il n'existe pas de
   `refused_refunded` aujourd'hui : faut-il un nouvel état, ou `held` avec décision humaine ?
@@ -151,11 +177,11 @@ deux côtés.
 | Issue de création inconnue | `unknown` | `unknown` | Attendre | `payment.verifying` |
 | Session payée, PaymentIntent `succeeded`, rien de remboursé | `paid` + `collected` | `confirmed` | **Achever**, jamais annuler | `paid.pending.*` |
 | Remboursement créé, non abouti | `paid` + `amount_refund_pending > 0` | `refund_pending` | Attendre (incertitude) | `checking` / `payment.verifying` |
-| Remboursement partiel abouti | `paid` + `partially_refunded` | `partially_refunded` | Mode sûr, décision humaine (D-V4-3) | `checking` / `payment.verifying` |
-| Remboursement intégral abouti | `paid` + `refunded` (montant remboursé ≥ encaissé), aucun en cours | `refunded` | **Refus enregistré** : aucun nouveau droit (D-V3-1) | `not_completed` (D-V4-4) |
+| Remboursement partiel abouti | `paid` + `partially_refunded`, aucun en cours | `partially_refunded` | **Achever**, comme un paiement confirmé ; aucune réduction de droit ni de durée (arbitrage PO n° 3) | Parcours normal (`pending.*`, puis `activated`), sans affirmation sur le paiement |
+| Remboursement intégral abouti | `paid` + `refunded` (montant remboursé ≥ encaissé), aucun en cours | `refunded` | **Refus enregistré** : aucun nouveau droit (D-V3-1). Droit déjà acquis : conservé | `refund.confirmed` (texte PO) ; `refund.confirmed.premium_kept` si un droit est acquis (adaptation proposée) |
 | Litige ouvert ou perdu | `paid` + `disputed`, `dispute_lost` | `disputed` | Mode sûr, décision humaine | `checking` / `payment.verifying` |
 | Session sans montant | `no_charge` | `none` | Origine payante sans paiement : mode sûr (R4 du Chef 10) | — |
-| Paiement différé échoué, session expirée | `failed`, `expired` | `failed` | Refus enregistré | `payment.failed` **si** l'absence de prélèvement est vérifiée ; `payment.failed.hold` si une autorisation est présente ; sinon `payment.verifying` |
+| Paiement différé échoué, session expirée | `failed`, `expired` | `failed` | Refus enregistré | `payment.failed` **si** l'absence de prélèvement est vérifiée et aucune autorisation présente ; `payment.authorization` (texte PO) si une autorisation est présente, la demande enregistrée, le suivi disponible et la notification acheminable ; sinon `payment.verifying` |
 | Session jamais créée | `create_failed` | `failed`, absence vérifiée | Refus enregistré | `payment.failed` |
 | Contradiction (échec, mais charge encaissée ou en cours) | `failed` / `expired` + charge | `unknown` | Attendre, alerte | `payment.verifying` |
 
