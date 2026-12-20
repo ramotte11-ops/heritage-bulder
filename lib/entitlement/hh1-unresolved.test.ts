@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { LANGUAGES } from "@/config/languages";
-import { FAMILY_STATUS_TEXTS, familyStatus, type FamilyStatusFacts, type FamilyStatusKey } from "./hh1-family-status";
+import {
+  FAMILY_STATUS_TEXTS, familyStatus, PROPOSED_FAMILY_STATUS, type FamilyStatusFacts, type FamilyStatusKey,
+} from "./hh1-family-status";
 import type { Request } from "./hh1-proof";
 import {
   applyUnresolved, classifyFailure, decideUnresolved, DEFAULT_UNRESOLVED_POLICY,
@@ -22,16 +24,17 @@ const facts = (over: Partial<UnresolvedFacts> = {}): UnresolvedFacts => ({ reque
 const stripe = () => request("issue", "stripe_direct");
 
 const AUTHORITIES: AuthorityState[] = ["accepted", "refused", "none", "unreachable"];
-const PAYMENTS: PaymentState[] = ["none", "confirmed", "pending", "unknown", "failed", "refunded"];
+const PAYMENTS: PaymentState[] = ["none", "confirmed", "pending", "unknown", "failed", "refunded", "partially_refunded",
+  "refund_pending", "disputed"];
 const FAILURES: (FailureClass | null)[] = [null, "transient", "impossible", "conflict", "frozen", "unknown"];
 const AGES = [0, DEFAULT_UNRESOLVED_POLICY.escalateAfterMs];
 const KINDS: Request[] = [request(), stripe(), request("issue", "paid_gift"), request("redeem", null), request("replace", null)];
 
-/** Toutes les combinaisons de faits : 5 × 4 × 6 × 6 × 2 = 1 440 cas. */
+/** Toutes les combinaisons de faits : 5 × 4 × 9 × 6 × 2 = 2 160 cas. */
 const ALL = KINDS.flatMap((r) => AUTHORITIES.flatMap((authority) => PAYMENTS.flatMap((payment) =>
   FAILURES.flatMap((lastFailure) => AGES.map((ageMs) => ({ request: r, authority, payment, lastFailure, ageMs }))))));
 
-describe("D — invariants de l'annulation, sur les 1 440 combinaisons de faits", () => {
+describe("D — invariants de l'annulation, sur les 2 160 combinaisons de faits", () => {
   it("une décision existante (acceptée ou refusée) n'est jamais annulée : elle est seulement re-projetée", () => {
     for (const f of ALL.filter((f) => f.authority === "accepted" || f.authority === "refused")) {
       expect(decideUnresolved(f)).toEqual({ action: "complete" });
@@ -41,8 +44,10 @@ describe("D — invariants de l'annulation, sur les 1 440 combinaisons de faits"
   it("une incertitude technique n'est jamais un refus : autorité muette, échec transitoire, paiement non soldé", () => {
     // Seule exception examinée : un paiement définitivement ÉCHOUÉ (fait Stripe, déterministe), constaté
     // alors que l'autorité répond et ne détient aucune décision ; l'échec transitoire antérieur n'en est pas la cause.
-    for (const f of ALL.filter((f) => f.authority === "unreachable" || (f.lastFailure === "transient" && f.payment !== "failed") ||
-        f.payment === "pending" || f.payment === "unknown")) {
+    // Le remboursement intégral définitif (D-V3-1) est, de même, un fait financier déterministe.
+    for (const f of ALL.filter((f) => f.authority === "unreachable" ||
+        (f.lastFailure === "transient" && f.payment !== "failed" && f.payment !== "refunded") ||
+        f.payment === "pending" || f.payment === "unknown" || f.payment === "refund_pending")) {
       expect(decideUnresolved(f).action, JSON.stringify(f)).not.toBe("cancel");
     }
   });
@@ -51,12 +56,12 @@ describe("D — invariants de l'annulation, sur les 1 440 combinaisons de faits"
     for (const f of ALL.filter((f) => f.payment === "confirmed")) expect(decideUnresolved(f).action).not.toBe("cancel");
   });
 
-  it("une annulation n'a lieu que sur autorité joignable SANS décision ET cause déterministe (paiement échoué, règle impossible)", () => {
+  it("une annulation n'a lieu que sur autorité joignable SANS décision ET cause déterministe (paiement échoué, remboursement intégral, règle impossible)", () => {
     const cancels = ALL.filter((f) => decideUnresolved(f).action === "cancel");
     expect(cancels.length).toBeGreaterThan(0);
     for (const f of cancels) {
       expect(f.authority).toBe("none");
-      expect(f.lastFailure === "impossible" || f.payment === "failed").toBe(true);
+      expect(f.lastFailure === "impossible" || f.payment === "failed" || f.payment === "refunded").toBe(true);
       expect(f.lastFailure).not.toBe("conflict");
     }
   });
@@ -67,7 +72,24 @@ describe("D — invariants de l'annulation, sur les 1 440 combinaisons de faits"
     }
   });
 
-  it("l'attente au-delà de 24 h devient un incident signalé, jamais un refus", () => {
+  it("D-V3-1 : remboursement intégral définitif sans droit acquis → aucun nouveau droit ; partiel, en cours, litige ou droit acquis → aucune action automatique", () => {
+    for (const f of ALL) {
+      const action = decideUnresolved(f).action;
+      if (f.payment === "refunded" || f.payment === "partially_refunded" || f.payment === "refund_pending" || f.payment === "disputed") {
+        // Un droit déjà décidé n'est jamais révoqué : il est seulement re-projeté.
+        if (f.authority === "accepted" || f.authority === "refused") { expect(action).toBe("complete"); continue; }
+        // Aucun remboursement, partiel ou non, ne mène à une attribution automatique.
+        expect(action, JSON.stringify(f)).not.toBe("complete");
+      }
+      if (f.payment === "partially_refunded" || f.payment === "disputed" || f.payment === "refund_pending") {
+        expect(action, JSON.stringify(f)).not.toBe("cancel");
+      }
+    }
+    expect(decideUnresolved(facts({ request: stripe(), payment: "refunded" }))).toEqual({ action: "cancel", reason: "fully refunded before attribution" });
+  });
+
+  it("D-V3-2 : l'attente au-delà d'une heure devient un incident signalé, jamais un refus", () => {
+    expect(DEFAULT_UNRESOLVED_POLICY.escalateAfterMs).toBe(3_600_000);
     expect(decideUnresolved(facts({ authority: "unreachable", ageMs: 0 }))).toMatchObject({ action: "wait", escalate: false });
     expect(decideUnresolved(facts({ authority: "unreachable", ageMs: DEFAULT_UNRESOLVED_POLICY.escalateAfterMs })))
       .toMatchObject({ action: "wait", escalate: true });
@@ -80,14 +102,19 @@ describe("D — décisions attendues", () => {
     ["paiement confirmé mais achèvement impossible → mode sûr (jamais annulé)",
       facts({ request: stripe(), payment: "confirmed", lastFailure: "impossible" }), "hold"],
     ["paiement échoué (jamais encaissé) → refus enregistré", facts({ request: stripe(), payment: "failed" }), "cancel"],
-    ["remboursé avant attribution → mode sûr, décision produit D-V3-1", facts({ request: stripe(), payment: "refunded" }), "hold"],
+    ["remboursement intégral définitif avant attribution → refus enregistré (D-V3-1)", facts({ request: stripe(), payment: "refunded" }), "cancel"],
+    ["remboursement partiel avant attribution → mode sûr, décision humaine (D-V3-1)", facts({ request: stripe(), payment: "partially_refunded" }), "hold"],
+    ["remboursement en cours → attente (D-V3-1, incertitude)", facts({ request: stripe(), payment: "refund_pending" }), "wait"],
+    ["litige avant attribution → mode sûr (D-V3-1)", facts({ request: stripe(), payment: "disputed" }), "hold"],
+    ["remboursement rattaché à une opération non payante → mode sûr", facts({ payment: "refunded" }), "hold"],
+    ["remboursement intégral, autorité muette → attente, jamais un refus", facts({ request: stripe(), payment: "refunded", authority: "unreachable" }), "wait"],
     ["origine payante sans paiement lisible → mode sûr", facts({ request: stripe(), payment: "none" }), "hold"],
     ["cadeau HERITAGE, échec transitoire → achever", facts({ lastFailure: "transient" }), "complete"],
     ["consommation expirée (règle) → refus enregistré, la clé n'est pas consommée",
       facts({ request: request("redeem", null), lastFailure: "impossible" }), "cancel"],
     ["époque gelée → attente signalée", facts({ lastFailure: "frozen" }), "wait"],
     ["échec inexpliqué récent → attente", facts({ lastFailure: "unknown" }), "wait"],
-    ["échec inexpliqué au-delà de 24 h → mode sûr", facts({ lastFailure: "unknown", ageMs: DEFAULT_UNRESOLVED_POLICY.escalateAfterMs }), "hold"],
+    ["échec inexpliqué au-delà d'une heure → mode sûr", facts({ lastFailure: "unknown", ageMs: DEFAULT_UNRESOLVED_POLICY.escalateAfterMs }), "hold"],
   ])("%s", (_, f, action) => {
     expect(decideUnresolved(f).action).toBe(action);
   });
@@ -118,8 +145,9 @@ describe("D — décisions attendues", () => {
 describe("Arbitrage 3 — messages aux familles (FR, EN, ES)", () => {
   const ALL_FACTS: FamilyStatusFacts[] = [true, false].flatMap((recorded) => [true, false].flatMap((trackingAvailable) =>
     PAYMENTS.flatMap((payment) => (["applied", "cancelled", null] as const).flatMap((outcome) =>
-      ([undefined, "complete", "wait", "cancel", "hold"] as const).flatMap((policy) => [false, true].map((escalated) =>
-        ({ recorded, trackingAvailable, payment, outcome, policy, escalated })))))));
+      ([undefined, "complete", "wait", "cancel", "hold"] as const).flatMap((policy) => [false, true].flatMap((escalated) =>
+        [false, true].flatMap((noChargeVerified) => [false, true].map((authorizationHold) =>
+          ({ recorded, trackingAvailable, payment, outcome, policy, escalated, noChargeVerified, authorizationHold })))))))));
   const keys = Object.keys(FAMILY_STATUS_TEXTS.fr) as FamilyStatusKey[];
 
   it("les trois langues ont exactement les mêmes messages, tous non vides", () => {
@@ -135,6 +163,48 @@ describe("Arbitrage 3 — messages aux familles (FR, EN, ES)", () => {
   it("la formulation de la PO est reprise mot pour mot pour la demande enregistrée", () => {
     expect(FAMILY_STATUS_TEXTS.fr["pending.durable"]).toEqual({ title: "Encore un petit instant…", body:
       "Nous finalisons l’activation de votre hommage Premium. Vous pouvez quitter cette page et retrouver le suivi de votre activation dans votre espace famille. Vous n’avez rien à refaire." });
+  });
+
+  it("D-V3-3 : les trois formulations de la PO sont reprises mot pour mot", () => {
+    expect(FAMILY_STATUS_TEXTS.fr["payment.failed"]).toEqual({ title: "Votre paiement n’a pas abouti", body:
+      "Aucun montant n’a été prélevé. Votre hommage est conservé. Vous pouvez réessayer lorsque vous le souhaitez." });
+    expect(FAMILY_STATUS_TEXTS.fr["payment.verifying"]).toEqual({ title: "Encore un petit instant…", body:
+      "Nous vérifions votre paiement. Votre hommage est conservé. Pour le moment, vous n’avez aucune démarche supplémentaire à effectuer." });
+    expect(FAMILY_STATUS_TEXTS.fr["paid.pending.recording"]).toEqual({ title: "Votre paiement est bien confirmé", body:
+      "Nous finalisons l’activation de votre hommage Premium. Vous n’avez rien à refaire." });
+    // Le message d'autorisation temporaire est une PROPOSITION, à faire valider par la PO.
+    expect(PROPOSED_FAMILY_STATUS).toEqual(["payment.failed.hold"]);
+  });
+
+  it("D-V3-3 : chaque affirmation sur le paiement est soutenue par un état vérifié", () => {
+    const noCharge = { fr: /Aucun montant n’a été prélevé/, en: /No amount has been charged/, es: /No se ha cobrado ningún importe/ };
+    const confirmed = { fr: /paiement est bien confirmé/, en: /payment is confirmed/, es: /pago está confirmado/ };
+    const failed = { fr: /paiement n’a pas abouti/, en: /payment did not go through/, es: /pago no se ha completado/ };
+    for (const f of ALL_FACTS) {
+      const key = familyStatus(f);
+      for (const language of LANGUAGES) {
+        const { title, body } = FAMILY_STATUS_TEXTS[language][key];
+        const text = `${title} ${body}`;
+        // « Aucun montant prélevé » : échec définitif, absence de prélèvement vérifiée, aucune autorisation en cours.
+        if (noCharge[language].test(text)) {
+          expect(f.payment === "failed" && f.noChargeVerified && !f.authorizationHold, `${language} ${key} ${JSON.stringify(f)}`).toBe(true);
+        }
+        if (confirmed[language].test(text)) expect(f.payment, `${language} ${key}`).toBe("confirmed");
+        if (failed[language].test(text)) expect(f.payment, `${language} ${key}`).toBe("failed");
+      }
+      // Un échec technique ou non vérifié n'est jamais présenté comme un échec de paiement.
+      if (f.payment === "failed" && !f.noChargeVerified && !f.authorizationHold && f.outcome !== "applied") expect(key).toBe("payment.verifying");
+      // Une autorisation temporaire n'est jamais masquée par « aucun montant prélevé ».
+      if (f.payment === "failed" && f.authorizationHold && f.outcome !== "applied") expect(key).toBe("payment.failed.hold");
+      // Paiement non soldé : jamais « nous finalisons l'activation ».
+      if ((f.payment === "pending" || f.payment === "unknown") && f.outcome === null) {
+        expect(["payment.verifying", "delayed"]).toContain(key);
+      }
+      // Remboursement ou litige : aucune promesse d'activation.
+      if (["refunded", "partially_refunded", "refund_pending", "disputed"].includes(f.payment) && f.outcome === null) {
+        expect(["checking", "payment.verifying"]).toContain(key);
+      }
+    }
   });
 
   it("« quitter la page » et « suivi » seulement si la demande est enregistrée ET le suivi disponible", () => {

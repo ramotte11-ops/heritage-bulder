@@ -21,11 +21,32 @@
 //   5. contredire un paiement confirmé : un paiement confirmé n'est jamais
 //      annulé, l'attribution est seulement achevée.
 //
+// Préparation vague 4 — arbitrages PO intégrés :
+//   D-V3-1 Remboursement INTÉGRAL définitivement confirmé, aucun droit acquis
+//          (l'autorité répond et ne détient aucune décision) : aucun nouveau
+//          droit, refus enregistré. Le contenu de l'hommage n'est jamais
+//          touché (HH1 ne porte que le droit). Remboursement partiel, en
+//          cours, litige ou droit déjà attribué : aucune action automatique,
+//          jamais de révocation. Course remboursement / attribution : la même
+//          exclusion (CAS) tranche ; une acceptation antérieure l'emporte et
+//          n'est jamais révoquée (incident `refund_recorded` côté Chef 10).
+//   D-V3-2 Une attente ne devient incident qu'au-delà d'une heure ; l'alerte à
+//          15 minutes et la confirmation différée à 10 secondes sont dans
+//          hh1-escalation.ts.
+//
 // Aucun runtime n'importe ce module (verrou no-runtime-import).
 import type { Request } from "./hh1-proof";
 
-/** État du paiement lié, lu dans le commerce (contrat Chef 10), "none" si l'opération n'en a pas. */
-export type PaymentState = "none" | "confirmed" | "pending" | "unknown" | "failed" | "refunded";
+/**
+ * État du paiement lié, lu dans le commerce (contrat Chef 10, correspondance :
+ * hh1-payment-facts.ts), "none" si l'opération n'en a pas.
+ * - "refunded" : remboursement INTÉGRAL définitivement confirmé (aucun en cours) ;
+ * - "refund_pending" : un remboursement est créé, pas encore abouti ;
+ * - "disputed" : litige ouvert ou perdu.
+ */
+export type PaymentState =
+  | "none" | "confirmed" | "pending" | "unknown" | "failed"
+  | "refunded" | "partially_refunded" | "refund_pending" | "disputed";
 
 /** Ce que l'autorité dit de l'opération ; "unreachable" : aucune réponse exploitable. */
 export type AuthorityState = "accepted" | "refused" | "none" | "unreachable";
@@ -57,8 +78,8 @@ export type UnresolvedPolicy = {
   escalateAfterMs: number;
 };
 
-/** 24 h : au-delà de la journée, une opération toujours en attente est signalée. */
-export const DEFAULT_UNRESOLVED_POLICY: UnresolvedPolicy = { escalateAfterMs: 24 * 3_600_000 };
+/** D-V3-2 : au-delà d'une heure, une opération toujours en attente est un incident prioritaire. */
+export const DEFAULT_UNRESOLVED_POLICY: UnresolvedPolicy = { escalateAfterMs: 3_600_000 };
 
 /**
  * Classe un motif d'échec du réconciliateur (message HH1 sans valeur).
@@ -100,10 +121,18 @@ export function decideUnresolved(facts: UnresolvedFacts, policy: UnresolvedPolic
       ? { action: "hold", reason: "confirmed payment cannot be honoured automatically" }
       : { action: "complete" };
   }
-  // 5. Paiement en cours ou inconnu : l'incertitude n'est jamais un refus.
-  if (facts.payment === "pending" || facts.payment === "unknown") return wait("payment not settled");
-  // 6. Remboursé avant attribution : décision produit non tranchée (D-V3-1), aucune action automatique.
-  if (facts.payment === "refunded") return { action: "hold", reason: "refunded before attribution" };
+  // 5. Paiement ou remboursement en cours, état inconnu : l'incertitude n'est jamais un refus.
+  if (facts.payment === "pending" || facts.payment === "unknown" || facts.payment === "refund_pending") {
+    return wait("payment not settled");
+  }
+  // 6. D-V3-1 : remboursement intégral définitif, aucun droit acquis → aucun nouveau droit (refus enregistré).
+  if (facts.payment === "refunded") {
+    return paymentRelated(facts.request) ? { action: "cancel", reason: "fully refunded before attribution" }
+      : { action: "hold", reason: "payment attached to an unpaid operation" };
+  }
+  // D-V3-1 : remboursement partiel ou litige → aucune action automatique, décision humaine.
+  if (facts.payment === "partially_refunded") return { action: "hold", reason: "partially refunded before attribution" };
+  if (facts.payment === "disputed") return { action: "hold", reason: "disputed before attribution" };
   if (facts.payment === "failed") {
     // 7. Paiement définitivement échoué (jamais encaissé) d'une attribution payante : refus enregistré.
     return paymentRelated(facts.request) ? { action: "cancel", reason: "payment failed" }

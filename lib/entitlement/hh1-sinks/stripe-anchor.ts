@@ -12,6 +12,24 @@
 // L'ancrage n'est jamais remplacé : une valeur différente déjà présente est
 // un conflit (alerte), pas une mise à jour.
 //
+// Complément contractuel Chef 10 (préparation vague 4) : Stripe ne garantit
+// AUCUNE écriture conditionnelle sur une métadonnée. La lecture préalable et
+// la relecture de `anchorDecision` détectent un conflit, elles ne
+// l'EMPÊCHENT pas : deux écrivains de valeurs différentes peuvent tous deux
+// lire « absent », écrire, et le dernier l'emporte. La garantie d'unicité est
+// donc portée EN AMONT par l'autorité HERITAGE :
+//   - un paiement n'est ancré que par `anchorOrderDecision`, qui exige que la
+//     décision soit celle de l'opération DÉRIVÉE de la commande payée
+//     (stripeDirectIds) ;
+//   - l'autorité ne décide qu'une fois par opération (I1) et un rang ne porte
+//     qu'une décision (I2) ;
+//   - la valeur est une fonction pure de cette décision unique.
+// Il n'existe donc qu'UNE valeur canonique possible par commande : des
+// écrivains concurrents légitimes écrivent les mêmes octets. Une autre valeur
+// ne peut venir que d'une anomalie (rang réemployé, falsification), que la
+// continuité signale (conflit, mode sûr). Réserve portée au dossier de
+// relecture et au protocole H-ANCHOR.
+//
 // Aucun runtime n'importe ce module (verrou no-runtime-import).
 import { createHash } from "node:crypto";
 import { Hh1SinkUnresolved, type Witness } from "../hh1-continuity";
@@ -121,4 +139,28 @@ export function stripeDirectIds(environment: string, orderId: string): { operati
     authorizationId: derivedId("authorization", environment, orderId),
     rightId: derivedId("right", environment, orderId),
   };
+}
+
+/**
+ * Seul point d'entrée prévu au raccordement : ancre la décision de la commande
+ * `orderId` sur son paiement. Refuse toute décision qui n'est pas celle de
+ * l'opération dérivée de cette commande, dans cet environnement : la valeur
+ * écrite est ainsi unique par commande (voir l'en-tête).
+ */
+export async function anchorOrderDecision(port: Hh1StripeAnchorPort, payment: string, entry: Signed<Decision>,
+  order: { environment: string; orderId: string }): Promise<"stored" | "exists-identical" | "conflict"> {
+  const { operationId } = stripeDirectIds(order.environment, order.orderId);
+  if (entry.value.environment !== order.environment || entry.value.operationId !== operationId) {
+    throw new Error("HH1 decision does not belong to this order");
+  }
+  return anchorDecision(port, payment, entry);
+}
+
+/**
+ * Clé d'idempotence Stripe d'une écriture d'ancrage : rejouer la même
+ * requête ne produit qu'une écriture. Elle ne protège PAS contre deux
+ * requêtes de valeurs différentes (voir l'en-tête).
+ */
+export function anchorIdempotencyKey(payment: string, entry: Signed<Decision>): string {
+  return `hh1-anchor-${createHash("sha256").update(`${payment}:${anchorValue(entry.value)}`, "utf8").digest("hex").slice(0, 48)}`;
 }

@@ -76,6 +76,30 @@ describe.runIf(Boolean(pgBin))("Vague 3, D — annulation sûre sur PostgreSQL l
     expect([...outcomes].every((o) => o === "applied" || o === "cancelled")).toBe(true);
   }, 300_000);
 
+  it("D-V3-1 — remboursement intégral reçu pendant l'achèvement d'un paiement confirmé, 6 manches : une seule issue, jamais de révocation", async () => {
+    await database.reset();
+    const t = world();
+    for (let round = 0; round < 6; round++) {
+      const request: Request = { ...issue(), origin: "stripe_direct", provenanceRef: randomUUID(), policyVersion: null };
+      await t.interrupted(request);
+      // Deux passages concurrents du réconciliateur voient deux états successifs du paiement.
+      const asPaid = decideUnresolved({ request, authority: "none", payment: "confirmed", lastFailure: null, ageMs: 0 });
+      const asRefunded = decideUnresolved({ request, authority: "none", payment: "refunded", lastFailure: null, ageMs: 0 });
+      expect([asPaid.action, asRefunded.action]).toEqual(["complete", "cancel"]);
+      await Promise.allSettled([applyUnresolved(asPaid, request, t.execute), applyUnresolved(asRefunded, request, t.execute)]);
+      const final = await state(request.operationId);
+      expect(["applied", "cancelled"]).toContain(final);
+      // Passage suivant : la décision existe, quelle qu'elle soit ; elle est re-projetée, jamais révoquée ni remplacée.
+      const later = decideUnresolved({ request, authority: final === "applied" ? "accepted" : "refused", payment: "refunded",
+        lastFailure: null, ageMs: 0 });
+      expect(later).toEqual({ action: "complete" });
+      expect(await applyUnresolved(later, request, t.execute)).toBe(final);
+      expect(await state(request.operationId)).toBe(final);
+      expect(Number(await database.sql(`select count(*) from heritage_hh1.rights where id=${sqlLiteral(request.rightId)}`)))
+        .toBe(final === "applied" ? 1 : 0);
+    }
+  }, 300_000);
+
   it("une décision confirmée n'est jamais remplacée : l'annulation ultérieure re-projette l'acceptation", async () => {
     await database.reset();
     const t = world();
