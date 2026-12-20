@@ -24,6 +24,17 @@
 // I4 Le gel est définitif dans l'époque ; une queue au-delà d'une tête gelée
 //    est une anomalie (fail-closed).
 //
+// Vague 3 (R2) — coût réduit sans affaiblir I1–I4 :
+// - cache des clés IMMUABLES (receipt, scope, rank, done) : création seule,
+//   jamais remplacées ni effacées, une valeur lue (ou prouvée écrite) ne
+//   change plus. Une ABSENCE n'est jamais mise en cache, et op/ et head, qui
+//   sont remplacés par CAS, sont toujours relus ;
+// - la tête lue pour le contrôle de gel sert d'indice à chain() : lue avant
+//   l'index, elle reste une borne inférieure valide (voir chain) ;
+// - `trustAck` (C2, prouvé en T5-B1) : un `modified:true` dispense de la
+//   relecture ; toute issue ambiguë reste relue (writeDecision, W4/W5).
+// Une instance sert une seule requête (comme son `deadline`).
+//
 // Aucun runtime n'importe ce module en vague 2 (verrou no-runtime-import).
 import { sign, type KeyObject } from "node:crypto";
 import { writeDecision, type DecisionOutcome, type DecisionStore } from "../blobs/write-decision";
@@ -45,12 +56,16 @@ export type Hh1BlobsAuthorityOptions = {
   /** Échéance de la requête en cours, transmise à chaque writeDecision. */
   deadline?: AbortSignal;
   now?: () => string;
+  /** Accepter `modified:true` sans relecture (C2). Par défaut false : relecture systématique. */
+  trustAck?: boolean;
 };
 
 type Intent = { candidateDigest: string; accepted: boolean; decidedAt: string; expiresAt: string | null };
 type OperationState = { generation: number; parametersDigest: string; intent: Intent | null };
 type StoredHead = { rank: number; digest: string | null; frozen: boolean };
 type Condition = { kind: "create" } | { kind: "replace"; expectedEtag: string };
+type HeadRead = { head: StoredHead; etag: string | null };
+const IMMUTABLE = ["receipt", "scope", "rank", "done"] as const;
 
 /** Issue inconnue (réseau, échéance) : jamais un refus ; la reprise identique tranchera. */
 export class Hh1AuthorityUnresolved extends Error {
@@ -70,6 +85,8 @@ export function hh1BlobKey(epoch: string, ...parts: string[]): string {
 
 export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
   private readonly now: () => string;
+  /** Valeurs déjà établies des clés immuables (jamais une absence). */
+  private readonly settled = new Map<string, string>();
 
   constructor(private readonly options: Hh1BlobsAuthorityOptions) {
     if (!opaqueId.test(options.epoch)) throw new Error("Invalid HH1 epoch");
@@ -85,8 +102,19 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
     return hh1BlobKey(this.options.epoch, ...parts);
   }
 
+  private immutable(key: string): boolean {
+    return IMMUTABLE.some((family) => key.startsWith(this.path(family) + "/"));
+  }
+
+  private settle(key: string, value: string): string {
+    if (this.immutable(key)) this.settled.set(key, value);
+    return value;
+  }
+
   private async load(key: string): Promise<{ data: string; etag: string | null } | null> {
     if (this.options.deadline?.aborted) throw new Hh1AuthorityUnresolved("deadline");
+    const known = this.settled.get(key);
+    if (known !== undefined) return { data: known, etag: null };
     let found: { data: string; etag?: string } | null;
     try {
       found = await this.options.store.getWithMetadata(key, strong);
@@ -94,19 +122,22 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
       // Lecture impossible (réseau, échéance) : issue inconnue, jamais un refus. Message non propagé (W8).
       throw new Hh1AuthorityUnresolved("read");
     }
-    return found === null ? null : { data: found.data, etag: found.etag ?? null };
+    if (found === null) return null;
+    this.settle(key, found.data);
+    return { data: found.data, etag: found.etag ?? null };
   }
 
   private put(key: string, value: string, condition: Condition): Promise<DecisionOutcome> {
-    return writeDecision(this.options.store, key, value, condition, { deadline: this.options.deadline });
+    return writeDecision(this.options.store, key, value, condition,
+      { deadline: this.options.deadline, trustAck: this.options.trustAck === true });
   }
 
   /** Création idempotente : rend la valeur stockée (la nôtre ou l'existante). */
   private async createOnce(key: string, value: string, step: string): Promise<string> {
     for (let attempt = 0; attempt < 2; attempt++) {
       const outcome = await this.put(key, value, { kind: "create" });
-      if (outcome.outcome === "won") return value;
-      if (outcome.outcome === "lost") return outcome.current.value;
+      if (outcome.outcome === "won") return this.settle(key, value);
+      if (outcome.outcome === "lost") return this.settle(key, outcome.current.value);
       if (outcome.outcome === "unresolved") throw new Hh1AuthorityUnresolved(step);
       // absent : rien n'est écrit, la tentative identique est sûre.
     }
@@ -118,7 +149,7 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
       this.options.signingKey).toString("hex") };
   }
 
-  private async loadHead(): Promise<{ head: StoredHead; etag: string | null }> {
+  private async loadHead(): Promise<HeadRead> {
     const found = await this.load(this.path("head"));
     if (found === null) return { head: { rank: 0, digest: null, frozen: false }, etag: null };
     const head = JSON.parse(found.data) as StoredHead;
@@ -184,11 +215,12 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
   }
 
   async admit(header: Header, authorizationId: string): Promise<Signed<Decision> | null> {
-    if ((await this.loadHead()).head.frozen) throw new Error("HH1 authority frozen");
+    const head = await this.loadHead();
+    if (head.head.frozen) throw new Error("HH1 authority frozen");
     this.assertScope(header);
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt++) {
       const current = await this.loadState(header.operationId);
-      if (current?.state.intent) return this.chain(header.operationId, current.state);
+      if (current?.state.intent) return this.chain(header.operationId, current.state, head);
       if (current ? current.state.parametersDigest !== header.parametersDigest ||
           ![current.state.generation, current.state.generation + 1].includes(header.generation) : header.generation !== 1) {
         throw new Error("HH1 stale generation or scope");
@@ -207,11 +239,12 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
   }
 
   async confirm(header: Header, candidateDigest: string, candidate: Candidate, accepted: boolean): Promise<Signed<Decision>> {
-    if ((await this.loadHead()).head.frozen) throw new Error("HH1 authority frozen");
+    const head = await this.loadHead();
+    if (head.head.frozen) throw new Error("HH1 authority frozen");
     this.assertScope(header);
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt++) {
       const current = await this.loadState(header.operationId);
-      if (current?.state.intent) return this.chain(header.operationId, current.state);
+      if (current?.state.intent) return this.chain(header.operationId, current.state, head);
       const owner = await this.load(this.path("scope", candidate.request.authorizationId));
       if (!current || current.state.generation !== header.generation || current.state.parametersDigest !== header.parametersDigest ||
           owner?.data !== header.operationId) throw new Error("HH1 stale confirmation");
@@ -226,7 +259,7 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
       const next: OperationState = { ...current.state, intent };
       const outcome = await this.put(this.path("op", header.operationId), canonical(next),
         { kind: "replace", expectedEtag: current.etag });
-      if (outcome.outcome === "won") return this.chain(header.operationId, next);
+      if (outcome.outcome === "won") return this.chain(header.operationId, next, head);
       if (outcome.outcome === "unresolved") throw new Hh1AuthorityUnresolved("confirmation");
       if (outcome.outcome === "absent") throw new Error("HH1 operation state vanished");
       // lost : une admission ou une confirmation concurrente a gagné ; relire.
@@ -303,14 +336,20 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
     }
   }
 
-  /** Insère (ou retrouve) la décision d'une opération dont l'intention est fixée. Idempotent. */
-  private async chain(operationId: string, state: OperationState): Promise<Signed<Decision>> {
+  /**
+   * Insère (ou retrouve) la décision d'une opération dont l'intention est fixée. Idempotent.
+   * `hint` : une tête lue plus tôt dans la même requête, toujours AVANT la lecture de l'index ci-dessous.
+   */
+  private async chain(operationId: string, state: OperationState, hint?: HeadRead): Promise<Signed<Decision>> {
     const intent = state.intent!;
     // Ordre impératif : la tête AVANT l'index. Tous les rangs ≤ head.rank ont
     // leur `done` (I3) et `done` n'est jamais effacé : un index absent lu après
     // la tête prouve que l'opération n'occupe aucun rang ≤ head.rank, donc que
     // le parcours depuis head.rank + 1 la trouvera si elle est déjà chaînée.
-    const { head } = await this.loadHead();
+    // Une tête plus ancienne (l'indice) n'est qu'une borne plus basse : le
+    // raisonnement tient, le parcours est seulement plus long.
+    const read = hint ?? await this.loadHead();
+    const { head } = read;
     const indexed = await this.load(this.path("done", operationId));
     if (indexed) {
       const found = await this.entry(Number(indexed.data));
@@ -318,7 +357,7 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
       // Reprise : la tête a pu rester en retard si son avance avait été interrompue.
       if (head.rank < found.value.rank) {
         await this.indexTail(head.rank, found.value.rank);
-        await this.advanceHead(found.value.rank, digest(canonical(found.value)));
+        await this.advanceHead(found.value.rank, digest(canonical(found.value)), read);
       }
       return found;
     }
@@ -346,14 +385,15 @@ export class Hh1BlobsAuthority implements Hh1Authority, Hh1Receipts {
       else { previous = winner; rank++; }
     }
     await this.indexTail(head.rank, rank);
-    await this.advanceHead(rank, digest(canonical(mine.value)));
+    await this.advanceHead(rank, digest(canonical(mine.value)), read);
     return mine;
   }
 
   /** Avance la tête jusqu'à `rank` (jamais en arrière). Échec sans gravité : la tête est un indice. */
-  private async advanceHead(rank: number, entryDigest: string): Promise<void> {
+  private async advanceHead(rank: number, entryDigest: string, hint?: HeadRead): Promise<void> {
     for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt++) {
-      const { head, etag } = await this.loadHead();
+      // Premier essai sur l'etag déjà lu : s'il est périmé, le CAS échoue et la tête est relue.
+      const { head, etag } = attempt === 0 && hint ? hint : await this.loadHead();
       if (head.rank >= rank || head.frozen) return;
       const next: StoredHead = { rank, digest: entryDigest, frozen: false };
       const outcome = await this.put(this.path("head"), canonical(next),

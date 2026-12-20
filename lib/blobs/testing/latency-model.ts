@@ -113,19 +113,58 @@ export function monthlyComputeCredits(p: CostParameters = DEFAULT_COST): {
   return { decisions, dailyCheck, reconciliations, total: decisions + dailyCheck + reconciliations };
 }
 
+/** Vague 2 (historique, réserve R2) : 7 écritures, 23 lectures fortes, avant les optimisations de vague 3. */
+export const HH1_DECISION_CALLS_V2 = { writes: 7, strongReads: 23 } as const;
+
 /**
- * Vague 2 — appels Blobs mesurés d'une décision HH1 complète par l'adaptateur
+ * Vague 3 — appels Blobs mesurés d'une décision HH1 complète par l'adaptateur
  * (admission, reçu, confirmation, chaînage, index, tête, relecture du reçu par
- * Hh1Durability) : verrouillé par lib/entitlement/hh1-budget.test.ts.
+ * Hh1Durability), après cache des clés immuables et réemploi de la tête :
+ * verrouillé par lib/entitlement/hh1-budget.test.ts, dans les deux modes.
  */
-export const HH1_DECISION_CALLS = { writes: 7, strongReads: 23 } as const;
+export const HH1_DECISION_CALLS = { writes: 7, strongReads: 16 } as const;
+/** Même parcours avec `trustAck` : les 7 accusés `modified:true` dispensent de leur relecture. */
+export const HH1_DECISION_CALLS_TRUST_ACK = { writes: 7, strongReads: 9 } as const;
 
 /**
  * Durée d'une décision, appels séquentiels, aux latences T5-B1 (fonctions
- * us-east-2 → Blobs eu-central-1). `trustAck` supprime la relecture des 7
- * écritures acceptées (C2, prouvé en réel : 960 accusés, 0 contredit).
+ * us-east-2 → Blobs eu-central-1). `trustAck` : C2, prouvé en réel (960
+ * accusés, 0 contredit) ; une issue ambiguë reste toujours relue.
  */
 export function hh1DecisionMs(percentile: "p50" | "p99", options: { trustAck?: boolean } = {}): number {
-  const reads = HH1_DECISION_CALLS.strongReads - (options.trustAck ? HH1_DECISION_CALLS.writes : 0);
-  return HH1_DECISION_CALLS.writes * MEASURED.write[percentile] + reads * MEASURED.strongRead[percentile];
+  const calls = options.trustAck ? HH1_DECISION_CALLS_TRUST_ACK : HH1_DECISION_CALLS;
+  return calls.writes * MEASURED.write[percentile] + calls.strongReads * MEASURED.strongRead[percentile];
+}
+
+/**
+ * HYPOTHÈSES, NON MESURÉES (H-SUPA) : latences Supabase depuis une fonction
+ * Netlify, région non colocalisée, du même ordre que les mesures Blobs
+ * inter-régions. À qualifier en B2.6, jamais présentées comme une mesure.
+ */
+export const ASSUMED_SUPABASE = {
+  rpc: { p50: 120, p99: 450 },
+  storageUpload: { p50: 200, p99: 700 },
+} as const;
+
+export type SupabaseLatency = { rpc: { p50: number; p99: number }; storageUpload: { p50: number; p99: number } };
+
+/**
+ * Chemin utilisateur complet, vague 3 (docs/hh1-t5b2-vague3.md §4) :
+ * réservation SQL → décision HH1 → copies S2 et S3 EN PARALLÈLE (la décision
+ * et le reçu sont déjà en cache : aucun appel Blobs de plus) → application
+ * SQL. Somme de percentiles : borne pessimiste, pas une distribution.
+ */
+export function hh1UserPathMs(percentile: "p50" | "p99",
+  options: { trustAck?: boolean; supabase?: SupabaseLatency } = {}): number {
+  const supabase = options.supabase ?? ASSUMED_SUPABASE;
+  const reserve = supabase.rpc[percentile];
+  const copies = Math.max(supabase.storageUpload[percentile], supabase.rpc[percentile]);
+  const apply = supabase.rpc[percentile];
+  return reserve + hh1DecisionMs(percentile, options) + copies + apply;
+}
+
+/** Appels facturables d'une décision (coût proportionnel à l'activité, arbitrage 5). */
+export function hh1CallsPerDecision(options: { trustAck?: boolean } = {}) {
+  const blobs = options.trustAck ? HH1_DECISION_CALLS_TRUST_ACK : HH1_DECISION_CALLS;
+  return { blobsWrites: blobs.writes, blobsStrongReads: blobs.strongReads, sqlCalls: 3, storageUploads: 1 };
 }

@@ -23,9 +23,11 @@ function world(): World {
   return { epoch: randomUUID(), keyId: "test-key", encryptionKey: randomBytes(32), signingKey: pair.privateKey,
     publicKey: pair.publicKey, store: `hh1-${randomUUID()}` };
 }
+/** Vague 3 : toute la suite tourne dans les deux modes d'écriture (relecture systématique, puis trustAck). */
+let trustAckMode = false;
 function authority(w: World, store: DecisionStore = emulator.store(w.store), extra: { deadline?: AbortSignal } = {}) {
   return new Hh1BlobsAuthority({ environment, epoch: w.epoch, keyId: w.keyId, encryptionKey: w.encryptionKey,
-    signingKey: w.signingKey, store, now: () => "2026-02-01T12:00:00.000Z", ...extra });
+    signingKey: w.signingKey, store, now: () => "2026-02-01T12:00:00.000Z", trustAck: trustAckMode, ...extra });
 }
 
 const issue = (): Request => ({
@@ -68,6 +70,53 @@ async function verifyChain(a: Hh1BlobsAuthority, w: World) {
   expect(head.digest).toBe(previous);
   return { rank: head.rank, operations };
 }
+
+describe.each([false, true])("mode trustAck=%s", (trustAck) => {
+beforeAll(() => { trustAckMode = trustAck; });
+
+describe("Vague 3 — cache des clés immuables : jamais une absence, jamais op/ ni head", () => {
+  const counting = (inner: DecisionStore) => {
+    const reads: string[] = [];
+    const store: DecisionStore = {
+      set: (key, value, options) => inner.set(key, value, options),
+      getWithMetadata: (key, options) => { reads.push(key); return inner.getWithMetadata(key, options); },
+    };
+    return { store, reads };
+  };
+
+  it("une absence lue n'est pas retenue : la décision prise ensuite par une autre instance est vue", async () => {
+    const w = world();
+    const request = issue();
+    const watcher = authority(w);
+    expect(await watcher.decision(request.operationId)).toBeNull();
+    const decided = await decide(authority(w), w, request);
+    expect(await watcher.decision(request.operationId)).toEqual(decided);
+  });
+
+  it("la tête et l'état d'opération, remplacés par CAS, sont relus à chaque fois", async () => {
+    const w = world();
+    const watcher = authority(w);
+    await decide(authority(w), w, issue());
+    expect(verifySigned("head", await watcher.head(randomUUID()), w.publicKey).rank).toBe(1);
+    await decide(authority(w), w, issue());
+    expect(verifySigned("head", await watcher.head(randomUUID()), w.publicKey).rank).toBe(2);
+  });
+
+  it("une valeur immuable établie n'est plus relue ; une clé mutable l'est toujours", async () => {
+    const w = world();
+    const request = issue();
+    await decide(authority(w), w, request);
+    const { store, reads } = counting(emulator.store(w.store));
+    const a = authority(w, store);
+    const reference = `${w.epoch}/${request.operationId}/1`;
+    const first = await a.read(reference);
+    expect(await a.read(reference)).toBe(first);
+    expect(reads.filter((key) => key.includes("/receipt/"))).toHaveLength(1);
+    await a.decision(request.operationId);
+    await a.decision(request.operationId);
+    expect(reads.filter((key) => key.endsWith(`/op/${request.operationId}`))).toHaveLength(2);
+  });
+});
 
 describe("CR-3.2 / CR-3.3 — concurrence", () => {
   it("20 opérations distinctes confirmées en parallèle par 20 instances : rangs 1..20, sans trou ni doublon", async () => {
@@ -352,4 +401,5 @@ describe("CR-3.7 et intégration B2.5", () => {
     const crossed = (await authority(epochs[0]).at(1))!;
     expect(() => ring.assertDecision({ ...crossed, value: { ...crossed.value, epoch: epochs[1].epoch } })).toThrow();
   });
+});
 });

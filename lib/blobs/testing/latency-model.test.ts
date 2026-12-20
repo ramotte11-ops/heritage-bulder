@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_COST, HH1_DECISION_CALLS, hh1DecisionMs, LIMITS, MEASURED, PATHS, fitsLimit, monthlyComputeCredits, pathWorstCaseMs, reconcilerGuaranteedBatch,
+import { ASSUMED_SUPABASE, DEFAULT_COST, HH1_DECISION_CALLS, HH1_DECISION_CALLS_TRUST_ACK, HH1_DECISION_CALLS_V2, hh1CallsPerDecision, hh1DecisionMs, hh1UserPathMs, LIMITS, MEASURED, PATHS, fitsLimit, monthlyComputeCredits, pathWorstCaseMs, reconcilerGuaranteedBatch,
   RECONCILER, sdkCallWorstCaseMs, tailAfterDeadlineMs, writeDecisionTypicalMs, writeDecisionWorstCaseMs } from "./latency-model";
 
 const call = { attemptTimeoutMs: 3_000 };
@@ -67,18 +67,55 @@ describe("B2.7 — modèle de coût mensuel", () => {
   });
 });
 
-describe("Vague 2 — budget réel d'une décision HH1 (réserve chiffrée)", () => {
+describe("Vague 2 — budget réel d'une décision HH1 (réserve chiffrée, historique)", () => {
   it("7 écritures et 23 lectures fortes : ≈ 8,5 s en p50 et ≈ 10,2 s en p99 aux latences T5-B1 inter-régions", () => {
-    expect(HH1_DECISION_CALLS).toEqual({ writes: 7, strongReads: 23 });
-    expect(hh1DecisionMs("p50")).toBe(8_469);
-    expect(hh1DecisionMs("p99")).toBe(10_163);
-    // Le p99 dépasse l'échéance utilisateur de 10 s : « confirmation en cours », jamais un refus.
-    expect(hh1DecisionMs("p99")).toBeGreaterThan(PATHS[0].deadlineMs);
+    expect(HH1_DECISION_CALLS_V2).toEqual({ writes: 7, strongReads: 23 });
+    const ms = (p: "p50" | "p99") => 7 * MEASURED.write[p] + 23 * MEASURED.strongRead[p];
+    expect(ms("p50")).toBe(8_469);
+    expect(ms("p99")).toBe(10_163);
+    expect(ms("p99")).toBeGreaterThan(PATHS[0].deadlineMs);
+  });
+});
+
+describe("Vague 3 — R2 traitée : nouveau modèle (estimation, pas une mesure)", () => {
+  it("décision seule : 7 écritures et 16 lectures fortes, ≈ 6,3 s en p50 et ≈ 7,8 s en p99", () => {
+    expect(HH1_DECISION_CALLS).toEqual({ writes: 7, strongReads: 16 });
+    expect(hh1DecisionMs("p50")).toBe(6_292);
+    expect(hh1DecisionMs("p99")).toBe(7_790);
   });
 
-  it("levier trustAck (C2) : ≈ 6,3 s en p50, ≈ 7,8 s en p99, sous l'échéance", () => {
-    expect(hh1DecisionMs("p50", { trustAck: true })).toBe(6_292);
-    expect(hh1DecisionMs("p99", { trustAck: true })).toBe(7_790);
-    expect(hh1DecisionMs("p99", { trustAck: true })).toBeLessThan(PATHS[0].deadlineMs);
+  it("décision seule avec trustAck : 9 lectures fortes, ≈ 4,1 s en p50 et ≈ 5,4 s en p99", () => {
+    expect(HH1_DECISION_CALLS_TRUST_ACK).toEqual({ writes: 7, strongReads: 9 });
+    expect(hh1DecisionMs("p50", { trustAck: true })).toBe(4_115);
+    expect(hh1DecisionMs("p99", { trustAck: true })).toBe(5_417);
+  });
+
+  it("chemin utilisateur complet (réservation, décision, copies S2 ∥ S3, application) : p99 sous 10 s", () => {
+    expect(hh1UserPathMs("p50")).toBe(120 + 6_292 + 200 + 120);
+    expect(hh1UserPathMs("p99")).toBe(450 + 7_790 + 700 + 450);
+    expect(hh1UserPathMs("p99")).toBe(9_390);
+    expect(hh1UserPathMs("p99")).toBeLessThan(PATHS[0].deadlineMs);
+    expect(hh1UserPathMs("p99", { trustAck: true })).toBe(7_017);
+  });
+
+  it("sensibilité : avec des latences Supabase doublées, seul trustAck garde le p99 sous 10 s", () => {
+    const doubled = { rpc: { p50: 240, p99: 900 }, storageUpload: { p50: 400, p99: 1_400 } };
+    expect(ASSUMED_SUPABASE.rpc.p99 * 2).toBe(doubled.rpc.p99);
+    expect(hh1UserPathMs("p99", { supabase: doubled })).toBeGreaterThan(PATHS[0].deadlineMs);
+    expect(hh1UserPathMs("p99", { supabase: doubled, trustAck: true })).toBeLessThan(PATHS[0].deadlineMs);
+  });
+
+  it("crédits Netlify au modèle pour 1 000 décisions par mois (durée p50 du chemin utilisateur) : ≈ 21, ≈ 15 avec trustAck", () => {
+    const credits = (trustAck: boolean) => monthlyComputeCredits({ ...DEFAULT_COST, secondsPerDecision: hh1UserPathMs("p50", { trustAck }) / 1_000 });
+    expect(Math.round(credits(false).total)).toBe(21);
+    expect(Math.round(credits(true).total)).toBe(15);
+    // Linéaire : dix fois plus de décisions, environ dix fois le poste « décisions ».
+    const tenfold = monthlyComputeCredits({ ...DEFAULT_COST, decisionsPerMonth: 10_000, secondsPerDecision: hh1UserPathMs("p50") / 1_000 });
+    expect(tenfold.decisions / credits(false).decisions).toBeCloseTo(10, 6);
+  });
+
+  it("coût par décision proportionnel à l'activité", () => {
+    expect(hh1CallsPerDecision()).toEqual({ blobsWrites: 7, blobsStrongReads: 16, sqlCalls: 3, storageUploads: 1 });
+    expect(hh1CallsPerDecision({ trustAck: true }).blobsStrongReads).toBe(9);
   });
 });
