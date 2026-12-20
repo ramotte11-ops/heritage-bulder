@@ -62,9 +62,8 @@ export function commerceCheckoutRuntime(env: Env = process.env): CheckoutService
 }
 
 /**
- * Point d'entrée de la tâche de rapprochement, pour une FUTURE fonction
- * planifiée. Aucune fonction Netlify ne l'appelle dans ce dépôt (mise en
- * service : GO PO).
+ * Point d'entrée du rapprochement, appelé par la fonction planifiée
+ * Netlify commerce-reconcile (10-C, mode test exclusivement).
  */
 /**
  * 10-C.1-I — compatibilité avec la restauration sécurisée du Chef 11

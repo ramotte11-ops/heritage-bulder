@@ -62,6 +62,13 @@ describe("signature (B3)", () => {
     const signed = event({}, { timestamp: NOW / 1000 - 300 });
     expect(verifyStripeSignature({ rawBody: signed.payload, header: signed.header, secrets: [SECRET], nowMs: NOW }).ok).toBe(true);
   });
+  it("refuses ambiguous timestamps even when the SDK would validate the last signature", () => {
+    const signed = event({}, { timestamp: NOW / 1000 + 301 });
+    const header = `t=${NOW / 1000},${signed.header}`;
+    expect(verifyStripeSignature({ rawBody: signed.payload, header, secrets: [SECRET], nowMs: NOW })).toEqual({ ok: false, reason: "malformed" });
+    const h = event();
+    expect(verifyStripeSignature({ rawBody: h.payload, header: `t=${NOW / 1000},${h.header}`, secrets: [SECRET], nowMs: NOW })).toEqual({ ok: false, reason: "malformed" });
+  });
   it("refuses an altered body, a missing or malformed header", () => {
     const signed = event();
     expect(verifyStripeSignature({ rawBody: `${signed.payload} `, header: signed.header, secrets: [SECRET], nowMs: NOW }).ok).toBe(false);

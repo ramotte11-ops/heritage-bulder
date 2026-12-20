@@ -3,7 +3,7 @@ import type { AppliedQuote } from "@/lib/commerce/pricing/price-registry";
 import { CommerceRepositoryError, type CommerceRepository, type PresentedPrice, type PriceSnapshot } from "./commerce-repository";
 import type { CommerceCheckoutConfig } from "./config";
 import type { PaymentSync } from "./payment-sync";
-import { isProviderError, type PaymentProvider, type ProviderPrice } from "./provider";
+import { isCoherentCreatedCheckoutSession, isProviderError, type PaymentProvider, type ProviderPrice } from "./provider";
 
 /**
  * SERVER ONLY. 10-C.1-B (B2) — création et réutilisation sécurisées des
@@ -130,14 +130,7 @@ export function createCheckoutService({ config, provider, repository, sync }: Ch
       if (firstCall) await repository.markUnknown(orderId, isProviderError(error) ? `provider_${error.kind}` : "provider_unexpected");
       return { status: "in_progress", reason: "creation_pending" };
     }
-    const coherent =
-      created.clientReferenceId === orderId &&
-      created.livemode === (config.environment === "live") &&
-      created.expiresAt === params.expires_at &&
-      typeof created.url === "string" &&
-      created.url.startsWith("https://") &&
-      /^cs_(test|live)_[A-Za-z0-9]+$/.test(created.id);
-    if (!coherent || created.url === null) {
+    if (!isCoherentCreatedCheckoutSession(created, orderId, params.expires_at, config.environment)) {
       // Une session existe peut-être, mais rien n'en est conclu : incertaine.
       if (firstCall) await repository.markUnknown(orderId, "response_inconsistent");
       return { status: "in_progress", reason: "creation_pending" };

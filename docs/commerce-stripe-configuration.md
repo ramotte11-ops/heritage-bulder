@@ -27,7 +27,7 @@ Une configuration demandée mais invalide est journalisée **par noms de variabl
 | `NEXT_PUBLIC_SITE_URL` | création | Origine https (http seulement sur localhost) des adresses de retour |
 | `HERITAGE_CHECKOUT` | création | `enabled` pour ouvrir |
 | `HERITAGE_STRIPE_WEBHOOK` | webhook | `enabled` pour ouvrir |
-| `HERITAGE_COMMERCE_RECONCILE` | rapprochement | `enabled` pour ouvrir (aucune fonction planifiée n'existe encore) |
+| `HERITAGE_COMMERCE_RECONCILE` | rapprochement | `enabled` pour ouvrir (fonction planifiée 10-C, mode test exclusivement) |
 | `HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS` | rapprochement | Facultatif (10-C.1-B-R1, R2) : durée d'une exécution en secondes entières, de 5 à 25 ; défaut 20 |
 | `HERITAGE_COMMERCE_ABSENCE_PROOF` | rapprochement | Facultatif (R3), **à laisser vide**. `trusted` permet à un inventaire complet et cohérent de libérer une commande **live** incertaine. Sur GO PO seulement, une fois H-INV levée par la recette réelle |
 
@@ -61,7 +61,7 @@ Tout autre droit est à refuser.
 
 ## Exploitation
 
-- Tâche de rapprochement : `scheduledCommerceReconcile()` (`lib/commerce/stripe/runtime.ts`), prévue pour une future fonction planifiée (sur GO PO). Aucune fonction planifiée n'est créée dans ce dépôt.
-- Durée (R2) : une fonction planifiée Netlify est arrêtée à **30 s**, valeur non configurable, sur tous les plans. Cette limite a été relevée par la mission VID en novembre 2026 (`docs/video-hosting-mise-en-service.md`). Elle n'a **pas** pu être reconfirmée en 10-C.1-B-R1 : la documentation Netlify n'était pas joignable depuis l'environnement de travail. À reconfirmer au GO (H-NETLIFY). Le budget par défaut (20 s, dont 4 s de réserve finale) s'y tient avec 10 s de marge.
+- Tâche de rapprochement 10-C : `netlify/functions/commerce-reconcile.mts` appelle `scheduledCommerceReconcile()` toutes les cinq minutes (UTC), sur un déploiement publié de contexte production et exclusivement lorsque `HERITAGE_COMMERCE_ENVIRONMENT=test`. Le runtime exige aussi son interrupteur et sa configuration existants. La recette distante nécessite un environnement de test isolé et un GO de publication. Les previews et le mode live restent fermés pour cette mission.
+- Durée (R2) : le [contrat Netlify des fonctions planifiées](https://docs.netlify.com/build/functions/scheduled-functions/) confirme le 18 décembre 2026 la limite non configurable de **30 s**. Le budget par défaut (20 s, dont 4 s de réserve finale) conserve 10 s de marge.
 - Restauration (10-C.1-I) : pendant une restauration du Chef 11 non libérée, la tâche de rapprochement ne fait rien (`recovery_locked`) et le webhook répond 503 (`proxy.ts`). Les sessions et les événements restent chez Stripe et sont repris après la libération.
 - Journaux : codes courts uniquement (`commerce_reconcile`, `commerce_inventory`, `commerce_config_incomplete`). Jamais de secret, d'adresse, de corps d'événement ni de donnée de paiement.

@@ -91,6 +91,23 @@ export interface ProviderCreatedSession {
   livemode: boolean;
 }
 
+/** Même contrôle avant enregistrement d'une session créée ou rejouée. */
+export function isCoherentCreatedCheckoutSession(
+  session: ProviderCreatedSession,
+  orderId: string,
+  expectedExpiresAt: unknown,
+  environment: "test" | "live",
+): session is ProviderCreatedSession & { url: string } {
+  return session.clientReferenceId === orderId
+    && session.livemode === (environment === "live")
+    && session.expiresAt === expectedExpiresAt
+    && Number.isSafeInteger(session.expiresAt)
+    && typeof session.url === "string"
+    && session.url.startsWith("https://checkout.stripe.com/")
+    && /^cs_(test|live)_[A-Za-z0-9]+$/.test(session.id)
+    && session.id.startsWith(`cs_${environment}_`);
+}
+
 export interface ProviderCharge {
   id: string;
   status: string;
