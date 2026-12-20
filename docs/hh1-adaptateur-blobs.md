@@ -1,6 +1,7 @@
 # HH1 — Spécification de l'adaptateur Netlify Blobs (lot B2.3)
 
 **Vague 2 :** implémentée en isolé ; écarts et précisions dans `docs/hh1-t5b2-vague2.md` §2 (ils prévalent sur ce document).
+**Vague 3 :** coût réduit (cache des clés immuables, réemploi de la tête, option `trustAck`) et copies requises avant tout effet ; voir `docs/hh1-t5b2-vague3.md` §4–5 (prévaut sur ce document).
 **Statut :** spécification de vague 1. L'implémentation est prévue en **vague 2**, dans
 `lib/entitlement/hh1-authority-blobs*.ts`. Aucun code runtime en vague 1.
 **Contrats préservés :** les ports `Hh1Authority` et `Hh1Receipts` de `lib/entitlement/hh1-durability.ts`, ainsi

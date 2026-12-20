@@ -1,6 +1,7 @@
 # HH1 — Spécification de la continuité, de la détection et de la reconstruction (lot B2.4)
 
 **Vague 2 :** implémentée en isolé ; écarts et précisions dans `docs/hh1-t5b2-vague2.md` §2 (ils prévalent sur ce document).
+**Vague 3 :** puits réels S2 et S3, ancrages Stripe, migration S3 **rédigée, non appliquée** (CR-4.4), témoin d'anti-retour et limites d'indépendance ; voir `docs/hh1-t5b2-vague3.md` §2–3 (prévaut sur ce document).
 **Statut :** spécification de vague 1. Le cœur algorithmique (`checkContinuity`, `rebuild`, puits en mémoire)
 est prévu en **vague 2**, dans `lib/entitlement/hh1-continuity*.ts`. Les puits réels (Supabase B Storage, copie en
 base, ancrage Stripe) attendent l'**arbitrage 2** (vague 3). Aucune migration n'est rédigée en vague 1.
