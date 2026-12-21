@@ -22,6 +22,7 @@ import {
   type ActivationState, type ExportAttestation,
 } from "./activation";
 import type { KeyConsumptionDeps } from "./key-consumption";
+import { claimKeyPath, grantPath, isJournalUuid, readStrong, termPath, type GrantSource } from "./premium-journal";
 import { recentDays, recoverJournal, routineRecovery, type RecoveryReport } from "./recovery";
 import { supabasePremiumEngine } from "./supabase-engine";
 import { supabasePremiumReadModel } from "./supabase-read-model";
@@ -141,4 +142,31 @@ export function exportSummary(run: ExportRun) {
     anomalies: a.report.anomalies, unresolved: a.report.unresolved,
     exceptions: a.exceptions.map((e) => ({ ref: e.ref, reason: e.reason, decided: e.decision !== null })),
   };
+}
+
+export type InspectTarget =
+  | { kind: "key"; entitlementId: string }
+  | { kind: "grant"; source: GrantSource; externalReference: string }
+  | { kind: "term"; memorialId: string };
+
+export function parseInspectTarget(args: readonly string[]): InspectTarget {
+  const [kind, a, b] = args;
+  if (kind === "key" && isJournalUuid(a) && b === undefined) return { kind, entitlementId: a };
+  if (kind === "term" && isJournalUuid(a) && b === undefined) return { kind, memorialId: a };
+  if (kind === "grant" && (a === "direct_payment" || a === "admin") && typeof b === "string" && b.length > 0 && b.length <= 255) {
+    return { kind, source: a, externalReference: b };
+  }
+  throw new Error("usage: inspect key <entitlementId> | inspect term <memorialId> | inspect grant direct_payment|admin <référence>");
+}
+
+/** Lecture seule d'une entrée du journal, pour la qualification ; empreintes de clé masquées. */
+export async function inspectJournal(ctx: Pick<OperatorContext, "deps">, target: InspectTarget):
+  Promise<{ path: string; present: boolean; entry: unknown }> {
+  const path = target.kind === "key" ? claimKeyPath(target.entitlementId)
+    : target.kind === "term" ? termPath(target.memorialId) : grantPath(target.source, target.externalReference);
+  const stored = await readStrong(ctx.deps.store, path);
+  if (stored === null) return { path, present: false, entry: null };
+  const entry = JSON.parse(stored.data, (key, value) =>
+    (/keyhash/i.test(key) && typeof value === "string" ? "[masquée]" : value)) as unknown;
+  return { path, present: true, entry };
 }

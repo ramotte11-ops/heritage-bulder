@@ -6,9 +6,12 @@
 //   status <exportId>           l'export peut-il mettre le journal en service ?
 //   settle                      solde des opérations interrompues (avant retour arrière)
 //   revoke <exportId> <motif>   révocation définitive de l'export (retour arrière)
+//   inspect key <droit> | term <hommage> | grant direct_payment|admin <référence>
+//                               lecture seule d'une entrée (qualification), empreintes masquées
 // Procédure complète : docs/s2-journal-premium.md §6. N'imprime aucun secret.
 import { readFileSync } from "node:fs";
-import { exportStatus, exportSummary, operatorContext, revokeInitialExport, runInitialExport, settleJournal } from "../../lib/premium-journal/operator.ts";
+import { exportStatus, exportSummary, inspectJournal, operatorContext, parseInspectTarget, revokeInitialExport, runInitialExport,
+  settleJournal } from "../../lib/premium-journal/operator.ts";
 
 const print = (value) => process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 
@@ -37,8 +40,13 @@ async function main(argv) {
       print({ revoked: args[0], result });
       return result === "written" ? 0 : 1;
     }
+    case "inspect": {
+      const result = await inspectJournal(ctx, parseInspectTarget(args));
+      print(result);
+      return result.present ? 0 : 1;
+    }
     default:
-      throw new Error("usage: export [decisions.json] | status <exportId> | settle | revoke <exportId> <motif>");
+      throw new Error("usage: export [decisions.json] | status <exportId> | settle | revoke <exportId> <motif> | inspect …");
   }
 }
 

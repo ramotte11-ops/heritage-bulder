@@ -136,7 +136,8 @@ absente, portail ouvert, fichier de décisions illisible). Rien de secret n'est 
 1. **Fermer le portail** : retirer `HERITAGE_RECOVERY_RELEASE` du site `hommages` (production) et redéployer.
    Contrôle : la page d'accueil de production répond 503 « Service temporairement indisponible. ».
 2. **Migrations distantes sur B** : `20261221090000_chef10_s2b_premium_journal.sql` puis
-   `20261221120000_chef14_s2r1_premium_access_events_read.sql`, SHA-256 vérifiés avant application.
+   `20261221120000_chef14_s2r1_premium_access_events_read.sql`, par le paquet SQL Editor du §7.2 (empreintes
+   vérifiées par chaque bloc).
 3. **Déployer le code S2** avec `HERITAGE_PREMIUM_JOURNAL` non posé (portail toujours fermé).
 4. **Export** : `export` sans fichier. Lire le résumé : `succeeded`, `anomalies`, `unresolved`, `exceptions`.
    - `unresolved` non vide ou énumération `incomplete` : relancer `export` (idempotent).
@@ -170,3 +171,70 @@ absente, portail ouvert, fichier de décisions illisible). Rien de secret n'est 
 - La sonde vérifie la page d'accueil publique ; elle ne prouve pas l'absence d'un autre point d'entrée hors
   `proxy.ts` (les tâches planifiées vérifient elles-mêmes le portail).
 - Chaque intervention exige un jeton Blobs d'opérateur créé puis révoqué (aucune maintenance récurrente).
+
+## 7. Intégration et qualification opérationnelle (GO QG du 21 décembre 2026)
+
+### 7.1 Intégration GitHub
+
+PR `claude/s2-raccordement` → `main` (avance rapide depuis `27e1126`). Contrôles obligatoires : job CI
+« Lint · Test · Types » et « PostgreSQL jetable » (`db:test`, toutes les migrations dont S2). La fusion relève de
+l'autorisation PO. Le déploiement publié de `hommages` est **verrouillé** (`locked`, publication automatique
+arrêtée) : la fusion construit un déploiement de `main` sans le publier.
+
+### 7.2 Paquet SQL Editor B (`supabase/installation/s2-sql-editor/`)
+
+| Fichier | Rôle | Attendu |
+| --- | --- | --- |
+| `00_etat_avant_installation.sql` | état de l'historique (lecture seule) | uniquement OK |
+| `00b_test_transport.sql` | les deux textes arrivent intacts | 2 OK |
+| `supabase/verifications/chef14_s2_preflight.sql` | départ 90 versions, corps et contraintes remplacés identiques au dépôt, données compatibles | 12 OK, 4 INFO (à noter) |
+| `01_installation_20261221090000_chef10_s2b_premium_journal.sql` | S2-B, tout ou rien | « OK — étape 1/2 » |
+| `02_installation_20261221120000_chef14_s2r1_premium_access_events_read.sql` | S2-R1, tout ou rien | « OK — étape 2/2 » |
+| `supabase/verifications/chef14_s2_postflight.sql` | corps, sécurité, droits par rôle, contraintes, index, aucune donnée réécrite | 36 OK, 4 INFO **identiques** au préflight |
+| `99_etat_apres_installation.sql` | historique et empreintes enregistrées | uniquement OK |
+
+Aucun bloc de retour arrière : le retour arrière S2 garde le schéma (§6). Générés par
+`scripts/db/build-sql-editor-installation.py --lot s2` ; essai local : `bash scripts/db/test-s2-sql-editor-installation.sh`
+(refus ordre, double application, texte altéré, objet présent, corps divergent ; équivalence stricte avec `psql -f`,
+droits compris ; données existantes intactes). Compatibilité du runtime publié `27e1126` avec le schéma migré :
+sa suite `db:test` complète rejouée avec les deux migrations ajoutées (retour au déploiement précédent possible).
+
+### 7.3 Points d'entrée sensibles (qualification de la suspension)
+
+Portail fermé, chacun doit répondre 503 « Service temporairement indisponible. » : `/`, `/activate`,
+`/owner/cle`, `/admin`, `POST /api/stripe/webhook` (Stripe rejouera), `POST /api/mux/webhook`,
+`/api/etsy/callback`, une action serveur (`POST /owner/...`). Hors `proxy.ts`, seules les tâches planifiées
+`commerce-reconcile` et `media-sweep`, qui consultent elles-mêmes le portail (`recovery_locked`, journaux Netlify).
+
+### 7.4 Interventions PO regroupées
+
+**Session 1 — fusion, fermeture, déploiement, migrations** (dans cet ordre) :
+1. Fusionner la PR (contrôles verts).
+2. Netlify `hommages`, production : **copier en lieu sûr** la valeur de `HERITAGE_RECOVERY_RELEASE`, puis la
+   retirer ; vérifier que `HERITAGE_PREMIUM_JOURNAL` n'est pas posé.
+3. Lancer un déploiement de `main` (« Trigger deploy »), puis **le publier manuellement** ; la publication reste
+   verrouillée ensuite.
+4. Signal à l'agent : sondes du §7.3 (étape 3), depuis l'extérieur, sans identifiant.
+5. SQL Editor du projet B : paquet du §7.2 dans l'ordre ; transmettre chaque tableau.
+
+**Session 2 — export et mise en service** (poste opérateur, §6) :
+6. Jeton Blobs d'intervention ; `export` puis `export decisions.json` jusqu'au code 0 ; transmettre les résumés.
+7. Poser `HERITAGE_PREMIUM_JOURNAL=enabled`, `HERITAGE_PREMIUM_JOURNAL_EXPORT=<exportId>`, remettre
+   `HERITAGE_RECOVERY_RELEASE` (même valeur), redéployer et publier manuellement.
+
+**Session 3 — recette** (site ouvert, Stripe **test** uniquement) :
+8. Activation d'une clé de recette sur un hommage de test ; conversion « J'ai une clé » ; ressaisie refusée.
+9. Paiement Stripe test (carte de test) d'un hommage gratuit de test.
+10. `inspect key <droit>`, `inspect grant direct_payment stripe:<cs_test_…>`, `inspect term <hommage>` et
+    `chef14_s2_qualification.sql` : l'agent compare dates et unicité.
+11. Retour arrière réel (§6) : fermer, `settle`, `revoke`, retirer les deux variables, rouvrir ; vérifier que les
+    droits de l'essai restent acquis et que les parcours antérieurs fonctionnent. Réactivation éventuelle par un
+    nouvel export, sur décision QG.
+
+### 7.5 Ce qui n'est pas rejoué en réel
+
+- **Restauration de B** : aucune restauration réelle (destructive pour la production, coût). La récupération des
+  droits après restauration est qualifiée sur base jetable : `sql-integration.test.ts` (recréation de la base depuis
+  une copie, rejeu du journal) et banc Codex (rejeu daté, échéance, suppression non ressuscitée).
+- **HH1 géré** : la porte HH1 est fermée en production ; croisement Stripe/HH1 qualifié par le banc Codex
+  (« courses Stripe/HH1 et clé historique ») et `db:test`.

@@ -6,9 +6,9 @@ import { startBlobsEmulator, type BlobsEmulator } from "@/lib/blobs/testing/blob
 import { activationState, exportReportPath, exportRevocationPath, probeSuspension } from "./activation";
 import type { PremiumReadModel } from "./journal-export";
 import {
-  exportStatus, PortalOpenError, revokeInitialExport, runInitialExport, settleJournal, SETTLE_WINDOW_DAYS, type OperatorContext,
+  exportStatus, inspectJournal, parseInspectTarget, PortalOpenError, revokeInitialExport, runInitialExport, settleJournal, SETTLE_WINDOW_DAYS, type OperatorContext,
 } from "./operator";
-import { canonicalJson, createOnce, readStrong, type JournalStore } from "./premium-journal";
+import { canonicalJson, claimKeyPath, createOnce, grantPath, readStrong, type JournalStore } from "./premium-journal";
 import { journalActivated, resetJournalActivationCache, ROUTINE_WINDOW_DAYS } from "./runtime";
 import { FakePremiumEngine } from "./testing/fake-engine";
 
@@ -175,5 +175,23 @@ describe("finalisation S2 — outil opérateur exécutable", () => {
     expect(cli.stderr.trim()).toBe("premium journal operator: HERITAGE_PREMIUM_JOURNAL_PRODUCTION_URL (https) is required");
     expect(cli.stdout).toBe("");
     expect(cli.status).toBe(2);
+  });
+});
+
+describe("intégration S2 — lecture d'une entrée du journal (qualification)", () => {
+  it("lit en cohérence forte, masque les empreintes de clé, refuse une cible mal formée", async () => {
+    const { store, ctx } = setup([CLOSED]);
+    const entitlementId = randomUUID();
+    await createOnce(store, claimKeyPath(entitlementId), canonicalJson({ version: 1, kind: "key", state: "consumed",
+      request: { entitlementId, keyHash: "a".repeat(64) }, outcome: { at: "2026-12-21T10:00:00.123456Z" } }));
+    const read = await inspectJournal(ctx, parseInspectTarget(["key", entitlementId]));
+    expect(read).toEqual({ path: claimKeyPath(entitlementId), present: true, entry: { version: 1, kind: "key", state: "consumed",
+      request: { entitlementId, keyHash: "[masquée]" }, outcome: { at: "2026-12-21T10:00:00.123456Z" } } });
+    expect(JSON.stringify(read)).not.toContain("a".repeat(64));
+    expect(await inspectJournal(ctx, parseInspectTarget(["grant", "direct_payment", "stripe:cs_test_x"])))
+      .toEqual({ path: grantPath("direct_payment", "stripe:cs_test_x"), present: false, entry: null });
+    for (const bad of [["key", "x"], ["grant", "etsy", "r"], ["term"], ["key", entitlementId, "extra"]]) {
+      expect(() => parseInspectTarget(bad)).toThrow("usage");
+    }
   });
 });
