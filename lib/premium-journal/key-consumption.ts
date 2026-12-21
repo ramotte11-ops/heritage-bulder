@@ -68,7 +68,7 @@ export type GrantReplay = { source: GrantSource; externalReference: string; memo
 export interface PremiumEngine {
   consumeKey(operationId: string, request: KeyRequest, date: EngineDate): Promise<EngineKeyResult>;
   readEntitlement(entitlementId: string): Promise<EntitlementState | null>;
-  readAccessEvent(source: GrantSource, externalReference: string): Promise<AccessEvent | null>;
+  readAccessEvent(source: GrantSource | "activation_key", externalReference: string): Promise<AccessEvent | null>;
   replayGrant(grant: GrantReplay, date: EngineDate): Promise<"applied" | "already_applied" | "refused" | "operation_mismatch">;
   restoreTerm(memorialId: string, term: PremiumTerm, incident: string): Promise<"restored" | "already_equal" | "refused" | "divergent">;
   /** `admin_mutate_activation_key` existante ; nextKeyHash null : invalidation. */

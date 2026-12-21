@@ -226,13 +226,17 @@ describe("S2 — attribution Stripe et première publication", () => {
 });
 
 describe("S2 — export initial et balayage", () => {
+  type Event = { id: string; source: "direct_payment"; externalReference: string; memorialId: string; ownerId: string; at: string };
   function model(rows: { legacy: { id: string; ownerId: string; keyHash: string }[]; memorials: Map<string, unknown>;
-    events: { id: string; source: "direct_payment"; externalReference: string; memorialId: string; ownerId: string; at: string }[] }):
-    PremiumReadModel {
-    const page = <T extends { id: string }>(list: T[], after: string | null) => list.filter((r) => after === null || r.id > after);
+    events: Event[]; keyless?: string[] }): PremiumReadModel {
+    const page = <T extends { id: string }>(list: T[], after: string | null, limit: number) =>
+      [...list].sort((a, b) => (a.id < b.id ? -1 : 1)).filter((r) => after === null || r.id > after).slice(0, limit);
+    const ordered = [...rows.events].sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1));
     return {
-      redeemedKeyEntitlements: async (after) => page(rows.legacy, after),
-      accessEvents: async (_since, after) => page(rows.events, after),
+      redeemedKeyEntitlements: async (after, limit) => page(rows.legacy, after, limit),
+      keylessRedeemedEntitlements: async (after, limit) => page((rows.keyless ?? []).map((id) => ({ id })), after, limit),
+      accessEvents: async (_since, after, limit) => ordered
+        .filter((e) => after === null || e.at > after.at || (e.at === after.at && e.id > after.id)).slice(0, limit),
       completeMemorials: async () => [],
       memorials: async (ids) => new Map(ids.flatMap((id) => (rows.memorials.has(id) ? [[id, rows.memorials.get(id)]] : []))) as never,
     };
@@ -248,8 +252,14 @@ describe("S2 — export initial et balayage", () => {
     const m = model({ legacy: [{ id: t.entitlementId, ownerId: t.ownerId, keyHash: t.keyHash }],
       memorials: new Map([[memorialId, { id: memorialId, entitlementId: null, memorialType: "remembrance", skinId: "classic",
         skinVariant: "light", term: null }]]), events: [] });
+    // Conversion antérieure sans événement d'accès : résultat non prouvable, rien n'est journalisé.
+    const unproven = await exportInitialJournal(t.deps, m);
+    expect(unproven).toMatchObject({ written: [], unrecoverable: [{ ref: `entitlement:${t.entitlementId}` }], succeeded: true });
+    expect(await t.claimOf()).toBeNull();
+    t.engine.state.grants.set(`activation_key:key:${t.entitlementId}`, { memorialId, ownerId: t.ownerId, at: now().toISOString() });
     const first = await exportInitialJournal(t.deps, m);
-    expect(first).toMatchObject({ written: [claimKeyPath(t.entitlementId)], anomalies: [], unresolved: [] });
+    expect(first).toMatchObject({ written: [claimKeyPath(t.entitlementId)], anomalies: [], unresolved: [], unrecoverable: [],
+      succeeded: true, enumerations: { keys: "complete", keyless: "complete", grants: "complete", terms: "complete" } });
     expect(await t.claimOf()).toMatchObject({ state: "consumed", legacy: true, request: { target: { type: "convert", memorialId } } });
     expect(await exportInitialJournal(t.deps, m)).toMatchObject({ written: [], existing: 1 });
 
@@ -278,6 +288,65 @@ describe("S2 — export initial et balayage", () => {
     const shifted = model({ legacy: [], memorials: new Map(), events: [{ ...event, at: "2026-12-01T08:00:00.654322Z" }] });
     expect((await sweepRecentJournal(t.deps, shifted, "2026-11-16T00:00:00Z")).anomalies).toHaveLength(1);
   });
+});
+
+describe("S2-R1 — énumération des attributions : exhaustive, stable, jamais réussie si incomplète", () => {
+  const base = (events: () => Promise<unknown[]>): PremiumReadModel => ({
+    redeemedKeyEntitlements: async () => [], keylessRedeemedEntitlements: async () => [], completeMemorials: async () => [],
+    memorials: async () => new Map(), accessEvents: events as PremiumReadModel["accessEvents"],
+  });
+
+  it("plus d'une page, instants identiques : chaque attribution journalisée une fois, date exacte conservée", async () => {
+    const t = setup();
+    const at = "2026-12-01T08:00:00.000001Z";
+    const events = Array.from({ length: 450 }, (_, i) => ({ id: randomUUID(), source: "direct_payment" as const,
+      externalReference: `stripe:cs_test_${i}`, memorialId: randomUUID(), ownerId: t.ownerId, at: i < 300 ? at : "2026-12-02T00:00:00.5Z" }));
+    const ordered = [...events].sort((a, b) => (a.at === b.at ? (a.id < b.id ? -1 : 1) : a.at < b.at ? -1 : 1));
+    const pages: number[] = [];
+    const report = await exportInitialJournal(t.deps, { ...base(async () => []), accessEvents: async (_s, after, limit) => {
+        const rows = ordered.filter((e) => after === null || e.at > after.at || (e.at === after.at && e.id > after.id)).slice(0, limit);
+        pages.push(rows.length);
+        return rows;
+      } });
+    expect(pages).toEqual([200, 200, 50]);
+    expect(report.written).toHaveLength(450);
+    expect(report).toMatchObject({ succeeded: true, enumerations: { grants: "complete" } });
+    const grant = decodeGrant((await readStrong(t.store, grantPath("direct_payment", "stripe:cs_test_7")))!.data);
+    expect(grant.at).toBe(events[7].at === at ? at : "2026-12-02T00:00:00.500000Z");
+  });
+
+  it("lecture en échec, page trop longue ou curseur non croissant : énumération incomplète, export NON réussi", async () => {
+    const t = setup();
+    const row = (id: string, at: string) => ({ id, source: "direct_payment" as const, externalReference: `stripe:cs_test_${id.slice(0, 8)}`,
+      memorialId: randomUUID(), ownerId: t.ownerId, at });
+    const failing = await exportInitialJournal(t.deps, base(async () => { throw new Error("rpc down"); }));
+    expect(failing).toMatchObject({ succeeded: false, enumerations: { grants: "incomplete" } });
+    const tooLong = await exportInitialJournal(t.deps, base(async () =>
+      Array.from({ length: 201 }, (_, i) => row(randomUUID(), `2026-12-01T08:00:${String(i % 60).padStart(2, "0")}Z`))));
+    expect(tooLong.succeeded).toBe(false);
+    const backwards = await sweepRecentJournal(t.deps, base(async () =>
+      [row("b0000000-0000-4000-8000-000000000000", "2026-12-02T00:00:00Z"), row("a0000000-0000-4000-8000-000000000000", "2026-12-01T00:00:00Z")]),
+    "2026-11-16T00:00:00Z");
+    expect(backwards).toMatchObject({ succeeded: false, enumerations: { grants: "incomplete" } });
+    let calls = 0;
+    const stuck = await sweepRecentJournal(t.deps, base(async () => (calls++ < 3
+      ? Array.from({ length: 200 }, () => row("c0000000-0000-4000-8000-000000000000", "2026-12-01T00:00:00Z")) : [])), "2026-11-16T00:00:00Z");
+    expect(stuck.succeeded).toBe(false);
+  });
+
+  it("parcours sans clé (Etsy historique) : droits signalés non restituables, aucune opération inventée", async () => {
+    const t = setup();
+    const keyless = [randomUUID(), randomUUID()];
+    const report = await exportInitialJournal(t.deps, model({ keyless }));
+    expect(report.unrecoverable.map((u) => u.ref).sort()).toEqual(keyless.map((id) => `entitlement:${id}`).sort());
+    expect(report).toMatchObject({ written: [], succeeded: true, enumerations: { keyless: "complete" } });
+  });
+
+  function model(rows: { keyless: string[] }): PremiumReadModel {
+    return { redeemedKeyEntitlements: async () => [], accessEvents: async () => [], completeMemorials: async () => [],
+      memorials: async () => new Map(), keylessRedeemedEntitlements: async (after, limit) =>
+        rows.keyless.map((id) => ({ id })).sort((a, b) => (a.id < b.id ? -1 : 1)).filter((r) => after === null || r.id > after).slice(0, limit) };
+  }
 });
 
 describe("S2 — sujet d'incident open_premium_journal_anomaly_v1", () => {

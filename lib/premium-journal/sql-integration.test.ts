@@ -269,19 +269,36 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
       where incident_type = 'premium_journal_anomaly' and subject_ref = 'journal:grant:direct_payment:${"f".repeat(64)}'`)).toBe("1:P1:true");
   });
 
-  it("export initial : consommation antérieure au journal exportée (legacy, date exacte), vérifiée ; non rejouable après restauration", async () => {
+  it("S2-R1 — export initial : legacy, attribution Stripe historique et parcours Etsy sans clé ; restauration", async () => {
     const b = bench();
     const o = b.owner(); const h = hex(); const e = b.key(h);
+    const m2 = b.free(o);
+    const etsy = b.q("insert into entitlements(access_level, source, offer_id) values ('complet', 'etsy', 'intemporel') returning id");
     const pre = b.snapshot();
+    // Droits acquis par les chemins historiques, avant le journal.
     const legacy = await b.client.rpc("redeem_entitlement_with_activation_key", { p_entitlement_id: e, p_expected_key_hash: h,
       p_owner_id: o, p_memorial_type: "person", p_skin_id: "intemporel", p_skin_variant: "light" });
     expect(legacy.error).toBeNull();
-    const model = supabasePremiumReadModel(fromClient(b.db));
+    const keyless = await b.client.rpc("redeem_entitlement", { p_entitlement_id: etsy, p_owner_id: o, p_memorial_type: "person",
+      p_skin_id: "intemporel", p_skin_variant: "light" });
+    expect(keyless.error).toBeNull(); // parcours Etsy historique sans clé : inchangé
+    expect(b.q(`select status from entitlements where id = '${etsy}'`)).toBe("redeemed");
+    const session = `cs_test_hist${randomUUID().replaceAll("-", "")}`;
+    b.q(`select outcome from public.upgrade_memorial_access_v1('${m2}', '${o}', 'direct_payment', 'stripe:${session}')`);
+    const grantAt = canonicalTimestamp(b.q(`select to_jsonb(created_at) #>> '{}' from memorial_access_events
+      where external_reference = 'stripe:${session}'`));
+
+    const model = supabasePremiumReadModel({ ...fromClient(b.db), rpc: b.client.rpc } as never);
     const exported = await exportInitialJournal(b.deps, model);
-    expect(exported.grants).toBe("unavailable"); // anomalie S2-R1 : aucune lecture énumérable des attributions
+    expect(exported.enumerations).toEqual({ keys: "complete", keyless: "complete", grants: "complete", terms: "complete" });
     expect(exported.anomalies).toEqual([]);
     expect(exported.unresolved).toEqual([]);
-    expect(exported.written).toContain(claimKeyPath(e));
+    expect(exported.succeeded).toBe(true);
+    expect(exported.written).toEqual(expect.arrayContaining([claimKeyPath(e), grantPath("direct_payment", `stripe:${session}`)]));
+    expect(exported.unrecoverable).toContainEqual({ ref: `entitlement:${etsy}`,
+      reason: "redeemed without an activation key: no journal operation, the engine remains the only proof" });
+    const grant = decodeGrant((await readStrong(b.store, grantPath("direct_payment", `stripe:${session}`)))!.data);
+    expect(grant).toMatchObject({ memorialId: m2, ownerId: o, at: grantAt });
     const deletedTerms = b.q("select id from memorials where permanently_deleted_at is not null and complete_started_at is not null")
       .split("\n").filter(Boolean);
     expect(deletedTerms.length).toBeGreaterThan(0); // fixture Codex : hommage supprimé définitivement, échéance restée en base
@@ -290,12 +307,27 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
     const dbAt = b.q(`select to_jsonb(redeemed_at) #>> '{}' from entitlements where id = '${e}'`);
     expect(claim).toMatchObject({ state: "consumed", legacy: true, request: { target: { type: "activate", skinVariant: "light" } } });
     expect((claim as { outcome: { at: string } }).outcome.at).toBe(canonicalTimestamp(dbAt));
-    expect((await exportInitialJournal(b.deps, model)).written).toEqual([]);
+    const again = await exportInitialJournal(b.deps, model);
+    expect(again).toMatchObject({ written: [], succeeded: true });
     expect((await b.routine()).anomalies).toEqual([]);
 
+    // Restauration : l'attribution historique est restituée à sa date exacte ; la consommation legacy
+    // et le droit sans clé ne sont ni rejoués ni recréés.
     b.restore(pre);
     const report = await b.incident();
     expect(report.anomalies).toEqual([{ path: claimKeyPath(e), reason: "legacy consumption absent in the engine (manual restoration)" }]);
+    expect(report.restored).toContain(grantPath("direct_payment", `stripe:${session}`));
+    expect(canonicalTimestamp(b.q(`select to_jsonb(at) #>> '{}' from public.read_premium_access_event_v1('direct_payment', 'stripe:${session}')`)))
+      .toBe(grantAt);
     expect(b.q(`select status from entitlements where id = '${e}'`)).toBe("available");
+    expect(b.q(`select status from entitlements where id = '${etsy}'`)).toBe("available");
+  });
+
+  it("S2-R1 — RPC indisponible (migration absente) : export et balayage jamais réussis", async () => {
+    const b = bench();
+    b.q("drop function public.list_premium_access_events_v1(timestamptz, timestamptz, uuid, integer)");
+    const model = supabasePremiumReadModel({ ...fromClient(b.db), rpc: b.client.rpc } as never);
+    const exported = await exportInitialJournal(b.deps, model);
+    expect(exported).toMatchObject({ succeeded: false, enumerations: { grants: "incomplete" } });
   });
 });

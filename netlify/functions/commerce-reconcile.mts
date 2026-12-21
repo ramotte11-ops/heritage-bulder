@@ -9,6 +9,10 @@ export const config = { schedule: "*/5 * * * *" };
 async function journalRecovery(): Promise<"ok" | "locked" | "failed"> {
   try {
     const result = await scheduledJournalRecovery();
+    if (result.status === "incomplete") {
+      console.error("premium_journal_sweep_incomplete");
+      return "failed";
+    }
     return result.status === "recovery_locked" ? "locked" : "ok";
   } catch {
     console.error("premium_journal_recovery_failed");

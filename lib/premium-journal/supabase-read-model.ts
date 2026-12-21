@@ -3,7 +3,7 @@
 // seul `select` par appel, filtré et paginé par identifiant croissant.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canonicalTimestamp, isJournalUuid, type PremiumTerm } from "./premium-journal";
-import type { KeyEntitlementRow, MemorialRow, PremiumReadModel } from "./journal-export";
+import type { AccessEventRow, KeyEntitlementRow, MemorialRow, PremiumReadModel } from "./journal-export";
 
 type Row = Record<string, unknown>;
 
@@ -20,7 +20,7 @@ async function rows(query: PromiseLike<{ data: unknown; error: unknown }>): Prom
   return data as Row[];
 }
 
-export function supabasePremiumReadModel(client: Pick<SupabaseClient, "from">): PremiumReadModel {
+export function supabasePremiumReadModel(client: Pick<SupabaseClient, "from" | "rpc">): PremiumReadModel {
   return {
     async redeemedKeyEntitlements(after, limit): Promise<KeyEntitlementRow[]> {
       let q = client.from("entitlements").select("id, owner_id, activation_key_hash")
@@ -30,10 +30,26 @@ export function supabasePremiumReadModel(client: Pick<SupabaseClient, "from">): 
         keyHash: String(r.activation_key_hash) }));
     },
 
-    // Pas d'`accessEvents` : `memorial_access_events` et les tables commerce
-    // sont fermées à `service_role` (révocation de la fondation, volontaire) et
-    // le contrat S2-A n'offre que des lectures par référence. L'énumération
-    // des attributions attend une RPC de lecture (anomalie S2-R1, Chef 10).
+    async keylessRedeemedEntitlements(after, limit) {
+      let q = client.from("entitlements").select("id")
+        .eq("status", "redeemed").is("activation_key_hash", null).is("consumption_operation_id", null);
+      if (after) q = q.gt("id", after);
+      return (await rows(q.order("id").limit(limit))).map((r) => ({ id: String(r.id) }));
+    },
+
+    // S2-R1 : `memorial_access_events` reste fermée à `service_role` ; seule la
+    // RPC de lecture paginée (created_at, id) énumère les attributions.
+    async accessEvents(since, after, limit): Promise<AccessEventRow[]> {
+      return (await rows(client.rpc("list_premium_access_events_v1", { p_since: since, p_after_created_at: after?.at ?? null,
+        p_after_id: after?.id ?? null, p_limit: limit }))).map((r) => {
+        if (!isJournalUuid(r.id) || !isJournalUuid(r.memorial_id) || !isJournalUuid(r.owner_id)
+          || (r.source !== "direct_payment" && r.source !== "admin") || typeof r.external_reference !== "string") {
+          throw new Error("premium read model: unexpected access event");
+        }
+        return { id: r.id, source: r.source, externalReference: r.external_reference, memorialId: r.memorial_id,
+          ownerId: r.owner_id, at: canonicalTimestamp(r.created_at) };
+      });
+    },
 
     async completeMemorials(since, after, limit) {
       let q = client.from("memorials").select("id, first_published_at, complete_started_at, complete_until")

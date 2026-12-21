@@ -60,6 +60,13 @@ PGDATA_DIR="$WORK"
 # shellcheck source=/dev/null
 source "$REPO_ROOT/scripts/db/premium-journal-contract.sh"
 
+echo "== S2-R1 : lecture paginée des attributions =="
+[ "$(sha256sum "$MIGRATIONS_DIR/20261221090000_chef10_s2b_premium_journal.sql" | cut -c1-64)" = \
+  cfa6497d969fdb0066ff34cf391839fbd08744b06da71430f45ddf2a69745f81 ] || { echo "migration Codex modifiée" >&2; exit 1; }
+$PSQL -d postgres -c "create database heritage_s2r1 template $DB_NAME;"
+$PSQL -d heritage_s2r1 -f "$REPO_ROOT/scripts/db/premium-access-events-read.sql"
+$PSQL -d postgres -c "drop database heritage_s2r1;"
+
 echo "== Raccordement TypeScript contre le moteur SQL =="
 $PSQL -d postgres -c "create database heritage_s2_pristine template $DB_NAME;"
 cd "$REPO_ROOT"

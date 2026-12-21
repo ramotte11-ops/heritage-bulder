@@ -92,4 +92,12 @@ describe("commerce reconciliation Netlify entrypoint", () => {
     expect(scheduledCommerceReconcile).toHaveBeenCalledExactlyOnceWith();
     expect(scheduledJournalRecovery).toHaveBeenCalledTimes(2);
   });
+
+  it("S2-R1 — un balayage à l'énumération incomplète n'est jamais un passage réussi", async () => {
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "live");
+    vi.mocked(scheduledJournalRecovery).mockResolvedValueOnce({ status: "incomplete" } as never);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await handler(request, published)).status).toBe(500);
+    expect(log).toHaveBeenCalledExactlyOnceWith("premium_journal_sweep_incomplete");
+  });
 });

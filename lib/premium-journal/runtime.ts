@@ -63,7 +63,9 @@ export type ScheduledJournalResult =
   | { status: "recovery_locked" }
   | { status: "unavailable" }
   | { status: "read_only" }
-  | { status: "done"; report: RecoveryReport; sweep: ExportReport; reported: number };
+  | { status: "done"; report: RecoveryReport; sweep: ExportReport; reported: number }
+  /** Énumération du balayage incomplète : jamais un passage réussi, rejoué au suivant. */
+  | { status: "incomplete"; report: RecoveryReport; sweep: ExportReport; reported: number };
 
 /**
  * Étape « journal » de `commerce-reconcile` : reprise de routine (jamais
@@ -86,7 +88,8 @@ export async function scheduledJournalRecovery(env: Env = process.env, now: () =
   for (const anomaly of [...report.anomalies, ...sweep.anomalies]) {
     try { await report_(anomaly.path, anomaly.reason); reported += 1; } catch { /* repris au passage suivant */ }
   }
-  return { status: "done", report, sweep, reported };
+  const complete = Object.values(sweep.enumerations).every((state) => state !== "incomplete");
+  return { status: complete ? "done" : "incomplete", report, sweep, reported };
 }
 
 function operatorDeps(env: Env): KeyConsumptionDeps {

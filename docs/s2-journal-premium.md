@@ -52,7 +52,7 @@ SHA-256 `cfa6497d…5f81`, non modifiée) fusionnée localement avec le journal 
 | Stripe | `payment-sync.syncSession` (`afterGrant`), câblé par `stripe/runtime.ts` pour le webhook, le paiement et le rapprochement | Session décidée `granted` : lecture `read_premium_access_event_v1` puis entrée `grant/direct_payment/<sha256(stripe:cs_…)>` ; non confirmée : `retry journal_unconfirmed`, l'événement est repris |
 | Première publication | `lib/memorial/server-publication.ts` → `journalPublicationTerm` | Échéance d'origine journalisée au mieux après `published` ; rattrapée par le balayage sinon |
 | `commerce-reconcile` | `netlify/functions/commerce-reconcile.mts` → `scheduledJournalRecovery` | Production publiée seulement, indépendamment de l'environnement commercial, isolée (try/catch) : reprise de routine + balayage 35 jours (`sweepRecentJournal`) + anomalies vers `open_premium_journal_anomaly_v1` ; portail fermé : 503 |
-| Export initial | `operatorInitialExport` (`journal-export.ts`, `supabase-read-model.ts`) | Création seule : consommations antérieures (`legacy`, jamais par-dessus un enregistrement), échéances des hommages non supprimés |
+| Export initial | `operatorInitialExport` (`journal-export.ts`, `supabase-read-model.ts`) | Création seule : consommations antérieures (`legacy`, jamais par-dessus un enregistrement ; une conversion n'est journalisée que prouvée par son événement `activation_key`), attributions Stripe et admin historiques à leur date exacte (RPC S2-R1), échéances des hommages non supprimés ; droits sans clé (Etsy historique) et conversions non prouvables signalés `unrecoverable`, jamais inventés. `succeeded` seulement si toutes les énumérations sont complètes, sans anomalie ni entrée incertaine |
 
 **Drapeau.** Tout le raccordement est inerte tant que `HERITAGE_PREMIUM_JOURNAL` ≠ `enabled` (comportement antérieur
 inchangé). Ordre de mise en service : (1) migration Codex appliquée à B par mission QG ; (2) déploiement ;
@@ -70,17 +70,20 @@ restent interdits hors tests.
 
 ## 4. Anomalies et réserves du raccordement
 
-- **S2-R1 (Chef 10)** — `memorial_access_events` et les tables `commerce_*` sont fermées à `service_role` et le
-  contrat n'offre que des lectures par référence : les attributions ne peuvent être **énumérées** ni pour l'export
-  initial ni pour le balayage (`grants: "unavailable"`). Couvert : chemin Stripe (preuve avant traitement, reprise).
-  Non couvert : attributions Stripe antérieures au drapeau, attributions décidées hors `syncSession`. Remède proposé :
-  RPC de lecture `service_role` paginée sur `access.upgraded` (`direct_payment`, `admin`).
-- Rédemption Etsy sans clé (`redeem`) : non journalisée.
+- **S2-R1 — corrigée** par la migration distincte `20261221120000_chef14_s2r1_premium_access_events_read.sql`
+  (la migration Codex n'est pas modifiée) : `list_premium_access_events_v1(p_since, p_after_created_at, p_after_id,
+  p_limit ≤ 500)`, `security definer`, `search_path` vide, exécutable par `service_role` seul ; six colonnes (id,
+  source, référence, hommage, propriétaire, date) ; toutes les attributions `access.upgraded` `direct_payment`/`admin` ;
+  ordre total `(created_at, id)` et curseur strict ; aucune table ni permission financière ouverte. Côté journal, une
+  lecture en échec, une page trop longue ou un curseur non croissant rend l'énumération `incomplete` : l'export n'est
+  pas `succeeded`, le balayage planifié répond 500 (`premium_journal_sweep_incomplete`) et sera rejoué. Une attribution
+  validée après le passage du curseur est lue au passage suivant (balayage glissant ; export rejoué).
+- Rédemption Etsy sans clé (`redeem`) : parcours inchangé, non journalisée ; signalée `unrecoverable` par l'export.
 - Aucune interface d'attribution admin (`adminGrant` prêt, non appelé).
-- Consommation `legacy` : résultat toujours `converted` ; non rejouable (anomalie en mode incident, restitution manuelle).
+- Consommation `legacy` : non rejouable (anomalie en mode incident, restitution manuelle).
 
 ## 5. Dépendances restantes
 
-1. Décision Chef 10 sur S2-R1.
+1. Relecture Chef 10 de la migration S2-R1.
 2. Missions QG nommées : migration distante sur B, déploiement, export initial, pose du drapeau.
 3. Qualification en conditions réelles (Blobs de production `hommages`, PostgREST, Stripe test).
