@@ -100,4 +100,12 @@ describe("commerce reconciliation Netlify entrypoint", () => {
     expect((await handler(request, published)).status).toBe(500);
     expect(log).toHaveBeenCalledExactlyOnceWith("premium_journal_sweep_incomplete");
   });
+
+  it("finalisation S2 — drapeau posé sans export attesté actif : jamais un passage réussi, rien n'est balayé", async () => {
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "live");
+    vi.mocked(scheduledJournalRecovery).mockResolvedValueOnce({ status: "not_activated" });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await handler(request, published)).status).toBe(500);
+    expect(log).toHaveBeenCalledExactlyOnceWith("premium_journal_not_activated");
+  });
 });

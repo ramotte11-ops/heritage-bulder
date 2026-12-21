@@ -52,15 +52,18 @@ SHA-256 `cfa6497d…5f81`, non modifiée) fusionnée localement avec le journal 
 | Stripe | `payment-sync.syncSession` (`afterGrant`), câblé par `stripe/runtime.ts` pour le webhook, le paiement et le rapprochement | Session décidée `granted` : lecture `read_premium_access_event_v1` puis entrée `grant/direct_payment/<sha256(stripe:cs_…)>` ; non confirmée : `retry journal_unconfirmed`, l'événement est repris |
 | Première publication | `lib/memorial/server-publication.ts` → `journalPublicationTerm` | Échéance d'origine journalisée au mieux après `published` ; rattrapée par le balayage sinon |
 | `commerce-reconcile` | `netlify/functions/commerce-reconcile.mts` → `scheduledJournalRecovery` | Production publiée seulement, indépendamment de l'environnement commercial, isolée (try/catch) : reprise de routine + balayage 35 jours (`sweepRecentJournal`) + anomalies vers `open_premium_journal_anomaly_v1` ; portail fermé : 503 |
-| Export initial | `operatorInitialExport` (`journal-export.ts`, `supabase-read-model.ts`) | Création seule : consommations antérieures (`legacy`, jamais par-dessus un enregistrement ; une conversion n'est journalisée que prouvée par son événement `activation_key`), attributions Stripe et admin historiques à leur date exacte (RPC S2-R1), échéances des hommages non supprimés ; droits sans clé (Etsy historique) et conversions non prouvables signalés `unrecoverable`, jamais inventés. `succeeded` seulement si toutes les énumérations sont complètes, sans anomalie ni entrée incertaine |
+| Export initial | `scripts/premium-journal/journal-operator.mjs export` → `operator.ts` (`journal-export.ts`, `supabase-read-model.ts`, attestation `activation.ts`, §6) | Création seule : consommations antérieures (`legacy`, jamais par-dessus un enregistrement ; une conversion n'est journalisée que prouvée par son événement `activation_key`), attributions Stripe et admin historiques à leur date exacte (RPC S2-R1), échéances des hommages non supprimés ; droits sans clé (Etsy historique) et conversions non prouvables signalés `unrecoverable`, jamais inventés. `succeeded` seulement si toutes les énumérations sont complètes, sans anomalie ni entrée incertaine |
 
-**Drapeau.** Tout le raccordement est inerte tant que `HERITAGE_PREMIUM_JOURNAL` ≠ `enabled` (comportement antérieur
-inchangé). Ordre de mise en service : (1) migration Codex appliquée à B par mission QG ; (2) déploiement ;
-(3) `operatorInitialExport` rejoué jusqu'à `unresolved` vide ; (4) drapeau posé. Le drapeau posé, sans journal
-inscriptible ou portail fermé, aucune clé n'est consommée.
+**Drapeau et attestation.** Tout le raccordement est inerte tant que `HERITAGE_PREMIUM_JOURNAL` ≠ `enabled`
+(comportement antérieur inchangé). Le drapeau seul ne suffit plus : le journal n'est en service que si
+`HERITAGE_PREMIUM_JOURNAL_EXPORT` désigne un export attesté activable et non révoqué (§6). Drapeau posé sans
+attestation valable, journal non inscriptible ou portail fermé : aucune clé n'est consommée (« nous vérifions »),
+aucune action admin, aucune attribution Stripe confirmée (le webhook est rejoué), `commerce-reconcile` répond 500
+(`premium_journal_not_activated`).
 
 **Verrou anti-branchement.** `no-runtime-import.test.ts` n'autorise plus que six points de raccordement nommés,
-et seulement les façades `runtime`, `wiring`, `supabase-read-model` ; le reste du journal, `lib/blobs` et les doubles
+et seulement les façades `runtime`, `wiring`, `supabase-read-model`, plus l'outil opérateur
+`scripts/premium-journal/journal-operator.mjs`, limité à la façade `operator` ; le reste du journal, `lib/blobs` et les doubles
 restent interdits hors tests.
 
 **Qualification croisée.** `scripts/db/premium-journal-integration.sh` : grappe PostgreSQL jetable, doublures de
@@ -79,11 +82,91 @@ restent interdits hors tests.
   pas `succeeded`, le balayage planifié répond 500 (`premium_journal_sweep_incomplete`) et sera rejoué. Une attribution
   validée après le passage du curseur est lue au passage suivant (balayage glissant ; export rejoué).
 - Rédemption Etsy sans clé (`redeem`) : parcours inchangé, non journalisée ; signalée `unrecoverable` par l'export.
+  Arbitrage PO (finalisation) : HERITAGE n'a jamais été commercialisé, Etsy et les marketplaces sont abandonnés ;
+  aucune récupération commerciale historique n'est développée. Toute exception de l'export se décide explicitement (§6).
 - Aucune interface d'attribution admin (`adminGrant` prêt, non appelé).
 - Consommation `legacy` : non rejouable (anomalie en mode incident, restitution manuelle).
 
 ## 5. Dépendances restantes
 
-1. Relecture Chef 10 de la migration S2-R1.
-2. Missions QG nommées : migration distante sur B, déploiement, export initial, pose du drapeau.
-3. Qualification en conditions réelles (Blobs de production `hommages`, PostgREST, Stripe test).
+1. Missions QG nommées : migrations distantes sur B (Codex S2-B puis S2-R1), déploiement, export initial, mise en
+   service (§6).
+2. Qualification en conditions réelles (Blobs de production `hommages`, PostgREST, Stripe test, fermeture et
+   réouverture du portail).
+
+## 6. Mise en service et retour arrière (finalisation S2)
+
+### Principe
+
+- **Portail de suspension réutilisé** (`heritageTrafficAllowed`, `proxy.ts`) : en production, le trafic exige la
+  libération signée `HERITAGE_RECOVERY_RELEASE` valable pour `HERITAGE_RECOVERY_INCIDENT` et la base active. Sans
+  elle, toutes les routes (pages, actions, `/activate`, webhook Stripe) répondent 503 « Service temporairement
+  indisponible. » et les tâches planifiées `recovery_locked`. **Fermer** = retirer `HERITAGE_RECOVERY_RELEASE` puis
+  redéployer ; **rouvrir** = remettre la même libération (toujours valable : même incident, même base) puis
+  redéployer. Aucune consommation n'est possible portail fermé ; Stripe rejoue ses webhooks à la réouverture.
+- **Export attesté** (`journal-operator.mjs export`) : sonde le portail sur l'URL de production (fermé = 503 et
+  texte exact), refuse s'il est ouvert, exporte, sonde à nouveau, applique le fichier de décisions, puis conserve
+  le rapport dans le journal (`export/<exportId>/report`, création seule, jamais remplacé, relu pour confirmation).
+  Chaque passage laisse son rapport, activable ou non.
+- **Activable** seulement si : toutes les énumérations sont complètes, sans anomalie ni entrée incertaine
+  (`report.succeeded`) ; portail fermé avant ET après ; chaque exception (`unrecoverable`) porte une décision
+  explicite. Une décision pour une référence absente du rapport fait rejeter tout le fichier (rapport conservé,
+  non activable). L'exécution revérifie ces conditions à chaque lecture (cache positif ≤ 5 min).
+- **Révocation** (`revoke`) : `export/<exportId>/revoked`, création seule, définitive. L'export ne peut plus jamais
+  mettre le journal en service ; une réactivation exige un nouvel export.
+- **Rien n'est détruit** : ni migration, ni enregistrement du journal, ni droit en base. Les hommages de test
+  restent en place ; leurs exceptions éventuelles se décident « donnée de test ».
+
+### Préalables (poste opérateur, Node 24)
+
+Variables, pour la seule intervention, jamais dans l'hébergement : `HERITAGE_DELETION_BLOBS_SITE`,
+`HERITAGE_RECOVERY_BLOBS_TOKEN` (créé pour l'intervention puis révoqué), `NEXT_PUBLIC_SUPABASE_URL`,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (base B), `HERITAGE_PREMIUM_JOURNAL_PRODUCTION_URL`
+(URL https publique du site). Commande :
+
+```bash
+node --import ./scripts/premium-journal/register.mjs scripts/premium-journal/journal-operator.mjs <commande>
+```
+
+Codes de sortie : 0 réussite ; 1 résultat non conforme (non activable, solde incomplet…) ; 2 refus (configuration
+absente, portail ouvert, fichier de décisions illisible). Rien de secret n'est imprimé.
+
+### Séquence de mise en service (chaque étape sur mission QG nommée)
+
+1. **Fermer le portail** : retirer `HERITAGE_RECOVERY_RELEASE` du site `hommages` (production) et redéployer.
+   Contrôle : la page d'accueil de production répond 503 « Service temporairement indisponible. ».
+2. **Migrations distantes sur B** : `20261221090000_chef10_s2b_premium_journal.sql` puis
+   `20261221120000_chef14_s2r1_premium_access_events_read.sql`, SHA-256 vérifiés avant application.
+3. **Déployer le code S2** avec `HERITAGE_PREMIUM_JOURNAL` non posé (portail toujours fermé).
+4. **Export** : `export` sans fichier. Lire le résumé : `succeeded`, `anomalies`, `unresolved`, `exceptions`.
+   - `unresolved` non vide ou énumération `incomplete` : relancer `export` (idempotent).
+   - `anomalies` : décision humaine avant toute suite (rien n'est corrigé automatiquement).
+   - `exceptions` : rédiger `decisions.json` `{ "<ref>": "<décision>" }` (3 à 200 caractères ; par exemple
+     « donnée de test, aucun droit commercial »), puis `export decisions.json` jusqu'au code 0 (`activatable: true`).
+   Noter l'`exportId` imprimé ; `status <exportId>` doit répondre `active`.
+5. **Mise en service** : poser `HERITAGE_PREMIUM_JOURNAL=enabled` et `HERITAGE_PREMIUM_JOURNAL_EXPORT=<exportId>`,
+   remettre `HERITAGE_RECOVERY_RELEASE` (même valeur), redéployer. Aucune consommation n'a pu avoir lieu entre
+   l'export et cette étape : le portail est resté fermé.
+6. **Contrôles** : site servi (200) ; `commerce-reconcile` au prochain passage : 200 sans
+   `premium_journal_not_activated` ni `premium_journal_sweep_incomplete` ; première activation de clé de test
+   journalisée (`key/<droit>` consommé).
+
+### Retour arrière (sans perte de droit ni de preuve)
+
+1. **Fermer le portail** (comme l'étape 1) : plus aucune nouvelle opération.
+2. **Solder** : `settle` jusqu'au code 0 (aucune opération incertaine ni anomalie dans la fenêtre de 35 jours).
+3. **Révoquer** : `revoke <exportId> "<motif>"` ; `status <exportId>` répond `export_revoked`.
+4. Retirer `HERITAGE_PREMIUM_JOURNAL` et `HERITAGE_PREMIUM_JOURNAL_EXPORT` ; **conserver** migrations et journal.
+5. **Rouvrir** : remettre `HERITAGE_RECOVERY_RELEASE`, redéployer. Les parcours antérieurs reprennent ; les droits
+   consommés par le journal restent consommés en base, les preuves restent dans le journal.
+6. **Réactivation** ultérieure : reprendre la séquence de mise en service à l'étape 1 avec un **nouvel** export.
+   Une réclamation de clé libérée dans le journal mais consommée entre-temps par un parcours antérieur est signalée
+   comme exception à décider, jamais réécrite.
+
+### Réserves
+
+- La fermeture et la réouverture par retrait puis remise de la libération n'ont pas été exécutées en conditions
+  réelles ; elles reposent sur le comportement qualifié de `heritageTrafficAllowed` et de `proxy.ts`.
+- La sonde vérifie la page d'accueil publique ; elle ne prouve pas l'absence d'un autre point d'entrée hors
+  `proxy.ts` (les tâches planifiées vérifient elles-mêmes le portail).
+- Chaque intervention exige un jeton Blobs d'opérateur créé puis révoqué (aucune maintenance récurrente).

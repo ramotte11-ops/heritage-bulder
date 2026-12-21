@@ -179,6 +179,10 @@ async function reportKeyless(model: PremiumReadModel, report: ExportReport) {
 }
 
 /** Consommations antérieures au journal : `consumed` sous une opération `legacy`, jamais par-dessus un enregistrement. */
+function claimState(text: string): string | null {
+  try { const value = JSON.parse(text) as { state?: unknown }; return typeof value?.state === "string" ? value.state : null; } catch { return null; }
+}
+
 async function exportLegacyKeys(deps: KeyConsumptionDeps, model: PremiumReadModel, report: ExportReport) {
   report.enumerations.keys = await paginate((after: string | null) => model.redeemedKeyEntitlements(after, PAGE),
     (row) => row.id, byId, async (rows) => {
@@ -203,10 +207,14 @@ async function exportLegacyKeys(deps: KeyConsumptionDeps, model: PremiumReadMode
         : { type: "convert", memorialId: memorial.id };
       const at = canonicalTimestamp(state.consumedAt);
       // Déjà présent (export rejoué ou enregistrement S2) : jamais remplacé.
-      try {
-        if (await readStrong(deps.store, path) !== null) { report.existing += 1; continue; }
-      } catch {
-        report.unresolved.push(path);
+      // Une réclamation non consommée alors que le droit est consommé hors
+      // journal (retour arrière puis réactivation) est une exception à décider.
+      let existing;
+      try { existing = await readStrong(deps.store, path); } catch { report.unresolved.push(path); continue; }
+      if (existing !== null) {
+        if (claimState(existing.data) === "consumed") report.existing += 1;
+        else report.unrecoverable.push({ ref: `entitlement:${row.id}`,
+          reason: "journal claim not consumed while the entitlement was redeemed outside the journal: kept as is" });
         continue;
       }
       if (!activation) {

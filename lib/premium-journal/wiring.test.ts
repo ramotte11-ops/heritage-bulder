@@ -35,7 +35,8 @@ function setup(options: Parameters<BlobsEmulator["store"]>[1] = {}) {
   const engine = new FakePremiumEngine(now);
   const deps: KeyConsumptionDeps = { store, engine, now };
   let open = true;
-  const gate: JournalGate = { deps, trafficAllowed: () => open };
+  let activated = true;
+  const gate: JournalGate = { deps, trafficAllowed: () => open, activated: async () => activated };
   const entitlementId = randomUUID();
   const ownerId = randomUUID();
   const keyHash = hash(entitlementId);
@@ -44,7 +45,7 @@ function setup(options: Parameters<BlobsEmulator["store"]>[1] = {}) {
     const stored = await readStrong(store, claimKeyPath(entitlementId));
     return stored === null ? null : decodeClaim(stored.data);
   };
-  return { store, engine, deps, gate, lock: () => { open = false; }, entitlementId, ownerId, keyHash, claimOf };
+  return { store, engine, deps, gate, lock: () => { open = false; }, deactivate: () => { activated = false; }, entitlementId, ownerId, keyHash, claimOf };
 }
 
 const neverCalled = new Proxy({}, { get: (_t, name) => () => { throw new Error(`base.${String(name)} must not be called`); } });
@@ -73,10 +74,23 @@ describe("S2 — activation (`/activate`)", () => {
     t.lock();
     expect(await journaledEntitlementRepository(neverCalled as EntitlementRepository, t.gate)
       .redeemWithActivationKey(input(t))).toEqual({ status: "pendingConfirmation" });
-    expect(await journaledEntitlementRepository(neverCalled as EntitlementRepository, { deps: null, trafficAllowed: () => true })
+    expect(await journaledEntitlementRepository(neverCalled as EntitlementRepository, { deps: null, trafficAllowed: () => true, activated: async () => true })
       .redeemWithActivationKey(input(t))).toEqual({ status: "pendingConfirmation" });
     expect(await t.claimOf()).toBeNull();
     expect(t.engine.consumptions).toBe(0);
+  });
+
+  it("mise en service non attestée (export absent, invalide ou révoqué) : rien n'est réclamé, consommé ni attribué", async () => {
+    const t = setup();
+    t.deactivate();
+    expect(await journaledEntitlementRepository(neverCalled as EntitlementRepository, t.gate)
+      .redeemWithActivationKey(input(t))).toEqual({ status: "pendingConfirmation" });
+    await expect(journaledAdminEntitlementRepository(neverCalled as AdminEntitlementRepository, t.gate)
+      .revokeEntitlement({ entitlementId: t.entitlementId, adminAuthUserId: randomUUID() })).rejects.toThrow(PremiumJournalUnavailableError);
+    expect(await stripeGrantJournal(t.gate, async () => {})("cs_test_inactive")).toBe(false);
+    expect(await t.claimOf()).toBeNull();
+    expect(t.engine.consumptions).toBe(0);
+    expect(t.engine.state.keys.get(t.entitlementId)!.status).toBe("available");
   });
 
   it("réponse perdue du moteur : jamais un échec définitif ; la même demande confirme sans seconde consommation", async () => {
@@ -207,7 +221,7 @@ describe("S2 — attribution Stripe et première publication", () => {
     expect(await after("cs_test_1")).toBe(true);
     const grant = decodeGrant((await readStrong(t.store, grantPath("direct_payment", "stripe:cs_test_1")))!.data);
     expect(grant).toMatchObject({ memorialId, ownerId: t.ownerId, term: { completeStartedAt: canonicalTimestamp(now().toISOString()) } });
-    expect(await stripeGrantJournal({ deps: null, trafficAllowed: () => true }, async () => {})("cs_test_1")).toBe(false);
+    expect(await stripeGrantJournal({ deps: null, trafficAllowed: () => true, activated: async () => true }, async () => {})("cs_test_1")).toBe(false);
     expect(anomalies).toEqual([]);
   });
 
@@ -274,6 +288,8 @@ describe("S2 — export initial et balayage", () => {
       memorials: new Map([[memorialId, { id: memorialId, entitlementId: null, memorialType: "remembrance", skinId: "classic",
         skinVariant: "light", term: null }]]), events: [] }));
     expect(again.written).toEqual([]);
+    // Réclamation libérée mais droit consommé hors journal : exception à décider, enregistrement intact.
+    expect(again).toMatchObject({ existing: 0, unrecoverable: [{ ref: `entitlement:${u.entitlementId}` }], succeeded: true });
     expect((await readStrong(u.store, claimKeyPath(u.entitlementId)))!.data).toEqual(before);
   });
 

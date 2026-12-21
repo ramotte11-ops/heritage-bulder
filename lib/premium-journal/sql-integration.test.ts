@@ -106,7 +106,7 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
       Promise<{ data: unknown; error: unknown }>) | null = null;
     const client = rpcClient(db, (fn, run) => { calls.push(fn); return interceptor ? interceptor(fn, run) : run(); });
     const deps: KeyConsumptionDeps = { store, engine: supabasePremiumEngine(client), now: () => new Date() };
-    const gate: JournalGate = { deps, trafficAllowed: () => true };
+    const gate: JournalGate = { deps, trafficAllowed: () => true, activated: async () => true };
     const q = (sql: string) => psql(db(), sql);
     return {
       db, store, client, deps, gate, q, calls,

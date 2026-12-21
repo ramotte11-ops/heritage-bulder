@@ -23,8 +23,12 @@ import { consumeKeyWithJournal, journalTerm, load, type KeyConsumptionDeps, type
 import { keyOperationId, type AdminKeyAction, type KeyRequest } from "./premium-journal";
 import type { PremiumReadModel } from "./journal-export";
 
-/** Dépendances du journal pour un chemin ; `deps` null : journal indisponible en écriture, rien n'est consommé. */
-export type JournalGate = { deps: KeyConsumptionDeps | null; trafficAllowed: () => boolean };
+/**
+ * Dépendances du journal pour un chemin ; `deps` null : journal indisponible
+ * en écriture, rien n'est consommé. `activated` : export initial attesté
+ * (mise en service) ; faux, rien n'est consommé ni attribué.
+ */
+export type JournalGate = { deps: KeyConsumptionDeps | null; trafficAllowed: () => boolean; activated: () => Promise<boolean> };
 
 export class PremiumJournalUnavailableError extends Error {
   constructor(reason: string) {
@@ -33,8 +37,9 @@ export class PremiumJournalUnavailableError extends Error {
   }
 }
 
-function usable(gate: JournalGate): KeyConsumptionDeps | null {
-  return gate.trafficAllowed() ? gate.deps : null;
+async function usable(gate: JournalGate): Promise<KeyConsumptionDeps | null> {
+  if (!gate.trafficAllowed() || gate.deps === null) return null;
+  return (await gate.activated()) ? gate.deps : null;
 }
 
 /** Identifiant d'action admin stable pour les nouvelles tentatives d'une même action. */
@@ -64,7 +69,7 @@ export function activationOutcome(status: KeyConsumptionStatus): RedeemEntitleme
 export function journaledEntitlementRepository(base: EntitlementRepository, gate: JournalGate): EntitlementRepository {
   const wrapped = Object.create(base) as EntitlementRepository;
   wrapped.redeemWithActivationKey = async (input) => {
-    const deps = usable(gate);
+    const deps = await usable(gate);
     if (!deps) return { status: "pendingConfirmation" };
     return activationOutcome(await consumeKeyWithJournal(deps, {
       entitlementId: input.entitlementId, keyHash: input.expectedActivationKeyHash, ownerId: input.ownerId,
@@ -98,7 +103,7 @@ export function journaledKeyConversionPort(base: PremiumKeyConversionPort,
   return {
     preview: (input) => base.preview(input),
     async convert(input) {
-      const deps = usable(gate);
+      const deps = await usable(gate);
       if (!deps) throw new PremiumJournalUnavailableError("unavailable");
       const entitlementId = await findEntitlementId(input.keyHash);
       if (entitlementId === null) return { outcome: "key_invalid" };
@@ -147,14 +152,14 @@ function settledAdmin(result: AdminActionStatus): AdminActionStatus & { status: 
 
 export function journaledAdminEntitlementRepository(base: AdminEntitlementRepository, gate: JournalGate): AdminEntitlementRepository {
   void base; // les écritures passent par le moteur du journal (mêmes fonctions SQL auditées)
-  const ready = () => {
-    const deps = usable(gate);
+  const ready = async () => {
+    const deps = await usable(gate);
     if (!deps) throw new PremiumJournalUnavailableError("unavailable");
     return deps;
   };
   return {
     async mutateActivationKey({ entitlementId, nextActivationKeyHash, adminAuthUserId }) {
-      const deps = ready();
+      const deps = await ready();
       const settle = (result: AdminActionStatus): AdminActivationKeyMutationOutcome => {
         const done = settledAdmin(result);
         if (done.status === "applied") return { status: nextActivationKeyHash === null ? "invalidated" : "replaced" };
@@ -186,7 +191,7 @@ export function journaledAdminEntitlementRepository(base: AdminEntitlementReposi
       }));
     },
     async revokeEntitlement({ entitlementId, adminAuthUserId }): Promise<AdminRevokeEntitlementOutcome> {
-      const deps = ready();
+      const deps = await ready();
       const result = settledAdmin(await adminKeyAction(deps, { entitlementId, adminUserId: adminAuthUserId,
         expectedKeyHash: null, adminOp: derivedAdminOp("revoke", entitlementId), change: { action: "revoke" } }));
       if (result.status === "applied") return { status: "revoked" };
@@ -206,7 +211,7 @@ export function journaledAdminEntitlementRepository(base: AdminEntitlementReposi
  */
 export function stripeGrantJournal(gate: JournalGate, reportAnomaly: (path: string, reason: string) => Promise<void>) {
   return async (sessionId: string): Promise<boolean> => {
-    const deps = usable(gate);
+    const deps = await usable(gate);
     if (!deps) return false;
     const status = await journalAppliedGrant(deps, "direct_payment", `stripe:${sessionId}`);
     if (status.status === "anomaly") await reportAnomaly(`grant/direct_payment/stripe:${sessionId}`, status.reason).catch(() => undefined);
@@ -216,7 +221,7 @@ export function stripeGrantJournal(gate: JournalGate, reportAnomaly: (path: stri
 
 /** Échéance d'origine dès la première publication d'un hommage complet ; le balayage de routine la reprend si besoin. */
 export async function journalPublicationTerm(gate: JournalGate, model: PremiumReadModel, memorialId: string): Promise<void> {
-  const deps = usable(gate);
+  const deps = await usable(gate);
   if (!deps) return;
   try {
     const term = (await model.memorials([memorialId])).get(memorialId)?.term ?? null;

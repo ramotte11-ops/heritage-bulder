@@ -5,12 +5,16 @@
 // nommée) : sans le drapeau, chaque chemin garde son comportement
 // antérieur. Avec le drapeau, une clé ne se consomme que si le journal de
 // production (projet `hommages`, déploiement publié) est accessible en
-// écriture et que le portail de restauration laisse passer le trafic.
+// écriture, que le portail de restauration laisse passer le trafic ET que
+// `HERITAGE_PREMIUM_JOURNAL_EXPORT` désigne un export initial attesté,
+// activable et non révoqué (activation.ts ; procédure : docs §6).
 import { runtimeDeletionRegisterAccess, operatorDeletionRegisterAccess } from "@/lib/owner/netlify-deletion-register";
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { premiumJournalStore } from "./blobs-store";
-import { exportInitialJournal, sweepRecentJournal, type ExportReport } from "./journal-export";
+import { sweepRecentJournal, type ExportReport } from "./journal-export";
+import { activationState } from "./activation";
+import type { JournalStore } from "./premium-journal";
 import type { KeyConsumptionDeps } from "./key-consumption";
 import { recentDays, recoverJournal, recoverJournalFull, routineRecovery, type FullRecoveryResult, type RecoveryReport } from "./recovery";
 import { supabasePremiumEngine, type RpcClient } from "./supabase-engine";
@@ -41,8 +45,31 @@ export function runtimePremiumJournal(env: Env = process.env, now: () => Date = 
 export function premiumJournalGate(env: Env = process.env): JournalGate | null {
   if (!premiumJournalEnabled(env)) return null;
   const deps = runtimePremiumJournal(env);
-  return { deps: deps?.writable ? deps : null, trafficAllowed: () => heritageTrafficAllowed(env) };
+  return { deps: deps?.writable ? deps : null, trafficAllowed: () => heritageTrafficAllowed(env),
+    activated: () => (deps ? journalActivated(deps.store, env.HERITAGE_PREMIUM_JOURNAL_EXPORT) : Promise.resolve(false)) };
 }
+
+/**
+ * Mise en service conditionnée : le drapeau seul ne suffit pas. L'export
+ * référencé doit être attesté complet, accepté, pris portail fermé et non
+ * révoqué (activation.ts). Sans cela, rien n'est consommé ni attribué par
+ * les chemins raccordés. Seule une attestation valide est gardée en mémoire,
+ * cinq minutes au plus ; un refus est revérifié à chaque appel.
+ */
+const ACTIVATION_TTL_MS = 5 * 60_000;
+let activationCache: { exportId: string; until: number } | null = null;
+export async function journalActivated(store: JournalStore, exportId: string | undefined, nowMs = Date.now()): Promise<boolean> {
+  if (activationCache && activationCache.exportId === exportId && activationCache.until > nowMs) return true;
+  try {
+    const state = await activationState(store, exportId);
+    if (state.status !== "active") return false;
+    activationCache = { exportId: exportId!, until: nowMs + ACTIVATION_TTL_MS };
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function resetJournalActivationCache(): void { activationCache = null; }
 
 /** Sujet d'incident accepté par `open_premium_journal_anomaly_v1` (^[A-Za-z0-9_:-]{1,255}$). */
 export const anomalySubject = (path: string) => `journal:${path}`.replace(/[^A-Za-z0-9_:-]/g, ":").slice(0, 255);
@@ -59,6 +86,8 @@ export function anomalyReporter(client: RpcClient, environment: "test" | "live")
 export const journalEnvironment = (env: Env): "test" | "live" => (env.HERITAGE_COMMERCE_ENVIRONMENT === "live" ? "live" : "test");
 
 export type ScheduledJournalResult =
+  /** Drapeau posé sans export attesté valide : configuration incomplète, jamais un passage réussi. */
+  | { status: "not_activated" }
   | { status: "disabled" }
   | { status: "recovery_locked" }
   | { status: "unavailable" }
@@ -79,6 +108,7 @@ export async function scheduledJournalRecovery(env: Env = process.env, now: () =
   const deps = runtimePremiumJournal(env, now);
   if (!deps) return { status: "unavailable" };
   if (!deps.writable) return { status: "read_only" };
+  if (!(await journalActivated(deps.store, env.HERITAGE_PREMIUM_JOURNAL_EXPORT))) return { status: "not_activated" };
   const client = createServiceRoleSupabaseClient();
   const report = await recoverJournal(deps, recentDays(now(), ROUTINE_WINDOW_DAYS), routineRecovery);
   const since = new Date(now().getTime() - ROUTINE_WINDOW_DAYS * 86_400_000).toISOString();
@@ -96,11 +126,6 @@ function operatorDeps(env: Env): KeyConsumptionDeps {
   const store = premiumJournalStore(operatorDeletionRegisterAccess(env));
   if (!store) throw new Error("premium journal: operator access unavailable");
   return { store, engine: supabasePremiumEngine(createServiceRoleSupabaseClient()), now: () => new Date() };
-}
-
-/** Export initial des droits acquis (lot 7), avant l'activation du drapeau. Accès opérateur ponctuel. */
-export async function operatorInitialExport(env: Env): Promise<ExportReport> {
-  return exportInitialJournal(operatorDeps(env), supabasePremiumReadModel(createServiceRoleSupabaseClient()));
 }
 
 /**

@@ -13,6 +13,10 @@ async function journalRecovery(): Promise<"ok" | "locked" | "failed"> {
       console.error("premium_journal_sweep_incomplete");
       return "failed";
     }
+    if (result.status === "not_activated") {
+      console.error("premium_journal_not_activated");
+      return "failed";
+    }
     return result.status === "recovery_locked" ? "locked" : "ok";
   } catch {
     console.error("premium_journal_recovery_failed");

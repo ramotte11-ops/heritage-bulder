@@ -20,9 +20,11 @@ const RACCORDEMENTS: Record<string, readonly string[]> = {
   "lib/commerce/stripe/runtime.ts": ["runtime", "wiring"],
   "lib/memorial/server-publication.ts": ["runtime", "wiring", "supabase-read-model"],
   "netlify/functions/commerce-reconcile.mts": ["runtime"],
+  // Poste opérateur seulement (hors Netlify) : mise en service et retour arrière.
+  "scripts/premium-journal/journal-operator.mjs": ["operator"],
 };
 const facade = (specifier: string) =>
-  /(?:^@\/lib|(?:\.\.\/)+lib)\/premium-journal\/(runtime|wiring|supabase-read-model)$/.exec(specifier)?.[1] ?? null;
+  /(?:^@\/lib|(?:\.\.\/)+lib)\/premium-journal\/(runtime|wiring|supabase-read-model|operator)(?:\.ts)?$/.exec(specifier)?.[1] ?? null;
 
 const root = join(import.meta.dirname, "..", "..");
 const scanned = ["app", "components", "lib", "netlify", "scripts", "config", "types", "proxy.ts", "next.config.ts"];
