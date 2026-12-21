@@ -44,13 +44,13 @@ describe("S2 — adaptateur moteur Supabase (contrat §5)", () => {
 
   it("réponses du contrat traduites ; toute forme hors contrat lève (jamais lue comme un refus ou un succès)", async () => {
     const memorialId = activationMemorialId(op);
-    const consumed = { kind: "consumed", result: "converted", memorial_id: memorialId, at: "2026-12-20T10:00:00+00:00",
+    const consumed = { kind: "consumed", result: "converted", memorial_id: memorialId, at: "2026-12-20T10:00:00.123456+00:00",
       first_published_at: null, complete_started_at: null, complete_until: null,
       operation: { operation_id: op, entitlement_id: request.entitlementId, key_hash: hex, owner_id: request.ownerId,
         target: "activate", memorial_id: memorialId, memorial_type: "remembrance", skin_id: "classic", skin_variant: "dawn" } };
     const { client } = rpc({ consume_activation_key_v2: { data: consumed, error: null } });
     expect(await supabasePremiumEngine(client).consumeKey(op, request, { at: null, incident: null })).toEqual({ kind: "consumed",
-      result: "converted", memorialId, at: "2026-12-20T10:00:00.000Z", term: null, operation: { operationId: op, request } });
+      result: "converted", memorialId, at: "2026-12-20T10:00:00.123456Z", term: null, operation: { operationId: op, request } });
     for (const data of [{ kind: "refused" }, { kind: "maybe" }, [consumed], { ...consumed, at: "never" }]) {
       const bad = rpc({ consume_activation_key_v2: { data, error: null } });
       await expect(supabasePremiumEngine(bad.client).consumeKey(op, request, { at: null, incident: null })).rejects.toThrow(EngineContractError);

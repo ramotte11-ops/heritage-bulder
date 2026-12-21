@@ -33,6 +33,12 @@ préfixe `p_` :
 
 Les colonnes d'échéance absentes sont rendues `null` ; une échéance partielle est une réponse hors contrat.
 
+**Dates à la microseconde (réserve Chef 10).** Toute date du moteur est lue, conservée et comparée à la précision de
+`timestamptz` : forme canonique UTC à six décimales (`canonicalTimestamp`), comparaison en microsecondes entières
+(`timestampMicros`, `sameInstant`, `sameTerm`). `Date` n'est jamais utilisé pour une date du moteur. Une date
+journalisée est renvoyée telle quelle (`p_at`, §5.5) ; une représentation différente du même instant n'est pas une
+divergence, un écart d'une microseconde en est une.
+
 ## 3. Dépendances restantes
 
 1. **Migration Codex (lot 1)** : §5.1 à §5.5, type d'incident `premium_journal_anomaly` et point d'entrée service

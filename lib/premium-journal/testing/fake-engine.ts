@@ -5,7 +5,7 @@
 // référence, règle des dates (§5.0), échéance de dix ans, restauration de la
 // base (retour à un instantané), hommages supprimés définitivement, pannes
 // avant et après validation de la transaction.
-import { activationMemorialId, canonicalJson, type KeyRequest, type PremiumTerm } from "../premium-journal";
+import { activationMemorialId, canonicalJson, canonicalTimestamp, sameTerm, timestampMicros, type KeyRequest, type PremiumTerm } from "../premium-journal";
 import type {
   AccessEvent, EngineDate, EngineKeyResult, EntitlementState, GrantReplay, PremiumEngine,
 } from "../key-consumption";
@@ -32,10 +32,12 @@ const clone = (state: State): State => ({
   grants: new Map([...state.grants].map(([k, v]) => [k, { ...v }])),
 });
 
+/** Dix années calendaires UTC, microsecondes conservées (comme timestamptz). */
 const tenYears = (iso: string) => {
-  const d = new Date(iso);
+  const c = canonicalTimestamp(iso);
+  const d = new Date(`${c.slice(0, 19)}Z`);
   d.setUTCFullYear(d.getUTCFullYear() + 10);
-  return d.toISOString();
+  return `${d.toISOString().slice(0, 19)}${c.slice(19)}`;
 };
 
 export class FakePremiumEngine implements PremiumEngine {
@@ -44,7 +46,10 @@ export class FakePremiumEngine implements PremiumEngine {
   consumptions = 0;
   /** Dates imposées reçues, pour vérifier la règle §5.0. */
   readonly datedCalls: EngineDate[] = [];
+  /** Horloge de la base à la microseconde (timestamptz) ; par défaut, l'horloge des tests. */
+  clockText: (() => string) | null = null;
   constructor(public clock: () => Date) {}
+  private nowText() { return canonicalTimestamp(this.clockText?.() ?? this.clock().toISOString()); }
 
   addKey(entitlementId: string, hash: string) { this.state.keys.set(entitlementId, { hash, status: "available" }); }
   addMemorial(id: string, ownerId: string, level: "avis" | "complet" = "avis", publishedAt: string | null = null) {
@@ -53,7 +58,7 @@ export class FakePremiumEngine implements PremiumEngine {
   /** Première publication (déclencheur `set_memorial_complete_term_v1`). */
   publish(id: string) {
     const m = this.state.memorials.get(id)!;
-    m.publishedAt ??= this.clock().toISOString();
+    m.publishedAt ??= this.nowText();
     if (m.level === "complet" && m.term === null) this.startTerm(m, m.publishedAt);
   }
   permanentlyDelete(id: string) { this.state.memorials.get(id)!.deletedAt = this.clock().toISOString(); }
@@ -68,12 +73,12 @@ export class FakePremiumEngine implements PremiumEngine {
   private date(date: EngineDate): string {
     if ((date.at === null) !== (date.incident === null)) throw new Error("p_at requires p_recovery_incident");
     if (date.at !== null) this.datedCalls.push(date);
-    const now = this.clock();
-    return date.at === null || Date.parse(date.at) > now.getTime() ? now.toISOString() : date.at;
+    const now = this.nowText();
+    return date.at === null || timestampMicros(date.at)! > timestampMicros(now)! ? now : date.at;
   }
 
   private startTerm(m: MemorialRow, at: string) {
-    const start = m.publishedAt !== null && Date.parse(m.publishedAt) > Date.parse(at) ? m.publishedAt : at;
+    const start = m.publishedAt !== null && timestampMicros(m.publishedAt)! > timestampMicros(at)! ? m.publishedAt : at;
     m.term = { firstPublishedAt: m.publishedAt!, completeStartedAt: start, completeUntil: tenYears(start) };
   }
 
@@ -162,7 +167,7 @@ export class FakePremiumEngine implements PremiumEngine {
     const memorial = this.eligible(memorialId, ownerId);
     if (!memorial) return "refused" as const;
     if (memorial.level === "complet") return "already_complete" as const;
-    const at = this.clock().toISOString();
+    const at = this.nowText();
     this.complete(memorial, at);
     this.state.grants.set(`admin:${externalReference}`, { memorialId, ownerId, at });
     this.fault("after-commit");
@@ -178,7 +183,8 @@ export class FakePremiumEngine implements PremiumEngine {
       m.publishedAt = term.firstPublishedAt; // la date d'origine, sans republication (visibilité inchangée)
       return "restored" as const;
     }
-    return canonicalJson(m.term) === canonicalJson(term) ? "already_equal" as const : "divergent" as const;
+    // Égalité timestamptz : à la microseconde, quelle que soit la représentation.
+    return sameTerm(m.term, term) ? "already_equal" as const : "divergent" as const;
   }
 
   async mutateKey(entitlementId: string, _admin: string, expected: string, next: string | null) {

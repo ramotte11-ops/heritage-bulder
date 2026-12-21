@@ -11,7 +11,7 @@
 //
 // Toute réponse hors du contrat lève aussi : une forme inattendue n'est
 // jamais interprétée comme un refus ou un succès.
-import { activationMemorialId, isJournalUuid, type KeyRequest, type KeyTarget, type PremiumTerm } from "./premium-journal";
+import { activationMemorialId, canonicalTimestamp, isJournalUuid, timestampMicros, type KeyRequest, type KeyTarget, type PremiumTerm } from "./premium-journal";
 import type {
   AccessEvent, EngineDate, EngineKeyResult, EntitlementState, GrantReplay, PremiumEngine,
 } from "./key-consumption";
@@ -34,10 +34,11 @@ async function call(client: RpcClient, fn: string, args: Record<string, unknown>
   return data;
 }
 
+/** Date du moteur conservée à la microseconde (forme canonique), jamais via `Date`. */
 const iso = (value: unknown): string | null => {
   if (value === null || value === undefined) return null;
-  if (typeof value !== "string" || Number.isNaN(Date.parse(value))) throw new TypeError("date");
-  return new Date(value).toISOString();
+  if (timestampMicros(value) === null) throw new TypeError("date");
+  return canonicalTimestamp(value);
 };
 
 function term(row: Record<string, unknown>): PremiumTerm | null {

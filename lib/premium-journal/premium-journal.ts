@@ -29,7 +29,45 @@ export interface JournalStore extends DecisionStore {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const hex64 = /^[0-9a-f]{64}$/;
 const label = /^[a-z0-9_-]{1,64}$/;
-const isIso = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
+
+// Instants à la MICROSECONDE (précision de timestamptz PostgreSQL). `Date`
+// tronque à la milliseconde : il ne sert jamais à lire, conserver ni comparer
+// une date du moteur. Un instant est un entier de microsecondes depuis l'époque.
+const timestampPattern = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/i;
+const MICROS = BigInt(1_000_000);
+
+/** Instant exact en microsecondes (ISO 8601 ou sortie PostgreSQL, ≤ 6 décimales) ; null si illisible. */
+export function timestampMicros(value: unknown): bigint | null {
+  if (typeof value !== "string") return null;
+  const m = timestampPattern.exec(value);
+  if (!m) return null;
+  const [y, mo, d, h, mi, sec] = m.slice(1, 7).map(Number);
+  const wholeMs = Date.UTC(y, mo - 1, d, h, mi, sec);
+  const check = new Date(wholeMs);
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d ||
+      check.getUTCHours() !== h || check.getUTCMinutes() !== mi || check.getUTCSeconds() !== sec) return null;
+  let offsetMinutes = 0;
+  if (m[8].toUpperCase() !== "Z") {
+    const digits = m[8].slice(1).replace(":", "");
+    const oh = Number(digits.slice(0, 2));
+    const om = Number(digits.slice(2) || "0");
+    if (oh > 15 || om > 59) return null;
+    offsetMinutes = (m[8][0] === "-" ? -1 : 1) * (oh * 60 + om);
+  }
+  return BigInt(wholeMs / 1000) * MICROS + BigInt((m[7] ?? "").padEnd(6, "0")) - BigInt(offsetMinutes * 60) * MICROS;
+}
+
+/** Forme canonique UTC à six décimales (`…T10:00:00.123456Z`), sans aucune perte. Lève si illisible. */
+export function canonicalTimestamp(value: unknown): string {
+  const micros = timestampMicros(value);
+  if (micros === null) throw new Error("premium journal: unreadable timestamp");
+  let seconds = micros / MICROS;
+  let fraction = micros % MICROS;
+  if (fraction < BigInt(0)) { fraction += MICROS; seconds -= BigInt(1); }
+  return `${new Date(Number(seconds) * 1000).toISOString().slice(0, 19)}.${fraction.toString().padStart(6, "0")}Z`;
+}
+
+const isIso = (value: unknown): value is string => timestampMicros(value) !== null;
 
 export const isJournalUuid = (value: unknown): value is string => typeof value === "string" && uuid.test(value);
 
@@ -284,15 +322,18 @@ export function decodeTerm(text: string): TermEntry {
   return value;
 }
 
-/** Deux échéances sont identiques à la milliseconde près (les représentations ISO peuvent différer). */
-export function sameTerm(a: PremiumTerm | null, b: PremiumTerm | null): boolean {
-  if (a === null || b === null) return a === b;
-  return Date.parse(a.firstPublishedAt) === Date.parse(b.firstPublishedAt) &&
-    Date.parse(a.completeStartedAt) === Date.parse(b.completeStartedAt) &&
-    Date.parse(a.completeUntil) === Date.parse(b.completeUntil);
+/** Même instant à la microseconde près, quelle que soit la représentation ; un instant illisible n'égale rien. */
+export function sameInstant(a: string, b: string): boolean {
+  const x = timestampMicros(a);
+  return x !== null && x === timestampMicros(b);
 }
 
-export const sameInstant = (a: string, b: string) => Date.parse(a) === Date.parse(b);
+/** Deux échéances sont identiques à la microseconde près (les représentations peuvent différer). */
+export function sameTerm(a: PremiumTerm | null, b: PremiumTerm | null): boolean {
+  if (a === null || b === null) return a === b;
+  return sameInstant(a.firstPublishedAt, b.firstPublishedAt) && sameInstant(a.completeStartedAt, b.completeStartedAt) &&
+    sameInstant(a.completeUntil, b.completeUntil);
+}
 
 /** Lecture forte d'une valeur et de son etag ; null si absente. Lève si le store ne répond pas. */
 export async function readStrong(store: DecisionStore, key: string): Promise<{ data: string; etag: string | null } | null> {
@@ -321,4 +362,4 @@ export async function replaceIfMatch(store: DecisionStore, key: string, value: s
   return "unresolved";
 }
 
-export const utcDay = (iso: string) => new Date(iso).toISOString().slice(0, 10);
+export const utcDay = (iso: string) => canonicalTimestamp(iso).slice(0, 10);

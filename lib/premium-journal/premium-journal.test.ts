@@ -3,8 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startBlobsEmulator, type BlobsEmulator } from "@/lib/blobs/testing/blobs-emulator";
 import { adminGrant, adminKeyAction, journalAppliedGrant } from "./admin-actions";
 import { consumeKeyWithJournal, type KeyConsumptionDeps } from "./key-consumption";
+import { journalTerm } from "./key-consumption";
 import {
-  activationMemorialId, adminGrantReference, claimKeyPath, decodeClaim, decodeTerm, encodeEntry, grantPath, keyOperationId,
+  activationMemorialId, adminGrantReference, canonicalTimestamp, sameInstant, sameTerm, timestampMicros, claimKeyPath, decodeClaim, decodeTerm, encodeEntry, grantPath, keyOperationId,
   legacyOperationId, neutralizedPath, readStrong, termPath, type JournalStore, type KeyClaim, type KeyRequest,
 } from "./premium-journal";
 import { journalGrant, recentDays, recoverJournal, recoverJournalFull, recoveryReportPath, type RecoveryMode } from "./recovery";
@@ -51,7 +52,7 @@ describe("S1 — consommation nominale et identifiant stable", () => {
   it("réclamation, consommation, solde relu : confirmée avec la date du moteur ; rejeu identique, aucune seconde consommation", async () => {
     const t = setup();
     const first = await consumeKeyWithJournal(t.deps, t.request);
-    expect(first).toEqual({ status: "confirmed", memorialId: t.memorialId, at: now().toISOString() });
+    expect(first).toEqual({ status: "confirmed", memorialId: t.memorialId, at: canonicalTimestamp(now().toISOString()) });
     advance(5_000);
     expect(await consumeKeyWithJournal(t.deps, t.request)).toEqual(first);
     expect(t.engine.consumptions).toBe(1);
@@ -187,7 +188,7 @@ describe("S2 — règle des dates et restauration de Supabase (§5.0, §7)", () 
     const report = await t.recover();
     expect(report.resumed).toEqual([{ path: claimKeyPath(t.entitlementId), status: "confirmed" }]);
     // Réclamation jamais soldée : aucune date prouvée, jamais de date imposée.
-    expect(t.engine.state.keys.get(t.entitlementId)).toMatchObject({ status: "redeemed", at: now().toISOString() });
+    expect(t.engine.state.keys.get(t.entitlementId)).toMatchObject({ status: "redeemed", at: canonicalTimestamp(now().toISOString()) });
     expect(t.engine.datedCalls).toEqual([]);
   });
 
@@ -255,7 +256,7 @@ describe("S2 — règle des dates et restauration de Supabase (§5.0, §7)", () 
     tenYearsLater.setUTCFullYear(tenYearsLater.getUTCFullYear() + 10);
     expect(await consumeKeyWithJournal(t.deps, t.request)).toMatchObject({ status: "confirmed" });
     const term = (await t.claimOf()).state === "consumed" ? t.engine.state.memorials.get(t.memorialId)!.term! : null;
-    expect(term?.completeUntil).toBe(tenYearsLater.toISOString());
+    expect(term?.completeUntil).toBe(canonicalTimestamp(tenYearsLater.toISOString()));
     expect(decodeTerm((await readStrong(t.store, termPath(t.memorialId)))!.data).term).toEqual(term);
     t.engine.restore(before);
     advance(DAY);
@@ -347,5 +348,76 @@ describe("S2 — récupération exhaustive paginée et reprenable (§7.2)", () =
     expect(second.report.restored).toHaveLength(1); // seule l'entrée incertaine restait à restituer
     for (const r of owners) expect(t.engine.state.keys.get(r.entitlementId)!.status).toBe("redeemed");
     expect(await readStrong(t.store, recoveryReportPath(mode.incident))).not.toBeNull();
+  });
+});
+
+describe("Chef 10 — dates à la microseconde (précision timestamptz, contrat §5.5)", () => {
+  const exact = "2026-12-20T10:00:00.123456Z";
+  const published = "2026-11-02T08:15:30.654321Z";
+  const term = { firstPublishedAt: published, completeStartedAt: published, completeUntil: "2036-11-02T08:15:30.654321Z" };
+  // Même échéance, sortie PostgreSQL (fuseau, espace, décimales sans zéros) : aucune différence d'instant.
+  const pgTerm = { firstPublishedAt: "2026-11-02 09:15:30.654321+01", completeStartedAt: "2026-11-02T08:15:30.654321+00:00",
+    completeUntil: "2036-11-02T08:15:30.654321Z" };
+  const plusOne = (iso: string) => iso.replace(/(\d{6})Z$/, (_m, d: string) => `${String(Number(d) + 1).padStart(6, "0")}Z`);
+
+  it("conservation exacte de .123456Z : forme canonique sans perte, lecture moteur et journal intactes", async () => {
+    expect(canonicalTimestamp(exact)).toBe(exact);
+    expect(canonicalTimestamp("2026-12-20 11:00:00.123456+01")).toBe(exact);
+    expect(canonicalTimestamp("2026-12-20T10:00:00.1Z")).toBe("2026-12-20T10:00:00.100000Z");
+    expect(timestampMicros("2026-12-20T10:00:00.1234567Z")).toBeNull();
+    expect(timestampMicros("2026-02-30T10:00:00Z")).toBeNull();
+    const t = setup();
+    t.engine.clockText = () => exact;
+    t.engine.publish(t.memorialId);
+    expect(await consumeKeyWithJournal(t.deps, t.request)).toEqual({ status: "confirmed", memorialId: t.memorialId, at: exact });
+    const claim = await t.claimOf();
+    expect(claim).toMatchObject({ state: "consumed", outcome: { at: exact, term: { completeStartedAt: exact,
+      completeUntil: "2036-12-20T10:00:00.123456Z" } } });
+    expect(decodeTerm((await readStrong(t.store, termPath(t.memorialId)))!.data).term.completeUntil).toBe("2036-12-20T10:00:00.123456Z");
+  });
+
+  it("échéance historique intacte reconnue malgré une autre représentation : aucun faux divergent", async () => {
+    expect(sameTerm(term, pgTerm)).toBe(true);
+    const t = setup();
+    t.engine.addMemorial(t.memorialId, t.ownerId, "complet", published);
+    t.engine.state.memorials.get(t.memorialId)!.term = { ...pgTerm };
+    expect(await journalTerm(t.store, t.memorialId, term, now())).toBe("written");
+    expect(await journalTerm(t.store, t.memorialId, pgTerm, now())).toBe("written");
+    expect(await t.recoverIncident()).toMatchObject({ anomalies: [], restored: [] });
+  });
+
+  it("divergence réelle d'une microseconde détectée (journal, échéance en base, attribution)", async () => {
+    expect(plusOne(exact)).toBe("2026-12-20T10:00:00.123457Z");
+    expect(sameInstant(exact, plusOne(exact))).toBe(false);
+    const t = setup();
+    t.engine.addMemorial(t.memorialId, t.ownerId, "complet", published);
+    t.engine.state.memorials.get(t.memorialId)!.term = { ...term, completeUntil: plusOne(term.completeUntil) };
+    expect(await journalTerm(t.store, t.memorialId, term, now())).toBe("written");
+    expect(await journalTerm(t.store, t.memorialId, { ...term, completeUntil: plusOne(term.completeUntil) }, now())).toBe("divergent");
+    expect((await t.recoverIncident()).anomalies.map((a) => a.reason)).toEqual(["journaled term divergent by the engine"]);
+    const g = setup();
+    g.engine.clockText = () => exact;
+    const ref = `cs_test_${randomUUID()}`;
+    await g.engine.grant("direct_payment", ref, g.memorialId);
+    g.engine.state.grants.get(`direct_payment:${ref}`)!.at = plusOne(exact);
+    expect(await journalGrant(g.store, { version: 1, kind: "grant", source: "direct_payment", externalReference: ref,
+      memorialId: g.memorialId, ownerId: g.ownerId, at: exact, term: null })).toEqual({ status: "confirmed" });
+    expect((await recoverJournal(g.deps, ["2026-12-20"])).anomalies.map((a) => a.reason)).toEqual(["journaled grant absent or different in the engine"]);
+  });
+
+  it("restitution exacte après perte de ligne : date de consommation et échéance à la microseconde", async () => {
+    const t = setup();
+    t.engine.addMemorial(t.memorialId, t.ownerId, "avis", published);
+    const before = t.engine.snapshot();
+    t.engine.clockText = () => exact;
+    expect(await consumeKeyWithJournal(t.deps, t.request)).toMatchObject({ status: "confirmed", at: exact });
+    const original = { ...t.engine.state.memorials.get(t.memorialId)!.term! };
+    t.engine.restore(before); // la ligne de consommation et l'échéance sont perdues
+    t.engine.clockText = () => "2026-12-23T07:00:00.000001Z";
+    const report = await t.recoverIncident();
+    expect(report).toMatchObject({ restored: [claimKeyPath(t.entitlementId)], anomalies: [] });
+    expect(t.engine.state.keys.get(t.entitlementId)!.at).toBe(exact);
+    expect(t.engine.state.memorials.get(t.memorialId)!.term).toEqual(original);
+    expect(original).toEqual({ firstPublishedAt: published, completeStartedAt: exact, completeUntil: "2036-12-20T10:00:00.123456Z" });
   });
 });
