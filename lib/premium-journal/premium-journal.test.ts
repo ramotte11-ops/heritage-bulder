@@ -223,7 +223,7 @@ describe("S2 — règle des dates et restauration de Supabase (§5.0, §7)", () 
 
   it("activation restaurée : même hommage (identifiant dérivé) ; hommage des reçus de suppression jamais recréé", async () => {
     const t = setup();
-    const request: KeyRequest = { ...t.request, target: { type: "activate", memorialType: "remembrance", skinId: "classic", skinVariant: null } };
+    const request: KeyRequest = { ...t.request, target: { type: "activate", memorialType: "remembrance", skinId: "classic", skinVariant: "light" } };
     const memorial = activationMemorialId(keyOperationId(request));
     const before = t.engine.snapshot();
     expect(await consumeKeyWithJournal(t.deps, request)).toMatchObject({ status: "confirmed", memorialId: memorial });

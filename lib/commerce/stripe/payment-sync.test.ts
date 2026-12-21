@@ -52,3 +52,32 @@ describe("financial observations (R4)", () => {
     }
   });
 });
+
+/** S2 — preuve indépendante d'une attribution Stripe (journal Premium). */
+describe("journal Premium après une session décidée granted", () => {
+  function setup(grantState: string, journal: boolean[]) {
+    const fake = new FakeStripe();
+    const sessionId = fake.seedSession({ id: "cs_test_S2journal" });
+    fake.pay(sessionId);
+    const seen: string[] = [];
+    const repository = stubRepository({
+      applySession: async () => ({ outcome: "applied", paymentState: "paid", grantState }),
+    });
+    const sync = createPaymentSync({ provider: fake, repository, environment: "test", now: () => 1_000_000,
+      afterGrant: async (id) => (seen.push(id), journal.shift() ?? true) });
+    return { sync, sessionId, seen };
+  }
+
+  it("preuve non confirmée : l'événement est repris, jamais considéré comme traité ; confirmée : appliqué", async () => {
+    const { sync, sessionId, seen } = setup("granted", [false, true]);
+    expect(await sync.syncSession(sessionId, "webhook")).toEqual({ result: "retry", code: "journal_unconfirmed" });
+    expect(await sync.syncSession(sessionId, "webhook")).toEqual({ result: "applied", code: null });
+    expect(seen).toEqual([sessionId, sessionId]);
+  });
+
+  it("aucune attribution décidée : le journal n'est pas sollicité", async () => {
+    const { sync, sessionId, seen } = setup("pending", [false]);
+    expect(await sync.syncSession(sessionId, "webhook")).toEqual({ result: "applied", code: null });
+    expect(seen).toEqual([]);
+  });
+});

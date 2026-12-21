@@ -89,7 +89,7 @@ function operationFrom(value: unknown): { operationId: string; request: KeyReque
   const target: KeyTarget = o.target === "convert"
     ? { type: "convert", memorialId: String(o.memorial_id) }
     : { type: "activate", memorialType: String(o.memorial_type), skinId: String(o.skin_id),
-      skinVariant: o.skin_variant === null ? null : String(o.skin_variant) };
+      skinVariant: String(o.skin_variant) };
   return { operationId: o.operation_id, request: { entitlementId: String(o.entitlement_id), keyHash: String(o.key_hash),
     ownerId: String(o.owner_id), target } };
 }

@@ -15,6 +15,6 @@ export interface ActivateFormState {
   code?: ActivateErrorCode;
 }
 
-export type ActivateErrorCode = "missing" | "rateLimited" | "failed" | "etsyUnavailable";
+export type ActivateErrorCode = "missing" | "rateLimited" | "failed" | "etsyUnavailable" | "pending";
 
 export const INITIAL_ACTIVATE_STATE: ActivateFormState = { status: "idle", message: "" };

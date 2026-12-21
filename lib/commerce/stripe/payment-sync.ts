@@ -42,6 +42,12 @@ export interface PaymentSyncDeps {
   repository: CommerceRepository;
   environment: CommerceEnvironment;
   now: () => number;
+  /**
+   * S2 — preuve indépendante d'une attribution Stripe (journal Premium) :
+   * appelée quand la session est décidée `granted`. false : l'événement
+   * n'est pas considéré comme traité et sera repris.
+   */
+  afterGrant?: (sessionId: string) => Promise<boolean>;
 }
 
 const MAX_REFUND_PAGES = 5;
@@ -72,7 +78,7 @@ const merge = (outcomes: readonly SyncOutcome[]): SyncOutcome => {
   return outcomes.some((outcome) => outcome.result === "applied") ? { result: "applied", code: null } : { result: "noop", code: null };
 };
 
-export function createPaymentSync({ provider, repository, environment, now }: PaymentSyncDeps): PaymentSync {
+export function createPaymentSync({ provider, repository, environment, now, afterGrant }: PaymentSyncDeps): PaymentSync {
   const observedAt = () => new Date(now()).toISOString();
 
   async function syncSession(sessionId: string, cause: string): Promise<SyncOutcome> {
@@ -81,6 +87,9 @@ export function createPaymentSync({ provider, repository, environment, now }: Pa
       const session = await provider.retrieveCheckoutSession(sessionId);
       if (session.id !== sessionId) return { result: "retry", code: "inconsistent_session_id" };
       const applied = await repository.applySession(normalizeCheckoutSession(session, environment), cause);
+      if (applied.grantState === "granted" && afterGrant && !(await afterGrant(sessionId))) {
+        return { result: "retry", code: "journal_unconfirmed" };
+      }
       return { result: applied.outcome === "noop" ? "noop" : "applied", code: null };
     } catch (error) {
       return failure(error);

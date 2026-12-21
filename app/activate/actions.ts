@@ -34,6 +34,9 @@ const GENERIC_FAILURE_MESSAGE =
 
 const RATE_LIMITED_MESSAGE = "Trop de tentatives. Merci de réessayer dans quelques minutes.";
 
+const PENDING_MESSAGE =
+  "Nous vérifions votre accès. Merci de réessayer dans quelques minutes avec la même clé.";
+
 const MISSING_KEY_MESSAGE = "Merci de saisir votre clé d'activation HERITAGE.";
 
 const ETSY_UNAVAILABLE_MESSAGE =
@@ -82,6 +85,8 @@ export async function activateHeritageAccessAction(
       return { status: "error", message: RATE_LIMITED_MESSAGE, code: "rateLimited" };
     case "failed":
       return { status: "error", message: GENERIC_FAILURE_MESSAGE, code: "failed" };
+    case "pendingConfirmation":
+      return { status: "error", message: PENDING_MESSAGE, code: "pending" };
   }
 }
 

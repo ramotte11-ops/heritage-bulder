@@ -1,11 +1,17 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import handler, { config } from "../../../netlify/functions/commerce-reconcile.mjs";
 import { scheduledCommerceReconcile } from "./runtime";
+import { scheduledJournalRecovery } from "@/lib/premium-journal/runtime";
 
 vi.mock("./runtime", () => ({ scheduledCommerceReconcile: vi.fn() }));
+vi.mock("@/lib/premium-journal/runtime", () => ({ scheduledJournalRecovery: vi.fn() }));
 
 const request = new Request("https://example.invalid", { method: "POST" });
 const published = { deploy: { context: "production", published: true } };
+
+beforeEach(() => {
+  vi.mocked(scheduledJournalRecovery).mockResolvedValue({ status: "disabled" });
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -64,5 +70,26 @@ describe("commerce reconciliation Netlify entrypoint", () => {
     expect(response.status).toBe(500);
     expect(await response.text()).toBe("");
     expect(log).toHaveBeenCalledExactlyOnceWith("commerce_reconcile_failed");
+  });
+
+  it("runs the S2 journal recovery on the published production deploy only, isolated from commerce", async () => {
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "live");
+    expect((await handler(request, { deploy: { context: "deploy-preview", published: true } })).status).toBe(204);
+    expect(scheduledJournalRecovery).not.toHaveBeenCalled();
+
+    vi.mocked(scheduledJournalRecovery).mockResolvedValueOnce({ status: "recovery_locked" });
+    expect((await handler(request, published)).status).toBe(503);
+    expect(scheduledCommerceReconcile).not.toHaveBeenCalled();
+
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "test");
+    vi.mocked(scheduledJournalRecovery).mockRejectedValueOnce(new Error("private blob details"));
+    vi.mocked(scheduledCommerceReconcile).mockResolvedValueOnce({ status: "disabled" });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await handler(request, published);
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe("");
+    expect(log).toHaveBeenCalledExactlyOnceWith("premium_journal_recovery_failed");
+    expect(scheduledCommerceReconcile).toHaveBeenCalledExactlyOnceWith();
+    expect(scheduledJournalRecovery).toHaveBeenCalledTimes(2);
   });
 });

@@ -65,6 +65,10 @@ const SERVER_ONLY_MODULES = [
   // without that client.
   "lib/premium-journal/runtime.ts",
   "lib/premium-journal/supabase-engine.ts",
+  // S2 raccordement: the decorators and the select-only read model run with
+  // the service-role client.
+  "lib/premium-journal/wiring.ts",
+  "lib/premium-journal/supabase-read-model.ts",
   // Mission 030: the media engine. Both adapters run with the
   // service-role client over `media` and over the private
   // `memorial-media` bucket — `authenticated` holds no privilege on

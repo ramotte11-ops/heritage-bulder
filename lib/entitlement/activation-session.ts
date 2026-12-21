@@ -9,6 +9,8 @@ import {
   type ActivateHeritageAccessResult,
 } from "./activate-heritage-access";
 import type { AuthenticatedIdentity } from "./resolve-owner";
+import { premiumJournalGate } from "@/lib/premium-journal/runtime";
+import { journaledEntitlementRepository } from "@/lib/premium-journal/wiring";
 
 /**
  * SERVER ONLY. Mission 019C — the one entry point `/activate`'s Server
@@ -52,12 +54,16 @@ export async function runHeritageActivationAttempt(
   };
 
   const client = createServiceRoleSupabaseClient();
+  // S2 — with the Premium journal enabled, the key is consumed only after
+  // durable proof in the independent journal (see lib/premium-journal/wiring.ts).
+  const journal = premiumJournalGate();
+  const entitlementRepository = new SupabaseEntitlementRepository(client);
 
   const result = await activateHeritageAccess(
     {
       rateLimiter: new SupabaseActivationRateLimiter(client),
       ownerRepository: new SupabaseOwnerRepository(client),
-      entitlementRepository: new SupabaseEntitlementRepository(client),
+      entitlementRepository: journal ? journaledEntitlementRepository(entitlementRepository, journal) : entitlementRepository,
     },
     { identity, rawActivationKey, selectedSkin },
   );

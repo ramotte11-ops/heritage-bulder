@@ -132,6 +132,8 @@ export interface ReconcileDeps {
    * cohérente est retenue (aucun argent réel).
    */
   absenceProofTrusted?: boolean;
+  /** S2 — preuve indépendante d'une attribution (voir PaymentSyncDeps.afterGrant). */
+  afterGrant?: (sessionId: string) => Promise<boolean>;
 }
 
 const PROVIDER_METHODS: ReadonlyArray<keyof PaymentProvider> = [
@@ -205,7 +207,7 @@ export async function runCommerceReconcile(deps: ReconcileDeps, limits: Reconcil
   const { provider } = budget;
   const { repository, now } = deps;
   // La relecture passe, elle aussi, par le fournisseur compté et minuté.
-  const sync = createPaymentSync({ provider, repository, environment: deps.environment, now });
+  const sync = createPaymentSync({ provider, repository, environment: deps.environment, now, afterGrant: deps.afterGrant });
   const log = deps.log ?? (() => {});
   const trusted = deps.environment === "test" || deps.absenceProofTrusted === true;
   const summary: ReconcileSummary = {

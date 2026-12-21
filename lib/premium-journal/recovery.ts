@@ -111,8 +111,11 @@ async function recoverKey(deps: KeyConsumptionDeps, mode: RecoveryMode, path: st
       state.consumedAt !== null && sameInstant(state.consumedAt, outcome.at) &&
       (claim.legacy === true || state.consumptionOperationId === claim.operationId);
     if (!present) {
-      if (mode.kind === "routine") {
-        report.anomalies.push({ path, reason: "journaled consumption absent or different in the engine" });
+      // Une consommation antérieure au journal (export initial) n'a pas d'opération rejouable par le moteur.
+      if (mode.kind === "routine" || claim.legacy === true) {
+        report.anomalies.push({ path, reason: claim.legacy === true && mode.kind === "incident"
+          ? "legacy consumption absent in the engine (manual restoration)"
+          : "journaled consumption absent or different in the engine" });
         return;
       }
       // Une consommation faite avec une clé remplaçante exige d'abord le remplacement effacé.

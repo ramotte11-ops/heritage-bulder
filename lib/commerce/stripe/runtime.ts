@@ -7,6 +7,8 @@ import { createPaymentSync } from "./payment-sync";
 import { DEFAULT_RECONCILE_LIMITS, createRunClock, runCommerceReconcile, type ReconcileSummary } from "./reconcile";
 import { createStripeProvider } from "./stripe-provider";
 import { handleStripeWebhook, type WebhookResponse } from "./webhook";
+import { anomalyReporter, journalEnvironment, premiumJournalGate } from "@/lib/premium-journal/runtime";
+import { stripeGrantJournal } from "@/lib/premium-journal/wiring";
 
 /**
  * SERVER ONLY. 10-C.1-B — l'unique point d'assemblage du commerce Stripe :
@@ -20,6 +22,14 @@ import { handleStripeWebhook, type WebhookResponse } from "./webhook";
  */
 
 type Env = Readonly<Record<string, string | undefined>>;
+
+/** S2 — preuve indépendante des attributions Stripe quand le journal Premium est activé. */
+function grantJournal(env: Env): ((sessionId: string) => Promise<boolean>) | undefined {
+  const gate = premiumJournalGate(env as NodeJS.ProcessEnv);
+  if (!gate) return undefined;
+  const report = anomalyReporter(createServiceRoleSupabaseClient(), journalEnvironment(env as NodeJS.ProcessEnv));
+  return stripeGrantJournal(gate, report);
+}
 
 const reported = new Set<string>();
 export function reportIncompleteCommerce(mechanism: string, invalid: readonly string[], log: (line: string) => void = console.warn): void {
@@ -43,7 +53,7 @@ export function commerceWebhookRuntime(env: Env = process.env): CommerceWebhookR
   const { config } = read;
   const repository = createSupabaseCommerceRepository(createServiceRoleSupabaseClient(), config.environment);
   const provider = createStripeProvider({ apiKey: config.restrictedKey });
-  const sync = createPaymentSync({ provider, repository, environment: config.environment, now: Date.now });
+  const sync = createPaymentSync({ provider, repository, environment: config.environment, now: Date.now, afterGrant: grantJournal(env) });
   return {
     handle: (rawBody, signatureHeader) =>
       handleStripeWebhook({ environment: config.environment, secrets: config.webhookSecrets, repository, sync, nowMs: Date.now }, rawBody, signatureHeader),
@@ -57,7 +67,7 @@ export function commerceCheckoutRuntime(env: Env = process.env): CheckoutService
   const { config } = read;
   const repository = createSupabaseCommerceRepository(createServiceRoleSupabaseClient(), config.environment);
   const provider = createStripeProvider({ apiKey: config.restrictedKey });
-  const sync = createPaymentSync({ provider, repository, environment: config.environment, now: Date.now });
+  const sync = createPaymentSync({ provider, repository, environment: config.environment, now: Date.now, afterGrant: grantJournal(env) });
   return createCheckoutService({ config, provider, repository, sync });
 }
 
@@ -95,6 +105,7 @@ export async function scheduledCommerceReconcile(
       log: (event) => console.info(JSON.stringify(event)),
       clock,
       absenceProofTrusted: config.absenceProofTrusted,
+      afterGrant: grantJournal(env),
     },
     limits,
   );

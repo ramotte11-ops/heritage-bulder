@@ -2,13 +2,27 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// S1/S2 — « aucun raccordement commercial actif ». Tant que les fonctions
-// de la migration Codex (contrat S2-A §5.1 à §5.5) ne sont pas en base, aucun fichier exécuté par l'application (pages, routes,
-// composants, fonctions Netlify, proxy, scripts, bibliothèque non-test)
-// n'importe le journal indépendant ni les écritures conditionnelles Blobs.
-// Les doubles et le banc de test ne sont importés que par des tests. Ce
-// verrou est levé explicitement, en modifiant ce test, par la mission qui
-// branchera le journal.
+// S1/S2 — verrou anti-branchement. Il interdisait tout import du journal
+// tant que les fonctions de la migration Codex (contrat S2-A §5.1 à §5.5)
+// n'étaient pas livrées. S2 raccordement : la migration
+// 20261221090000_chef10_s2b_premium_journal.sql est livrée et qualifiée sur
+// base jetable ; le verrou est levé pour une liste FERMÉE de points de
+// raccordement, qui n'importent que les façades runtime/wiring/read-model.
+// Ces façades restent inertes tant que HERITAGE_PREMIUM_JOURNAL ≠ "enabled"
+// (le drapeau n'est posé qu'après application distante de la migration et
+// export initial). Tout autre import reste interdit ; les doubles et le banc
+// de test ne sont importés que par des tests.
+
+const RACCORDEMENTS: Record<string, readonly string[]> = {
+  "lib/entitlement/activation-session.ts": ["runtime", "wiring"],
+  "app/owner/hommages/[memorialId]/cle/actions.ts": ["runtime", "wiring"],
+  "lib/admin/admin-session.ts": ["runtime", "wiring"],
+  "lib/commerce/stripe/runtime.ts": ["runtime", "wiring"],
+  "lib/memorial/server-publication.ts": ["runtime", "wiring", "supabase-read-model"],
+  "netlify/functions/commerce-reconcile.mts": ["runtime"],
+};
+const facade = (specifier: string) =>
+  /(?:^@\/lib|(?:\.\.\/)+lib)\/premium-journal\/(runtime|wiring|supabase-read-model)$/.exec(specifier)?.[1] ?? null;
 
 const root = join(import.meta.dirname, "..", "..");
 const scanned = ["app", "components", "lib", "netlify", "scripts", "config", "types", "proxy.ts", "next.config.ts"];
@@ -30,7 +44,7 @@ const targetsJournal = (specifier: string) => /(^|\/)premium-journal(\/|$)/.test
 const targetsBlobs = (specifier: string) => /(^@\/lib\/blobs|(^|\/)lib\/blobs|^(\.\.\/)+blobs)(\/|$)/.test(specifier);
 const targetsTesting = (specifier: string) => /(blobs|premium-journal)\/testing\/|^\.\/testing\//.test(specifier);
 
-describe("S1 — le journal indépendant n'est branché sur aucun chemin runtime", () => {
+describe("S2 — le journal n'est branché que par les points de raccordement listés", () => {
   const files = scanned.flatMap((entry) => walk(join(root, entry)));
   const display = (file: string) => relative(root, file).split(sep).join("/");
   const inside = (file: string, folder: string) => display(file).startsWith(folder);
@@ -44,12 +58,24 @@ describe("S1 — le journal indépendant n'est branché sur aucun chemin runtime
     ]));
   });
 
-  it("aucun fichier non-test hors du journal n'importe le journal ou lib/blobs", () => {
+  it("seuls les points de raccordement listés importent le journal, et seulement ses façades", () => {
     const offenders = files
       .filter((file) => !testFile.test(file) && !inside(file, "lib/premium-journal/") && !inside(file, "lib/blobs/"))
       .flatMap((file) => importSpecifiers(readFileSync(file, "utf8"))
-        .filter((s) => targetsJournal(s) || targetsBlobs(s)).map((s) => `${display(file)} → ${s}`));
+        .filter((s) => targetsBlobs(s) || (targetsJournal(s) && !RACCORDEMENTS[display(file)]?.includes(facade(s) ?? "")))
+        .map((s) => `${display(file)} → ${s}`));
     expect(offenders).toEqual([]);
+  });
+
+  it("chaque point de raccordement listé existe et importe bien le journal", () => {
+    const byPath = new Map(files.map((file) => [display(file), file]));
+    for (const [path, allowed] of Object.entries(RACCORDEMENTS)) {
+      const file = byPath.get(path);
+      expect(file, path).toBeDefined();
+      const used = importSpecifiers(readFileSync(file!, "utf8")).map(facade).filter((f) => f !== null);
+      expect(used.length, path).toBeGreaterThan(0);
+      expect(used.every((f) => allowed.includes(f!)), path).toBe(true);
+    }
   });
 
   it("les doubles et bancs de test ne sont importés que par des tests", () => {
@@ -75,5 +101,10 @@ describe("S1 — le journal indépendant n'est branché sur aucun chemin runtime
     expect(targetsBlobs("@netlify/blobs")).toBe(false);
     expect(targetsTesting("@/lib/blobs/testing/blobs-emulator")).toBe(true);
     expect(targetsTesting("./testing/fake-engine")).toBe(true);
+    expect(facade("@/lib/premium-journal/wiring")).toBe("wiring");
+    expect(facade("../../lib/premium-journal/runtime")).toBe("runtime");
+    for (const s of ["@/lib/premium-journal/recovery", "@/lib/premium-journal/testing/fake-engine", "./runtime"]) {
+      expect(facade(s), s).toBeNull();
+    }
   });
 });

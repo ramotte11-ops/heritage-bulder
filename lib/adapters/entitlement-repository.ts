@@ -36,7 +36,12 @@ export type RedeemEntitlementOutcome =
   /** Mission 013 — the presented activation key is no longer the current
    * one (replaced or invalidated), established under the row lock.
    * Nothing consumed, nothing created. */
-  | { status: "activationKeySuperseded" };
+  | { status: "activationKeySuperseded" }
+  /** S2 — the Premium journal could not establish the outcome yet (lost
+   * response, journal or engine unreachable, restoration in progress). The
+   * key stays reserved for this exact request; scheduled recovery finishes
+   * it. Never a success, never a final refusal. */
+  | { status: "pendingConfirmation" };
 
 /** Mission 013 — outcomes of issuing a right together with its key. */
 export type IssueEntitlementOutcome =

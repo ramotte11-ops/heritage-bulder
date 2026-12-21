@@ -1,23 +1,28 @@
 // S2 — Composition d'exécution du journal Premium. SERVEUR SEULEMENT.
 //
-// NON RACCORDÉE : aucun chemin runtime ne l'importe (verrou
-// no-runtime-import.test.ts). Son raccordement (lots 5 et 6 du contrat S2-A :
-// activation, conversion, Stripe, admin, publication, étape « journal » de
-// commerce-reconcile) attend les fonctions §5.1 à §5.5 de la migration
-// additive Codex ; l'appeler avant ferait échouer chaque appel au moteur
-// (issue « nous vérifions »).
+// Activée par `HERITAGE_PREMIUM_JOURNAL=enabled`, à poser APRÈS
+// l'application de la migration S2-B sur la base visée (mission QG
+// nommée) : sans le drapeau, chaque chemin garde son comportement
+// antérieur. Avec le drapeau, une clé ne se consomme que si le journal de
+// production (projet `hommages`, déploiement publié) est accessible en
+// écriture et que le portail de restauration laisse passer le trafic.
 import { runtimeDeletionRegisterAccess, operatorDeletionRegisterAccess } from "@/lib/owner/netlify-deletion-register";
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { premiumJournalStore } from "./blobs-store";
+import { exportInitialJournal, sweepRecentJournal, type ExportReport } from "./journal-export";
 import type { KeyConsumptionDeps } from "./key-consumption";
 import { recentDays, recoverJournal, recoverJournalFull, routineRecovery, type FullRecoveryResult, type RecoveryReport } from "./recovery";
-import { supabasePremiumEngine } from "./supabase-engine";
+import { supabasePremiumEngine, type RpcClient } from "./supabase-engine";
+import { supabasePremiumReadModel } from "./supabase-read-model";
+import type { JournalGate } from "./wiring";
 
 /** Fenêtre de la reprise planifiée : couvre le point de restauration Supabase le plus ancien (contrat §7.1). */
 export const ROUTINE_WINDOW_DAYS = 35;
 
 type Env = NodeJS.ProcessEnv;
+
+export const premiumJournalEnabled = (env: Env = process.env) => env.HERITAGE_PREMIUM_JOURNAL === "enabled";
 
 /** Dépendances du journal dans une fonction de production ; null hors production vérifiée. */
 export function runtimePremiumJournal(env: Env = process.env, now: () => Date = () => new Date(), deadline?: AbortSignal):
@@ -28,24 +33,71 @@ export function runtimePremiumJournal(env: Env = process.env, now: () => Date = 
   return { store, engine: supabasePremiumEngine(createServiceRoleSupabaseClient()), now, writable: access.writable };
 }
 
+/**
+ * Portail des chemins famille et admin : null quand le journal n'est pas
+ * activé (comportement antérieur) ; sinon `deps` est null si le journal
+ * n'est pas accessible en écriture (rien n'est alors consommé).
+ */
+export function premiumJournalGate(env: Env = process.env): JournalGate | null {
+  if (!premiumJournalEnabled(env)) return null;
+  const deps = runtimePremiumJournal(env);
+  return { deps: deps?.writable ? deps : null, trafficAllowed: () => heritageTrafficAllowed(env) };
+}
+
+/** Sujet d'incident accepté par `open_premium_journal_anomaly_v1` (^[A-Za-z0-9_:-]{1,255}$). */
+export const anomalySubject = (path: string) => `journal:${path}`.replace(/[^A-Za-z0-9_:-]/g, ":").slice(0, 255);
+
+/** Remontée d'une anomalie dans la file d'incidents du commerce (P1, bloquante), une par entrée. */
+export function anomalyReporter(client: RpcClient, environment: "test" | "live") {
+  return async (path: string, _reason: string): Promise<void> => {
+    const { error } = await client.rpc("open_premium_journal_anomaly_v1",
+      { p_environment: environment, p_subject: anomalySubject(path), p_memorial_id: null });
+    if (error) throw new Error("premium journal: anomaly not recorded");
+  };
+}
+
+export const journalEnvironment = (env: Env): "test" | "live" => (env.HERITAGE_COMMERCE_ENVIRONMENT === "live" ? "live" : "test");
+
 export type ScheduledJournalResult =
+  | { status: "disabled" }
   | { status: "recovery_locked" }
   | { status: "unavailable" }
   | { status: "read_only" }
-  | { status: "done"; report: RecoveryReport };
+  | { status: "done"; report: RecoveryReport; sweep: ExportReport; reported: number };
 
 /**
- * Étape « journal » destinée à `scheduledCommerceReconcile` (lot 6) :
- * routine seulement, jamais de date imposée. Suspendue pendant une
- * restauration (portail Chef 15), comme le reste du rapprochement.
+ * Étape « journal » de `commerce-reconcile` : reprise de routine (jamais
+ * de date imposée), balayage des attributions et échéances récentes,
+ * remontée des anomalies. Suspendue pendant une restauration.
  */
 export async function scheduledJournalRecovery(env: Env = process.env, now: () => Date = () => new Date()):
   Promise<ScheduledJournalResult> {
+  if (!premiumJournalEnabled(env)) return { status: "disabled" };
   if (!heritageTrafficAllowed(env)) return { status: "recovery_locked" };
   const deps = runtimePremiumJournal(env, now);
   if (!deps) return { status: "unavailable" };
   if (!deps.writable) return { status: "read_only" };
-  return { status: "done", report: await recoverJournal(deps, recentDays(now(), ROUTINE_WINDOW_DAYS), routineRecovery) };
+  const client = createServiceRoleSupabaseClient();
+  const report = await recoverJournal(deps, recentDays(now(), ROUTINE_WINDOW_DAYS), routineRecovery);
+  const since = new Date(now().getTime() - ROUTINE_WINDOW_DAYS * 86_400_000).toISOString();
+  const sweep = await sweepRecentJournal(deps, supabasePremiumReadModel(client), since);
+  const report_ = anomalyReporter(client, journalEnvironment(env));
+  let reported = 0;
+  for (const anomaly of [...report.anomalies, ...sweep.anomalies]) {
+    try { await report_(anomaly.path, anomaly.reason); reported += 1; } catch { /* repris au passage suivant */ }
+  }
+  return { status: "done", report, sweep, reported };
+}
+
+function operatorDeps(env: Env): KeyConsumptionDeps {
+  const store = premiumJournalStore(operatorDeletionRegisterAccess(env));
+  if (!store) throw new Error("premium journal: operator access unavailable");
+  return { store, engine: supabasePremiumEngine(createServiceRoleSupabaseClient()), now: () => new Date() };
+}
+
+/** Export initial des droits acquis (lot 7), avant l'activation du drapeau. Accès opérateur ponctuel. */
+export async function operatorInitialExport(env: Env): Promise<ExportReport> {
+  return exportInitialJournal(operatorDeps(env), supabasePremiumReadModel(createServiceRoleSupabaseClient()));
 }
 
 /**
@@ -57,8 +109,5 @@ export async function operatorFullRecovery(env: Env, deletedMemorials: ReadonlyS
   Promise<FullRecoveryResult> {
   const incident = env.HERITAGE_RECOVERY_INCIDENT;
   if (!incident || heritageTrafficAllowed(env)) throw new Error("premium journal: full recovery requires an open restore incident");
-  const store = premiumJournalStore(operatorDeletionRegisterAccess(env));
-  if (!store) throw new Error("premium journal: operator access unavailable");
-  const deps = { store, engine: supabasePremiumEngine(createServiceRoleSupabaseClient()), now: () => new Date() };
-  return recoverJournalFull(deps, { kind: "incident", incident, deletedMemorials }, options);
+  return recoverJournalFull(operatorDeps(env), { kind: "incident", incident, deletedMemorials }, options);
 }

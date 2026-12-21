@@ -73,7 +73,7 @@ export const isJournalUuid = (value: unknown): value is string => typeof value =
 
 /** Cible de la consommation : création de l'hommage (activation) ou conversion d'un hommage existant. */
 export type KeyTarget =
-  | { type: "activate"; memorialType: string; skinId: string; skinVariant: string | null }
+  | { type: "activate"; memorialType: string; skinId: string; skinVariant: string }
   | { type: "convert"; memorialId: string };
 
 export type KeyRequest = {
@@ -187,8 +187,7 @@ export function assertKeyRequest(request: KeyRequest): void {
   const t = request.target;
   if (t?.type === "convert") {
     if (!uuid.test(t.memorialId)) throw new JournalArgumentError("memorial");
-  } else if (t?.type !== "activate" || !label.test(t.memorialType) || !label.test(t.skinId) ||
-      !(t.skinVariant === null || label.test(t.skinVariant))) {
+  } else if (t?.type !== "activate" || !label.test(t.memorialType) || !label.test(t.skinId) || !label.test(t.skinVariant)) {
     throw new JournalArgumentError("target");
   }
 }

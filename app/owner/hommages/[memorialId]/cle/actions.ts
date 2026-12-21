@@ -7,6 +7,9 @@ import { SupabaseActivationRateLimiter } from "@/lib/adapters/supabase/activatio
 import { SupabasePremiumKeyConversionRepository } from "@/lib/adapters/supabase/premium-key-conversion-repository";
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { createPremiumKeyConversion, type KeyConversionResult } from "@/lib/entitlement/premium-key-conversion";
+import { SupabaseEntitlementRepository } from "@/lib/adapters/supabase/entitlement-repository";
+import { premiumJournalGate } from "@/lib/premium-journal/runtime";
+import { journaledKeyConversionPort } from "@/lib/premium-journal/wiring";
 import {
   TERMINAL_NOTICES,
   tributeStage,
@@ -68,8 +71,14 @@ export async function keyConversionAction(
   if (actor.audience !== "owner") return { step: "stopped", notice: "refused" };
 
   const client = createServiceRoleSupabaseClient();
+  const conversion = new SupabasePremiumKeyConversionRepository(client);
+  // S2 — avec le journal Premium, la consommation passe par la preuve durable préalable.
+  const journal = premiumJournalGate();
+  const entitlements = new SupabaseEntitlementRepository(client);
   const service = createPremiumKeyConversion({
-    port: new SupabasePremiumKeyConversionRepository(client),
+    port: journal
+      ? journaledKeyConversionPort(conversion, async (hash) => (await entitlements.findByActivationKeyHash(hash))?.id ?? null, journal)
+      : conversion,
     rateLimiter: new SupabaseActivationRateLimiter(client),
     trafficAllowed: () => heritageTrafficAllowed(),
   });
