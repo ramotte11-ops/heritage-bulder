@@ -2,8 +2,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// S1 — « aucun raccordement commercial actif ». Tant que S2 n'est pas
-// autorisée, aucun fichier exécuté par l'application (pages, routes,
+// S1/S2 — « aucun raccordement commercial actif ». Tant que les fonctions
+// de la migration Codex (contrat S2-A §5.1 à §5.5) ne sont pas en base, aucun fichier exécuté par l'application (pages, routes,
 // composants, fonctions Netlify, proxy, scripts, bibliothèque non-test)
 // n'importe le journal indépendant ni les écritures conditionnelles Blobs.
 // Les doubles et le banc de test ne sont importés que par des tests. Ce
@@ -26,7 +26,7 @@ function walk(path: string): string[] {
 const importSpecifiers = (source: string) =>
   [...source.matchAll(/(?:from\s+|import\s*\(\s*|require\s*\(\s*)["']([^"']+)["']/g)].map((m) => m[1]);
 const targetsJournal = (specifier: string) => /(^|\/)premium-journal(\/|$)/.test(specifier) ||
-  /^\.\.?\/(premium-journal|key-consumption|recovery|testing\/fake-engine)$/.test(specifier);
+  /^\.\.?\/(premium-journal|key-consumption|recovery|admin-actions|blobs-store|supabase-engine|runtime|testing\/fake-engine)$/.test(specifier);
 const targetsBlobs = (specifier: string) => /(^@\/lib\/blobs|(^|\/)lib\/blobs|^(\.\.\/)+blobs)(\/|$)/.test(specifier);
 const targetsTesting = (specifier: string) => /(blobs|premium-journal)\/testing\/|^\.\/testing\//.test(specifier);
 
@@ -39,6 +39,7 @@ describe("S1 — le journal indépendant n'est branché sur aucun chemin runtime
     expect(files.length).toBeGreaterThan(200);
     expect(files.map(display)).toEqual(expect.arrayContaining([
       "lib/premium-journal/premium-journal.ts", "lib/premium-journal/key-consumption.ts", "lib/premium-journal/recovery.ts",
+      "lib/premium-journal/admin-actions.ts", "lib/premium-journal/runtime.ts", "lib/premium-journal/blobs-store.ts",
       "lib/blobs/write-decision.ts",
     ]));
   });
@@ -64,7 +65,8 @@ describe("S1 — le journal indépendant n'est branché sur aucun chemin runtime
   });
 
   it("le détecteur reconnaît les formes d'import interdites", () => {
-    for (const s of ["@/lib/premium-journal/recovery", "../premium-journal/key-consumption", "./key-consumption"]) {
+    for (const s of ["@/lib/premium-journal/recovery", "@/lib/premium-journal/runtime", "../premium-journal/key-consumption",
+      "./key-consumption", "./runtime"]) {
       expect(targetsJournal(s), s).toBe(true);
     }
     for (const s of ["@/lib/blobs/write-decision", "../../lib/blobs/write-decision", "../blobs/write-decision"]) {
