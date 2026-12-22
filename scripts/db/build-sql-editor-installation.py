@@ -31,7 +31,10 @@ VID-10 : deux lots, chacun dans son dossier et avec son point de départ :
 Chaque lot ne considère que les migrations jusqu'à sa dernière étape : un
 lot plus récent ne périme jamais les fichiers d'un lot plus ancien.
 
-Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2]
+S2 (intégration) : lot s2, journal Premium (S2-B Codex puis S2-R1), SANS bloc de
+retour arrière : le retour arrière S2 garde le schéma (docs/s2-journal-premium.md §6).
+
+Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
   --lot   : un seul lot (par défaut : tous).
 """
@@ -155,16 +158,59 @@ T2_STEPS = [
        "to_regprocedure('public.upgrade_memorial_access_v1(uuid,uuid,text,text)') is not null")]),
 ]
 
+# S2 — journal Premium indépendant : S2-B (Chef 10, Codex) puis S2-R1 (Chef 14).
+# Point de départ attendu : les 90 versions du dépôt (dernière 20261216090000,
+# 14-T2). Aucun bloc de retour arrière : le retour arrière S2 révoque l'export
+# et retire le drapeau, le schéma reste (droits et preuves conservés).
+S2_STEPS = [
+    ("20261221090000", "chef10_s2b_premium_journal",
+     [("colonne", "public.entitlements.consumption_operation_id",
+       "exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'entitlements' and column_name = 'consumption_operation_id')"),
+      ("colonne", "heritage_hh1.consumptions.journal_operation",
+       "exists (select 1 from information_schema.columns where table_schema = 'heritage_hh1' and table_name = 'consumptions' and column_name = 'journal_operation')"),
+      ("colonne", "public.memorial_access_events.recovery_incident",
+       "exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'memorial_access_events' and column_name = 'recovery_incident')"),
+      ("déclencheur", "entitlements_guard_journal_operation",
+       "exists (select 1 from pg_trigger where tgname = 'entitlements_guard_journal_operation')"),
+      ("fonction", "public.consume_activation_key_v2(uuid,uuid,text,uuid,text,uuid,text,text,text,timestamptz,uuid)",
+       "to_regprocedure('public.consume_activation_key_v2(uuid,uuid,text,uuid,text,uuid,text,text,text,timestamp with time zone,uuid)') is not null"),
+      ("fonction", "public.replay_premium_grant_v1(uuid,uuid,text,text,timestamptz,uuid)",
+       "to_regprocedure('public.replay_premium_grant_v1(uuid,uuid,text,text,timestamp with time zone,uuid)') is not null"),
+      ("fonction", "public.restore_premium_term_v1(uuid,timestamptz,timestamptz,timestamptz,uuid)",
+       "to_regprocedure('public.restore_premium_term_v1(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid)') is not null"),
+      ("fonction", "public.open_premium_journal_anomaly_v1(text,text,uuid)",
+       "to_regprocedure('public.open_premium_journal_anomaly_v1(text,text,uuid)') is not null")],
+     [("table T2", "heritage_hh1.consumptions",
+       "to_regclass('heritage_hh1.consumptions') is not null"),
+      ("fonction T2", "public.premium_conversion_core_v1(uuid,uuid,text,text,timestamptz)",
+       "to_regprocedure('public.premium_conversion_core_v1(uuid,uuid,text,text,timestamp with time zone)') is not null"),
+      ("fonction", "public.set_memorial_complete_term_v1()",
+       "to_regprocedure('public.set_memorial_complete_term_v1()') is not null"),
+      ("fonction", "public.commerce_payment_incompatibility_v1(uuid)",
+       "to_regprocedure('public.commerce_payment_incompatibility_v1(uuid)') is not null"),
+      ("fonction", "public.commerce_open_incident_v2(text,text,text,uuid,uuid,text,uuid)",
+       "to_regprocedure('public.commerce_open_incident_v2(text,text,text,uuid,uuid,text,uuid)') is not null")]),
+    ("20261221120000", "chef14_s2r1_premium_access_events_read",
+     [("fonction", "public.list_premium_access_events_v1(timestamptz,timestamptz,uuid,integer)",
+       "to_regprocedure('public.list_premium_access_events_v1(timestamp with time zone,timestamp with time zone,uuid,integer)') is not null"),
+      ("index", "public.memorial_access_events_premium_page_idx",
+       "to_regclass('public.memorial_access_events_premium_page_idx') is not null")],
+     [("fonction S2-B", "public.read_premium_access_event_v1(text,text)",
+       "to_regprocedure('public.read_premium_access_event_v1(text,text)') is not null")]),
+]
+
 LOTS = {
     "m8": {"steps": M8_STEPS, "previous": "20261116100000", "base_count": 44, "folder": "m8-sql-editor"},
     "vid": {"steps": VID_STEPS, "previous": "20261122090000", "base_count": 49, "folder": "vid-sql-editor"},
     "t2": {"steps": T2_STEPS, "previous": "20261215090000", "base_count": 89, "folder": "t2-sql-editor"},
+    "s2": {"steps": S2_STEPS, "previous": "20261216090000", "base_count": 90, "folder": "s2-sql-editor",
+           "rollback": False},
 }
 LOT = "m8"
 STEPS = M8_STEPS
 PREVIOUS = "20261116100000"          # dernière version enregistrée en production (QG, M8-DB-02)
 BASE_COUNT = 44                       # versions enregistrées avant l'étape 1
-WORDS = {1: "UNE", 3: "TROIS", 5: "CINQ"}
+WORDS = {1: "UNE", 2: "DEUX", 3: "TROIS", 5: "CINQ"}
 
 
 def select_lot(name: str) -> None:
@@ -515,6 +561,14 @@ def info_rows() -> str:
                   "(select count(*) from heritage_hh1.rights where state not in ('available','revoked'))"),
                  ("clés historiques disponibles (nombre)",
                   "select count(*)::text from public.entitlements where status = 'available'")]
+    elif LOT == "s2":
+        items = [("hommages complets | gratuits",
+                  "select count(*) filter (where access_level = 'complet') || '|' || count(*) filter (where access_level = 'avis') from public.memorials"),
+                 ("clés historiques (disponibles|consommées)",
+                  "select count(*) filter (where status = 'available') || '|' || count(*) filter (where status = 'redeemed') from public.entitlements"),
+                 ("attributions Premium (access.upgraded)",
+                  "select count(*)::text from public.memorial_access_events where event = 'access.upgraded'"),
+                 ("incidents commerce (nombre)", "select count(*)::text from public.commerce_incidents")]
     elif LOT == "m8":
         items = [("offrandes symboliques (nombre)", "select count(*)::text from public.symbolic_offerings"),
                  ("messages (nombre)", "select count(*)::text from public.messages"),
@@ -675,7 +729,8 @@ def lot_files() -> dict[str, str]:
     for n in range(1, step_total() + 1):
         v, name = STEPS[n - 1][0], STEPS[n - 1][1]
         files[f"{n:02d}_installation_{v}_{name}.sql"] = install_file(n)
-        files[f"R{n}_retour_arriere_{v}_{name}.sql"] = rollback_file(n)
+        if LOTS[LOT].get("rollback", True):
+            files[f"R{n}_retour_arriere_{v}_{name}.sql"] = rollback_file(n)
     return files
 
 

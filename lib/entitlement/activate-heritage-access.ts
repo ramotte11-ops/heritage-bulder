@@ -54,7 +54,10 @@ export type ActivateHeritageAccessResult =
    * identity this codebase will not mint an owner from, a configuration
    * mismatch. A caller must never be able to tell these apart — that is
    * exactly the enumeration Mission 019C's brief forbids. */
-  | { status: "failed" };
+  | { status: "failed" }
+  /** S2 — the Premium journal has not established the outcome yet; the
+   * family is told we are checking and may retry. Never a success. */
+  | { status: "pendingConfirmation" };
 
 export async function activateHeritageAccess(
   deps: ActivateHeritageAccessDeps,
@@ -79,6 +82,8 @@ export async function activateHeritageAccess(
       return { status: "redeemed", memorialId: result.memorialId };
     case "alreadyRedeemed":
       return { status: "alreadyRedeemed", memorialId: result.memorialId };
+    case "pendingConfirmation":
+      return { status: "pendingConfirmation" };
     default:
       // invalidActivationKey | activationKeyNotFound | entitlementNotFound
       // | entitlementNotAvailable | entitlementOwnedByAnotherOwner

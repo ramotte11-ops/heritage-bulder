@@ -1,4 +1,6 @@
 import { getHeritageActor } from "@/lib/auth/heritage-session";
+import { premiumJournalGate } from "@/lib/premium-journal/runtime";
+import { journaledAdminEntitlementRepository } from "@/lib/premium-journal/wiring";
 import { requireHeritageAdmin } from "@/lib/auth/heritage-actor";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { SupabaseAdminSupportRepository } from "@/lib/adapters/supabase/admin-support-repository";
@@ -133,7 +135,11 @@ export async function requireAdminIdentityForRequest(): Promise<
 }
 
 function adminEntitlementRepository() {
-  return new SupabaseAdminEntitlementRepository(createServiceRoleSupabaseClient());
+  const base = new SupabaseAdminEntitlementRepository(createServiceRoleSupabaseClient());
+  // S2 — with the Premium journal enabled, each action is written to the
+  // independent journal before the same audited SQL functions run.
+  const journal = premiumJournalGate();
+  return journal ? journaledAdminEntitlementRepository(base, journal) : base;
 }
 
 export type AdminActivationKeyReplaceOutcome =

@@ -6729,6 +6729,22 @@ source "$REPO_ROOT/scripts/db/hero-crops-contract.sh"
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"
 
+echo "== S2-B: independent Premium journal engine and recovery =="
+(
+  # An isolated migrated database avoids collisions with historical fixtures.
+  S2B_DB_NAME="heritage_s2b_test"
+  $PSQL -d postgres -c "create database $S2B_DB_NAME template $STANDINS_DB;"
+  DB="$PSQL -d $S2B_DB_NAME"
+  for f in "$MIGRATIONS_DIR"/*.sql; do
+    if ! $DB -f "$f" >"$PGDATA_DIR/s2b-migration.log" 2>&1; then
+      cat "$PGDATA_DIR/s2b-migration.log"
+      exit 1
+    fi
+  done
+  source "$REPO_ROOT/scripts/db/premium-journal-contract.sh"
+)
+PASS=$((PASS + 1))
+
 echo "== Results: $PASS passed, $FAIL failed =="
 if [ "$FAIL" -ne 0 ]; then
   exit 1

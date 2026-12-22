@@ -94,7 +94,10 @@ export type RedeemAuthenticatedEntitlementResult =
    * one: support replaced or invalidated it while this attempt was in
    * flight. Established under the entitlement's row lock, so nothing was
    * consumed and no memorial exists. */
-  | { status: "activationKeySuperseded" };
+  | { status: "activationKeySuperseded" }
+  /** S2 — outcome not yet established by the Premium journal: "we are
+   * checking", retry later. Nothing is confirmed to the family. */
+  | { status: "pendingConfirmation" };
 
 function isKnownOffer(offerId: string): offerId is OfferId {
   return Object.hasOwn(OFFERS, offerId);
@@ -241,6 +244,8 @@ async function completeRedemption(
       return { status: "integrityError" };
     case "activationKeySuperseded":
       return { status: "activationKeySuperseded" };
+    case "pendingConfirmation":
+      return { status: "pendingConfirmation" };
   }
 }
 

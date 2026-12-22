@@ -60,6 +60,15 @@ const SERVER_ONLY_MODULES = [
   // lib/entitlement/key-conversion-view.ts.
   "lib/entitlement/premium-key-conversion.ts",
   "lib/adapters/supabase/premium-key-conversion-repository.ts",
+  // Chef 14, S2: the Premium journal composition builds the service-role
+  // client and the production Blobs store; the engine adapter is useless
+  // without that client.
+  "lib/premium-journal/runtime.ts",
+  "lib/premium-journal/supabase-engine.ts",
+  // S2 raccordement: the decorators and the select-only read model run with
+  // the service-role client.
+  "lib/premium-journal/wiring.ts",
+  "lib/premium-journal/supabase-read-model.ts",
   // Mission 030: the media engine. Both adapters run with the
   // service-role client over `media` and over the private
   // `memorial-media` bucket — `authenticated` holds no privilege on

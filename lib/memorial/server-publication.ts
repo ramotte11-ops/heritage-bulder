@@ -10,6 +10,9 @@ import { createServerMediaEngineDeps } from "@/lib/media/server-media-engine";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { createEmailVerificationStore } from "@/lib/auth/email-verification";
+import { premiumJournalGate } from "@/lib/premium-journal/runtime";
+import { journalPublicationTerm } from "@/lib/premium-journal/wiring";
+import { supabasePremiumReadModel } from "@/lib/premium-journal/supabase-read-model";
 import {
   publishMemorial,
   type MemorialPublicationRepository,
@@ -128,7 +131,7 @@ export async function publishFromPreviewForCurrentOwner(
   const actor = await getHeritageActor();
   const mediaEngine = createServerMediaEngineDeps();
   const readClient = await createServerSupabaseClient();
-  return authorizeAndPublishFromPreview(
+  const result = await authorizeAndPublishFromPreview(
     {
       memorialOwnershipRepository: new SupabaseMemorialOwnershipRepository(
         createServiceRoleSupabaseClient(),
@@ -144,4 +147,9 @@ export async function publishFromPreviewForCurrentOwner(
     actor,
     { memorialId, expectedRevision, expectedDigest, gallerySelection },
   );
+  // S2 — une première publication Complète fixe l'échéance : elle est
+  // journalisée au mieux ici, et le balayage de routine la rattrape sinon.
+  const journal = result.ok && result.outcome === "published" ? premiumJournalGate() : null;
+  if (journal) await journalPublicationTerm(journal, supabasePremiumReadModel(createServiceRoleSupabaseClient()), memorialId);
+  return result;
 }
