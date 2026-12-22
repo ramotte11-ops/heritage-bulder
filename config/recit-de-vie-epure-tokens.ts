@@ -53,19 +53,19 @@ export const RECIT_EPURE_PAPER: EpurePaperTokens = {
 };
 
 const M = {
-  title: { font: "garamond", size: 122, lineHeight: 122 },
-  intro: { font: "garamond", size: 40, lineHeight: 47 },
-  number: { font: "garamond", size: 134, lineHeight: 134 },
-  chapterTitle: { font: "garamond", size: 63, lineHeight: 51 },
-  body: { font: "garamond", size: 40, lineHeight: 42 },
+  title: { font: "garamond", size: 90, lineHeight: 90 },
+  intro: { font: "garamond", size: 37, lineHeight: 46 },
+  number: { font: "garamond", size: 96, lineHeight: 96 },
+  chapterTitle: { font: "garamond", size: 48, lineHeight: 51 },
+  body: { font: "garamond", size: 37, lineHeight: 45 },
 } as const satisfies Record<string, EpureLine>;
 
 const D = {
-  title: { font: "garamond", size: 122, lineHeight: 122 },
-  intro: { font: "garamond", size: 36, lineHeight: 39 },
-  number: { font: "garamond", size: 106, lineHeight: 106 },
-  chapterTitle: { font: "garamond", size: 50, lineHeight: 40 },
-  body: { font: "garamond", size: 34, lineHeight: 33 },
+  title: { font: "garamond", size: 86, lineHeight: 86 },
+  intro: { font: "garamond", size: 27, lineHeight: 37 },
+  number: { font: "garamond", size: 80, lineHeight: 80 },
+  chapterTitle: { font: "garamond", size: 34, lineHeight: 38 },
+  body: { font: "garamond", size: 25, lineHeight: 34 },
 } as const satisfies Record<string, EpureLine>;
 
 const r2 = (value: number) => Math.round(value * 100) / 100;
@@ -115,10 +115,10 @@ export const RECIT_EPURE_GEOMETRY = {
   },
   desktop: {
     lines: D,
-    textTop: r2(173 - baselineFromTop(D.title)),
-    introTop: marginBetween(D.title, 229 - 173, D.intro),
+    textTop: r2(193 - baselineFromTop(D.title)),
+    introTop: marginBetween(D.title, 253 - 193, D.intro),
     dividerTop: marginToEdge(D.intro, 51.5 - DIVIDER_HEIGHT / 2),
-    chaptersTop: r2(56.5 - DIVIDER_HEIGHT / 2),
+    chaptersTop: r2(72.5 - DIVIDER_HEIGHT / 2),
     ...chapterGeometry(D, {
       numberBaseline: 89,
       titleFirstBaseline: 34,
@@ -129,6 +129,6 @@ export const RECIT_EPURE_GEOMETRY = {
     }),
     separatorTop: 0,
     separatorBottom: 0,
-    foot: r2(386 - baselineToBottom(D.body)),
+    foot: r2(346 - baselineToBottom(D.body)),
   },
 } as const;

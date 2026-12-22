@@ -25,7 +25,7 @@ import styles from "./CeremonyEpure.module.css";
  * `content.ceremony`, read by the same adapter, and the same rules —
  *   - « Date et heure » exists with `date` and/or `time`;
  *   - « Lieu de la cérémonie » with `venueName` and/or `address`, the map
- *     link only with an address (OpenStreetMap search on what the family
+ *     link only with an address (Google Maps search on what the family
  *     wrote, `ceremonyMapUrl`);
  *   - « Le déroulement » with at least one moment (the time column only
  *     when one moment has a time);

@@ -53,7 +53,7 @@
   margin: 0;
   font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
   font-weight: 500;
-  font-size: max(11px, calc(var(--u) * 30));
+  font-size: max(11px, calc(var(--u) * 26));
   line-height: 1.2;
   letter-spacing: 0.22em;
   margin-right: -0.22em;
@@ -65,7 +65,7 @@
   margin: calc(var(--u) * var(--m-titleTop)) 0 0;
   font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
   font-weight: 500;
-  font-size: max(32px, calc(var(--u) * 98));
+  font-size: max(32px, calc(var(--u) * 86));
   line-height: 1;
   overflow-wrap: anywhere;
 }
@@ -76,8 +76,8 @@
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
   font-weight: 400;
-  font-size: max(15px, calc(var(--u) * 37));
-  line-height: 1;
+  font-size: max(15px, calc(var(--u) * 36));
+  line-height: calc(40 / 36);
   text-wrap: balance;
 }
 
@@ -136,7 +136,7 @@
 
 /* Stacked (Mobile date and place): picto above, everything centred. */
 .stacked .picto {
-  top: calc(var(--u) * 20);
+  top: calc(var(--u) * 16);
   left: 50%;
   transform: translateX(-50%);
 }
@@ -190,8 +190,8 @@
   max-width: calc(var(--u) * 600);
   font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
   font-weight: 400;
-  font-size: max(14px, calc(var(--u) * 40));
-  line-height: 1;
+  font-size: max(14px, calc(var(--u) * 36));
+  line-height: calc(40 / 36);
   overflow-wrap: anywhere;
 }
 
@@ -204,7 +204,7 @@
   margin: calc(var(--u) * var(--m-timeAfterDate)) 0 0;
   font-family: var(--font-heritage-avis-name), "EB Garamond", serif;
   font-weight: 600;
-  font-size: max(20px, calc(var(--u) * 54));
+  font-size: max(18px, calc(var(--u) * 46));
   line-height: 1;
   white-space: nowrap;
 }
@@ -253,7 +253,7 @@
   color: inherit;
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
-  font-size: max(14px, calc(var(--u) * 35));
+  font-size: max(14px, calc(var(--u) * 34));
   line-height: 1.2;
   text-decoration: none;
 }
@@ -291,7 +291,7 @@
   list-style: none;
   font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
   font-size: max(13px, calc(var(--u) * 33));
-  line-height: calc(37 / 33);
+  line-height: calc(38 / 33);
 }
 
 .timeline[data-timed="false"] {
@@ -372,8 +372,8 @@
   margin: 0;
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
-  font-size: max(14px, calc(var(--u) * 36));
-  line-height: calc(37 / 36);
+  font-size: max(14px, calc(var(--u) * 35));
+  line-height: calc(40 / 35);
   overflow-wrap: anywhere;
 }
 
@@ -413,8 +413,8 @@
   margin: calc(var(--u) * var(--m-phraseTop)) 0 0;
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
-  font-size: max(16px, calc(var(--u) * 42));
-  line-height: calc(50 / 42);
+  font-size: max(16px, calc(var(--u) * 38));
+  line-height: calc(46 / 38);
 }
 
 /* --- Desktop (≥ 1024 px of real container width) ------------------------ */
@@ -436,19 +436,19 @@
   }
 
   .kicker {
-    font-size: max(12px, calc(var(--u) * 34));
+    font-size: max(12px, calc(var(--u) * 24));
   }
 
   .title {
     margin-top: calc(var(--u) * var(--d-titleTop));
-    font-size: max(48px, calc(var(--u) * 122));
+    font-size: max(48px, calc(var(--u) * 86));
   }
 
   .intro {
     margin-top: calc(var(--u) * var(--d-introTop));
     max-width: calc(var(--u) * 1100);
-    font-size: max(17px, calc(var(--u) * 42));
-    line-height: calc(44 / 42);
+    font-size: max(17px, calc(var(--u) * 32));
+    line-height: calc(40 / 32);
   }
 
   /* Two columns; a row is as tall as its tallest cartouche; the last odd
@@ -491,7 +491,7 @@
   }
 
   .label {
-    font-size: max(10px, calc(var(--u) * 24.5));
+    font-size: max(10px, calc(var(--u) * 19));
     max-width: 100%;
     /* Opt-in read by useEpureLabelTracking (Desktop only). */
     --epure-label-fit: 1;
@@ -519,6 +519,8 @@
   .date,
   .value {
     max-width: 100%;
+    font-size: max(15px, calc(var(--u) * 29));
+    line-height: calc(36 / 29);
   }
 
   .date {
@@ -527,7 +529,7 @@
 
   .time {
     margin-top: calc(var(--u) * var(--d-timeAfterDate));
-    font-size: max(22px, calc(var(--u) * 56));
+    font-size: max(22px, calc(var(--u) * 46));
   }
 
   .time[data-alone] {
@@ -555,7 +557,7 @@
   .mapLink {
     margin-top: calc(var(--u) * var(--d-linkTop));
     margin-bottom: calc(var(--u) * var(--d-padAfterLink));
-    font-size: max(14px, calc(var(--u) * 36));
+    font-size: max(14px, calc(var(--u) * 26));
   }
 
   .mapLinkText {
@@ -564,6 +566,8 @@
 
   .timeline {
     --desc-min: 179;
+    font-size: max(14px, calc(var(--u) * 25));
+    line-height: calc(33 / 25);
     margin-top: calc(var(--u) * var(--d-entryTop));
     margin-right: calc(var(--u) * -12);
   }
@@ -603,8 +607,8 @@
 
   .momentNote {
     margin-top: calc(var(--u) * var(--d-noteTop));
-    font-size: max(12px, calc(var(--u) * 29.5));
-    line-height: calc(32.5 / 29.5);
+    font-size: max(12px, calc(var(--u) * 22));
+    line-height: calc(28 / 22);
   }
 
   .practicalText {
@@ -612,7 +616,8 @@
   }
 
   .practical {
-    line-height: calc(40 / 36);
+    font-size: max(14px, calc(var(--u) * 25));
+    line-height: calc(34 / 25);
   }
 
   .footer {
@@ -636,7 +641,7 @@
 
   .closing {
     margin-top: calc(var(--u) * var(--d-phraseTop));
-    font-size: max(18px, calc(var(--u) * 50));
-    line-height: calc(60 / 50);
+    font-size: max(18px, calc(var(--u) * 35));
+    line-height: calc(44 / 35);
   }
 }

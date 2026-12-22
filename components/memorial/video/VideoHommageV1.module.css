@@ -621,7 +621,7 @@
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
   font-style: italic;
   font-weight: 400;
-  font-size: calc(95.1 * var(--u));
+  font-size: calc(80 * var(--u));
   line-height: calc(73 * var(--u));
   letter-spacing: 0;
   color: #f7eddc;
@@ -669,7 +669,7 @@
   top: calc(316.25 * var(--u));
   margin: 0;
   font-weight: 400;
-  font-size: calc(41.6 * var(--u));
+  font-size: calc(37 * var(--u));
   line-height: calc(50 * var(--u));
   color: #ede6d6;
 }
@@ -786,7 +786,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: calc(43.1 * var(--u));
+  font-size: calc(38 * var(--u));
   line-height: calc(43.1 * var(--u));
 }
 
@@ -859,7 +859,7 @@
   color: #f7eddc;
   font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
   font-style: normal;
-  font-size: max(15px, calc(38 * var(--u)));
+  font-size: max(15px, calc(37 * var(--u)));
   text-decoration: none;
 }
 
@@ -906,7 +906,7 @@
     top: calc((119 - 43.2 - 30.63) * var(--u));
     width: calc(1400 * var(--u));
     transform: translateX(-50%);
-    font-size: calc(86.4 * var(--u));
+    font-size: calc(70 * var(--u));
     line-height: calc(86.4 * var(--u));
     white-space: nowrap;
   }
@@ -941,7 +941,7 @@
     left: calc(200 * var(--u));
     right: calc(200 * var(--u));
     top: calc((232 - 20.7 - 14.68) * var(--u));
-    font-size: calc(41.4 * var(--u));
+    font-size: calc(29 * var(--u));
     line-height: calc(41.4 * var(--u));
     white-space: nowrap;
   }
@@ -1008,7 +1008,7 @@
   /* Titre : ligne de base 46, taille 34,9. */
   .root[data-dress="epure"] .epureTitle {
     top: calc((46 - 17.45 - 12.37) * var(--u));
-    font-size: calc(34.9 * var(--u));
+    font-size: calc(27 * var(--u));
     line-height: calc(34.9 * var(--u));
   }
 
@@ -1017,7 +1017,7 @@
     left: calc(1 * var(--u));
     top: calc(79 * var(--u));
     gap: calc(11 * var(--u));
-    font-size: calc(26 * var(--u));
+    font-size: calc(23 * var(--u));
   }
 
   .root[data-dress="epure"] .epureDuration svg {
@@ -1049,7 +1049,7 @@
     grid-column: 2;
     justify-self: center;
     min-height: max(44px, calc(63 * var(--u)));
-    font-size: max(15px, calc(30 * var(--u)));
+    font-size: max(15px, calc(25 * var(--u)));
   }
 
   .root[data-dress="epure"] .moreStage {

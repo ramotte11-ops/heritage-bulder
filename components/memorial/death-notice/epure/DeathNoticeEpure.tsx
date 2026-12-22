@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type CSSProperties } from "react";
+import { Fragment, useRef, type CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import type { HeroContent } from "@/types/hero";
@@ -118,10 +118,12 @@ export function DeathNoticeEpure({ hero, deathNotice, language, headingLevel = "
           {dateRangeText !== null && (
             <p className={styles.dates}>
               {dateRangeUnits(dateRangeText).map((unit, index) => (
-                <span key={index} className={styles.dateUnit}>
+                <Fragment key={index}>
+                  {/* L7-F — the space stays outside the unbreakable unit: it is
+                      the only place where two full dates may break. */}
                   {index > 0 ? " " : null}
-                  {unit}
-                </span>
+                  <span className={styles.dateUnit}>{unit}</span>
+                </Fragment>
               ))}
             </p>
           )}

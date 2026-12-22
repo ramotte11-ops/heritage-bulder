@@ -23,12 +23,13 @@ export function formatCeremonyClock(time: string, language: Language): string {
 }
 
 /**
- * Lien « Voir sur la carte » : une recherche OpenStreetMap sur le lieu et
- * l'adresse réellement saisis par la famille (aucune clé, aucun traceur ;
- * OpenStreetMap validé par la PO pour la V2). Jamais d'adresse fictive :
+ * Lien « Voir sur la carte » (L7-F R01) : une recherche Google Maps sur le
+ * lieu et l'adresse complète réellement saisis par la famille. C'est l'URL
+ * publique documentée « Maps URLs » : un simple lien, sans clé, sans API ni
+ * abonnement, et rien n'est chargé dans la page. Jamais d'adresse fictive :
  * sans adresse, le renderer n'affiche aucun lien.
  */
 export function ceremonyMapUrl(venueName: string | null, address: string): string {
   const query = [venueName, address.replace(/\s*\n\s*/g, ", ")].filter((part) => part !== null).join(", ");
-  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }

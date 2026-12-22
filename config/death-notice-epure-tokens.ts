@@ -93,21 +93,21 @@ export function deathNoticeEpureColumns(count: number): readonly { center: numbe
 // --- Lines (contract § 5 and § 6) ------------------------------------------
 
 const M = {
-  title: { font: "garamond", size: 36, lineHeight: 43.2 },
-  name: { font: "playfair", size: 95, lineHeight: 95 },
-  dates: { font: "inter", size: 37, lineHeight: 49.95 },
-  announcement: { font: "garamond", size: 46, lineHeight: 48 },
+  title: { font: "garamond", size: 29, lineHeight: 34.8 },
+  name: { font: "playfair", size: 80, lineHeight: 80 },
+  dates: { font: "inter", size: 33, lineHeight: 44.55 },
+  announcement: { font: "garamond", size: 37, lineHeight: 46 },
   label: { font: "garamond", size: 26.5, lineHeight: 31.8 },
-  value: { font: "garamond", size: 39.5, lineHeight: 39 },
+  value: { font: "garamond", size: 35, lineHeight: 39 },
 } as const satisfies Record<string, EpureLine>;
 
 const D = {
-  title: { font: "garamond", size: 31.5, lineHeight: 37.8 },
-  name: { font: "playfair", size: 104.5, lineHeight: 104.5 },
-  dates: { font: "inter", size: 38.5, lineHeight: 51.98 },
-  announcement: { font: "garamond", size: 49, lineHeight: 50 },
-  label: { font: "garamond", size: 24, lineHeight: 28 },
-  value: { font: "garamond", size: 38.5, lineHeight: 39.5 },
+  title: { font: "garamond", size: 26, lineHeight: 31.2 },
+  name: { font: "playfair", size: 88, lineHeight: 88 },
+  dates: { font: "inter", size: 31, lineHeight: 41.85 },
+  announcement: { font: "garamond", size: 36, lineHeight: 46 },
+  label: { font: "garamond", size: 19, lineHeight: 24 },
+  value: { font: "garamond", size: 28, lineHeight: 36 },
 } as const satisfies Record<string, EpureLine>;
 
 /** Cap height of EB Garamond (measured), for the Mobile bar and picto. */

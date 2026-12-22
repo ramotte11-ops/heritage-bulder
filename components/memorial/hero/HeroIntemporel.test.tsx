@@ -1007,16 +1007,17 @@ describe("HeroIntemporel — Mobile Text Contract REV1", () => {
     expect(zone.style.getPropertyValue("--mt-axis")).toBe(`${(m.axisX / canvasW) * 100}%`);
   });
 
-  it("carries REV1's exact boxes and corrected typography", () => {
+  it("carries REV1's boxes (L7-F R03: light name/dates raised, dates widened) and corrected typography", () => {
     const c = HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT;
     expect(c.light.canvasPx).toEqual([941, 1672]);
-    expect(c.light.nameBox).toEqual([150, 1008, 791, 1104]);
-    expect(c.light.datesBox).toEqual([260, 1107, 681, 1131]);
+    // L7-F R03 — name and dates 24 px above REV1, dates on the full column.
+    expect(c.light.nameBox).toEqual([150, 984, 791, 1080]);
+    expect(c.light.datesBox).toEqual([120, 1083, 821, 1107]);
     expect(c.light.separator.bbox).toEqual([346, 1134, 594, 1159]);
     expect(c.light.phraseBox).toEqual([145, 1174, 796, 1296]);
     expect(c.dark.canvasPx).toEqual([982, 1602]);
     expect(c.dark.nameBox).toEqual([155, 884, 827, 978]);
-    expect(c.dark.datesBox).toEqual([270, 991, 712, 1017]);
+    expect(c.dark.datesBox).toEqual([130, 991, 852, 1017]);
     expect(c.dark.separator.bbox).toEqual([350, 1032, 632, 1062]);
     expect(c.dark.phraseBox).toEqual([150, 1082, 832, 1206]);
     expect(c.typography.name).toMatchObject({ vw: 10, normalMinVw: 7.6, extremeMinVw: 6.8, lineHeight: 0.95 });

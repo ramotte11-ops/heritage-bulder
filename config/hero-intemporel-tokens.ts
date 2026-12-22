@@ -315,8 +315,14 @@ export const HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT = {
   light: {
     canvasPx: [941, 1672],
     axisX: 470.5,
-    nameBox: [150, 1008, 791, 1104],
-    datesBox: [260, 1107, 681, 1131],
+    /* L7-F R03 — REV1 put the dates box (1107–1131) 3 px above the heart
+     * baked in the plate (y 1134): with the real font the digits' and
+     * letters' descenders touched it, and two full dates (« 28 septembre
+     * 1948 – 30 septembre 2023 ») wrapped INTO it. Name and dates rise
+     * together by 24 px, and the dates box takes the text column's width so
+     * that two full dates hold on one line in the three languages. */
+    nameBox: [150, 984, 791, 1080],
+    datesBox: [120, 1083, 821, 1107],
     /** REV1 `MAPPING_LIGHT.md`: the traits+cœur baked into the frozen
      * clean plate IS the Light separator — never a second runtime one. */
     separator: { mode: "baked", bbox: [346, 1134, 594, 1159] },
@@ -327,7 +333,8 @@ export const HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT = {
     canvasPx: [982, 1602],
     axisX: 491.0,
     nameBox: [155, 884, 827, 978],
-    datesBox: [270, 991, 712, 1017],
+    /* L7-F R03 — same row as REV1; the column's width, for two full dates. */
+    datesBox: [130, 991, 852, 1017],
     separator: { mode: "runtime", bbox: [350, 1032, 632, 1062] },
     phraseBox: [150, 1082, 832, 1206],
   },

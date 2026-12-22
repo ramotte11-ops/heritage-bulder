@@ -268,11 +268,11 @@ describe("CeremonyV2 — heures et lien de carte", () => {
     expect(formatCeremonyClock(time, language)).toBe(expected);
   });
 
-  it("recherche OpenStreetMap sur le lieu et l'adresse, lignes jointes", () => {
+  it("L7-F R01 — recherche Google Maps sur le lieu et l'adresse, lignes jointes", () => {
     expect(ceremonyMapUrl("Église", "1 rue A\nLyon")).toBe(
-      `https://www.openstreetmap.org/search?query=${encodeURIComponent("Église, 1 rue A, Lyon")}`,
+      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Église, 1 rue A, Lyon")}`,
     );
-    expect(ceremonyMapUrl(null, "1 rue A")).toBe(`https://www.openstreetmap.org/search?query=${encodeURIComponent("1 rue A")}`);
+    expect(ceremonyMapUrl(null, "1 rue A")).toBe(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("1 rue A")}`);
   });
 });
 

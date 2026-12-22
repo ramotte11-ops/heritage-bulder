@@ -102,6 +102,6 @@ export function videoEpureMobileSceneHeight(count: number): number {
  * largeurs mesurées au Master (`render_video.py`, `sizes()`).
  */
 export const VIDEO_EPURE_TYPE = {
-  desktop: { title: 86.4, subtitle: 41.4, item: 34.9, duration: 26 },
-  mobile: { title: 95.1, subtitle: 41.6, item: 43.1, duration: 31 },
+  desktop: { title: 70, subtitle: 29, item: 27, duration: 23 },
+  mobile: { title: 80, subtitle: 37, item: 38, duration: 31 },
 } as const;

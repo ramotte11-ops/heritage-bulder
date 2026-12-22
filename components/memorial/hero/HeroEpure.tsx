@@ -6,9 +6,11 @@ import type { HeroContent, HeroCrop } from "@/types/hero";
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import {
   HERO_EPURE_BREAKPOINT_DESKTOP_PX,
+  HERO_EPURE_DATES_GAP_MIN,
   HERO_EPURE_DATES_LETTER_SPACING_EM,
   HERO_EPURE_DESKTOP_SEPARATOR_BOTTOM_PX,
   HERO_EPURE_LAYOUT,
+  HERO_EPURE_NAME_SAFEGUARD_MIN,
   HERO_EPURE_VERTICAL_BUDGET,
   epureNameScale,
   fitEpureNameScale,
@@ -160,7 +162,7 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
         const datesEl = datesRefs.current[format];
         const wrappedDates = datesEl !== null && fitDates(datesEl, HERO_EPURE_DATES_LETTER_SPACING_EM[format]);
         fitPhrase(format, el);
-        if (wrappedDates) fitDateGaps(format, datesEl);
+        if (wrappedDates) fitDateGaps(format, el, datesEl, fitted.scale);
       }
     };
     // 13-L3 — vertical budget, once the name rules are exhausted: the
@@ -187,18 +189,27 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
       text.dataset.heroEpurePhraseScale = String(fitted.scale);
     };
     // Keep an extra date line inside the canvas when the existing phrase
-    // safeguard has used up the vertical budget. Only the date gaps yield.
-    const fitDateGaps = (format: HeroEpureFormat, datesEl: HTMLParagraphElement) => {
+    // safeguard has used up the vertical budget: the date gaps yield first,
+    // never below `HERO_EPURE_DATES_GAP_MIN` (L7-F R03 — at 0 the dates
+    // printed over the heart); then the name gives the missing room.
+    const fitDateGaps = (format: HeroEpureFormat, nameEl: HTMLParagraphElement, datesEl: HTMLParagraphElement, nameScale: number) => {
       const text = datesEl.parentElement;
       const canvasEl = text?.parentElement;
       const separator = datesEl.nextElementSibling;
       if (!text || !canvasEl || !separator) return;
-      const block = text.getBoundingClientRect();
-      const canvas = canvasEl.getBoundingClientRect();
-      const overflow = format === "mobile" ? block.bottom - canvas.bottom : canvas.top - block.top;
+      const overflowNow = () => {
+        const block = text.getBoundingClientRect();
+        const canvas = canvasEl.getBoundingClientRect();
+        return format === "mobile" ? block.bottom - canvas.bottom : canvas.top - block.top;
+      };
+      const overflow = overflowNow();
       if (overflow <= 0) return;
       const gaps = parseFloat(getComputedStyle(datesEl).marginTop) + parseFloat(getComputedStyle(separator).marginTop);
-      if (gaps > 0) text.style.setProperty("--epure-dates-gap-scale", String(Math.max(0, 1 - overflow / gaps)));
+      if (gaps > 0) text.style.setProperty("--epure-dates-gap-scale", String(Math.max(HERO_EPURE_DATES_GAP_MIN, 1 - overflow / gaps)));
+      for (let scale = nameScale; overflowNow() > 0 && scale > HERO_EPURE_NAME_SAFEGUARD_MIN; ) {
+        scale = Math.max(HERO_EPURE_NAME_SAFEGUARD_MIN, Math.round((scale - 0.01) * 100) / 100);
+        nameEl.style.setProperty("--epure-name-scale", String(scale));
+      }
     };
     fit();
     const media = typeof window.matchMedia === "function" ? window.matchMedia(`(min-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX}px)`) : null;

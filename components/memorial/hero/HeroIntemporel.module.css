@@ -523,6 +523,8 @@
     top: var(--mt-dates-cy);
     width: var(--mt-dates-w);
     transform: translateY(-50%);
+    /* L7-F R03 — always one line: a second one would reach the heart. */
+    white-space: nowrap;
     font-size: 3.25cqw;
     text-align: center;
   }

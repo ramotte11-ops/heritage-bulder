@@ -37,6 +37,15 @@ export const HERO_EPURE_LAYOUT = {
 export const HERO_EPURE_NAME_NORMAL_MIN = 0.76;
 export const HERO_EPURE_NAME_EXTREME_MIN = 0.68;
 
+/**
+ * L7-F R03 — last safeguards of the name/dates/heart block, once the phrase
+ * has given all its room: the gaps around the dates keep at least this share
+ * of the master's, so the dates never touch the heart; the name then shrinks
+ * just as far as needed, never below its own safeguard.
+ */
+export const HERO_EPURE_DATES_GAP_MIN = 0.6;
+export const HERO_EPURE_NAME_SAFEGUARD_MIN = 0.5;
+
 export function epureNameScale(name: string): number {
   const length = [...name.trim()].length;
   if (length <= 12) return 1;
