@@ -193,48 +193,82 @@ arrêtée) : la fusion construit un déploiement de `main` sans le publier.
 | `supabase/verifications/chef14_s2_postflight.sql` | corps, sécurité, droits par rôle, contraintes, index, aucune donnée réécrite | 36 OK, 4 INFO **identiques** au préflight |
 | `99_etat_apres_installation.sql` | historique et empreintes enregistrées | uniquement OK |
 
-Aucun bloc de retour arrière : le retour arrière S2 garde le schéma (§6). Générés par
+Chemin court (§7.3) : seuls le préflight, `01`, `02` et le postflight sont requis ; `00`, `00b` et `99` restent
+disponibles en cas de doute. Aucun bloc de retour arrière : le retour arrière S2 garde le schéma (§6). Générés par
 `scripts/db/build-sql-editor-installation.py --lot s2` ; essai local : `bash scripts/db/test-s2-sql-editor-installation.sh`
 (refus ordre, double application, texte altéré, objet présent, corps divergent ; équivalence stricte avec `psql -f`,
 droits compris ; données existantes intactes). Compatibilité du runtime publié `27e1126` avec le schéma migré :
 sa suite `db:test` complète rejouée avec les deux migrations ajoutées (retour au déploiement précédent possible).
 
-### 7.3 Points d'entrée sensibles (qualification de la suspension)
+### 7.3 Chemin court retenu (Chef 14, 22 décembre 2026)
 
-Portail fermé, chacun doit répondre 503 « Service temporairement indisponible. » : `/`, `/activate`,
-`/owner/cle`, `/admin`, `POST /api/stripe/webhook` (Stripe rejouera), `POST /api/mux/webhook`,
-`/api/etsy/callback`, une action serveur (`POST /owner/...`). Hors `proxy.ts`, seules les tâches planifiées
-`commerce-reconcile` et `media-sweep`, qui consultent elles-mêmes le portail (`recovery_locked`, journaux Netlify).
+HERITAGE est en construction, sans client ni historique de vente, Stripe Live fermé. Seules restent les contraintes
+techniques : export portail fermé (exigé par le code de mise en service), une publication pour fermer et une pour
+rouvrir (Netlify ne lit une variable modifiée qu'au déploiement suivant), préflight et postflight (un corps de
+production divergent serait écrasé sans être vu), export hors Netlify. Abandonnés : fermeture pendant les
+migrations (compatibilité du runtime publié avec le schéma migré prouvée), publication intermédiaire drapeau éteint,
+fichiers `00`, `00b` et `99` (redondants avec les contrôles de chaque bloc et le pré/postflight), répétition d'un
+retour arrière réel (mécanisme testé localement, procédure du §6 conservée).
 
-### 7.4 Interventions PO regroupées
+**Ordre définitif des opérations**
 
-**Session 1 — fusion, fermeture, déploiement, migrations** (dans cet ordre) :
-1. Fusionner la PR (contrôles verts).
-2. Netlify `hommages`, production : **copier en lieu sûr** la valeur de `HERITAGE_RECOVERY_RELEASE`, puis la
-   retirer ; vérifier que `HERITAGE_PREMIUM_JOURNAL` n'est pas posé.
-3. Lancer un déploiement de `main` (« Trigger deploy »), puis **le publier manuellement** ; la publication reste
-   verrouillée ensuite.
-4. Signal à l'agent : sondes du §7.3 (étape 3), depuis l'extérieur, sans identifiant.
-5. SQL Editor du projet B : paquet du §7.2 dans l'ordre ; transmettre chaque tableau.
+| # | Site | Opération | Qui | Attendu |
+| --- | --- | --- | --- | --- |
+| 1 | ouvert | SQL Editor, projet B : `chef14_s2_preflight.sql`, `01_…`, `02_…`, `chef14_s2_postflight.sql` | PO | 12 OK + 4 INFO ; « OK — étape 1/2 » ; « OK — étape 2/2 » ; 36 OK + 4 INFO identiques |
+| 2 | ouvert | Fusion de la PR #177 (le déploiement construit n'est pas publié : publication verrouillée) | PO | CI verte |
+| 3 | **fermé** | Netlify `hommages` : copier en lieu sûr puis retirer `HERITAGE_RECOVERY_RELEASE` ; « Trigger deploy » ; publier ce déploiement | PO | accueil en 503 |
+| 4 | fermé | Sondes 503 : `/`, `/activate`, `/owner/cle`, `/admin`, `POST /api/stripe/webhook`, `POST /api/mux/webhook`, `/api/etsy/callback` | agent | 503 partout |
+| 5 | fermé | Export local (§7.4) ; s'il reste des exceptions, l'agent rédige `decisions.json` et l'export est relancé | PO (poste) | code 0, `activatable: true`, `exportId` |
+| 6 | **ouvert** | Netlify : `HERITAGE_PREMIUM_JOURNAL=enabled`, `HERITAGE_PREMIUM_JOURNAL_EXPORT=<exportId>`, remettre `HERITAGE_RECOVERY_RELEASE` (même valeur) ; « Trigger deploy » ; publier | PO | site en 200 |
+| 7 | ouvert | Révoquer le jeton Netlify de l'étape 5 ; fermer le terminal | PO | — |
+| 8 | ouvert | Recette : clé de test activée, ressaisie refusée, paiement Stripe **test** ; `chef14_s2_qualification.sql` | PO + agent | 5 OK ; dates identiques au journal |
 
-**Session 2 — export et mise en service** (poste opérateur, §6) :
-6. Jeton Blobs d'intervention ; `export` puis `export decisions.json` jusqu'au code 0 ; transmettre les résumés.
-7. Poser `HERITAGE_PREMIUM_JOURNAL=enabled`, `HERITAGE_PREMIUM_JOURNAL_EXPORT=<exportId>`, remettre
-   `HERITAGE_RECOVERY_RELEASE` (même valeur), redéployer et publier manuellement.
+La fenêtre de fermeture ne couvre que les étapes 3 à 6. L'étape 8 utilise `inspect` (étape 5 relancée avec un
+nouveau jeton seulement si l'agent ne peut pas conclure avec la requête de qualification).
 
-**Session 3 — recette** (site ouvert, Stripe **test** uniquement) :
-8. Activation d'une clé de recette sur un hommage de test ; conversion « J'ai une clé » ; ressaisie refusée.
-9. Paiement Stripe test (carte de test) d'un hommage gratuit de test.
-10. `inspect key <droit>`, `inspect grant direct_payment stripe:<cs_test_…>`, `inspect term <hommage>` et
-    `chef14_s2_qualification.sql` : l'agent compare dates et unicité.
-11. Retour arrière réel (§6) : fermer, `settle`, `revoke`, retirer les deux variables, rouvrir ; vérifier que les
-    droits de l'essai restent acquis et que les parcours antérieurs fonctionnent. Réactivation éventuelle par un
-    nouvel export, sur décision QG.
+### 7.4 Export local (étape 5)
 
-### 7.5 Ce qui n'est pas rejoué en réel
+Pourquoi local : le jeton Netlify personnel n'a pas de portée limitée au site (il agit pour tout le compte ;
+seule une date d'expiration se choisit) ; enregistré dans l'environnement de l'agent, il y resterait jusqu'à
+suppression manuelle, tout comme la clé service_role, dont la révocation imposerait de la renouveler aussi en
+production. En local, les deux valeurs ne vivent que dans le terminal, sans fichier ni historique. Aucun coût.
+
+Prérequis : Node 24, Git. Netlify : User settings → Applications → Personal access tokens → nouveau jeton,
+expiration la plus courte proposée. Supabase B : Project Settings → API → clé `service_role`.
+
+```bash
+git clone https://github.com/ramotte11-ops/heritage-bulder.git && cd heritage-bulder && npm ci
+```
+
+```bash
+read -rsp "Jeton Netlify : " HERITAGE_RECOVERY_BLOBS_TOKEN && echo && export HERITAGE_RECOVERY_BLOBS_TOKEN
+```
+
+```bash
+read -rsp "Clé service_role B : " SUPABASE_SERVICE_ROLE_KEY && echo && export SUPABASE_SERVICE_ROLE_KEY
+```
+
+```bash
+export HERITAGE_DELETION_BLOBS_SITE=1a37a8ff-e8ca-4bf5-bb42-573319239635 NEXT_PUBLIC_SUPABASE_URL=https://nudqzbdfnjzlnyffllgs.supabase.co NEXT_PUBLIC_SUPABASE_ANON_KEY=inutilise HERITAGE_PREMIUM_JOURNAL_PRODUCTION_URL=https://app.herelys.com
+```
+
+```bash
+node --import ./scripts/premium-journal/register.mjs scripts/premium-journal/journal-operator.mjs export
+```
+
+Transmettre le résumé imprimé (aucun secret). Avec exceptions : enregistrer `decisions.json` fourni par l'agent
+dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`. Ensuite : révoquer le jeton
+(étape 7) et fermer le terminal. `NEXT_PUBLIC_SUPABASE_ANON_KEY` est exigée au chargement mais jamais envoyée.
+
+### 7.5 Réserves et ce qui n'est pas rejoué en réel
 
 - **Restauration de B** : aucune restauration réelle (destructive pour la production, coût). La récupération des
   droits après restauration est qualifiée sur base jetable : `sql-integration.test.ts` (recréation de la base depuis
   une copie, rejeu du journal) et banc Codex (rejeu daté, échéance, suppression non ressuscitée).
 - **HH1 géré** : la porte HH1 est fermée en production ; croisement Stripe/HH1 qualifié par le banc Codex
   (« courses Stripe/HH1 et clé historique ») et `db:test`.
+- **Retour arrière** : non répété en production ; procédure du §6 inchangée (nouvelle fermeture, `settle`,
+  `revoke`, nouveau jeton d'intervention).
+- **Fermeture et réouverture par la libération** : exécutées pour la première fois aux étapes 3 et 6 ; les sondes
+  de l'étape 4 et le contrôle de l'étape 6 en tiennent lieu de qualification.
+- **Commande d'export** : rédigée pour macOS ou Linux ; sous Windows, utiliser WSL ou demander l'équivalent.
