@@ -280,6 +280,45 @@ export const HERO_INTEMPOREL_TYPOGRAPHY = {
 } as const;
 
 /**
+ * L7-F — Desktop only (≥ 960px): the text zone scales with the scene while
+ * the text keeps fixed px sizes, so near 960px a full block (two-line name,
+ * two full dates, long phrase) was taller than the zone, which clips. Only
+ * when the block leaves the zone, sizes yield 1px at a time, just as far as
+ * needed, in this order: the phrase to its reading size, the name to its
+ * own extreme floor, then phrase and dates to their last safeguard. A block
+ * that already fits keeps every nominal size.
+ */
+export const HERO_INTEMPOREL_DESKTOP_BLOCK_STEPS = [
+  { part: "phrase", minPx: 28 },
+  { part: "name", minPx: HERO_INTEMPOREL_TYPOGRAPHY.displayedName.extremeFallbackMinPx },
+  { part: "phrase", minPx: 20 },
+  { part: "dates", minPx: 22 },
+  { part: "name", minPx: 30 },
+] as const;
+
+/** Wax seal of the two Desktop scenes (Light and Dark place it alike), as
+ * fractions of the Hero's own WIDTH, measured on the render: below `top`, a
+ * phrase line going past `left` would print over the seal. */
+export const HERO_INTEMPOREL_DESKTOP_SEAL = { left: 0.862, top: 0.39 } as const;
+
+export type HeroIntemporelBlockSizes = { name: number; dates: number; phrase: number };
+
+/** `overflows` lays the block out at the given sizes and answers whether it
+ * still leaves the zone. Returns the sizes to use (the same object values
+ * when nothing overflows). */
+export function fitHeroIntemporelDesktopBlock(
+  nominal: HeroIntemporelBlockSizes,
+  overflows: (sizes: HeroIntemporelBlockSizes) => boolean,
+): HeroIntemporelBlockSizes {
+  const sizes = { ...nominal };
+  for (const { part, minPx } of HERO_INTEMPOREL_DESKTOP_BLOCK_STEPS) {
+    while (sizes[part] > minPx && overflows(sizes)) sizes[part] = Math.max(minPx, sizes[part] - 1);
+  }
+  overflows(sizes);
+  return sizes;
+}
+
+/**
  * HERO INTEMPOREL — MOBILE TEXT CONTRACT V1 REV1
  * (`HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT_V1_REV1.zip`, SHA-256
  * `2c9f7fc5269f93e70354cdd311f54b13a3610390af8764d73ac4df8cd5086ae8`).

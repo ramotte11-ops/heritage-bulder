@@ -18,6 +18,7 @@ import {
   HERO_INTEMPOREL_BREAKPOINT_DESKTOP_PX,
   HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME,
   HERO_INTEMPOREL_DESKTOP_LIGHT_PHOTO_RUNTIME,
+  HERO_INTEMPOREL_DESKTOP_SEAL,
   HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME,
   HERO_INTEMPOREL_MOBILE_DARK_NAME_TERRITORY,
   HERO_INTEMPOREL_MOBILE_LIGHT_PHOTO_RUNTIME,
@@ -27,6 +28,7 @@ import {
   HERO_INTEMPOREL_RUNTIME_MASTER_SRC,
   HERO_INTEMPOREL_TYPOGRAPHY,
   HERO_INTEMPOREL_POLAROID_MARGIN_COLOR,
+  fitHeroIntemporelDesktopBlock,
   type HeroRuntimeMasterSpec,
 } from "@/config/hero-intemporel-tokens";
 import {
@@ -464,7 +466,7 @@ const NARROW_MOBILE_SAFE_AREA_RATIO = 0.88;
  * already-rare combination (Tier 4 AND narrower than 380px). */
 const NARROW_MOBILE_SAFE_AREA_MIN_FONT_PX = 32;
 
-export function useFitDisplayName(text: string, skinVariant: SkinVariant = "light"): FitDisplayNameResult {
+export function useFitDisplayName(text: string, skinVariant: SkinVariant = "light", blockKey = ""): FitDisplayNameResult {
   const ref = useRef<HTMLHeadingElement | null>(null);
   const [result, setResult] = useState<{
     fontSizePx: number | null;
@@ -484,7 +486,7 @@ export function useFitDisplayName(text: string, skinVariant: SkinVariant = "ligh
       typeof window.matchMedia === "function" ? window.matchMedia(MOBILE_TEXT_CONTRACT_MEDIA_QUERY) : null;
     let disposed = false;
 
-    function fit() {
+    function fitName() {
       if (!el) return;
 
       // Mobile Text Contract REV1 (below 960px): its own engine, sized
@@ -613,6 +615,16 @@ export function useFitDisplayName(text: string, skinVariant: SkinVariant = "ligh
       setResult({ fontSizePx: size, lines, usedExtremeFallback: size < normalMinPx });
     }
 
+    function fit() {
+      if (!el) return;
+      fitName();
+      const nameSizePx = fitDesktopBlock(el);
+      if (nameSizePx !== null) {
+        const lines = countVisualLines(el);
+        setResult((previous) => ({ ...previous, fontSizePx: nameSizePx, lines }));
+      }
+    }
+
     fit();
     window.addEventListener("resize", fit);
     // Re-measure once the real webfonts are in: a measurement taken
@@ -624,9 +636,65 @@ export function useFitDisplayName(text: string, skinVariant: SkinVariant = "ligh
       disposed = true;
       window.removeEventListener("resize", fit);
     };
-  }, [text, skinVariant]);
+  }, [text, skinVariant, blockKey]);
 
   return { ref, ...result };
+}
+
+/** L7-F — a phrase line prints over the wax seal of the Desktop scene. */
+function phraseHitsSeal(phraseEl: HTMLElement, hero: DOMRect): boolean {
+  // Not laid out (hidden, or no layout engine): nothing to measure.
+  if (phraseEl.getBoundingClientRect().width === 0) return false;
+  const range = document.createRange();
+  range.selectNodeContents(phraseEl);
+  const rects = Array.from(range.getClientRects());
+  const left = hero.left + hero.width * HERO_INTEMPOREL_DESKTOP_SEAL.left;
+  const top = hero.top + hero.width * HERO_INTEMPOREL_DESKTOP_SEAL.top;
+  // The middle of the script's tall content box is its x-height band.
+  return rects.some((r) => r.width > 0 && r.right > left && (r.top + 2 * r.bottom) / 3 > top);
+}
+
+/** L7-F — Desktop: keeps the whole block (name, dates, phrase) inside the
+ * clipping text zone and the phrase clear of the wax seal (see `HERO_INTEMPOREL_DESKTOP_BLOCK_STEPS`). Answers the
+ * name's size when it had to yield, `null` when it keeps its own. */
+function fitDesktopBlock(nameEl: HTMLElement): number | null {
+  const zone = nameEl.parentElement;
+  if (!zone) return null;
+  const datesEl = zone.querySelector<HTMLElement>("[data-hero-dates]");
+  const phraseEl = zone.querySelector<HTMLElement>("[data-hero-phrase]");
+  // Back to the style sheet's sizes before measuring (resize, new text).
+  datesEl?.style.removeProperty("font-size");
+  phraseEl?.style.removeProperty("font-size");
+  phraseEl?.style.removeProperty("max-width");
+  if (window.innerWidth < HERO_INTEMPOREL_BREAKPOINT_DESKTOP_PX) return null;
+
+  const sizeOf = (el: HTMLElement | null) => (el ? parseFloat(getComputedStyle(el).fontSize) || 0 : 0);
+  const last = phraseEl ?? datesEl ?? nameEl;
+  const nominal = { name: sizeOf(nameEl), dates: sizeOf(datesEl), phrase: sizeOf(phraseEl) };
+  const applied = { ...nominal };
+  const apply = (part: "name" | "dates" | "phrase", el: HTMLElement | null, px: number) => {
+    if (!el || applied[part] === px) return;
+    el.style.fontSize = `${px}px`;
+    applied[part] = px;
+  };
+  const hero = zone.parentElement?.getBoundingClientRect();
+  const overflows = () => {
+    if (phraseEl && hero && phraseEl.style.maxWidth === "" && phraseHitsSeal(phraseEl, hero)) {
+      // Measured on screen, applied in layout px (the Hero may be drawn scaled).
+      const box = phraseEl.getBoundingClientRect();
+      const scale = phraseEl.offsetWidth > 0 ? box.width / phraseEl.offsetWidth : 1;
+      const width = hero.left + hero.width * HERO_INTEMPOREL_DESKTOP_SEAL.left - box.left;
+      phraseEl.style.maxWidth = `${Math.floor(width / (scale || 1))}px`;
+    }
+    return last.getBoundingClientRect().bottom > zone.getBoundingClientRect().bottom;
+  };
+  const fitted = fitHeroIntemporelDesktopBlock(nominal, (sizes) => {
+    apply("name", nameEl, sizes.name);
+    apply("dates", datesEl, sizes.dates);
+    apply("phrase", phraseEl, sizes.phrase);
+    return overflows();
+  });
+  return fitted.name === nominal.name ? null : fitted.name;
 }
 
 /** One contract box as left/width/vertical-center percentages of its
@@ -709,7 +777,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
     fontSizePx: nameFontSizePx,
     paddingInlinePx: namePaddingInlinePx,
     artClean: nameArtClean,
-  } = useFitDisplayName(hero.displayName ?? "", skinVariant);
+  } = useFitDisplayName(hero.displayName ?? "", skinVariant, `${dateRangeText ?? ""}\n${hero.shortPhrase ?? ""}`);
 
   const photoWindowVars = boxStyleVars("win", photoWindowBox(desktop), photoWindowBox(mobile));
   const textZoneVars = {
@@ -1001,11 +1069,11 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
           >
             {hero.displayName}
           </h1>
-          {dateRangeText !== null && <p className={styles.dates}>{dateRangeText}</p>}
+          {dateRangeText !== null && <p className={styles.dates} data-hero-dates="">{dateRangeText}</p>}
           {HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT[skinVariant].separator.mode === "runtime" && (
             <MobileRuntimeSeparator />
           )}
-          {hero.shortPhrase !== null && <p className={styles.shortPhrase}>{hero.shortPhrase}</p>}
+          {hero.shortPhrase !== null && <p className={styles.shortPhrase} data-hero-phrase="">{hero.shortPhrase}</p>}
         </div>
       </div>
     </SkinScope>
