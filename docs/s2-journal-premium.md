@@ -268,15 +268,29 @@ dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`
 
 ### 7.5 Qualification réelle par clé de test (étape 8)
 
-1. Administration → un droit de test disponible → « Remplacer la clé » (clé affichée une fois ; action admin
-   journalisée).
+0. Aucun droit disponible sur B (préflight) : en créer **un seul**, neuf, sans clé, sans propriétaire, sans toucher
+   aucun droit existant. SQL Editor B (une instruction ; noter l'identifiant renvoyé) :
+
+   ```sql
+   insert into public.entitlements (source, external_order_id, offer_id, access_level)
+   values ('direct', 'recette-s2-cle-test-20261222', 'intemporel', 'complet')
+   returning id, status, access_level;
+   ```
+
+   Attendu : une ligne `available | complet`. Le libellé `external_order_id` le désigne comme donnée de recette ;
+   relancer l'instruction échoue (unicité `source, external_order_id`), elle ne peut pas créer de doublon. Répété en
+   base jetable migrée (92 versions) : insertion acceptée par les gardes HH1 et journal, puis remplacement de clé
+   `replaced`.
+1. Administration → recherche « ID de droit (entitlement) » → identifiant noté → « Remplacer la clé » (clé affichée
+   une fois ; action admin journalisée).
 2. Compte famille de test → `/activate` → saisie de la clé → hommage Premium créé.
 3. Ressaisie de la même clé (même compte puis un autre hommage) → refus, rien consommé.
 4. SQL Editor B : `chef14_s2_qualification.sql` → bloc A : 5 OK ; relevé : la clé de l'essai en `redeemed`,
    « journal oui », date de consommation à la microseconde ; noter son identifiant.
-5. Preuve directe : Netlify → `hommages` → Blobs → store `heritage-premium-journal-v1` → entrée
-   `key/<identifiant>` : `state: "consumed"`, `outcome.at` identique à la date du relevé, `outcome.memorialId` = hommage
-   créé. Sans vue Blobs : `inspect key <identifiant>` (§7.4, nouveau jeton révoqué après).
+5. Preuve directe, sans jeton : interface Netlify → projet `hommages` → Blobs → store
+   `heritage-premium-journal-v1` → entrée `key/<identifiant du droit>` : `state: "consumed"` (l'état `rekeyed`
+   laissé par l'étape 1 a été remplacé), `outcome.at` identique à la date du relevé, `outcome.memorialId` = hommage
+   créé ; aucune entrée nouvelle pour les tentatives refusées de l'étape 3. Sans vue Blobs : `inspect key <identifiant>` (§7.4, nouveau jeton révoqué après).
 
 ### 7.6 Réserves et ce qui n'est pas rejoué en réel
 
