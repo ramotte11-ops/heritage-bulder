@@ -1,0 +1,4 @@
+/* L7-B — carries attributes only: no box, no effect on any screen's layout. */
+.scope {
+  display: contents;
+}

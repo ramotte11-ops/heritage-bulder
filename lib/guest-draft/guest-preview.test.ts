@@ -179,6 +179,37 @@ describe("loadGuestPreview", () => {
     expect(toMemorialPreviewResult(result)).toEqual({ status: "ready", assembled });
   });
 
+  it("L7-B — assembles the collection the draft chose, with that collection's own crop, and back again", async () => {
+    const { draft, assets } = completeDraft({ galleryCount: 0 });
+    const EPURE_CROP = { focalX: 0.2, focalY: 0.3, zoom: 1.2 };
+    const photos = draft.photos.map((photo) =>
+      photo.placement.purpose === "hero"
+        ? { ...photo, placement: { ...photo.placement, cropsBySkin: { epure: EPURE_CROP } } }
+        : photo);
+    const load = async (skinId?: "epure" | "intemporel" | null) => {
+      const updated = updateGuestDraftV3(draft, { now: "2026-10-30T09:02:00.000Z", photos, skinId });
+      if (!updated.ok) throw new Error(updated.reason);
+      const { store, createObjectUrl, revokeObjectUrl } = setup(updated.draft, assets);
+      const result = await loadGuestPreview({ store, createObjectUrl, revokeObjectUrl });
+      if (result.status !== "ready") throw new Error(result.status);
+      expect(result.assembled.failures).toEqual([]);
+      return result.assembled;
+    };
+
+    const epure = await load("epure");
+    expect(epure.skin).toBe("epure");
+    expect(epure.sections.map(({ rendererKey }) => rendererKey)).toEqual(expect.arrayContaining(["HeroEpure", "RecitDeVieEpure"]));
+    const hero = epure.sections.find((section) => section.rendererKey === "HeroEpure")!;
+    if (hero.rendererKey !== "HeroEpure") throw new Error("hero");
+    expect(hero.props.hero.photo?.cropsBySkin?.epure).toEqual(EPURE_CROP);
+
+    for (const skinId of ["intemporel", null, undefined] as const) {
+      const assembled = await load(skinId);
+      expect(assembled.skin).toBe("intemporel");
+      expect(assembled.sections[0].rendererKey).toBe("HeroIntemporel");
+    }
+  });
+
   it("shows the optional matters the family left empty as the validated renderers do, and omits what does not apply", async () => {
     const { draft, assets } = completeDraft({ galleryCount: 1 });
     const { store, createObjectUrl, revokeObjectUrl } = setup(draft, assets);

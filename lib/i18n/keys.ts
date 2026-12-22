@@ -441,6 +441,7 @@ export const TRANSLATION_KEYS = [
   "deathNotice.editAnnouncement",
   "deathNotice.editPrecisions",
   "deathNotice.previewSkinUnavailable",
+  "deathNotice.reviewedContinue",
   // Mission 040 — A04 (moment prévu ?) and A05-A08 (informations cérémonie).
   "ceremony.momentTitle",
   "ceremony.momentSubtitle",
@@ -1018,6 +1019,10 @@ export const TRANSLATION_KEYS = [
   "guestRecovery.unavailableBody",
   "guestRecovery.retry",
   "guestRecovery.actionFailed",
+  // L7-B — écran d'erreur HERITAGE (Builder et dernier recours global).
+  "screenError.body",
+  "screenError.kept",
+  "screenError.reload",
   // QG 003 — compte famille : e-mail + mot de passe, code à 6 chiffres.
   "account.tabSignup",
   "account.loginTitle",

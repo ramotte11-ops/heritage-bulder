@@ -1,4 +1,5 @@
 import type { Language } from "@/config/languages";
+import type { Skin } from "@/config/skins";
 import { GUEST_BUILDER_V1_SKIN } from "@/config/guest-builder";
 import type { MemorialContent } from "@/types/memorial";
 import type { DraftSaveResponse, DraftSaveTransport } from "@/lib/builder/draft-revision";
@@ -148,6 +149,12 @@ export function resolveGuestPostHeroScreen(draft: GuestDraftV3): JourneyScreenId
 
 /** Re-exported product authority for future guest screen adapters. */
 export { GUEST_BUILDER_V1_SKIN };
+
+/** L7-B — the collection every guest screen and the guest Preview render:
+ * the one chosen at T08, else the V1 default (a draft that never chose). */
+export function guestDraftSkin(draft: Pick<GuestDraftV3, "skinId">): Skin {
+  return draft.skinId ?? GUEST_BUILDER_V1_SKIN;
+}
 
 function updatedContent(draft: GuestDraftV3, content: MemorialContent, now: () => string) {
   const updated = updateGuestDraftV3(draft, { content, now: now() });

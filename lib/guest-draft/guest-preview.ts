@@ -4,7 +4,7 @@ import type { MediaResolver, ResolvedMedia } from "@/lib/memorial/assembly/media
 import type { MemorialContent } from "@/types/memorial";
 import type { GuestDraftPhotoAsset, GuestDraftV3 } from "./guest-draft-v3";
 import type { GuestDraftV3ReadResult, GuestDraftV3StorageErrorCode } from "./guest-draft-v3-store";
-import { GUEST_BUILDER_V1_SKIN } from "./guest-builder-runtime";
+import { guestDraftSkin } from "./guest-builder-runtime";
 import { findGuestHeroReference, isGuestHeroRevealComplete } from "./guest-hero-media";
 import { guestGalleryReferences } from "./guest-gallery-media";
 
@@ -33,7 +33,8 @@ import { guestGalleryReferences } from "./guest-gallery-media";
  * - The local resolver answers ONLY the `localId`s of this draft, for their
  *   own purpose, with a `blob:` URL of the stored blob: no server media can
  *   ever be resolved through it.
- * - The Hero crop comes from the local Hero placement, unchanged.
+ * - The Hero crops (Intemporel, and Épure when set) come from the local
+ *   Hero placement, unchanged; the collection is the draft's own.
  * - Every Gallery photograph of the draft is projected, in the family's
  *   order: creation has no commercial cap (the « six souvenirs » limit
  *   belongs to a future free publication, never to the Builder).
@@ -111,7 +112,13 @@ export function projectGuestDraftForPreview(draft: GuestDraftV3): GuestPreviewPr
   if (typeof hero === "object" && hero !== null && !Array.isArray(hero)) {
     content.hero = {
       ...hero,
-      photo: { mediaId: heroReference.localId, crop: structuredClone(heroReference.placement.crop) },
+      photo: {
+        mediaId: heroReference.localId,
+        crop: structuredClone(heroReference.placement.crop),
+        ...(heroReference.placement.cropsBySkin === undefined
+          ? {}
+          : { cropsBySkin: structuredClone(heroReference.placement.cropsBySkin) }),
+      },
     };
   }
 
@@ -236,7 +243,7 @@ export async function loadGuestPreview({
   try {
     assembled = await assembleMemorial(
       {
-        skin: GUEST_BUILDER_V1_SKIN,
+        skin: guestDraftSkin(draft),
         skinVariant: draft.skinVariant!,
         language: draft.language!,
         content: projection.content,
