@@ -12,9 +12,13 @@ interface PendingActionLabelProps {
  * flight. The visible label changes on the activated control itself and
  * the polite status announces the same change to assistive technology.
  * The spinner is decorative and becomes static in reduced-motion mode.
+ *
+ * L7-B — both states are elements, never bare text: React then only ever
+ * adds or removes nodes it owns, even if a translator or an extension has
+ * rewritten the text inside them.
  */
 export function PendingActionLabel({ pending, pendingLabel, children }: PendingActionLabelProps) {
-  if (!pending) return children;
+  if (!pending) return <span className={styles.idle}>{children}</span>;
 
   return (
     <span className={styles.content} role="status" aria-live="polite">

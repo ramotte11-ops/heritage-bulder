@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { MemorialContent } from "@/types/memorial";
-import type { Skin, SkinVariant } from "@/config/skins";
+import { COLLECTION_IDS, type Skin, type SkinVariant } from "@/config/skins";
 
 /**
  * Mission 039B — contract tests for A03's Builder screen
@@ -173,35 +173,56 @@ describe("DeathNoticePreviewStep — the skin guard (mission brief section 11)",
     expect(screen.getByText("Jean Dupont")).toBeTruthy();
   });
 
-  it.each(["musulman", "juif", "hindou"] as const)(
-    "never silently falls back to the Intemporel renderer for %s — shows the honest 'unavailable' notice instead",
+  it("L7-B — renders the real Épure renderer for the epure skin, with the three controls, and validates", async () => {
+    const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
+    const { container } = render(<DeathNoticePreviewStep {...baseProps({ skin: "epure", persist })} />);
+    expect(screen.getByTestId("death-notice-epure")).toBeTruthy();
+    expect(container.querySelector('[data-testid="death-notice-v2"]')).toBeNull();
+    expect(container.querySelector("main")!.children).toContain(container.querySelector('[data-heritage-skin="epure"]'));
+    expect(screen.getByRole("button", { name: "Modifier l'annonce" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Modifier les précisions" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
+    expect(persist.mock.calls[0][0].guidedFlow.A03.status).toBe("completed");
+  });
+
+  it("L7-B — draws every collection a family can choose: a new one can never be a dead end here", () => {
+    for (const skin of COLLECTION_IDS) {
+      const { container, unmount } = render(<DeathNoticePreviewStep {...baseProps({ skin })} />);
+      expect(container.querySelector(`[data-heritage-skin="${skin}"]`), skin).toBeTruthy();
+      expect(container.querySelector("[data-death-notice-review]"), skin).toBeNull();
+      unmount();
+    }
+  });
+
+  it.each(["musulman", "juif", "hindou", "not-a-real-skin"] as const)(
+    "never silently falls back to another skin's renderer for %s — says so and shows the family's own texts",
     (skin) => {
-      render(<DeathNoticePreviewStep {...baseProps({ skin })} />);
-      expect(screen.queryByText("Jean Dupont")).toBeNull();
-      expect(
-        screen.getByText(
-          "L'aperçu de l'avis de décès pour ce style n'est pas encore disponible. Vos informations sont conservées ; l'équipe HERITAGE vous préviendra dès qu'il sera prêt.",
-        ),
-      ).toBeTruthy();
+      const { container } = render(<DeathNoticePreviewStep {...baseProps({ skin: skin as Skin })} />);
+      expect(container.querySelector("[data-heritage-skin]")).toBeNull();
+      expect(screen.getByRole("alert").textContent).toContain("ne peut pas être affichée pour ce style");
+      const review = container.querySelector("[data-death-notice-review]")!;
+      expect(review.textContent).toContain("Jean Dupont");
+      expect(review.textContent).toContain("Elle s'en est allée paisiblement, entourée des siens.");
     },
   );
 
-  it("offers no edit links and no Continue when the skin is unavailable — nothing was shown to verify", () => {
-    render(<DeathNoticePreviewStep {...baseProps({ skin: "musulman" })} />);
-    expect(screen.queryByText("Modifier l'annonce")).toBeNull();
-    expect(screen.queryByText("Modifier les précisions")).toBeNull();
+  it("L7-B — unavailable renderer: both edits stay, and going on is an explicit confirmation, never « Continuer »", async () => {
+    const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
+    render(<DeathNoticePreviewStep {...baseProps({ skin: "musulman", persist })} />);
+    expect(screen.getByText("Modifier l'annonce")).toBeTruthy();
+    expect(screen.getByText("Modifier les précisions")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Continuer" })).toBeNull();
+    expect(persist).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "J'ai relu mes textes, continuer" }));
+    await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
+    expect(persist.mock.calls[0][0].guidedFlow.A03.status).toBe("completed");
   });
 
   it("never touches or clears any data when the skin is unavailable", () => {
     const persist = vi.fn();
     render(<DeathNoticePreviewStep {...baseProps({ skin: "juif", persist })} />);
     expect(persist).not.toHaveBeenCalled();
-  });
-
-  it("a corrupted/unrecognized skin value also falls to the unavailable notice, never Intemporel", () => {
-    render(<DeathNoticePreviewStep {...baseProps({ skin: "not-a-real-skin" as never })} />);
-    expect(screen.queryByText("Jean Dupont")).toBeNull();
   });
 });
 

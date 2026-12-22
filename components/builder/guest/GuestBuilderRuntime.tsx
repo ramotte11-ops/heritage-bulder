@@ -7,6 +7,7 @@ import type { DraftSaveTransport } from "@/lib/builder/draft-revision";
 import {
   BuilderStepCompletionProvider,
 } from "@/components/builder/journey/journey-context";
+import { BuilderOpening } from "@/components/builder/BuilderOpening";
 import { GuidedFlowPause } from "@/components/builder/GuidedFlowPause";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
 import { LanguageStep } from "@/components/builder/LanguageStep";
@@ -33,7 +34,7 @@ import { VideoStep } from "@/components/builder/VideoStep";
 import { GuestGalleryStepAdapter } from "@/components/builder/guest/GuestGalleryStepAdapter";
 import { GuestJourneyProvider, type GuestJourneyMoves } from "@/components/builder/guest/GuestJourneyProvider";
 import {
-  GUEST_BUILDER_V1_SKIN,
+  guestDraftSkin,
   GuestBuilderRuntimeError,
   createGuestDraftSaveTransport,
   loadOrCreateGuestDraft,
@@ -452,7 +453,8 @@ export function GuestBuilderRuntime({
   }, [acceptDraft, createId, now, show, store]);
 
   if (runtime.status === "loading") {
-    if (!loadingSlow) return null;
+    // L7-B — never an empty page while the local draft is being read.
+    if (!loadingSlow) return <BuilderOpening />;
     return (
       <GuestRecoveryScreen
         reason="loading_slow"
@@ -658,7 +660,7 @@ export function GuestBuilderRuntime({
           <DeathNoticePreviewStep
             language={draft.language!}
             content={draft.content}
-            skin={GUEST_BUILDER_V1_SKIN}
+            skin={guestDraftSkin(draft)}
             skinVariant={draft.skinVariant}
             persist={persist}
             progress={guestHeroStepProgress(draft)}
@@ -723,7 +725,7 @@ export function GuestBuilderRuntime({
           <TraditionsStep
             language={draft.language!}
             content={draft.content}
-            skin={GUEST_BUILDER_V1_SKIN}
+            skin={guestDraftSkin(draft)}
             persist={persist}
             progress={guestHeroStepProgress(draft)}
           />

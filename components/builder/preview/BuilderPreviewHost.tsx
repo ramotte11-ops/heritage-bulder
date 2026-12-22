@@ -35,6 +35,7 @@ import type { MemorialContent } from "@/types/memorial";
 import { PreviewLoading } from "./PreviewLoading";
 import { DraftRevisionProvider } from "@/lib/builder/draft-revision";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
+import { useDocumentLanguage } from "@/components/builder/BuilderDocument";
 import { DraftConflictNotice } from "@/components/builder/DraftConflictNotice";
 import styles from "./BuilderPreviewHost.module.css";
 import type { PreviewContributions } from "@/lib/memorial/contributions/preview-contributions";
@@ -229,6 +230,7 @@ export function BuilderPreviewHost({
   videoHosting,
   children,
 }: BuilderPreviewHostProps) {
+  useDocumentLanguage(language);
   const [registry] = useState(createPreviewFlushRegistry);
   const [phase, setPhase] = useState<Phase>("closed");
   const [assembled, setAssembled] = useState<AssembledMemorial | null>(null);
@@ -443,14 +445,14 @@ export function BuilderPreviewHost({
   const content = (
     <>
       {/* Always this same wrapper — the Builder is hidden, never unmounted. */}
-      <div hidden={isOpen} data-builder-screen="">
+      <div hidden={isOpen} data-builder-screen="" lang={language ?? undefined}>
         <DraftConflictNotice language={language} />
         {children}
         {footer}
       </div>
       {phase === "loading" && language !== null && <PreviewLoading language={language} />}
       {isOpen && (
-        <main className={styles.preview} data-memorial-preview="">
+        <main className={styles.preview} data-memorial-preview="" lang={language}>
           <div className={styles.bar}>
             <button ref={backButtonRef} type="button" className={styles.back} onClick={close}>
               <BackPicto />

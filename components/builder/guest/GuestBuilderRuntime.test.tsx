@@ -1143,6 +1143,34 @@ describe("GuestBuilderRuntime", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it("L7-B — A03 draws the collection the guest chose, and goes on in Épure as in Intemporel", async () => {
+    for (const [skinId, testId] of [["epure", "death-notice-epure"], ["intemporel", "death-notice-v2"]] as const) {
+      const fixture = postRevealDraft("yes");
+      const content = localContent(fixture.draft);
+      const chosen = updateGuestDraftV3(fixture.draft, {
+        now: "2026-10-26T10:03:00.000Z",
+        skinId,
+        content: {
+          ...content,
+          deathNotice: { ...EMPTY_DEATH_NOTICE_CONTENT, announcementText: "Elle restera dans nos mémoires." },
+          guidedFlow: { ...content.guidedFlow, A01: { status: "completed" }, A02: { status: "skipped" } },
+        } as never,
+      });
+      if (!chosen.ok) throw new Error(chosen.reason);
+      const store = new MemoryStore(chosen.draft);
+      store.assets.set(fixture.asset.localId, fixture.asset);
+      const view = render(
+        <GuestBuilderRuntime createStore={() => store} createId={() => "unused"} now={() => "2026-10-26T10:04:00.000Z"} />,
+      );
+      expect(await screen.findByTestId(testId)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
+      await screen.findByRole("heading", { name: translate("fr", "ceremony.momentTitle") });
+      expect(localContent(store.value!).guidedFlow.A03?.status).toBe("completed");
+      expect(store.value?.skinId).toBe(skinId);
+      view.unmount();
+    }
+  });
+
   it("blocks a stale A04 write and preserves the newer draft from another tab", async () => {
     const fixture = postRevealDraft("later");
     const store = new MemoryStore(fixture.draft);
@@ -1350,7 +1378,8 @@ describe("GuestBuilderRuntime", () => {
           loadingTimeoutMs={20}
         />,
       );
-      expect(view.container.textContent).toBe("");
+      // L7-B — a visible, busy opening screen meanwhile, never an empty page.
+      expect(view.container.querySelector('[aria-busy="true"]')?.textContent).toContain("Ouverture de votre hommage…");
       fireEvent.click(await screen.findByRole("button", { name: translate("en", "guestRecovery.retry") }));
       expect(screen.getByRole("heading", { name: translate("en", "guestRecovery.slowTitle") })).toBeTruthy();
       expect(reload).toHaveBeenCalledOnce();

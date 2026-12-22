@@ -7,6 +7,8 @@ import type { Skin, SkinVariant } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
 import { translate } from "@/lib/i18n/translate";
 import { resolveSkinRuntime } from "@/lib/memorial/skin-runtime";
+import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
+import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
 import { readHeroForEditing } from "@/lib/builder/guided-flow/hero-step";
 import {
   commitA03,
@@ -16,6 +18,7 @@ import {
   reopenA02,
 } from "@/lib/builder/guided-flow/death-notice-step";
 import { DeathNoticeV2 } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
+import { DeathNoticeEpure } from "@/components/memorial/death-notice/epure/DeathNoticeEpure";
 import { BuilderScreen } from "./BuilderScreen";
 import { BuilderScreenNav } from "./journey/BuilderScreenNav";
 import { inter, playfairDisplay } from "./fonts";
@@ -25,9 +28,26 @@ import { PrimaryButton } from "./PrimaryButton";
 import styles from "./DeathNoticePreviewStep.module.css";
 import { useRevisionedDraftPersist, type DraftSaveTransport } from "@/lib/builder/draft-revision";
 
-/** The only skin A03 has a real renderer for today. A future mission
- * adding a Musulman/Juif/Hindou A03 renderer widens this set. */
-const A03_BUILT_SKINS: readonly Skin[] = ["intemporel"];
+/** L7-B — the renderers A03 can draw, keyed like the assembled Memorial's
+ * own registry (`SECTION_RENDERERS.deathNotice`): A03 always shows the
+ * renderer the published page would use for this skin, never a list of its
+ * own that a new collection could be missing from. */
+const A03_RENDERERS = ["DeathNoticeV2", "DeathNoticeEpure"] as const;
+
+type A03Renderer = (typeof A03_RENDERERS)[number];
+
+function a03Renderer(skin: Skin | null): A03Renderer | null {
+  const key = resolveSectionRenderer("deathNotice", skin);
+  return A03_RENDERERS.find((built) => built === key) ?? null;
+}
+
+const PRECISION_LABELS = [
+  ["generalLocation", "deathNotice.blockLocation"],
+  ["familyMessage", "deathNotice.blockFamilyMessage"],
+  ["thought", "deathNotice.blockThought"],
+  ["quote", "deathNotice.blockQuote"],
+  ["other", "deathNotice.blockOther"],
+] as const;
 
 interface DeathNoticePreviewStepProps {
   language: Language;
@@ -116,6 +136,12 @@ interface DeathNoticePreviewStepProps {
  * silently receive the `intemporel` renderer. This component is the ONE
  * place that decision is made, via `resolveSkinRuntime` — the existing
  * canonical mechanism, never a second, bespoke validity check.
+ *
+ * L7-B — a skin without a renderer is no longer a dead end. The screen says
+ * the layout cannot be shown, gives the family's own texts to read (exactly
+ * what A03's fingerprint covers) and keeps both « Modifier… ». Going on
+ * takes a button that says what it confirms: the texts were read. Nothing
+ * is ever validated by itself, and no other skin's renderer is shown.
  */
 export function DeathNoticePreviewStep({
   language,
@@ -147,17 +173,7 @@ export function DeathNoticePreviewStep({
   const progress = progressOverride ?? deathNoticeStepProgress(content);
 
   const skinResolution = resolveSkinRuntime(skin);
-  const canRenderA03 = skinResolution.status === "resolved" && A03_BUILT_SKINS.includes(skinResolution.skin);
-
-  if (!canRenderA03) {
-    return (
-      <BuilderScreen progress={progress}>
-        <p role="alert" className={styles.unavailable}>
-          {translate(language, "deathNotice.previewSkinUnavailable")}
-        </p>
-      </BuilderScreen>
-    );
-  }
+  const renderer = a03Renderer(skinResolution.status === "resolved" ? skinResolution.skin : null);
 
   async function handleEditAnnouncement() {
     if (isSubmitting) return;
@@ -228,6 +244,85 @@ export function DeathNoticePreviewStep({
     stepDone();
   }
 
+  const controls = (
+    <form className={styles.builderControls} onSubmit={handleSubmit}>
+      <div className={styles.editLinks}>
+        <button
+          type="button"
+          className={styles.editLink}
+          disabled={isSubmitting}
+          aria-busy={pendingAction === "announcement" || undefined}
+          onClick={() => void handleEditAnnouncement()}
+        >
+          <PendingActionLabel
+            pending={pendingAction === "announcement"}
+            pendingLabel={translate(language, "common.pleaseWait")}
+          >
+            {translate(language, "deathNotice.editAnnouncement")}
+          </PendingActionLabel>
+        </button>
+        <button
+          type="button"
+          className={styles.editLink}
+          disabled={isSubmitting}
+          aria-busy={pendingAction === "precisions" || undefined}
+          onClick={() => void handleEditPrecisions()}
+        >
+          <PendingActionLabel
+            pending={pendingAction === "precisions"}
+            pendingLabel={translate(language, "common.pleaseWait")}
+          >
+            {translate(language, "deathNotice.editPrecisions")}
+          </PendingActionLabel>
+        </button>
+      </div>
+
+      <div className={styles.ctaWrap}>
+        <PrimaryButton
+          type="submit"
+          disabled={isSubmitting}
+          pending={pendingAction === "continue"}
+          pendingLabel={translate(language, "common.pleaseWait")}
+        >
+          {translate(language, renderer === null ? "deathNotice.reviewedContinue" : "common.continue")}
+        </PrimaryButton>
+      </div>
+
+      {submitError && (
+        <p role="alert" className={styles.error}>
+          {translate(language, "errors.generic")}
+        </p>
+      )}
+    </form>
+  );
+
+  if (renderer === null) {
+    const { hero } = heroRead;
+    const { deathNotice } = deathNoticeRead;
+    const dates = formatHeroDateRange(hero.birth, hero.death, language);
+    return (
+      <BuilderScreen progress={progress}>
+        <p role="alert" className={styles.unavailable}>
+          {translate(language, "deathNotice.previewSkinUnavailable")}
+        </p>
+        <section className={styles.review} data-death-notice-review="">
+          <p className={styles.reviewName}>{hero.displayName}</p>
+          {dates !== null && <p>{dates}</p>}
+          <p className={styles.reviewText}>{deathNotice.announcementText}</p>
+          {PRECISION_LABELS.map(([field, label]) =>
+            deathNotice.precisions[field] === null ? null : (
+              <div key={field}>
+                <p className={styles.reviewLabel}>{translate(language, label)}</p>
+                <p className={styles.reviewText}>{deathNotice.precisions[field]}</p>
+              </div>
+            ),
+          )}
+        </section>
+        {controls}
+      </BuilderScreen>
+    );
+  }
+
   return (
     <main className={styles.page}>
       <div className={styles.builderBar}>
@@ -240,62 +335,23 @@ export function DeathNoticePreviewStep({
         </div>
       </div>
 
-      <DeathNoticeV2
-        hero={heroRead.hero}
-        deathNotice={deathNoticeRead.deathNotice}
-        language={language}
-        skinVariant={skinVariant}
-      />
+      {renderer === "DeathNoticeEpure" ? (
+        <DeathNoticeEpure
+          hero={heroRead.hero}
+          deathNotice={deathNoticeRead.deathNotice}
+          language={language}
+          skinVariant={skinVariant}
+        />
+      ) : (
+        <DeathNoticeV2
+          hero={heroRead.hero}
+          deathNotice={deathNoticeRead.deathNotice}
+          language={language}
+          skinVariant={skinVariant}
+        />
+      )}
 
-      <form className={styles.builderControls} onSubmit={handleSubmit}>
-        <div className={styles.editLinks}>
-          <button
-            type="button"
-            className={styles.editLink}
-            disabled={isSubmitting}
-            aria-busy={pendingAction === "announcement" || undefined}
-            onClick={() => void handleEditAnnouncement()}
-          >
-            <PendingActionLabel
-              pending={pendingAction === "announcement"}
-              pendingLabel={translate(language, "common.pleaseWait")}
-            >
-              {translate(language, "deathNotice.editAnnouncement")}
-            </PendingActionLabel>
-          </button>
-          <button
-            type="button"
-            className={styles.editLink}
-            disabled={isSubmitting}
-            aria-busy={pendingAction === "precisions" || undefined}
-            onClick={() => void handleEditPrecisions()}
-          >
-            <PendingActionLabel
-              pending={pendingAction === "precisions"}
-              pendingLabel={translate(language, "common.pleaseWait")}
-            >
-              {translate(language, "deathNotice.editPrecisions")}
-            </PendingActionLabel>
-          </button>
-        </div>
-
-        <div className={styles.ctaWrap}>
-          <PrimaryButton
-            type="submit"
-            disabled={isSubmitting}
-            pending={pendingAction === "continue"}
-            pendingLabel={translate(language, "common.pleaseWait")}
-          >
-            {translate(language, "common.continue")}
-          </PrimaryButton>
-        </div>
-
-        {submitError && (
-          <p role="alert" className={styles.error}>
-            {translate(language, "errors.generic")}
-          </p>
-        )}
-      </form>
+      {controls}
     </main>
   );
 }
