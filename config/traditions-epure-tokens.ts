@@ -73,21 +73,21 @@ export const TRADITIONS_EPURE_SPRIGS = {
 };
 
 const M = {
-  kicker: { font: "garamond", size: 30.5, lineHeight: 36.6 },
-  title: { font: "garamond", size: 81, lineHeight: 85.05 },
-  intro: { font: "garamond", size: 43, lineHeight: 45 },
-  label: { font: "garamond", size: 30.5, lineHeight: 36.6 },
-  body: { font: "garamond", size: 43, lineHeight: 43 },
-  phrase: { font: "garamond", size: 44, lineHeight: 50 },
+  kicker: { font: "garamond", size: 26, lineHeight: 31.2 },
+  title: { font: "garamond", size: 68, lineHeight: 71.4 },
+  intro: { font: "garamond", size: 37, lineHeight: 45 },
+  label: { font: "garamond", size: 26, lineHeight: 31.2 },
+  body: { font: "garamond", size: 36.5, lineHeight: 43 },
+  phrase: { font: "garamond", size: 38, lineHeight: 46 },
 } as const satisfies Record<string, EpureLine>;
 
 const D = {
-  kicker: { font: "garamond", size: 28, lineHeight: 33.6 },
-  title: { font: "garamond", size: 92, lineHeight: 96.6 },
-  intro: { font: "garamond", size: 35, lineHeight: 38 },
-  label: { font: "garamond", size: 27.5, lineHeight: 33 },
-  body: { font: "garamond", size: 38, lineHeight: 42 },
-  phrase: { font: "garamond", size: 38, lineHeight: 44 },
+  kicker: { font: "garamond", size: 23, lineHeight: 27.6 },
+  title: { font: "garamond", size: 80, lineHeight: 84 },
+  intro: { font: "garamond", size: 28, lineHeight: 37 },
+  label: { font: "garamond", size: 20.5, lineHeight: 24.6 },
+  body: { font: "garamond", size: 26, lineHeight: 36 },
+  phrase: { font: "garamond", size: 31, lineHeight: 40 },
 } as const satisfies Record<string, EpureLine>;
 
 const r2 = (value: number) => Math.round(value * 100) / 100;

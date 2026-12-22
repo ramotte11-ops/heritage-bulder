@@ -161,10 +161,10 @@ const desktop: OfferingsV1Composition<ImageSources> = {
   fond: FILES.desktop,
   axis: 836,
   header: {
-    heritage: { size: 40, baseline: 51, trackingEm: 0.16 },
-    subtitle: { size: 18.5, baseline: 79, trackingEm: 0.34 },
-    title: { size: 84, baseline: 165, trackingEm: 0.045 },
-    script: { size: 88, baseline: 232 },
+    heritage: { size: 32, baseline: 51, trackingEm: 0.16 },
+    subtitle: { size: 16, baseline: 79, trackingEm: 0.34 },
+    title: { size: 72, baseline: 165, trackingEm: 0.045 },
+    script: { size: 74, baseline: 232 },
   },
   ornaments: {
     subtitleRules: { y: 74, length: 59, gap: 16, stroke: 2 },
@@ -174,7 +174,7 @@ const desktop: OfferingsV1Composition<ImageSources> = {
   confirmationLayout: {
     phraseBaseline: 325,
     inviteBaseline: 795,
-    inviteSize: 26,
+    inviteSize: 24,
     actionsTop: 812,
     arrangement: "row",
     fieldWidth: 260,
@@ -184,15 +184,15 @@ const desktop: OfferingsV1Composition<ImageSources> = {
     buttonMaxWidth: 420,
     phraseSingleLine: true,
   },
-  scenes: scenes({ left: 576, top: 362, width: 520, height: 380 }, DESKTOP_FILL, 1.1, { size: 35, maxWidth: 1100, lineHeight: 1.25 }, 420),
+  scenes: scenes({ left: 576, top: 362, width: 520, height: 380 }, DESKTOP_FILL, 1.1, { size: 29, maxWidth: 1100, lineHeight: 1.25 }, 420),
   selection: {
     decor: FILES.desktop,
-    intro: { lines: [], size: 35, baseline: 325, step: 0, maxWidth: 1240, singleLine: true },
-    footer: { lines: [], size: 36, baseline: 872, step: 0, maxWidth: 1240, trackingEm: 0.04, singleLine: true },
+    intro: { lines: [], size: 28, baseline: 325, step: 0, maxWidth: 1240, singleLine: true },
+    footer: { lines: [], size: 29, baseline: 872, step: 0, maxWidth: 1240, trackingEm: 0.04, singleLine: true },
     cards: [
-      card("lys", { left: 206, top: 371, width: 409, height: 398 }, DESKTOP_FILL, { center: [407, 497.5], scale: 0.9 }, { size: 41, baseline: 626 }, { y: 651, length: 85, stroke: 2.5 }, { size: 32, baseline: 693, step: 34 }),
-      card("bougie", { left: 630, top: 371, width: 414, height: 398 }, DESKTOP_FILL, { center: [830, 494], scale: 0.9 }, { size: 41, baseline: 626 }, { y: 651, length: 85, stroke: 2.5 }, { size: 32, baseline: 693, step: 34 }),
-      card("coeur", { left: 1059, top: 371, width: 412, height: 398 }, DESKTOP_FILL, { center: [1274.5, 485], scale: 0.9 }, { size: 41, baseline: 626 }, { y: 651, length: 85, stroke: 2.5 }, { size: 32, baseline: 693, step: 34 }),
+      card("lys", { left: 206, top: 371, width: 409, height: 398 }, DESKTOP_FILL, { center: [407, 497.5], scale: 0.9 }, { size: 32, baseline: 626 }, { y: 651, length: 85, stroke: 2.5 }, { size: 25, baseline: 693, step: 34 }),
+      card("bougie", { left: 630, top: 371, width: 414, height: 398 }, DESKTOP_FILL, { center: [830, 494], scale: 0.9 }, { size: 32, baseline: 626 }, { y: 651, length: 85, stroke: 2.5 }, { size: 25, baseline: 693, step: 34 }),
+      card("coeur", { left: 1059, top: 371, width: 412, height: 398 }, DESKTOP_FILL, { center: [1274.5, 485], scale: 0.9 }, { size: 32, baseline: 626 }, { y: 651, length: 85, stroke: 2.5 }, { size: 25, baseline: 693, step: 34 }),
     ],
   },
 };
@@ -202,10 +202,10 @@ const mobile: OfferingsV1Composition<ImageSources> = {
   fond: FILES.mobile,
   axis: 470,
   header: {
-    heritage: { size: 56, baseline: 75, trackingEm: 0.13 },
+    heritage: { size: 45, baseline: 75, trackingEm: 0.13 },
     subtitle: { size: 22, baseline: 109, trackingEm: 0.34 },
-    title: { size: 94, baseline: 210, trackingEm: 0.03 },
-    script: { size: 84, baseline: 282 },
+    title: { size: 78, baseline: 210, trackingEm: 0.03 },
+    script: { size: 72, baseline: 282 },
   },
   ornaments: {
     subtitleRules: { y: 103, length: 78, gap: 18, stroke: 2 },
@@ -225,15 +225,15 @@ const mobile: OfferingsV1Composition<ImageSources> = {
     phraseMaxWidth: 640,
     buttonMaxWidth: 640,
   },
-  scenes: scenes({ left: 180, top: 545, width: 581, height: 500 }, MOBILE_FILL, 1.25, { size: 44, maxWidth: 640, lineHeight: 1.0 }, 640),
+  scenes: scenes({ left: 180, top: 545, width: 581, height: 500 }, MOBILE_FILL, 1.25, { size: 38, maxWidth: 640, lineHeight: 1.15 }, 640),
   selection: {
     decor: FILES.mobile,
-    intro: { lines: [], size: 44, baseline: 395, step: 43.5, maxWidth: 640 },
-    footer: { lines: [], size: 38.5, baseline: 1514, step: 43, maxWidth: 640, trackingEm: 0.04 },
+    intro: { lines: [], size: 37, baseline: 395, step: 43.5, maxWidth: 640 },
+    footer: { lines: [], size: 35, baseline: 1514, step: 43, maxWidth: 640, trackingEm: 0.04 },
     cards: [
-      card("lys", { left: 58, top: 532, width: 404, height: 436 }, MOBILE_FILL, { center: [253, 679.5], scale: 1 }, { size: 45, baseline: 824 }, { y: 849, length: 94, stroke: 2.5 }, { size: 34, baseline: 895, step: 36 }),
-      card("bougie", { left: 480, top: 532, width: 403, height: 436 }, MOBILE_FILL, { center: [681.5, 669.5], scale: 1 }, { size: 45, baseline: 824 }, { y: 849, length: 94, stroke: 2.5 }, { size: 34, baseline: 895, step: 36 }),
-      card("coeur", { left: 242, top: 992, width: 457, height: 397 }, MOBILE_FILL, { center: [491.5, 1115], scale: 1 }, { size: 45, baseline: 1240 }, { y: 1268, length: 94, stroke: 2.5 }, { size: 34, baseline: 1316, step: 38 }),
+      card("lys", { left: 58, top: 532, width: 404, height: 436 }, MOBILE_FILL, { center: [253, 679.5], scale: 1 }, { size: 39, baseline: 824 }, { y: 849, length: 94, stroke: 2.5 }, { size: 33, baseline: 895, step: 36 }),
+      card("bougie", { left: 480, top: 532, width: 403, height: 436 }, MOBILE_FILL, { center: [681.5, 669.5], scale: 1 }, { size: 39, baseline: 824 }, { y: 849, length: 94, stroke: 2.5 }, { size: 33, baseline: 895, step: 36 }),
+      card("coeur", { left: 242, top: 992, width: 457, height: 397 }, MOBILE_FILL, { center: [491.5, 1115], scale: 1 }, { size: 39, baseline: 1240 }, { y: 1268, length: 94, stroke: 2.5 }, { size: 33, baseline: 1316, step: 38 }),
     ],
   },
 };

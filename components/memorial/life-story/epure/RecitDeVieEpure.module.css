@@ -33,7 +33,7 @@
   max-width: calc(var(--u) * 760);
   font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
   font-weight: 500;
-  font-size: max(36px, calc(var(--u) * 122));
+  font-size: max(30px, calc(var(--u) * 90));
   line-height: 1;
   overflow-wrap: anywhere;
 }
@@ -43,8 +43,8 @@
   max-width: calc(var(--u) * 560);
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
-  font-size: max(15px, calc(var(--u) * 40));
-  line-height: calc(47 / 40);
+  font-size: max(15px, calc(var(--u) * 37));
+  line-height: calc(46 / 37);
   letter-spacing: 0.025em;
   overflow-wrap: anywhere;
 }
@@ -94,7 +94,7 @@
   color: var(--number);
   font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
   font-weight: 500;
-  font-size: max(44px, calc(var(--u) * 134));
+  font-size: max(32px, calc(var(--u) * 96));
   font-variant-numeric: lining-nums tabular-nums;
   line-height: 1;
 }
@@ -120,8 +120,8 @@
   max-width: calc(var(--u) * 400);
   font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
   font-weight: 400;
-  font-size: max(20px, calc(var(--u) * 63));
-  line-height: calc(51 / 63);
+  font-size: max(18px, calc(var(--u) * 48));
+  line-height: calc(51 / 48);
   overflow-wrap: anywhere;
 }
 
@@ -138,8 +138,8 @@
   max-width: calc(var(--u) * 468);
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
-  font-size: max(15px, calc(var(--u) * 40));
-  line-height: calc(42 / 40);
+  font-size: max(15px, calc(var(--u) * 37));
+  line-height: calc(45 / 37);
   letter-spacing: 0.03em;
   overflow-wrap: anywhere;
 }
@@ -154,13 +154,14 @@
 
   .title {
     max-width: calc(var(--u) * 1300);
+    font-size: max(48px, calc(var(--u) * 86));
   }
 
   .intro {
     margin-top: calc(var(--u) * var(--d-introTop));
     max-width: calc(var(--u) * 1300);
-    font-size: max(16px, calc(var(--u) * 36));
-    line-height: calc(39 / 36);
+    font-size: max(16px, calc(var(--u) * 27));
+    line-height: calc(37 / 27);
     letter-spacing: 0;
   }
 
@@ -195,7 +196,7 @@
     width: calc(var(--u) * 91);
     transform: none;
     text-align: right;
-    font-size: max(36px, calc(var(--u) * 106));
+    font-size: max(36px, calc(var(--u) * 80));
   }
 
   .rule {
@@ -209,8 +210,8 @@
 
   .chapterTitle {
     max-width: calc(var(--u) * 320);
-    font-size: max(20px, calc(var(--u) * 50));
-    line-height: calc(40 / 50);
+    font-size: max(20px, calc(var(--u) * 34));
+    line-height: calc(38 / 34);
   }
 
   .accent {
@@ -222,8 +223,8 @@
   .body {
     margin-top: calc(var(--u) * var(--d-bodyTop));
     max-width: calc(var(--u) * 320);
-    font-size: max(15px, calc(var(--u) * 34));
-    line-height: calc(33 / 34);
+    font-size: max(15px, calc(var(--u) * 25));
+    line-height: calc(34 / 25);
     letter-spacing: 0;
   }
 }

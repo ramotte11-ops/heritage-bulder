@@ -72,7 +72,7 @@ describe("CeremonyEpure — Cérémonie Épure Light (13-L4)", () => {
   it("the map link exists only with an address and searches what the family wrote", () => {
     const { container } = render(<CeremonyEpure ceremony={MASTER} language="fr" skinVariant="light" />);
     const link = container.querySelector("a");
-    expect(link?.getAttribute("href")).toContain("openstreetmap.org/search?query=");
+    expect(link?.getAttribute("href")).toContain("https://www.google.com/maps/search/?api=1&query=");
     expect(decodeURIComponent(link?.getAttribute("href") ?? "")).toContain("Église Saint-Pierre, 38 rue de Cléry, Paris");
     expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
   });

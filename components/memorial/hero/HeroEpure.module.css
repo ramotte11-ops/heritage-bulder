@@ -77,7 +77,7 @@
 .canvasMobile .text {
   left: calc(var(--u) * 94);
   width: calc(var(--u) * 753);
-  top: calc(var(--u) * 1148.5);
+  top: calc(var(--u) * 1164);
 }
 
 .canvasDesktop .text {
@@ -103,11 +103,11 @@
 }
 
 .canvasMobile .name {
-  font-size: calc(var(--u) * 125.8 * var(--epure-name-scale));
+  font-size: calc(var(--u) * 92 * var(--epure-name-scale));
 }
 
 .canvasDesktop .name {
-  font-size: calc(var(--u) * 127.1 * var(--epure-name-scale));
+  font-size: calc(var(--u) * 80 * var(--epure-name-scale));
 }
 
 .dates {
@@ -127,14 +127,14 @@
 
 .canvasMobile .dates {
   margin-top: calc(var(--u) * 31.4 * var(--epure-dates-gap-scale, 1));
-  font-size: calc(var(--u) * 45.4 * var(--epure-dates-scale, 1));
+  font-size: calc(var(--u) * 34 * var(--epure-dates-scale, 1));
 }
 
 .canvasDesktop .dates {
   /* Name axis at 1259; photo ends at 995. Allow 10 master px of clearance. */
   max-width: calc(var(--u) * 508);
   margin-top: calc(var(--u) * 26.1 * var(--epure-dates-gap-scale, 1));
-  font-size: calc(var(--u) * 46.8 * var(--epure-dates-scale, 1));
+  font-size: calc(var(--u) * 33 * var(--epure-dates-scale, 1));
 }
 
 .separator {
@@ -167,13 +167,13 @@
 }
 
 .canvasMobile .phrase {
-  margin-top: calc(var(--u) * 8.2);
-  font-size: calc(var(--u) * 70.9 * var(--epure-phrase-scale, 1));
+  margin-top: calc(var(--u) * 18);
+  font-size: calc(var(--u) * 52 * var(--epure-phrase-scale, 1));
 }
 
 .canvasDesktop .phrase {
-  margin-top: calc(var(--u) * 8);
-  font-size: calc(var(--u) * 67.7 * var(--epure-phrase-scale, 1));
+  margin-top: calc(var(--u) * 16);
+  font-size: calc(var(--u) * 46 * var(--epure-phrase-scale, 1));
 }
 
 .srOnly {

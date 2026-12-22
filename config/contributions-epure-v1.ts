@@ -140,7 +140,9 @@ export const CONTRIBUTIONS_EPURE_CARD_ZONES: Readonly<Record<ContributionTextFor
 export const CONTRIBUTIONS_EPURE_CARDS: Readonly<Record<ContributionTextFormat, EpureCardDress>> = {
   condolence: {
     bodySizeOfH: 0.092,
-    lineHeight: 1.27,
+    /* L7-F R02 — 1.27 left room for two lines only on Desktop: a three-line
+     * message was cut while it fits at the other cards' leading. */
+    lineHeight: 1.14,
     signatureSizeOfH: { desktop: 0.13, mobile: 0.132 },
     rule: null,
     expandGlyph: { desktop: null, mobile: [0.845, 0.1, 0.933, 0.195] },
@@ -286,8 +288,8 @@ export const CONTRIBUTIONS_EPURE_CHROME: Record<"desktop" | "mobile", EpureChrom
     heightWithViewAll: 941,
     emblem: { x0: 776, y0: 34, x1: 881, y1: 97 },
     emblemRules: { y: 68.5, left: [609, 745], right: [922, 1061], stroke: 1.6 },
-    title: { box: lineBox(216, 1456, 185, 90.9, 1), size: 90.9, lineHeight: 1, minSize: 40 },
-    subtitle: { box: lineBox(186, 1486, 243, 34.1, 1.25), size: 34.1, lineHeight: 1.25, minSize: 28, italic: true },
+    title: { box: lineBox(216, 1456, 185, 74, 1), size: 74, lineHeight: 1, minSize: 40 },
+    subtitle: { box: lineBox(186, 1486, 243, 27, 1.25), size: 27, lineHeight: 1.25, minSize: 23, italic: true },
     divider: { box: { x0: 784, y0: 276, x1: 876, y1: 331 }, y: 304.5, left: [610, 749], right: [920, 1061], stroke: 1.4 },
     leaveAlone: { x0: 601.5, y0: D_BTN.top, x1: 1070.5, y1: D_BTN.top + D_BTN.h },
     leave: { x0: 345, y0: D_BTN.top, x1: 814, y1: D_BTN.top + D_BTN.h },
@@ -300,9 +302,9 @@ export const CONTRIBUTIONS_EPURE_CHROME: Record<"desktop" | "mobile", EpureChrom
     heightWithViewAll: 2040 + M_EXTRA,
     emblem: { x0: 420.8, y0: 98.3, x1: 536.8, y1: 165.7 },
     emblemRules: { y: 135.3, left: [302.6, 403.1], right: [553.3, 654.9], stroke: 1.8 },
-    title: { box: lineBox(40.5, 900.5, 293.8, 76.9, 1), size: 76.9, lineHeight: 1, minSize: 40 },
+    title: { box: lineBox(40.5, 900.5, 293.8, 68, 1), size: 68, lineHeight: 1, minSize: 40 },
     // Deux lignes (trois au plus), à la base du Master ; corps du Master, sans réduction.
-    subtitle: { box: lineBox(40.5, 900.5, 384.4, 42.4, 47.5 / 42.4, 3), size: 42.4, lineHeight: 47.5 / 42.4, minSize: null, italic: false },
+    subtitle: { box: lineBox(40.5, 900.5, 384.4, 37, 47.5 / 37, 3), size: 37, lineHeight: 47.5 / 37, minSize: null, italic: false },
     divider: { box: { x0: 421.9, y0: 486, x1: 540.1, y1: 545.6 }, y: 516.3, left: [223.1, 404.2], right: [535.7, 715.7], stroke: 1.8 },
     leaveAlone: M_LEAVE,
     leave: M_LEAVE,
@@ -344,6 +346,6 @@ export interface EpureEmptyCard {
 }
 
 export const CONTRIBUTIONS_EPURE_EMPTY: Record<"desktop" | "mobile", EpureEmptyCard> = {
-  desktop: { center: { x: 836, y: 555 }, width: 760, height: 330, rotationDeg: -1.5, welcome: 31, invitation: 29, welcomeTop: 0.2 },
-  mobile: { center: { x: 470.5, y: 1104.5 }, width: 800, height: 640, rotationDeg: -1.5, welcome: 40, invitation: 37, welcomeTop: 0.18 },
+  desktop: { center: { x: 836, y: 555 }, width: 760, height: 330, rotationDeg: -1.5, welcome: 28, invitation: 25, welcomeTop: 0.2 },
+  mobile: { center: { x: 470.5, y: 1104.5 }, width: 800, height: 640, rotationDeg: -1.5, welcome: 37, invitation: 35, welcomeTop: 0.18 },
 };

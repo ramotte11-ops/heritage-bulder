@@ -280,6 +280,45 @@ export const HERO_INTEMPOREL_TYPOGRAPHY = {
 } as const;
 
 /**
+ * L7-F — Desktop only (≥ 960px): the text zone scales with the scene while
+ * the text keeps fixed px sizes, so near 960px a full block (two-line name,
+ * two full dates, long phrase) was taller than the zone, which clips. Only
+ * when the block leaves the zone, sizes yield 1px at a time, just as far as
+ * needed, in this order: the phrase to its reading size, the name to its
+ * own extreme floor, then phrase and dates to their last safeguard. A block
+ * that already fits keeps every nominal size.
+ */
+export const HERO_INTEMPOREL_DESKTOP_BLOCK_STEPS = [
+  { part: "phrase", minPx: 28 },
+  { part: "name", minPx: HERO_INTEMPOREL_TYPOGRAPHY.displayedName.extremeFallbackMinPx },
+  { part: "phrase", minPx: 20 },
+  { part: "dates", minPx: 22 },
+  { part: "name", minPx: 30 },
+] as const;
+
+/** Wax seal of the two Desktop scenes (Light and Dark place it alike), as
+ * fractions of the Hero's own WIDTH, measured on the render: below `top`, a
+ * phrase line going past `left` would print over the seal. */
+export const HERO_INTEMPOREL_DESKTOP_SEAL = { left: 0.862, top: 0.39 } as const;
+
+export type HeroIntemporelBlockSizes = { name: number; dates: number; phrase: number };
+
+/** `overflows` lays the block out at the given sizes and answers whether it
+ * still leaves the zone. Returns the sizes to use (the same object values
+ * when nothing overflows). */
+export function fitHeroIntemporelDesktopBlock(
+  nominal: HeroIntemporelBlockSizes,
+  overflows: (sizes: HeroIntemporelBlockSizes) => boolean,
+): HeroIntemporelBlockSizes {
+  const sizes = { ...nominal };
+  for (const { part, minPx } of HERO_INTEMPOREL_DESKTOP_BLOCK_STEPS) {
+    while (sizes[part] > minPx && overflows(sizes)) sizes[part] = Math.max(minPx, sizes[part] - 1);
+  }
+  overflows(sizes);
+  return sizes;
+}
+
+/**
  * HERO INTEMPOREL — MOBILE TEXT CONTRACT V1 REV1
  * (`HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT_V1_REV1.zip`, SHA-256
  * `2c9f7fc5269f93e70354cdd311f54b13a3610390af8764d73ac4df8cd5086ae8`).
@@ -315,8 +354,14 @@ export const HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT = {
   light: {
     canvasPx: [941, 1672],
     axisX: 470.5,
-    nameBox: [150, 1008, 791, 1104],
-    datesBox: [260, 1107, 681, 1131],
+    /* L7-F R03 — REV1 put the dates box (1107–1131) 3 px above the heart
+     * baked in the plate (y 1134): with the real font the digits' and
+     * letters' descenders touched it, and two full dates (« 28 septembre
+     * 1948 – 30 septembre 2023 ») wrapped INTO it. Name and dates rise
+     * together by 24 px, and the dates box takes the text column's width so
+     * that two full dates hold on one line in the three languages. */
+    nameBox: [150, 984, 791, 1080],
+    datesBox: [120, 1083, 821, 1107],
     /** REV1 `MAPPING_LIGHT.md`: the traits+cœur baked into the frozen
      * clean plate IS the Light separator — never a second runtime one. */
     separator: { mode: "baked", bbox: [346, 1134, 594, 1159] },
@@ -327,7 +372,8 @@ export const HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT = {
     canvasPx: [982, 1602],
     axisX: 491.0,
     nameBox: [155, 884, 827, 978],
-    datesBox: [270, 991, 712, 1017],
+    /* L7-F R03 — same row as REV1; the column's width, for two full dates. */
+    datesBox: [130, 991, 852, 1017],
     separator: { mode: "runtime", bbox: [350, 1032, 632, 1062] },
     phraseBox: [150, 1082, 832, 1206],
   },

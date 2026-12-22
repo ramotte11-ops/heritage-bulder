@@ -61,7 +61,7 @@
   margin: 0;
   font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
   font-weight: 500;
-  font-size: max(11px, calc(var(--u) * 36));
+  font-size: max(11px, calc(var(--u) * 29));
   line-height: 1.2;
   letter-spacing: 0.29em;
   margin-right: -0.29em;
@@ -82,7 +82,7 @@
   max-width: calc(var(--u) * 641);
   font-family: var(--font-heritage-serif), "Playfair Display", serif;
   font-weight: 500;
-  font-size: max(34px, calc(var(--u) * 95 * var(--epure-name-scale, 1)));
+  font-size: max(29px, calc(var(--u) * 80 * var(--epure-name-scale, 1)));
   line-height: 1;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -90,10 +90,10 @@
 
 .dates {
   margin: calc(var(--u) * var(--m-datesTop)) 0 0;
-  max-width: calc(var(--u) * 641);
+  max-width: calc(var(--u) * 760);
   font-family: var(--font-heritage-sans), "Inter", sans-serif;
   font-weight: 400;
-  font-size: max(15px, calc(var(--u) * 37));
+  font-size: max(13px, calc(var(--u) * 33));
   line-height: 1.35;
   letter-spacing: 0.29em;
   margin-right: -0.29em;
@@ -125,8 +125,8 @@
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
   font-weight: 400;
-  font-size: max(16px, calc(var(--u) * 46));
-  line-height: calc(48 / 46);
+  font-size: max(15px, calc(var(--u) * 37));
+  line-height: calc(46 / 37);
   overflow-wrap: anywhere;
   /* The family's line breaks are kept, as in DeathNoticeV2. */
   white-space: pre-wrap;
@@ -214,8 +214,8 @@
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
   font-weight: 400;
-  font-size: max(14px, calc(var(--u) * 39.5));
-  line-height: calc(39 / 39.5);
+  font-size: max(14px, calc(var(--u) * 35));
+  line-height: calc(39 / 35);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -243,7 +243,7 @@
   }
 
   .title {
-    font-size: max(11px, calc(var(--u) * 31.5));
+    font-size: max(11px, calc(var(--u) * 26));
     letter-spacing: 0.43em;
     margin-right: -0.43em;
   }
@@ -255,13 +255,13 @@
   .name {
     margin-top: calc(var(--u) * var(--d-nameTop));
     max-width: calc(var(--u) * 720);
-    font-size: max(40px, calc(var(--u) * 104.5 * var(--epure-name-scale, 1)));
+    font-size: max(40px, calc(var(--u) * 88 * var(--epure-name-scale, 1)));
   }
 
   .dates {
     margin-top: calc(var(--u) * var(--d-datesTop));
-    max-width: calc(var(--u) * 720);
-    font-size: max(16px, calc(var(--u) * 38.5));
+    max-width: calc(var(--u) * 860);
+    font-size: max(16px, calc(var(--u) * 31));
     letter-spacing: 0.27em;
     margin-right: -0.27em;
   }
@@ -281,8 +281,8 @@
   .announcement {
     margin-top: calc(var(--u) * var(--d-announcementTop));
     max-width: calc(var(--u) * 1000);
-    font-size: max(18px, calc(var(--u) * 49));
-    line-height: calc(50 / 49);
+    font-size: max(18px, calc(var(--u) * 36));
+    line-height: calc(46 / 36);
   }
 
   /* D-A1 — one row of 1 to 5 columns, location included, centred on the
@@ -367,8 +367,8 @@
   .label {
     margin-top: calc(var(--u) * var(--d-labelTop));
     max-width: 100%;
-    font-size: max(10px, calc(var(--u) * 24));
-    line-height: calc(28 / 24);
+    font-size: max(10px, calc(var(--u) * 19));
+    line-height: calc(24 / 19);
     letter-spacing: 0.16em;
     padding-left: 0.16em;
     text-wrap: balance;
@@ -384,7 +384,7 @@
   .value {
     margin-top: calc(var(--u) * var(--d-valueTop));
     max-width: min(100%, calc(var(--u) * 236));
-    font-size: max(15px, calc(var(--u) * 38.5));
-    line-height: calc(39.5 / 38.5);
+    font-size: max(15px, calc(var(--u) * 28));
+    line-height: calc(36 / 28);
   }
 }

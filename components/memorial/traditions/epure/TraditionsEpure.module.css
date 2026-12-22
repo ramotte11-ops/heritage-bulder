@@ -51,7 +51,7 @@
   margin: 0;
   font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
   font-weight: 500;
-  font-size: max(11px, calc(var(--u) * 30.5));
+  font-size: max(11px, calc(var(--u) * 26));
   line-height: 1.2;
   letter-spacing: 0.13em;
   margin-right: -0.13em;
@@ -72,7 +72,7 @@
   max-width: calc(var(--u) * 820);
   font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
   font-weight: 500;
-  font-size: max(30px, calc(var(--u) * 81));
+  font-size: max(26px, calc(var(--u) * 68));
   line-height: 1.05;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -104,8 +104,8 @@
   max-width: calc(var(--u) * 668);
   font-family: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
   font-weight: 400;
-  font-size: max(15px, calc(var(--u) * 43));
-  line-height: calc(45 / 43);
+  font-size: max(15px, calc(var(--u) * 37));
+  line-height: calc(45 / 37);
   text-wrap: balance;
 }
 
@@ -164,7 +164,7 @@
   max-width: 100%;
   font-family: var(--font-heritage-offerings-medium), "EB Garamond", serif;
   font-weight: 500;
-  font-size: max(10px, calc(var(--u) * 30.5));
+  font-size: max(10px, calc(var(--u) * 26));
   line-height: 1.2;
   letter-spacing: 0.17em;
   text-transform: uppercase;
@@ -184,8 +184,8 @@
   max-width: 100%;
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
-  font-size: max(15px, calc(var(--u) * 43));
-  line-height: 1;
+  font-size: max(14px, calc(var(--u) * 36.5));
+  line-height: calc(43 / 36.5);
   letter-spacing: 0.025em;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -230,8 +230,8 @@
   max-width: calc(var(--u) * 440);
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
   font-style: italic;
-  font-size: max(16px, calc(var(--u) * 44));
-  line-height: calc(50 / 44);
+  font-size: max(15px, calc(var(--u) * 38));
+  line-height: calc(46 / 38);
   letter-spacing: 0.05em;
   text-wrap: balance;
 }
@@ -250,7 +250,7 @@
   }
 
   .kicker {
-    font-size: max(11px, calc(var(--u) * 28));
+    font-size: max(11px, calc(var(--u) * 23));
     letter-spacing: 0.21em;
     margin-right: -0.21em;
   }
@@ -263,7 +263,7 @@
   .title {
     margin-top: calc(var(--u) * var(--d-titleTop));
     max-width: calc(var(--u) * 1300);
-    font-size: max(36px, calc(var(--u) * 92));
+    font-size: max(36px, calc(var(--u) * 80));
   }
 
   .separator {
@@ -285,8 +285,8 @@
     max-width: calc(var(--u) * 1134);
     font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
     font-style: italic;
-    font-size: max(16px, calc(var(--u) * 35));
-    line-height: calc(38 / 35);
+    font-size: max(16px, calc(var(--u) * 28));
+    line-height: calc(37 / 28);
   }
 
   /* Two columns x 126–1545; a row is as tall as its tallest card; the last
@@ -330,7 +330,7 @@
   }
 
   .entryTitle {
-    font-size: max(10px, calc(var(--u) * 27.5));
+    font-size: max(10px, calc(var(--u) * 20.5));
   }
 
   .underline {
@@ -341,8 +341,8 @@
 
   .entryBody {
     margin-top: calc(var(--u) * var(--d-bodyTop));
-    font-size: max(15px, calc(var(--u) * 38));
-    line-height: calc(42 / 38);
+    font-size: max(15px, calc(var(--u) * 26));
+    line-height: calc(36 / 26);
     letter-spacing: 0;
   }
 
@@ -364,8 +364,8 @@
   .closing {
     margin-top: calc(var(--u) * var(--d-phraseTop));
     max-width: calc(var(--u) * 1300);
-    font-size: max(17px, calc(var(--u) * 38));
-    line-height: calc(44 / 38);
+    font-size: max(17px, calc(var(--u) * 31));
+    line-height: calc(40 / 31);
     letter-spacing: 0.01em;
   }
 }
