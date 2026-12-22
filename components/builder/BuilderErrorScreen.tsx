@@ -38,6 +38,12 @@ export function BuilderErrorScreen({ error, retry, builder = true }: {
     console.warn("[HERITAGE] screen recovery:", digest);
   }, [error]);
 
+  // When the opening veil's own removal is what failed, React has already let
+  // go of that node: it would stay on top of both ways forward, for good.
+  useEffect(() => {
+    for (const veil of document.querySelectorAll<HTMLElement>("[data-preview-loading]")) veil.style.display = "none";
+  }, []);
+
   return (
     <main className={`${screenStyles.page} ${playfairDisplay.variable} ${inter.variable}`} lang={language} data-builder-error="">
       <div className={screenStyles.frame}>

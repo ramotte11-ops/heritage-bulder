@@ -97,6 +97,14 @@ describe("L7-B — the HERITAGE error screen", () => {
     expect(warn.mock.calls).toEqual([["[HERITAGE] screen recovery:", "123"]]);
   });
 
+  it("puts away an opening veil the failure left behind, which would cover both ways forward", () => {
+    const veil = document.body.appendChild(document.createElement("div"));
+    veil.setAttribute("data-preview-loading", "");
+    render(<BuilderErrorScreen error={new Error("x")} retry={() => {}} />);
+    expect(veil.style.display).toBe("none");
+    veil.remove();
+  });
+
   it("gives the screen back once the retry succeeds", () => {
     let broken = true;
     const Screen = () => { if (broken) throw new Error("x"); return <p>Mon hommage</p>; };
