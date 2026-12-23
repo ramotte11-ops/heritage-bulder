@@ -1122,6 +1122,7 @@ export const en: Record<TranslationKey, string> = {
   "publish.readyTitle": "Everything is ready.",
   "publish.readyLede": "Your email address is confirmed. All that remains is to publish your tribute.",
   "publish.stageLabel": "Publishing the tribute",
+  "publish.brandSubtitle": "Tribute",
   "offer.eyebrow": "Publication · Your option",
   "offer.title": "How would you like to share this tribute?",
   "offer.lede": "You have seen your tribute just as you prepared it. Now choose how to publish it; nothing is published at this step.",

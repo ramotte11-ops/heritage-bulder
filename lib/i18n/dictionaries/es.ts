@@ -1113,6 +1113,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "publish.readyTitle": "Todo está listo.",
   "publish.readyLede": "Su dirección de correo electrónico está confirmada. Solo queda publicar su homenaje.",
   "publish.stageLabel": "Publicación del homenaje",
+  "publish.brandSubtitle": "Homenaje",
   "offer.eyebrow": "Publicación · Su opción",
   "offer.title": "¿Cómo desea compartir este homenaje?",
   "offer.lede": "Ha descubierto su homenaje tal como lo preparó. Elija ahora cómo publicarlo; en este paso no se publica nada.",

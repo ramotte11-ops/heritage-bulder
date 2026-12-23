@@ -1260,6 +1260,7 @@ export const TRANSLATION_KEYS = [
   "publish.readyTitle",
   "publish.readyLede",
   "publish.stageLabel",
+  "publish.brandSubtitle",
   "offer.eyebrow",
   "offer.title",
   "offer.lede",
