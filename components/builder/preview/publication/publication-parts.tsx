@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { Language } from "@/config/languages";
 import type { SectionId } from "@/config/sections";
-import { translate, translateWith } from "@/lib/i18n/translate";
+import { translate } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
-import { HERO_CROP_PROFILES, resolveHeroCropGeometry, type HeroCropImageSize } from "@/lib/memorial/hero-crop-geometry";
 import type { PublicationRecap, PublicationRecapPortrait } from "@/lib/memorial/publication-recap";
 import styles from "./publication.module.css";
 
 /**
  * 05-R2-B — « La dernière page » : les pièces communes aux surfaces de
- * publication du Builder (invitation, scène, ornements), fidèles aux
+ * publication du Builder (scène, ornements), fidèles aux
  * compositions validées (05-R2-A, docs/validation/05-r2a-derniere-page).
  * Affichage seulement : aucune donnée n'est lue ni envoyée ici.
  */
@@ -49,51 +48,6 @@ export function portraitDates(portrait: PublicationRecapPortrait | null, languag
 
 function focalPosition(portrait: PublicationRecapPortrait): string | undefined {
   return portrait.focal === null ? undefined : `${portrait.focal.x * 100}% ${portrait.focal.y * 100}%`;
-}
-
-/**
- * T2-UX (UX-08) — the portrait inside the Polaroid, framed exactly as the
- * Hero frames it: the collection's own crop window and the same geometry
- * (`resolveHeroCropGeometry`, focal point AND zoom) from the photo's real
- * dimensions, read once it has loaded. Until then — or if it never loads —
- * the focal point alone, as before. Below the cover zoom (Intemporel), the
- * freed bottom is the Polaroid's own paper, as in the Hero.
- */
-function PortraitWindow({ portrait, photoUrl }: { portrait: PublicationRecapPortrait; photoUrl: string }) {
-  const [size, setSize] = useState<HeroCropImageSize | null>(null);
-  const image = useRef<HTMLImageElement>(null);
-  const profile = HERO_CROP_PROFILES[portrait.cropProfile];
-  const measure = (img: HTMLImageElement) => {
-    if (img.naturalWidth > 0 && img.naturalHeight > 0) setSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
-  };
-  // A cached photo can finish loading before hydration: no `load` event then.
-  useEffect(() => {
-    if (image.current?.complete) measure(image.current);
-  }, [photoUrl]);
-  const geometry = size === null ? null : resolveHeroCropGeometry(size, portrait.crop, profile);
-  return (
-    <div className={styles.inviteWindow} style={{ aspectRatio: String(profile.windowRatio) }} data-portrait-crop={portrait.cropProfile}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- owner-only signed URL, never optimized */}
-      <img
-        ref={image}
-        src={photoUrl}
-        alt=""
-        onLoad={(event) => measure(event.currentTarget)}
-        className={geometry === null ? styles.invitePhotoCover : styles.invitePhotoPlaced}
-        data-portrait-framed={geometry === null ? undefined : ""}
-        style={
-          geometry === null
-            ? { objectPosition: focalPosition(portrait) }
-            : {
-                left: `${geometry.leftPercent}%`,
-                top: `${geometry.topPercent}%`,
-                width: `${geometry.widthPercent}%`,
-                height: `${geometry.heightPercent}%`,
-              }
-        }
-      />
-    </div>
-  );
 }
 
 export function Fleuron({ className }: { className?: string }) {
@@ -144,63 +98,6 @@ export function Seal() {
         <path d="M6.5 12.5l3.6 3.4 7.4-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </span>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* A — Invitation à publier                                            */
-/* ------------------------------------------------------------------ */
-
-/**
- * La conclusion de l'aperçu : le portrait de la personne, « Votre hommage est
- * prêt. », une seule action. Builder seulement — jamais sur l'hommage public.
- * `children` porte l'action (ou ce qui la remplace) et les messages d'état.
- */
-export function PublicationInvitation({
-  language,
-  recap,
-  title,
-  lede,
-  note,
-  children,
-  state,
-}: {
-  language: Language;
-  recap: PublicationRecap;
-  title: string;
-  lede?: string;
-  note?: string;
-  children?: ReactNode;
-  state: string;
-}) {
-  const portrait = recap.portrait;
-  return (
-    <section
-      className={surfaceClass(styles.invite)}
-      data-ambiance={recap.ambiance}
-      data-publication={state}
-      aria-labelledby="publication-invite-title"
-    >
-      <div className={styles.inviteInner} data-portrait={portrait?.photoUrl ? "" : undefined}>
-        {portrait?.photoUrl ? (
-          <figure className={styles.inviteFrame}>
-            <PortraitWindow portrait={portrait} photoUrl={portrait.photoUrl} />
-          </figure>
-        ) : null}
-        <div className={styles.inviteText}>
-          {portrait?.name ? (
-            <p className={styles.eyebrow}>{translateWith(language, "publish.inviteEyebrow", { name: portrait.name })}</p>
-          ) : null}
-          <h2 id="publication-invite-title" className={styles.inviteTitle}>
-            {title}
-          </h2>
-          <Fleuron className={styles.inviteFleuron} />
-          {lede ? <p className={styles.inviteLede}>{lede}</p> : null}
-          {children}
-          {note ? <p className={styles.inviteNote}>{note}</p> : null}
-        </div>
-      </div>
-    </section>
   );
 }
 

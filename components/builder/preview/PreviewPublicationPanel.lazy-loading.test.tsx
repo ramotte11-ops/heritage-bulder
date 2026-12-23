@@ -52,6 +52,7 @@ describe("PreviewPublicationPanel — lazy e-mail verification", () => {
         onBackToCreation={vi.fn()}
       />,
     );
+    fireEvent.click(document.querySelector<HTMLButtonElement>("[data-invitation-pill]")!);
 
     fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));

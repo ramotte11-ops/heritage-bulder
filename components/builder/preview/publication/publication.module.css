@@ -252,41 +252,6 @@ a.ghost {
   grid-template-columns: minmax(0, 34rem);
 }
 
-.inviteFrame {
-  margin: 0;
-  padding: 0.75rem 0.75rem 2.6rem;
-  background: var(--frame);
-  transform: rotate(-2.2deg);
-  box-shadow: 0 1px 1px rgb(60 44 22 / 0.12), 0 22px 40px -18px rgb(60 44 22 / 0.5);
-}
-
-/* T2-UX (UX-08) — the collection's crop window (its ratio is set inline),
-   the photo placed by the Hero's own geometry. */
-.inviteWindow {
-  position: relative;
-  overflow: hidden;
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  background: var(--frame);
-}
-
-.invitePhotoCover,
-.invitePhotoPlaced {
-  display: block;
-  filter: saturate(0.92);
-}
-
-.invitePhotoCover {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.invitePhotoPlaced {
-  position: absolute;
-  max-width: none;
-}
-
 .inviteText {
   display: grid;
   justify-items: start;
@@ -383,16 +348,10 @@ a.primary {
   gap: 0.4rem 1.4rem;
 }
 
-.inviteNote {
-  margin: 0;
-  font-family: var(--f-sans);
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
-
 /* --- Scène de publication ----------------------------------------- */
 
 .scrim {
+  composes: veil from "../../../feedback/arriving.module.css";
   position: fixed;
   inset: 0;
   z-index: 1040;
@@ -401,6 +360,7 @@ a.primary {
 }
 
 .stage {
+  composes: rise from "../../../feedback/arriving.module.css";
   position: fixed;
   z-index: 1041;
   inset: 2rem;
@@ -1703,11 +1663,6 @@ a.primary {
     gap: 2.25rem;
     justify-items: center;
     text-align: center;
-  }
-
-  .inviteFrame {
-    width: 9.5rem;
-    padding: 0.5rem 0.5rem 1.6rem;
   }
 
   .inviteText {
