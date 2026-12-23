@@ -101,9 +101,10 @@ restent interdits hors tests.
 - **Portail de suspension réutilisé** (`heritageTrafficAllowed`, `proxy.ts`) : en production, le trafic exige la
   libération signée `HERITAGE_RECOVERY_RELEASE` valable pour `HERITAGE_RECOVERY_INCIDENT` et la base active. Sans
   elle, toutes les routes (pages, actions, `/activate`, webhook Stripe) répondent 503 « Service temporairement
-  indisponible. » et les tâches planifiées `recovery_locked`. **Fermer** = retirer `HERITAGE_RECOVERY_RELEASE` puis
-  redéployer ; **rouvrir** = remettre la même libération (toujours valable : même incident, même base) puis
-  redéployer. Aucune consommation n'est possible portail fermé ; Stripe rejoue ses webhooks à la réouverture.
+  indisponible. » et les tâches planifiées `recovery_locked`. **Fermer** = modifier la valeur de production de
+  `HERITAGE_RECOVERY_INCIDENT` (un seul caractère ; la libération, secrète et non consultable, n'est jamais touchée)
+  puis redéployer ; **rouvrir** = recoller la valeur d'origine exacte puis redéployer (procédure exécutée le
+  22 décembre 2026, §7.3). Aucune consommation n'est possible portail fermé ; Stripe rejoue ses webhooks à la réouverture.
 - **Export attesté** (`journal-operator.mjs export`) : sonde le portail sur l'URL de production (fermé = 503 et
   texte exact), refuse s'il est ouvert, exporte, sonde à nouveau, applique le fichier de décisions, puis conserve
   le rapport dans le journal (`export/<exportId>/report`, création seule, jamais remplacé, relu pour confirmation).
@@ -200,31 +201,33 @@ disponibles en cas de doute. Aucun bloc de retour arrière : le retour arrière 
 droits compris ; données existantes intactes). Compatibilité du runtime publié `27e1126` avec le schéma migré :
 sa suite `db:test` complète rejouée avec les deux migrations ajoutées (retour au déploiement précédent possible).
 
-### 7.3 Chemin court retenu (Chef 14, 22 décembre 2026)
+### 7.3 Chemin court exécuté (22 décembre 2026)
 
 HERITAGE est en construction, sans client ni historique de vente, Stripe Live fermé. Seules restent les contraintes
 techniques : export portail fermé (exigé par le code de mise en service), une publication pour fermer et une pour
-rouvrir (Netlify ne lit une variable modifiée qu'au déploiement suivant), préflight et postflight (un corps de
-production divergent serait écrasé sans être vu), export hors Netlify. Abandonnés : fermeture pendant les
-migrations (compatibilité du runtime publié avec le schéma migré prouvée), publication intermédiaire drapeau éteint,
-fichiers `00`, `00b` et `99` (redondants avec les contrôles de chaque bloc et le pré/postflight), répétition d'un
-retour arrière réel (mécanisme testé localement, procédure du §6 conservée).
+rouvrir (Netlify ne lit une variable modifiée qu'au déploiement suivant), préflight et postflight, export hors
+Netlify. Abandonnés : fermeture pendant les migrations (compatibilité du runtime publié avec le schéma migré
+prouvée), publication intermédiaire drapeau éteint, fichiers `00`, `00b` et `99`, répétition d'un retour arrière réel.
 
-**Ordre définitif des opérations**
+**Procédure réellement exécutée**
 
-| # | Site | Opération | Qui | Attendu |
-| --- | --- | --- | --- | --- |
-| 1 | ouvert | SQL Editor, projet B : `chef14_s2_preflight.sql`, `01_…`, `02_…`, `chef14_s2_postflight.sql` | PO | 12 OK + 4 INFO ; « OK — étape 1/2 » ; « OK — étape 2/2 » ; 36 OK + 4 INFO identiques |
-| 2 | ouvert | Fusion de la PR #177 (le déploiement construit n'est pas publié : publication verrouillée) | PO | CI verte |
-| 3 | **fermé** | Netlify `hommages` : copier en lieu sûr puis retirer `HERITAGE_RECOVERY_RELEASE` ; « Trigger deploy » ; publier ce déploiement | PO | accueil en 503 |
-| 4 | fermé | Sondes 503 : `/`, `/activate`, `/owner/cle`, `/admin`, `POST /api/stripe/webhook`, `POST /api/mux/webhook`, `/api/etsy/callback` | agent | 503 partout |
-| 5 | fermé | Export local (§7.4) ; s'il reste des exceptions, l'agent rédige `decisions.json` et l'export est relancé | PO (poste) | code 0, `activatable: true`, `exportId` |
-| 6 | **ouvert** | Netlify : `HERITAGE_PREMIUM_JOURNAL=enabled`, `HERITAGE_PREMIUM_JOURNAL_EXPORT=<exportId>`, remettre `HERITAGE_RECOVERY_RELEASE` (même valeur) ; « Trigger deploy » ; publier | PO | site en 200 |
-| 7 | ouvert | Révoquer le jeton Netlify de l'étape 5 ; fermer le terminal | PO | — |
-| 8 | ouvert | Recette : clé de test activée, ressaisie refusée, paiement Stripe **test** ; `chef14_s2_qualification.sql` | PO + agent | 5 OK ; dates identiques au journal |
+| # | Site | Opération | Résultat constaté |
+| --- | --- | --- | --- |
+| 1 | ouvert | SQL Editor, projet B : préflight, `01`, `02`, postflight | 92 migrations ; postflight 36 OK, aucune anomalie |
+| 2 | ouvert | Fusion de la PR #177 (squash) | `main` = `db8650d` (arbre identique à `7d2c7cc`) |
+| 3 | **fermé** | `HERITAGE_RECOVERY_INCIDENT` (production) : dernier caractère modifié, valeur d'origine sauvegardée ; `HERITAGE_RECOVERY_RELEASE` intact ; déploiement `6b2aa0fd…` publié (16 h 12 UTC), verrouillé | — |
+| 4 | fermé | Sondes externes (agent) : `/`, `/activate`, `/owner/cle`, `/admin`, `/login`, `POST /api/stripe/webhook`, `POST /api/mux/webhook`, `/api/etsy/callback`, action serveur | 503 « Service temporairement indisponible. » partout |
+| 5a | fermé | Export local (PowerShell, poste PO) avec la clé JWT `service_role` | `6333c8d7-…` : quatre énumérations `incomplete` (B a désactivé les clés legacy : 401) ; archivé, non activable |
+| 5b | fermé | Même commande avec la clé **`sb_secret_` existante** de B (aucune création, rotation ni réactivation) | `f58b780f-…` : énumérations complètes, aucune anomalie, neuf exceptions « redeemed without an activation key » |
+| 5c | fermé | Script de décisions (contrôle : exactement neuf exceptions de cette nature) : « Donnee de test, aucun droit commercial (decision PO, marketplaces abandonnees), droit conserve » | **`f4c07835-240a-43ed-a345-1d77e1ab90f9` activable** |
+| 6 | **ouvert** | `HERITAGE_RECOVERY_INCIDENT` restauré ; `HERITAGE_PREMIUM_JOURNAL=enabled` et `HERITAGE_PREMIUM_JOURNAL_EXPORT=f4c07835-…` (production seulement) ; déploiement `6b2aafea…` publié (17 h 18 UTC), verrouillé | pages en 200 ; `commerce-reconcile` 17 h 20 : 204 en 10,7 s (journal en service, balayage complet), aucune erreur |
+| 7 | ouvert | Révocation des jetons temporaires, nettoyage de la session PowerShell | confirmé par la PO |
+| 8 | ouvert | Qualification réelle par clé de test (§7.5), 23 décembre | **réussie** après contournement exceptionnel du défaut D-S2-1 (§7.5) |
 
-La fenêtre de fermeture ne couvre que les étapes 3 à 6. L'étape 8 utilise `inspect` (étape 5 relancée avec un
-nouveau jeton seulement si l'agent ne peut pas conclure avec la requête de qualification).
+Les exports `6333c8d7-…` et `f58b780f-…` restent archivés, non activables, sans effet. Contrôle Stripe test reporté
+à la qualification commerciale (Chef 10) : en production, le webhook répond 503 `{"ok":false}` (configuration
+commerce absente, refus voulu). Page racine `app.herelys.com` : page de fondation technique, antérieure à S2 ;
+redirection confiée au Chef 10.
 
 ### 7.4 Export local (étape 5)
 
@@ -234,7 +237,10 @@ suppression manuelle, tout comme la clé service_role, dont la révocation impos
 production. En local, les deux valeurs ne vivent que dans le terminal, sans fichier ni historique. Aucun coût.
 
 Prérequis : Node 24, Git. Netlify : User settings → Applications → Personal access tokens → nouveau jeton,
-expiration la plus courte proposée. Supabase B : Project Settings → API → clé `service_role`.
+expiration la plus courte proposée. Supabase B : Project Settings → API Keys → **clé secrète `sb_secret_…`
+existante** (les clés legacy JWT sont désactivées sur B ; la ranger dans `SUPABASE_SERVICE_ROLE_KEY`, que
+`@supabase/supabase-js` 2.112 envoie dans l'en-tête `apikey`). Exécuté le 22 décembre sous PowerShell : variables
+`$env:…` équivalentes aux commandes ci-dessous ; fichier de décisions écrit en UTF-8 **sans BOM**.
 
 ```bash
 git clone https://github.com/ramotte11-ops/heritage-bulder.git && cd heritage-bulder && npm ci
@@ -260,7 +266,65 @@ Transmettre le résumé imprimé (aucun secret). Avec exceptions : enregistrer `
 dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`. Ensuite : révoquer le jeton
 (étape 7) et fermer le terminal. `NEXT_PUBLIC_SUPABASE_ANON_KEY` est exigée au chargement mais jamais envoyée.
 
-### 7.5 Réserves et ce qui n'est pas rejoué en réel
+### 7.5 Qualification réelle par clé de test (étape 8)
+
+0. Aucun droit disponible sur B (préflight) : en créer **un seul**, neuf, sans clé, sans propriétaire, sans toucher
+   aucun droit existant. SQL Editor B (une instruction ; noter l'identifiant renvoyé) :
+
+   ```sql
+   insert into public.entitlements (source, external_order_id, offer_id, access_level)
+   values ('direct', 'recette-s2-cle-test-20261222', 'intemporel', 'complet')
+   returning id, status, access_level;
+   ```
+
+   Attendu : une ligne `available | complet`. Le libellé `external_order_id` le désigne comme donnée de recette ;
+   relancer l'instruction échoue (unicité `source, external_order_id`), elle ne peut pas créer de doublon. Répété en
+   base jetable migrée (92 versions) : insertion acceptée par les gardes HH1 et journal, puis remplacement de clé
+   `replaced`.
+   **Défaut D-S2-1 (constaté en recette le 23 décembre)** : « Remplacer la clé » sur un droit **sans clé** répond
+   une erreur serveur (500, requête Netlify `01MAHW0FXQKMD62CCW5YDWKZK3`, 16:33:35 UTC). Le chemin journalisé
+   (`journaledAdminEntitlementRepository`, `lib/premium-journal/wiring.ts`) répond `noActivationKey` dès que
+   l'empreinte courante est nulle, réponse que `replaceEntitlementActivationKeyAsAdmin`
+   (`lib/admin/admin-mutations.ts`) ne prévoit pas pour un remplacement et transforme en exception. Aucune écriture
+   (exception levée avant le journal et avant la base ; reproduit en local). Avant S2, la fonction SQL
+   `admin_mutate_activation_key` acceptait ce cas ; la répétition en base jetable l'appelait directement, sans le
+   journal, d'où le défaut non vu.
+
+   **Contournement exceptionnel (autorisé par la PO, appliqué une fois au droit `091fd3be-…`)** : empreinte
+   provisoire aléatoire, à laquelle aucune clé ne correspond, puis remplacement normal (audité et journalisé) :
+
+   ```sql
+   update public.entitlements
+      set activation_key_hash = encode(sha256(convert_to(gen_random_uuid()::text || clock_timestamp()::text, 'UTF8')), 'hex')
+    where id = '<identifiant>'
+      and status = 'available' and activation_key_hash is null and owner_id is null
+   returning status, length(activation_key_hash);
+   ```
+
+   Correctif logiciel **obligatoire avant ouverture commerciale** (réserve R-1, §7.6).
+1. Administration → recherche « ID de droit (entitlement) » → identifiant noté → « Remplacer la clé » (clé affichée
+   une fois ; action admin journalisée).
+2. Compte famille de test → `/activate` → saisie de la clé → hommage Premium créé.
+3. Ressaisie de la même clé (même compte puis un autre hommage) → refus, rien consommé.
+4. SQL Editor B : `chef14_s2_qualification.sql` → bloc A : 5 OK ; relevé : la clé de l'essai en `redeemed`,
+   « journal oui », date de consommation à la microseconde ; noter son identifiant.
+5. Preuve directe, sans jeton : interface Netlify → projet `hommages` → Blobs → store
+   `heritage-premium-journal-v1` → entrée `key/<identifiant du droit>` : `state: "consumed"` (l'état `rekeyed`
+   laissé par l'étape 1 a été remplacé), `outcome.at` identique à la date du relevé, `outcome.memorialId` = hommage
+   créé ; aucune entrée nouvelle pour les tentatives refusées de l'étape 3. Sans vue Blobs : `inspect key <identifiant>` (§7.4, nouveau jeton révoqué après).
+
+### 7.6 Réserves et ce qui n'est pas rejoué en réel
+
+- **R-1 — Défaut D-S2-1, correctif obligatoire avant ouverture commerciale** : le chemin journalisé doit accepter
+  le remplacement de clé d'un droit disponible sans clé (comme `admin_mutate_activation_key`), avec un test passant
+  par `journaledAdminEntitlementRepository`. D'ici là, aucun droit ne doit être créé sans clé hors recette ; le
+  contournement du §7.5 reste exceptionnel et soumis à l'accord de la PO.
+- **R-2 — Stripe/HH1** : qualification croisée en réel maintenue dans le chantier commercial (Chef 10), avant
+  ouverture commerciale ; en production le webhook répond 503 (configuration commerce absente, refus voulu).
+- **R-3 — Page racine `app.herelys.com`** : page de fondation technique antérieure à S2 ; redirection confiée au
+  Chef 10, au prochain déploiement.
+- **R-4 — Diagnostic des lectures Supabase de l'outil d'export** : une erreur d'accès (401) se lit « incomplete »
+  sans motif ; amélioration éventuelle dans une mission ultérieure.
 
 - **Restauration de B** : aucune restauration réelle (destructive pour la production, coût). La récupération des
   droits après restauration est qualifiée sur base jetable : `sql-integration.test.ts` (recréation de la base depuis
@@ -269,6 +333,32 @@ dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`
   (« courses Stripe/HH1 et clé historique ») et `db:test`.
 - **Retour arrière** : non répété en production ; procédure du §6 inchangée (nouvelle fermeture, `settle`,
   `revoke`, nouveau jeton d'intervention).
-- **Fermeture et réouverture par la libération** : exécutées pour la première fois aux étapes 3 et 6 ; les sondes
-  de l'étape 4 et le contrôle de l'étape 6 en tiennent lieu de qualification.
+- **Fermeture et réouverture** : exécutées le 22 décembre par modification puis restauration de
+  `HERITAGE_RECOVERY_INCIDENT` ; qualifiées par les sondes de l'étape 4 et les contrôles de l'étape 6.
+- **Activation du journal** : preuve directe obtenue à l'étape 8 (§7.7).
 - **Commande d'export** : rédigée pour macOS ou Linux ; sous Windows, utiliser WSL ou demander l'équivalent.
+
+### 7.7 Recette réelle du 23 décembre 2026 et verdict S2
+
+Droit de recette `091fd3be-bac6-472c-ba60-17884aca875c` (créé `available | complet`, sans clé), résultats PO :
+
+| Contrôle | Résultat |
+| --- | --- |
+| Empreinte provisoire (contournement D-S2-1) | réussie |
+| « Remplacer la clé » | réussi (clé affichée une fois) |
+| Activation `/activate` | hommage Premium créé |
+| Seconde utilisation de la clé | retour au Builder, aucun nouvel hommage |
+| Journal (interface Blobs Netlify, `key/091fd3be-…`) | `state: "consumed"`, `result: "converted"`, `term: null` |
+| Supabase B | `redeemed` |
+| Propriétaire | identique dans le journal et en base |
+| Date de consommation | strictement identique : `2026-12-23T16:49:08.677305Z` |
+
+**Unicité de l'attribution** : une seule entrée de consommation pour ce droit, un seul hommage rattaché ; la seconde
+utilisation n'a produit ni hommage ni consommation (même demande reconnue, renvoi vers l'existant). `term: null` est
+attendu : l'échéance naît à la première publication de l'hommage et sera journalisée à ce moment ou par le
+balayage de routine.
+
+**Verdict S2 : CLÔTURÉ**, sous les réserves R-1 à R-4 et celles listées ci-dessus (restauration de B et retour
+arrière non rejoués en réel). Livré en production : migrations S2-B et S2-R1 (B, 92 versions, postflight 36 OK),
+code `db8650d` publié et verrouillé, export activable `f4c07835-240a-43ed-a345-1d77e1ab90f9`, journal en service
+avec preuve directe, données et hommages existants conservés. **Ouverture commerciale subordonnée à R-1 et R-2.**
