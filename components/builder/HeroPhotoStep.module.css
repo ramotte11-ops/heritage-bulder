@@ -74,6 +74,14 @@
   background: var(--heritage-surface-card);
 }
 
+/* A square until the photo's own proportions are known. */
+.previewImage[data-media="waiting"],
+.previewSilhouette {
+  width: 100%;
+  max-width: 16rem;
+  aspect-ratio: 1;
+}
+
 .statusText {
   composes: hint from "./ui.module.css";
 }

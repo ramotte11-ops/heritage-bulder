@@ -27,6 +27,7 @@
 }
 
 .addAction {
+  composes: raised from "../feedback/living.module.css";
   width: 100%;
   box-sizing: border-box;
   text-align: left;
@@ -39,6 +40,10 @@
   font-size: 0.875rem;
   color: var(--heritage-accent-primary);
   cursor: pointer;
+}
+
+.addAction:hover:not(:disabled) {
+  border-color: var(--heritage-border-selected);
 }
 
 .addAction:disabled {

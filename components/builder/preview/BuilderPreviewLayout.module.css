@@ -50,6 +50,7 @@
 .openTrigger,
 .closeTriggerDesktop,
 .closeTriggerMobile {
+  composes: raised from "../../feedback/living.module.css";
   display: inline-flex;
   align-items: center;
   gap: var(--heritage-space-xs);
@@ -62,9 +63,6 @@
   font-weight: 500;
   padding: 0.625rem 1.125rem;
   cursor: pointer;
-  transition:
-    background-color var(--heritage-motion-fast) var(--heritage-easing-standard),
-    border-color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
 .openTrigger:hover,

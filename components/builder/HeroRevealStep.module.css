@@ -80,6 +80,7 @@
 }
 
 .ambianceOption {
+  composes: living from "../feedback/living.module.css";
   position: relative;
   cursor: pointer;
 }
@@ -162,6 +163,7 @@
 }
 
 .collectionCard {
+  composes: raised from "../feedback/living.module.css";
   position: relative;
   display: flex;
   flex-direction: column;

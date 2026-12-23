@@ -1,5 +1,6 @@
 .card,
 .cardSelected {
+  composes: raised from "../feedback/living.module.css";
   position: relative;
   display: flex;
   align-items: center;
@@ -11,14 +12,12 @@
   border: 1px solid var(--heritage-border-soft);
   background: var(--heritage-surface-card);
   cursor: pointer;
-  transition:
-    background-color var(--heritage-motion-fast) var(--heritage-easing-standard),
-    border-color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
 .cardSelected {
   border-color: var(--heritage-border-selected);
-  box-shadow: inset 0 0 0 1px var(--heritage-border-selected);
+  --living-ring: inset 0 0 0 1px var(--heritage-border-selected);
+  box-shadow: var(--living-ring);
 }
 
 .card:hover {

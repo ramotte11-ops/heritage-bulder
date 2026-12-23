@@ -34,6 +34,7 @@ import { BuilderScreen } from "./BuilderScreen";
 import { BuilderChrome } from "./BuilderChrome";
 import { PrimaryButton } from "./PrimaryButton";
 import { TributeScope } from "./TributeScope";
+import { ArrivingImage } from "@/components/feedback/ArrivingImage";
 import styles from "./HeroRevealStep.module.css";
 import {
   useDraftRevisionCoordinator,
@@ -421,7 +422,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
                       collection (référence artistique validée), décorative. */}
                   <picture className={styles.collectionArt}>
                     <source srcSet={card.art.avif} type="image/avif" />
-                    <img src={card.art.fallback} alt="" width={941} height={420} decoding="async" />
+                    <ArrivingImage src={card.art.fallback} alt="" width={941} height={420} decoding="async" />
                   </picture>
                   <span className={styles.collectionBody}>
                     <span className={styles.collectionName}>{translate(language, card.name)}</span>

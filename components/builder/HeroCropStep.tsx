@@ -44,6 +44,7 @@ import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
 import { PendingActionLabel } from "./PendingActionLabel";
 import { PrimaryButton } from "./PrimaryButton";
+import { ArrivingImage } from "@/components/feedback/ArrivingImage";
 import { LocalBlobImage } from "./LocalBlobImage";
 import screenStyles from "./BuilderScreen.module.css";
 import { MoveIcon } from "./MoveIcon";
@@ -307,6 +308,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
     // of an EARLIER content snapshot must never be able to land AFTER
     // this write and silently resurrect T06 as completed for the photo
     // the family is about to replace).
+    setSubmitError(false);
     setIsReturning(true);
     try {
       await flush();
@@ -358,6 +360,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
       // 13-L2 — the double crop records both framings at Continue, Épure's
       // prepositioning included when it was never touched.
       const cropsBySkin = framesEpure ? { epure: localEpureCrop ?? EPURE_DEFAULT_HERO_CROP } : undefined;
+      setSubmitError(false);
       setIsSubmitting(true);
       try {
         if (localCrop !== null || localEpureCrop !== null) await flush();
@@ -392,6 +395,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
     // Disabled FIRST — before flush() ever awaits anything — so nothing
     // else can arm a NEW debounce in the window below (same reasoning as
     // handleChangePhoto above).
+    setSubmitError(false);
     setIsSubmitting(true);
 
     // ## Durability invariant (Mission 034 QG micro-audit)
@@ -474,8 +478,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
       />
     ) : (
       // A signed URL, never a static asset next/image can optimize, and never persisted.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
+      <ArrivingImage
         src={props.photo.readUrl}
         alt={translate(language, "hero.photoAlt")}
         className={styles.image}

@@ -263,6 +263,7 @@ export function CeremonyProgrammeStep({
   }
 
   async function leave(write: typeof commitA14, action: "continue" | "skip") {
+    setSubmitError(false);
     setPendingAction(action);
     if (!(await drainAutosave())) return;
 

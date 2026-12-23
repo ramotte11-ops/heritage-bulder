@@ -29,6 +29,7 @@
 }
 
 .dismiss {
+  composes: living from "../feedback/living.module.css";
   align-self: flex-start;
   margin-top: 0.5rem;
   padding: 0;

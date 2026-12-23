@@ -90,6 +90,7 @@ export function CeremonyDateTimeStep({ language, content: initialContent, persis
     event.preventDefault();
     if (read.status !== "ready") return;
 
+    setSubmitError(false);
     setPendingAction("continue");
     if (!(await drainAutosave())) return;
 
@@ -127,6 +128,7 @@ export function CeremonyDateTimeStep({ language, content: initialContent, persis
   async function handleSkip() {
     if (read.status !== "ready" || controlsDisabled) return;
 
+    setSubmitError(false);
     setPendingAction("skip");
     if (!(await drainAutosave())) return;
 

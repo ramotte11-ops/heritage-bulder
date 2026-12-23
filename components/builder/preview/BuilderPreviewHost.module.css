@@ -44,6 +44,7 @@
 }
 
 .back {
+  composes: living from "../../feedback/living.module.css";
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -100,6 +101,12 @@
   }
 }
 
+/* The comparison being fetched: on the bar's own rule, moving nothing. */
+.barLine {
+  position: absolute;
+  inset: auto 0 -1px;
+}
+
 /* « Collection »: the ones offered, tried on in place. */
 .collections {
   display: flex;
@@ -112,6 +119,8 @@
 
 .collection {
   composes: back;
+  /* The same box for a name and for « Un instant… ». */
+  min-width: min(10.5rem, 50% - 0.25rem);
   border-color: var(--heritage-border-soft);
   background: var(--heritage-surface-card);
 }
@@ -126,10 +135,20 @@
   composes: back;
   background: var(--heritage-accent-primary);
   color: var(--heritage-accent-on-primary);
+  --waiting-ink: currentColor;
 }
 
 .primaryAction:hover:not(:disabled) {
   background: var(--heritage-accent-primary-hover);
+}
+
+.pictoWait {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  margin-inline: -0.125rem;
 }
 
 .picto {

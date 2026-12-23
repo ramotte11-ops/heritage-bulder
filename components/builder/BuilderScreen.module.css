@@ -59,6 +59,11 @@
   margin-bottom: 0.875rem;
 }
 
+/* The progress bar's own height. */
+.waitingLine {
+  height: 3px;
+}
+
 .brand {
   flex: none;
 }

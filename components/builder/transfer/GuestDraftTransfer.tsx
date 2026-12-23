@@ -23,6 +23,9 @@ import type { PreviewGuestSaveResult } from "@/lib/guest-draft/guest-draft-trans
 import { serializableGuestDraft } from "@/lib/guest-draft/guest-transfer-plan";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { uploadAuthenticatedGalleryPhoto } from "@/lib/media/authenticated-gallery-upload";
+import { Skeleton } from "@/components/feedback/Skeleton";
+import { PendingActionLabel } from "../PendingActionLabel";
+import { WaitingLink } from "../WaitingLink";
 import { DURABLE_SAVE_FALLBACK_LANGUAGE } from "./durable-save-language";
 import {
   runGuestDraftTransfer,
@@ -179,7 +182,8 @@ export function GuestDraftTransfer({
     if (changingAccount) return;
     setChangingAccount(true);
     setChangeAccountFailed(false);
-    const signedOut = await signOutGuestDraftAccountAction();
+    // A refused or lost answer frees the command again, and says so.
+    const signedOut = await signOutGuestDraftAccountAction().catch(() => ({ ok: false }));
     if (!signedOut.ok) {
       setChangeAccountFailed(true);
       setChangingAccount(false);
@@ -195,9 +199,12 @@ export function GuestDraftTransfer({
         type="button"
         className={styles.secondary}
         disabled={changingAccount}
+        aria-busy={changingAccount || undefined}
         onClick={() => void changeAccount()}
       >
-        {translate(language, changingAccount ? "durableSave.changingAccount" : "durableSave.changeAccount")}
+        <PendingActionLabel pending={changingAccount} pendingLabel={translate(language, "durableSave.changingAccount")}>
+          {translate(language, "durableSave.changeAccount")}
+        </PendingActionLabel>
       </button>
       {changeAccountFailed ? (
         <p role="alert" className={styles.alert}>{translate(language, "durableSave.changeAccountFailed")}</p>
@@ -207,13 +214,22 @@ export function GuestDraftTransfer({
 
   let content;
   if (status === "loading") {
-    content = <p role="status" className={styles.text}>{translate(language, "durableSave.previewing")}</p>;
+    content = (
+      <div className={styles.text}>
+        <PendingActionLabel pending pendingLabel={translate(language, "durableSave.previewing")}>{null}</PendingActionLabel>
+        <Skeleton className={styles.silhouette} />
+      </div>
+    );
   } else if (status === "transferring" || result?.status === "done") {
     const text =
       progress.phase === "photos" && progress.total > 0
         ? translateWith(language, "durableSave.uploadingPhotos", { done: progress.done, total: progress.total })
         : translate(language, "durableSave.transferring");
-    content = <p role="status" className={styles.text} data-guest-transfer="running">{text}</p>;
+    content = (
+      <p className={styles.text} data-guest-transfer="running">
+        <PendingActionLabel pending pendingLabel={text}>{null}</PendingActionLabel>
+      </p>
+    );
   } else if (result !== null) {
     content = resultContent(result, language, preview, run);
   } else if (status === "no_local_draft") {
@@ -221,8 +237,12 @@ export function GuestDraftTransfer({
       <div data-guest-transfer="no-local-draft">
         <p className={styles.text}>{translate(language, "durableSave.noLocalDraft")}</p>
         <div className={styles.actions}>
-          <a className={styles.secondary} href="/owner">{translate(language, "durableSave.openExisting")}</a>
-          <a className={styles.secondary} href="/creer">{translate(language, "durableSave.backToBuilder")}</a>
+          <WaitingLink className={styles.secondary} href="/owner" pendingLabel={translate(language, "common.pleaseWait")}>
+            {translate(language, "durableSave.openExisting")}
+          </WaitingLink>
+          <WaitingLink className={styles.secondary} href="/creer" pendingLabel={translate(language, "common.pleaseWait")}>
+            {translate(language, "durableSave.backToBuilder")}
+          </WaitingLink>
         </div>
       </div>
     );
@@ -230,9 +250,9 @@ export function GuestDraftTransfer({
     content = (
       <div data-guest-transfer="unauthenticated">
         <p className={styles.text}>{translate(language, "durableSave.signInAgain")}</p>
-        <a className={styles.primary} href={`/brouillon/sauvegarder?langue=${language}`}>
+        <WaitingLink className={styles.primary} href={`/brouillon/sauvegarder?langue=${language}`} pendingLabel={translate(language, "common.pleaseWait")}>
           {translate(language, "durableSave.submit")}
-        </a>
+        </WaitingLink>
       </div>
     );
   } else if (status === "failed") {
@@ -301,9 +321,9 @@ function LimitReached({ language, max }: { language: Language; max: number }) {
         {translateWith(language, "durableSave.limitReached", { max })}
       </p>
       <div className={styles.actions}>
-        <a className={styles.primary} href={`/owner?langue=${language}`}>
+        <WaitingLink className={styles.primary} href={`/owner?langue=${language}`} pendingLabel={translate(language, "common.pleaseWait")}>
           {translate(language, "durableSave.openExisting")}
-        </a>
+        </WaitingLink>
       </div>
     </div>
   );
@@ -319,7 +339,9 @@ function Failure({ language, retry, storage = false }: { language: Language; ret
         <button type="button" className={styles.primary} onClick={() => void retry()}>
           {translate(language, "durableSave.retry")}
         </button>
-        <a className={styles.secondary} href="/creer">{translate(language, "durableSave.backToBuilder")}</a>
+        <WaitingLink className={styles.secondary} href="/creer" pendingLabel={translate(language, "common.pleaseWait")}>
+          {translate(language, "durableSave.backToBuilder")}
+        </WaitingLink>
       </div>
     </div>
   );

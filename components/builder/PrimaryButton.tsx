@@ -20,7 +20,7 @@ interface PrimaryButtonProps {
  *
  * Still a presentational wrapper: no `onClick` and no form knowledge.
  * The owner supplies the real pending state; the button then exposes it
- * immediately with a compact spinner, a human label and `aria-busy`,
+ * immediately with the shared dots, a human label and `aria-busy`,
  * while remaining a native disabled button against duplicate submits.
  */
 export function PrimaryButton({

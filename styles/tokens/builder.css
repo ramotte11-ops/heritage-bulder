@@ -56,6 +56,14 @@
   /* --- Progression --------------------------------------------------- */
   --heritage-progress-track: var(--builder-track);
   --heritage-progress-fill: var(--builder-champagne);
+
+  /* --- Réponse au geste, attentes (UX-D2) ----------------------------- */
+  --heritage-elevation-hover: 0 4px 14px rgb(0 0 0 / 0.32);
+  --heritage-press-tint: rgb(197 171 131 / 0.16);
+  --heritage-skeleton-base: var(--builder-graphite);
+  --heritage-skeleton-sheen: #454340;
+  --heritage-wait-wheel: none;
+  --heritage-wait-dots: inline-flex;
 }
 
 /* La page entière, sous et autour des écrans, quel que soit le mode de

@@ -2,7 +2,8 @@
 
 import { useContext } from "react";
 import { translate } from "@/lib/i18n/translate";
-import { PendingActionLabel } from "../PendingActionLabel";
+import { WaitingDots } from "@/components/feedback/WaitingDots";
+import { WaitingLink } from "../WaitingLink";
 import { PreviewEntryContext } from "./BuilderPreviewHost";
 import styles from "./BuilderPreviewHost.module.css";
 
@@ -29,19 +30,24 @@ export function PreviewEntry() {
       disabled={busy}
       onClick={open}
     >
-      <svg className={styles.picto} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path
-          d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9.25a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5Z"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-      </svg>
+      {/* UX-D2 — the wait takes the eye's place: on a phone, the words are not shown. */}
+      {busy ? (
+        <span className={styles.pictoWait}>
+          <WaitingDots />
+        </span>
+      ) : (
+        <svg className={styles.picto} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9.25a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
       <span className={styles.entryLabel} aria-hidden={busy || undefined}>
-        <PendingActionLabel pending={busy} pendingLabel={translate(language, "preview.loading")}>
-          {translate(language, "preview.view")}
-        </PendingActionLabel>
+        {translate(language, busy ? "preview.loading" : "preview.view")}
       </span>
     </button>
   );
@@ -65,7 +71,9 @@ export function PreviewEntryMessages() {
           {heroPhotoPath !== null && heroPhotoPath !== undefined && (
             <>
               {" "}
-              <a href={heroPhotoPath}>{translate(language, "publish.addHeroPhoto")}</a>
+              <WaitingLink href={heroPhotoPath} pendingLabel={translate(language, "common.pleaseWait")}>
+                {translate(language, "publish.addHeroPhoto")}
+              </WaitingLink>
             </>
           )}
         </p>

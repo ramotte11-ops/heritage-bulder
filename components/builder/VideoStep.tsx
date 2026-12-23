@@ -45,6 +45,7 @@ import { PrimaryButton } from "./PrimaryButton";
 import { SkipOrErase } from "./SkipOrErase";
 import screenStyles from "./BuilderScreen.module.css";
 import { TributeScope } from "./TributeScope";
+import { PendingActionLabel } from "./PendingActionLabel";
 import { MoveIcon } from "./MoveIcon";
 import styles from "./VideoStep.module.css";
 import { useVideoHosting, type HostedItemStatus } from "./useVideoHosting";
@@ -345,7 +346,11 @@ export function VideoStep({
         }}
       />
       <span className={styles.addText}>
-        <span className={styles.addLabel}>{opening === "new" ? translate(language, "videoStep.opening") : label}</span>
+        <span className={styles.addLabel}>
+          <PendingActionLabel pending={opening === "new"} pendingLabel={translate(language, "videoStep.opening")}>
+            {label}
+          </PendingActionLabel>
+        </span>
         {big && <span className={styles.hint}>{translate(language, "videoStep.addHint")}</span>}
       </span>
     </label>
@@ -458,17 +463,20 @@ export function VideoStep({
                             void chooseFile(file, item.id);
                           }}
                         />
-                        {opening === item.id
-                          ? translate(language, "videoStep.opening")
-                          : translate(language, fileState === "missing" ? "videoStep.reselect" : "videoStep.replace")}
+                        <PendingActionLabel pending={opening === item.id} pendingLabel={translate(language, "videoStep.opening")}>
+                          {translate(language, fileState === "missing" ? "videoStep.reselect" : "videoStep.replace")}
+                        </PendingActionLabel>
                       </label>
                       <button
                         type="button"
                         className={styles.textActionQuiet}
                         disabled={busy}
+                        aria-busy={removing === item.id || undefined}
                         onClick={() => setConfirmRemove(item.id)}
                       >
-                        {translate(language, "videoStep.remove")}
+                        <PendingActionLabel pending={removing === item.id} pendingLabel={translate(language, "galleryStep.removing")}>
+                          {translate(language, "videoStep.remove")}
+                        </PendingActionLabel>
                       </button>
                     </div>
 
@@ -668,8 +676,10 @@ function HostingState({
   switch (status.kind) {
     case "preparing":
       return (
-        <p className={styles.state} role="status" data-video-hosting="preparing">
-          {translate(language, "videoStep.transferPreparing")}
+        <p className={styles.state} data-video-hosting="preparing">
+          <PendingActionLabel pending pendingLabel={translate(language, "videoStep.transferPreparing")}>
+            {null}
+          </PendingActionLabel>
         </p>
       );
     case "sending":
@@ -693,8 +703,10 @@ function HostingState({
       );
     case "processing":
       return (
-        <p className={styles.state} role="status" data-video-hosting="processing">
-          {translate(language, "videoStep.hostedProcessing")}
+        <p className={styles.state} data-video-hosting="processing">
+          <PendingActionLabel pending pendingLabel={translate(language, "videoStep.hostedProcessing")}>
+            {null}
+          </PendingActionLabel>
         </p>
       );
     case "ready":

@@ -2,6 +2,7 @@ import { BuilderChrome } from "@/components/builder/BuilderChrome";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import { inter, playfairDisplay } from "@/components/builder/fonts";
 import screenStyles from "@/components/builder/BuilderScreen.module.css";
+import { Skeleton } from "@/components/feedback/Skeleton";
 import styles from "./BuilderOpening.module.css";
 
 /**
@@ -15,12 +16,15 @@ import styles from "./BuilderOpening.module.css";
  * the three Builder languages, following T01's existing pre-language
  * convention, rather than guessing from the browser or duplicating a
  * memorial read inside the fallback.
+ *
+ * UX-D2 — around it, the silhouette of a screen: a title, three choices.
  */
 export function BuilderOpening() {
   return (
     <main className={`${screenStyles.page} ${playfairDisplay.variable} ${inter.variable}`}>
-      <BuilderChrome nav={false} />
+      <BuilderChrome nav={false} waiting />
       <div className={screenStyles.frame}>
+        <Skeleton className={styles.title} />
         <div className={styles.status} aria-busy="true">
           <PendingActionLabel
             pending
@@ -34,6 +38,11 @@ export function BuilderOpening() {
           >
             {null}
           </PendingActionLabel>
+        </div>
+        <div className={styles.choices}>
+          <Skeleton className={styles.choice} />
+          <Skeleton className={styles.choice} />
+          <Skeleton className={styles.choice} />
         </div>
       </div>
     </main>

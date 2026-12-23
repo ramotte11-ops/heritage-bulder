@@ -35,6 +35,7 @@ import { RouteJourneyProvider } from "@/components/builder/journey/journey-conte
 import { AdoptCollectionLink, ChangeAmbianceLink } from "@/components/builder/journey/JourneyEntry";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import type { MemorialContent } from "@/types/memorial";
+import { WaitingLine } from "@/components/feedback/WaitingLine";
 import { PreviewLoading } from "./PreviewLoading";
 import { DraftRevisionProvider } from "@/lib/builder/draft-revision";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
@@ -552,6 +553,7 @@ export function BuilderPreviewHost({
                 )}
               </div>
             )}
+            {comparing !== null && <WaitingLine className={styles.barLine} />}
           </div>
           <TributeScope className={styles.tribute}>
             {/* M3 — the one place Offrandes symboliques exist: free tries,

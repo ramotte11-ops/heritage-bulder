@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { Language } from "@/config/languages";
 import type { AutosaveState } from "@/lib/builder/autosave-state";
 import { translate } from "@/lib/i18n/translate";
+import { WaitingDots } from "@/components/feedback/WaitingDots";
 import styles from "./AutosaveIndicator.module.css";
 import { useDraftRevisionCoordinator } from "@/lib/builder/draft-revision";
 
@@ -76,8 +77,9 @@ export function AutosaveIndicator({ language, state, onRetry }: AutosaveIndicato
     );
   }
 
+  const saving = state.status === "pending" || state.status === "saving";
   let text: string | null = null;
-  if (state.status === "pending" || state.status === "saving") {
+  if (saving) {
     text = translate(language, "autosave.saving");
   } else if (state.status === "saved") {
     text = translate(language, "autosave.saved");
@@ -85,6 +87,7 @@ export function AutosaveIndicator({ language, state, onRetry }: AutosaveIndicato
 
   return (
     <p role="status" aria-live="polite" className={styles.status}>
+      {saving && <WaitingDots />}
       {text}
     </p>
   );

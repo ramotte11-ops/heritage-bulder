@@ -153,6 +153,7 @@ export function HeroIdentityStep({
       return;
     }
 
+    setSubmitError(false);
     setIsSubmitting(true);
     try {
       await flush();

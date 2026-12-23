@@ -10,6 +10,7 @@ import {
   type AccountStep,
 } from "@/lib/auth/account-state";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
+import { WaitingDots } from "@/components/feedback/WaitingDots";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate, translateWith } from "@/lib/i18n/translate";
 
@@ -148,8 +149,8 @@ export function AccountAccess({
     </label>
   );
   const submit = (label: TranslationKey) => (
-    <button type="submit" disabled={pending} className={classNames.primary}>
-      {pending ? t("account.pending") : t(label)}
+    <button type="submit" disabled={pending} className={classNames.primary} aria-busy={pending || undefined}>
+      {pending ? <><WaitingDots /><span role="status">{t("account.pending")}</span></> : t(label)}
     </button>
   );
 

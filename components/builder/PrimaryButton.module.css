@@ -1,4 +1,6 @@
 .button {
+  composes: raised from "../feedback/living.module.css";
+  --waiting-ink: currentColor;
   width: 100%;
   min-height: 3.125rem;
   padding: 0.625rem 1rem;
@@ -15,7 +17,6 @@
   cursor: pointer;
   background: var(--heritage-accent-primary);
   color: var(--heritage-accent-on-primary);
-  transition: background-color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
 .button:disabled {
