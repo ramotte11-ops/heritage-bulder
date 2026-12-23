@@ -267,7 +267,7 @@ describe("BuilderPreviewLayout — accessible labels across languages", () => {
   it("resolves its three controls through the existing i18n translate(), per language", () => {
     const cases: Array<{ language: "en" | "fr" | "es"; view: string; hide: string; back: string }> = [
       { language: "en", view: "View preview", hide: "Hide preview", back: "Back to creation" },
-      { language: "fr", view: "Voir l'aperçu", hide: "Masquer l'aperçu", back: "Revenir à la création" },
+      { language: "fr", view: "Voir l'aperçu", hide: "Masquer l'aperçu", back: "Retour à la création" },
       { language: "es", view: "Ver vista previa", hide: "Ocultar vista previa", back: "Volver a la creación" },
     ];
 

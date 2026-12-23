@@ -1133,7 +1133,8 @@ describe("GuestBuilderRuntime", () => {
     first.unmount();
     render(<GuestBuilderRuntime {...props} />);
     await screen.findByText("Elle restera dans nos mémoires.");
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") }));
+    fireEvent.click(screen.getByRole("button", { name: translate("fr", "deathNotice.editNotice") }));
+    fireEvent.click(screen.getByRole("button", { name: translate("fr", "deathNotice.editNoticeText") }));
 
     const reopened = await screen.findByLabelText(translate("fr", "deathNotice.announcementTitle"));
     expect((reopened as HTMLTextAreaElement).value).toBe("Elle restera dans nos mémoires.");
@@ -1249,10 +1250,10 @@ describe("GuestBuilderRuntime", () => {
     // par la sélection artistique ; la famille choisit Intemporel.
     fireEvent.click(await screen.findByRole("radio", { name: /Intemporel/ }));
     fireEvent.click(screen.getByRole("button", { name: "Découvrir mon hommage" }));
-    await screen.findByRole("button", { name: "Continuer avec cette collection" });
+    await screen.findByRole("button", { name: "Continuer" });
     expect(first.container.querySelectorAll('img[src="blob:guest-reveal"]')).toHaveLength(3);
     fireEvent.click(screen.getByRole("radio", { name: "Sombre" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
 
     await screen.findByRole("heading", { name: translate("fr", "ceremony.momentTitle") });
     expect(store.value?.skinVariant).toBe("dark");
@@ -1271,7 +1272,7 @@ describe("GuestBuilderRuntime", () => {
       />,
     );
     await screen.findByRole("heading", { name: translate("fr", "ceremony.momentTitle") });
-    expect(screen.queryByRole("button", { name: "Continuer avec cette collection" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: translate("fr", "hero.revealTitle") })).toBeNull();
     expect(createObjectUrl).toHaveBeenCalledOnce();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -1595,7 +1596,7 @@ describe("GuestBuilderRuntime", () => {
       const reveal = new MemoryStore({ ...announcement.draft, content: { ...announcement.draft.content, guidedFlow: flow } as MemorialContent });
       reveal.assets.set(announcement.asset.localId, announcement.asset);
       render(<GuestBuilderRuntime createStore={() => reveal} createId={() => "unused"} />);
-      await screen.findByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") });
+      await screen.findByRole("button", { name: translate("fr", "deathNotice.editNotice") });
       expect(screen.queryByRole("button", { name: translate("fr", "preview.view") })).toBeNull();
     });
   });
@@ -1651,12 +1652,12 @@ describe("GuestBuilderRuntime", () => {
       // The notice shows the name: A03 is « à compléter » again and is now
       // where the family stopped — the route's own gates, with the
       // rubrique still open (its `?rubrique=`).
-      await screen.findByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") });
+      await screen.findByRole("button", { name: translate("fr", "deathNotice.editNotice") });
       expect((store.value!.content as unknown as { hero: { displayName: string } }).hero.displayName).toBe("Jeanne Martin");
       expect(screen.getByRole("dialog")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "journey.finishReview") }));
       await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      expect(screen.getByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") })).toBeTruthy();
+      expect(screen.getByRole("button", { name: translate("fr", "deathNotice.editNotice") })).toBeTruthy();
       expect(store.value!.photos).toEqual(fixture.draft.photos);
       expect(fetchSpy).not.toHaveBeenCalled();
     });
@@ -1670,16 +1671,16 @@ describe("GuestBuilderRuntime", () => {
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "journey.fullReviewStart") }));
       await screen.findByRole("heading", { name: translate("fr", "hero.identityTitle") });
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
-      await screen.findByRole("heading", { name: translate("fr", "announcementChoice.title") });
+      await screen.findByRole("heading", { name: translate("fr", "hero.phraseTitle") });
       const before = structuredClone(store.value!);
       // No answer in the stored position, and nothing of it in the draft.
       const stored = JSON.stringify({ ...window.sessionStorage });
-      expect(stored).toContain("announcementChoice");
+      expect(stored).toContain("phrase");
       expect(stored).not.toContain("Jeanne");
       first.view.unmount();
 
       const second = renderRuntime(store);
-      await screen.findByRole("heading", { name: translate("fr", "announcementChoice.title") });
+      await screen.findByRole("heading", { name: translate("fr", "hero.phraseTitle") });
       expect(screen.getByText(translate("fr", "journey.fullReviewNotice"))).toBeTruthy();
       expect(store.value).toEqual(before);
       second.view.unmount();
@@ -1716,12 +1717,13 @@ describe("GuestBuilderRuntime", () => {
       await screen.findByRole("heading", { name: translate("fr", "flowPause.title") });
       openJourneyRubrique(translate("fr", "journey.section.deathNotice"));
       review(translate("fr", "journey.screen.announcementPreview"));
-      fireEvent.click(await screen.findByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") }));
+      fireEvent.click(await screen.findByRole("button", { name: translate("fr", "deathNotice.editNotice") }));
+      fireEvent.click(screen.getByRole("button", { name: translate("fr", "deathNotice.editNoticeText") }));
       await screen.findByLabelText(translate("fr", "deathNotice.announcementTitle"));
       expect(screen.getByText(translate("fr", "journey.revisingAndBack"))).toBeTruthy();
       expect(store.value).toEqual(fixture.draft);
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
-      await screen.findByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") });
+      await screen.findByRole("button", { name: translate("fr", "deathNotice.editNotice") });
       expect(localContent(store.value!).guidedFlow).toEqual(localContent(fixture.draft).guidedFlow);
     });
 
@@ -1744,7 +1746,8 @@ describe("GuestBuilderRuntime", () => {
 
         await screen.findByRole("heading", { name: translate("fr", "announcementChoice.title") });
         const radio = (id: string) => document.getElementById(`announcement-choice-${id}`) as HTMLInputElement;
-        expect(radio(answer).checked).toBe(true);
+        // UX-C — an earlier « Non » is shown as the second choice.
+        expect(radio("later").checked).toBe(true);
         expect(store.value!.revision).toBe(revisionBefore);
 
         fireEvent.click(radio("yes"));
@@ -1777,9 +1780,7 @@ describe("GuestBuilderRuntime", () => {
 
       // 2. « Continuer » without any change: the next screen, nothing rewritten.
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
-      await screen.findByRole("heading", { name: translate("fr", "announcementChoice.title") });
-      const stored = localContent(before).guidedFlow.A00 as { answer: string };
-      expect((document.getElementById(`announcement-choice-${stored.answer}`) as HTMLInputElement).checked).toBe(true);
+      await screen.findByRole("heading", { name: translate("fr", "hero.phraseTitle") });
       expect(store.value!.revision).toBe(before.revision);
       expect(store.value!.content).toEqual(before.content);
 
@@ -1845,7 +1846,7 @@ describe("GuestBuilderRuntime", () => {
       await screen.findByRole("heading", { name: translate("fr", "ceremony.momentTitle") });
       openJourneyRubrique(translate("fr", "journey.section.person"));
       review(translate("fr", "journey.screen.phrase"));
-      await screen.findByRole("heading", { name: translate("fr", "hero.phraseTitleRemembrance") });
+      await screen.findByRole("heading", { name: translate("fr", "hero.phraseTitle") });
       fireEvent.change(document.querySelector("textarea")!, { target: { value: "Pour toujours" } });
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
 

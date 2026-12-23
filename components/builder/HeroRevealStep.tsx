@@ -455,11 +455,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   // 13-L2-D — « Changer de style »: T08 reopened for revision. « Annuler »
   // leaves without writing anything (the trial was local state only).
   const styleRevision = isDouble && journey !== null && journey.snapshot.revising === "reveal";
-  const confirmKey = styleRevision
-    ? "hero.changeStyleConfirm"
-    : isDouble
-      ? "hero.revealConfirmCollection"
-      : "hero.revealConfirm";
+  const confirmKey = styleRevision ? "hero.changeStyleConfirm" : "common.continue";
 
   return (
     <main className={styles.page}>

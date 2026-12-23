@@ -51,9 +51,15 @@ afterEach(() => {
 });
 
 describe("ResumeWelcome", () => {
-  it("in preparation: continue (with the next rubrique), edit, reread — in that order", async () => {
-    show(STARTED, "preparing");
+  it("in preparation: continue (with the next rubrique), edit, reread — in that order, then the Preview as soon as it exists", async () => {
+    show(STARTED, "preparing", { preview: false });
     expect(choices()).toEqual(["continue", "edit", "reread"]);
+    cleanup();
+    show(STARTED, "preparing");
+    expect(choices()).toEqual(["continue", "edit", "reread", "preview"]);
+    expect(choice("preview").textContent).toBe(translate("fr", "resume.previewPublished"));
+    fireEvent.click(choice("preview"));
+    expect(open).toHaveBeenCalledOnce();
     expect(choice("continue").textContent).toContain(translate("fr", "journey.section.deathNotice"));
     fireEvent.click(choice("continue"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/builder/m-1"));

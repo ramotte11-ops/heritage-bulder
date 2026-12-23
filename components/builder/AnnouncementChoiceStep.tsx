@@ -19,9 +19,10 @@ import screenStyles from "./BuilderScreen.module.css";
 import styles from "./AnnouncementChoiceStep.module.css";
 import { useRevisionedDraftPersist, type DraftSaveTransport } from "@/lib/builder/draft-revision";
 
-const OPTIONS: readonly { answer: A00Answer; title: TranslationKey; description: TranslationKey }[] = [
+type OfferedAnswer = Extract<A00Answer, "yes" | "later">;
+
+const OPTIONS: readonly { answer: OfferedAnswer; title: TranslationKey; description: TranslationKey }[] = [
   { answer: "yes", title: "announcementChoice.yesTitle", description: "announcementChoice.yesDescription" },
-  { answer: "no", title: "announcementChoice.noTitle", description: "announcementChoice.noDescription" },
   { answer: "later", title: "announcementChoice.laterTitle", description: "announcementChoice.laterDescription" },
 ];
 
@@ -41,7 +42,7 @@ interface AnnouncementChoiceStepProps {
 }
 
 /**
- * A00 — the death-notice choice, between identity and the Hero (see
+ * A00 — the death-notice choice, after the short phrase (see
  * lib/builder/guided-flow/announcement-choice-step.ts for the rules).
  *
  * Same chrome and components as every Guided Flow question (BuilderScreen,
@@ -51,14 +52,18 @@ interface AnnouncementChoiceStepProps {
  */
 export function AnnouncementChoiceStep({ language, content, persist, progress }: AnnouncementChoiceStepProps) {
   const saveDraft = useRevisionedDraftPersist(persist);
-  const [selected, setSelected] = useState<A00Answer | null>(() => readAnnouncementChoice(content));
+  // An earlier « Non » reads as the second choice, and stays « Non » unless
+  // the family really changes its answer.
+  const stored = readAnnouncementChoice(content);
+  const [selected, setSelected] = useState<OfferedAnswer | null>(stored === "no" ? "later" : stored);
   const stepDone = useStepDone();
 
   async function submit(
     _previous: AnnouncementChoiceStepState,
     formData: FormData,
   ): Promise<AnnouncementChoiceStepState> {
-    const committed = commitA00(content, String(formData.get("announcementChoice") ?? ""));
+    const answer = String(formData.get("announcementChoice") ?? "");
+    const committed = commitA00(content, answer === "later" && stored === "no" ? "no" : answer);
     if (!committed.ok) return { status: "error" };
 
     try {
@@ -94,7 +99,7 @@ export function AnnouncementChoiceStep({ language, content, persist, progress }:
                 size="roomy"
                 checked={selected === option.answer}
                 disabled={isPending}
-                onChange={(value) => setSelected(value as A00Answer)}
+                onChange={(value) => setSelected(value as OfferedAnswer)}
               >
                 <span className={styles.cardTitle}>{translate(language, option.title)}</span>
                 <span className={styles.cardDescription}>{translate(language, option.description)}</span>

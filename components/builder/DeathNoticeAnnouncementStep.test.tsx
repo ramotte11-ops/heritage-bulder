@@ -53,7 +53,7 @@ describe("DeathNoticeAnnouncementStep — rendering", () => {
   it("shows the title/subtitle, a single textarea, and Continue", () => {
     render(<DeathNoticeAnnouncementStep {...baseProps()} />);
 
-    expect(screen.getByText("Quelques mots pour annoncer son départ")).toBeTruthy();
+    expect(screen.getByText("Comment souhaitez-vous annoncer son départ ?")).toBeTruthy();
     expect(screen.getByRole("button", { name: /continuer/i })).toBeTruthy();
     // Never a name, dates, photo, cause of death, or ceremony field.
     expect(screen.queryByText("Jean Dupont")).toBeNull();
@@ -83,7 +83,7 @@ describe("DeathNoticeAnnouncementStep — rendering", () => {
     const content = { ...CONTENT, deathNotice: "garbage" };
     render(<DeathNoticeAnnouncementStep {...baseProps({ content: content as never })} />);
     expect(screen.getByRole("alert")).toBeTruthy();
-    expect(screen.queryByText("Quelques mots pour annoncer son départ")).toBeNull();
+    expect(screen.queryByText("Comment souhaitez-vous annoncer son départ ?")).toBeNull();
   });
 });
 

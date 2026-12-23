@@ -67,13 +67,14 @@ async function renderOpen(comparison: { load: () => Promise<unknown> } | null) {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Voir l'aperçu" }));
   });
+  if (comparison !== null) fireEvent.click(screen.getByRole("button", { name: "Collection" }));
   return { ...view, loadPreview };
 }
 
 describe("BuilderPreviewHost — 13-L2-E comparison", () => {
   it("is not offered without a comparison (a single collection)", async () => {
     await renderOpen(null);
-    expect(screen.queryByRole("button", { name: "Voir avec l'autre collection" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Collection" })).toBeNull();
   });
 
   it("shows the other collection in place, with the private notice, then comes back — the Preview never reloaded", async () => {
@@ -82,23 +83,23 @@ describe("BuilderPreviewHost — 13-L2-E comparison", () => {
     expect(variantsShown(container).has("dark")).toBe(false);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Voir avec l'autre collection" }));
+      fireEvent.click(screen.getByRole("button", { name: "Épure" }));
     });
     expect(load).toHaveBeenCalledOnce();
-    expect(screen.getByRole("status").textContent).toBe("Comparaison privée : rien n'est enregistré ni publié.");
+    expect(screen.getByRole("status").textContent).toBe("Simple essai : rien n'est enregistré ni publié.");
     expect(variantsShown(container).has("dark")).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Revenir à ma collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Intemporel" }));
     expect(container.querySelector("[data-preview-comparison]")).toBeNull();
     expect(variantsShown(container).has("dark")).toBe(false);
     expect(loadPreview).toHaveBeenCalledOnce();
   });
 
-  it("13-L6 R12 — « Voir avec l'autre collection » shows « Un instant… » at once, disabled until the comparison really ends", async () => {
+  it("13-L6 R12 — another collection shows « Un instant… » at once, disabled until the comparison really ends", async () => {
     let finish: (value: unknown) => void = () => {};
     const load = vi.fn(() => new Promise((resolve) => (finish = resolve)));
     await renderOpen({ load });
-    const button = screen.getByRole("button", { name: "Voir avec l'autre collection" });
+    const button = screen.getByRole("button", { name: "Épure" });
     await act(async () => {
       fireEvent.click(button);
     });
@@ -110,13 +111,13 @@ describe("BuilderPreviewHost — 13-L2-E comparison", () => {
     await act(async () => {
       finish({ status: "ready", assembled: await assembled("dark") });
     });
-    expect(screen.getByRole("button", { name: "Revenir à ma collection" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Épure" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("a comparison that cannot be assembled keeps the family's own Preview and says so", async () => {
     const { container } = await renderOpen({ load: vi.fn(async () => ({ status: "unavailable" as const })) });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Voir avec l'autre collection" }));
+      fireEvent.click(screen.getByRole("button", { name: "Épure" }));
     });
     expect(screen.getByRole("alert").textContent).toBe("Une erreur est survenue.");
     expect(container.querySelector("[data-preview-comparison]")).toBeNull();
@@ -126,9 +127,9 @@ describe("BuilderPreviewHost — 13-L2-E comparison", () => {
     const load = vi.fn(async () => ({ status: "ready" as const, assembled: await assembled("dark") }));
     const { container } = await renderOpen({ load });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Voir avec l'autre collection" }));
+      fireEvent.click(screen.getByRole("button", { name: "Épure" }));
     });
-    fireEvent.click(screen.getByRole("button", { name: "Revenir à la création" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retour à la création" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Voir l'aperçu" }));
     });

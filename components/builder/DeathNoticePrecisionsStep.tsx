@@ -42,12 +42,14 @@ const PRECISION_FIELDS: readonly {
   field: DeathNoticePrecisionField;
   addLabelKey: TranslationKey;
   fieldLabelKey: TranslationKey;
+  /** What the field is for, and what it is not. */
+  hintKey: TranslationKey;
 }[] = [
-  { field: "generalLocation", addLabelKey: "deathNotice.precisionsAddLocation", fieldLabelKey: "deathNotice.precisionsFieldLocation" },
-  { field: "familyMessage", addLabelKey: "deathNotice.precisionsAddFamilyMessage", fieldLabelKey: "deathNotice.precisionsFieldFamilyMessage" },
-  { field: "thought", addLabelKey: "deathNotice.precisionsAddThought", fieldLabelKey: "deathNotice.precisionsFieldThought" },
-  { field: "quote", addLabelKey: "deathNotice.precisionsAddQuote", fieldLabelKey: "deathNotice.precisionsFieldQuote" },
-  { field: "other", addLabelKey: "deathNotice.precisionsAddOther", fieldLabelKey: "deathNotice.precisionsFieldOther" },
+  { field: "generalLocation", addLabelKey: "deathNotice.precisionsAddLocation", fieldLabelKey: "deathNotice.precisionsFieldLocation", hintKey: "deathNotice.precisionsHintLocation" },
+  { field: "familyMessage", addLabelKey: "deathNotice.precisionsAddFamilyMessage", fieldLabelKey: "deathNotice.precisionsFieldFamilyMessage", hintKey: "deathNotice.precisionsHintFamilyMessage" },
+  { field: "thought", addLabelKey: "deathNotice.precisionsAddThought", fieldLabelKey: "deathNotice.precisionsFieldThought", hintKey: "deathNotice.precisionsHintThought" },
+  { field: "quote", addLabelKey: "deathNotice.precisionsAddQuote", fieldLabelKey: "deathNotice.precisionsFieldQuote", hintKey: "deathNotice.precisionsHintQuote" },
+  { field: "other", addLabelKey: "deathNotice.precisionsAddOther", fieldLabelKey: "deathNotice.precisionsFieldOther", hintKey: "deathNotice.precisionsHintOther" },
 ];
 
 /**
@@ -216,7 +218,7 @@ export function DeathNoticePrecisionsStep({
 
       <form className={styles.form} onSubmit={handleContinue}>
         <div key={erasures} className={styles.fieldsList}>
-          {PRECISION_FIELDS.map(({ field, addLabelKey, fieldLabelKey }) => {
+          {PRECISION_FIELDS.map(({ field, addLabelKey, fieldLabelKey, hintKey }) => {
             const isOpen = openedFields.has(field) || read.deathNotice.precisions[field] !== null;
             const fieldId = `death-notice-precision-${field}`;
 
@@ -239,8 +241,13 @@ export function DeathNoticePrecisionsStep({
                 <label htmlFor={fieldId} className={styles.fieldLabel}>
                   {translate(language, fieldLabelKey)}
                 </label>
+                <p id={`${fieldId}-hint`} className={styles.fieldHint}>
+                  {translate(language, hintKey)}
+                </p>
                 <textarea
                   id={fieldId}
+                  aria-describedby={`${fieldId}-hint`}
+                  autoFocus={openedFields.has(field)}
                   className={styles.textarea}
                   defaultValue={read.deathNotice.precisions[field] ?? ""}
                   disabled={controlsDisabled}

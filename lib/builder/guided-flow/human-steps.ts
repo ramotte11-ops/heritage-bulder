@@ -27,10 +27,10 @@ export const STEP_IDS = [
   // Tronc commun
   "T03",
   "T04",
-  // A00 — "Souhaitez-vous également publier une annonce de décès ?",
-  // between identity and the Hero.
-  "A00",
   "T05",
+  // A00 — "Souhaitez-vous préparer une annonce de décès ?", after the short
+  // phrase and before the photo (UX-C).
+  "A00",
   "T06",
   "T07",
   "T08",
@@ -181,10 +181,10 @@ export const STEPS: readonly HumanStepDefinition[] = [
   // --- Tronc commun ---
   { id: "T03", group: "common", required: true, skippable: false },
   { id: "T04", group: "common", required: false, skippable: true },
-  // A00 sits between identity (T03/T04) and the Hero (T05-T08), asked of
+  { id: "T05", group: "common", required: false, skippable: true },
+  // A00 sits between the short phrase (T05) and the photo (T06), asked of
   // every family whatever its historical editorial context.
   { id: "A00", group: "common", required: false, skippable: true, isApplicable: isA00Applicable },
-  { id: "T05", group: "common", required: false, skippable: true },
   { id: "T06", group: "common", required: true, skippable: false },
   // T07 (crop) has no isApplicable of its own tied to T06: both are
   // required and non-skippable, always in the common trunk, so T07 is

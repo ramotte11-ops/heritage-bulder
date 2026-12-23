@@ -119,7 +119,7 @@ describe("13-L2-C — the reveal of either collection", () => {
     expect(view.container.querySelector('[data-hero-collection="intemporel"]')).toBeTruthy();
     expect(view.container.querySelector('[data-hero-renderer="epure"]')).toBeNull();
     expect(screen.getByRole("group", { name: "Ambiance de votre hommage" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Continuer avec cette collection" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuer" })).toBeTruthy();
   });
 
   it("confirming Épure writes the collection, keeps the stored ambiance, prepositions Épure's crop, then completes T08", async () => {
@@ -136,7 +136,7 @@ describe("13-L2-C — the reveal of either collection", () => {
     });
     render(<HeroRevealStep {...props} />);
     choose(/Épure/);
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
     expect(order).toEqual(["saveSkin", "persist"]);
@@ -157,7 +157,7 @@ describe("13-L2-C — the reveal of either collection", () => {
     const props = authProps({ content: content as never });
     render(<HeroRevealStep {...props} />);
     choose(/Épure/);
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
 
     await vi.waitFor(() => expect(props.persist).toHaveBeenCalled());
     expect((props.persist.mock.calls[0][0] as { hero: { photo: { cropsBySkin: { epure: unknown } } } }).hero.photo.cropsBySkin.epure).toEqual(own);
@@ -176,7 +176,7 @@ describe("13-L2-C — the reveal of either collection", () => {
     render(<HeroRevealStep {...props} />);
     choose(/Intemporel/);
     fireEvent.click(screen.getByRole("radio", { name: "Claire" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
     expect(order).toEqual(["saveSkin", "saveSkinVariant", "persist"]);
@@ -188,7 +188,7 @@ describe("13-L2-C — the reveal of either collection", () => {
     const props = authProps({ saveSkin: vi.fn().mockResolvedValue({ status: "conflict" }) });
     render(<HeroRevealStep {...props} />);
     choose(/Intemporel/);
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
 
     await screen.findByRole("alert");
     expect(props.saveSkinVariant).not.toHaveBeenCalled();
@@ -227,7 +227,7 @@ describe("13-L2-C — the reveal of either collection", () => {
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByRole("button", { name: "Découvrir l'autre collection" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Ajuster la photo" })).toBeNull();
-    expect(screen.getByRole("button", { name: /continuer avec cette ambiance/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^continuer$/i })).toBeTruthy();
   });
 });
 
@@ -269,7 +269,7 @@ describe("13-L2-B/C — local guest mode", () => {
   it("confirming Épure records the collection and Épure's prepositioning, the ambiance untouched", async () => {
     const { done, completeReveal } = renderLocal();
     choose(/Épure/);
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
 
     await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
     expect(completeReveal).toHaveBeenCalledWith("dark", 4, {
@@ -283,7 +283,7 @@ describe("13-L2-B/C — local guest mode", () => {
     const { done, completeReveal } = renderLocal({ ...LOCAL_PHOTO, cropsBySkin: { epure: own } });
     choose(/Intemporel/);
     fireEvent.click(screen.getByRole("radio", { name: "Claire" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
 
     await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
     expect(completeReveal).toHaveBeenCalledWith("light", 4, { skinId: "intemporel" });

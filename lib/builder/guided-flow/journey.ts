@@ -105,8 +105,8 @@ export const JOURNEY_SECTION_MEMORIAL_SECTION: Readonly<Record<JourneySection, S
 
 export const JOURNEY_SCREEN_IDS = [
   "identity",
-  "announcementChoice",
   "phrase",
+  "announcementChoice",
   "photo",
   "crop",
   "reveal",
@@ -170,6 +170,7 @@ const recordResolved = (stepId: "A05" | "A06" | "A07" | "A08") => (content: Memo
 
 export const JOURNEY_SCREENS: readonly JourneyScreenDefinition[] = [
   { id: "identity", section: "person", needs: needsPageA, resolved: (c) => !needsPageA(c), applicable: always },
+  { id: "phrase", section: "person", needs: needsPageB, resolved: isPageBComplete, applicable: always },
   {
     id: "announcementChoice",
     section: "person",
@@ -179,7 +180,6 @@ export const JOURNEY_SCREENS: readonly JourneyScreenDefinition[] = [
     resolved: (c) => readAnnouncementChoice(c) !== null,
     applicable: always,
   },
-  { id: "phrase", section: "person", needs: needsPageB, resolved: isPageBComplete, applicable: always },
   { id: "photo", section: "person", needs: needsPageC, resolved: isPageCComplete, applicable: always },
   { id: "crop", section: "person", needs: needsPageD, resolved: isPageDComplete, applicable: always },
   { id: "reveal", section: "person", needs: needsPageE, resolved: isPageEComplete, applicable: always },

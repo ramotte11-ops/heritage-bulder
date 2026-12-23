@@ -103,12 +103,12 @@ describe("a new draft (just past the Welcome)", () => {
 });
 
 describe("a partially filled draft", () => {
-  it("right after identity: identity done, A00 current, the Hero upcoming", () => {
+  it("right after identity: identity done, the short phrase current, A00 upcoming", () => {
     const s = statuses(AFTER_IDENTITY);
     expect(s.identity).toBe("done");
-    expect(s.announcementChoice).toBe("current");
-    expect(s.phrase).toBe("upcoming");
-    expect(currentJourneyScreen(AFTER_IDENTITY)).toBe("announcementChoice");
+    expect(s.phrase).toBe("current");
+    expect(s.announcementChoice).toBe("upcoming");
+    expect(currentJourneyScreen(AFTER_IDENTITY)).toBe("phrase");
   });
 
   it.each([

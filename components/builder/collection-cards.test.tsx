@@ -98,7 +98,7 @@ describe("future collections, through the registries alone", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Sombre" }));
     expect(shown()).toBe("test-epure dark");
     expect(document.querySelector('[data-hero-renderer="epure"]')).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Continuer avec cette collection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
     await waitFor(() => expect(given.persist).toHaveBeenCalledOnce());
     expect(given.saveSkin).toHaveBeenCalledWith("test-epure");
     expect(given.saveSkinVariant).toHaveBeenCalledWith("dark");
@@ -116,10 +116,12 @@ describe("future collections, through the registries alone", () => {
 
   it("the crop screen gives one tool per artistic family, two at most, whatever the number of collections", () => {
     render(<HeroCropStep {...(props(["intemporel", "epure", ...FUTURE]) as unknown as ComponentProps<typeof HeroCropStep>)} />);
-    expect(screen.getAllByRole("tab")).toHaveLength(2);
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Intemporel", "Épure"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      "Cadrage 1 sur 2 Intemporel",
+      "Cadrage 2 sur 2 Épure",
+    ]);
     cleanup();
     render(<HeroCropStep {...(props(["test-classique", "test-fermee"]) as unknown as ComponentProps<typeof HeroCropStep>)} />);
-    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(screen.queryAllByRole("heading", { level: 2 })).toHaveLength(0);
   });
 });

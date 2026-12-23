@@ -54,12 +54,12 @@ describe("DeathNoticePrecisionsStep — rendering: aucun champ ouvert", () => {
   it("shows the title/subtitle, five discreet 'Ajouter…' actions, and no open field", () => {
     render(<DeathNoticePrecisionsStep {...baseProps()} />);
 
-    expect(screen.getByText("Souhaitez-vous ajouter quelques précisions ?")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Ajouter un lieu/ })).toBeTruthy();
+    expect(screen.getByText("Souhaitez-vous compléter l'avis de décès ?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ajouter une ville ou une région/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Ajouter un mot de la famille/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Ajouter une pensée/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Ajouter une citation/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Ajouter une autre précision/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ajouter une autre information/ })).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
@@ -77,28 +77,35 @@ describe("DeathNoticePrecisionsStep — rendering: aucun champ ouvert", () => {
     const content = { ...CONTENT, deathNotice: "garbage" };
     render(<DeathNoticePrecisionsStep {...baseProps({ content: content as never })} />);
     expect(screen.getByRole("alert")).toBeTruthy();
-    expect(screen.queryByText("Souhaitez-vous ajouter quelques précisions ?")).toBeNull();
+    expect(screen.queryByText("Souhaitez-vous compléter l'avis de décès ?")).toBeNull();
   });
 });
 
 describe("DeathNoticePrecisionsStep — ouverture d'un champ / plusieurs champs", () => {
+  it("UX-C — an opened field says what it is for; the town is never taken for the ceremony venue", () => {
+    render(<DeathNoticePrecisionsStep language="fr" content={CONTENT} persist={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Ajouter une ville ou une région/ }));
+    const field = screen.getByLabelText("Ville ou région");
+    expect(document.getElementById(field.getAttribute("aria-describedby")!)!.textContent).toMatch(/lieu de la cérémonie se renseigne/);
+  });
+
   it("clicking one 'Ajouter…' action opens only its own field", () => {
     render(<DeathNoticePrecisionsStep {...baseProps()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ajouter un lieu/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ajouter une ville ou une région/ }));
 
-    expect(screen.getByLabelText("Lieu")).toBeTruthy();
+    expect(screen.getByLabelText("Ville ou région")).toBeTruthy();
     expect(screen.queryByLabelText("Une pensée")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Ajouter un lieu/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ajouter une ville ou une région/ })).toBeNull();
   });
 
   it("opening several fields shows each independently, without closing the others", () => {
     render(<DeathNoticePrecisionsStep {...baseProps()} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ajouter un lieu/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Ajouter une ville ou une région/ }));
     fireEvent.click(screen.getByRole("button", { name: /Ajouter une citation/ }));
 
-    expect(screen.getByLabelText("Lieu")).toBeTruthy();
+    expect(screen.getByLabelText("Ville ou région")).toBeTruthy();
     expect(screen.getByLabelText("Une citation")).toBeTruthy();
     expect(screen.queryByLabelText("Une pensée")).toBeNull();
   });
@@ -118,11 +125,11 @@ describe("DeathNoticePrecisionsStep — ouverture d'un champ / plusieurs champs"
 
 describe("DeathNoticePrecisionsStep — chaque précision individuelle", () => {
   const cases: { addLabel: RegExp; fieldLabel: string }[] = [
-    { addLabel: /Ajouter un lieu/, fieldLabel: "Lieu" },
+    { addLabel: /Ajouter une ville ou une région/, fieldLabel: "Ville ou région" },
     { addLabel: /Ajouter un mot de la famille/, fieldLabel: "Un mot de la famille" },
     { addLabel: /Ajouter une pensée/, fieldLabel: "Une pensée" },
     { addLabel: /Ajouter une citation/, fieldLabel: "Une citation" },
-    { addLabel: /Ajouter une autre précision/, fieldLabel: "Une autre précision" },
+    { addLabel: /Ajouter une autre information/, fieldLabel: "Une autre information" },
   ];
 
   for (const { addLabel, fieldLabel } of cases) {
@@ -183,8 +190,8 @@ describe("DeathNoticePrecisionsStep — données + CTA → completed", () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<DeathNoticePrecisionsStep {...baseProps({ persist })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ajouter un lieu/ }));
-    fireEvent.change(screen.getByLabelText("Lieu"), { target: { value: "En Bretagne" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ajouter une ville ou une région/ }));
+    fireEvent.change(screen.getByLabelText("Ville ou région"), { target: { value: "En Bretagne" } });
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
@@ -197,8 +204,8 @@ describe("DeathNoticePrecisionsStep — données + CTA → completed", () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<DeathNoticePrecisionsStep {...baseProps({ persist })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ajouter une autre précision/ }));
-    fireEvent.change(screen.getByLabelText("Une autre précision"), { target: { value: "Fleurs déclinées." } });
+    fireEvent.click(screen.getByRole("button", { name: /Ajouter une autre information/ }));
+    fireEvent.change(screen.getByLabelText("Une autre information"), { target: { value: "Fleurs déclinées." } });
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
@@ -210,8 +217,8 @@ describe("DeathNoticePrecisionsStep — données + CTA → completed", () => {
     const persist = vi.fn().mockRejectedValue(new Error("network down"));
     render(<DeathNoticePrecisionsStep {...baseProps({ persist })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ajouter un lieu/ }));
-    fireEvent.change(screen.getByLabelText("Lieu"), { target: { value: "En Bretagne" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ajouter une ville ou une région/ }));
+    fireEvent.change(screen.getByLabelText("Ville ou région"), { target: { value: "En Bretagne" } });
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(screen.getByText(/une erreur est survenue/i)).toBeTruthy());
@@ -227,8 +234,8 @@ describe("DeathNoticePrecisionsStep — durability: precisions persisted before 
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<DeathNoticePrecisionsStep {...baseProps({ persist })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ajouter un lieu/ }));
-    fireEvent.change(screen.getByLabelText("Lieu"), { target: { value: "En Bretagne" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ajouter une ville ou une région/ }));
+    fireEvent.change(screen.getByLabelText("Ville ou région"), { target: { value: "En Bretagne" } });
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
@@ -245,8 +252,8 @@ describe("DeathNoticePrecisionsStep — durability: precisions persisted before 
     const persist = vi.fn().mockRejectedValueOnce(new Error("network down"));
     render(<DeathNoticePrecisionsStep {...baseProps({ persist })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Ajouter un lieu/ }));
-    fireEvent.change(screen.getByLabelText("Lieu"), { target: { value: "En Bretagne" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ajouter une ville ou une région/ }));
+    fireEvent.change(screen.getByLabelText("Ville ou région"), { target: { value: "En Bretagne" } });
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(screen.getByText(/une erreur est survenue/i)).toBeTruthy());

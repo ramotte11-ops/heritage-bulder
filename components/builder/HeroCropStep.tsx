@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useStepDetour, useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import { COLLECTIONS, DEFAULT_COLLECTION, type CollectionId } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
 import type { Media } from "@/types/media";
 import type { HeroCrop, HeroCropsBySkin } from "@/types/hero";
-import { translate } from "@/lib/i18n/translate";
+import { translate, translateWith } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { useAutosave } from "@/lib/builder/use-autosave";
 import {
@@ -59,7 +59,7 @@ interface HeroCropStepCommonProps {
    * 13-L2 — the collections this family may choose, in the offer's order
    * (`usableSkinsForOffer`, decided on the server). With both Intemporel
    * and Épure the screen shows the double crop (two cards on Desktop, two
-   * tabs on mobile); otherwise the single Intemporel tool. Absent: the
+   * successive framings below); otherwise the single Intemporel tool. Absent: the
    * single tool.
    */
   collections?: readonly HeroCropCollection[];
@@ -115,6 +115,23 @@ const FAMILY_LABEL_KEY = {
  * an accessible, keyboard/pointer-independent path to move the focal
  * point). */
 const PAN_STEP_PERCENT = 6;
+
+/** Both framings side by side: HeroCropStep.module.css's own breakpoint. */
+const SIDE_BY_SIDE = "(min-width: 60rem)";
+
+function subscribeSideBySide(onChange: () => void) {
+  const query = window.matchMedia?.(SIDE_BY_SIDE);
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
+
+function useSideBySide(): boolean {
+  return useSyncExternalStore(
+    subscribeSideBySide,
+    () => window.matchMedia?.(SIDE_BY_SIDE).matches ?? false,
+    () => false,
+  );
+}
 
 const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeight: 0 };
 
@@ -208,12 +225,23 @@ export function HeroCropStep(props: HeroCropStepProps) {
   const revisionCoordinator = useDraftRevisionCoordinator();
   const stepDone = useStepDone();
   const openStep = useStepDetour();
-  const tabsId = useId();
+  const headingId = useId();
+  // UX-C — below the Desktop breakpoint, the two framings follow each other;
+  // « Continuer » records them only after the last one.
+  const sideBySide = useSideBySide();
+  const [framing, setFraming] = useState(0);
+  const framingHeading = useRef<HTMLHeadingElement | null>(null);
+  const framingMoved = useRef(false);
+  useEffect(() => {
+    if (!framingMoved.current) return;
+    framingMoved.current = false;
+    framingHeading.current?.focus({ preventScroll: true });
+    framingHeading.current?.scrollIntoView?.({ block: "start" });
+  }, [framing]);
 
   const [content, setContent] = useState(initialContent);
   const [localCrop, setLocalCrop] = useState<HeroCrop | null>(() => localMedia?.photo.crop ?? null);
   const [localEpureCrop, setLocalEpureCrop] = useState<HeroCrop | null>(() => localMedia?.photo.cropsBySkin?.epure ?? null);
-  const [activeTab, setActiveTab] = useState<HeroCropCollection>(families[0]);
   const [imageSize, setImageSize] = useState<HeroCropImageSize>(() => localMedia === null
     ? UNRESOLVED_IMAGE_SIZE
     : { naturalWidth: localMedia.photo.width, naturalHeight: localMedia.photo.height });
@@ -312,8 +340,17 @@ export function HeroCropStep(props: HeroCropStepProps) {
     stepDone();
   }
 
+  function showFraming(index: number) {
+    framingMoved.current = true;
+    setFraming(index);
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isDouble && !sideBySide && framing < families.length - 1) {
+      showFraming(framing + 1);
+      return;
+    }
 
     if (localMedia !== null) {
       const cropToCommit = localCrop ?? NEUTRAL_HERO_CROP;
@@ -477,35 +514,31 @@ export function HeroCropStep(props: HeroCropStepProps) {
       <form className={styles.form} onSubmit={handleSubmit}>
         {isDouble ? (
           <>
-            {/* Mobile: two tabs. Desktop: the tab list is hidden and both
-                cards are shown side by side (HeroCropStep.module.css). */}
-            <div className={styles.tabs} role="tablist" aria-label={translate(language, "hero.cropCollectionsLabel")}>
-              {families.map((collection) => (
-                <button
-                  key={collection}
-                  type="button"
-                  role="tab"
-                  id={`${tabsId}-tab-${collection}`}
-                  aria-controls={`${tabsId}-panel-${collection}`}
-                  aria-selected={activeTab === collection}
-                  className={styles.tab}
-                  onClick={() => setActiveTab(collection)}
-                >
-                  {translate(language, FAMILY_LABEL_KEY[collection])}
-                </button>
-              ))}
-            </div>
+            {/* Phones and tablets: one framing after the other. Desktop: both
+                side by side (HeroCropStep.module.css). */}
             <div className={styles.tools}>
-              {families.map((collection) => (
+              {families.map((collection, index) => (
                 <section
                   key={collection}
-                  role="tabpanel"
-                  id={`${tabsId}-panel-${collection}`}
-                  aria-labelledby={`${tabsId}-tab-${collection}`}
-                  data-active={activeTab === collection}
+                  aria-labelledby={`${headingId}-${collection}`}
+                  data-framing={collection}
+                  data-active={framing === index}
                   className={styles.card}
                 >
-                  <h2 className={styles.cardTitle}>{translate(language, FAMILY_LABEL_KEY[collection])}</h2>
+                  <h2
+                    id={`${headingId}-${collection}`}
+                    ref={framing === index ? framingHeading : undefined}
+                    tabIndex={-1}
+                    className={styles.cardTitle}
+                  >
+                    <span className={styles.counter}>
+                      {translateWith(language, "hero.cropCounter", {
+                        step: String(index + 1),
+                        total: String(families.length),
+                      })}
+                    </span>{" "}
+                    {translate(language, FAMILY_LABEL_KEY[collection])}
+                  </h2>
                   {tool(collection)}
                 </section>
               ))}
@@ -516,6 +549,16 @@ export function HeroCropStep(props: HeroCropStepProps) {
         )}
 
         <div className={styles.secondaryActions}>
+          {isDouble && !sideBySide && framing > 0 && (
+            <button
+              type="button"
+              className={styles.secondaryLink}
+              disabled={controlsDisabled}
+              onClick={() => showFraming(framing - 1)}
+            >
+              {translate(language, "hero.cropBackToFirst")}
+            </button>
+          )}
           <button
             type="button"
             className={styles.secondaryLink}
@@ -652,16 +695,7 @@ function HeroCropTool({ language, collection, crop, imageSize, disabled, double,
       <div className={styles.moveControls} role="group" aria-label={groupLabel}>
         <button
           type="button"
-          className={`${styles.moveButton} ${styles.moveUp}`}
-          disabled={disabled}
-          aria-label={translate(language, "hero.cropMoveUp")}
-          onClick={() => pan(0, -PAN_STEP_PERCENT)}
-        >
-          <span aria-hidden="true">↑</span>
-        </button>
-        <button
-          type="button"
-          className={`${styles.moveButton} ${styles.moveLeft}`}
+          className={styles.moveButton}
           disabled={disabled}
           aria-label={translate(language, "hero.cropMoveLeft")}
           onClick={() => pan(-PAN_STEP_PERCENT, 0)}
@@ -670,21 +704,30 @@ function HeroCropTool({ language, collection, crop, imageSize, disabled, double,
         </button>
         <button
           type="button"
-          className={`${styles.moveButton} ${styles.moveRight}`}
+          className={styles.moveButton}
           disabled={disabled}
-          aria-label={translate(language, "hero.cropMoveRight")}
-          onClick={() => pan(PAN_STEP_PERCENT, 0)}
+          aria-label={translate(language, "hero.cropMoveUp")}
+          onClick={() => pan(0, -PAN_STEP_PERCENT)}
         >
-          <span aria-hidden="true">→</span>
+          <span aria-hidden="true">↑</span>
         </button>
         <button
           type="button"
-          className={`${styles.moveButton} ${styles.moveDown}`}
+          className={styles.moveButton}
           disabled={disabled}
           aria-label={translate(language, "hero.cropMoveDown")}
           onClick={() => pan(0, PAN_STEP_PERCENT)}
         >
           <span aria-hidden="true">↓</span>
+        </button>
+        <button
+          type="button"
+          className={styles.moveButton}
+          disabled={disabled}
+          aria-label={translate(language, "hero.cropMoveRight")}
+          onClick={() => pan(PAN_STEP_PERCENT, 0)}
+        >
+          <span aria-hidden="true">→</span>
         </button>
       </div>
 

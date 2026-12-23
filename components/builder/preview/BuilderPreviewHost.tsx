@@ -5,6 +5,7 @@ import {
   isValidElement,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -12,7 +13,7 @@ import {
 } from "react";
 import type { Language } from "@/config/languages";
 import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
-import { offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
+import { isCollectionId, offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
 import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
@@ -247,6 +248,10 @@ export function BuilderPreviewHost({
   const [comparing, setComparing] = useState<CollectionId | null>(null);
   const [comparedCollection, setComparedCollection] = useState<CollectionId | null>(null);
   const [compareFailed, setCompareFailed] = useState(false);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const collectionsId = useId();
+  // Never folded over another collection than the family's own.
+  const collectionsShown = collectionsOpen || compared !== null;
   // The screen (component type) on which the last attempt came back
   // unavailable: the host survives `router.refresh()`, so the alert must
   // not follow the family onto the next Guided Flow screen.
@@ -324,6 +329,7 @@ export function BuilderPreviewHost({
     setCompared(null);
     setComparedContributions(null);
     setCompareFailed(false);
+    setCollectionsOpen(false);
     setPhase("closed");
   }, []);
 
@@ -392,6 +398,7 @@ export function BuilderPreviewHost({
     builderScrollY.current = 0;
     setAssembled(null);
     setCompared(null);
+    setCollectionsOpen(false);
     setPhase("closed");
   }, [screen, screenKey, revising]);
 
@@ -467,52 +474,84 @@ export function BuilderPreviewHost({
       {isOpen && (
         <main className={styles.preview} data-memorial-preview="" lang={language}>
           <div className={styles.bar}>
-            <button ref={backButtonRef} type="button" className={styles.back} onClick={close}>
-              <BackPicto />
-              {translate(language, "preview.backToCreation")}
-            </button>
-            {compared === null ? (
-              <>
-                {/* UX-B — « Changer l'ambiance » : seulement si la collection montrée en propose plusieurs. */}
-                <ChangeAmbianceLink className={styles.back} ambianceChoice={offersAmbianceChoice(assembled?.skin)} />
+            <div className={styles.commands}>
+              <button
+                ref={backButtonRef}
+                type="button"
+                className={styles.back}
+                aria-label={translate(language, "preview.backToCreation")}
+                onClick={close}
+              >
+                <BackPicto />
+                {translate(language, "preview.back")}
+              </button>
+              {comparisons.length > 0 ? (
+                <button
+                  type="button"
+                  className={styles.back}
+                  aria-expanded={collectionsShown}
+                  aria-controls={collectionsId}
+                  onClick={() => setCollectionsOpen(!collectionsShown)}
+                >
+                  {translate(language, "preview.collection")}
+                </button>
+              ) : (
+                <ChangeAmbianceLink className={styles.back} kind="collection" />
+              )}
+              {/* UX-B — only when the family's own collection, shown, ships several. */}
+              {compared === null && offersAmbianceChoice(assembled.skin) && (
+                <ChangeAmbianceLink className={styles.back} kind="ambiance" />
+              )}
+            </div>
+            {comparisons.length > 0 && collectionsShown && (
+              <div
+                id={collectionsId}
+                role="group"
+                aria-label={translate(language, "preview.collection")}
+                className={styles.collections}
+              >
+                {isCollectionId(assembled.skin) && (
+                  <button
+                    type="button"
+                    className={styles.collection}
+                    aria-pressed={compared === null}
+                    onClick={() => setCompared(null)}
+                  >
+                    {translate(language, COLLECTION_CARDS[assembled.skin].name)}
+                  </button>
+                )}
                 {comparisons.map((entry) => (
                   <button
                     key={entry.collection}
                     type="button"
-                    className={styles.back}
+                    className={styles.collection}
+                    aria-pressed={compared !== null && comparedCollection === entry.collection}
                     disabled={comparing !== null}
                     aria-busy={comparing === entry.collection || undefined}
                     onClick={() => void compare(entry)}
                   >
                     {/* 13-L6 R12 — retour visible immédiat, tenu jusqu'à la fin réelle. */}
                     <PendingActionLabel pending={comparing === entry.collection} pendingLabel={translate(language, "common.pleaseWait")}>
-                      {comparisons.length === 1
-                        ? translate(language, "preview.compareOther")
-                        : translate(language, "preview.compareNamed").replace("{name}", translate(language, COLLECTION_CARDS[entry.collection].name))}
+                      {translate(language, COLLECTION_CARDS[entry.collection].name)}
                     </PendingActionLabel>
                   </button>
                 ))}
-              </>
-            ) : (
-              <>
-                <button type="button" className={styles.back} onClick={() => setCompared(null)}>
-                  <BackPicto />
-                  {translate(language, "preview.compareBack")}
-                </button>
-                <AdoptCollectionLink className={styles.primaryAction} collection={comparedCollection ?? undefined} />
-              </>
+                {compared !== null && (
+                  <>
+                    <AdoptCollectionLink className={styles.primaryAction} collection={comparedCollection ?? undefined} />
+                    <p role="status" className={styles.compareNotice} data-preview-comparison="">
+                      {translate(language, "preview.compareNotice")}
+                    </p>
+                  </>
+                )}
+                {compareFailed && (
+                  <p role="alert" className={styles.compareNotice}>
+                    {translate(language, "errors.generic")}
+                  </p>
+                )}
+              </div>
             )}
           </div>
-          {compared !== null && (
-            <p role="status" className={styles.compareNotice} data-preview-comparison="">
-              {translate(language, "preview.compareNotice")}
-            </p>
-          )}
-          {compareFailed && (
-            <p role="alert" className={styles.compareNotice}>
-              {translate(language, "errors.generic")}
-            </p>
-          )}
           {/* M3 — the one place Offrandes symboliques exist: free tries,
               simulated server response, nothing recorded. */}
           <OfferingsPreviewProvider>

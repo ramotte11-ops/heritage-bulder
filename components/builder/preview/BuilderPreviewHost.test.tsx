@@ -51,7 +51,7 @@ const { useAutosave } = await import("@/lib/builder/use-autosave");
 const { resolveJourney } = await import("@/lib/builder/guided-flow/journey");
 
 const OPEN = "Voir l'aperçu";
-const BACK = "Revenir à la création";
+const BACK = "Retour à la création";
 const UNAVAILABLE = "L’aperçu n’est pas disponible pour le moment. Réessayez dans un instant.";
 
 let events: string[];
@@ -221,7 +221,7 @@ describe("opening — flush, then a fresh server read, then full screen", () => 
     expect(exposed.map((h) => h.textContent)).toEqual([FIXTURE_DISPLAY_NAME]);
   });
 
-  it("focus moves to « Revenir à la création », at the top of the page", async () => {
+  it("focus moves to « Retour à la création », at the top of the page", async () => {
     renderHost({});
     await openPreview();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: BACK }));
@@ -353,7 +353,7 @@ describe("unavailable — never a false or empty Memorial", () => {
 });
 
 describe("return — same screen, same state, same place", () => {
-  it("« Revenir à la création » restores the Builder exactly, scroll and focus included", async () => {
+  it("« Retour à la création » restores the Builder exactly, scroll and focus included", async () => {
     const { container } = renderHost({});
     fireEvent.change(screen.getByLabelText("champ"), { target: { value: "garde-moi" } });
     await openPreview();
@@ -424,7 +424,7 @@ describe("correction Light / Dark — « Changer l'ambiance » in the Preview", 
     );
     await openPreview();
     expect(screen.queryByRole("button", { name: CHANGE })).toBeNull();
-    // « Revenir à la création » stays, as a real button.
+    // « Retour à la création » stays, as a real button.
     expect(screen.getByRole("button", { name: BACK }).tagName).toBe("BUTTON");
     view.unmount();
     render(

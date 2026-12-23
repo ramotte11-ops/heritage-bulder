@@ -989,15 +989,6 @@ export default async function BuilderMemorialPage({
     return (await showCurrent("identity", resumed.draft.content))!;
   }
 
-  // A00 — "Souhaitez-vous également publier une annonce de décès ?":
-  // right after identity (PAGE A), before the Hero, for every family
-  // whatever its historical editorial context (B02-L2). A pre-A00 draft
-  // that already validated its announcement reads as "yes" and is never
-  // asked (lib/builder/guided-flow/announcement-choice-step.ts).
-  if (needsA00(resumed.draft.content)) {
-    return (await showCurrent("announcementChoice", resumed.draft.content))!;
-  }
-
   // Mission 032 — PAGE B: T05, a short optional personal line. Shown
   // only once PAGE A is genuinely behind the family (never before —
   // see `needsPageB`'s own guard) and only until T05 itself has been
@@ -1005,6 +996,15 @@ export default async function BuilderMemorialPage({
   // phrase must never re-trigger this page forever).
   if (needsPageB(resumed.draft.content)) {
     return (await showCurrent("phrase", resumed.draft.content))!;
+  }
+
+  // A00 — "Souhaitez-vous préparer une annonce de décès ?":
+  // after the short phrase (PAGE B), before the photo, for every family
+  // whatever its historical editorial context (B02-L2). A pre-A00 draft
+  // that already validated its announcement reads as "yes" and is never
+  // asked (lib/builder/guided-flow/announcement-choice-step.ts).
+  if (needsA00(resumed.draft.content)) {
+    return (await showCurrent("announcementChoice", resumed.draft.content))!;
   }
 
   // Mission 033 — PAGE C: T06, the Hero's photo. Shown only once PAGE A

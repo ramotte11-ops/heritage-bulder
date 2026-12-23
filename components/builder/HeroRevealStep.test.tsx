@@ -138,7 +138,7 @@ describe("HeroRevealStep — local guest mode", () => {
     expect(screen.getByText("Jean Dupont")).toBeTruthy();
     expect(view.container.querySelectorAll('img[src="blob:guest-hero"]')).toHaveLength(3);
     fireEvent.click(screen.getByRole("radio", { name: "Sombre" }));
-    fireEvent.click(screen.getByRole("button", { name: /continuer avec cette ambiance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continuer$/i }));
 
     await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
     expect(completeReveal).toHaveBeenCalledWith("dark", 4);
@@ -147,7 +147,7 @@ describe("HeroRevealStep — local guest mode", () => {
 
   it("surfaces the existing blocking conflict notice for a stale local tab", async () => {
     renderLocal(vi.fn().mockResolvedValue({ status: "conflict" as const }));
-    fireEvent.click(screen.getByRole("button", { name: /continuer avec cette ambiance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continuer$/i }));
     await screen.findByText("Une version plus récente a été enregistrée ailleurs.");
   });
 });
@@ -193,10 +193,10 @@ describe("HeroRevealStep — the ambiance selector, above the Hero (correction L
     expect(props.persist).not.toHaveBeenCalled();
   });
 
-  it("keeps the final « Continuer avec cette ambiance »", () => {
+  it("keeps the final « Continuer »", () => {
     render(<HeroRevealStep {...baseProps()} />);
 
-    expect(screen.getByRole("button", { name: "Continuer avec cette ambiance" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuer" })).toBeTruthy();
   });
 });
 
@@ -265,7 +265,7 @@ describe("HeroRevealStep — the durable confirmation order (mission brief secti
     });
 
     render(<HeroRevealStep {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: /continuer avec cette ambiance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continuer$/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
 
@@ -278,7 +278,7 @@ describe("HeroRevealStep — the durable confirmation order (mission brief secti
     render(<HeroRevealStep {...props} />);
 
     fireEvent.click(screen.getByRole("radio", { name: "Sombre" }));
-    fireEvent.click(screen.getByRole("button", { name: /continuer avec cette ambiance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continuer$/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
     expect(props.saveSkinVariant).toHaveBeenCalledWith("dark");
@@ -288,7 +288,7 @@ describe("HeroRevealStep — the durable confirmation order (mission brief secti
     const props = baseProps({ saveSkinVariant: vi.fn().mockRejectedValue(new Error("denied")) });
     render(<HeroRevealStep {...props} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /continuer avec cette ambiance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continuer$/i }));
 
     await vi.waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
     expect(props.persist).not.toHaveBeenCalled();
@@ -299,7 +299,7 @@ describe("HeroRevealStep — the durable confirmation order (mission brief secti
     const props = baseProps({ photo: { media: { ...MEDIA, status: "pending" }, readUrl: PHOTO.readUrl } as never });
     render(<HeroRevealStep {...props} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /continuer avec cette ambiance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continuer$/i }));
 
     await vi.waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
     expect(props.saveSkinVariant).toHaveBeenCalled(); // step 1 still ran and succeeded
@@ -310,7 +310,7 @@ describe("HeroRevealStep — the durable confirmation order (mission brief secti
     const props = baseProps({ persist: vi.fn().mockRejectedValue(new Error("save failed")) });
     render(<HeroRevealStep {...props} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /continuer avec cette ambiance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continuer$/i }));
 
     await vi.waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
     expect(props.saveSkinVariant).toHaveBeenCalledOnce();
@@ -318,7 +318,7 @@ describe("HeroRevealStep — the durable confirmation order (mission brief secti
 
     // Retry — saveSkinVariant is idempotent, persist now succeeds.
     props.persist.mockResolvedValue({ updatedAt: "2026-01-02T00:00:00.000Z" });
-    fireEvent.click(screen.getByRole("button", { name: /continuer avec cette ambiance/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^continuer$/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
     expect(props.saveSkinVariant).toHaveBeenCalledTimes(2);

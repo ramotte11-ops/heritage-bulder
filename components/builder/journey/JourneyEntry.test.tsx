@@ -161,7 +161,7 @@ describe("« Mon parcours » — the panel's content", () => {
     expect(row("identity").dataset.status).toBe("done");
     expect(row("announcementPreview").dataset.status).toBe("current");
     expect(row("ceremonyMoment").dataset.status).toBe("upcoming");
-    expect(row("identity").textContent).toContain("Renseignée");
+    expect(row("identity").textContent).toContain("Complétée");
     expect(row("announcementPreview").textContent).toContain("En cours");
     expect(row("ceremonyMoment").textContent).toContain("À compléter");
   });
@@ -240,7 +240,7 @@ describe("« Mon parcours » — navigation", () => {
     const review = screen.getByRole("button", { name: "Modifier — Nom et dates" });
     fireEvent.click(review);
 
-    expect(review.textContent).toBe("Un instant…");
+    expect(within(review).getByRole("status").textContent).toBe("Un instant…");
     expect(review.getAttribute("aria-busy")).toBe("true");
     expect(review).toHaveProperty("disabled", true);
 
@@ -278,7 +278,7 @@ describe("« Mon parcours » — navigation", () => {
 
   it("while revising: a notice, « Reprendre où j'en étais », and « Continuer ici » on the current screen", async () => {
     renderWithRoute("identity");
-    expect(screen.getByText(/Vous modifiez une étape déjà remplie/)).toBeTruthy();
+    expect(screen.getByText(/vous ramène à cette rubrique/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Reprendre où j'en étais" }));
     await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/builder/m-1"));
 
@@ -288,7 +288,7 @@ describe("« Mon parcours » — navigation", () => {
     openPanel();
     expect((document.querySelector('[data-screen="identity"]') as HTMLElement).textContent).toContain("En cours");
     openBlock("L'annonce de décès");
-    fireEvent.click(screen.getByRole("button", { name: "Continuer ici" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Continuer ici/ }));
     await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/builder/m-1"));
   });
 });
@@ -367,7 +367,7 @@ describe("useStepDone — what a step does once its Continue is saved", () => {
   });
 });
 
-describe("a real step opened for revision (A00: Oui → Non)", () => {
+describe("a real step opened for revision (A00: Oui → Plus tard)", () => {
   it("saves the new answer on top of the draft, keeps the notice, then goes back to the route", async () => {
     const { AnnouncementChoiceStep } = await import("../AnnouncementChoiceStep");
     const draft = throughA02(); // an old draft: notice written, yes derived from A01
@@ -380,12 +380,12 @@ describe("a real step opened for revision (A00: Oui → Non)", () => {
 
     // The derived answer is preselected: the family sees what is in force.
     expect((screen.getByLabelText(/^Oui/) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByLabelText(/^Non/));
+    fireEvent.click(screen.getByLabelText(/^Plus tard/));
     fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
 
     await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/builder/m-1?rubrique=person"));
     const saved = persist.mock.calls[0][0] as { deathNotice: unknown; guidedFlow: Record<string, unknown> };
-    expect(saved.guidedFlow.A00).toEqual({ status: "completed", answer: "no" });
+    expect(saved.guidedFlow.A00).toEqual({ status: "skipped", answer: "later" });
     expect(saved.deathNotice).toEqual((draft as { deathNotice: unknown }).deathNotice);
     expect(saved.guidedFlow.A01).toEqual((draft as { guidedFlow: Record<string, unknown> }).guidedFlow.A01);
     expect(routerRefresh).not.toHaveBeenCalled();
@@ -565,7 +565,7 @@ describe("B03 — incomplete input: never a silent loss", () => {
 });
 
 describe("B03 — A00 « Plus tard » reads « À décider »", () => {
-  it("the notice section shows « À décider » with its note, never « Non concernée »", async () => {
+  it("the notice section shows « À décider » with its note, never « Non prévue »", async () => {
     const { commitA00 } = await import("@/lib/builder/guided-flow/announcement-choice-step");
     const later = commitA00(PARTIAL, "later");
     if (!later.ok) throw new Error("fixture");
@@ -578,12 +578,12 @@ describe("B03 — A00 « Plus tard » reads « À décider »", () => {
     const section = (title: string) => blockToggle(title).closest("li") as HTMLElement;
     expect(section("L'annonce de décès").dataset.status).toBe("deferred");
     expect(section("L'annonce de décès").textContent).toContain("À décider");
-    expect(section("L'annonce de décès").textContent).not.toContain("Non concernée");
-    expect(section("L'annonce de décès").textContent).toMatch(/choisi de décider plus tard/);
+    expect(section("L'annonce de décès").textContent).not.toContain("Non prévue");
+    expect(section("L'annonce de décès").textContent).toMatch(/Vous déciderez plus tard/);
   });
 
   it.each(["later", "no"] as const)(
-    "Chef 03 / O03 — A00 = %s: « Traditions & repères » is never « À décider » nor « Non concernée »",
+    "Chef 03 / O03 — A00 = %s: « Traditions & repères » is never « À décider » nor « Non prévue »",
     async (answer) => {
       const { commitA00 } = await import("@/lib/builder/guided-flow/announcement-choice-step");
       const changed = commitA00(PARTIAL, answer);
@@ -597,7 +597,7 @@ describe("B03 — A00 « Plus tard » reads « À décider »", () => {
       const traditions = blockToggle("Traditions & repères").closest("li") as HTMLElement;
       expect(["upcoming", "inProgress", "done"]).toContain(traditions.dataset.status);
       expect(traditions.textContent).not.toContain("À décider");
-      expect(traditions.textContent).not.toContain("Non concernée");
+      expect(traditions.textContent).not.toContain("Non prévue");
       expect(traditions.querySelector('[data-screen="traditions"]')).not.toBeNull();
     },
   );
@@ -663,7 +663,7 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
   });
 
   it("« Changer l'ambiance » opens T08 for revision, after draining the autosave, marked as coming from the Preview", async () => {
-    renderJourney(PARTIAL, "light", <ChangeAmbianceLink ambianceChoice />);
+    renderJourney(PARTIAL, "light", <ChangeAmbianceLink kind="ambiance" />);
     fireEvent.click(screen.getByRole("button", { name: "Changer l'ambiance" }));
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=person&apercu=1"));
     expect(routerPush).toHaveBeenCalledOnce();
@@ -676,7 +676,7 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
     render(
       <PreviewFlushRegistryContext.Provider value={registry}>
         <RouteJourneyProvider language="fr" snapshot={resolveJourney(PARTIAL)} skinVariant="light" builderPath="/builder/m-1">
-          <ChangeAmbianceLink ambianceChoice />
+          <ChangeAmbianceLink kind="ambiance" />
         </RouteJourneyProvider>
       </PreviewFlushRegistryContext.Provider>,
     );
@@ -700,7 +700,7 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
       PARTIAL,
       "light",
       <>
-        <ChangeAmbianceLink ambianceChoice />
+        <ChangeAmbianceLink kind="ambiance" />
         <Unfinished />
       </>,
     );
@@ -710,10 +710,10 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
   });
 
   it("is absent while T08 is not reopenable, and outside any journey", () => {
-    renderJourney(AFTER_IDENTITY, "light", <ChangeAmbianceLink ambianceChoice />);
+    renderJourney(AFTER_IDENTITY, "light", <ChangeAmbianceLink kind="ambiance" />);
     expect(screen.queryByRole("button", { name: "Changer l'ambiance" })).toBeNull();
     cleanup();
-    render(<ChangeAmbianceLink ambianceChoice />);
+    render(<ChangeAmbianceLink kind="ambiance" />);
     expect(screen.queryByRole("button", { name: "Changer l'ambiance" })).toBeNull();
   });
 });
@@ -726,7 +726,7 @@ describe("« Mon parcours » simplifié — rubriques repliables", () => {
       expect(blockToggle(title).getAttribute("aria-expanded")).toBe("false");
     }
     expect(screen.queryByRole("button", { name: /^Modifier/ })).toBeNull();
-    expect(blockToggle("Votre proche").textContent).toContain("Renseignée");
+    expect(blockToggle("Votre proche").textContent).toContain("Complétée");
     expect(blockToggle("La cérémonie").textContent).toContain("À compléter");
   });
 
@@ -741,12 +741,12 @@ describe("« Mon parcours » simplifié — rubriques repliables", () => {
     expect(screen.queryByRole("button", { name: "Modifier — Nom et dates" })).toBeNull();
   });
 
-  it("a finished step does not repeat « Renseignée » on screen — its ✓ says it, screen readers still hear it", () => {
+  it("a finished step does not repeat « Complétée » on screen — its ✓ says it, screen readers still hear it", () => {
     renderWithRoute();
     openPanel();
     openBlock("Votre proche");
     const row = document.querySelector('[data-screen="identity"]') as HTMLElement;
-    const status = [...row.querySelectorAll("span")].find((el) => el.textContent === "Renseignée") as HTMLElement;
+    const status = [...row.querySelectorAll("span")].find((el) => el.className.includes("srOnly") && el.textContent?.trim() === "Complétée") as HTMLElement;
     expect(status).toBeTruthy();
     expect(status.className).toMatch(/srOnly/);
     expect(row.textContent).toContain("✓");
@@ -924,7 +924,7 @@ describe("recette Builder V1 — T08 opened from the Preview: the way back is th
 
   it("says where « Continuer » leads, and « Revenir à l'aperçu sans changer » goes back to it without any write", async () => {
     renderRevising(true);
-    expect(screen.getByText("Choisissez l'ambiance de l'hommage. « Continuer » l'enregistre et vous ramène à l'aperçu.")).toBeTruthy();
+    expect(screen.getByText("Votre choix est enregistré quand vous confirmez, puis l'aperçu s'ouvre à nouveau.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Revenir à l'aperçu sans changer" }));
     await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/builder/m-1?apercu=1"));
     expect(routerPush).not.toHaveBeenCalled();
@@ -1030,7 +1030,7 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
   }
   const block = (title: string) => blockToggle(title).closest("li") as HTMLElement;
 
-  it("A00 = no: « Non concernée », a clear note, and « Modifier mon choix » reopening A00 from this block", async () => {
+  it("A00 = no: « Non prévue », a clear note, and « Modifier mon choix » reopening A00 from this block", async () => {
     const persist = vi.fn();
     const registry = createPreviewFlushRegistry();
     registry.register(async () => persist());
@@ -1039,8 +1039,8 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     openBlock("L'annonce de décès");
     const notice = block("L'annonce de décès");
     expect(notice.dataset.status).toBe("hidden");
-    expect(notice.textContent).toContain("Non concernée");
-    expect(notice.textContent).toContain("Vous avez choisi de ne pas publier d'annonce de décès.");
+    expect(notice.textContent).toContain("Non prévue");
+    expect(notice.textContent).toContain("Aucune annonce de décès n'est prévue.");
     fireEvent.click(within(notice).getByRole("button", { name: "Modifier mon choix — L'annonce de décès" }));
     await waitFor(() =>
       expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=announcementChoice&rubrique=deathNotice"),
@@ -1056,7 +1056,7 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     const notice = block("L'annonce de décès");
     expect(notice.dataset.status).toBe("deferred");
     expect(notice.textContent).toContain("À décider");
-    expect(notice.textContent).toMatch(/choisi de décider plus tard/);
+    expect(notice.textContent).toMatch(/Vous déciderez plus tard/);
     expect(within(notice).getByRole("button", { name: /Modifier mon choix/ })).toBeTruthy();
   });
 
@@ -1074,15 +1074,15 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     openBlock("La cérémonie");
     const ceremony = block("La cérémonie");
     expect(ceremony.dataset.status).toBe("deferred");
-    expect(ceremony.textContent).toContain("Vous n'avez pas encore décidé si un moment est prévu.");
-    expect(ceremony.textContent).not.toContain("Non concernée");
+    expect(ceremony.textContent).toContain("Vous déciderez plus tard.");
+    expect(ceremony.textContent).not.toContain("Non prévue");
     expect((ceremony.querySelector('[data-screen="ceremonyDateTime"]') as HTMLElement).dataset.status).toBe("deferred");
     expect(within(ceremony).getByRole("button", { name: "Modifier — Un moment est-il prévu ?" })).toBeTruthy();
     fireEvent.click(within(ceremony).getByRole("button", { name: "Modifier mon choix — La cérémonie" }));
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=ceremonyMoment&rubrique=ceremony"));
   });
 
-  it("A04 = « Non »: details « Non concernée », no note, no extra button — distinct from « Pas encore décidé »", () => {
+  it("A04 = « Non »: details « Non prévue », no note, no extra button — distinct from « Pas encore décidé »", () => {
     renderPanel(withA04(withA00(throughA03(), "yes"), "no"));
     openPanel();
     openBlock("La cérémonie");
@@ -1090,7 +1090,7 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     expect(ceremony.dataset.status).toBe("done");
     expect((ceremony.querySelector('[data-screen="ceremonyDateTime"]') as HTMLElement).dataset.status).toBe("hidden");
     expect(within(ceremony).queryByRole("button", { name: /Modifier mon choix/ })).toBeNull();
-    expect(ceremony.textContent).not.toContain("Vous n'avez pas encore décidé");
+    expect(ceremony.textContent).not.toContain("Vous déciderez plus tard");
   });
 
   it("after publication: identity, A00 and an unannounced ceremony stay locked", () => {
@@ -1102,8 +1102,16 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     for (const id of ["identity", "announcementChoice", "ceremonyMoment", "ceremonyDateTime"]) {
       const row = document.querySelector(`[data-screen="${id}"]`) as HTMLElement;
       expect(within(row).queryByRole("button")).toBeNull();
-      expect(row.textContent).toContain("Ne peut plus être modifiée depuis la publication.");
+      expect(row.querySelector('[data-icon="locked"]')).not.toBeNull();
+      expect(row.textContent).toContain("Verrouillée");
     }
+    // UX-C — the padlock is explained once per rubrique, in plain sight.
+    for (const title of ["Votre proche", "La cérémonie"]) {
+      const note = block(title).querySelectorAll("[data-locked-note]");
+      expect(note).toHaveLength(1);
+      expect(note[0].textContent).toBe("Les réponses marquées d'un cadenas ne peuvent plus être modifiées depuis la publication.");
+    }
+    expect(block("Traditions & repères").querySelector("[data-locked-note]")).toBeNull();
     // A00 locked: no « Modifier mon choix » that would end in a refused save.
     expect(within(block("L'annonce de décès")).queryByRole("button", { name: /Modifier mon choix/ })).toBeNull();
     for (const id of ["reveal", "traditions", "personSheet"]) {
@@ -1119,7 +1127,7 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
         snapshot={resolveJourney(fullAnnouncement(), null, null, undefined, lockedJourneyScreens({ status: "published" }))}
         builderPath="/builder/m-1"
       >
-        <ChangeAmbianceLink ambianceChoice />
+        <ChangeAmbianceLink kind="ambiance" />
       </RouteJourneyProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Changer l'ambiance" }));
@@ -1127,8 +1135,8 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
   });
 
   it.each([
-    ["en", /^Contents$/, "Change my choice", "You chose not to publish a death announcement.", "Can no longer be changed since publication."],
-    ["es", /^Índice$/, "Modificar mi elección", "Eligió no publicar un anuncio de defunción.", "Ya no se puede modificar desde la publicación."],
+    ["en", /^Contents$/, "Change my choice", "No death announcement is planned.", "Answers marked with a padlock can no longer be changed since publication."],
+    ["es", /^Índice$/, "Modificar mi elección", "No hay ningún anuncio de defunción previsto.", "Las respuestas marcadas con un candado ya no se pueden modificar desde la publicación."],
   ] as const)("is translated (%s)", (language, entry, change, note, locked) => {
     renderPanel(withA00(throughA03(), "no"), { language });
     fireEvent.click(screen.getByRole("button", { name: entry }));
@@ -1194,7 +1202,7 @@ describe("Chef 03 / O05 — « Reprendre mon parcours depuis le début »", () =
 
   it("during the review: the notice says so; a saved step goes on to the next one (?apres=)", async () => {
     renderReview({ ...resolveJourney(DONE, "phrase", null), review: true });
-    expect(screen.getByText(/Vous relisez votre hommage/)).toBeTruthy();
+    expect(screen.getByText("Relecture")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "step-done" }));
     expect(routerPush).toHaveBeenCalledWith("/builder/m-1?parcours=revue&apres=phrase");
     expect(routerReplace).not.toHaveBeenCalled();
@@ -1239,3 +1247,32 @@ describe("Chef 03 / O05 — « Reprendre mon parcours depuis le début »", () =
   });
 });
 
+describe("UX-C — where the family is, and the summary's lines", () => {
+  const place = () => document.querySelector("[data-journey-place]") as HTMLElement;
+
+  it("names the rubrique on every screen; modification and rereading are said, the normal path is not", () => {
+    renderWithRoute();
+    expect(place().textContent).toBe("L'annonce de décès");
+    expect(place().dataset.journeyMode).toBe("create");
+    cleanup();
+    renderWithRoute("identity");
+    expect(place().textContent).toBe("Votre procheModification");
+  });
+
+  it("the question about the death notice is shown under the death notice", () => {
+    renderWithRoute("announcementChoice");
+    expect(place().dataset.journeyPlace).toBe("deathNotice");
+  });
+
+  it("the whole line of an answer opens it, says its state, and carries a pencil", async () => {
+    renderWithRoute();
+    openPanel();
+    openBlock("Votre proche");
+    const line = screen.getByRole("button", { name: "Modifier — Nom et dates" });
+    expect(line.textContent).toContain("Nom et dates");
+    expect(line.querySelector('[data-icon="edit"]')).not.toBeNull();
+    expect(document.getElementById(line.getAttribute("aria-describedby")!)!.textContent).toContain("Complétée");
+    fireEvent.click(line);
+    await waitFor(() => expect(routerPush).toHaveBeenCalled());
+  });
+});

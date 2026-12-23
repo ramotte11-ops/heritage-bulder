@@ -13,35 +13,62 @@
   text-align: center;
 }
 
+/* UX-C — one compact group of commands: the only primary action of a
+   screen is its own « Continuer ». */
 .navRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem 0.75rem;
+  gap: 0.125rem;
+  max-width: 100%;
+  padding: 0.125rem 0.25rem;
+  border: 1px solid var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-control);
+  background: var(--heritage-surface-card);
 }
 
-/* Discreet but clearly identifiable: a small outlined pill with a list
-   glyph, in the secondary ink of the Builder chrome. */
+/* UX-C — the rubrique of the screen, and what the family is doing there. */
+.place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.5rem;
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+  color: var(--heritage-accent-primary);
+}
+
+.mode {
+  padding: 0.0625rem 0.5rem;
+  border-radius: var(--heritage-radius-pill);
+  background: var(--heritage-surface-selected);
+  font-size: 0.75rem;
+  color: var(--heritage-text-primary);
+}
+
+/* « Sommaire »: its list glyph and its word, inside the group. */
 .entryButton {
   display: inline-flex;
   align-items: center;
   gap: 0.4375rem;
-  min-height: 2rem;
-  padding: 0.25rem 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-pill);
-  background: var(--heritage-surface-card);
+  min-height: 2.75rem;
+  padding: 0.25rem 0.625rem;
+  border: none;
+  border-radius: var(--heritage-radius-control);
+  background: none;
   font-family: var(--heritage-font-family-sans);
   font-weight: 600;
   font-size: 0.8125rem;
-  color: var(--heritage-text-secondary);
+  color: var(--heritage-text-primary);
   cursor: pointer;
-  transition: border-color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
 .entryButton:hover {
-  border-color: var(--heritage-border-selected);
+  background: var(--heritage-surface-selected);
 }
 
 /* UX-B — the neighbouring screen: a chevron on a phone, its word beside it
@@ -52,7 +79,7 @@
   justify-content: center;
   gap: 0.25rem;
   min-width: 2.5rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.25rem 0.5rem;
   border: none;
   background: none;
@@ -123,6 +150,8 @@
 .entryButton:focus-visible,
 .moveButton:focus-visible,
 .linkButton:focus-visible,
+.quietLink:focus-visible,
+.row:focus-visible,
 .actionButton:focus-visible,
 .resumeButton:focus-visible {
   outline: 2px solid var(--heritage-focus-ring);
@@ -164,6 +193,26 @@
   color: var(--heritage-text-primary);
   text-decoration: none;
   cursor: pointer;
+}
+
+/* A way out or a second choice: never competes with the main action. */
+.quietLink {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: none;
+  background: none;
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--heritage-accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  cursor: pointer;
+}
+
+.quietLink:disabled {
+  cursor: progress;
+  opacity: 0.7;
 }
 
 .linkButton:hover:not(:disabled) {
@@ -463,13 +512,65 @@
 }
 
 .screen {
+  border-top: 1px solid var(--heritage-border-soft);
+}
+
+/* One answer, one line; as a button, the whole line opens it. */
+.row {
   display: grid;
   grid-template-columns: 1.25rem 1fr auto;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2.75rem;
-  border-top: 1px solid var(--heritage-border-soft);
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.375rem 0;
+  border: none;
+  background: none;
+  font-family: inherit;
   font-size: 0.875rem;
+  color: inherit;
+  text-align: left;
+}
+
+button.row {
+  cursor: pointer;
+}
+
+button.row:hover:not(:disabled) {
+  background: var(--heritage-surface-selected);
+}
+
+button.row:disabled {
+  cursor: progress;
+}
+
+.rowEnd {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: var(--heritage-accent-primary);
+}
+
+.rowIcon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lockedNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--heritage-text-secondary);
 }
 
 .mark {
@@ -494,6 +595,10 @@
 
 .screenLabel {
   line-height: 1.35;
+}
+
+.screenLabel .status {
+  display: block;
 }
 
 /* T08's row: the saved ambiance, under the screen's name. */
@@ -533,7 +638,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .entryButton,
   .chevron {
     transition: none;
   }
@@ -565,9 +669,4 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-}
-
-/* The whole rubrique's command, apart from its list of answers. */
-.actionButton[data-edit-section] {
-  margin-bottom: 0.75rem;
 }

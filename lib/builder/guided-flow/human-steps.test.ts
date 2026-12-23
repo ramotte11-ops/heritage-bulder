@@ -25,13 +25,13 @@ const A00_YES: HumanFlowState = { A00: { status: "completed", answer: "yes" } };
 const REMOVED_STEP_IDS = ["T09", "T10", "P02", "P03", "V01"];
 
 const ANNOUNCEMENT_ORDER_NO_A04: StepId[] = [
-  "T03", "T04", "A00", "T05", "T06", "T07", "T08",
+  "T03", "T04", "T05", "A00", "T06", "T07", "T08",
   "A01", "A02", "A03", "A04", "A09", "A10", "A11", "A12", "A13", "A15", "A16",
   "P01", "P04", "V02", "V03", "V04",
 ];
 
 const ANNOUNCEMENT_ORDER_A04_YES: StepId[] = [
-  "T03", "T04", "A00", "T05", "T06", "T07", "T08",
+  "T03", "T04", "T05", "A00", "T06", "T07", "T08",
   "A01", "A02", "A03", "A04", "A05", "A06", "A07", "A14", "A08", "A09", "A10", "A11", "A12", "A13", "A15", "A16",
   "P01", "P04", "V02", "V03", "V04",
 ];
@@ -40,7 +40,7 @@ const ANNOUNCEMENT_ORDER_A04_YES: StepId[] = [
  * (A04), Traditions (A09, independent of A00 since Chef 03 / O03) and
  * every tribute section stay. */
 const NO_NOTICE_ORDER_NO_A04: StepId[] = [
-  "T03", "T04", "A00", "T05", "T06", "T07", "T08",
+  "T03", "T04", "T05", "A00", "T06", "T07", "T08",
   "A04", "A09", "A10", "A11", "A12", "A13", "A15", "A16",
   "P01", "P04", "V02", "V03", "V04",
 ];
@@ -57,7 +57,7 @@ describe("STEP_IDS / STEPS — structural guards on the UX-A config itself", () 
 
   it("matches the exact single-route order: common trunk, tribute sections, final trunk", () => {
     expect(STEP_IDS).toEqual([
-      "T03", "T04", "A00", "T05", "T06", "T07", "T08",
+      "T03", "T04", "T05", "A00", "T06", "T07", "T08",
       "A01", "A02", "A03", "A04", "A05", "A06", "A07", "A14", "A08", "A09", "A10", "A11", "A12", "A13", "A15", "A16",
       "P01", "P04", "V02", "V03", "V04",
     ]);
@@ -203,12 +203,23 @@ describe("T03 is the first step once T01 (and the Welcome) are done", () => {
 describe("Reprise — first incomplete step, explicit skip, non-applicable", () => {
   const flow = humanFlowDefinition();
 
-  it("resumes at the first genuinely incomplete step — A00, right after identity", () => {
+  it("resumes at the first genuinely incomplete step — the short phrase (T05), right after identity", () => {
     const state: HumanFlowState = {
       T03: { status: "completed" },
       T04: { status: "completed" },
     };
-    expect(firstIncompleteStep(flow, state)?.id).toBe("A00");
+    expect(firstIncompleteStep(flow, state)?.id).toBe("T05");
+    expect(firstIncompleteStep(flow, { ...state, T05: { status: "skipped" } })?.id).toBe("A00");
+  });
+
+  it("UX-C — a draft that answered A00 before the phrase resumes at the phrase, its answer kept", () => {
+    const state: HumanFlowState = {
+      T03: { status: "completed" },
+      T04: { status: "completed" },
+      A00: { status: "completed", answer: "no" },
+    };
+    expect(firstIncompleteStep(flow, state)?.id).toBe("T05");
+    expect(firstIncompleteStep(flow, { ...state, T05: { status: "skipped" } })?.id).toBe("T06");
   });
 
   it("does not re-propose an optional step explicitly skipped", () => {
@@ -285,7 +296,7 @@ describe("Previous/Next — skip non-applicable steps correctly", () => {
       T03: { status: "completed" },
       T04: { status: "completed" },
     };
-    expect(previousApplicableStep("A00", flow, state)?.id).toBe("T04");
+    expect(previousApplicableStep("T05", flow, state)?.id).toBe("T04");
   });
 
   it("previous() can return to an explicitly skipped earlier step", () => {
@@ -295,7 +306,7 @@ describe("Previous/Next — skip non-applicable steps correctly", () => {
       T04: { status: "skipped" },
       A00: { status: "skipped", answer: "later" },
     };
-    expect(previousApplicableStep("T05", flow, state)?.id).toBe("A00");
+    expect(previousApplicableStep("T06", flow, state)?.id).toBe("A00");
   });
 
   it("previous() from T03 (first step) is null", () => {
@@ -405,10 +416,10 @@ describe("A00 — the death-notice choice", () => {
   const flow = humanFlowDefinition();
   const step = (id: StepId) => STEPS.find((s) => s.id === id)!;
 
-  it("sits between identity (T04) and the Hero (T05), optional and skippable", () => {
+  it("sits between the short phrase (T05) and the photo (T06), optional and skippable", () => {
     const ids = STEPS.map((s) => s.id);
-    expect(ids.indexOf("A00")).toBe(ids.indexOf("T04") + 1);
-    expect(ids.indexOf("T05")).toBe(ids.indexOf("A00") + 1);
+    expect(ids.indexOf("A00")).toBe(ids.indexOf("T05") + 1);
+    expect(ids.indexOf("T06")).toBe(ids.indexOf("A00") + 1);
     expect(step("A00")).toMatchObject({ group: "common", required: false, skippable: true });
   });
 

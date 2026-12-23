@@ -116,23 +116,56 @@ describe("HeroCropStep — double cadrage 13-L2", () => {
     expect(screen.queryByText("Visible sur téléphone uniquement")).toBeNull();
   });
 
-  it("deux collections : deux onglets, deux outils indépendants, bande Desktop Épure", () => {
+  const framings = (view: { container: HTMLElement }) =>
+    [...view.container.querySelectorAll("[data-framing]")].map((node) => `${node.getAttribute("data-framing")}:${node.getAttribute("data-active")}`);
+
+  it("deux collections, mobile : « Cadrage 1 sur 2 » puis « Cadrage 2 sur 2 », deux outils indépendants, bande Desktop Épure", () => {
     const { localMedia } = ports();
-    hosted(<HeroCropStep mode="local" language="fr" content={CONTENT} collections={["intemporel", "epure"]} localMedia={localMedia} />, 2);
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Intemporel", "Épure"]);
-    expect(tabs[0].getAttribute("aria-selected")).toBe("true");
-    const panels = screen.getAllByRole("tabpanel", { hidden: true });
-    expect(panels.map((panel) => panel.getAttribute("data-active"))).toEqual(["true", "false"]);
-    fireEvent.click(tabs[1]);
-    expect(screen.getAllByRole("tabpanel", { hidden: true }).map((panel) => panel.getAttribute("data-active"))).toEqual(["false", "true"]);
+    const { view } = hosted(<HeroCropStep mode="local" language="fr" content={CONTENT} collections={["intemporel", "epure"]} localMedia={localMedia} />, 2);
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((node) => node.textContent)).toEqual([
+      "Cadrage 1 sur 2 Intemporel",
+      "Cadrage 2 sur 2 Épure",
+    ]);
+    expect(framings(view)).toEqual(["intemporel:true", "epure:false"]);
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    expect(framings(view)).toEqual(["intemporel:false", "epure:true"]);
+    expect(document.activeElement?.textContent).toBe("Cadrage 2 sur 2 Épure");
     const sliders = screen.getAllByRole("slider", { hidden: true });
     expect(sliders).toHaveLength(2);
     // Photo 3:2 : Intemporel 0,85 (marge Polaroid), Épure 0,86.
     expect(Number(sliders[0].getAttribute("min"))).toBe(0.85);
     expect(Number(sliders[1].getAttribute("min"))).toBeCloseTo(0.86, 9);
     expect(screen.getByText("Visible sur téléphone uniquement")).toBeTruthy();
-    expect(screen.getByText(/deux cadrages/)).toBeTruthy();
+  });
+
+  it("revenir au premier cadrage garde les deux réglages, et rien n'est validé avant le second « Continuer »", async () => {
+    const { localMedia, completeCrop } = ports();
+    const { view, done } = hosted(<HeroCropStep mode="local" language="fr" content={CONTENT} collections={["intemporel", "epure"]} localMedia={localMedia} />, 2);
+    const slider = (index: number) => screen.getAllByRole("slider", { hidden: true })[index] as HTMLInputElement;
+    fireEvent.change(slider(0), { target: { value: "1.3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    fireEvent.change(slider(1), { target: { value: "0.9" } });
+    fireEvent.click(screen.getByRole("button", { name: "Revenir au premier cadrage" }));
+    expect(framings(view)).toEqual(["intemporel:true", "epure:false"]);
+    expect([slider(0).value, slider(1).value]).toEqual(["1.3", "0.9"]);
+    expect(completeCrop).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await waitFor(() => expect(done).toHaveBeenCalledOnce());
+    expect(completeCrop).toHaveBeenCalledWith(expect.objectContaining({ zoom: 1.3 }), expect.any(Number), {
+      epure: expect.objectContaining({ zoom: 0.9 }),
+    });
+  });
+
+  it("Desktop : les deux cadrages côte à côte, un seul « Continuer » les valide", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const { localMedia, completeCrop } = ports();
+    const { done } = hosted(<HeroCropStep mode="local" language="fr" content={CONTENT} collections={["intemporel", "epure"]} localMedia={localMedia} />, 2);
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await waitFor(() => expect(done).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("button", { name: "Revenir au premier cadrage" })).toBeNull();
+    expect(completeCrop).toHaveBeenCalledWith(NEUTRAL, 2, { epure: EPURE_DEFAULT });
   });
 
   it("aucun aperçu du Hero pendant le cadrage : ni nom, ni Hero, ni ambiance", () => {
@@ -157,6 +190,7 @@ describe("HeroCropStep — double cadrage 13-L2", () => {
   it("Continuer sans rien toucher enregistre les deux prépositionnements", async () => {
     const { localMedia, completeCrop } = ports();
     const { done } = hosted(<HeroCropStep mode="local" language="fr" content={CONTENT} collections={["intemporel", "epure"]} localMedia={localMedia} />, 2);
+    fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
     await waitFor(() => expect(done).toHaveBeenCalledOnce());
     expect(completeCrop).toHaveBeenCalledWith(NEUTRAL, 2, { epure: EPURE_DEFAULT });

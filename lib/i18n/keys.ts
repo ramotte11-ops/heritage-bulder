@@ -57,11 +57,9 @@
  * human, local date errors section 19 of the mission brief asks for —
  * never a technical message. `dataUnavailable` is the one notice shown
  * instead of the form when the stored Hero is corrupted (never silently
- * treated as empty — mission brief section 10). PAGE B's title/subtitle
- * each have an `Announcement`/`Remembrance` variant: the mission brief
- * is explicit that only the WORDING may depend on editorial context
- * (section 7), never the Hero's stored shape — both variants persist
- * into the exact same `shortPhrase` field. PAGE B's own CTA reuses
+ * treated as empty — mission brief section 10). PAGE B's copy is
+ * `phraseTitle`/`phraseSubtitle`, whatever A00 says (UX-C: the phrase now
+ * comes first), with `phraseHint` as its optional/length reminder. PAGE B's own CTA reuses
  * `common.continue`, same as PAGE A.
  *
  * Mission 033 adds `hero.photo*` for PAGE C (T06, the Hero photo
@@ -119,8 +117,8 @@
  * literal heading wording instead — two different UI moments for the same
  * underlying `DeathNoticePrecisionField`, never silently merged into one
  * key whose wording would be wrong in one of the two places.
- * `editAnnouncement`/`editPrecisions` are A03's own "Modifier l'annonce"/
- * "Modifier les précisions" links back to A01/A02 — distinct from
+ * `editNotice` (« Modifier mon avis de décès », UX-C) opens A03's own two
+ * links back to A01/A02 (`editNoticeText`/`editNoticeDetails`) — distinct from
  * `common.back`, which names no destination. `previewSkinUnavailable` is
  * the skin guard's own notice: shown instead of the Intemporel renderer
  * for any `memorial.skin` this A03 has no real renderer for yet — honest
@@ -224,13 +222,11 @@ export const TRANSLATION_KEYS = [
   "welcome.intro",
   "welcome.reassurance",
   "welcome.cta",
-  // A00 — choix de l'annonce de décès (après l'identité, avant le Hero).
+  // A00 — choix de l'annonce de décès (après la courte phrase, avant la photo).
   "announcementChoice.title",
   "announcementChoice.subtitle",
   "announcementChoice.yesTitle",
   "announcementChoice.yesDescription",
-  "announcementChoice.noTitle",
-  "announcementChoice.noDescription",
   "announcementChoice.laterTitle",
   "announcementChoice.laterDescription",
   "announcementChoice.changeLater",
@@ -269,11 +265,9 @@ export const TRANSLATION_KEYS = [
   "resume.rereadHint",
   "resume.previewFinished",
   "resume.previewFinishedGuest",
-  "resume.previewFinishedHint",
   "resume.previewChanges",
   "resume.previewChangesHint",
   "resume.previewPublished",
-  "resume.previewPublishedHint",
   "resume.continuePublished",
   "journey.open",
   "journey.title",
@@ -285,7 +279,6 @@ export const TRANSLATION_KEYS = [
   "journey.revisingAndBack",
   "journey.revisingSection",
   "journey.revisingFromPreview",
-  "journey.revisingStyleFromPreview",
   "journey.backToPreview",
   "journey.review",
   "journey.continueHere",
@@ -315,6 +308,9 @@ export const TRANSLATION_KEYS = [
   "journey.deathNoticeHiddenNote",
   "journey.ceremonyDeferredNote",
   "journey.lockedAfterPublication",
+  "journey.locked",
+  "journey.mode.edit",
+  "journey.mode.reread",
   // Chef 03 / O05 — « Reprendre mon parcours depuis le début ».
   "journey.fullReviewStart",
   "journey.fullReviewNotice",
@@ -390,10 +386,9 @@ export const TRANSLATION_KEYS = [
   "hero.dateInvalid",
   "hero.chronologyImpossible",
   "hero.dataUnavailable",
-  "hero.phraseTitleAnnouncement",
-  "hero.phraseSubtitleAnnouncement",
-  "hero.phraseTitleRemembrance",
-  "hero.phraseSubtitleRemembrance",
+  "hero.phraseTitle",
+  "hero.phraseSubtitle",
+  "hero.phraseHint",
   // Mission 033 — PAGE C (T06 photo Hero).
   "hero.photoTitle",
   "hero.photoSubtitle",
@@ -423,7 +418,8 @@ export const TRANSLATION_KEYS = [
   "hero.cropReset",
   "hero.cropChangePhoto",
   "hero.cropDoubleSubtitle",
-  "hero.cropCollectionsLabel",
+  "hero.cropCounter",
+  "hero.cropBackToFirst",
   "hero.collectionIntemporel",
   "hero.collectionEpure",
   "hero.cropPhoneOnly",
@@ -436,13 +432,12 @@ export const TRANSLATION_KEYS = [
   "hero.revealOtherCollection",
   "hero.revealNamedCollection",
   "hero.revealAdjustPhoto",
-  "hero.revealConfirmCollection",
   "hero.changeStyle",
   "hero.changeStyleCancel",
   "hero.changeStyleConfirm",
-  "preview.compareOther",
-  "preview.compareNamed",
-  "preview.compareBack",
+  "preview.back",
+  "preview.collection",
+  "preview.ambiance",
   "preview.compareNotice",
   "preview.compareAdopt",
   // Mission 035 — PAGE E (T08, Hero reveal).
@@ -451,7 +446,6 @@ export const TRANSLATION_KEYS = [
   "hero.ambianceLabel",
   "hero.ambianceLight",
   "hero.ambianceDark",
-  "hero.revealConfirm",
   // Mission 039 — A01 (l'annonce) and A02 (précisions facultatives).
   "deathNotice.announcementTitle",
   "deathNotice.announcementSubtitle",
@@ -470,6 +464,11 @@ export const TRANSLATION_KEYS = [
   "deathNotice.precisionsFieldQuote",
   "deathNotice.precisionsFieldOther",
   "deathNotice.precisionsSkip",
+  "deathNotice.precisionsHintLocation",
+  "deathNotice.precisionsHintFamilyMessage",
+  "deathNotice.precisionsHintThought",
+  "deathNotice.precisionsHintQuote",
+  "deathNotice.precisionsHintOther",
   // Mission 039B — A03 (aperçu de l'avis de décès).
   "deathNotice.previewTitle",
   "deathNotice.blockLocation",
@@ -477,8 +476,10 @@ export const TRANSLATION_KEYS = [
   "deathNotice.blockThought",
   "deathNotice.blockQuote",
   "deathNotice.blockOther",
-  "deathNotice.editAnnouncement",
-  "deathNotice.editPrecisions",
+  "deathNotice.noticeTitle",
+  "deathNotice.editNotice",
+  "deathNotice.editNoticeText",
+  "deathNotice.editNoticeDetails",
   "deathNotice.previewSkinUnavailable",
   "deathNotice.reviewedContinue",
   // Mission 040 — A04 (moment prévu ?) and A05-A08 (informations cérémonie).

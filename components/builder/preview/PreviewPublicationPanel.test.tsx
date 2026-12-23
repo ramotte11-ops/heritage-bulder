@@ -224,7 +224,7 @@ describe("PreviewPublicationPanel — outcomes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
     expect(await screen.findByText("Votre hommage est déjà publié.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Revenir à la création" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retour à la création" }));
     expect(onBackToCreation).toHaveBeenCalledOnce();
   });
 
@@ -235,7 +235,7 @@ describe("PreviewPublicationPanel — outcomes", () => {
     expect(await screen.findByText("Votre hommage est publié.")).toBeTruthy();
     expect(reload).toHaveBeenCalledOnce();
     expect(screen.getByRole("link", { name: "Retour à mon espace famille" }).getAttribute("href")).toBe("/owner");
-    fireEvent.click(screen.getByRole("button", { name: "Revenir à la création" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retour à la création" }));
     expect(onBackToCreation).toHaveBeenCalledOnce();
   });
 

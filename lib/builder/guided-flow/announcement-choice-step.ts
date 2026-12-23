@@ -6,15 +6,16 @@ import { A00_ANSWERS, isAnnouncementVisible, resolveA00Record, type A00Answer } 
 import { heroStepProgress, needsPageA } from "./hero-step";
 
 /**
- * A00 — "Souhaitez-vous également publier une annonce de décès ?"
+ * A00 — "Souhaitez-vous préparer une annonce de décès ?"
  *
- * Asked once, right after identity (PAGE A) and before the Hero, of
+ * Asked once, after the short phrase (PAGE B) and before the photo, of
  * every family (B02-L2: no editorial-context choice any more). Three distinct, persisted answers in
  * `content.guidedFlow.A00` (the same bag every step writes through,
  * protected by B02-L1):
  *
  *   - "yes"   → `{ status: "completed", answer: "yes" }`: A01-A03 apply;
- *   - "no"    → `{ status: "completed", answer: "no" }`;
+ *   - "no"    → `{ status: "completed", answer: "no" }` — no longer offered
+ *               (UX-C), still read as before in the drafts that hold it;
  *   - "later" → `{ status: "skipped", answer: "later" }`: decided later,
  *               never re-proposed automatically.
  *
