@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { useStepDone } from "./journey/journey-context";
+import { useStepDetour, useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import type { MemorialContent } from "@/types/memorial";
 import type { Media } from "@/types/media";
@@ -77,7 +77,7 @@ export interface AuthenticatedHeroCropStepProps extends HeroCropStepCommonProps 
 
 interface LocalHeroCropStepProps extends HeroCropStepCommonProps {
   mode: "local";
-  localMedia: LocalHeroCropPort;
+  localMedia: LocalHeroCropPort & { progress?: number };
 }
 
 export type HeroCropStepProps = AuthenticatedHeroCropStepProps | LocalHeroCropStepProps;
@@ -199,6 +199,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
   const saveDraft = useRevisionedDraftPersist(props.mode === "local" ? undefined : props.persist);
   const revisionCoordinator = useDraftRevisionCoordinator();
   const stepDone = useStepDone();
+  const openStep = useStepDetour();
   const tabsId = useId();
 
   const [content, setContent] = useState(initialContent);
@@ -273,6 +274,15 @@ export function HeroCropStep(props: HeroCropStepProps) {
     try {
       await flush();
     } catch {
+      setSubmitError(true);
+      setIsReturning(false);
+      return;
+    }
+
+    // UX-A — the photo stays the validated one until another replaces it.
+    const detour = await openStep("photo");
+    if (detour === "opened") return;
+    if (detour === "failed") {
       setSubmitError(true);
       setIsReturning(false);
       return;
@@ -395,7 +405,9 @@ export function HeroCropStep(props: HeroCropStepProps) {
       : collection === "intemporel" ? localCrop : localEpureCrop;
     return stored ?? DEFAULT_CROP[collection];
   };
-  const progress = heroStepProgress(content, read.hero);
+  // UX-A — a local host knows its own photo, which `content` does not hold.
+  const localProgress = props.mode === "local" ? props.localMedia.progress : undefined;
+  const progress = localProgress ?? heroStepProgress(content, read.hero);
   const renderImage = (geometry: HeroCropWindowGeometry, eager: boolean) => {
     const style = {
       left: `${geometry.leftPercent}%`,

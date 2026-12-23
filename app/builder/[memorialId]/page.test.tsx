@@ -4,6 +4,14 @@ import path from "node:path";
 import type { MemorialContent, MemorialVersion, StoredMemorialConfig } from "@/types/memorial";
 import { deathNoticePreviewFingerprint } from "@/lib/builder/guided-flow/death-notice-step";
 import { currentJourneyScreen, type JourneyScreenId } from "@/lib/builder/guided-flow/journey";
+import {
+  HOME,
+  afterSave,
+  openAnswer,
+  openSection,
+  serializeNavigation,
+  type NavigationClaim,
+} from "@/lib/builder/guided-flow/navigation";
 
 /**
  * Mission 021 — the real Builder entry point.
@@ -3025,7 +3033,7 @@ describe("BuilderMemorialPage — granted access", () => {
       expect(BuilderShell).not.toHaveBeenCalled();
       });
 
-      it("Builder continuity — past A12 with no slug yet, lands on the Guided Flow pause: no dead end, no BuilderShell, progress still < 1", async () => {
+      it("Builder continuity — past A12 with no slug yet, lands on the Guided Flow pause: no dead end, no BuilderShell, progress complete", async () => {
         getHeritageActor.mockResolvedValue(OWNER_ACTOR);
         authorizeMemorialForRequest.mockResolvedValue({
           status: "granted",
@@ -3057,10 +3065,8 @@ describe("BuilderMemorialPage — granted access", () => {
         expect(result.type).not.toBe(PersonSheetStep);
         expect(BuilderShell).not.toHaveBeenCalled();
         expect(result.props.language).toBe("fr");
-        // A13 and the final trunk are still ahead on the real route: the
-        // pause never claims the flow is finished.
-        expect(result.props.progress).toBeGreaterThan(0);
-        expect(result.props.progress).toBeLessThan(1);
+        // UX-A — only screens that exist and apply count: all are treated.
+        expect(result.props.progress).toBe(1);
         expect(JSON.stringify(result)).not.toContain("doit encore être configuré");
       });
 
@@ -3423,6 +3429,50 @@ describe("BuilderMemorialPage — granted access", () => {
       resumeWith(variant({ A00: { status: "completed", answer: "no" } }));
       const raw = await callPageRaw(MEMORIAL_ID, { etape: "identity", rubrique: "deathNotice" });
       expect(raw.props.journey.snapshot.revising).toBeNull();
+    });
+
+    describe("UX-A — the common navigation engine on the route", () => {
+      type Raw = Awaited<ReturnType<typeof callPageRaw>>;
+      const snapshotOf = (raw: Raw) => raw.props.journey.snapshot;
+      const queryOf = (claim: NavigationClaim) => Object.fromEntries(new URLSearchParams(serializeNavigation(claim)));
+
+      it("a whole rubrique: screen after screen, then its list — a reload keeps the step, nothing written", async () => {
+        resumeWith(REAL_DRAFT);
+        const seen: string[] = [];
+        let claim = openSection("ceremony");
+        for (let i = 0; i < 20; i += 1) {
+          const raw = await callPageRaw(MEMORIAL_ID, queryOf(claim));
+          const { revising, navigation, reviewingSection } = snapshotOf(raw);
+          if (revising === null) {
+            expect(reviewingSection).toBe("ceremony");
+            break;
+          }
+          seen.push(revising);
+          expect(raw.props.children.type).toBe(COMPONENT_FOR[revising as JourneyScreenId]);
+          const again = await callPageRaw(MEMORIAL_ID, queryOf(navigation.claim));
+          expect(snapshotOf(again).revising).toBe(revising);
+          claim = afterSave(navigation.claim);
+        }
+        expect(seen[0]).toBe("ceremonyMoment");
+        expect(new Set(seen).size).toBe(seen.length);
+        expect(saveDraftAction).not.toHaveBeenCalled();
+      });
+
+      it("published: « Précédent » and a whole rubrique step over every locked screen", async () => {
+        resumeWith(REAL_DRAFT, { ...PAST_EVERYTHING, status: "published" });
+        const person = await callPageRaw(MEMORIAL_ID, queryOf(openSection("person")));
+        expect(snapshotOf(person).revising).toBe("phrase");
+        expect(snapshotOf(person).navigation.previous).toBeNull();
+      });
+
+      it("one answer opened from another goes back to it, not to the list", async () => {
+        resumeWith(REAL_DRAFT);
+        const from = openAnswer(HOME, "announcementPreview");
+        const raw = await callPageRaw(MEMORIAL_ID, queryOf(openAnswer(from, "announcementText", { returnHere: true })));
+        expect(raw.props.children.type).toBe(DeathNoticeAnnouncementStep);
+        const back = await callPageRaw(MEMORIAL_ID, queryOf(afterSave(snapshotOf(raw).navigation.claim)));
+        expect(snapshotOf(back).revising).toBe("announcementPreview");
+      });
     });
 
     describe("Chef 03 / O05 — the full review (?parcours=revue)", () => {

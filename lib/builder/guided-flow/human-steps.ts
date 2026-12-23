@@ -1,4 +1,4 @@
-import type { FlowDefinition, FlowState, StepDefinition, StepRecord } from "./engine";
+import { guidedFlowProgress, type FlowDefinition, type FlowState, type StepDefinition, type StepRecord } from "./engine";
 
 /**
  * Mission 025 — the canonical UX-A step configuration for a human
@@ -256,6 +256,34 @@ export function humanFlowDefinition(): FlowDefinition<StepId, StepGroup> {
     steps: STEPS,
     activeGroups: ["common", "announcement", "final"],
   };
+}
+
+/**
+ * UX-A — the steps the progress bar counts: those that exist and may
+ * really be asked of this family.
+ *
+ * - the `final` group (P01-V04) has no screen: counting it kept a finished
+ *   tribute at about 82 %;
+ * - the steps behind A00 and A04 count until their question is answered,
+ *   then only if they apply. Answering « Oui » therefore never moves the
+ *   bar back; « Non » moves it on.
+ */
+const PROGRESS_FLOW: FlowDefinition<StepId, StepGroup> = {
+  steps: STEPS.map((step) => {
+    if (step.isApplicable === isAnnouncementVisible) {
+      return { ...step, isApplicable: (state) => resolveA00Record(state) === undefined || isAnnouncementVisible(state) };
+    }
+    if (step.isApplicable === isA04AnsweredYes) {
+      return { ...step, isApplicable: (state) => state.A04 === undefined || isA04AnsweredYes(state) };
+    }
+    return step;
+  }),
+  activeGroups: ["common", "announcement"],
+};
+
+/** 0 to 1 — 1 once every step this family is concerned with is treated. */
+export function builderProgress(state: HumanFlowState): number {
+  return guidedFlowProgress(PROGRESS_FLOW, state);
 }
 
 /**

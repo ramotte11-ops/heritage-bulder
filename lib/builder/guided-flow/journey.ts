@@ -2,6 +2,7 @@ import type { SectionId } from "@/config/sections";
 import type { MemorialContent } from "@/types/memorial";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
 import type { StepRecord } from "./engine";
+import type { NavigationSnapshot } from "./navigation";
 import {
   isPageBComplete,
   isPageCComplete,
@@ -253,7 +254,7 @@ const LOCKED_SCREEN_PASSAGE: Partial<Record<JourneyScreenId, { step: string; rec
  * every screen still renders — and every save is still decided on — the
  * real draft. Without locks, the content itself.
  */
-function routingContent(content: MemorialContent, locks: JourneyLocks): MemorialContent {
+export function routingContent(content: MemorialContent, locks: JourneyLocks): MemorialContent {
   if (locks.length === 0) return content;
   let flow = readGuidedFlowState(content);
   let changed = false;
@@ -346,6 +347,9 @@ export interface JourneySnapshot {
    * revised screen is one step of the full, ordered review; once saved,
    * the next one follows (`nextReviewScreen`). */
   review: boolean;
+  /** UX-A — the position and its neighbours (navigation.ts), which every
+   * move starts from. Absent → a host without the engine (the QG demo). */
+  navigation?: NavigationSnapshot;
 }
 
 /**
@@ -472,10 +476,11 @@ export function resolveReviewingSection(
   content: MemorialContent,
   raw: unknown,
   locks: JourneyLocks = [],
+  overrides?: JourneyOverrides,
 ): JourneySection | null {
   if (typeof raw !== "string" || !JOURNEY_SECTIONS.includes(raw as JourneySection)) return null;
   const section = raw as JourneySection;
-  return resolveJourneyScreens(content, undefined, locks).some((screen) => screen.section === section && screen.accessible)
+  return resolveJourneyScreens(content, overrides, locks).some((screen) => screen.section === section && screen.accessible)
     ? section
     : null;
 }
@@ -491,9 +496,10 @@ export function resolveRevisionTarget(
   content: MemorialContent,
   raw: unknown,
   locks: JourneyLocks = [],
+  overrides?: JourneyOverrides,
 ): JourneyScreenId | null {
   if (!isJourneyScreenId(raw)) return null;
-  const state = resolveJourneyScreens(content, undefined, locks).find((s) => s.id === raw);
+  const state = resolveJourneyScreens(content, overrides, locks).find((s) => s.id === raw);
   if (state === undefined || !state.accessible || state.status === "current") return null;
   return raw;
 }
@@ -521,8 +527,9 @@ export function resolveRevisionContext(
   rawScreen: unknown,
   rawSection: unknown,
   locks: JourneyLocks = [],
+  overrides?: JourneyOverrides,
 ): { screen: JourneyScreenId; section: JourneySection } | null {
-  const screen = resolveRevisionTarget(content, rawScreen, locks);
+  const screen = resolveRevisionTarget(content, rawScreen, locks, overrides);
   if (screen === null) return null;
   const section = journeySectionForScreen(screen);
   if (rawSection === undefined || rawSection === section) return { screen, section };

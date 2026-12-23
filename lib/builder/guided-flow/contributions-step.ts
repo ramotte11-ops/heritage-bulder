@@ -6,9 +6,9 @@ import {
   writeContributionsSettings,
   type ContributionsFeatures,
 } from "@/lib/memorial/contributions/contributions-settings";
-import { guidedFlowProgress, type StepRecord } from "./engine";
+import type { StepRecord } from "./engine";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
-import { humanFlowDefinition } from "./human-steps";
+import { builderProgress } from "./human-steps";
 import { resolveHeroFlowState } from "./hero-step";
 import { isA13Resolved } from "./gallery-step";
 
@@ -51,7 +51,7 @@ export function needsA15(content: MemorialContent): boolean {
 }
 
 export function contributionsStepProgress(content: MemorialContent): number {
-  return guidedFlowProgress(humanFlowDefinition(), resolveHeroFlowState(content, readHero(content)));
+  return builderProgress(resolveHeroFlowState(content, readHero(content)));
 }
 
 export type ContributionsStepWriteResult = { ok: true; content: MemorialContent } | { ok: false; reason: "corrupted" };

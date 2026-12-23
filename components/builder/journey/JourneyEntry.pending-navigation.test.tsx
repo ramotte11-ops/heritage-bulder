@@ -14,6 +14,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Suspense, startTransition, use, useEffect, useState, type ReactNode } from "react";
 import type { MemorialContent } from "@/types/memorial";
+import type { GuestJourneyMoves } from "@/components/builder/guest/GuestJourneyProvider";
+import { HOME, openAnswer } from "@/lib/builder/guided-flow/navigation";
 import { resolveJourney } from "@/lib/builder/guided-flow/journey";
 import { commitA00 } from "@/lib/builder/guided-flow/announcement-choice-step";
 import { fullAnnouncement, throughA02, throughA03 } from "@/lib/memorial/assembly/test-fixtures";
@@ -482,10 +484,7 @@ describe("Mission 04-D — FR / EN / ES", () => {
 describe("Mission 04-D — instant moves keep their behaviour (guest Builder)", () => {
   function mountGuest(snapshot: ReturnType<typeof resolveJourney>) {
     const moves = {
-      openScreen: vi.fn(),
-      resume: vi.fn(),
-      finishReview: vi.fn(),
-      startReview: vi.fn(),
+      navigate: vi.fn<GuestJourneyMoves["navigate"]>(),
       finishStep: vi.fn(),
     };
     render(
@@ -505,8 +504,8 @@ describe("Mission 04-D — instant moves keep their behaviour (guest Builder)", 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Revoir — Nom et dates" }));
     });
-    expect(moves.openScreen).toHaveBeenCalledOnce();
-    expect(moves.openScreen).toHaveBeenCalledWith("identity", false, undefined);
+    expect(moves.navigate).toHaveBeenCalledOnce();
+    expect(moves.navigate.mock.calls[0][0](HOME)).toEqual(openAnswer(HOME, "identity"));
     expect(dialog()).toBeNull();
     expect(screen.queryAllByRole("status")).toEqual([]);
     expect(document.activeElement).toBe(entryButton());
@@ -518,7 +517,8 @@ describe("Mission 04-D — instant moves keep their behaviour (guest Builder)", 
     await act(async () => {
       fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reprendre où j'en étais" }));
     });
-    expect(moves.resume).toHaveBeenCalledOnce();
+    expect(moves.navigate).toHaveBeenCalledOnce();
+    expect(moves.navigate.mock.calls[0][0](openAnswer(HOME, "identity"))).toEqual(HOME);
     expect(dialog()).toBeNull();
     expect(screen.queryAllByRole("status")).toEqual([]);
     expect(document.activeElement).toBe(entryButton());

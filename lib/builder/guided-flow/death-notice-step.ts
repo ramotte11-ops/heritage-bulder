@@ -2,7 +2,6 @@ import type { MemorialContent } from "@/types/memorial";
 import type { DeathNoticeContent, DeathNoticePrecisions } from "@/types/death-notice";
 import {
   inspectDeathNotice,
-  readDeathNotice,
   setDeathNoticeAnnouncementText,
   setDeathNoticePrecision,
   writeDeathNotice,
@@ -10,9 +9,10 @@ import {
   type DeathNoticeValidationReason,
 } from "@/lib/memorial/death-notice";
 import { inspectHero, readHero } from "@/lib/memorial/hero";
-import { guidedFlowProgress, type StepRecord } from "./engine";
+import type { StepRecord } from "./engine";
+import { deathNoticePreviewFingerprint, fnv1aHash } from "./death-notice-fingerprint";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
-import { humanFlowDefinition } from "./human-steps";
+import { builderProgress } from "./human-steps";
 import { resolveHeroFlowState } from "./hero-step";
 
 /**
@@ -155,7 +155,7 @@ export function needsA02(content: MemorialContent): boolean {
  */
 export function deathNoticeStepProgress(content: MemorialContent): number {
   const hero = readHero(content);
-  return guidedFlowProgress(humanFlowDefinition(), resolveHeroFlowState(content, hero));
+  return builderProgress(resolveHeroFlowState(content, hero));
 }
 
 // ---------------------------------------------------------------------
@@ -314,46 +314,7 @@ export function skipA02(content: MemorialContent): DeathNoticeFieldWriteResult {
  * precisions actually contain.
  */
 
-/** A small, deterministic, non-cryptographic string hash (FNV-1a,
- * 32-bit) — an equality fingerprint, not a security boundary. Returns a
- * fixed-width lowercase hex string. Exported so A09's confirmation
- * (traditions-step.ts, Chef 03 / O03) reuses this exact, proven
- * mechanism rather than a second hash. */
-export function fnv1aHash(input: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
-}
-
-/**
- * The exact fingerprint `commitA03` stores and `isA03Complete` compares
- * against — see this section's own docstring for the closed field list
- * and why a hash, not the raw content, is stored. Exported so a caller
- * that needs to construct an already-verified A03 fixture (this module's
- * own tests, app/builder/[memorialId]/page.test.tsx) can compute the exact
- * same value rather than guessing or duplicating this logic.
- */
-export function deathNoticePreviewFingerprint(content: MemorialContent): string {
-  const hero = readHero(content);
-  const deathNotice = readDeathNotice(content);
-  const payload = JSON.stringify({
-    displayName: hero.displayName,
-    birth: hero.birth,
-    death: hero.death,
-    announcementText: deathNotice.announcementText,
-    precisions: {
-      generalLocation: deathNotice.precisions.generalLocation,
-      familyMessage: deathNotice.precisions.familyMessage,
-      thought: deathNotice.precisions.thought,
-      quote: deathNotice.precisions.quote,
-      other: deathNotice.precisions.other,
-    },
-  });
-  return fnv1aHash(payload);
-}
+export { deathNoticePreviewFingerprint, fnv1aHash };
 
 /** A03's real persisted outcome: has the family explicitly verified A03
  * for the content EXACTLY as it stands right now? A stored `"completed"`

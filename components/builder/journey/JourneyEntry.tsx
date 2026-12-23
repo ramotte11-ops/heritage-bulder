@@ -233,13 +233,22 @@ export function JourneyRevisingNotice() {
   return <RevisingNotice journey={journey} />;
 }
 
+/** UX-A — what « Continuer » will really do from here. */
+function revisingText(journey: JourneyNavigation): TranslationKey {
+  const claim = journey.snapshot.navigation?.claim;
+  if (claim?.intent === "section") return "journey.revisingSection";
+  return claim !== undefined && (claim.intent === "continue" || claim.origin !== null)
+    ? "journey.revisingAndBack"
+    : "journey.revising";
+}
+
 function RevisingNotice({ journey }: { journey: JourneyNavigation }) {
   const guard = useGuardedNavigation(journey);
   // Opened from the Preview (« Changer l'ambiance »): both ways lead back to it.
   const fromPreview = journey.returnToPreview === true;
   // Chef 03 / O05 — a step of the full review: said so, with the way out.
   const review = journey.snapshot.review;
-  const text: TranslationKey = review ? "journey.fullReviewNotice" : fromPreview ? "journey.revisingFromPreview" : "journey.revising";
+  const text = review ? "journey.fullReviewNotice" : fromPreview ? "journey.revisingFromPreview" : revisingText(journey);
   const way: TranslationKey = review ? "journey.fullReviewFinish" : fromPreview ? "journey.backToPreview" : "journey.resume";
   return (
     <div className={styles.revising} data-full-review={review || undefined}>

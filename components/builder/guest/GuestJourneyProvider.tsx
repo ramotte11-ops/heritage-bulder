@@ -3,11 +3,19 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Language } from "@/config/languages";
 import type { CollectionId, SkinVariant } from "@/config/skins";
-import type { JourneyScreenId, JourneySection, JourneySnapshot } from "@/lib/builder/guided-flow/journey";
+import type { JourneySnapshot } from "@/lib/builder/guided-flow/journey";
+import {
+  HOME,
+  leave,
+  openAnswer,
+  openReview,
+  openSection,
+  type NavigationClaim,
+} from "@/lib/builder/guided-flow/navigation";
 import { PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
 import { applyBeforeUnloadGuard } from "@/lib/builder/use-autosave";
 import { useDraftRevisionCoordinator } from "@/lib/builder/draft-revision";
-import { JourneyContext, type JourneyNavigation } from "@/components/builder/journey/journey-context";
+import { JourneyContext, type JourneyNavigation, type NavigationOptions } from "@/components/builder/journey/journey-context";
 import {
   createPendingInputRegistry,
   hasIncompleteNativeInput,
@@ -17,11 +25,8 @@ import {
 /** The guest runtime's local moves — its stand-ins for the route's
  * `?etape=` / `?rubrique=` / `?apercu=1` navigations. */
 export interface GuestJourneyMoves {
-  openScreen: (id: JourneyScreenId, returnToPreview: boolean, section?: JourneySection) => void;
-  resume: () => void;
-  finishReview: () => void;
-  /** Chef 03 / O05 — « Reprendre mon parcours depuis le début ». */
-  startReview?: () => void;
+  /** Shows the position `next` gives from the present one. */
+  navigate: (next: (from: NavigationClaim) => NavigationClaim) => void;
   finishStep: () => void;
 }
 
@@ -84,42 +89,43 @@ export function GuestJourneyProvider({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [pendingInputs]);
 
-  const value = useMemo<JourneyNavigation>(() => ({
+  const value = useMemo<JourneyNavigation>(() => {
+    /** Saves, then moves — in the caller's transition when `options` has one. */
+    async function move(
+      next: (from: NavigationClaim) => NavigationClaim,
+      options: NavigationOptions = {},
+    ): Promise<boolean> {
+      if (!(await canLeaveCurrentScreen())) return false;
+      const navigate = () => moves.navigate(next);
+      if (options.startTransition) options.startTransition(navigate);
+      else navigate();
+      return true;
+    }
+    const { previous = null, next = null } = snapshot.navigation ?? {};
+    return {
     language,
     snapshot,
     skinVariant,
     ...(collections === undefined ? {} : { collections }),
     returnToPreview,
     backNavigationFailed: false,
-    async openScreen(id, options = {}) {
-      if (!(await canLeaveCurrentScreen())) return false;
-      const navigate = () => moves.openScreen(id, options.returnToPreview === true, options.section);
-      if (options.startTransition) options.startTransition(navigate);
-      else navigate();
-      return true;
-    },
-    async resume() {
-      if (!(await canLeaveCurrentScreen())) return false;
-      moves.resume();
-      return true;
-    },
-    async finishReview() {
-      if (!(await canLeaveCurrentScreen())) return false;
-      moves.finishReview();
-      return true;
-    },
-    ...(moves.startReview === undefined
-      ? {}
-      : {
-          async startReview() {
-            if (!(await canLeaveCurrentScreen())) return false;
-            moves.startReview!();
-            return true;
-          },
-        }),
+    openScreen: (id, options = {}) =>
+      move((from) => openAnswer(from, id, {
+        section: options.section,
+        preview: options.returnToPreview,
+        returnHere: options.returnHere,
+      }), options),
+    openSection: (section, options) => move(() => openSection(section), options),
+    goPrevious: previous === null ? null : (options) => move(() => previous, options),
+    goNext: next === null ? null : (options) => move(() => next, options),
+    // Instant moves: the panel closes right after them (`useGuardedNavigation`).
+    resume: () => move(leave),
+    finishReview: () => move(() => HOME),
+    startReview: () => move(openReview),
     finishStep: moves.finishStep,
     hasPendingInput: () => pendingInputs.hasPending() || hasIncompleteNativeInput(),
-  }), [language, snapshot, skinVariant, collections, returnToPreview, moves, pendingInputs, canLeaveCurrentScreen]);
+    };
+  }, [language, snapshot, skinVariant, collections, returnToPreview, moves, pendingInputs, canLeaveCurrentScreen]);
 
   return (
     <PendingInputRegistryContext.Provider value={pendingInputs}>

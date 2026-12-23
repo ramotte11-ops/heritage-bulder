@@ -1,13 +1,17 @@
 import {
   journeySectionForScreen,
-  nextReviewScreen,
   resolveJourney,
-  resolveJourneyScreens,
   type JourneyOverrides,
   type JourneyScreenId,
   type JourneySection,
   type JourneySnapshot,
 } from "@/lib/builder/guided-flow/journey";
+import {
+  HOME,
+  resolveNavigation,
+  type NavigationClaim,
+  type NavigationState,
+} from "@/lib/builder/guided-flow/navigation";
 import type { GuestDraftV3 } from "./guest-draft-v3";
 import {
   resolveGuestBuilderStage,
@@ -72,40 +76,9 @@ export function resolveGuestJourney(
   return resolveJourney(draft.content, revising, reviewingSection, guestJourneyOverrides(draft));
 }
 
-/** Same rule as the route's `resolveRevisionTarget`: a screen accessible
- * now and not the current one (which is shown anyway); anything else →
- * `null`, and the current screen is shown. */
-export function resolveGuestRevisionTarget(draft: GuestDraftV3, id: JourneyScreenId | null): JourneyScreenId | null {
-  if (id === null) return null;
-  const state = resolveJourneyScreens(draft.content, guestJourneyOverrides(draft)).find((s) => s.id === id);
-  if (state === undefined || !state.accessible || state.status === "current") return null;
-  return id;
-}
-
-/** Chef 03 / O05 — the full review's next screen, by the route's own rule
- * (`nextReviewScreen`) read from the local draft. No server locks exist
- * for a guest draft (never published). */
-export function nextGuestReviewScreen(draft: GuestDraftV3, after: JourneyScreenId | null): JourneyScreenId | null {
-  return nextReviewScreen(draft.content, after, guestJourneyOverrides(draft));
-}
-
-/** A full-review step stays shown only while it is still reopenable (the
- * current screen included — the review passes through it too). */
-export function resolveGuestReviewTarget(draft: GuestDraftV3, id: JourneyScreenId | null): JourneyScreenId | null {
-  if (id === null) return null;
-  const state = resolveJourneyScreens(draft.content, guestJourneyOverrides(draft)).find((s) => s.id === id);
-  return state?.accessible === true ? id : null;
-}
-
-/** Same rule as the route's `resolveReviewingSection`: kept only while the
- * rubrique still holds an accessible screen. */
-export function resolveGuestReviewingSection(
-  draft: GuestDraftV3,
-  section: JourneySection | null,
-): JourneySection | null {
-  if (section === null) return null;
-  return resolveJourneyScreens(draft.content, guestJourneyOverrides(draft))
-    .some((screen) => screen.section === section && screen.accessible)
-    ? section
-    : null;
+/** UX-A — the shared navigation engine, read from the local draft. No
+ * server locks exist for a guest draft (never published). */
+export function resolveGuestNavigation(draft: GuestDraftV3, claim: NavigationClaim): NavigationState {
+  if (!hasGuestJourney(draft)) return { claim: HOME, revising: null, reviewingSection: null, previous: null, next: null };
+  return resolveNavigation({ content: draft.content, overrides: guestJourneyOverrides(draft) }, claim);
 }

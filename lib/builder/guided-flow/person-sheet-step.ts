@@ -6,9 +6,9 @@ import { inspectPersonWords, setPersonWordsText, writePersonWords } from "@/lib/
 import { inspectLovedThings, setLovedThingsText, writeLovedThings } from "@/lib/memorial/loved-things";
 import { inspectLegacy, setLegacyText, writeLegacy } from "@/lib/memorial/legacy";
 import { readHero } from "@/lib/memorial/hero";
-import { guidedFlowProgress, type StepRecord } from "./engine";
+import type { StepRecord } from "./engine";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
-import { humanFlowDefinition } from "./human-steps";
+import { builderProgress } from "./human-steps";
 import { resolveHeroFlowState } from "./hero-step";
 import { hasMovedPastTraditions, isA09Resolved } from "./traditions-step";
 import { isCeremonyBlockResolved } from "./ceremony-step";
@@ -157,7 +157,7 @@ export function needsPersonSheet(content: MemorialContent): boolean {
 
 export function personSheetProgress(content: MemorialContent): number {
   const hero = readHero(content);
-  return guidedFlowProgress(humanFlowDefinition(), resolveHeroFlowState(content, hero));
+  return builderProgress(resolveHeroFlowState(content, hero));
 }
 
 // ---------------------------------------------------------------------

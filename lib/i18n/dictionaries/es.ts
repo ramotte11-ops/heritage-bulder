@@ -146,6 +146,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "journey.resume": "Retomar donde lo dejé",
   "journey.finishReview": "Terminar las modificaciones",
   "journey.revising": "Está modificando una etapa ya completada. «Continuar» guarda sus cambios y le devuelve a esta sección.",
+  "journey.revisingAndBack": "Está modificando una etapa ya completada. «Continuar» guarda sus cambios y le devuelve a donde estaba.",
+  "journey.revisingSection": "Está modificando esta sección. «Continuar» guarda sus cambios y pasa a la pregunta siguiente.",
   "journey.revisingFromPreview": "Elija el ambiente del homenaje. «Continuar» lo guarda y le devuelve a la vista previa.",
   "journey.backToPreview": "Volver a la vista previa sin cambios",
   "journey.review": "Revisar",

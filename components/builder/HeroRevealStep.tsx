@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useJourney, useStepDone } from "./journey/journey-context";
+import { useJourney, useStepDetour, useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import { isCollectionId, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
@@ -207,6 +207,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   const saveDraft = useRevisionedDraftPersist(props.mode === "local" ? undefined : props.persist);
   const draftRevision = useDraftRevisionCoordinator();
   const stepDone = useStepDone();
+  const openStep = useStepDetour();
   const journey = useJourney();
 
   const collections = props.collections ?? SINGLE_COLLECTION;
@@ -349,6 +350,14 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
     if (isSubmitting) return;
     setSubmitError(false);
     setIsSubmitting(true);
+    // UX-A — an ambiance already chosen stays chosen while the photo is adjusted.
+    const detour = await openStep("crop");
+    if (detour === "opened") return;
+    if (detour === "failed") {
+      setSubmitError(true);
+      setIsSubmitting(false);
+      return;
+    }
     try {
       if (props.mode === "local") {
         const reopenCrop = props.localMedia.reopenCrop;
