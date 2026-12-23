@@ -22,6 +22,7 @@
   --builder-ivory: #f4f1eb;
   --builder-grey: #bdbbb7;
   --builder-border: #655c50;
+  --builder-border-field: #857a6a;
   --builder-track: #444444;
 
   color-scheme: dark;
@@ -36,6 +37,8 @@
   --heritage-surface-selected: var(--builder-graphite-raised);
   --heritage-surface-veil: rgb(0 0 0 / 0.55);
   --heritage-border-soft: var(--builder-border);
+  /* Un champ de saisie se reconnaît à son contour : 3:1 au moins (WCAG 1.4.11). */
+  --heritage-border-field: var(--builder-border-field);
   --heritage-border-selected: var(--builder-champagne);
   --heritage-border-rule: var(--builder-track);
 

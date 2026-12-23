@@ -2004,6 +2004,10 @@ a.primary {
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6.5 12.5l3.6 3.4 7.4-8' fill='none' stroke='%23242424' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
 }
 
+:global([data-heritage-builder]) .surface .publishedAddress input {
+  border-color: var(--heritage-border-field);
+}
+
 :global([data-heritage-builder]) .surface .cardCount {
   white-space: nowrap;
 }

@@ -56,6 +56,7 @@
   --heritage-surface-selected: var(--heritage-color-sand-100);
   --heritage-surface-veil: rgb(43 39 33 / 0.28);
   --heritage-border-soft: var(--heritage-color-sand-300);
+  --heritage-border-field: var(--heritage-color-sand-300);
   --heritage-border-selected: var(--heritage-color-sand-500);
   --heritage-border-rule: var(--heritage-color-sand-300);
 

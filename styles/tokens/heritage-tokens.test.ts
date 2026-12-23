@@ -172,6 +172,10 @@ describe("UX-D1 — the Builder's palette", () => {
     expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each(["--heritage-surface-page", "--heritage-surface-card"])("a field's border on %s stands out at 3:1 or more", (surface) => {
+    expect(contrast("--heritage-border-field", surface)).toBeGreaterThanOrEqual(3);
+  });
+
   it("a tribute inside the Builder gets back every role the Builder overrides", () => {
     const block = /:root,\s*\[data-heritage-tribute\]\s*\{([\s\S]*?)\n\}/.exec(semantic)![1];
     const overridden = [...declared.keys()].filter((name) => name.startsWith("--heritage-"));

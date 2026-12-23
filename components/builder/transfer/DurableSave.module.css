@@ -36,7 +36,7 @@
   width: 100%;
   min-height: 3rem;
   padding: 0.625rem 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
+  border: 1px solid var(--heritage-border-field);
   border-radius: var(--heritage-radius-control);
   background: var(--heritage-surface-card);
   font: inherit;

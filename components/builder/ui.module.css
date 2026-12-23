@@ -100,7 +100,7 @@
 .textarea {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid var(--heritage-border-soft);
+  border: 1px solid var(--heritage-border-field);
   border-radius: var(--heritage-radius-control);
   background: var(--heritage-surface-card);
   font-family: var(--heritage-font-family-sans);
