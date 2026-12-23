@@ -221,8 +221,8 @@ prouvée), publication intermédiaire drapeau éteint, fichiers `00`, `00b` et `
 | 5b | fermé | Même commande avec la clé **`sb_secret_` existante** de B (aucune création, rotation ni réactivation) | `f58b780f-…` : énumérations complètes, aucune anomalie, neuf exceptions « redeemed without an activation key » |
 | 5c | fermé | Script de décisions (contrôle : exactement neuf exceptions de cette nature) : « Donnee de test, aucun droit commercial (decision PO, marketplaces abandonnees), droit conserve » | **`f4c07835-240a-43ed-a345-1d77e1ab90f9` activable** |
 | 6 | **ouvert** | `HERITAGE_RECOVERY_INCIDENT` restauré ; `HERITAGE_PREMIUM_JOURNAL=enabled` et `HERITAGE_PREMIUM_JOURNAL_EXPORT=f4c07835-…` (production seulement) ; déploiement `6b2aafea…` publié (17 h 18 UTC), verrouillé | pages en 200 ; `commerce-reconcile` 17 h 20 : 204 en 10,7 s (journal en service, balayage complet), aucune erreur |
-| 7 | ouvert | Révocation du jeton Netlify, fermeture du terminal | à confirmer par la PO |
-| 8 | ouvert | Qualification réelle par clé de test (§7.5) | en cours |
+| 7 | ouvert | Révocation des jetons temporaires, nettoyage de la session PowerShell | confirmé par la PO |
+| 8 | ouvert | Qualification réelle par clé de test (§7.5), 23 décembre | **réussie** après contournement exceptionnel du défaut D-S2-1 (§7.5) |
 
 Les exports `6333c8d7-…` et `f58b780f-…` restent archivés, non activables, sans effet. Contrôle Stripe test reporté
 à la qualification commerciale (Chef 10) : en production, le webhook répond 503 `{"ok":false}` (configuration
@@ -281,6 +281,27 @@ dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`
    relancer l'instruction échoue (unicité `source, external_order_id`), elle ne peut pas créer de doublon. Répété en
    base jetable migrée (92 versions) : insertion acceptée par les gardes HH1 et journal, puis remplacement de clé
    `replaced`.
+   **Défaut D-S2-1 (constaté en recette le 23 décembre)** : « Remplacer la clé » sur un droit **sans clé** répond
+   une erreur serveur (500, requête Netlify `01MAHW0FXQKMD62CCW5YDWKZK3`, 16:33:35 UTC). Le chemin journalisé
+   (`journaledAdminEntitlementRepository`, `lib/premium-journal/wiring.ts`) répond `noActivationKey` dès que
+   l'empreinte courante est nulle, réponse que `replaceEntitlementActivationKeyAsAdmin`
+   (`lib/admin/admin-mutations.ts`) ne prévoit pas pour un remplacement et transforme en exception. Aucune écriture
+   (exception levée avant le journal et avant la base ; reproduit en local). Avant S2, la fonction SQL
+   `admin_mutate_activation_key` acceptait ce cas ; la répétition en base jetable l'appelait directement, sans le
+   journal, d'où le défaut non vu.
+
+   **Contournement exceptionnel (autorisé par la PO, appliqué une fois au droit `091fd3be-…`)** : empreinte
+   provisoire aléatoire, à laquelle aucune clé ne correspond, puis remplacement normal (audité et journalisé) :
+
+   ```sql
+   update public.entitlements
+      set activation_key_hash = encode(sha256(convert_to(gen_random_uuid()::text || clock_timestamp()::text, 'UTF8')), 'hex')
+    where id = '<identifiant>'
+      and status = 'available' and activation_key_hash is null and owner_id is null
+   returning status, length(activation_key_hash);
+   ```
+
+   Correctif logiciel **obligatoire avant ouverture commerciale** (réserve R-1, §7.6).
 1. Administration → recherche « ID de droit (entitlement) » → identifiant noté → « Remplacer la clé » (clé affichée
    une fois ; action admin journalisée).
 2. Compte famille de test → `/activate` → saisie de la clé → hommage Premium créé.
@@ -294,6 +315,17 @@ dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`
 
 ### 7.6 Réserves et ce qui n'est pas rejoué en réel
 
+- **R-1 — Défaut D-S2-1, correctif obligatoire avant ouverture commerciale** : le chemin journalisé doit accepter
+  le remplacement de clé d'un droit disponible sans clé (comme `admin_mutate_activation_key`), avec un test passant
+  par `journaledAdminEntitlementRepository`. D'ici là, aucun droit ne doit être créé sans clé hors recette ; le
+  contournement du §7.5 reste exceptionnel et soumis à l'accord de la PO.
+- **R-2 — Stripe/HH1** : qualification croisée en réel maintenue dans le chantier commercial (Chef 10), avant
+  ouverture commerciale ; en production le webhook répond 503 (configuration commerce absente, refus voulu).
+- **R-3 — Page racine `app.herelys.com`** : page de fondation technique antérieure à S2 ; redirection confiée au
+  Chef 10, au prochain déploiement.
+- **R-4 — Diagnostic des lectures Supabase de l'outil d'export** : une erreur d'accès (401) se lit « incomplete »
+  sans motif ; amélioration éventuelle dans une mission ultérieure.
+
 - **Restauration de B** : aucune restauration réelle (destructive pour la production, coût). La récupération des
   droits après restauration est qualifiée sur base jetable : `sql-integration.test.ts` (recréation de la base depuis
   une copie, rejeu du journal) et banc Codex (rejeu daté, échéance, suppression non ressuscitée).
@@ -303,6 +335,30 @@ dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`
   `revoke`, nouveau jeton d'intervention).
 - **Fermeture et réouverture** : exécutées le 22 décembre par modification puis restauration de
   `HERITAGE_RECOVERY_INCIDENT` ; qualifiées par les sondes de l'étape 4 et les contrôles de l'étape 6.
-- **Activation du journal** : preuve indirecte (durée et statut de `commerce-reconcile`) tant que l'étape 8 n'a pas
-  produit la preuve directe.
+- **Activation du journal** : preuve directe obtenue à l'étape 8 (§7.7).
 - **Commande d'export** : rédigée pour macOS ou Linux ; sous Windows, utiliser WSL ou demander l'équivalent.
+
+### 7.7 Recette réelle du 23 décembre 2026 et verdict S2
+
+Droit de recette `091fd3be-bac6-472c-ba60-17884aca875c` (créé `available | complet`, sans clé), résultats PO :
+
+| Contrôle | Résultat |
+| --- | --- |
+| Empreinte provisoire (contournement D-S2-1) | réussie |
+| « Remplacer la clé » | réussi (clé affichée une fois) |
+| Activation `/activate` | hommage Premium créé |
+| Seconde utilisation de la clé | retour au Builder, aucun nouvel hommage |
+| Journal (interface Blobs Netlify, `key/091fd3be-…`) | `state: "consumed"`, `result: "converted"`, `term: null` |
+| Supabase B | `redeemed` |
+| Propriétaire | identique dans le journal et en base |
+| Date de consommation | strictement identique : `2026-12-23T16:49:08.677305Z` |
+
+**Unicité de l'attribution** : une seule entrée de consommation pour ce droit, un seul hommage rattaché ; la seconde
+utilisation n'a produit ni hommage ni consommation (même demande reconnue, renvoi vers l'existant). `term: null` est
+attendu : l'échéance naît à la première publication de l'hommage et sera journalisée à ce moment ou par le
+balayage de routine.
+
+**Verdict S2 : CLÔTURÉ**, sous les réserves R-1 à R-4 et celles listées ci-dessus (restauration de B et retour
+arrière non rejoués en réel). Livré en production : migrations S2-B et S2-R1 (B, 92 versions, postflight 36 OK),
+code `db8650d` publié et verrouillé, export activable `f4c07835-240a-43ed-a345-1d77e1ab90f9`, journal en service
+avec preuve directe, données et hommages existants conservés. **Ouverture commerciale subordonnée à R-1 et R-2.**
