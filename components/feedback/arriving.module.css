@@ -1,0 +1,57 @@
+/*
+ * UX-D3 — l'arrivée d'une surface au-dessus de l'écran, écrite une seule fois.
+ *
+ * `veil` : un voile qui se pose. `rise` : une surface qui monte et apparaît.
+ * Rapides par défaut (la réponse à un geste) ; sous `contemplative`, lentes :
+ * réservé aux moments que la famille n'a pas demandés. Rien ne reste après
+ * l'animation (`backwards`) : ni transformation, ni pile de rendu.
+ */
+
+.veil {
+  animation: arriving-fade var(--arriving-veil, var(--heritage-motion-normal))
+    var(--arriving-easing, var(--heritage-easing-contemplative)) backwards;
+}
+
+.rise {
+  animation:
+    arriving-fade var(--arriving-fade, var(--heritage-motion-normal))
+      var(--arriving-easing, var(--heritage-easing-contemplative)) backwards,
+    arriving-rise var(--arriving-rise, var(--heritage-motion-normal))
+      var(--arriving-easing, var(--heritage-easing-contemplative)) backwards;
+}
+
+.contemplative {
+  --arriving-veil: var(--heritage-motion-contemplative);
+  --arriving-fade: var(--heritage-motion-contemplative-fade);
+  --arriving-rise: var(--heritage-motion-contemplative);
+  --arriving-distance: 4.5rem;
+}
+
+/* Le départ, toujours bref : la commande a déjà rendu la main. */
+.leaving {
+  pointer-events: none;
+  animation: arriving-fade var(--heritage-motion-fast) var(--heritage-easing-standard) reverse forwards;
+}
+
+@keyframes arriving-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes arriving-rise {
+  from {
+    translate: 0 var(--arriving-distance, 0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veil,
+  .rise {
+    animation: none;
+  }
+
+  .leaving {
+    display: none;
+  }
+}

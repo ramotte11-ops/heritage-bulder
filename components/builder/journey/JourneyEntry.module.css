@@ -199,6 +199,7 @@
    veil, the current screen still visible (and mounted) behind it. */
 
 .overlay {
+  composes: veil from "../../feedback/arriving.module.css";
   position: fixed;
   inset: 0;
   z-index: 50;

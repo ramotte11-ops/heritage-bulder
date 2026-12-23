@@ -320,8 +320,9 @@ describe("loading — the keepsake album, for exactly as long as the real work l
 
   it("uses pure CSS and honours prefers-reduced-motion", () => {
     const css = readFileSync(path.resolve(import.meta.dirname, "PreviewLoading.module.css"), "utf8");
-    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reduced).toMatch(/\.veil\s*\{\s*animation: none;/);
+    expect(css).toMatch(/\.veil \{\s*composes: veil from "[./]+\/feedback\/arriving\.module\.css";/);
+    const shared = readFileSync(path.resolve(import.meta.dirname, "../../feedback/arriving.module.css"), "utf8");
+    expect(shared.slice(shared.indexOf("@media (prefers-reduced-motion: reduce)"))).toMatch(/\.veil,\s*\.rise\s*\{\s*animation: none;/);
     const tsx = readFileSync(path.resolve(import.meta.dirname, "PreviewLoading.tsx"), "utf8");
     expect(tsx).not.toMatch(/from "(framer-motion|motion|lottie[^"]*|gsap)"/);
     expect(tsx).not.toMatch(/setTimeout|setInterval/);
@@ -566,7 +567,8 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
       </BuilderPreviewHost>,
     );
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
-    expect(await screen.findByRole("button", { name: "Publier mon hommage" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Votre hommage est prêt" }));
+    expect(screen.getByRole("button", { name: "Publier mon hommage" })).toBeTruthy();
     expect(publish).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: BACK }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull());
@@ -579,7 +581,8 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
       </BuilderPreviewHost>,
     );
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
-    fireEvent.click(await screen.findByRole("button", { name: "Publier mon hommage" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Votre hommage est prêt" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     const dialog = screen.getByRole("dialog", { name: "Ce que vos proches découvriront" });
     const visible = dialog.querySelector("[data-publication-recap-visible]")!;
     expect(visible.querySelector('[data-section="hero"]')!.textContent).toBe("Le portrait de votre proche");
@@ -604,7 +607,8 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
     );
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
     // VID-15 — the choice is made in the publication step, opened by « Publier ».
-    fireEvent.click(await screen.findByRole("button", { name: "Publier mon hommage" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Votre hommage est prêt" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     const boxes = await screen.findAllByRole("checkbox");
     expect(boxes).toHaveLength(7);
     fireEvent.click(boxes[0]);
@@ -627,7 +631,8 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
       </BuilderPreviewHost>,
     );
     fireEvent.click(screen.getByRole("button", { name: OPEN }));
-    const cta = await screen.findByRole("button", { name: "Publier mon hommage" });
+    fireEvent.click(await screen.findByRole("button", { name: "Votre hommage est prêt" }));
+    const cta = screen.getByRole("button", { name: "Publier mon hommage" });
     const preview = container.querySelector("[data-memorial-preview]")!;
     const firstSection = preview.querySelector("[data-memorial-section]")!;
     expect(firstSection.getAttribute("data-memorial-section")).toBe("hero");

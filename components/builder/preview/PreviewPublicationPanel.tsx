@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { PreviewPublication, PublishFromPreview, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
@@ -12,7 +12,9 @@ import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
 import { OfferChoice } from "./publication/OfferChoice";
 import { PublishedActions } from "./publication/PublishedActions";
-import { OpenGlyph, PublicationInvitation, PublicationStage, Seal } from "./publication/publication-parts";
+import { FloatingInvitation } from "./publication/FloatingInvitation";
+import { useInvitation } from "./publication/use-invitation";
+import { OpenGlyph, PublicationStage, Seal } from "./publication/publication-parts";
 import styles from "./publication/publication.module.css";
 
 // QG 004-B — loaded only when an authenticated publication is refused for an
@@ -30,8 +32,10 @@ const EmailVerificationStep = lazy(() =>
  *
  * 05-R2-B — « La dernière page », the compositions validated by the PO
  * (05-R2-A, docs/validation/05-r2a-derniere-page):
- * - A, the invitation, closes the Preview — after the memorial, never above
- *   the Hero — with the person's portrait and a single « Publier mon hommage »;
+ * - A, the invitation: UX-D3 — a floating panel over the end of the Preview,
+ *   never above the Hero. It arrives by itself once at most per opening of the
+ *   Preview, and only when there is something to publish; closed, it leaves a
+ *   pill. Every outcome is said in it;
  * - it opens the publication stage: the recap of the free (C) or complete (D)
  *   tribute — what will be public, what stays private, for how long — where,
  *   for an `avis` with more than six photos, the gallery choice is made (the
@@ -64,6 +68,8 @@ export interface PreviewPublicationPanelProps {
    */
   startCompleteCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
   keyConversionHref?: string;
+  /** Another collection is being tried on: nothing is proposed meanwhile. */
+  suspended?: boolean;
 }
 
 const ERROR_KEYS = {
@@ -89,6 +95,7 @@ export function PreviewPublicationPanel({
   onBackToCreation,
   startCompleteCheckout,
   keyConversionHref,
+  suspended = false,
 }: PreviewPublicationPanelProps) {
   const [stage, setStage] = useState<StageMode | null>(null);
   const [pending, setPending] = useState(false);
@@ -127,26 +134,55 @@ export function PreviewPublicationPanel({
   }, [stage]);
 
   const { gallery, readiness, republication } = publication;
+  // Chef 10, 10-B1 — « E · Le choix de l'offre » s'intercale entre A et C
+  // seulement quand le serveur l'a décrite (activée, première publication
+  // d'un hommage gratuit). Sinon, A ouvre C ou D exactement comme avant.
+  const offerChoice = readiness === "publishable" && publication.accessLevel === "avis" ? publication.offerChoice : undefined;
+  // Never « prêt » when neither offer can be published.
+  const refusal =
+    offerChoice !== undefined && offerChoice.free.eligibility !== "eligible" && offerChoice.complete.acquisition === "unavailable"
+      ? offerChoice.free.eligibility === "used" ? "free_quota_reached" : "free_window_closed"
+      : offerChoice === undefined && (outcome === "free_quota_reached" || outcome === "free_window_closed" || outcome === "access_refused")
+        ? outcome
+        : null;
+  const proposes =
+    outcome === "republished" || outcome === "republication_closed"
+      ? false
+      : readiness === "published"
+        ? republication === "ready"
+        : readiness === "publishable" && refusal === null && outcome !== "hero_photo_required" && outcome !== "published" && outcome !== "already_published";
+
+  const { arrival, pill, end, show, dismiss } = useInvitation({ watching: !suspended && stage === null, proposes });
+
   const published = outcome === "published" || outcome === "already_published" ||
     (readiness === "published" && republication === undefined);
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
 
-  if (published) {
-    return (
-      <div aria-live="polite">
-        <PublicationInvitation
-          language={language}
-          recap={recap}
-          state="done"
-          title={t(outcome === "published" ? "publish.done" : "publish.alreadyPublished")}
-        >
-          <PublishedActions language={language} publicSlug={publication.publicSlug ?? null} onBackToCreation={onBackToCreation} />
-        </PublicationInvitation>
-      </div>
-    );
-  }
+  if (suspended || readiness === "unavailable") return null;
 
-  if (readiness === "unavailable") return null;
+  const invitation = (props: Omit<ComponentProps<typeof FloatingInvitation>, "language" | "ambiance" | "end" | "arrival" | "pill" | "proposes" | "locked" | "onOpen" | "onClose">) => (
+    <FloatingInvitation
+      {...props}
+      language={language}
+      ambiance={recap.ambiance}
+      end={end}
+      arrival={stage === null ? arrival : null}
+      pill={pill && stage === null}
+      proposes={proposes}
+      locked={pending || reloading}
+      onOpen={show}
+      onClose={dismiss}
+    />
+  );
+
+  if (published) {
+    return invitation({
+      state: "done",
+      title: t(outcome === "published" ? "publish.done" : "publish.alreadyPublished"),
+      review: false,
+      children: <PublishedActions language={language} publicSlug={publication.publicSlug ?? null} onBackToCreation={onBackToCreation} />,
+    });
+  }
 
   const heroMissing = readiness === "hero_photo_required" || outcome === "hero_photo_required";
   const selection = gallery.selection;
@@ -210,6 +246,8 @@ export function PreviewPublicationPanel({
     inFlight.current = false;
     setPending(false);
     setOutcome(result);
+    // The answer to the family's own gesture, said at once.
+    if (result !== "email_unverified") show();
     // T2-UX (UX-10) — one read of the Preview, to learn the public address
     // the database has just given the tribute. Read only; if it fails the
     // success screen keeps its other ways out.
@@ -229,13 +267,9 @@ export function PreviewPublicationPanel({
     }
   }
 
-  // Chef 10, 10-B1 — « E · Le choix de l'offre » s'intercale entre A et C
-  // seulement quand le serveur l'a décrite (activée, première publication
-  // d'un hommage gratuit). Sinon, A ouvre C ou D exactement comme avant.
-  const offerChoice = readiness === "publishable" && publication.accessLevel === "avis" ? publication.offerChoice : undefined;
-
   function openStage() {
     if (outcome === "email_unverified") setOutcome(null);
+    dismiss();
     setStage(offerChoice !== undefined ? "offer" : "recap");
   }
 
@@ -247,55 +281,60 @@ export function PreviewPublicationPanel({
 
   const errorKey = outcome !== null && outcome in ERROR_KEYS ? ERROR_KEYS[outcome as keyof typeof ERROR_KEYS] : null;
 
-  const invitation = heroMissing ? (
-    <PublicationInvitation language={language} recap={recap} state="hero-photo-required" title={t("publish.inviteAlmost")}>
-      <p role="alert" className={styles.alert}>
-        {t("publish.heroPhotoRequired")}
-      </p>
-      {builderPath !== null && (
-        <div className={styles.inviteActions}>
-          <WaitingLink className={styles.ghost} href={heroPhotoPath(builderPath) ?? undefined} pendingLabel={t("common.pleaseWait")}>
-            {t("publish.addHeroPhoto")}
-          </WaitingLink>
-        </div>
-      )}
-    </PublicationInvitation>
-  ) : (
-    <PublicationInvitation
-      language={language}
-      recap={recap}
-      state="publishable"
-      title={t("publish.inviteTitle")}
-      lede={t("publish.inviteLede")}
-      note={t("publish.inviteNote")}
-    >
-      {outcome === "preview_outdated" && (
-        <p role="status" className={styles.notice}>
-          {t("publish.outdated")}
-        </p>
-      )}
-      {justVerified && stage === null && outcome === null && (
-        <p role="status" className={styles.notice} data-publication-verified="">
-          {t("verify.readyToPublish")}
-        </p>
-      )}
-      {errorKey !== null && errorKey !== "publish.heroPhotoRequired" && (
-        <p role="alert" className={styles.alert}>
-          {t(errorKey)}
-        </p>
-      )}
-      {outcome === "signed_out" && builderPath !== null && (
-        <WaitingLink className={styles.link} href={`/login?next=${encodeURIComponent(builderPath)}`} pendingLabel={t("common.pleaseWait")}>
-          {t("publish.signIn")}
-        </WaitingLink>
-      )}
-      <div className={styles.inviteActions}>
-        <button type="button" className={styles.primary} disabled={busy} onClick={openStage} data-publication-cta="">
-          {t("publish.inviteCta")}
-        </button>
-      </div>
-    </PublicationInvitation>
-  );
+  const signInHref = builderPath === null ? null : `/login?next=${encodeURIComponent(builderPath)}`;
+  const firstPublication = heroMissing
+    ? invitation({
+        state: "hero-photo-required",
+        title: t("publish.inviteAlmost"),
+        review: true,
+        children: (
+          <>
+            <p role="alert" className={styles.alert}>
+              {t("publish.heroPhotoRequired")}
+            </p>
+            {builderPath !== null && (
+              <WaitingLink className={styles.primary} href={heroPhotoPath(builderPath) ?? undefined} pendingLabel={t("common.pleaseWait")}>
+                {t("publish.addHeroPhoto")}
+              </WaitingLink>
+            )}
+          </>
+        ),
+      })
+    : invitation({
+        state: refusal === null ? "publishable" : "refused",
+        title: t(refusal === null ? "publish.inviteTitle" : "publish.inviteSaved"),
+        lede: refusal === null ? t("publish.inviteLede") : undefined,
+        review: true,
+        children: (
+          <>
+            {outcome === "preview_outdated" && (
+              <p role="status" className={styles.notice}>
+                {t("publish.outdated")}
+              </p>
+            )}
+            {justVerified && outcome === null && (
+              <p role="status" className={styles.notice} data-publication-verified="">
+                {t("verify.readyToPublish")}
+              </p>
+            )}
+            {refusal !== null && errorKey === null && <p className={styles.notice}>{t(ERROR_KEYS[refusal])}</p>}
+            {errorKey !== null && (
+              <p role="alert" className={styles.alert}>
+                {t(errorKey)}
+              </p>
+            )}
+            {outcome === "signed_out" && signInHref !== null ? (
+              <WaitingLink className={styles.primary} href={signInHref} pendingLabel={t("common.pleaseWait")}>
+                {t("publish.signIn")}
+              </WaitingLink>
+            ) : refusal === null || offerChoice !== undefined ? (
+              <button type="button" className={styles.primary} disabled={busy} onClick={openStage} data-publication-cta="">
+                {t(refusal === null ? "publish.inviteCta" : "publish.seeOptions")}
+              </button>
+            ) : null}
+          </>
+        ),
+      });
 
   const picker =
     selection === undefined
@@ -370,15 +409,13 @@ export function PreviewPublicationPanel({
       : republication === "videoUnavailable" ? "republish.videoUnavailable"
       : republication === "mediaUnavailable" ? "republish.mediaUnavailable"
       : null;
-    return (
-      <div aria-live="polite">
-        <PublicationInvitation
-          language={language}
-          recap={recap}
-          state={changed && !done ? "publishable" : "done"}
-          title={t(done ? "republish.doneTitle" : changed ? "republish.changedTitle" : "republish.currentTitle")}
-          lede={t(done ? "republish.doneText" : changed ? "republish.changedText" : "republish.currentText")}
-        >
+    return invitation({
+      state: changed && !done ? "publishable" : "done",
+      title: t(done ? "republish.doneTitle" : changed ? "republish.changedTitle" : "republish.currentTitle"),
+      lede: t(done ? "republish.doneText" : changed ? "republish.changedText" : "republish.currentText"),
+      review: !verification,
+      children: (
+        <>
           {!done && notice !== null && <p role="status" className={styles.notice}>{t(notice)}</p>}
           {!done && !verification && outcome !== null && outcome !== "republication_closed" && (
             <p role="alert" className={styles.alert}>{t("republish.failed")}</p>
@@ -390,22 +427,20 @@ export function PreviewPublicationPanel({
             </Suspense>
           )}
           {changed && !done && !verification && (
-            <div className={styles.inviteActions}>
-              <button
-                type="button"
-                className={styles.primary}
-                disabled={busy}
-                aria-busy={pending || undefined}
-                onClick={() => void confirm("republish")}
-                data-republication-confirm=""
-              >
-                <PendingActionLabel pending={pending} pendingLabel={t("publish.pending")}>{t("republish.cta")}</PendingActionLabel>
-              </button>
-            </div>
+            <button
+              type="button"
+              className={styles.primary}
+              disabled={busy}
+              aria-busy={pending || undefined}
+              onClick={() => void confirm("republish")}
+              data-republication-confirm=""
+            >
+              <PendingActionLabel pending={pending} pendingLabel={t("publish.pending")}>{t("republish.cta")}</PendingActionLabel>
+            </button>
           )}
-        </PublicationInvitation>
-      </div>
-    );
+        </>
+      ),
+    });
   }
 
   const accountWarning =
@@ -584,7 +619,7 @@ export function PreviewPublicationPanel({
 
   return (
     <>
-      {invitation}
+      {firstPublication}
       {stageNode}
     </>
   );

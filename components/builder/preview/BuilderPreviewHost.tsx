@@ -16,6 +16,7 @@ import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
 import { isCollectionId, offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
 import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import { GuestInvitation } from "./GuestInvitation";
 import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 import { describePublicationRecap } from "@/lib/memorial/publication-recap";
 import { heroPhotoPath } from "./hero-photo-path";
@@ -136,6 +137,8 @@ export interface BuilderPreviewHostProps {
   startCompleteCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
   /** Link to key conversion for the same authorized tribute. */
   keyConversionHref?: string;
+  /** UX-D3 — the guest Builder only: where the family signs in to publish. */
+  signInHref?: string;
   /** Revision read with the draft rendered by this route. Required by the
    * real Builder; omitted only by isolated host tests. */
   draftRevision?: number;
@@ -223,6 +226,7 @@ export function BuilderPreviewHost({
   publish,
   startCompleteCheckout,
   keyConversionHref,
+  signInHref,
   draftRevision,
   draftContent,
   journey = null,
@@ -575,9 +579,9 @@ export function BuilderPreviewHost({
             </OfferingsPreviewProvider>
           </TributeScope>
           {/* VID-15 — décision PO : l'aperçu commence par le Hero. « Publier »
-              vient APRÈS l'hommage ; le choix des six photos d'un hommage
+              vient APRÈS l'hommage (UX-D3 : panneau flottant, à sa fin) ; le choix des six photos d'un hommage
               gratuit se fait dans sa confirmation, jamais au-dessus du Hero. */}
-          {compared === null && publish !== undefined && publication !== null && recap !== null && (
+          {publish !== undefined && publication !== null && recap !== null && (
             <PreviewPublicationPanel
               language={language}
               publication={publication}
@@ -588,7 +592,11 @@ export function BuilderPreviewHost({
               onBackToCreation={close}
               startCompleteCheckout={startCompleteCheckout}
               keyConversionHref={keyConversionHref}
+              suspended={compared !== null}
             />
+          )}
+          {publish === undefined && signInHref !== undefined && (
+            <GuestInvitation language={language} ambiance="dark" signInHref={signInHref} suspended={compared !== null} />
           )}
         </main>
       )}

@@ -281,6 +281,8 @@ describe("OfferChoice — 10-C.1-C", () => {
         startCompleteCheckout={start}
       />,
     );
+    // UX-D3 — the panel is opened from its pill.
+    fireEvent.click(document.querySelector<HTMLButtonElement>("[data-invitation-pill]")!);
     fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     const choose = await screen.findByRole("button", { name: "Choisir l'hommage complet" });
     await waitFor(() => expect(document.activeElement).toBe(choose));

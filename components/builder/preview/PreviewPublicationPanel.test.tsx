@@ -85,6 +85,11 @@ function sevenPhotos(selection = [1, 2, 3, 4, 5, 6].map(id)): PreviewPublication
   };
 }
 
+/** UX-D3 — the panel is opened from its pill (jsdom has no end of page to reach). */
+function openInvitation() {
+  fireEvent.click(document.querySelector<HTMLButtonElement>("[data-invitation-pill]")!);
+}
+
 /** VID-15 — the gallery choice lives in the publication step, opened by « Publier ». */
 function openPublication() {
   const cta = document.querySelector<HTMLButtonElement>("[data-publication-cta]");
@@ -107,6 +112,7 @@ function renderPanel(options: { publication?: PreviewPublication; outcome?: Publ
       onBackToCreation={onBackToCreation}
     />,
   );
+  openInvitation();
   return { publish, reload, onBackToCreation };
 }
 
@@ -161,6 +167,7 @@ describe("PreviewPublicationPanel — confirmation", () => {
         onBackToCreation={vi.fn()}
       />,
     );
+    openInvitation();
     fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     const confirm = screen.getByRole("button", { name: "Confirmer la publication" });
     fireEvent.click(confirm);
@@ -332,6 +339,7 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
     const { container } = render(
       <PreviewPublicationPanel language="fr" recap={FREE_RECAP} publication={publication({ gallery: sevenPhotos() })} publish={vi.fn()} reload={vi.fn()} builderPath={null} onBackToCreation={vi.fn()} />,
     );
+    openInvitation();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(container.querySelector("[data-publication-gallery]")).toBeNull();
     openPublication();
@@ -347,6 +355,7 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
     render(
       <PreviewPublicationPanel language="fr" recap={FREE_RECAP} publication={publication({ gallery: sevenPhotos() })} publish={publish} reload={reload} builderPath={null} onBackToCreation={vi.fn()} />,
     );
+    openInvitation();
     openPublication();
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
     const confirm = screen.getByRole("button", { name: "Confirmer la publication" }) as HTMLButtonElement;
@@ -390,6 +399,7 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
     const { rerender } = render(
       <PreviewPublicationPanel language="fr" recap={FREE_RECAP} publication={publication({ gallery: sevenPhotos() })} publish={vi.fn()} reload={reload} builderPath={null} onBackToCreation={vi.fn()} />,
     );
+    openInvitation();
     openPublication();
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
     await waitFor(() => expect(reload).toHaveBeenLastCalledWith([1, 3, 4, 5, 6].map(id)));
@@ -418,6 +428,7 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
         onBackToCreation={vi.fn()}
       />,
     );
+    openInvitation();
     openPublication();
 
     const checkbox = screen.getAllByRole("checkbox")[1];
@@ -449,6 +460,7 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
         onBackToCreation={vi.fn()}
       />,
     );
+    openInvitation();
     openPublication();
 
     fireEvent.click(screen.getAllByRole("checkbox")[1]);
@@ -500,6 +512,7 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
     render(
       <PreviewPublicationPanel language="fr" recap={FREE_RECAP} publication={publication()} publish={publish} reload={vi.fn()} builderPath={null} onBackToCreation={vi.fn()} />,
     );
+    openInvitation();
     fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
@@ -514,46 +527,37 @@ describe("PreviewPublicationPanel — avis gallery choice", () => {
     });
     expect(publish).toHaveBeenCalledTimes(2);
     expect(publish).toHaveBeenLastCalledWith(5, DIGEST, undefined);
-    expect(await screen.findByText("Votre hommage est publié.")).toBeTruthy();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("dialog", { name: "Votre hommage est publié." })).toBeTruthy();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
 });
 
 
-describe("PreviewPublicationPanel — 05-R2-B interface A, the invitation", () => {
-  it("closes the Preview with the person's portrait, the validated words and one action", () => {
-    const { container } = render(
-      <PreviewPublicationPanel language="fr" recap={FREE_RECAP} publication={publication()} publish={vi.fn()} reload={vi.fn()} builderPath={null} onBackToCreation={vi.fn()} />,
-    );
-    const invite = container.querySelector('[data-publication="publishable"]')!;
-    expect(invite.getAttribute("data-ambiance")).toBe("light");
-    expect(invite.querySelector("h2")!.textContent).toBe("Votre hommage est prêt.");
-    expect(invite.textContent).toContain("Hommage à Éléonore Vasseur");
+describe("PreviewPublicationPanel — interface A, the invitation (UX-D3)", () => {
+  it("says the validated words over the Preview: no photograph, one main action, three ways to go on", () => {
+    renderPanel();
+    const invite = screen.getByRole("dialog", { name: "Votre hommage est prêt." });
     expect(invite.textContent).toContain("Un espace de mémoire à partager avec ceux qui vous sont chers.");
-    expect(invite.textContent).toContain("Rien n'est publié avant votre confirmation");
-    expect(invite.querySelector("img")!.getAttribute("src")).toBe("https://storage.test/hero");
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-    // No verification form exposed at the bottom of the memorial.
-    expect(container.querySelector("[data-email-verification]")).toBeNull();
-    expect(container.querySelector("input")).toBeNull();
+    expect(invite.querySelector("img")).toBeNull();
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+      "Fermer",
+      "Publier mon hommage",
+      "Poursuivre la relecture",
+      "Pas maintenant",
+    ]);
+    // No verification form exposed at the end of the memorial.
+    expect(document.querySelector("[data-email-verification]")).toBeNull();
+    expect(document.querySelector("input")).toBeNull();
   });
 
-  it("follows the tribute's ambiance (Dark) and works without a portrait", () => {
-    const { container } = render(
-      <PreviewPublicationPanel
-        language="fr"
-        recap={recap({ ambiance: "dark", portrait: null })}
-        publication={publication()}
-        publish={vi.fn()}
-        reload={vi.fn()}
-        builderPath={null}
-        onBackToCreation={vi.fn()}
-      />,
-    );
-    const invite = container.querySelector('[data-publication="publishable"]')!;
-    expect(invite.getAttribute("data-ambiance")).toBe("dark");
-    expect(invite.querySelector("img")).toBeNull();
-    expect(invite.textContent).not.toContain("Hommage à");
+  it("never says « prêt » when nothing can be published, and offers no useless « Publier »", async () => {
+    renderPanel({ outcome: "free_quota_reached" });
+    openPublication();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
+    expect(await screen.findByRole("dialog", { name: "Votre hommage est enregistré." })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(screen.getByRole("button", { name: "Votre hommage est enregistré" })).toBeTruthy();
   });
 
   it("the page stops scrolling while the stage is open, and scrolls again once it closes", () => {

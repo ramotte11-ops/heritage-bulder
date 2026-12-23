@@ -88,6 +88,7 @@ function renderPanel(options: { publication?: PreviewPublication; recap?: Public
       startCompleteCheckout={options.startCheckout}
     />,
   );
+  fireEvent.click(document.querySelector<HTMLButtonElement>("[data-invitation-pill]")!);
   return { publish, reload };
 }
 

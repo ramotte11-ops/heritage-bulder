@@ -88,7 +88,7 @@ import {
 } from "@/lib/builder/guided-flow/navigation";
 import type { LocalPhotoSnapshot } from "@/lib/media/local-photo";
 import { createUuidV4 } from "@/lib/browser/uuid-v4";
-import { GuestDurableSaveEntry } from "./GuestDurableSaveEntry";
+import { durableSaveHref, GuestDurableSaveEntry } from "./GuestDurableSaveEntry";
 import { GuestRecoveryScreen, reportGuestRecovery } from "./GuestRecoveryScreen";
 import { isLanguage, type Language } from "@/config/languages";
 
@@ -768,6 +768,7 @@ export function GuestBuilderRuntime({
           language={draft.language}
           loadPreview={loadPreview}
           onClosed={previewClosed}
+          signInHref={draft.language !== null ? durableSaveHref(draft.language) : undefined}
           openOnArrival={view.claim.preview && view.revising !== "reveal" && previewAvailable}
           localJourney={journey !== null && draft.language !== null
             ? (content) => (
