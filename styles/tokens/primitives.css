@@ -84,4 +84,11 @@
   --heritage-motion-normal: 0.3s;
   --heritage-motion-slow: 0.6s;
   --heritage-easing-standard: ease;
+
+  /* UX-D2 — the waits (`components/feedback`): one full cycle each. */
+  --heritage-motion-dots: 1.2s;
+  --heritage-motion-line: 1.6s;
+  --heritage-motion-skeleton: 2s;
+  /* A command being pressed. */
+  --heritage-press-scale: 0.97;
 }

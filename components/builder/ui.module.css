@@ -144,6 +144,7 @@
 /* Une commande écrite : champagne ; `linkQuiet` pour une issue. */
 .link,
 .linkQuiet {
+  composes: living from "../feedback/living.module.css";
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -169,6 +170,14 @@
   color: var(--heritage-text-secondary);
 }
 
+.link:hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--heritage-accent-primary-hover);
+}
+
+.linkQuiet:hover:not(:disabled, [aria-disabled="true"]) {
+  color: var(--heritage-text-primary);
+}
+
 .link:hover,
 .linkQuiet:hover {
   text-decoration: underline;
@@ -186,6 +195,7 @@
 
 /* Un bouton secondaire, contour fin. */
 .button {
+  composes: raised from "../feedback/living.module.css";
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -206,6 +216,7 @@
 
 /* Un bouton d'une seule icône. */
 .iconButton {
+  composes: raised from "../feedback/living.module.css";
   display: flex;
   flex: none;
   align-items: center;
@@ -218,7 +229,6 @@
   font-size: 1rem;
   color: var(--heritage-accent-primary);
   cursor: pointer;
-  transition: background-color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
 .button:hover:not(:disabled),
@@ -232,6 +242,17 @@
   cursor: not-allowed;
   border-color: var(--heritage-state-disabled-surface);
   color: var(--heritage-state-disabled-text);
+}
+
+/* La commande activée reste elle-même pendant l'attente ; ses voisines,
+   momentanément indisponibles, s'effacent. */
+.link[aria-busy="true"],
+.linkQuiet[aria-busy="true"],
+.button[aria-busy="true"],
+.iconButton[aria-busy="true"] {
+  cursor: progress;
+  border-color: var(--heritage-border-soft);
+  color: var(--heritage-accent-primary);
 }
 
 .link:focus-visible,
@@ -252,6 +273,7 @@
 
 /* La zone ou la ligne d'ajout, en pointillé. */
 .dropzone {
+  composes: raised from "../feedback/living.module.css";
   position: relative;
   display: flex;
   align-items: center;
@@ -261,10 +283,9 @@
   background: var(--heritage-surface-card);
   text-align: center;
   cursor: pointer;
-  transition: border-color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
-.dropzone:hover {
+.dropzone:hover:not([aria-disabled="true"]) {
   border-color: var(--heritage-border-selected);
 }
 

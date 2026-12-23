@@ -321,7 +321,7 @@ describe("loading — the keepsake album, for exactly as long as the real work l
   it("uses pure CSS and honours prefers-reduced-motion", () => {
     const css = readFileSync(path.resolve(import.meta.dirname, "PreviewLoading.module.css"), "utf8");
     const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reduced).toMatch(/\.veil,\s*\.cover,\s*\.leaf\s*\{\s*animation: none;/);
+    expect(reduced).toMatch(/\.veil\s*\{\s*animation: none;/);
     const tsx = readFileSync(path.resolve(import.meta.dirname, "PreviewLoading.tsx"), "utf8");
     expect(tsx).not.toMatch(/from "(framer-motion|motion|lottie[^"]*|gsap)"/);
     expect(tsx).not.toMatch(/setTimeout|setInterval/);

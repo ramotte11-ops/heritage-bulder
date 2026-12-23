@@ -1,5 +1,6 @@
 import { BuilderBrand } from "@/components/builder/BuilderChrome";
 import { DurableSaveForm } from "@/components/builder/transfer/DurableSaveForm";
+import { WaitingLink } from "@/components/builder/WaitingLink";
 import { GuestDraftTransfer } from "@/components/builder/transfer/GuestDraftTransfer";
 import {
   durableSaveLanguage,
@@ -38,7 +39,9 @@ export default async function DurableSavePage({
         </>
       )}
       <div className={styles.actions}>
-        <a className={styles.secondary} href="/creer">{translate(language, "durableSave.backToBuilder")}</a>
+        <WaitingLink className={styles.secondary} href="/creer" pendingLabel={translate(language, "common.pleaseWait")}>
+          {translate(language, "durableSave.backToBuilder")}
+        </WaitingLink>
       </div>
     </main>
   );

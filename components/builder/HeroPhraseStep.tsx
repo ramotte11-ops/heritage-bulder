@@ -80,6 +80,7 @@ export function HeroPhraseStep({
       return;
     }
 
+    setSubmitError(false);
     setIsSubmitting(true);
     try {
       await flush();

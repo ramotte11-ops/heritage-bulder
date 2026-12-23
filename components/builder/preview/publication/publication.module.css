@@ -1344,6 +1344,7 @@ a.primary {
 }
 
 .spinner {
+  display: var(--heritage-wait-wheel, block);
   width: 1rem;
   height: 1rem;
   border-radius: 50%;
@@ -1634,6 +1635,54 @@ a.primary {
   text-decoration-color: var(--hair-strong);
   text-underline-offset: 0.25em;
   cursor: pointer;
+}
+
+/* --- UX-D2 — dans l'atelier seulement ------------------------------- */
+/* Cette feuille habille aussi l'activation, la connexion et l'espace
+   familial : la réponse au geste ne change que sous le Builder. */
+
+:global([data-heritage-builder]) .surface {
+  --waiting-ink: var(--bronze);
+}
+
+:global([data-heritage-builder]) :is(.primary, .ghost, .offerChoose) {
+  --waiting-ink: currentColor;
+}
+
+:global([data-heritage-builder]) :is(.primary, .ghost, .link, .offerChoose, .offerKey) {
+  -webkit-tap-highlight-color: var(--heritage-press-tint);
+  transition:
+    background-color var(--heritage-motion-fast) var(--heritage-easing-standard),
+    border-color var(--heritage-motion-fast) var(--heritage-easing-standard),
+    scale var(--heritage-motion-fast) var(--heritage-easing-standard);
+}
+
+:global([data-heritage-builder]) :is(.primary, .ghost, .link, .offerChoose, .offerKey):active:not(:disabled) {
+  transform: none;
+  scale: var(--heritage-press-scale);
+  transition-duration: 0s;
+}
+
+/* La commande activée reste lisible pendant l'envoi. */
+:global([data-heritage-builder]) :is(.primary, .offerChoose)[aria-busy="true"] {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  :global([data-heritage-builder]) :is(.link, .offerKey):hover:not(:disabled) {
+    text-decoration-color: currentColor;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-heritage-builder]) :is(.primary, .ghost, .link, .offerChoose, .offerKey) {
+    transition: none;
+  }
+
+  :global([data-heritage-builder]) :is(.primary, .ghost, .link, .offerChoose, .offerKey):active:not(:disabled) {
+    scale: none;
+    opacity: 0.8;
+  }
 }
 
 /* --- Mobile -------------------------------------------------------- */

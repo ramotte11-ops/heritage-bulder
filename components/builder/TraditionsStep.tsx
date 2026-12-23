@@ -190,6 +190,7 @@ export function TraditionsStep({
     event.preventDefault();
     if (read.status !== "ready") return;
     if (keepAsReviewed) {
+      setSubmitError(false);
       setPendingAction("continue");
       if (!(await drainAutosave())) return;
       stepDone();
@@ -201,6 +202,7 @@ export function TraditionsStep({
   /** « Continuer » outside the review, or the review's explicit confirmation. */
   async function confirmEntries() {
     if (read.status !== "ready") return;
+    setSubmitError(false);
     setPendingAction("continue");
     if (!(await drainAutosave())) return;
 
@@ -225,6 +227,7 @@ export function TraditionsStep({
   async function handleSkip() {
     if (read.status !== "ready" || controlsDisabled) return;
 
+    setSubmitError(false);
     setPendingAction("skip");
     if (!(await drainAutosave())) return;
 

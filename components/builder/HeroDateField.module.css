@@ -23,6 +23,7 @@
 
 .mode,
 .modeSelected {
+  composes: raised from "../feedback/living.module.css";
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -33,6 +34,10 @@
   font-size: 0.875rem;
   color: var(--heritage-text-secondary);
   cursor: pointer;
+}
+
+.mode:hover {
+  border-color: var(--heritage-border-selected);
 }
 
 .modeSelected {

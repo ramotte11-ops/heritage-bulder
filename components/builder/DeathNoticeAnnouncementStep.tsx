@@ -109,6 +109,7 @@ export function DeathNoticeAnnouncementStep({
     // Disabled FIRST — before flush() ever awaits anything — so no new
     // keystroke can arm a further debounce while this drains (mirrors
     // HeroCropStep.tsx's own ordering for the identical reason).
+    setSubmitError(false);
     setIsSubmitting(true);
     try {
       await flush();

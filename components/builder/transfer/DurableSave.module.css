@@ -20,6 +20,13 @@
   color: var(--heritage-text-secondary);
 }
 
+/* The account's preview: what is kept, until when, how many. */
+.silhouette {
+  width: 100%;
+  height: 7.5rem;
+  margin-top: 1rem;
+}
+
 .form {
   display: flex;
   flex-direction: column;
@@ -68,9 +75,12 @@
 }
 
 .primary {
+  composes: raised from "../../feedback/living.module.css";
+  --waiting-ink: currentColor;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   min-height: 3.125rem;
   padding: 0.625rem 1.25rem;
   border: none;
@@ -93,6 +103,11 @@
   background: var(--heritage-state-disabled-surface);
   color: var(--heritage-state-disabled-text);
   cursor: progress;
+}
+
+.primary[aria-busy="true"] {
+  background: var(--heritage-accent-primary);
+  color: var(--heritage-accent-on-primary);
 }
 
 .secondary {

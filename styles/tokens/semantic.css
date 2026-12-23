@@ -77,6 +77,16 @@
   /* --- Progress ---------------------------------------------------------- */
   --heritage-progress-track: var(--heritage-color-sand-200);
   --heritage-progress-fill: var(--heritage-color-olive-700);
+
+  /* --- Response and waits (UX-D2, `components/feedback`) ------------------ */
+  --heritage-elevation-hover: 0 2px 8px rgb(43 43 40 / 0.1);
+  --heritage-press-tint: rgb(43 39 33 / 0.08);
+  --heritage-skeleton-base: var(--heritage-color-sand-100);
+  --heritage-skeleton-sheen: var(--heritage-color-paper);
+  /* Which indicator accompanies an action in flight (`display` values): a
+     space keeps its original wheel until it asks for the dots. */
+  --heritage-wait-wheel: block;
+  --heritage-wait-dots: none;
 }
 
 /* A tribute keeps the page and the native controls it has on its public page. */

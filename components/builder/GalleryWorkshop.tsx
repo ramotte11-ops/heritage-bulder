@@ -39,6 +39,8 @@ import {
   updateGallery,
   type GalleryEditResult,
 } from "@/lib/memorial/gallery-content";
+import { ArrivingImage } from "@/components/feedback/ArrivingImage";
+import { Skeleton } from "@/components/feedback/Skeleton";
 import { LocalBlobImage } from "./LocalBlobImage";
 import { MoveIcon } from "./MoveIcon";
 import styles from "./GalleryWorkshop.module.css";
@@ -568,9 +570,9 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
               <span className={styles.thumbnail}>
                 {upload.previewUrl && (
                   // A local blob: preview, never persisted.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={upload.previewUrl} alt="" className={styles.thumbnailImage} />
+                  <ArrivingImage src={upload.previewUrl} alt="" className={styles.thumbnailImage} />
                 )}
+                {!upload.previewUrl && upload.status !== "error" && <Skeleton className={styles.thumbnailImage} />}
               </span>
               <div className={styles.pendingBody}>
                 <p className={styles.fileName}>{upload.fileName}</p>
@@ -585,7 +587,12 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
                   </>
                 ) : (
                   <p className={styles.statusText}>
-                    {translate(language, upload.status === "preparing" ? "galleryStep.preparing" : "galleryStep.uploading")}
+                    <PendingActionLabel
+                      pending
+                      pendingLabel={translate(language, upload.status === "preparing" ? "galleryStep.preparing" : "galleryStep.uploading")}
+                    >
+                      {null}
+                    </PendingActionLabel>
                   </p>
                 )}
               </div>
@@ -697,8 +704,7 @@ function GalleryRegisterRow({
         {thumbnail?.kind === "blob" && <LocalBlobImage blob={thumbnail.blob} alt={itemLabel} className={styles.thumbnailImage} />}
         {thumbnail?.kind === "url" && (
           // A short-lived signed or freshly prepared blob: URL, never persisted; shown whole (contain), never cropped.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={thumbnail.url} alt={itemLabel} className={styles.thumbnailImage} />
+          <ArrivingImage src={thumbnail.url} alt={itemLabel} className={styles.thumbnailImage} />
         )}
       </span>
 
@@ -728,8 +734,10 @@ function GalleryRegisterRow({
         )}
 
         {replacing && (
-          <p role="status" className={styles.statusText}>
-            {translate(language, "galleryStep.replacing")}
+          <p className={styles.statusText}>
+            <PendingActionLabel pending pendingLabel={translate(language, "galleryStep.replacing")}>
+              {null}
+            </PendingActionLabel>
           </p>
         )}
 

@@ -1,3 +1,17 @@
+/* The title and the choices of the screens that follow, to size. */
+.title {
+  width: 70%;
+  height: 2.1875rem;
+}
+
+.choices {
+  composes: stack from "./ui.module.css";
+}
+
+.choice {
+  height: 4.75rem;
+}
+
 .status {
   font-family: var(--heritage-font-family-sans);
   font-size: 1rem;

@@ -1,4 +1,5 @@
 import { BuilderBrand } from "@/components/builder/BuilderChrome";
+import { WaitingLink } from "@/components/builder/WaitingLink";
 import { GuestDraftTransfer } from "@/components/builder/transfer/GuestDraftTransfer";
 import styles from "@/components/builder/transfer/DurableSave.module.css";
 import { translate } from "@/lib/i18n/translate";
@@ -26,7 +27,9 @@ export default async function GuestDraftResumePage() {
       ) : (
         <>
           <p className={styles.text}>{translate(language, "durableSave.signInAgain")}</p>
-          <a className={styles.primary} href="/brouillon/sauvegarder">{translate(language, "durableSave.submit")}</a>
+          <WaitingLink className={styles.primary} href="/brouillon/sauvegarder" pendingLabel={translate(language, "common.pleaseWait")}>
+            {translate(language, "durableSave.submit")}
+          </WaitingLink>
         </>
       )}
     </main>

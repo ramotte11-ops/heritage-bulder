@@ -30,6 +30,9 @@ import {
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
 import { PrimaryButton } from "./PrimaryButton";
+import { ArrivingImage } from "@/components/feedback/ArrivingImage";
+import { Skeleton } from "@/components/feedback/Skeleton";
+import { PendingActionLabel } from "./PendingActionLabel";
 import { LocalBlobImage } from "./LocalBlobImage";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./HeroPhotoStep.module.css";
@@ -341,6 +344,7 @@ export function HeroPhotoStep(props: HeroPhotoStepProps) {
         setSubmitError(true);
         return;
       }
+      setSubmitError(false);
       setIsSubmitting(true);
       try {
         await revisionCoordinator.commit(content, props.localMedia.completePhoto);
@@ -362,6 +366,7 @@ export function HeroPhotoStep(props: HeroPhotoStepProps) {
       return;
     }
 
+    setSubmitError(false);
     setIsSubmitting(true);
     try {
       await flush();
@@ -426,17 +431,23 @@ export function HeroPhotoStep(props: HeroPhotoStepProps) {
             )}
             {photo.selection?.kind !== "local" && photo.displayUrl && (
               // A signed/blob URL, never a static asset next/image can optimize, and never persisted.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <ArrivingImage
                 src={photo.displayUrl}
                 alt={translate(language, "hero.photoAlt")}
                 className={styles.previewImage}
               />
             )}
 
+            {photo.selection?.kind !== "local" && !photo.displayUrl && <Skeleton className={styles.previewSilhouette} />}
+
             {isBusy && (
-              <p role="status" className={styles.statusText}>
-                {translate(language, photo.status === "preparing" ? "hero.photoPreparing" : "hero.photoUploading")}
+              <p className={styles.statusText}>
+                <PendingActionLabel
+                  pending
+                  pendingLabel={translate(language, photo.status === "preparing" ? "hero.photoPreparing" : "hero.photoUploading")}
+                >
+                  {null}
+                </PendingActionLabel>
               </p>
             )}
 

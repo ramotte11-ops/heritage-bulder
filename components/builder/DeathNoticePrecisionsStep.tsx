@@ -134,6 +134,7 @@ export function DeathNoticePrecisionsStep({
     event.preventDefault();
     if (read.status !== "ready") return;
 
+    setSubmitError(false);
     setPendingAction("continue");
     if (!(await drainAutosave())) return;
 
@@ -172,6 +173,7 @@ export function DeathNoticePrecisionsStep({
   async function handleSkip() {
     if (read.status !== "ready" || controlsDisabled) return;
 
+    setSubmitError(false);
     setPendingAction("skip");
     if (!(await drainAutosave())) return;
 

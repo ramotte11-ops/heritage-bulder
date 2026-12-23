@@ -1,0 +1,124 @@
+/*
+ * UX-D2 — les attentes : trois points, une ligne, des silhouettes. Une
+ * attente ne mesure rien : ni pourcentage, ni succès annoncé d'avance.
+ * Tout est décoratif (`aria-hidden`) : le texte voisin dit l'attente.
+ */
+
+/* --- Trois points : une action, un enregistrement ------------------------ */
+
+/* `--heritage-wait-dots` : un espace qui garde son indicateur d'origine
+   (espace familial, connexion, hommage) ne les affiche pas. */
+.dots {
+  display: var(--heritage-wait-dots);
+  flex: none;
+  align-items: center;
+  gap: 0.25em;
+  /* Sur un fond champagne, l'encre du bouton : `--waiting-ink: currentColor`. */
+  color: var(--waiting-ink, var(--heritage-accent-primary));
+}
+
+.dot {
+  width: 0.3125em;
+  height: 0.3125em;
+  border-radius: 50%;
+  background: currentColor;
+  animation: waiting-dot var(--heritage-motion-dots) ease-in-out infinite both;
+}
+
+.dot:nth-child(2) {
+  animation-delay: calc(var(--heritage-motion-dots) / 6);
+}
+
+.dot:nth-child(3) {
+  animation-delay: calc(var(--heritage-motion-dots) / 3);
+}
+
+@keyframes waiting-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* --- Ligne lumineuse : un aperçu, une page ------------------------------- */
+
+.line {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  border-radius: var(--heritage-radius-pill);
+  background: var(--heritage-progress-track);
+}
+
+.line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--heritage-accent-primary) 50%, transparent);
+  animation: waiting-line var(--heritage-motion-line) ease-in-out infinite;
+}
+
+@keyframes waiting-line {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* --- Silhouettes : un contenu qui arrive --------------------------------- */
+
+.skeleton,
+.media[data-media="waiting"] {
+  background-color: var(--heritage-skeleton-base);
+  background-image: linear-gradient(
+    100deg,
+    transparent 35%,
+    var(--heritage-skeleton-sheen) 50%,
+    transparent 65%
+  );
+  background-size: 300% 100%;
+  animation: skeleton-sweep var(--heritage-motion-skeleton) linear infinite;
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--heritage-radius-control);
+}
+
+@keyframes skeleton-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot,
+  .line::after,
+  .skeleton,
+  .media[data-media="waiting"] {
+    animation: none;
+  }
+
+  .line::after {
+    width: 100%;
+  }
+
+  .skeleton,
+  .media[data-media="waiting"] {
+    background-image: none;
+  }
+}

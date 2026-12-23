@@ -15,6 +15,7 @@ import type { SectionId } from "@/config/sections";
 import type { CollectionId } from "@/config/skins";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import { BuilderBrand } from "../BuilderChrome";
+import { WaitingDots } from "@/components/feedback/WaitingDots";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { sectionStepState, type StepState } from "@/lib/builder/guided-flow/step-states";
 import { PreviewEntryContext } from "../preview/BuilderPreviewHost";
@@ -284,9 +285,17 @@ function JourneyMovesRow({
       disabled={guard.busy}
       aria-busy={guard.activeKey === key || undefined}
     >
-      <svg className={styles.moveIcon} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path d={key === "previous" ? "M10 3 5 8l5 5" : "M6 3l5 5-5 5"} />
-      </svg>
+      {/* UX-D2 — the wait takes the chevron's place: nothing moves, on a
+          phone as well, where the word is not shown. */}
+      <span className={styles.moveSign}>
+        {guard.activeKey === key ? (
+          <WaitingDots />
+        ) : (
+          <svg className={styles.moveIcon} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path d={key === "previous" ? "M10 3 5 8l5 5" : "M6 3l5 5-5 5"} />
+          </svg>
+        )}
+      </span>
       <span className={key === "previous" ? styles.srOnly : styles.moveLabel}>{translate(journey.language, `journey.${key}`)}</span>
     </button>
   );
@@ -301,6 +310,9 @@ function JourneyMovesRow({
           {children}
           {next !== null && button("next", next)}
         </div>
+        <span role="status" className={styles.srOnly}>
+          {guard.activeKey !== null && translate(journey.language, "common.pleaseWait")}
+        </span>
       </div>
       {guard.waiting && <PendingConfirm journey={journey} onStay={guard.stay} onLeave={guard.leave} />}
       {guard.failed && (

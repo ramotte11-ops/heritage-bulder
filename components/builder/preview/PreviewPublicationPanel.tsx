@@ -6,6 +6,7 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import type { PreviewPublication, PublishFromPreview, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
 import type { PublicationRecap as PublicationRecapData } from "@/lib/memorial/publication-recap";
 import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import { WaitingLink } from "../WaitingLink";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
@@ -253,9 +254,9 @@ export function PreviewPublicationPanel({
       </p>
       {builderPath !== null && (
         <div className={styles.inviteActions}>
-          <a className={styles.ghost} href={heroPhotoPath(builderPath) ?? undefined}>
+          <WaitingLink className={styles.ghost} href={heroPhotoPath(builderPath) ?? undefined} pendingLabel={t("common.pleaseWait")}>
             {t("publish.addHeroPhoto")}
-          </a>
+          </WaitingLink>
         </div>
       )}
     </PublicationInvitation>
@@ -284,9 +285,9 @@ export function PreviewPublicationPanel({
         </p>
       )}
       {outcome === "signed_out" && builderPath !== null && (
-        <a className={styles.link} href={`/login?next=${encodeURIComponent(builderPath)}`}>
+        <WaitingLink className={styles.link} href={`/login?next=${encodeURIComponent(builderPath)}`} pendingLabel={t("common.pleaseWait")}>
           {t("publish.signIn")}
-        </a>
+        </WaitingLink>
       )}
       <div className={styles.inviteActions}>
         <button type="button" className={styles.primary} disabled={busy} onClick={openStage} data-publication-cta="">
@@ -414,7 +415,9 @@ export function PreviewPublicationPanel({
       </p>
     ) : undefined;
 
-  const confirmLabel = t(pending ? "publish.pending" : "publish.confirm");
+  const confirmLabel = (
+    <PendingActionLabel pending={pending} pendingLabel={t("publish.pending")}>{t("publish.confirm")}</PendingActionLabel>
+  );
   const cancelButton = (
     <button type="button" className={styles.ghost} disabled={pending || checkoutPending} onClick={closeStage}>
       {t("publish.cancel")}

@@ -11,6 +11,7 @@
 }
 
 .spinner {
+  display: var(--heritage-wait-wheel);
   width: 0.9em;
   height: 0.9em;
   flex: 0 0 auto;

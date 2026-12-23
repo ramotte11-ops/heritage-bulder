@@ -44,6 +44,7 @@
 
 /* Une fonctionnalité : toute la case est cliquable (cible ≥ 44 px). */
 .feature {
+  composes: living from "../feedback/living.module.css";
   position: relative;
   display: flex;
   flex-direction: column;
@@ -57,7 +58,6 @@
   border-radius: 8px;
   text-align: center;
   cursor: pointer;
-  transition: border-color var(--heritage-motion-fast) var(--heritage-easing-standard), background var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
 .feature:hover {
@@ -151,7 +151,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .feature,
   .switchTrack,
   .switchThumb {
     transition: none;

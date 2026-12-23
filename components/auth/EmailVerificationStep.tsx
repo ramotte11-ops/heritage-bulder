@@ -7,6 +7,7 @@ import { ACCOUNT_RESEND_SECONDS, type AccountFailure, type AccountFormState } fr
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { MailGlyph, StageIntro } from "@/components/builder/preview/publication/publication-parts";
+import { WaitingDots } from "@/components/feedback/WaitingDots";
 import styles from "@/components/builder/preview/publication/publication.module.css";
 
 const FAILURE_KEY: Partial<Record<AccountFailure, TranslationKey>> = {
@@ -200,7 +201,7 @@ export function EmailVerificationStep({
 function Pending({ label }: { label: string }) {
   return (
     <>
-      <span className={styles.spinner} aria-hidden="true" /> {label}
+      <span className={styles.spinner} aria-hidden="true" /> <WaitingDots /> {label}
     </>
   );
 }

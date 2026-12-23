@@ -90,6 +90,15 @@
   cursor: progress;
 }
 
+.moveSign {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  margin-inline: -0.1875rem;
+}
+
 .moveIcon {
   width: 1rem;
   height: 1rem;
@@ -244,6 +253,8 @@
 }
 
 .resumeButton {
+  composes: raised from "../../feedback/living.module.css";
+  --waiting-ink: currentColor;
   display: block;
   width: 100%;
   min-height: 3.125rem;
@@ -300,6 +311,7 @@
 }
 
 .sectionToggle {
+  composes: living from "../../feedback/living.module.css";
   display: flex;
   width: 100%;
   min-height: 3.25rem;
@@ -314,6 +326,10 @@
   color: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.sectionToggle:hover {
+  background: var(--heritage-surface-selected);
 }
 
 .sectionToggle:focus-visible,
@@ -466,6 +482,7 @@
 
 /* One answer, one line; as a button, the whole line opens it. */
 .row {
+  composes: living from "../../feedback/living.module.css";
   display: grid;
   grid-template-columns: 1.25rem 1fr auto;
   align-items: center;
@@ -574,6 +591,10 @@ button.row:disabled {
 .resumeButton:disabled {
   cursor: progress;
   opacity: 0.6;
+}
+
+.resumeButton[aria-busy="true"] {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,6 @@
 import type { Language } from "@/config/languages";
+import { Skeleton } from "@/components/feedback/Skeleton";
+import { WaitingLine } from "@/components/feedback/WaitingLine";
 import { translate } from "@/lib/i18n/translate";
 import styles from "./PreviewLoading.module.css";
 
@@ -8,21 +10,21 @@ import styles from "./PreviewLoading.module.css";
  * `BuilderPreviewHost` for exactly as long as that real work lasts: no
  * minimum duration, no delay before it appears.
  *
- * Reused from PR #52: a small keepsake album opening, its pages turning
- * in pure CSS. Under `prefers-reduced-motion` the album is already open
- * and still; only the sentence remains.
+ * UX-D2 — the silhouette of a tribute's first screen (a portrait, a name,
+ * two dates) over a fine indeterminate line. Under `prefers-reduced-motion`
+ * everything is still; the sentence says it all.
  */
 export function PreviewLoading({ language }: { language: Language }) {
   return (
     <div className={styles.veil} data-preview-loading="">
-      <div className={styles.card} role="status" aria-live="polite">
-        <div className={styles.album} aria-hidden="true">
-          <span className={styles.board} />
-          <span className={`${styles.leaf} ${styles.leafOne}`} />
-          <span className={`${styles.leaf} ${styles.leafTwo}`} />
-          <span className={styles.cover} />
-        </div>
-        <p className={styles.text}>{translate(language, "preview.loading")}</p>
+      <div className={styles.card}>
+        <Skeleton className={styles.portrait} />
+        <Skeleton className={styles.name} />
+        <Skeleton className={styles.dates} />
+        <p className={styles.text} role="status" aria-live="polite">
+          {translate(language, "preview.loading")}
+        </p>
+        <WaitingLine className={styles.line} />
       </div>
     </div>
   );

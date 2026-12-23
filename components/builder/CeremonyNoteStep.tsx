@@ -80,6 +80,7 @@ export function CeremonyNoteStep({
     event.preventDefault();
     if (read.status !== "ready") return;
 
+    setSubmitError(false);
     setPendingAction("continue");
     if (!(await drainAutosave())) return;
 
@@ -117,6 +118,7 @@ export function CeremonyNoteStep({
   async function handleSkip() {
     if (read.status !== "ready" || controlsDisabled) return;
 
+    setSubmitError(false);
     setPendingAction("skip");
     if (!(await drainAutosave())) return;
 

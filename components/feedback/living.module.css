@@ -1,0 +1,49 @@
+/*
+ * UX-D2 — la réponse d'une commande au geste, écrite une seule fois.
+ *
+ * Un bouton, un lien ou une carte la reprend par `composes: living` (ou
+ * `raised`, avec une légère élévation) et garde ses couleurs, ses dimensions
+ * et sa mise en page. Rien ici n'est propre au Builder : les valeurs sont
+ * des rôles (`styles/tokens`), que tout autre espace peut reprendre.
+ *
+ * `scale` et non `transform` : un composant garde libre usage du sien.
+ */
+
+.living {
+  transition:
+    background-color var(--heritage-motion-fast) var(--heritage-easing-standard),
+    border-color var(--heritage-motion-fast) var(--heritage-easing-standard),
+    color var(--heritage-motion-fast) var(--heritage-easing-standard),
+    box-shadow var(--heritage-motion-fast) var(--heritage-easing-standard),
+    scale var(--heritage-motion-fast) var(--heritage-easing-standard);
+  -webkit-tap-highlight-color: var(--heritage-press-tint);
+}
+
+.raised {
+  composes: living;
+}
+
+@media (hover: hover) {
+  .raised:hover:not(:disabled, [aria-disabled="true"], :has(:disabled)) {
+    /* `--living-ring`: le filet intérieur d'une carte choisie, conservé. */
+    box-shadow: var(--living-ring, 0 0 transparent), var(--heritage-elevation-hover);
+  }
+}
+
+/* Seulement une vraie commande, jamais une ligne inerte. À l'enfoncement la réponse est immédiate ; seul le retour est adouci. */
+.living:active:is(button, a, label):not(:disabled, [aria-disabled="true"], :has(:disabled)) {
+  scale: var(--heritage-press-scale);
+  transition-duration: 0s;
+}
+
+/* Sans mouvement, la pression se lit à la teinte. */
+@media (prefers-reduced-motion: reduce) {
+  .living {
+    transition: none;
+  }
+
+  .living:active:is(button, a, label):not(:disabled, [aria-disabled="true"], :has(:disabled)) {
+    scale: none;
+    opacity: 0.8;
+  }
+}

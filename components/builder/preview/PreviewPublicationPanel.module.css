@@ -39,6 +39,8 @@
 }
 
 .primary {
+  composes: raised from "../../feedback/living.module.css";
+  --waiting-ink: currentColor;
   border: none;
   border-radius: var(--heritage-radius-control);
   padding: 0.625rem 1.25rem;
@@ -60,7 +62,14 @@
   cursor: not-allowed;
 }
 
+.primary[aria-busy="true"]:disabled {
+  background: var(--heritage-accent-primary);
+  color: var(--heritage-accent-on-primary);
+  cursor: progress;
+}
+
 .secondary {
+  composes: living from "../../feedback/living.module.css";
   background: none;
   border: none;
   padding: 0.25rem 0;
