@@ -10,6 +10,16 @@ import {
   type JourneySection,
   type JourneySnapshot,
 } from "@/lib/builder/guided-flow/journey";
+import {
+  HOME,
+  afterSave,
+  leave,
+  openAnswer,
+  openReview,
+  openSection,
+  serializeNavigation,
+  type NavigationClaim,
+} from "@/lib/builder/guided-flow/navigation";
 import type { SectionId } from "@/config/sections";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import { PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
@@ -49,6 +59,12 @@ export interface JourneyNavigation {
    * `options.startTransition`: the caller's transition, so that its
    * pending state lasts until the route has brought the screen. */
   openScreen: (id: JourneyScreenId, options?: OpenScreenOptions) => Promise<boolean>;
+  /** UX-A — a whole rubrique, one screen after the other. */
+  openSection?: (section: JourneySection, options?: NavigationOptions) => Promise<boolean>;
+  /** UX-A — the neighbouring screen, within what the family is doing.
+   * Saves what is typed and marks nothing. `null` → no such screen. */
+  goPrevious?: ((options?: NavigationOptions) => Promise<boolean>) | null;
+  goNext?: ((options?: NavigationOptions) => Promise<boolean>) | null;
   /** Saves, then goes back to where the family stopped (back to the
    * Preview when the screen was opened from it). */
   resume: (options?: NavigationOptions) => Promise<boolean>;
@@ -86,6 +102,8 @@ export interface NavigationOptions {
 
 export interface OpenScreenOptions extends NavigationOptions {
   returnToPreview?: boolean;
+  /** UX-A — come back to this very screen, not to the rubrique's list. */
+  returnHere?: boolean;
   /** Chef 03 / O04 — the rubrique to come back to after the save, when it
    * is not the screen's own (A00 reopened from « L'annonce de décès »).
    * Validated server-side (`REVISION_SECTION_ALIASES`). */
@@ -100,12 +118,6 @@ function startNavigation(options: NavigationOptions, navigate: () => void): void
   if (options.startTransition) options.startTransition(navigate);
   else navigate();
 }
-
-/** Chef 03 / O05 — the full review's query flag (validated by the page). */
-export const FULL_REVIEW_QUERY = "parcours=revue";
-
-/** The query flag that reopens the Preview when the route arrives (validated by the page). */
-export const RETURN_TO_PREVIEW_QUERY = "apercu=1";
 
 export interface JourneyVisibility {
   /** Computed server-side from the composition (`resolveVisibilityEntries`). */
@@ -161,8 +173,43 @@ export function useStepDone(): () => void {
   }, [journey, localCompletion, router]);
 }
 
-function sectionPath(builderPath: string, section: JourneySection): string {
-  return `${builderPath}?rubrique=${section}`;
+export type StepDetour = "opened" | "failed" | "unavailable";
+
+/**
+ * UX-A — from a step to another one it depends on (« Modifier l'annonce »
+ * under the notice, « Ajuster la photo » under the ambiance), and back to
+ * it once saved. Nothing is marked undone on the way, so whatever was
+ * validated stays validated unless the answer itself changes.
+ * `unavailable`: no journey, or a screen that cannot be reopened — the
+ * caller keeps its own way.
+ */
+export function useStepDetour(): (id: JourneyScreenId) => Promise<StepDetour> {
+  const journey = useContext(JourneyContext);
+  return useCallback(async (id) => {
+    if (journey?.snapshot.navigation === undefined) return "unavailable";
+    const target = journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === id);
+    if (target === undefined || !target.accessible || target.status === "current") return "unavailable";
+    return (await journey.openScreen(id, { returnHere: true })) ? "opened" : "failed";
+  }, [journey]);
+}
+
+function claimPath(builderPath: string, claim: NavigationClaim): string {
+  const query = serializeNavigation(claim);
+  return query === "" ? builderPath : `${builderPath}?${query}`;
+}
+
+/** The page always gives the position; a snapshot built without it (tests,
+ * isolated hosts) says as much with its own fields. */
+function currentClaim(snapshot: JourneySnapshot, returnToPreview: boolean): NavigationClaim {
+  if (snapshot.navigation !== undefined) return snapshot.navigation.claim;
+  if (snapshot.revising === null) return { ...HOME, section: snapshot.reviewingSection };
+  return {
+    ...HOME,
+    intent: snapshot.review ? "review" : "answer",
+    screen: snapshot.revising,
+    section: snapshot.review ? null : snapshot.reviewingSection ?? journeySectionForScreen(snapshot.revising),
+    preview: returnToPreview,
+  };
 }
 
 /**
@@ -307,6 +354,17 @@ export function RouteJourneyProvider({
   }, [snapshot.revising, language, pendingInputs, canLeaveCurrentScreen]);
 
   const value = useMemo<JourneyNavigation>(() => {
+    const from = currentClaim(snapshot, returnToPreview);
+    /** Saves, then navigates. `replace`: the position left is not worth a
+     * browser « Retour » (already out of the normal progression). */
+    async function move(claim: NavigationClaim, options: NavigationOptions, replace: boolean, suffix = ""): Promise<boolean> {
+      if (!(await canLeaveCurrentScreen())) return false;
+      const path = `${claimPath(builderPath, claim)}${suffix}`;
+      startNavigation(options, () => (replace ? router.replace(path) : router.push(path)));
+      return true;
+    }
+    const { previous = null, next = null } = snapshot.navigation ?? {};
+    const reviewingSection = snapshot.reviewingSection !== null;
     return {
       language,
       snapshot,
@@ -314,48 +372,34 @@ export function RouteJourneyProvider({
       ...(collections === undefined ? {} : { collections }),
       backNavigationFailed,
       returnToPreview,
-      async openScreen(id, options = {}) {
-        if (!(await canLeaveCurrentScreen())) return false;
-        const section = options.section ?? journeySectionForScreen(id);
-        const path = `${builderPath}?etape=${id}&rubrique=${section}${options.returnToPreview ? `&${RETURN_TO_PREVIEW_QUERY}` : ""}${options.collection ? `&collection=${options.collection}` : ""}`;
-        startNavigation(options, () => {
-          if (snapshot.reviewingSection === null) router.push(path);
-          else router.replace(path);
-        });
-        return true;
-      },
-      async resume(options = {}) {
-        if (!(await canLeaveCurrentScreen())) return false;
-        startNavigation(options, () => {
-          if (returnToPreview) router.replace(`${builderPath}?${RETURN_TO_PREVIEW_QUERY}`);
-          else if (snapshot.reviewingSection === null) router.push(builderPath);
-          else router.replace(builderPath);
-        });
-        return true;
-      },
-      async finishReview(options = {}) {
-        if (!(await canLeaveCurrentScreen())) return false;
-        startNavigation(options, () => router.replace(builderPath));
-        return true;
-      },
-      async startReview(options = {}) {
-        if (!(await canLeaveCurrentScreen())) return false;
-        startNavigation(options, () => router.push(`${builderPath}?${FULL_REVIEW_QUERY}`));
-        return true;
-      },
+      openScreen: (id, options = {}) =>
+        move(
+          openAnswer(from, id, {
+            section: options.section,
+            preview: options.returnToPreview,
+            returnHere: options.returnHere,
+          }),
+          options,
+          reviewingSection,
+          options.collection ? `&collection=${options.collection}` : "",
+        ),
+      openSection: (section, options = {}) => move(openSection(section), options, reviewingSection),
+      goPrevious: previous === null ? null : (options = {}) => move(previous, options, false),
+      goNext: next === null ? null : (options = {}) => move(next, options, false),
+      resume: (options = {}) => move(leave(from), options, returnToPreview || reviewingSection),
+      finishReview: (options = {}) => move(HOME, options, true),
+      startReview: (options = {}) => move(openReview(from), options, false),
       finishStep() {
-        // Chef 03 / O05 — one step of the full review saved: on to the
-        // next, computed by the route from the saved draft.
-        if (snapshot.review && snapshot.revising !== null) {
-          router.push(`${builderPath}?${FULL_REVIEW_QUERY}&apres=${snapshot.revising}`);
+        // On the normal progression the route's own gates move on; anywhere
+        // else, the next position is resolved by the route from the draft
+        // as just saved.
+        if (snapshot.revising === null) {
+          router.refresh();
           return;
         }
-        // Opened from the Preview: once saved, back to the Preview (the new choice in it).
-        if (snapshot.revising !== null && returnToPreview) router.replace(`${builderPath}?${RETURN_TO_PREVIEW_QUERY}`);
-        else if (snapshot.revising !== null) {
-          router.replace(sectionPath(builderPath, snapshot.reviewingSection ?? journeySectionForScreen(snapshot.revising)));
-        }
-        else router.refresh();
+        const path = claimPath(builderPath, afterSave(from));
+        if (from.intent === "review" || from.intent === "section") router.push(path);
+        else router.replace(path);
       },
       hasPendingInput: () => pendingInputs.hasPending() || hasIncompleteNativeInput(),
       visibility:

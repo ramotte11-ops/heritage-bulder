@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useStepDone } from "./journey/journey-context";
+import { useStepDetour, useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import type { Skin, SkinVariant } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
@@ -153,6 +153,9 @@ export function DeathNoticePreviewStep({
 }: DeathNoticePreviewStepProps) {
   const saveDraft = useRevisionedDraftPersist(persist);
   const stepDone = useStepDone();
+  // UX-A — both texts are edited without marking anything undone: the
+  // notice is checked again only if it has changed (its fingerprint).
+  const openStep = useStepDetour();
   const [pendingAction, setPendingAction] = useState<"announcement" | "precisions" | "continue" | null>(null);
   const [submitError, setSubmitError] = useState(false);
   const isSubmitting = pendingAction !== null;
@@ -180,6 +183,14 @@ export function DeathNoticePreviewStep({
     setSubmitError(false);
     setPendingAction("announcement");
 
+    const detour = await openStep("announcementText");
+    if (detour === "opened") return;
+    if (detour === "failed") {
+      setSubmitError(true);
+      setPendingAction(null);
+      return;
+    }
+
     const reopened = reopenA01(content);
     if (!reopened.ok) {
       setSubmitError(true);
@@ -202,6 +213,14 @@ export function DeathNoticePreviewStep({
     if (isSubmitting) return;
     setSubmitError(false);
     setPendingAction("precisions");
+
+    const detour = await openStep("announcementDetails");
+    if (detour === "opened") return;
+    if (detour === "failed") {
+      setSubmitError(true);
+      setPendingAction(null);
+      return;
+    }
 
     const reopened = reopenA02(content);
     if (!reopened.ok) {

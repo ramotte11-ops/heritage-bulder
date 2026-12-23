@@ -1,18 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { MemorialContent } from "@/types/memorial";
-import { resolveJourney, resolveJourneyScreens } from "@/lib/builder/guided-flow/journey";
+import {
+  resolveJourney,
+  resolveJourneyScreens,
+  type JourneyScreenId,
+  type JourneySection,
+} from "@/lib/builder/guided-flow/journey";
+import { HOME, afterSave, openAnswer, openReview } from "@/lib/builder/guided-flow/navigation";
 import { traditionsConfirmationAnswer } from "@/lib/builder/guided-flow/traditions-step";
 import { createGuestDraftV3, updateGuestDraftV3, type GuestDraftV3 } from "./guest-draft-v3";
 import {
   guestCurrentJourneyScreen,
   guestJourneyOverrides,
   hasGuestJourney,
-  nextGuestReviewScreen,
   resolveGuestJourney,
-  resolveGuestReviewTarget,
-  resolveGuestReviewingSection,
-  resolveGuestRevisionTarget,
+  resolveGuestNavigation,
 } from "./guest-journey";
+
+const revisionTarget = (d: GuestDraftV3, id: JourneyScreenId | null) =>
+  id === null ? null : resolveGuestNavigation(d, openAnswer(HOME, id)).revising;
+const reviewingSection = (d: GuestDraftV3, section: JourneySection | null) =>
+  resolveGuestNavigation(d, { ...HOME, section }).reviewingSection;
 
 /**
  * QG 005-B — « Mon parcours » read from the local V3 draft: the route's
@@ -98,8 +106,8 @@ describe("guest journey — Hero read from the local draft", () => {
     const d = draft({ ...THROUGH_T08, guidedFlow: flow });
     expect(guestCurrentJourneyScreen(d)).toBe("photo");
     expect(statuses(d)).toMatchObject({ photo: "current", crop: "done" });
-    expect(resolveGuestRevisionTarget(d, "identity")).toBe("identity");
-    expect(resolveGuestRevisionTarget(d, "photo")).toBeNull();
+    expect(revisionTarget(d, "identity")).toBe("identity");
+    expect(revisionTarget(d, "photo")).toBeNull();
   });
 
   it("before T08: the ambiance is current and the crop reopenable", () => {
@@ -107,7 +115,7 @@ describe("guest journey — Hero read from the local draft", () => {
     delete flow.T08;
     const d = draft({ ...THROUGH_T08, guidedFlow: flow }, { skinVariant: null });
     expect(guestCurrentJourneyScreen(d)).toBe("reveal");
-    expect(resolveGuestRevisionTarget(d, "crop")).toBe("crop");
+    expect(revisionTarget(d, "crop")).toBe("crop");
   });
 });
 
@@ -115,18 +123,18 @@ describe("guest revision rules — the route's own", () => {
   const d = draft(THROUGH_T08);
 
   it("accepts a reached screen, refuses the current one, an upcoming one, a hidden one and null", () => {
-    expect(resolveGuestRevisionTarget(d, "phrase")).toBe("phrase");
-    expect(resolveGuestRevisionTarget(d, "reveal")).toBe("reveal");
-    expect(resolveGuestRevisionTarget(d, "ceremonyMoment")).toBeNull();
-    expect(resolveGuestRevisionTarget(d, "gallery")).toBeNull();
-    expect(resolveGuestRevisionTarget(d, "announcementText")).toBeNull();
-    expect(resolveGuestRevisionTarget(d, null)).toBeNull();
+    expect(revisionTarget(d, "phrase")).toBe("phrase");
+    expect(revisionTarget(d, "reveal")).toBe("reveal");
+    expect(revisionTarget(d, "ceremonyMoment")).toBeNull();
+    expect(revisionTarget(d, "gallery")).toBeNull();
+    expect(revisionTarget(d, "announcementText")).toBeNull();
+    expect(revisionTarget(d, null)).toBeNull();
   });
 
   it("keeps a reviewed rubrique only while it holds an accessible screen", () => {
-    expect(resolveGuestReviewingSection(d, "person")).toBe("person");
-    expect(resolveGuestReviewingSection(d, "gallery")).toBeNull();
-    expect(resolveGuestReviewingSection(d, null)).toBeNull();
+    expect(reviewingSection(d, "person")).toBe("person");
+    expect(reviewingSection(d, "gallery")).toBeNull();
+    expect(reviewingSection(d, null)).toBeNull();
   });
 
   it("carries the revision and the rubrique into the snapshot, and never writes", () => {
@@ -158,7 +166,7 @@ describe("Chef 03 / O03 — guest: Traditions independent of A00, « À complét
   it("unconfirmed repères: « À compléter », reopenable; confirmed: « Terminée »", () => {
     const pending = draft(PAST_A09({ status: "skipped" }));
     expect(traditions(pending)).toMatchObject({ status: "toComplete", accessible: true, pendingConfirmation: true });
-    expect(resolveGuestRevisionTarget(pending, "traditions")).toBe("traditions");
+    expect(revisionTarget(pending, "traditions")).toBe("traditions");
     const answer = traditionsConfirmationAnswer({ traditions: { entries: [ENTRY] } } as unknown as MemorialContent);
     const confirmed = draft(PAST_A09({ status: "completed", answer }));
     expect(traditions(confirmed)).toMatchObject({ status: "done", pendingConfirmation: false });
@@ -187,10 +195,10 @@ describe("Chef 03 / O05 — guest full review, by the route's own rule", () => {
     const d = draft(DONE);
     expect(guestCurrentJourneyScreen(d)).toBeNull();
     const steps: string[] = [];
-    let next = nextGuestReviewScreen(d, null);
-    while (next !== null) {
-      steps.push(next);
-      next = nextGuestReviewScreen(d, next);
+    let at = resolveGuestNavigation(d, openReview(HOME));
+    while (at.revising !== null) {
+      steps.push(at.revising);
+      at = resolveGuestNavigation(d, afterSave(at.claim));
     }
     expect(steps[0]).toBe("identity");
     expect(steps).toEqual(resolveJourneyScreens(d.content, guestJourneyOverrides(d)).filter((s) => s.accessible).map((s) => s.id));
@@ -202,9 +210,11 @@ describe("Chef 03 / O05 — guest full review, by the route's own rule", () => {
   it("a review step stays shown only while reopenable — the current screen included", () => {
     const mid = draft({ ...THROUGH_T08, guidedFlow: { ...THROUGH_T08.guidedFlow } });
     const current = guestCurrentJourneyScreen(mid);
-    expect(resolveGuestReviewTarget(mid, current)).toBe(current);
-    expect(resolveGuestReviewTarget(mid, "gallery")).toBeNull();
-    expect(resolveGuestReviewTarget(mid, null)).toBeNull();
+    const at = (screen: JourneyScreenId | null) =>
+      resolveGuestNavigation(mid, { ...HOME, intent: "review", screen }).revising;
+    expect(at(current)).toBe(current);
+    expect(at("gallery")).toBeNull();
+    expect(at(null)).toBe("identity");
   });
 });
 

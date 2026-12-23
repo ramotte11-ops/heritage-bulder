@@ -13,9 +13,9 @@ import { readHero } from "@/lib/memorial/hero";
 import { inspectPersonWords } from "@/lib/memorial/person-words";
 import { inspectLovedThings } from "@/lib/memorial/loved-things";
 import { inspectLegacy } from "@/lib/memorial/legacy";
-import { guidedFlowProgress, type StepRecord } from "./engine";
+import type { StepRecord } from "./engine";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
-import { A09_CONFIRMATION_PREFIX, humanFlowDefinition } from "./human-steps";
+import { A09_CONFIRMATION_PREFIX, builderProgress } from "./human-steps";
 import { resolveHeroFlowState } from "./hero-step";
 import { needsA04, needsA05, needsA06, needsA07, needsA08, needsA14 } from "./ceremony-step";
 import { fnv1aHash } from "./death-notice-step";
@@ -231,7 +231,7 @@ export function needsA09(content: MemorialContent): boolean {
 
 export function traditionsStepProgress(content: MemorialContent): number {
   const hero = readHero(content);
-  return guidedFlowProgress(humanFlowDefinition(), resolveHeroFlowState(content, hero));
+  return builderProgress(resolveHeroFlowState(content, hero));
 }
 
 // ---------------------------------------------------------------------

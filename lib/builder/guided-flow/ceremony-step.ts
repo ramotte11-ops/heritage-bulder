@@ -21,9 +21,9 @@ import {
   type NewCeremonyMomentInput,
 } from "@/lib/memorial/ceremony";
 import { readHero } from "@/lib/memorial/hero";
-import { guidedFlowProgress, type StepRecord } from "./engine";
+import type { StepRecord } from "./engine";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
-import { A04_ANSWERS, humanFlowDefinition, type A04Answer } from "./human-steps";
+import { A04_ANSWERS, builderProgress, type A04Answer } from "./human-steps";
 import { resolveHeroFlowState } from "./hero-step";
 
 /**
@@ -193,7 +193,7 @@ export function isCeremonyBlockResolved(content: MemorialContent): boolean {
 
 export function ceremonyStepProgress(content: MemorialContent): number {
   const hero = readHero(content);
-  return guidedFlowProgress(humanFlowDefinition(), resolveHeroFlowState(content, hero));
+  return builderProgress(resolveHeroFlowState(content, hero));
 }
 
 // ---------------------------------------------------------------------

@@ -1,5 +1,6 @@
 import type { MemorialPreviewResult } from "@/components/builder/preview/BuilderPreviewHost";
-import { assembleMemorial, type AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
+import { inspectCeremony } from "@/lib/memorial/ceremony";
+import { assembleMemorial, type AssembledMemorial, type AssemblyFailure } from "@/lib/memorial/assembly/assemble-memorial";
 import type { MediaResolver, ResolvedMedia } from "@/lib/memorial/assembly/media-resolver";
 import type { MemorialContent } from "@/types/memorial";
 import type { GuestDraftPhotoAsset, GuestDraftV3 } from "./guest-draft-v3";
@@ -43,7 +44,8 @@ import { guestGalleryReferences } from "./guest-gallery-media";
  *
  * Anything that would make the Preview differ from the draft — an
  * unreadable draft, a missing or invalid blob, a photograph the Gallery
- * would leave out, a section the assembler refuses — makes the whole
+ * would leave out, a section the assembler refuses (except a ceremony with
+ * nothing entered, `isEmptyCeremony`) — makes the whole
  * Preview `unavailable` (the host then shows `preview.unavailable` and the
  * family stays in the Builder). The `reason` is kept for diagnosis. The
  * draft and its blobs are only ever read here: nothing is repaired,
@@ -172,6 +174,18 @@ function createSession(revokeObjectUrl: (url: string) => void) {
   };
 }
 
+/**
+ * UX-A — a ceremony announced (« Oui »), every one of its details passed:
+ * nothing was ever stored, so there is nothing to draw and nothing is lost.
+ * The section is left out, as on the authenticated Preview. Any other
+ * refusal still stops the Preview.
+ */
+function isEmptyCeremony(failure: AssemblyFailure, content: MemorialContent): boolean {
+  return failure.sectionId === "ceremony"
+    && failure.reason === "contentUnreadable"
+    && inspectCeremony(content).status === "absent";
+}
+
 /** Reads the SAVED local draft, assembles it, and owns its object URLs. */
 export async function loadGuestPreview({
   store,
@@ -255,8 +269,9 @@ export async function loadGuestPreview({
   }
 
   if (assembled.status !== "assembled") return fail("hero_unassembled");
-  if (assembled.failures.length > 0) {
-    return fail("section_unassembled", assembled.failures.map(({ sectionId, reason }) => `${sectionId}:${reason}`).join(","));
+  const failures = assembled.failures.filter((failure) => !isEmptyCeremony(failure, projection.content));
+  if (failures.length > 0) {
+    return fail("section_unassembled", failures.map(({ sectionId, reason }) => `${sectionId}:${reason}`).join(","));
   }
   const expectedGallery = projection.photos.filter(({ purpose }) => purpose === "gallery").length;
   const galleryShown = [...assembled.sections, ...assembled.archivedSections]

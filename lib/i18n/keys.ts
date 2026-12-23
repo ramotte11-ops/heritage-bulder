@@ -249,6 +249,8 @@ export const TRANSLATION_KEYS = [
   "journey.resume",
   "journey.finishReview",
   "journey.revising",
+  "journey.revisingAndBack",
+  "journey.revisingSection",
   "journey.revisingFromPreview",
   "journey.backToPreview",
   "journey.review",

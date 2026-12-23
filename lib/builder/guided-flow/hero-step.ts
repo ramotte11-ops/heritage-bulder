@@ -18,9 +18,10 @@ import {
   setHeroShortPhrase,
   type HeroValidationReason,
 } from "@/lib/memorial/hero";
-import { guidedFlowProgress, type StepRecord } from "./engine";
+import type { StepRecord } from "./engine";
+import { deathNoticePreviewFingerprint } from "./death-notice-fingerprint";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
-import { humanFlowDefinition, type HumanFlowState } from "./human-steps";
+import { builderProgress, type HumanFlowState } from "./human-steps";
 
 // Re-exported so every existing caller (including this module's own
 // tests) that imports `readGuidedFlowState` from "./hero-step" keeps
@@ -229,18 +230,20 @@ export function resolveHeroFlowState(content: MemorialContent, hero: HeroContent
     delete result.T08;
   }
 
+  // UX-A — a notice edited since it was checked is to be checked again
+  // (`isA03Complete`): it no longer counts as treated.
+  if (result.A03 !== undefined && result.A03.answer !== deathNoticePreviewFingerprint(content)) delete result.A03;
+
   return result;
 }
 
 /**
  * A normalized 0..1 progress fraction for PAGE A/PAGE B, computed by
- * feeding the REAL Mission 025 engine the real, resolved flow state for
- * this memorial's editorial context — never a hand-picked constant.
- * Reuses `guidedFlowProgress`/`humanFlowDefinition` unmodified (mission
- * brief section 8: audit, don't bricoler, the engine).
+ * feeding the REAL Mission 025 engine the real, resolved flow state —
+ * never a hand-picked constant (`builderProgress`, human-steps.ts).
  */
 export function heroStepProgress(content: MemorialContent, hero: HeroContent): number {
-  return guidedFlowProgress(humanFlowDefinition(), resolveHeroFlowState(content, hero));
+  return builderProgress(resolveHeroFlowState(content, hero));
 }
 
 // ---------------------------------------------------------------------

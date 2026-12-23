@@ -65,18 +65,12 @@ import {
 import {
   guestCurrentJourneyScreen,
   hasGuestJourney,
-  nextGuestReviewScreen,
   resolveGuestJourney,
-  resolveGuestReviewTarget,
-  resolveGuestReviewingSection,
-  resolveGuestRevisionTarget,
+  resolveGuestNavigation,
 } from "@/lib/guest-draft/guest-journey";
-import {
-  REVISION_SECTION_ALIASES,
-  journeySectionForScreen,
-  type JourneyScreenId,
-  type JourneySection,
-} from "@/lib/builder/guided-flow/journey";
+import { readGuestPosition, saveGuestPosition } from "@/lib/guest-draft/guest-position";
+import type { JourneyScreenId } from "@/lib/builder/guided-flow/journey";
+import { HOME, afterSave, type NavigationClaim, type NavigationState } from "@/lib/builder/guided-flow/navigation";
 import type { LocalPhotoSnapshot } from "@/lib/media/local-photo";
 import { createUuidV4 } from "@/lib/browser/uuid-v4";
 import { GuestDurableSaveEntry } from "./GuestDurableSaveEntry";
@@ -88,31 +82,6 @@ type GuestBuilderStore = GuestBuilderDraftStore & Pick<
   "readPhoto" | "addPhoto" | "replacePhoto" | "updatePhotoPlacement" | "removePhoto"
 >;
 
-/**
- * QG 005-B — the guest's stand-in for the route's URL: `revising` is its
- * `?etape=`, `reviewingSection` its `?rubrique=`, `returnToPreview` and
- * `reopenPreview` its `?apercu=1` (a screen opened from the Preview, and
- * the Preview to reopen on arrival).
- */
-interface JourneyView {
-  revising: JourneyScreenId | null;
-  reviewingSection: JourneySection | null;
-  returnToPreview: boolean;
-  reopenPreview: boolean;
-  /** Chef 03 / O05 — the full review: `revising` is its current step (the
-   * route's `?parcours=revue`). Local navigation state only; nothing of it
-   * is stored in the draft. */
-  fullReview: boolean;
-}
-
-const NORMAL_VIEW: JourneyView = {
-  revising: null,
-  reviewingSection: null,
-  returnToPreview: false,
-  reopenPreview: false,
-  fullReview: false,
-};
-
 type RuntimeState =
   | { status: "loading" }
   | {
@@ -121,48 +90,18 @@ type RuntimeState =
       draft: GuestDraftV3;
       heroPhoto: LocalPhotoSnapshot | null;
       heroReadUrl: string | null;
-      view: JourneyView;
+      /** UX-A — the position, by the engine the route reads from its URL. */
+      view: NavigationState;
     }
   | { status: "error"; reason: string };
 
-/** The view as the draft allows it: a revision target that is no longer
- * reopenable (and its way back to the Preview) is dropped, exactly like
- * the route ignores an invalid `?etape=`. */
-function validView(draft: GuestDraftV3, view: JourneyView): JourneyView {
-  if (!hasGuestJourney(draft)) return NORMAL_VIEW;
-  if (view.fullReview) {
-    const step = resolveGuestReviewTarget(draft, view.revising);
-    return step === null ? NORMAL_VIEW : { ...NORMAL_VIEW, revising: step, fullReview: true };
-  }
-  const revising = resolveGuestRevisionTarget(draft, view.revising);
-  return {
-    revising,
-    // While a screen is revised, its rubrique is the route's own rule
-    // (`resolveRevisionContext`): the screen's own, or an accepted alias —
-    // A00 reopened from « L'annonce de décès » (Chef 03 / O04).
-    reviewingSection:
-      revising === null
-        ? resolveGuestReviewingSection(draft, view.reviewingSection)
-        : revisionSection(revising, view.reviewingSection),
-    returnToPreview: revising !== null && view.returnToPreview,
-    reopenPreview: view.reopenPreview,
-    fullReview: false,
-  };
-}
-
-function revisionSection(revising: JourneyScreenId, claimed: JourneySection | null): JourneySection {
-  const own = journeySectionForScreen(revising);
-  if (claimed === null || claimed === own) return own;
-  return REVISION_SECTION_ALIASES[revising]?.includes(claimed) ? claimed : own;
-}
-
 /** The catalog screen shown: the revised one, else where the family stopped. */
-function shownScreen(draft: GuestDraftV3, view: JourneyView): JourneyScreenId | null {
+function shownScreen(draft: GuestDraftV3, view: NavigationState): JourneyScreenId | null {
   return view.revising ?? guestCurrentJourneyScreen(draft);
 }
 
 /** Only T08 renders the Hero from a `blob:` read URL. */
-function showsReveal(draft: GuestDraftV3, view: JourneyView): boolean {
+function showsReveal(draft: GuestDraftV3, view: NavigationState): boolean {
   return hasGuestJourney(draft) && shownScreen(draft, view) === "reveal";
 }
 
@@ -248,7 +187,7 @@ export function GuestBuilderRuntime({
   const draftRef = useRef<GuestDraftV3 | null>(null);
   const heroPhotoRef = useRef<LocalPhotoSnapshot | null>(null);
   const heroReadUrlRef = useRef<string | null>(null);
-  const viewRef = useRef<JourneyView>(NORMAL_VIEW);
+  const claimRef = useRef<NavigationClaim>(HOME);
   const previewSessionRef = useRef<GuestPreviewSession | null>(null);
   const mountedRef = useRef(true);
   // QG 003 — a load that never settles becomes a visible screen.
@@ -267,6 +206,8 @@ export function GuestBuilderRuntime({
     void (async () => {
       try {
         const draft = await loadOrCreateGuestDraft({ store, createId, now });
+        // UX-A — a reload comes back to the screen the family was on.
+        const view = resolveGuestNavigation(draft, readGuestPosition(draft.draftId));
         // QG 003 — an unreadable Hero photo (seen on Chrome mobile) no longer
         // blocks the whole draft: the draft opens, and the step that needs
         // the photo shows the recovery screen instead.
@@ -274,7 +215,7 @@ export function GuestBuilderRuntime({
         let heroReadUrl: string | null = null;
         try {
           heroPhoto = await loadGuestHeroPhoto(store, draft);
-          heroReadUrl = heroPhoto !== null && showsReveal(draft, NORMAL_VIEW)
+          heroReadUrl = heroPhoto !== null && showsReveal(draft, view)
             ? createObjectUrl(heroPhoto.blob)
             : null;
         } catch {
@@ -289,8 +230,8 @@ export function GuestBuilderRuntime({
         draftRef.current = draft;
         heroPhotoRef.current = heroPhoto;
         heroReadUrlRef.current = heroReadUrl;
-        viewRef.current = NORMAL_VIEW;
-        setRuntime({ status: "ready", store, draft, heroPhoto, heroReadUrl, view: NORMAL_VIEW });
+        claimRef.current = view.claim;
+        setRuntime({ status: "ready", store, draft, heroPhoto, heroReadUrl, view });
       } catch (error: unknown) {
         if (!active) return;
         setRuntime({
@@ -327,13 +268,14 @@ export function GuestBuilderRuntime({
     draftRef.current = draft;
   }, []);
 
-  /** Shows the latest saved draft under `view` — the one place the
-   * displayed screen changes. */
-  const show = useCallback((nextView: (view: JourneyView) => JourneyView) => {
+  /** Shows the latest saved draft at the position `next` gives from the
+   * present one — the one place the displayed screen changes. */
+  const show = useCallback((next: (from: NavigationClaim) => NavigationClaim) => {
     const draft = draftRef.current;
     if (draft === null) return;
-    const view = validView(draft, nextView(viewRef.current));
-    viewRef.current = view;
+    const view = resolveGuestNavigation(draft, next(claimRef.current));
+    claimRef.current = view.claim;
+    saveGuestPosition(draft.draftId, view.claim);
     const heroPhoto = heroPhotoRef.current;
     const onReveal = showsReveal(draft, view);
     let heroReadUrl = heroReadUrlRef.current;
@@ -350,45 +292,15 @@ export function GuestBuilderRuntime({
       : current);
   }, [createObjectUrl, revokeObjectUrl]);
 
-  // A step's Continue is saved. On the normal progression: the next open
-  // screen. On a revised screen (the route's `finishStep`): back to the
-  // Preview when opened from it, otherwise back to the rubrique's list.
-  const finishStep = useCallback(() => {
-    show((view) => {
-      if (view.revising === null) return view;
-      // Chef 03 / O05 — a full-review step saved: on to the next one, from
-      // the draft as just saved (`nextReviewScreen`), or back to the route.
-      if (view.fullReview) {
-        const draft = draftRef.current;
-        const next = draft === null ? null : nextGuestReviewScreen(draft, view.revising);
-        return next === null ? NORMAL_VIEW : { ...NORMAL_VIEW, revising: next, fullReview: true };
-      }
-      if (view.returnToPreview) return { ...NORMAL_VIEW, reopenPreview: true };
-      return { ...NORMAL_VIEW, reviewingSection: view.reviewingSection ?? journeySectionForScreen(view.revising) };
-    });
-  }, [show]);
+  // A step's Continue is saved: the next position, from the draft as just
+  // saved.
+  const finishStep = useCallback(() => show(afterSave), [show]);
 
-  const journeyMoves = useMemo<GuestJourneyMoves>(() => ({
-    openScreen: (id, returnToPreview, section) => show(() => ({
-      revising: id,
-      reviewingSection: section ?? journeySectionForScreen(id),
-      returnToPreview,
-      reopenPreview: false,
-      fullReview: false,
-    })),
-    resume: () => show((view) => (view.returnToPreview ? { ...NORMAL_VIEW, reopenPreview: true } : NORMAL_VIEW)),
-    finishReview: () => show(() => NORMAL_VIEW),
-    startReview: () => show(() => {
-      const draft = draftRef.current;
-      const first = draft === null ? null : nextGuestReviewScreen(draft, null);
-      return first === null ? NORMAL_VIEW : { ...NORMAL_VIEW, revising: first, fullReview: true };
-    }),
-    finishStep,
-  }), [finishStep, show]);
+  const journeyMoves = useMemo<GuestJourneyMoves>(() => ({ navigate: show, finishStep }), [finishStep, show]);
 
   const previewClosed = useCallback(() => {
     releasePreview();
-    if (viewRef.current.reopenPreview) show((view) => ({ ...view, reopenPreview: false }));
+    if (claimRef.current.preview && claimRef.current.screen !== "reveal") show((claim) => ({ ...claim, preview: false }));
   }, [releasePreview, show]);
 
   const store = runtime.status === "ready" ? runtime.store : null;
@@ -446,7 +358,7 @@ export function GuestBuilderRuntime({
         return;
       }
       setRecovery("idle");
-      show(() => NORMAL_VIEW);
+      show(() => HOME);
     } catch {
       if (mountedRef.current) setRecovery("failed");
     }
@@ -541,7 +453,7 @@ export function GuestBuilderRuntime({
                   draft: saved.draft,
                   heroPhoto: heroPhotoRef.current,
                   heroReadUrl: heroReadUrlRef.current,
-                  view: NORMAL_VIEW,
+                  view: resolveGuestNavigation(saved.draft, HOME),
                 });
               }
               return saved.response;
@@ -571,6 +483,7 @@ export function GuestBuilderRuntime({
             content={draft.content}
             localMedia={{
               initialPhoto: runtime.heroPhoto,
+              progress: guestHeroStepProgress(draft),
               async savePreparedPhoto(photo, expectedRevision) {
                 const result = await savePreparedGuestHeroPhoto(mediaOptions(), photo, expectedRevision);
                 if (result.status === "saved" && result.photo !== undefined) heroPhotoRef.current = result.photo;
@@ -592,6 +505,7 @@ export function GuestBuilderRuntime({
             collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
             localMedia={{
               photo: runtime.heroPhoto,
+              progress: guestHeroStepProgress(draft),
               async saveCrop(crop, expectedRevision, cropsBySkin) {
                 const result = await saveGuestHeroCrop(mediaOptions(), crop, expectedRevision, cropsBySkin);
                 if (result.status === "saved" && heroPhotoRef.current !== null) {
@@ -802,18 +716,19 @@ export function GuestBuilderRuntime({
           language={draft.language}
           loadPreview={loadPreview}
           onClosed={previewClosed}
-          openOnArrival={view.reopenPreview && previewAvailable}
+          openOnArrival={view.claim.preview && view.revising !== "reveal" && previewAvailable}
           localJourney={journeyOn && draft.language !== null
             ? (content) => (
                 <GuestJourneyProvider
                   language={draft.language!}
                   snapshot={{
                     ...resolveGuestJourney(draft, view.revising, view.reviewingSection),
-                    review: view.fullReview && view.revising !== null,
+                    review: view.claim.intent === "review",
+                    navigation: { claim: view.claim, previous: view.previous, next: view.next },
                   }}
                   skinVariant={draft.skinVariant}
                   collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
-                  returnToPreview={view.returnToPreview}
+                  returnToPreview={view.claim.preview && view.revising === "reveal"}
                   moves={journeyMoves}
                 >
                   {content}

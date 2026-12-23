@@ -1,9 +1,9 @@
 import type { MemorialContent } from "@/types/memorial";
 import { readHero } from "@/lib/memorial/hero";
 import { inspectVideoContent, writeVideoItems, type VideoDraftItem } from "@/lib/memorial/video/video-content";
-import { guidedFlowProgress, type StepRecord } from "./engine";
+import type { StepRecord } from "./engine";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
-import { humanFlowDefinition } from "./human-steps";
+import { builderProgress } from "./human-steps";
 import { resolveHeroFlowState } from "./hero-step";
 import { isA15Resolved } from "./contributions-step";
 
@@ -45,7 +45,7 @@ export function needsA16(content: MemorialContent): boolean {
 }
 
 export function videoStepProgress(content: MemorialContent): number {
-  return guidedFlowProgress(humanFlowDefinition(), resolveHeroFlowState(content, readHero(content)));
+  return builderProgress(resolveHeroFlowState(content, readHero(content)));
 }
 
 export type VideoStepWriteResult = { ok: true; content: MemorialContent } | { ok: false; reason: "corrupted" };

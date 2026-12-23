@@ -299,6 +299,7 @@ function completedDraft() {
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
   vi.unstubAllGlobals();
 });
 
@@ -1652,6 +1653,70 @@ describe("GuestBuilderRuntime", () => {
       expect(screen.getByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") })).toBeTruthy();
       expect(store.value!.photos).toEqual(fixture.draft.photos);
       expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it("UX-A — a reload keeps the step, then « Continuer » goes on from there; another draft never inherits it", async () => {
+      const fixture = completedDraft();
+      const store = new MemoryStore(fixture.draft);
+      store.assets.set(fixture.asset.localId, fixture.asset);
+      const first = renderRuntime(store);
+      await screen.findByRole("heading", { name: translate("fr", "flowPause.title") });
+      fireEvent.click(screen.getByRole("button", { name: translate("fr", "journey.fullReviewStart") }));
+      await screen.findByRole("heading", { name: translate("fr", "hero.identityTitle") });
+      fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
+      await screen.findByRole("heading", { name: translate("fr", "announcementChoice.title") });
+      const before = structuredClone(store.value!);
+      // No answer in the stored position, and nothing of it in the draft.
+      const stored = JSON.stringify({ ...window.sessionStorage });
+      expect(stored).toContain("announcementChoice");
+      expect(stored).not.toContain("Jeanne");
+      first.view.unmount();
+
+      const second = renderRuntime(store);
+      await screen.findByRole("heading", { name: translate("fr", "announcementChoice.title") });
+      expect(screen.getByText(translate("fr", "journey.fullReviewNotice"))).toBeTruthy();
+      expect(store.value).toEqual(before);
+      second.view.unmount();
+
+      const other = new MemoryStore({ ...fixture.draft, draftId: "another-draft" });
+      other.assets.set(fixture.asset.localId, fixture.asset);
+      renderRuntime(other);
+      await screen.findByRole("heading", { name: translate("fr", "flowPause.title") });
+    });
+
+    it("UX-A — a finished tribute reads 100 % on the photo screens too", async () => {
+      const fixture = completedDraft();
+      const store = new MemoryStore(fixture.draft);
+      store.assets.set(fixture.asset.localId, fixture.asset);
+      const { view } = renderRuntime(store);
+      await screen.findByRole("heading", { name: translate("fr", "flowPause.title") });
+      for (const id of ["photo", "crop"] as const) {
+        openJourneyRubrique(translate("fr", "journey.section.person"));
+        review(translate("fr", `journey.screen.${id}`));
+        await screen.findByText(translate("fr", "journey.revising"));
+        expect(view.container.querySelector('[aria-hidden="true"] > div')?.getAttribute("style"))
+          .toContain(`${guestHeroStepProgress(fixture.draft) * 100}%`);
+        fireEvent.click(screen.getByRole("button", { name: translate("fr", "journey.resume") }));
+        await screen.findByRole("heading", { name: translate("fr", "flowPause.title") });
+      }
+      expect(store.value).toEqual(fixture.draft);
+    });
+
+    it("UX-A — « Modifier l'annonce » under a checked notice: edited unchanged, the notice stays checked", async () => {
+      const fixture = completedDraft();
+      const store = new MemoryStore(fixture.draft);
+      store.assets.set(fixture.asset.localId, fixture.asset);
+      renderRuntime(store);
+      await screen.findByRole("heading", { name: translate("fr", "flowPause.title") });
+      openJourneyRubrique(translate("fr", "journey.section.deathNotice"));
+      review(translate("fr", "journey.screen.announcementPreview"));
+      fireEvent.click(await screen.findByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") }));
+      await screen.findByLabelText(translate("fr", "deathNotice.announcementTitle"));
+      expect(screen.getByText(translate("fr", "journey.revisingAndBack"))).toBeTruthy();
+      expect(store.value).toEqual(fixture.draft);
+      fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
+      await screen.findByRole("button", { name: translate("fr", "deathNotice.editAnnouncement") });
+      expect(localContent(store.value!).guidedFlow).toEqual(localContent(fixture.draft).guidedFlow);
     });
 
     it.each(["no", "later"] as const)(

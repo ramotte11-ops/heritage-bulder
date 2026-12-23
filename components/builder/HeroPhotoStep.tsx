@@ -68,7 +68,7 @@ export interface AuthenticatedHeroPhotoStepProps extends HeroPhotoStepCommonProp
 
 interface LocalHeroPhotoStepProps extends HeroPhotoStepCommonProps {
   mode: "local";
-  localMedia: LocalHeroPhotoPort;
+  localMedia: LocalHeroPhotoPort & { progress?: number };
 }
 
 export type HeroPhotoStepProps = AuthenticatedHeroPhotoStepProps | LocalHeroPhotoStepProps;
@@ -385,7 +385,9 @@ export function HeroPhotoStep(props: HeroPhotoStepProps) {
     );
   }
 
-  const progress = heroStepProgress(content, read.hero);
+  // UX-A — a local host knows its own photo, which `content` does not hold.
+  const localProgress = props.mode === "local" ? props.localMedia.progress : undefined;
+  const progress = localProgress ?? heroStepProgress(content, read.hero);
   const hasPhoto = photo.status === "ready" || isBusy;
   const controlDisabled = isBusy || isSubmitting;
 

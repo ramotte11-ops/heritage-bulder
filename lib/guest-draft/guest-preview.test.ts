@@ -274,6 +274,53 @@ describe("loadGuestPreview", () => {
     expect(revokeObjectUrl).toHaveBeenCalledTimes(createObjectUrl.mock.calls.length);
   });
 
+  describe("UX-A — a ceremony announced (« Oui »)", () => {
+    const announced = (ceremony?: unknown) => {
+      const { draft, assets } = completeDraft({ galleryCount: 2 });
+      const content = draft.content as unknown as { guidedFlow: Record<string, unknown> };
+      const skipped = Object.fromEntries(["A05", "A06", "A07", "A08", "A14"].map((id) => [id, { status: "skipped" }]));
+      return setup({
+        ...draft,
+        content: {
+          ...draft.content,
+          ...(ceremony === undefined ? {} : { ceremony }),
+          guidedFlow: { ...content.guidedFlow, A04: { status: "completed", answer: "yes" }, ...skipped },
+        } as unknown as MemorialContent,
+      }, assets);
+    };
+
+    it.each(["intemporel", "epure"] as const)("every detail passed: the Preview opens without the section (%s)", async (skinId) => {
+      const { store, createObjectUrl, revokeObjectUrl } = announced();
+      const read = store.read.bind(store);
+      store.read = async () => {
+        const result = await read();
+        if (result.status === "ready") result.draft.skinId = skinId;
+        return result;
+      };
+      const result = await loadGuestPreview({ store, createObjectUrl, revokeObjectUrl });
+      if (result.status !== "ready") throw new Error(JSON.stringify(result));
+      expect(result.assembled.skin).toBe(skinId);
+      expect(result.assembled.sections.map(({ sectionId }) => sectionId)).toEqual(expect.arrayContaining(["hero", "gallery"]));
+      expect(result.assembled.sections.map(({ sectionId }) => sectionId)).not.toContain("ceremony");
+    });
+
+    it("one detail entered: the section is there", async () => {
+      const { store, createObjectUrl, revokeObjectUrl } = announced({
+        date: null, time: null, venueName: "Église Saint-Paul", address: null, access: null, note: null,
+      });
+      const result = await loadGuestPreview({ store, createObjectUrl, revokeObjectUrl });
+      if (result.status !== "ready") throw new Error(JSON.stringify(result));
+      expect(result.assembled.sections.map(({ sectionId }) => sectionId)).toContain("ceremony");
+    });
+
+    it("nothing else is excused: a missing photograph still stops the Preview", async () => {
+      const { store, createObjectUrl, revokeObjectUrl } = announced();
+      store.readPhoto = async () => ({ ok: false as const, reason: "photo_not_found" as const });
+      expect(await loadGuestPreview({ store, createObjectUrl, revokeObjectUrl }))
+        .toMatchObject({ status: "unavailable", reason: "photo_unreadable" });
+    });
+  });
+
   it("refuses a Gallery the assembler could not show whole (a reference that is not a media identifier)", async () => {
     const { draft, assets } = completeDraft({ galleryCount: 2 });
     const legacy = {

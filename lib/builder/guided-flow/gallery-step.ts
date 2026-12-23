@@ -2,9 +2,9 @@ import type { MemorialContent } from "@/types/memorial";
 import type { GalleryContent } from "@/types/gallery";
 import { inspectGallery } from "@/lib/memorial/gallery-content";
 import { readHero } from "@/lib/memorial/hero";
-import { guidedFlowProgress, type StepRecord } from "./engine";
+import type { StepRecord } from "./engine";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
-import { humanFlowDefinition } from "./human-steps";
+import { builderProgress } from "./human-steps";
 import { resolveHeroFlowState } from "./hero-step";
 import { isPersonSheetResolved } from "./person-sheet-step";
 
@@ -59,7 +59,7 @@ export function needsA13(content: MemorialContent): boolean {
 
 /** The real engine's progress — never a hand-picked constant. */
 export function galleryStepProgress(content: MemorialContent): number {
-  return guidedFlowProgress(humanFlowDefinition(), resolveHeroFlowState(content, readHero(content)));
+  return builderProgress(resolveHeroFlowState(content, readHero(content)));
 }
 
 export type GalleryStepWriteResult = { ok: true; content: MemorialContent } | { ok: false; reason: "corrupted" };

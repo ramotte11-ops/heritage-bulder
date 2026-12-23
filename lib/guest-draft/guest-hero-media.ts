@@ -1,9 +1,8 @@
 import type { AllowedImageMimeType } from "@/config/media";
 import type { CollectionId, SkinVariant } from "@/config/skins";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
-import { guidedFlowProgress } from "@/lib/builder/guided-flow/engine";
 import { readGuidedFlowState, resolveHeroFlowState } from "@/lib/builder/guided-flow/hero-step";
-import { humanFlowDefinition } from "@/lib/builder/guided-flow/human-steps";
+import { builderProgress } from "@/lib/builder/guided-flow/human-steps";
 import { writeGuidedFlowState } from "@/lib/builder/guided-flow/flow-state";
 import type { LocalPhotoSnapshot, PreparedLocalPhoto } from "@/lib/media/local-photo";
 import { readHero } from "@/lib/memorial/hero";
@@ -69,7 +68,7 @@ export function guestHeroStepProgress(draft: GuestDraftV3): number {
   else delete flow.T07;
   if (isGuestHeroRevealComplete(draft)) flow.T08 = { status: "completed" };
   else delete flow.T08;
-  return guidedFlowProgress(humanFlowDefinition(), flow);
+  return builderProgress(flow);
 }
 
 function snapshot(asset: GuestDraftPhotoAsset, crop: HeroCrop | null, cropsBySkin?: HeroCropsBySkin): LocalPhotoSnapshot {

@@ -58,14 +58,11 @@ import { needsA15 } from "@/lib/builder/guided-flow/contributions-step";
 import { needsA16 } from "@/lib/builder/guided-flow/video-step";
 import {
   currentJourneyScreen,
-  isJourneyScreenId,
-  nextReviewScreen,
   resolveJourney,
-  resolveRevisionContext,
-  resolveReviewingSection,
+  routingContent,
   type JourneyScreenId,
-  type JourneySection,
 } from "@/lib/builder/guided-flow/journey";
+import { HOME, parseNavigation, resolveNavigation, type NavigationState } from "@/lib/builder/guided-flow/navigation";
 import { lockedJourneyScreens } from "@/lib/builder/guided-flow/journey-locks";
 import { resolveGalleryStepData } from "@/lib/builder/guided-flow/resolve-gallery-step";
 import {
@@ -424,7 +421,6 @@ export default async function BuilderMemorialPage({
   // nothing here is handed to it but the authorized id.
   const memorialLanguage = resumed.memorial.language;
   const initialDraft = resumed.draft;
-  let activeReviewingSection: JourneySection | null = null;
   const status = resumed.memorial.status;
   let ceremonyAnnounced = false;
   if (status === "published" || status === "editing") {
@@ -493,14 +489,14 @@ export default async function BuilderMemorialPage({
     screen: ReactElement,
     available: boolean,
     journeyContent: MemorialContent | null = null,
-    revising: JourneyScreenId | null = null,
-    review = false,
+    shown: NavigationState = resolveNavigation({ content: initialDraft.content, locks: journeyLocks }, HOME),
   ) {
+    const { revising } = shown;
     return (
       <BuilderPreviewHost
         available={available}
         // Back from T08 opened from the Preview: the normal route reopens it.
-        openOnArrival={fromPreview && revising === null && available}
+        openOnArrival={shown.claim.preview && revising !== "reveal" && available}
         comparison={comparison}
         language={memorialLanguage}
         loadPreview={loadPreview}
@@ -519,15 +515,16 @@ export default async function BuilderMemorialPage({
             ? null
             : {
                 snapshot: {
-                  ...resolveJourney(journeyContent, revising, activeReviewingSection, undefined, journeyLocks),
-                  review: review && revising !== null,
+                  ...resolveJourney(journeyContent, revising, shown.reviewingSection, undefined, journeyLocks),
+                  review: shown.claim.intent === "review",
+                  navigation: { claim: shown.claim, previous: shown.previous, next: shown.next },
                 },
                 builderPath,
                 skinVariant: memorialSkinVariant,
                 // 13-L2-D — « Changer de style »: the collections offered.
                 collections: offeredCollections,
                 // Only T08, only when opened from the Preview, leads back to it.
-                returnToPreview: fromPreview && revising === "reveal",
+                returnToPreview: shown.claim.preview && revising === "reveal",
                 // « Gérer les rubriques visibles »: the rows come from the
                 // same composition the Preview assembles.
                 visibility: {
@@ -855,16 +852,26 @@ export default async function BuilderMemorialPage({
     }
   };
 
+  const navigationContext = { content: initialDraft.content, locks: journeyLocks };
+  const asked = resolveNavigation(navigationContext, parseNavigation(query));
+  /** The gates below: no screen out of order, only the list left open. */
+  const normalRoute =
+    asked.revising === null
+      ? asked
+      : resolveNavigation(navigationContext, { ...HOME, section: asked.reviewingSection, preview: asked.claim.preview });
+
   /** The Guided Flow's resting screen (see the end of this route). */
   const showPause = (content: MemorialContent) =>
     withPreview(
       <GuidedFlowPause
         language={language}
-        progress={heroStepProgress(content, readHero(content))}
+        // A locked step nobody can answer any more never holds the bar back.
+        progress={heroStepProgress(routingContent(content, journeyLocks), readHero(content))}
         openPreview
       />,
       previewAvailable(content),
       content,
+      normalRoute,
     );
 
   /** The current screen of the normal route, wrapped.
@@ -880,7 +887,7 @@ export default async function BuilderMemorialPage({
       return next === null ? showPause(content) : showCurrent(next, content);
     }
     const screen = await renderScreen(id, content);
-    return screen === null ? null : withPreview(screen.element, screen.available, content);
+    return screen === null ? null : withPreview(screen.element, screen.available, content, normalRoute);
   };
 
   // Builder Welcome — right after T01, before anything else: only for a
@@ -899,56 +906,20 @@ export default async function BuilderMemorialPage({
     );
   }
 
-  // B03 — revision from « Mon parcours ». `?etape=` is a client claim:
-  // `resolveRevisionTarget` honors it only for a screen the family has
-  // genuinely reached (resolved or current, and applicable), never a
-  // future one, and never the current one (shown below anyway). Opening a
-  // screen writes nothing: it shows what is stored, and only the screen's
-  // own Continue commits, through the same commit functions as the first
-  // time; the step then returns to this route without `?etape=`
-  // (`useStepDone`), where the gates below recompute every conditional
-  // step and resume where the family stopped. The `key` remounts the
-  // screen fresh. PAGE C keeps its own compensation pass on the raw
-  // draft; every other screen renders the reconciled content, exactly
-  // like the route below.
-  // Chef 03 / O05 — « Reprendre mon parcours depuis le début »: the full
-  // review, one screen at a time in the natural order, as a navigation
-  // in the URL (`?parcours=revue&apres=<the screen just saved>`), so that
-  // a reload comes back to the same step. The next screen is computed
-  // HERE, from the stored draft (`nextReviewScreen`) — never taken from
-  // the browser: it is always reached, applicable and not locked. Each
-  // screen is the SAME screen as everywhere else (`renderScreen`), seeded
-  // from the stored answers; opening it writes nothing. Past the last
-  // one, the normal route below resumes (the final screen once all is done).
-  if (query.parcours === "revue") {
-    const after = isJourneyScreenId(query.apres) ? query.apres : null;
-    const reviewTarget = nextReviewScreen(resumed.draft.content, after, undefined, journeyLocks);
-    if (reviewTarget !== null) {
-      const reviewContent =
-        reviewTarget === "photo"
-          ? resumed.draft.content
-          : await reconcileHeroMediaOnResume(
-              { mediaEngine: createServerMediaEngineDeps(), draftRepository },
-              actor,
-              access.memorialId,
-              resumed.draft.content,
-            );
-      const reviewed = await renderScreen(reviewTarget, reviewContent, `review-${reviewTarget}`);
-      if (reviewed !== null) {
-        return withPreview(reviewed.element, reviewed.available, reviewContent, reviewTarget, true);
-      }
-    }
-  }
-
-  const revisionContext = resolveRevisionContext(resumed.draft.content, query.etape, query.rubrique, journeyLocks);
-  activeReviewingSection =
-    query.etape === undefined
-      ? resolveReviewingSection(resumed.draft.content, query.rubrique, journeyLocks)
-      : revisionContext?.section ?? null;
-  if (revisionContext !== null) {
-    const revisionTarget = revisionContext.screen;
-    const revisionContent =
-      revisionTarget === "photo"
+  // UX-A — a position out of the normal progression: one answer, a whole
+  // rubrique, an earlier screen or the full review (navigation.ts). The
+  // query is a client claim: `resolveNavigation` reads it against the
+  // STORED draft and the locks, so a future, hidden or locked screen is
+  // never shown, and a reload comes back to the same screen. Opening one
+  // writes nothing: it shows what is stored, and only the screen's own
+  // Continue commits, through the same commit functions as the first time.
+  // The `key` remounts the screen fresh. PAGE C keeps its own compensation
+  // pass on the raw draft; every other screen renders the reconciled
+  // content, exactly like the route below.
+  if (asked.revising !== null) {
+    const target = asked.revising;
+    const targetContent =
+      target === "photo"
         ? resumed.draft.content
         : await reconcileHeroMediaOnResume(
             { mediaEngine: createServerMediaEngineDeps(), draftRepository },
@@ -956,10 +927,14 @@ export default async function BuilderMemorialPage({
             access.memorialId,
             resumed.draft.content,
           );
-    const revision = await renderScreen(revisionTarget, revisionContent, `revision-${revisionTarget}`);
-    if (revision !== null) {
-      return withPreview(revision.element, revision.available, revisionContent, revisionTarget);
-    }
+    const reopened = await renderScreen(
+      target,
+      targetContent,
+      `${asked.claim.intent === "review" ? "review" : "revision"}-${target}`,
+    );
+    if (reopened !== null) return withPreview(reopened.element, reopened.available, targetContent, asked);
+    // Its own data cannot be resolved (PAGE D/E without a usable photo):
+    // the normal route below, with the rubrique's list still open.
   }
 
   // Mission 032 — PAGE A: T03 (nom affiché, obligatoire) and T04
