@@ -2,6 +2,7 @@
 
 import { AccountAccess } from "@/components/auth/AccountAccess";
 import type { Language } from "@/config/languages";
+import { durableSaveAction } from "./durable-save-action";
 import { DURABLE_SAVE_RETURN_PATH } from "./durable-save-language";
 import styles from "./DurableSave.module.css";
 
@@ -19,6 +20,7 @@ export function DurableSaveForm({ language }: { language: Language }) {
       language={language}
       next={DURABLE_SAVE_RETURN_PATH}
       initialStep="signup"
+      action={durableSaveAction}
       classNames={{
         tabs: styles.tabs,
         tab: styles.tab,

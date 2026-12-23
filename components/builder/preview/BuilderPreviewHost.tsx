@@ -23,7 +23,7 @@ import { heroPhotoPath } from "./hero-photo-path";
 import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import { translate } from "@/lib/i18n/translate";
 import { createPreviewFlushRegistry, PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
-import { PreviewOverlayContext } from "@/lib/builder/preview-overlay";
+import { createPreviewOverlay, PreviewOverlayContext } from "@/lib/builder/preview-overlay";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembly";
 import { AlbumLotProvider } from "@/components/memorial/gallery/album-lots";
@@ -421,14 +421,8 @@ export function BuilderPreviewHost({
   }, [openOnArrival, available, language, open]);
 
   // The browser's Back closes an open Preview (use-history-guard.ts).
-  const overlay = useRef<(() => void) | null>(null);
-  useEffect(() => {
-    if (phase !== "open") return;
-    overlay.current = close;
-    return () => {
-      overlay.current = null;
-    };
-  }, [phase, close]);
+  const [overlay] = useState(createPreviewOverlay);
+  useEffect(() => (phase === "open" ? overlay.opened(close) : undefined), [phase, close, overlay]);
 
   useEffect(() => {
     if (phase !== "open") return;

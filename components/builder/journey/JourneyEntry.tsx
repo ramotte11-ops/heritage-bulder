@@ -334,9 +334,9 @@ function JourneyPlace() {
   const screen = journey?.snapshot.revising ?? journey?.snapshot.current ?? null;
   if (journey === null || screen === null) return null;
   const { language, snapshot } = journey;
-  // The question that decides of the death notice belongs to it for the
-  // family, wherever the summary lists it.
-  const section = screen === "announcementChoice" ? "deathNotice" : journeySectionForScreen(screen);
+  // The rubrique the family opened, else the one the summary lists the
+  // screen under: both always name it the same way.
+  const section = snapshot.reviewingSection ?? journeySectionForScreen(screen);
   const mode = snapshot.review ? "reread" : snapshot.revising !== null ? "edit" : null;
   return (
     <p className={styles.place} data-journey-place={section} data-journey-mode={mode ?? "create"}>

@@ -33,6 +33,14 @@ function openMenu(control: TributeDeletionControl, language: "fr" | "en" | "es" 
   return trigger;
 }
 
+/**
+ * An answer reaches the screen in two renders: its message or its step, then —
+ * the request over — the focus and the commands. A family can only act on the
+ * second one, so the test waits for it as well.
+ */
+const focused = (element: Element) => waitFor(() => expect(document.activeElement).toBe(element));
+const usable = (button: HTMLButtonElement) => waitFor(() => expect(button.disabled).toBe(false));
+
 describe("11-C deletion confirmations", () => {
   it("opens a named draft confirmation without a word or code and refreshes after server closure", async () => {
     const action = vi.fn<DeletionAction>().mockResolvedValueOnce({ outcome: "opened", intent })
@@ -43,10 +51,10 @@ describe("11-C deletion confirmations", () => {
     expect(within(dialog).getByText("Camille")).toBeTruthy();
     expect(within(dialog).queryByRole("textbox")).toBeNull();
     const confirm = await within(dialog).findByRole("button", { name: "Supprimer" }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(false);
+    await usable(confirm);
     fireEvent.click(confirm);
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
-    expect(screen.getByRole("status").textContent).toContain("purge");
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("purge"));
     expect(action.mock.calls).toEqual([["open"], ["confirm", intent]]);
   });
 
@@ -65,16 +73,18 @@ describe("11-C deletion confirmations", () => {
     fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: word } });
     fireEvent.click(within(dialog).getByRole("button", { name: next }));
     const code = await within(dialog).findByRole("textbox", { name: /code sent|code reçu|código enviado/i });
-    expect(document.activeElement).toBe(within(dialog).getByRole("heading"));
+    await focused(within(dialog).getByRole("heading"));
     expect(code.getAttribute("inputmode")).toBe("numeric");
     expect(code.getAttribute("autocomplete")).toBe("one-time-code");
     expect(fireEvent.paste(code, { clipboardData: { getData: () => "012345" } })).toBe(true);
     fireEvent.change(code, { target: { value: "012345" } });
+    await usable(within(dialog).getByRole<HTMLButtonElement>("button", { name: next }));
     fireEvent.click(within(dialog).getByRole("button", { name: next }));
     expect(await within(dialog).findByText(verified)).toBeTruthy();
-    expect(document.activeElement).toBe(within(dialog).getByRole("heading"));
+    await focused(within(dialog).getByRole("heading"));
     expect(refresh).not.toHaveBeenCalled();
     expect(action.mock.calls).toEqual([["open"], ["send", intent, word], ["verify", intent, "012345"]]);
+    await usable(within(dialog).getByRole<HTMLButtonElement>("button", { name: remove }));
     fireEvent.click(within(dialog).getByRole("button", { name: remove }));
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     expect(action).toHaveBeenLastCalledWith("confirm", intent);
@@ -87,6 +97,7 @@ describe("11-C deletion confirmations", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Delete this draft" })));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
+    await usable(screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(document.activeElement).toBe(trigger));
     expect(action).toHaveBeenLastCalledWith("cancel", intent);
@@ -110,7 +121,7 @@ describe("11-C deletion confirmations", () => {
     await act(async () => finish({ outcome: "unavailable" }));
     expect(modal.getByRole("alert").textContent).toContain("Impossible d’ouvrir");
     const restart = modal.getByRole("button", { name: "Recommencer" });
-    expect(document.activeElement).toBe(restart);
+    await focused(restart);
     fireEvent.click(restart);
     await waitFor(() => expect(modal.getByRole<HTMLButtonElement>("button", { name: "Supprimer" }).disabled).toBe(false));
     expect(action.mock.calls).toEqual([["open"], ["open"]]);
@@ -133,18 +144,21 @@ describe("11-C deletion confirmations", () => {
     fireEvent.click(next);
     const code = await modal.findByRole<HTMLInputElement>("textbox", { name: /Code reçu/ });
     fireEvent.change(code, { target: { value: "000000" } });
+    await usable(next);
     fireEvent.click(next);
     const alert = await modal.findByRole("alert");
     expect(alert.textContent).toContain("incorrect ou expiré");
     expect(code.getAttribute("aria-invalid")).toBe("true");
     expect(code.getAttribute("aria-describedby")).toBe(alert.id);
-    expect(document.activeElement).toBe(code);
+    await focused(code);
     fireEvent.change(code, { target: { value: "012345" } });
     fireEvent.click(modal.getByRole("button", { name: "Renvoyer le code" }));
     expect((await modal.findByRole("alert")).textContent).toContain("momentanément indisponible");
     expect(code.value).toBe("012345");
+    await focused(code);
     fireEvent.click(modal.getByRole("button", { name: "Renvoyer le code" }));
     await waitFor(() => expect(code.value).toBe(""));
+    await focused(code);
     expect(modal.getByRole("status").textContent).toBe("Un nouveau code a été envoyé.");
     fireEvent.click(modal.getByRole("button", { name: "Recommencer" }));
     expect(await modal.findByRole("heading", { name: "Supprimer définitivement cet hommage ?" })).toBeTruthy();
@@ -170,7 +184,7 @@ describe("11-C deletion confirmations", () => {
     expect((await modal.findByRole("alert")).textContent).toContain("n’a pas pu être confirmée");
     expect(confirm.disabled).toBe(true);
     const restart = modal.getByRole("button", { name: "Recommencer" });
-    expect(document.activeElement).toBe(restart);
+    await focused(restart);
     expect(screen.queryByText(/La suppression a été confirmée/)).toBeNull();
     fireEvent.click(restart);
     await waitFor(() => expect(confirm.disabled).toBe(false));

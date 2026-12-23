@@ -1107,6 +1107,7 @@ export const TRANSLATION_KEYS = [
   "account.errorRateLimited",
   "account.errorSessionExpired",
   "account.errorFailed",
+  "account.errorConnectionLost",
   // QG 004-B — vérification différée de l'adresse, première sauvegarde.
   "account.emailConfirm",
   "account.errorEmailsDiffer",
@@ -1259,6 +1260,7 @@ export const TRANSLATION_KEYS = [
   "publish.readyTitle",
   "publish.readyLede",
   "publish.stageLabel",
+  "publish.brandSubtitle",
   "offer.eyebrow",
   "offer.title",
   "offer.lede",

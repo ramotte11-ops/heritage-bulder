@@ -87,7 +87,7 @@ export function useHistoryGuard(options: HistoryGuardOptions): HistoryRecorder {
 
       if (phase.current === null) {
         if (undo === 0) return;
-        const close = overlay?.current ?? null;
+        const close = overlay?.closer() ?? null;
         if (close === null && !optionsRef.current.active) {
           arrive(event, entry);
           return;
@@ -135,9 +135,20 @@ export function useHistoryGuard(options: HistoryGuardOptions): HistoryRecorder {
       if (optionsRef.current.onArrive(entry)) event.stopImmediatePropagation();
     }
 
+    // Before the Builder's first entry lies another page, or nothing: Back
+    // would leave without a `popstate`. The open Preview gets an entry of its
+    // own there, a copy of the present one, so that Back can close it.
+    function shelter() {
+      if ((index.current ?? 0) !== 0) return;
+      index.current = 1;
+      window.history.pushState({ ...readEntry(window.history.state), heritageIndex: 1 }, "");
+    }
+
     const release = guardPopstate(handlePopState);
+    const deaf = overlay?.onOpen(shelter);
     return () => {
       release();
+      deaf?.();
       phase.current = null;
       drainResult.current = null;
     };

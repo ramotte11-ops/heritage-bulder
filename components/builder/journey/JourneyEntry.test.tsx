@@ -1260,8 +1260,11 @@ describe("UX-C — where the family is, and the summary's lines", () => {
     expect(place().textContent).toBe("Votre procheModification");
   });
 
-  it("the question about the death notice is shown under the death notice", () => {
+  it("names the rubrique as the summary does: the one opened, else the one listing the screen", () => {
     renderWithRoute("announcementChoice");
+    expect(place().dataset.journeyPlace).toBe("person");
+    cleanup();
+    renderWithRoute("announcementChoice", undefined, "fr", "deathNotice");
     expect(place().dataset.journeyPlace).toBe("deathNotice");
   });
 

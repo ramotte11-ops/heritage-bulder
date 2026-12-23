@@ -653,6 +653,19 @@ describe("PreviewPublicationPanel — 05-R2-B interface C, the free tribute", ()
     expect(screen.getByRole("button", { name: "Revenir à l'aperçu" }).closest("footer")).toBe(confirm.closest("footer"));
     expect(dialog.getAttribute("aria-describedby")).toBe("publication-stage-body");
   });
+
+  it.each([["fr", "Hommage"], ["en", "Tribute"], ["es", "Homenaje"]] as const)(
+    "signs « HERITAGE » and the word for a tribute, whatever the collection (%s)",
+    (language, subtitle) => {
+      for (const cropProfile of ["intemporel", "epure"] as const) {
+        renderPanel({ language, recap: recap({ portrait: { ...FREE_RECAP.portrait!, cropProfile } }) });
+        openPublication();
+        const signature = document.querySelector("[role=dialog] header > p")!;
+        expect([...signature.children].map((part) => part.textContent)).toEqual(["HERITAGE", subtitle]);
+        cleanup();
+      }
+    },
+  );
 });
 
 describe("PreviewPublicationPanel — 05-R2-B interface D, the complete tribute", () => {

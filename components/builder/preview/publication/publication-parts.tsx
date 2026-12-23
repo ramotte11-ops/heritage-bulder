@@ -20,8 +20,8 @@ import styles from "./publication.module.css";
 import { surfaceClass } from "./publication-surface";
 export { PUBLICATION_FONTS, surfaceClass } from "./publication-surface";
 
-/** Signature de marque, identique dans les trois langues (comme les Offrandes). */
-const LOCKUP = { heritage: "HERITAGE", subtitle: "Hommage intemporel" } as const;
+/** Signature de marque, la même pour toutes les collections ; seul le sous-titre se traduit. */
+const BRAND = "HERITAGE";
 
 const SECTION_LABEL_KEYS: Partial<Record<SectionId, TranslationKey>> = {
   hero: "publish.recapHero",
@@ -157,8 +157,8 @@ export function PublicationStage({
             </div>
           </div>
           <p className={styles.lockup} aria-hidden="true">
-            <span>{LOCKUP.heritage}</span>
-            <small>{LOCKUP.subtitle}</small>
+            <span>{BRAND}</span>
+            <small>{translate(language, "publish.brandSubtitle")}</small>
           </p>
         </header>
         <div className={styles.stageBody} id="publication-stage-body">
