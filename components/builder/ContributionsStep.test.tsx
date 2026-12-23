@@ -60,15 +60,14 @@ describe("M7 — ContributionsStep (A15)", () => {
     expect(persist).not.toHaveBeenCalled();
   });
 
-  it("« Passer cette étape » : skipped, sans toucher aux choix", async () => {
+  it("« Passer cette étape » : skipped, tout reste désactivé", async () => {
     const persist = vi.fn(async () => ({ updatedAt: "2026-11-18T10:00:00.000Z" }));
-    const opened = { ...DRAFT, contributions: { features: { condolences: true, stories: false, photos: false } } } as unknown as MemorialContent;
-    render(<ContributionsStep language="fr" content={opened} skinVariant="light" persist={persist} />);
-    expect((sw("condolences") as HTMLInputElement).checked).toBe(true);
+    const closed = { ...DRAFT, contributions: { features: { condolences: false, stories: false, photos: false } } } as unknown as MemorialContent;
+    render(<ContributionsStep language="fr" content={closed} skinVariant="light" persist={persist} />);
     fireEvent.click(screen.getByRole("button", { name: translate("fr", "contributionsStep.skip") }));
     await waitFor(() => expect(persist).toHaveBeenCalled());
     const saved = (persist.mock.calls[0] as unknown as [MemorialContent])[0] as unknown as Record<string, unknown>;
-    expect(saved.contributions).toEqual({ features: { condolences: true, stories: false, photos: false } });
+    expect(saved.contributions).toEqual({ features: { condolences: false, stories: false, photos: false } });
     expect((saved.guidedFlow as Record<string, unknown>).A15).toEqual({ status: "skipped" });
   });
 
@@ -113,15 +112,6 @@ describe("M7 — ContributionsStep (A15)", () => {
       await waitFor(() => expect(applyCategoriesNow).toHaveBeenCalledWith({ condolences: true, stories: true, photos: false }, 3));
     });
 
-    it("« Passer » réapplique les choix déjà enregistrés (rattrapage idempotent)", async () => {
-      const opened = { ...DRAFT, contributions: { features: { condolences: true, stories: false, photos: false } } } as unknown as MemorialContent;
-      const persist = vi.fn(async () => ({ status: "saved" as const, updatedAt: "2026-11-21T10:00:00.000Z", revision: 5 }));
-      const applyCategoriesNow = vi.fn(async () => ({ status: "ok" }));
-      render(<ContributionsStep language="fr" content={opened} skinVariant="light" persist={persist} applyCategoriesNow={applyCategoriesNow} />);
-      fireEvent.click(screen.getByRole("button", { name: translate("fr", "contributionsStep.skip") }));
-      await waitFor(() => expect(applyCategoriesNow).toHaveBeenCalledWith({ condolences: true, stories: false, photos: false }, 5));
-    });
-
     it("révision périmée (autre onglet) ou refus : la famille reste sur l'écran, rien n'est écrasé", async () => {
       for (const status of ["stale_revision", "denied", "unavailable"]) {
         const persist = vi.fn(async () => ({ status: "saved" as const, updatedAt: "2026-11-21T10:00:00.000Z", revision: 7 }));
@@ -137,49 +127,22 @@ describe("M7 — ContributionsStep (A15)", () => {
   });
 });
 
-describe("Chef 03 / O04 — « Passer » never drops changed choices silently", () => {
+describe("UX-B — « Passer » only while every category is off", () => {
   const OPENED = { ...DRAFT, contributions: { features: { condolences: true, stories: false, photos: false } } } as unknown as MemorialContent;
-  const savedOf = (persist: ReturnType<typeof vi.fn>) =>
-    (persist.mock.calls.at(-1) as unknown as [MemorialContent])[0] as unknown as Record<string, unknown>;
 
-  it("unchanged choices: « Passer » goes on at once, exactly as before", async () => {
-    const persist = vi.fn(async () => ({ updatedAt: "2026-11-21T10:00:00.000Z" }));
-    render(<ContributionsStep language="fr" content={OPENED} skinVariant="light" persist={persist} />);
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "contributionsStep.skip") }));
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled());
-    expect(screen.queryByText(translate("fr", "contributionsStep.unsavedChoices"))).toBeNull();
-  });
-
-  it("changed choices: « Passer » asks first and writes nothing", () => {
-    const persist = vi.fn();
-    render(<ContributionsStep language="fr" content={OPENED} skinVariant="light" persist={persist} />);
+  it("a chosen category: no « Passer »; everything off: it is offered", () => {
+    render(<ContributionsStep language="fr" content={DRAFT} skinVariant="light" persist={vi.fn()} />);
+    const skip = () => screen.queryByRole("button", { name: translate("fr", "contributionsStep.skip") });
+    expect(skip()).not.toBeNull();
     fireEvent.click(sw("photos"));
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "contributionsStep.skip") }));
-    expect(screen.getByRole("alert").textContent).toContain(translate("fr", "contributionsStep.unsavedChoices"));
-    expect(persist).not.toHaveBeenCalled();
-    expect((sw("photos") as HTMLInputElement).checked).toBe(true);
-  });
-
-  it("« Enregistrer mes choix »: saves the changed choices, like « Continuer »", async () => {
-    const persist = vi.fn(async () => ({ updatedAt: "2026-11-21T10:00:00.000Z" }));
-    render(<ContributionsStep language="fr" content={OPENED} skinVariant="light" persist={persist} />);
+    expect(skip()).toBeNull();
     fireEvent.click(sw("photos"));
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "contributionsStep.skip") }));
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "contributionsStep.unsavedSave") }));
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled());
-    expect(savedOf(persist).contributions).toEqual({ features: { condolences: true, stories: false, photos: true } });
-    expect((savedOf(persist).guidedFlow as Record<string, unknown>).A15).toEqual({ status: "completed" });
-  });
-
-  it("« Passer sans les enregistrer »: an explicit choice — the stored choices stay, untouched", async () => {
-    const persist = vi.fn(async () => ({ updatedAt: "2026-11-21T10:00:00.000Z" }));
-    render(<ContributionsStep language="fr" content={OPENED} skinVariant="light" persist={persist} />);
-    fireEvent.click(sw("photos"));
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "contributionsStep.skip") }));
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "contributionsStep.unsavedSkip") }));
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled());
-    expect(savedOf(persist).contributions).toEqual({ features: { condolences: true, stories: false, photos: false } });
-    expect((savedOf(persist).guidedFlow as Record<string, unknown>).A15).toEqual({ status: "skipped" });
+    expect(skip()).not.toBeNull();
+    // Stored choices switched off on screen: only « Continuer » records it.
+    cleanup();
+    render(<ContributionsStep language="fr" content={OPENED} skinVariant="light" persist={vi.fn()} />);
+    fireEvent.click(sw("condolences"));
+    expect(skip()).toBeNull();
   });
 
   it("changed choices are reported as unsaved input (« Mon parcours » and closing the tab ask first); undone, they are not", () => {
@@ -195,14 +158,4 @@ describe("Chef 03 / O04 — « Passer » never drops changed choices silently", 
     fireEvent.click(sw("stories"));
     expect(registry.hasPending()).toBe(false);
   });
-
-  it.each(["en", "es"] as const)("is translated (%s)", (language) => {
-    render(<ContributionsStep language={language} content={OPENED} skinVariant="light" persist={vi.fn()} />);
-    fireEvent.click(screen.getAllByRole("switch")[2]);
-    fireEvent.click(screen.getByRole("button", { name: translate(language, "contributionsStep.skip") }));
-    expect(screen.getByText(translate(language, "contributionsStep.unsavedChoices"))).toBeTruthy();
-    expect(screen.getByRole("button", { name: translate(language, "contributionsStep.unsavedSave") })).toBeTruthy();
-    expect(screen.getByRole("button", { name: translate(language, "contributionsStep.unsavedSkip") })).toBeTruthy();
-  });
 });
-

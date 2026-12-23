@@ -3,10 +3,12 @@
 import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStepDetour, useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
+import { COLLECTIONS, DEFAULT_COLLECTION, type CollectionId } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
 import type { Media } from "@/types/media";
 import type { HeroCrop, HeroCropsBySkin } from "@/types/hero";
 import { translate } from "@/lib/i18n/translate";
+import type { TranslationKey } from "@/lib/i18n/keys";
 import { useAutosave } from "@/lib/builder/use-autosave";
 import {
   useDraftRevisionCoordinator,
@@ -100,10 +102,12 @@ const DEFAULT_CROP: Readonly<Record<HeroCropCollection, HeroCrop>> = {
  */
 const TOOL_PROFILES: Readonly<Record<HeroCropCollection, HeroCropProfile>> = HERO_CROP_PROFILES;
 
-const COLLECTION_LABEL_KEY = {
+const SINGLE_COLLECTION: readonly CollectionId[] = [DEFAULT_COLLECTION];
+
+const FAMILY_LABEL_KEY = {
   intemporel: "hero.collectionIntemporel",
   epure: "hero.collectionEpure",
-} as const;
+} as const satisfies Record<HeroCropCollection, TranslationKey>;
 
 /** One directional nudge, as a percent of the crop window's own
  * width/height — deliberately small enough for fine control, large
@@ -195,7 +199,11 @@ const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeigh
 export function HeroCropStep(props: HeroCropStepProps) {
   const { language, content: initialContent } = props;
   const localMedia = props.mode === "local" ? props.localMedia : null;
-  const isDouble = props.collections?.includes("intemporel") === true && props.collections.includes("epure");
+  const collections = props.collections?.length ? props.collections : SINGLE_COLLECTION;
+  // One tool per artistic family (two at most), never one per collection.
+  const families = [...new Set(collections.map((id) => COLLECTIONS[id].family))];
+  const isDouble = families.length > 1;
+  const framesEpure = collections.some((id) => COLLECTIONS[id].family === "epure");
   const saveDraft = useRevisionedDraftPersist(props.mode === "local" ? undefined : props.persist);
   const revisionCoordinator = useDraftRevisionCoordinator();
   const stepDone = useStepDone();
@@ -205,7 +213,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
   const [content, setContent] = useState(initialContent);
   const [localCrop, setLocalCrop] = useState<HeroCrop | null>(() => localMedia?.photo.crop ?? null);
   const [localEpureCrop, setLocalEpureCrop] = useState<HeroCrop | null>(() => localMedia?.photo.cropsBySkin?.epure ?? null);
-  const [activeTab, setActiveTab] = useState<HeroCropCollection>("intemporel");
+  const [activeTab, setActiveTab] = useState<HeroCropCollection>(families[0]);
   const [imageSize, setImageSize] = useState<HeroCropImageSize>(() => localMedia === null
     ? UNRESOLVED_IMAGE_SIZE
     : { naturalWidth: localMedia.photo.width, naturalHeight: localMedia.photo.height });
@@ -216,9 +224,9 @@ export function HeroCropStep(props: HeroCropStepProps) {
   const autosaveValue = useMemo<CropAutosaveValue>(() => {
     if (localMedia === null) return { kind: "authenticated", content };
     // The single tool never sends an Épure crop: the stored one is kept.
-    if (!isDouble || localEpureCrop === null) return { kind: "local", crop: localCrop ?? NEUTRAL_HERO_CROP };
+    if (!framesEpure || localEpureCrop === null) return { kind: "local", crop: localCrop ?? NEUTRAL_HERO_CROP };
     return { kind: "local", crop: localCrop ?? NEUTRAL_HERO_CROP, cropsBySkin: { epure: localEpureCrop } };
-  }, [content, isDouble, localCrop, localEpureCrop, localMedia]);
+  }, [content, framesEpure, localCrop, localEpureCrop, localMedia]);
   const persistCropValue = useCallback(async (value: CropAutosaveValue) => {
     if (value.kind === "authenticated") return saveDraft!(value.content);
     if (revisionCoordinator === null || localMedia === null) throw new Error("Local crop persistence is unavailable.");
@@ -311,7 +319,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
       const cropToCommit = localCrop ?? NEUTRAL_HERO_CROP;
       // 13-L2 — the double crop records both framings at Continue, Épure's
       // prepositioning included when it was never touched.
-      const cropsBySkin = isDouble ? { epure: localEpureCrop ?? EPURE_DEFAULT_HERO_CROP } : undefined;
+      const cropsBySkin = framesEpure ? { epure: localEpureCrop ?? EPURE_DEFAULT_HERO_CROP } : undefined;
       setIsSubmitting(true);
       try {
         if (localCrop !== null || localEpureCrop !== null) await flush();
@@ -332,7 +340,8 @@ export function HeroCropStep(props: HeroCropStepProps) {
     // Mission brief section 8 — a framing the family accepted without ever
     // touching it becomes the explicit, recorded crop right now, never
     // silently assumed. 13-L2: the same for Épure in the double crop.
-    for (const collection of isDouble ? (["intemporel", "epure"] as const) : (["intemporel"] as const)) {
+    // The historical crop is always recorded: T07 is not complete without it.
+    for (const collection of framesEpure ? (["intemporel", "epure"] as const) : (["intemporel"] as const)) {
       if (read.status !== "ready" || read.hero.photo === null || readHeroCollectionCrop(read.hero, collection) !== null) continue;
       const written = writeHeroCollectionCrop(toCommit, collection, DEFAULT_CROP[collection]);
       if (!written.ok) {
@@ -445,7 +454,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
       crop={cropFor(collection)}
       imageSize={imageSize}
       disabled={controlsDisabled}
-      renderImage={(geometry) => renderImage(geometry, collection === "intemporel")}
+      renderImage={(geometry) => renderImage(geometry, collection === families[0])}
       onChange={(next) => applyCrop(collection, next)}
       onReset={() => applyCrop(collection, DEFAULT_CROP[collection])}
       double={isDouble}
@@ -471,7 +480,7 @@ export function HeroCropStep(props: HeroCropStepProps) {
             {/* Mobile: two tabs. Desktop: the tab list is hidden and both
                 cards are shown side by side (HeroCropStep.module.css). */}
             <div className={styles.tabs} role="tablist" aria-label={translate(language, "hero.cropCollectionsLabel")}>
-              {(["intemporel", "epure"] as const).map((collection) => (
+              {families.map((collection) => (
                 <button
                   key={collection}
                   type="button"
@@ -482,12 +491,12 @@ export function HeroCropStep(props: HeroCropStepProps) {
                   className={styles.tab}
                   onClick={() => setActiveTab(collection)}
                 >
-                  {translate(language, COLLECTION_LABEL_KEY[collection])}
+                  {translate(language, FAMILY_LABEL_KEY[collection])}
                 </button>
               ))}
             </div>
             <div className={styles.tools}>
-              {(["intemporel", "epure"] as const).map((collection) => (
+              {families.map((collection) => (
                 <section
                   key={collection}
                   role="tabpanel"
@@ -496,14 +505,14 @@ export function HeroCropStep(props: HeroCropStepProps) {
                   data-active={activeTab === collection}
                   className={styles.card}
                 >
-                  <h2 className={styles.cardTitle}>{translate(language, COLLECTION_LABEL_KEY[collection])}</h2>
+                  <h2 className={styles.cardTitle}>{translate(language, FAMILY_LABEL_KEY[collection])}</h2>
                   {tool(collection)}
                 </section>
               ))}
             </div>
           </>
         ) : (
-          tool("intemporel")
+          tool(families[0])
         )}
 
         <div className={styles.secondaryActions}>
@@ -602,7 +611,7 @@ function HeroCropTool({ language, collection, crop, imageSize, disabled, double,
   }
 
   const groupLabel = double
-    ? `${translate(language, "hero.cropTitle")} — ${translate(language, COLLECTION_LABEL_KEY[collection])}`
+    ? `${translate(language, "hero.cropTitle")} — ${translate(language, FAMILY_LABEL_KEY[collection])}`
     : translate(language, "hero.cropTitle");
 
   return (

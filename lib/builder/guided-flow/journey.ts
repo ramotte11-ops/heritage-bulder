@@ -3,6 +3,8 @@ import type { MemorialContent } from "@/types/memorial";
 import { readGuidedFlowState, writeGuidedFlowState } from "./flow-state";
 import type { StepRecord } from "./engine";
 import type { NavigationSnapshot } from "./navigation";
+import type { StepState } from "./step-states";
+import type { TributeStage } from "./tribute-stage";
 import {
   isPageBComplete,
   isPageCComplete,
@@ -350,6 +352,17 @@ export interface JourneySnapshot {
   /** UX-A — the position and its neighbours (navigation.ts), which every
    * move starts from. Absent → a host without the engine (the QG demo). */
   navigation?: NavigationSnapshot;
+  /** UX-B — what each screen really holds (`resolveStepStates`), the
+   * statuses the summary shows. Absent → derived from `status`. */
+  states?: Readonly<Record<JourneyScreenId, StepState>>;
+  /** UX-B — the tribute's own stage (tribute-stage.ts). */
+  stage?: TributeStage | null;
+  /** UX-B — the part of the bar held by questions nobody can answer any
+   * more (locked since publication): added to every screen's progress. */
+  progressCredit?: number;
+  /** The selected collection ships several ambiances (`offersAmbianceChoice`).
+   * Absent or `false`: nothing speaks of an ambiance. */
+  ambianceChoice?: boolean;
 }
 
 /**

@@ -17,7 +17,7 @@ import {
 } from "@/lib/builder/guided-flow/ceremony-step";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
-import { PendingActionLabel } from "./PendingActionLabel";
+import { SkipOrErase } from "./SkipOrErase";
 import { PrimaryButton } from "./PrimaryButton";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./CeremonyAddressStep.module.css";
@@ -42,6 +42,8 @@ export function CeremonyAddressStep({ language, content: initialContent, persist
   const saveDraft = useRevisionedDraftPersist(persist);
   const stepDone = useStepDone();
   const [content, setContent] = useState(initialContent);
+  // The fields are uncontrolled: an erasure mounts them again, empty.
+  const [erasures, setErasures] = useState(0);
   const [submitError, setSubmitError] = useState(false);
   const [pendingAction, setPendingAction] = useState<"continue" | "skip" | null>(null);
 
@@ -96,6 +98,19 @@ export function CeremonyAddressStep({ language, content: initialContent, persist
     stepDone();
   }
 
+  /** UX-B — « Effacer cette réponse », once confirmed: empties the fields;
+   * the autosave stores it. */
+  function handleErase() {
+    let next = content;
+    for (const write of [writeCeremonyAddress, writeCeremonyAccess]) {
+      const result = write(next, null);
+      if (!result.ok) return;
+      next = result.content;
+    }
+    setContent(next);
+    setErasures((count) => count + 1);
+  }
+
   async function handleSkip() {
     if (read.status !== "ready" || controlsDisabled) return;
 
@@ -144,7 +159,7 @@ export function CeremonyAddressStep({ language, content: initialContent, persist
       </div>
 
       <form className={styles.form} onSubmit={handleContinue}>
-        <div className={styles.fieldsList}>
+        <div key={erasures} className={styles.fieldsList}>
           <div className={styles.field}>
             <label htmlFor="ceremony-address" className={styles.fieldLabel}>
               {translate(language, "ceremony.addressLabel")}
@@ -184,20 +199,16 @@ export function CeremonyAddressStep({ language, content: initialContent, persist
             </PrimaryButton>
           </div>
 
-          <button
-            type="button"
-            className={styles.skipLink}
+          <SkipOrErase
+            language={language}
+            filled={hasAnyValue}
             disabled={controlsDisabled}
-            aria-busy={pendingAction === "skip" || undefined}
-            onClick={() => void handleSkip()}
-          >
-            <PendingActionLabel
-              pending={pendingAction === "skip"}
-              pendingLabel={translate(language, "autosave.saving")}
-            >
-              {translate(language, "ceremony.skip")}
-            </PendingActionLabel>
-          </button>
+            pending={pendingAction === "skip"}
+            skipKey="ceremony.skip"
+            className={styles.skipLink}
+            onSkip={() => void handleSkip()}
+            onErase={handleErase}
+          />
         </div>
 
         {submitError && (

@@ -1,3 +1,4 @@
+import type { TributeCardStage } from "@/lib/owner/load-tribute-stages";
 import Link from "next/link";
 import { changeTributeVisibilityAction } from "@/app/owner/visibility-actions";
 import { changeMemorialDeletionAction } from "@/app/owner/deletion-actions";
@@ -92,6 +93,8 @@ export type FamilyDashboardView =
       contributions: FamilyContributionsSummary;
       /** Chef 10, 10-C.1-C — commercial state per tribute, only when the payment path is open. */
       commerce?: ReadonlyMap<string, TributeCommerce>;
+      /** UX-B — finished preparations, published tributes with changes to publish. */
+      stages?: ReadonlyMap<string, TributeCardStage>;
     }
   | { status: "none" }
   | { status: "error" };
@@ -199,6 +202,7 @@ export function FamilyDashboard({
                     notes={tributeNotes(tribute, publication, language, now)}
                     premium={premiumText(tribute, language)}
                     commerce={view.commerce?.get(tribute.id)}
+                    stage={view.stages?.get(tribute.id) ?? null}
                     deletion={deletionEnabled && tribute.deletion ? {
                       kind: tribute.deletion,
                       act: changeMemorialDeletionAction.bind(null, tribute.id, tribute.deletion, language),

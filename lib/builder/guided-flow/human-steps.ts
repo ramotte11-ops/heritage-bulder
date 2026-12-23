@@ -1,4 +1,5 @@
-import { guidedFlowProgress, type FlowDefinition, type FlowState, type StepDefinition, type StepRecord } from "./engine";
+import { stepRuntimeStatus, type FlowDefinition, type FlowState, type StepDefinition, type StepRecord } from "./engine";
+import { STEP_WEIGHTS } from "./progress-weights";
 
 /**
  * Mission 025 — the canonical UX-A step configuration for a human
@@ -259,31 +260,38 @@ export function humanFlowDefinition(): FlowDefinition<StepId, StepGroup> {
 }
 
 /**
- * UX-A — the steps the progress bar counts: those that exist and may
- * really be asked of this family.
+ * UX-B — 0 to 1, weighted (progress-weights.ts).
  *
- * - the `final` group (P01-V04) has no screen: counting it kept a finished
- *   tribute at about 82 %;
- * - the steps behind A00 and A04 count until their question is answered,
- *   then only if they apply. Answering « Oui » therefore never moves the
- *   bar back; « Non » moves it on.
+ * A step counts once treated, answered or passed alike — or once the
+ * family's own answer (A00, A04) takes it off the route. The steps behind a
+ * question not answered yet simply remain to do, so answering « Oui » never
+ * moves the bar back and « Non » moves it on. Reads the records only:
+ * looking at a screen again changes nothing. 1 exactly when nothing is left.
  */
-const PROGRESS_FLOW: FlowDefinition<StepId, StepGroup> = {
-  steps: STEPS.map((step) => {
-    if (step.isApplicable === isAnnouncementVisible) {
-      return { ...step, isApplicable: (state) => resolveA00Record(state) === undefined || isAnnouncementVisible(state) };
-    }
-    if (step.isApplicable === isA04AnsweredYes) {
-      return { ...step, isApplicable: (state) => state.A04 === undefined || isA04AnsweredYes(state) };
-    }
-    return step;
-  }),
-  activeGroups: ["common", "announcement"],
-};
-
-/** 0 to 1 — 1 once every step this family is concerned with is treated. */
 export function builderProgress(state: HumanFlowState): number {
-  return guidedFlowProgress(PROGRESS_FLOW, state);
+  const flow = humanFlowDefinition();
+  let total = 0;
+  let treated = 0;
+  for (const step of flow.steps) {
+    const weight = STEP_WEIGHTS[step.id];
+    if (weight === undefined) continue;
+    total += weight;
+    if (isStepBehind(step, flow, state)) treated += weight;
+  }
+  return treated / total;
+}
+
+function isStepBehind(
+  step: HumanStepDefinition,
+  flow: FlowDefinition<StepId, StepGroup>,
+  state: HumanFlowState,
+): boolean {
+  if (step.isApplicable && !step.isApplicable(state)) {
+    if (step.isApplicable === isAnnouncementVisible) return resolveA00Record(state) !== undefined;
+    if (step.isApplicable === isA04AnsweredYes) return state.A04 !== undefined;
+    return true;
+  }
+  return stepRuntimeStatus(step, flow, state) !== "incomplete";
 }
 
 /**

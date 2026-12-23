@@ -116,3 +116,30 @@ describe("publication digest", () => {
     expect(canonicalJson({ b: 1, a: { d: [2, { y: 1, x: 0 }], c: undefined } })).toBe('{"a":{"d":[2,{"x":0,"y":1}]},"b":1}');
   });
 });
+
+describe("UX-B — optional rubriques never hold publication back", () => {
+  const { hero, guidedFlow } = fullAnnouncement() as unknown as { hero: unknown; guidedFlow: Record<string, unknown> };
+  const person = Object.fromEntries(Object.entries(guidedFlow).filter(([id]) => /^T/.test(id)));
+  const OPTIONAL = ["A01", "A02", "A03", "A05", "A06", "A07", "A14", "A08", "A09", "A10", "A11", "A12", "A13", "A15", "A16"];
+  const drafts: Record<string, MemorialContent> = {
+    "never reached": { hero, guidedFlow: person } as unknown as MemorialContent,
+    "all passed": {
+      hero,
+      guidedFlow: {
+        ...person,
+        A00: { status: "completed", answer: "no" },
+        A04: { status: "completed", answer: "no" },
+        ...Object.fromEntries(OPTIONAL.map((id) => [id, { status: "skipped" }])),
+      },
+    } as unknown as MemorialContent,
+  };
+
+  for (const [label, draft] of Object.entries(drafts)) {
+    it.each([
+      ["avis", "intemporel"], ["avis", "epure"], ["complet", "intemporel"], ["complet", "epure"],
+    ] as const)(`${label}: %s / %s is publishable`, (accessLevel, skin) => {
+      const result = ok(computePublicationPreview({ draft, accessLevel, skin }));
+      expect((result.projection.content as { hero?: unknown }).hero).toBeTruthy();
+    });
+  }
+});

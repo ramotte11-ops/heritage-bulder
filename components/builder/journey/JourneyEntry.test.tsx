@@ -48,6 +48,8 @@ afterEach(() => {
   routerReplace.mockClear();
   routerRefresh.mockClear();
   document.body.style.overflow = "";
+  // The history rank a mounted Builder leaves on jsdom's one entry.
+  window.history.replaceState(null, "");
 });
 
 /** A03 current: the Hero and A01/A02 done, the ceremony upcoming. */
@@ -72,7 +74,7 @@ function renderWithRoute(
   );
 }
 
-const openPanel = () => fireEvent.click(screen.getByRole("button", { name: /Mon parcours/ }));
+const openPanel = () => fireEvent.click(screen.getByRole("button", { name: /^Sommaire$/ }));
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A rubrique's header button — closed by default (PO). */
 const blockToggle = (title: string) => screen.getByRole("button", { name: new RegExp(`^${escapeRe(title)}`) });
@@ -122,7 +124,7 @@ describe("« Mon parcours » — the entry", () => {
 
   it("is a labelled button announcing a dialog, translated", () => {
     renderWithRoute(null, createPreviewFlushRegistry(), "es");
-    const button = screen.getByRole("button", { name: /Mi recorrido/ });
+    const button = screen.getByRole("button", { name: /^Índice$/ });
     expect(button.getAttribute("aria-haspopup")).toBe("dialog");
     expect(button.getAttribute("aria-expanded")).toBe("false");
   });
@@ -130,7 +132,7 @@ describe("« Mon parcours » — the entry", () => {
   it("opening the panel navigates nowhere and writes nothing", () => {
     renderWithRoute();
     openPanel();
-    expect(screen.getByRole("dialog", { name: "Mon parcours" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Sommaire de votre hommage" })).toBeTruthy();
     expect(routerPush).not.toHaveBeenCalled();
     expect(routerReplace).not.toHaveBeenCalled();
     expect(routerRefresh).not.toHaveBeenCalled();
@@ -144,7 +146,7 @@ describe("« Mon parcours » — the entry", () => {
     openPanel();
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Mon parcours/ }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Sommaire$/ }));
   });
 });
 
@@ -159,20 +161,20 @@ describe("« Mon parcours » — the panel's content", () => {
     expect(row("identity").dataset.status).toBe("done");
     expect(row("announcementPreview").dataset.status).toBe("current");
     expect(row("ceremonyMoment").dataset.status).toBe("upcoming");
-    expect(row("identity").textContent).toContain("Terminée");
+    expect(row("identity").textContent).toContain("Renseignée");
     expect(row("announcementPreview").textContent).toContain("En cours");
-    expect(row("ceremonyMoment").textContent).toContain("À venir");
+    expect(row("ceremonyMoment").textContent).toContain("À compléter");
   });
 
   it("offers « Revoir » only on reached screens — never on a future one, nor on the current one", () => {
     renderWithRoute();
     openPanel();
     for (const title of ALL_BLOCKS) openBlock(title);
-    expect(screen.getByRole("button", { name: "Revoir — Nom et dates" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Revoir — Le texte de l'annonce" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Revoir — L'aperçu de l'avis/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Revoir — Un moment est-il prévu/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Revoir — Vos souvenirs en images/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Modifier — Nom et dates" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Modifier — Le texte de l'annonce" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Modifier — L'aperçu de l'avis/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Modifier — Un moment est-il prévu/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Modifier — Vos souvenirs en images/ })).toBeNull();
   });
 });
 
@@ -180,11 +182,11 @@ describe("« Mon parcours » — navigation", () => {
   it("reopens the active rubrique after a save and replaces the edit URL for another field", async () => {
     renderWithRoute(null, createPreviewFlushRegistry(), "fr", "person");
 
-    expect(screen.getByRole("dialog", { name: "Mon parcours" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Sommaire de votre hommage" })).toBeTruthy();
     expect(blockToggle("Votre proche").getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("button", { name: "Terminer les modifications" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Revoir — Nom et dates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier — Nom et dates" }));
     await waitFor(() =>
       expect(routerReplace).toHaveBeenCalledWith("/builder/m-1?etape=identity&rubrique=person"),
     );
@@ -209,7 +211,7 @@ describe("« Mon parcours » — navigation", () => {
     renderConflictedRoute();
     openPanel();
     openBlock("Votre proche");
-    const review = screen.getByRole("button", { name: "Revoir — Nom et dates" });
+    const review = screen.getByRole("button", { name: "Modifier — Nom et dates" });
     fireEvent.click(review);
 
     await waitFor(() => expect(review).toHaveProperty("disabled", false));
@@ -235,7 +237,7 @@ describe("« Mon parcours » — navigation", () => {
     openPanel();
     openBlock("Votre proche");
 
-    const review = screen.getByRole("button", { name: "Revoir — Nom et dates" });
+    const review = screen.getByRole("button", { name: "Modifier — Nom et dates" });
     fireEvent.click(review);
 
     expect(review.textContent).toBe("Un instant…");
@@ -256,7 +258,7 @@ describe("« Mon parcours » — navigation", () => {
     renderWithRoute(null, registry);
     openPanel();
     openBlock("Votre proche");
-    fireEvent.click(screen.getByRole("button", { name: "Revoir — Nom et dates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier — Nom et dates" }));
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=identity&rubrique=person"));
     expect(order).toEqual(["flush", "push"]);
     routerPush.mockReset();
@@ -268,7 +270,7 @@ describe("« Mon parcours » — navigation", () => {
     renderWithRoute(null, registry);
     openPanel();
     openBlock("Votre proche");
-    fireEvent.click(screen.getByRole("button", { name: "Revoir — Nom et dates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier — Nom et dates" }));
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/pas encore enregistrées/));
     expect(routerPush).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeTruthy();
@@ -414,7 +416,7 @@ describe("B03 — incomplete input: never a silent loss", () => {
     await renderWithPending();
     openPanel();
     openBlock("Votre proche");
-    fireEvent.click(screen.getByRole("button", { name: "Revoir — Nom et dates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier — Nom et dates" }));
     expect(screen.getByRole("alert").textContent).toMatch(/n'est pas terminée/);
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rester pour la compléter" }));
     fireEvent.click(screen.getByRole("button", { name: "Rester pour la compléter" }));
@@ -426,7 +428,7 @@ describe("B03 — incomplete input: never a silent loss", () => {
     await renderWithPending();
     openPanel();
     openBlock("Votre proche");
-    fireEvent.click(screen.getByRole("button", { name: "Revoir — Nom et dates" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier — Nom et dates" }));
     fireEvent.click(screen.getByRole("button", { name: "Quitter sans cette réponse" }));
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=identity&rubrique=person"));
   });
@@ -612,7 +614,7 @@ describe("B03 — A00 « Plus tard » reads « À décider »", () => {
         <BuilderScreenNav />
       </RouteJourneyProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: language === "en" ? /My journey/ : /Mi recorrido/ }));
+    fireEvent.click(screen.getByRole("button", { name: language === "en" ? /^Contents$/ : /^Índice$/ }));
     // Chef 03 / O03 — only the death notice is « to decide » now.
     expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(1);
   });
@@ -624,10 +626,10 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
     guidedFlow: { T04: { status: "skipped" } },
   } as unknown as MemorialContent;
 
-  function renderJourney(content: MemorialContent, skinVariant: "light" | "dark" | null, children = <BuilderScreenNav />) {
+  function renderJourney(content: MemorialContent, skinVariant: "light" | "dark" | null, children = <BuilderScreenNav />, ambianceChoice = true) {
     render(
       <PreviewFlushRegistryContext.Provider value={createPreviewFlushRegistry()}>
-        <RouteJourneyProvider language="fr" snapshot={resolveJourney(content)} skinVariant={skinVariant} builderPath="/builder/m-1">
+        <RouteJourneyProvider language="fr" snapshot={{ ...resolveJourney(content), ambianceChoice }} skinVariant={skinVariant} builderPath="/builder/m-1">
           {children}
         </RouteJourneyProvider>
       </PreviewFlushRegistryContext.Provider>,
@@ -644,7 +646,14 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
     expect(revealRow().textContent).toContain("L'ambiance de l'hommage");
     expect(revealRow().textContent).toContain(text);
     openBlock("Votre proche");
-    expect(screen.getByRole("button", { name: "Revoir — L'ambiance de l'hommage" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Modifier — L'ambiance de l'hommage" })).toBeTruthy();
+  });
+
+  it("UX-B — a collection with one ambiance: its row speaks of the style, never of an ambiance", () => {
+    renderJourney(PARTIAL, "dark", undefined, false);
+    openPanel();
+    expect(revealRow().textContent).toContain("Le style de l'hommage");
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/ambiance/i);
   });
 
   it("T08 not reached yet: no ambiance shown (the default is not a family choice)", () => {
@@ -654,7 +663,7 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
   });
 
   it("« Changer l'ambiance » opens T08 for revision, after draining the autosave, marked as coming from the Preview", async () => {
-    renderJourney(PARTIAL, "light", <ChangeAmbianceLink />);
+    renderJourney(PARTIAL, "light", <ChangeAmbianceLink ambianceChoice />);
     fireEvent.click(screen.getByRole("button", { name: "Changer l'ambiance" }));
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=person&apercu=1"));
     expect(routerPush).toHaveBeenCalledOnce();
@@ -667,7 +676,7 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
     render(
       <PreviewFlushRegistryContext.Provider value={registry}>
         <RouteJourneyProvider language="fr" snapshot={resolveJourney(PARTIAL)} skinVariant="light" builderPath="/builder/m-1">
-          <ChangeAmbianceLink />
+          <ChangeAmbianceLink ambianceChoice />
         </RouteJourneyProvider>
       </PreviewFlushRegistryContext.Provider>,
     );
@@ -691,7 +700,7 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
       PARTIAL,
       "light",
       <>
-        <ChangeAmbianceLink />
+        <ChangeAmbianceLink ambianceChoice />
         <Unfinished />
       </>,
     );
@@ -701,10 +710,10 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
   });
 
   it("is absent while T08 is not reopenable, and outside any journey", () => {
-    renderJourney(AFTER_IDENTITY, "light", <ChangeAmbianceLink />);
+    renderJourney(AFTER_IDENTITY, "light", <ChangeAmbianceLink ambianceChoice />);
     expect(screen.queryByRole("button", { name: "Changer l'ambiance" })).toBeNull();
     cleanup();
-    render(<ChangeAmbianceLink />);
+    render(<ChangeAmbianceLink ambianceChoice />);
     expect(screen.queryByRole("button", { name: "Changer l'ambiance" })).toBeNull();
   });
 });
@@ -716,9 +725,9 @@ describe("« Mon parcours » simplifié — rubriques repliables", () => {
     for (const title of ALL_BLOCKS) {
       expect(blockToggle(title).getAttribute("aria-expanded")).toBe("false");
     }
-    expect(screen.queryByRole("button", { name: /^Revoir/ })).toBeNull();
-    expect(blockToggle("Votre proche").textContent).toContain("Terminée");
-    expect(blockToggle("La cérémonie").textContent).toContain("À venir");
+    expect(screen.queryByRole("button", { name: /^Modifier/ })).toBeNull();
+    expect(blockToggle("Votre proche").textContent).toContain("Renseignée");
+    expect(blockToggle("La cérémonie").textContent).toContain("À compléter");
   });
 
   it("opening a block shows its steps with the existing « Revoir »; closing hides them again", () => {
@@ -726,18 +735,18 @@ describe("« Mon parcours » simplifié — rubriques repliables", () => {
     openPanel();
     openBlock("Votre proche");
     expect(blockToggle("Votre proche").getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("button", { name: "Revoir — Nom et dates" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Revoir — Le texte de l'annonce" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Modifier — Nom et dates" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Modifier — Le texte de l'annonce" })).toBeNull();
     openBlock("Votre proche");
-    expect(screen.queryByRole("button", { name: "Revoir — Nom et dates" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Modifier — Nom et dates" })).toBeNull();
   });
 
-  it("a finished step no longer repeats « Terminée » on screen — its ✓ says it, screen readers still hear it", () => {
+  it("a finished step does not repeat « Renseignée » on screen — its ✓ says it, screen readers still hear it", () => {
     renderWithRoute();
     openPanel();
     openBlock("Votre proche");
     const row = document.querySelector('[data-screen="identity"]') as HTMLElement;
-    const status = [...row.querySelectorAll("span")].find((el) => el.textContent === "Terminée") as HTMLElement;
+    const status = [...row.querySelectorAll("span")].find((el) => el.textContent === "Renseignée") as HTMLElement;
     expect(status).toBeTruthy();
     expect(status.className).toMatch(/srOnly/);
     expect(row.textContent).toContain("✓");
@@ -873,8 +882,8 @@ describe("« Gérer les rubriques visibles »", () => {
   it("« Retour à mon parcours » comes back to the blocks; a hidden section's block says « Masquée de l'hommage »", () => {
     renderVisibility();
     manage();
-    fireEvent.click(screen.getByRole("button", { name: "Retour à mon parcours" }));
-    expect(screen.getByRole("heading", { level: 2, name: "Mon parcours" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retour au sommaire" }));
+    expect(screen.getByRole("heading", { level: 2, name: "Sommaire de votre hommage" })).toBeTruthy();
     expect(blockToggle("La cérémonie").textContent).toContain("Masquée de l'hommage");
     expect(blockToggle("Vos souvenirs en images").textContent).toContain("Masquée de l'hommage");
     expect(blockToggle("L'annonce de décès").textContent).not.toContain("Masquée de l'hommage");
@@ -906,7 +915,7 @@ describe("recette Builder V1 — T08 opened from the Preview: the way back is th
   function renderRevising(returnToPreview: boolean) {
     render(
       <PreviewFlushRegistryContext.Provider value={createPreviewFlushRegistry()}>
-        <RouteJourneyProvider language="fr" snapshot={resolveJourney(PARTIAL, "reveal")} builderPath="/builder/m-1" returnToPreview={returnToPreview}>
+        <RouteJourneyProvider language="fr" snapshot={{ ...resolveJourney(PARTIAL, "reveal"), ambianceChoice: true }} builderPath="/builder/m-1" returnToPreview={returnToPreview}>
           <BuilderScreenNav />
         </RouteJourneyProvider>
       </PreviewFlushRegistryContext.Provider>,
@@ -968,7 +977,7 @@ describe("Chef 03 / O03 — Traditions with repères not confirmed yet", () => {
     expect(row().dataset.status).toBe("toComplete");
     expect(row().textContent).toContain("À compléter");
     expect(row().textContent).toContain("Non incluse dans l'hommage tant que vous n'avez pas confirmé vos repères avec « Continuer ».");
-    expect(within(row()).getByRole("button", { name: /Revoir/ })).toBeTruthy();
+    expect(within(row()).getByRole("button", { name: /Modifier/ })).toBeTruthy();
   });
 
   it("once confirmed: « Terminée », no note", () => {
@@ -982,8 +991,8 @@ describe("Chef 03 / O03 — Traditions with repères not confirmed yet", () => {
   });
 
   it.each([
-    ["en", /My journey/, "Not included in the tribute until you confirm your traditions with “Continue”."],
-    ["es", /Mi recorrido/, "No se incluye en el homenaje hasta que confirme sus referencias con «Continuar»."],
+    ["en", /^Contents$/, "Not included in the tribute until you confirm your traditions with “Continue”."],
+    ["es", /^Índice$/, "No se incluye en el homenaje hasta que confirme sus referencias con «Continuar»."],
   ] as const)("is translated (%s)", (language, entry, note) => {
     renderPanel(unconfirmed(), language);
     fireEvent.click(screen.getByRole("button", { name: entry }));
@@ -1068,7 +1077,7 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     expect(ceremony.textContent).toContain("Vous n'avez pas encore décidé si un moment est prévu.");
     expect(ceremony.textContent).not.toContain("Non concernée");
     expect((ceremony.querySelector('[data-screen="ceremonyDateTime"]') as HTMLElement).dataset.status).toBe("deferred");
-    expect(within(ceremony).getByRole("button", { name: "Revoir — Un moment est-il prévu ?" })).toBeTruthy();
+    expect(within(ceremony).getByRole("button", { name: "Modifier — Un moment est-il prévu ?" })).toBeTruthy();
     fireEvent.click(within(ceremony).getByRole("button", { name: "Modifier mon choix — La cérémonie" }));
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=ceremonyMoment&rubrique=ceremony"));
   });
@@ -1099,7 +1108,7 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     expect(within(block("L'annonce de décès")).queryByRole("button", { name: /Modifier mon choix/ })).toBeNull();
     for (const id of ["reveal", "traditions", "personSheet"]) {
       const row = document.querySelector(`[data-screen="${id}"]`) as HTMLElement;
-      expect(within(row).getByRole("button", { name: /Revoir/ })).toBeTruthy();
+      expect(within(row).getByRole("button", { name: /Modifier/ })).toBeTruthy();
     }
   });
 
@@ -1110,7 +1119,7 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
         snapshot={resolveJourney(fullAnnouncement(), null, null, undefined, lockedJourneyScreens({ status: "published" }))}
         builderPath="/builder/m-1"
       >
-        <ChangeAmbianceLink />
+        <ChangeAmbianceLink ambianceChoice />
       </RouteJourneyProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Changer l'ambiance" }));
@@ -1118,8 +1127,8 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
   });
 
   it.each([
-    ["en", /My journey/, "Change my choice", "You chose not to publish a death announcement.", "Can no longer be changed since publication."],
-    ["es", /Mi recorrido/, "Modificar mi elección", "Eligió no publicar un anuncio de defunción.", "Ya no se puede modificar desde la publicación."],
+    ["en", /^Contents$/, "Change my choice", "You chose not to publish a death announcement.", "Can no longer be changed since publication."],
+    ["es", /^Índice$/, "Modificar mi elección", "Eligió no publicar un anuncio de defunción.", "Ya no se puede modificar desde la publicación."],
   ] as const)("is translated (%s)", (language, entry, change, note, locked) => {
     renderPanel(withA00(throughA03(), "no"), { language });
     fireEvent.click(screen.getByRole("button", { name: entry }));
@@ -1169,7 +1178,7 @@ describe("Chef 03 / O05 — « Reprendre mon parcours depuis le début »", () =
     });
     routerPush.mockImplementation(() => order.push("push"));
     renderReview(resolveJourney(DONE), "fr", registry);
-    fireEvent.click(screen.getByRole("button", { name: "Reprendre mon parcours depuis le début" }));
+    fireEvent.click(screen.getByRole("button", { name: "Relire mon hommage" }));
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?parcours=revue"));
     expect(order).toEqual(["flush", "push"]);
     routerPush.mockReset();
@@ -1177,15 +1186,15 @@ describe("Chef 03 / O05 — « Reprendre mon parcours depuis le début »", () =
 
   it("is absent while a screen is being revised, and outside any journey", () => {
     renderReview({ ...resolveJourney(DONE, "identity"), review: true });
-    expect(screen.queryByRole("button", { name: "Reprendre mon parcours depuis le début" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Relire mon hommage" })).toBeNull();
     cleanup();
     render(<FullReviewEntry />);
-    expect(screen.queryByRole("button", { name: "Reprendre mon parcours depuis le début" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Relire mon hommage" })).toBeNull();
   });
 
   it("during the review: the notice says so; a saved step goes on to the next one (?apres=)", async () => {
     renderReview({ ...resolveJourney(DONE, "phrase", null), review: true });
-    expect(screen.getByText(/Vous relisez votre parcours depuis le début/)).toBeTruthy();
+    expect(screen.getByText(/Vous relisez votre hommage/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "step-done" }));
     expect(routerPush).toHaveBeenCalledWith("/builder/m-1?parcours=revue&apres=phrase");
     expect(routerReplace).not.toHaveBeenCalled();
@@ -1219,8 +1228,8 @@ describe("Chef 03 / O05 — « Reprendre mon parcours depuis le début »", () =
   });
 
   it.each([
-    ["en", "Go through my journey again from the start", "End the review"],
-    ["es", "Retomar mi recorrido desde el principio", "Terminar la revisión"],
+    ["en", "Reread my tribute", "End the review"],
+    ["es", "Releer mi homenaje", "Terminar la revisión"],
   ] as const)("is translated (%s)", (language, start, finish) => {
     renderReview(resolveJourney(DONE), language);
     expect(screen.getByRole("button", { name: start })).toBeTruthy();

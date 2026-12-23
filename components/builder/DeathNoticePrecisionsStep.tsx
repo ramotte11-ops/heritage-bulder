@@ -18,7 +18,7 @@ import {
 } from "@/lib/builder/guided-flow/death-notice-step";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
-import { PendingActionLabel } from "./PendingActionLabel";
+import { SkipOrErase } from "./SkipOrErase";
 import { PrimaryButton } from "./PrimaryButton";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./DeathNoticePrecisionsStep.module.css";
@@ -96,6 +96,8 @@ export function DeathNoticePrecisionsStep({
   const saveDraft = useRevisionedDraftPersist(persist);
   const stepDone = useStepDone();
   const [content, setContent] = useState(initialContent);
+  // The fields are uncontrolled: an erasure mounts them again, empty.
+  const [erasures, setErasures] = useState(0);
   const [openedFields, setOpenedFields] = useState<ReadonlySet<DeathNoticePrecisionField>>(() => new Set());
   const [submitError, setSubmitError] = useState(false);
   const [pendingAction, setPendingAction] = useState<"continue" | "skip" | null>(null);
@@ -151,6 +153,20 @@ export function DeathNoticePrecisionsStep({
     stepDone();
   }
 
+  /** UX-B — « Effacer cette réponse », once confirmed: empties the fields;
+   * the autosave stores it. */
+  function handleErase() {
+    let next = content;
+    for (const { field } of PRECISION_FIELDS) {
+      const result = writePrecision(next, field, null);
+      if (!result.ok) return;
+      next = result.content;
+    }
+    setOpenedFields(new Set());
+    setContent(next);
+    setErasures((count) => count + 1);
+  }
+
   async function handleSkip() {
     if (read.status !== "ready" || controlsDisabled) return;
 
@@ -199,7 +215,7 @@ export function DeathNoticePrecisionsStep({
       </div>
 
       <form className={styles.form} onSubmit={handleContinue}>
-        <div className={styles.fieldsList}>
+        <div key={erasures} className={styles.fieldsList}>
           {PRECISION_FIELDS.map(({ field, addLabelKey, fieldLabelKey }) => {
             const isOpen = openedFields.has(field) || read.deathNotice.precisions[field] !== null;
             const fieldId = `death-notice-precision-${field}`;
@@ -247,20 +263,16 @@ export function DeathNoticePrecisionsStep({
             </PrimaryButton>
           </div>
 
-          <button
-            type="button"
-            className={styles.skipLink}
+          <SkipOrErase
+            language={language}
+            filled={hasAnyPrecision}
             disabled={controlsDisabled}
-            aria-busy={pendingAction === "skip" || undefined}
-            onClick={() => void handleSkip()}
-          >
-            <PendingActionLabel
-              pending={pendingAction === "skip"}
-              pendingLabel={translate(language, "autosave.saving")}
-            >
-              {translate(language, "deathNotice.precisionsSkip")}
-            </PendingActionLabel>
-          </button>
+            pending={pendingAction === "skip"}
+            skipKey="deathNotice.precisionsSkip"
+            className={styles.skipLink}
+            onSkip={() => void handleSkip()}
+            onErase={handleErase}
+          />
         </div>
 
         {submitError && (

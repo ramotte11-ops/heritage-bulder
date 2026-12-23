@@ -1,5 +1,5 @@
-import { OFFERS, type OfferId } from "@/config/offers";
-import { COLLECTIONS, isCollectionId, type CollectionId, type Skin } from "@/config/skins";
+import { OFFER_IDS, OFFERS, type OfferId } from "@/config/offers";
+import { COLLECTIONS, DEFAULT_COLLECTION, isCollectionId, type CollectionId, type Skin } from "@/config/skins";
 
 /**
  * 13-L1 — the ONE server-side control of a collection's availability to new
@@ -62,22 +62,23 @@ export function usableSkinsForOffer(offerId: OfferId, actor: CollectionActor): r
 
 /**
  * 13-L2 — the collections the Builder offers in T07's double crop and T08's
- * selection: both Intemporel-offer collections usable by this actor while
- * the memorial is on one of them (only the Intemporel offer carries two
- * collections; the SQL `skin` target re-checks the offer). A cultural skin,
- * or a collection closed to this actor (none today), gives
- * `["intemporel"]`: the single tool.
+ * selection: the collections of the SAME offer as the memorial's own, usable
+ * by this actor (the SQL `skin` target re-checks the offer). A family never
+ * sees the collections of another offer, nor one that is not open yet. Only
+ * the Intemporel offer carries several today. A skin that is not a
+ * collection gives the default one alone: the single tool.
  */
 export function builderCollectionChoices(
   skin: string | null | undefined,
   actor: CollectionActor,
   acceptanceOwnerIds: readonly string[] = COLLECTION_ACCEPTANCE_OWNER_IDS,
 ): readonly CollectionId[] {
-  if (typeof skin !== "string" || !isCollectionId(skin)) return ["intemporel"];
-  const usable = OFFERS.intemporel.allowedSkins
+  if (typeof skin !== "string" || !isCollectionId(skin)) return [DEFAULT_COLLECTION];
+  const offerId = OFFER_IDS.find((id) => OFFERS[id].allowedSkins.includes(skin));
+  const usable = (offerId === undefined ? [] : OFFERS[offerId].allowedSkins)
     .filter((candidate) => canUseCollection(candidate, actor, acceptanceOwnerIds))
     .filter(isCollectionId);
-  return usable.length === 0 ? ["intemporel"] : usable;
+  return usable.length === 0 ? [skin] : usable;
 }
 
 /** True when a publication would make public a collection different from

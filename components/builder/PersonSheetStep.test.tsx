@@ -152,24 +152,20 @@ describe("PersonSheetStep — passer → les trois skipped, rien inventé", () =
     expect(persistedContent.legacy.text).toBe(null);
   });
 
-  it("Passer cette étape preserves already-typed but unconfirmed drafts in all three fields, never discards them", async () => {
+  it("texts already typed are never « passed »; once erased on purpose, the step can be", async () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<PersonSheetStep {...baseProps({ persist })} />);
+    const field = () => screen.getByLabelText("Qu'est-ce qu'elle laisse derrière elle ?") as HTMLTextAreaElement;
 
-    fireEvent.change(screen.getByLabelText("Comment aimeriez-vous présenter la personne qu'elle était ?"), {
-      target: { value: "Brouillon A10." },
-    });
-    fireEvent.change(screen.getByLabelText("Qu'est-ce qu'elle laisse derrière elle ?"), {
-      target: { value: "Brouillon A12." },
-    });
+    fireEvent.change(field(), { target: { value: "Brouillon A12." } });
+    expect(screen.queryByRole("button", { name: "Passer cette étape" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Effacer cette réponse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effacer" }));
+    expect(field().value).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Passer cette étape" }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
-    const persistedContent = persist.mock.calls.at(-1)?.[0];
-    expect(persistedContent.guidedFlow.A10).toEqual({ status: "skipped" });
-    expect(persistedContent.guidedFlow.A12).toEqual({ status: "skipped" });
-    expect(persistedContent.personWords.text).toBe("Brouillon A10.");
-    expect(persistedContent.legacy.text).toBe("Brouillon A12.");
+    expect(persist.mock.calls.at(-1)?.[0].guidedFlow.A12).toEqual({ status: "skipped" });
   });
 });
 

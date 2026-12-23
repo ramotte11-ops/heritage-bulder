@@ -2,10 +2,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { resolveJourney, resolveRevisionContext } from "@/lib/builder/guided-flow/journey";
+import { offersAmbianceChoice } from "@/config/skins";
 import { throughA02 } from "@/lib/memorial/assembly/test-fixtures";
 import { createPreviewFlushRegistry, PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
 
-/** 13-L2-D — « Changer de style », offered from any screen once T08 is done. */
+/** UX-B — « Style et ambiance » (T08), offered in the summary once T08 is done. */
 
 const { routerPush, routerReplace, useRouter } = vi.hoisted(() => {
   const push = vi.fn();
@@ -37,12 +38,12 @@ afterEach(() => {
 const PARTIAL = throughA02();
 const BOTH = ["intemporel", "epure"] as const;
 
-function renderNav(collections?: readonly ("intemporel" | "epure")[], revising: Parameters<typeof resolveJourney>[1] = null) {
+function renderNav(collections?: readonly ("intemporel" | "epure")[], revising: Parameters<typeof resolveJourney>[1] = null, skin = "intemporel") {
   render(
     <PreviewFlushRegistryContext.Provider value={createPreviewFlushRegistry()}>
       <RouteJourneyProvider
         language="fr"
-        snapshot={resolveJourney(PARTIAL, revising)}
+        snapshot={{ ...resolveJourney(PARTIAL, revising), ambianceChoice: offersAmbianceChoice(skin) }}
         skinVariant="light"
         collections={collections}
         builderPath="/builder/m-1"
@@ -53,25 +54,35 @@ function renderNav(collections?: readonly ("intemporel" | "epure")[], revising: 
   );
 }
 
-describe("ChangeStyleLink", () => {
-  it("opens T08 for revision, marked with the rubrique the family is in", async () => {
+describe("« Style et ambiance » in the summary", () => {
+  it("opens T08, and remembers the screen to come back to", async () => {
     renderNav(BOTH);
-    fireEvent.click(screen.getByRole("button", { name: "Changer de style" }));
-    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=deathNotice"));
+    fireEvent.click(screen.getByRole("button", { name: "Sommaire" }));
+    fireEvent.click(screen.getByRole("button", { name: "Style et ambiance" }));
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=person&origine=continue..."));
     expect(routerPush).toHaveBeenCalledOnce();
   });
 
+  // PO — « Ambiance » belongs to the collection that ships several.
   it.each([
-    ["absent", undefined],
-    ["Intemporel only (Épure closed)", ["intemporel"] as const],
-  ])("is never offered with a single collection (%s)", (_label, collections) => {
-    renderNav(collections);
-    expect(screen.queryByRole("button", { name: "Changer de style" })).toBeNull();
+    ["Intemporel, both collections", "intemporel", BOTH, "Style et ambiance"],
+    ["Intemporel alone", "intemporel", ["intemporel"] as const, "Changer l'ambiance"],
+    ["Épure, both collections", "epure", BOTH, "Changer de style"],
+    ["Épure alone", "epure", ["epure"] as const, null],
+    ["a skin outside the collections", "musulman", ["intemporel"] as const, null],
+  ] as const)("%s: %s → %s", (_label, skin, collections, expected) => {
+    renderNav(collections, null, skin);
+    fireEvent.click(screen.getByRole("button", { name: "Sommaire" }));
+    const offered = ["Style et ambiance", "Changer l'ambiance", "Changer de style"].filter(
+      (name) => screen.queryByRole("button", { name }) !== null,
+    );
+    expect(offered).toEqual(expected === null ? [] : [expected]);
   });
 
   it("is not offered on T08 itself", () => {
     renderNav(BOTH, "reveal");
-    expect(screen.queryByRole("button", { name: "Changer de style" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sommaire" }));
+    expect(screen.queryByRole("button", { name: "Style et ambiance" })).toBeNull();
   });
 
   it("the server accepts T08 marked with any rubrique — and only a real one", () => {

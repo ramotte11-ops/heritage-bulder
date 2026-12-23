@@ -1,0 +1,85 @@
+/* UX-B — the return welcome: three compact choices, same surfaces, tokens
+   and type as the Builder's cards. */
+.stage {
+  align-self: center;
+  padding: 0.125rem 0.75rem;
+  border: 1px solid var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-pill);
+  font-family: var(--heritage-font-family-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--heritage-text-secondary);
+}
+
+.choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.choice {
+  display: flex;
+  width: 100%;
+  min-height: 4rem;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.125rem;
+  padding: 0.75rem 1.125rem;
+  border: 1px solid var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-control);
+  background: var(--heritage-surface-card);
+  font-family: var(--heritage-font-family-sans);
+  text-align: left;
+  color: var(--heritage-text-primary);
+  cursor: pointer;
+}
+
+.choice:hover:not(:disabled) {
+  border-color: var(--heritage-border-selected);
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
+.choice:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.hint {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--heritage-text-secondary);
+}
+
+.primary {
+  border-color: transparent;
+  background: var(--heritage-accent-primary);
+  color: var(--heritage-surface-card);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--heritage-accent-primary-hover);
+}
+
+.primary .hint {
+  color: inherit;
+}
+
+.error {
+  font-family: var(--heritage-font-family-sans);
+  font-size: 0.8125rem;
+  text-align: center;
+  color: var(--heritage-state-error-text);
+}

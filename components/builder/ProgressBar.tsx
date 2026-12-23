@@ -1,3 +1,6 @@
+"use client";
+
+import { useJourney } from "./journey/journey-context";
 import styles from "./ProgressBar.module.css";
 
 interface ProgressBarProps {
@@ -29,7 +32,9 @@ interface ProgressBarProps {
  * announced through the real controls themselves, not through this bar.
  */
 export function ProgressBar({ value }: ProgressBarProps) {
-  const clamped = Math.min(1, Math.max(0, value));
+  // UX-B — questions locked since publication never hold the bar back.
+  const credit = useJourney()?.snapshot.progressCredit ?? 0;
+  const clamped = Math.min(1, Math.max(0, value + credit));
 
   return (
     <div className={styles.track} aria-hidden="true">

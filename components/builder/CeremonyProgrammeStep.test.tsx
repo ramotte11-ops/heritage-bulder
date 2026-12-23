@@ -293,7 +293,7 @@ describe("CeremonyProgrammeStep — autosave et saisies non validées", () => {
     expect(persist).not.toHaveBeenCalled();
   });
 
-  it("unconfirmed text blocks Continue and Skip with a visible hint, and is reported to « Mon parcours »", async () => {
+  it("unconfirmed text blocks Continue with a visible hint, and is reported to « Mon parcours »", async () => {
     const { createPendingInputRegistry, PendingInputRegistryContext } = await import("./journey/pending-input");
     const registry = createPendingInputRegistry();
     render(
@@ -309,7 +309,7 @@ describe("CeremonyProgrammeStep — autosave et saisies non validées", () => {
     expect(registry.hasPending()).toBe(true);
     expect(screen.getByText("Validez ou annulez le moment en cours avant de continuer.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /continuer/i })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Passer cette étape" })).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("button", { name: "Passer cette étape" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
     expect(registry.hasPending()).toBe(false);

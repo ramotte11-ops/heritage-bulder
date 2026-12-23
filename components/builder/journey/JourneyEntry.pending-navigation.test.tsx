@@ -114,7 +114,7 @@ function mount(
     <PreviewFlushRegistryContext.Provider value={registry}>
       <RouteJourneyProvider
         language={language}
-        snapshot={snapshot}
+        snapshot={{ ...snapshot, ambianceChoice: true }}
         skinVariant="light"
         builderPath="/builder/m-1"
         returnToPreview={returnToPreview}
@@ -146,7 +146,7 @@ function withA00No(content: MemorialContent): MemorialContent {
   return committed.content;
 }
 
-const entryButton = (name: RegExp = /^Mon parcours$/) => screen.getByRole("button", { name });
+const entryButton = (name: RegExp = /^Sommaire$/) => screen.getByRole("button", { name });
 const openPanel = () => fireEvent.click(entryButton());
 const openBlock = (title: string) =>
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }));
@@ -171,7 +171,7 @@ const COMMANDS: Command[] = [
       const harness = mount(<BuilderScreenNav />, { snapshot: resolveJourney(PARTIAL) });
       openPanel();
       openBlock("Votre proche");
-      return { harness, control: () => screen.getByRole("button", { name: "Revoir — Nom et dates" }) };
+      return { harness, control: () => screen.getByRole("button", { name: "Modifier — Nom et dates" }) };
     },
   },
   {
@@ -250,12 +250,12 @@ const COMMANDS: Command[] = [
     },
   },
   {
-    name: "Reprendre mon parcours depuis le début",
+    name: "Relire mon hommage",
     inPanel: false,
     url: "/builder/m-1?parcours=revue",
     start() {
       const harness = mount(<FullReviewEntry />, { snapshot: resolveJourney(DONE) });
-      return { harness, control: () => screen.getByRole("button", { name: "Reprendre mon parcours depuis le début" }) };
+      return { harness, control: () => screen.getByRole("button", { name: "Relire mon hommage" }) };
     },
   },
   {
@@ -263,7 +263,7 @@ const COMMANDS: Command[] = [
     inPanel: false,
     url: "/builder/m-1?etape=reveal&rubrique=person&apercu=1",
     start() {
-      const harness = mount(<ChangeAmbianceLink />, { snapshot: resolveJourney(PARTIAL) });
+      const harness = mount(<ChangeAmbianceLink ambianceChoice />, { snapshot: resolveJourney(PARTIAL) });
       return { harness, control: () => screen.getByRole("button", { name: "Changer l'ambiance" }) };
     },
   },
@@ -357,7 +357,7 @@ describe("Mission 04-D — one move at a time across the journey controls", () =
     expect(navigations()).toBe(1);
 
     openPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Revoir — L'ambiance de l'hommage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier — L'ambiance de l'hommage" }));
     await harness.releaseDrain();
     expect(navigations()).toBe(1);
     expectBusy(resume);
@@ -369,16 +369,16 @@ describe("Mission 04-D — one move at a time across the journey controls", () =
   it("« Changer l'ambiance » in flight: « Reprendre mon parcours depuis le début » starts nothing", async () => {
     const harness = mount(
       <>
-        <ChangeAmbianceLink />
+        <ChangeAmbianceLink ambianceChoice />
         <FullReviewEntry />
       </>,
       { snapshot: resolveJourney(DONE) },
     );
     const ambiance = screen.getByRole("button", { name: "Changer l'ambiance" });
     fireEvent.click(ambiance);
-    fireEvent.click(screen.getByRole("button", { name: "Reprendre mon parcours depuis le début" }));
+    fireEvent.click(screen.getByRole("button", { name: "Relire mon hommage" }));
     await harness.releaseDrain();
-    fireEvent.click(screen.getByRole("button", { name: "Reprendre mon parcours depuis le début" }));
+    fireEvent.click(screen.getByRole("button", { name: "Relire mon hommage" }));
     await harness.releaseDrain();
     expect(routerPush).toHaveBeenCalledOnce();
     expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=reveal&rubrique=person&apercu=1");
@@ -392,7 +392,7 @@ describe("Mission 04-D — one move at a time across the journey controls", () =
     fireEvent.click(screen.getByRole("button", { name: "Reprendre où j'en étais" }));
     await harness.failDrain();
     openPanel();
-    fireEvent.click(screen.getByRole("button", { name: "Revoir — L'ambiance de l'hommage" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier — L'ambiance de l'hommage" }));
     await harness.releaseDrain();
     expect(navigations()).toBe(1);
   });
@@ -403,7 +403,7 @@ describe("Mission 04-D — the panel, the keyboard and the focus", () => {
     const harness = mount(<BuilderScreenNav />, { snapshot: resolveJourney(PARTIAL) });
     openPanel();
     openBlock("Votre proche");
-    const review = screen.getByRole("button", { name: "Revoir — Nom et dates" });
+    const review = screen.getByRole("button", { name: "Modifier — Nom et dates" });
     return { harness, review };
   }
 
@@ -419,7 +419,7 @@ describe("Mission 04-D — the panel, the keyboard and the focus", () => {
     fireEvent.click(close);
 
     expect(dialog()).not.toBeNull();
-    expectBusy(screen.getByRole("button", { name: "Revoir — Nom et dates" }));
+    expectBusy(screen.getByRole("button", { name: "Modifier — Nom et dates" }));
     await harness.arrive();
     expect(dialog()).toBeNull();
   });
@@ -463,9 +463,9 @@ describe("Mission 04-D — the panel, the keyboard and the focus", () => {
 
 describe("Mission 04-D — FR / EN / ES", () => {
   it.each([
-    ["fr", /^Mon parcours$/, "Votre proche", "Revoir — Nom et dates", "Un instant…"],
-    ["en", /^My journey$/, "Your loved one", "Review — Name and dates", "Just a moment…"],
-    ["es", /^Mi recorrido$/, "Su ser querido", "Revisar — Nombre y fechas", "Un momento…"],
+    ["fr", /^Sommaire$/, "Votre proche", "Modifier — Nom et dates", "Un instant…"],
+    ["en", /^Contents$/, "Your loved one", "Edit — Name and dates", "Just a moment…"],
+    ["es", /^Índice$/, "Su ser querido", "Modificar — Nombre y fechas", "Un momento…"],
   ] as const)("%s: the wait is announced in the family's language", async (language, entry, block, review, wait) => {
     const harness = mount(<BuilderScreenNav />, { snapshot: resolveJourney(PARTIAL), language });
     fireEvent.click(entryButton(entry));
@@ -486,10 +486,11 @@ describe("Mission 04-D — instant moves keep their behaviour (guest Builder)", 
     const moves = {
       navigate: vi.fn<GuestJourneyMoves["navigate"]>(),
       finishStep: vi.fn(),
+      restore: vi.fn(),
     };
     render(
       <PreviewFlushRegistryContext.Provider value={createPreviewFlushRegistry()}>
-        <GuestJourneyProvider language="fr" snapshot={snapshot} skinVariant="light" returnToPreview={false} moves={moves}>
+        <GuestJourneyProvider language="fr" snapshot={snapshot} skinVariant="light" returnToPreview={false} position="" moves={moves}>
           <BuilderScreenNav />
         </GuestJourneyProvider>
       </PreviewFlushRegistryContext.Provider>,
@@ -502,7 +503,7 @@ describe("Mission 04-D — instant moves keep their behaviour (guest Builder)", 
     openPanel();
     openBlock("Votre proche");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Revoir — Nom et dates" }));
+      fireEvent.click(screen.getByRole("button", { name: "Modifier — Nom et dates" }));
     });
     expect(moves.navigate).toHaveBeenCalledOnce();
     expect(moves.navigate.mock.calls[0][0](HOME)).toEqual(openAnswer(HOME, "identity"));

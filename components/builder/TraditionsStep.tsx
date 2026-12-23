@@ -25,7 +25,7 @@ import {
 } from "@/lib/builder/guided-flow/traditions-step";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
-import { PendingActionLabel } from "./PendingActionLabel";
+import { SkipOrErase } from "./SkipOrErase";
 import { PrimaryButton } from "./PrimaryButton";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./TraditionsStep.module.css";
@@ -443,20 +443,15 @@ export function TraditionsStep({
             </div>
           )}
 
-          <button
-            type="button"
-            className={styles.skipLink}
+          <SkipOrErase
+            language={language}
+            filled={hasEntry}
             disabled={controlsDisabled}
-            aria-busy={pendingAction === "skip" || undefined}
-            onClick={() => void handleSkip()}
-          >
-            <PendingActionLabel
-              pending={pendingAction === "skip"}
-              pendingLabel={translate(language, "autosave.saving")}
-            >
-              {translate(language, "traditions.skip")}
-            </PendingActionLabel>
-          </button>
+            pending={pendingAction === "skip"}
+            skipKey="traditions.skip"
+            className={styles.skipLink}
+            onSkip={() => void handleSkip()}
+          />
         </div>
 
         {submitError && (

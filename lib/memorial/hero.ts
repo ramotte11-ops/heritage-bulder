@@ -1,3 +1,4 @@
+import type { ArtisticFamily } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
 import type { Media } from "@/types/media";
 import {
@@ -534,7 +535,8 @@ export const HERO_CROP_ZOOM_FLOOR: Readonly<Record<HeroCropCollection, number>> 
 };
 export const HERO_CROP_ZOOM_CEILING = 3;
 
-export type HeroCropCollection = "intemporel" | "epure";
+/** The two photo framings, one per artistic family. */
+export type HeroCropCollection = ArtisticFamily;
 
 export function isHeroCropWithinFloor(crop: HeroCrop, collection: HeroCropCollection): boolean {
   return crop.zoom >= HERO_CROP_ZOOM_FLOOR[collection] && crop.zoom <= HERO_CROP_ZOOM_CEILING;

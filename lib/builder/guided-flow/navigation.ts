@@ -240,6 +240,15 @@ export function resolveNavigation(context: NavigationContext, claim: NavigationC
 // Ids of the fixed catalogs only: never an answer, never a name.
 // ---------------------------------------------------------------------
 
+/** The position shown, with its screen always named: what one history
+ * entry keeps. « The first screen left to complete » is another screen
+ * once this one is saved. */
+export function pinNavigation(claim: NavigationClaim, current: JourneyScreenId | null): NavigationClaim {
+  return claim.intent === "continue"
+    ? { ...HOME, screen: claim.screen ?? current }
+    : { ...claim, after: null, preview: claim.screen === "reveal" && claim.preview };
+}
+
 /** `?parcours=` — `revue` predates this module. */
 const INTENT_QUERY = { continue: "suite", section: "rubrique", review: "revue" } as const;
 /** `?apercu=` — `1` on T08 or the normal route (historical); `ouvert` to
