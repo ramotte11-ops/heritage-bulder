@@ -6,35 +6,20 @@
  */
 
 .copy {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-sm);
+  composes: copy from "./ui.module.css";
 }
 
 .title {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.625rem;
-  color: var(--heritage-text-primary);
-}
-
-@media (min-width: 40rem) {
-  .title {
-    font-size: 2rem;
-  }
+  composes: title from "./ui.module.css";
 }
 
 .subtitle {
-  font-size: 0.9375rem;
-  color: var(--heritage-text-secondary);
+  composes: subtitle from "./ui.module.css";
 }
 
 .form {
-  display: flex;
-  flex-direction: column;
+  composes: form from "./ui.module.css";
   align-items: center;
-  gap: var(--heritage-space-breathing);
 }
 
 /*
@@ -90,33 +75,7 @@
 }
 
 .moveButton {
-  width: 2.75rem;
-  height: 2.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--heritage-radius-control);
-  border: 1px solid var(--heritage-border-soft);
-  background: var(--heritage-surface-card);
-  color: var(--heritage-text-primary);
-  font-size: 1rem;
-  cursor: pointer;
-  transition: background-color var(--heritage-motion-fast) var(--heritage-easing-standard);
-}
-
-.moveButton:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-  background: var(--heritage-state-disabled-surface);
-}
-
-.moveButton:not(:disabled):hover {
-  background: var(--heritage-surface-selected);
-}
-
-.moveButton:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: iconButton from "./ui.module.css";
 }
 
 .zoomControl {
@@ -129,7 +88,7 @@
 
 .zoomLabel {
   font-family: var(--heritage-font-family-sans);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--heritage-text-secondary);
 }
 
@@ -172,7 +131,7 @@
   margin: 0;
   scroll-margin-top: var(--heritage-space-md);
   text-align: center;
-  font-family: var(--heritage-font-family-serif);
+  font-family: var(--heritage-font-family-sans);
   font-weight: 600;
   font-size: 1.25rem;
   color: var(--heritage-text-primary);
@@ -186,7 +145,7 @@
   display: block;
   margin-bottom: 0.125rem;
   font-family: var(--heritage-font-family-sans);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--heritage-text-secondary);
 }
@@ -205,7 +164,7 @@
   border-top: 1px dashed var(--heritage-border-soft);
   background: color-mix(in srgb, var(--heritage-surface-card) 72%, transparent);
   font-family: var(--heritage-font-family-sans);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   text-align: center;
   color: var(--heritage-text-secondary);
   pointer-events: none;
@@ -247,30 +206,9 @@
 }
 
 .secondaryLink {
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-accent-primary);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-}
-
-.secondaryLink:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-}
-
-.secondaryLink:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: link from "./ui.module.css";
 }
 
 .error {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "./ui.module.css";
 }

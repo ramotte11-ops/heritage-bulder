@@ -31,10 +31,9 @@ import { HeroIntemporel } from "@/components/memorial/hero/HeroIntemporel";
 import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
 import { COLLECTION_CARDS } from "./collection-cards";
 import { BuilderScreen } from "./BuilderScreen";
-import { BuilderScreenNav } from "./journey/BuilderScreenNav";
-import { inter, playfairDisplay } from "./fonts";
-import { ProgressBar } from "./ProgressBar";
+import { BuilderChrome } from "./BuilderChrome";
 import { PrimaryButton } from "./PrimaryButton";
+import { TributeScope } from "./TributeScope";
 import styles from "./HeroRevealStep.module.css";
 import {
   useDraftRevisionCoordinator,
@@ -151,7 +150,7 @@ export type HeroRevealStepProps = AuthenticatedHeroRevealStepProps | LocalHeroRe
  * than the screen on mobile), and no « Mon parcours » on this screen. The
  * choice is now a labelled two-option selector (« Ambiance de votre
  * hommage » — Claire / Sombre) in the Builder strip ABOVE the Hero, and
- * the strip carries `BuilderScreenNav` like every other screen: « Mon
+ * the strip carries `BuilderChrome` like every other screen: « Mon
  * parcours » and, when T08 is reopened for revision, the way back to
  * where the family stopped. Builder chrome only — the Hero, its Masters
  * and its composition are untouched; the semantics below are unchanged.
@@ -391,12 +390,11 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
     return (
       <main className={styles.page}>
         <div className={styles.builderBar}>
-          <ProgressBar value={progress} />
-          <h1 id="hero-selection-title" className={styles.title}>
-            {translate(language, "hero.selectionTitle")}
-          </h1>
-          <div className={`${styles.builderTools} ${playfairDisplay.variable} ${inter.variable}`}>
-            <BuilderScreenNav />
+          <BuilderChrome progress={progress} />
+          <div className={styles.column}>
+            <h1 id="hero-selection-title" className={styles.title}>
+              {translate(language, "hero.selectionTitle")}
+            </h1>
           </div>
         </div>
         <form
@@ -460,10 +458,9 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   return (
     <main className={styles.page}>
       <div className={styles.builderBar}>
-        <ProgressBar value={progress} />
-        <h1 className={styles.title}>{translate(language, "hero.revealTitle")}</h1>
-        <div className={`${styles.builderTools} ${playfairDisplay.variable} ${inter.variable}`}>
-          <BuilderScreenNav />
+        <BuilderChrome progress={progress} />
+        <div className={styles.column}>
+          <h1 className={styles.title}>{translate(language, "hero.revealTitle")}</h1>
           {ambianceChoice && (
           <fieldset className={styles.ambiance} disabled={isSubmitting}>
             <legend className={styles.ambianceLegend}>{translate(language, "hero.ambianceLabel")}</legend>
@@ -494,24 +491,26 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
         data-hero-skin-variant={effectiveVariant(shownSkin, previewVariant)}
         data-hero-collection={shownSkin}
       >
-        {resolveSectionRenderer("hero", shownSkin) === "HeroEpure" ? (
-          <HeroEpure
-            hero={read.hero}
-            photo={
-              props.mode === "local"
-                ? { readUrl: props.localMedia.photo.readUrl, crop: props.localMedia.photo.cropsBySkin?.epure ?? null }
-                : { readUrl: props.photo.readUrl }
-            }
-            language={language}
-          />
-        ) : (
-          <HeroIntemporel
-            hero={read.hero}
-            photo={props.mode === "local" ? props.localMedia.photo : props.photo}
-            skinVariant={previewVariant}
-            language={language}
-          />
-        )}
+        <TributeScope>
+          {resolveSectionRenderer("hero", shownSkin) === "HeroEpure" ? (
+            <HeroEpure
+              hero={read.hero}
+              photo={
+                props.mode === "local"
+                  ? { readUrl: props.localMedia.photo.readUrl, crop: props.localMedia.photo.cropsBySkin?.epure ?? null }
+                  : { readUrl: props.photo.readUrl }
+              }
+              language={language}
+            />
+          ) : (
+            <HeroIntemporel
+              hero={read.hero}
+              photo={props.mode === "local" ? props.localMedia.photo : props.photo}
+              skinVariant={previewVariant}
+              language={language}
+            />
+          )}
+        </TributeScope>
       </div>
 
       <form className={styles.builderControls} onSubmit={handleSubmit}>

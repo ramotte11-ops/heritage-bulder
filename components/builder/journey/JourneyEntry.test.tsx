@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { onScreen } from "@/lib/i18n/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { MemorialContent } from "@/types/memorial";
@@ -132,7 +133,7 @@ describe("« Mon parcours » — the entry", () => {
   it("opening the panel navigates nowhere and writes nothing", () => {
     renderWithRoute();
     openPanel();
-    expect(screen.getByRole("dialog", { name: "Sommaire de votre hommage" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Votre sommaire" })).toBeTruthy();
     expect(routerPush).not.toHaveBeenCalled();
     expect(routerReplace).not.toHaveBeenCalled();
     expect(routerRefresh).not.toHaveBeenCalled();
@@ -182,7 +183,7 @@ describe("« Mon parcours » — navigation", () => {
   it("reopens the active rubrique after a save and replaces the edit URL for another field", async () => {
     renderWithRoute(null, createPreviewFlushRegistry(), "fr", "person");
 
-    expect(screen.getByRole("dialog", { name: "Sommaire de votre hommage" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Votre sommaire" })).toBeTruthy();
     expect(blockToggle("Votre proche").getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("button", { name: "Terminer les modifications" })).toBeTruthy();
 
@@ -638,8 +639,8 @@ describe("correction Light / Dark — the saved ambiance, and « Changer l'ambia
   const revealRow = () => document.querySelector('[data-screen="reveal"]') as HTMLElement;
 
   it.each([
-    ["light", "Ambiance : Claire"],
-    ["dark", "Ambiance : Sombre"],
+    ["light", "Ambiance : Claire"],
+    ["dark", "Ambiance : Sombre"],
   ] as const)("T08 done: its row shows the saved ambiance (%s)", (variant, text) => {
     renderJourney(PARTIAL, variant);
     openPanel();
@@ -883,7 +884,7 @@ describe("« Gérer les rubriques visibles »", () => {
     renderVisibility();
     manage();
     fireEvent.click(screen.getByRole("button", { name: "Retour au sommaire" }));
-    expect(screen.getByRole("heading", { level: 2, name: "Sommaire de votre hommage" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Votre sommaire" })).toBeTruthy();
     expect(blockToggle("La cérémonie").textContent).toContain("Masquée de l'hommage");
     expect(blockToggle("Vos souvenirs en images").textContent).toContain("Masquée de l'hommage");
     expect(blockToggle("L'annonce de décès").textContent).not.toContain("Masquée de l'hommage");
@@ -976,7 +977,7 @@ describe("Chef 03 / O03 — Traditions with repères not confirmed yet", () => {
     openBlock("Traditions & repères");
     expect(row().dataset.status).toBe("toComplete");
     expect(row().textContent).toContain("À compléter");
-    expect(row().textContent).toContain("Non incluse dans l'hommage tant que vous n'avez pas confirmé vos repères avec « Continuer ».");
+    expect(row().textContent).toContain("Non incluse dans l'hommage tant que vous n'avez pas confirmé vos repères avec « Continuer ».");
     expect(within(row()).getByRole("button", { name: /Modifier/ })).toBeTruthy();
   });
 
@@ -1077,7 +1078,7 @@ describe("Chef 03 / O04 — « Modifier mon choix », the ceremony « À décide
     expect(ceremony.textContent).toContain("Vous déciderez plus tard.");
     expect(ceremony.textContent).not.toContain("Non prévue");
     expect((ceremony.querySelector('[data-screen="ceremonyDateTime"]') as HTMLElement).dataset.status).toBe("deferred");
-    expect(within(ceremony).getByRole("button", { name: "Modifier — Un moment est-il prévu ?" })).toBeTruthy();
+    expect(within(ceremony).getByRole("button", { name: "Modifier — Un moment est-il prévu ?" })).toBeTruthy();
     fireEvent.click(within(ceremony).getByRole("button", { name: "Modifier mon choix — La cérémonie" }));
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith("/builder/m-1?etape=ceremonyMoment&rubrique=ceremony"));
   });
@@ -1231,7 +1232,7 @@ describe("Chef 03 / O05 — « Reprendre mon parcours depuis le début »", () =
       </RouteJourneyProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Terminer la relecture" }));
-    expect(await screen.findByText(translateFr("journey.pending"))).toBeTruthy();
+    expect(await screen.findByText(onScreen(translateFr("journey.pending")))).toBeTruthy();
     expect(routerPush).not.toHaveBeenCalled();
   });
 

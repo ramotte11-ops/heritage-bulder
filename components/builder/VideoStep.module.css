@@ -10,63 +10,37 @@
  */
 
 .copy {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-sm);
+  composes: copy from "./ui.module.css";
 }
 
 .title {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.625rem;
-  color: var(--heritage-text-primary);
-}
-
-@media (min-width: 40rem) {
-  .title {
-    font-size: 2rem;
-  }
+  composes: title from "./ui.module.css";
 }
 
 .subtitle {
-  font-size: 0.9375rem;
-  color: var(--heritage-text-secondary);
+  composes: subtitle from "./ui.module.css";
 }
 
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-lg);
+  composes: form from "./ui.module.css";
 }
 
 /* L'information sur le stockage local : discrète, jamais une alerte. */
 .notice {
+  composes: card hint from "./ui.module.css";
   display: flex;
   flex-direction: column;
   gap: var(--heritage-space-xs);
   padding: var(--heritage-space-md) var(--heritage-space-lg);
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--heritage-text-secondary);
-}
-
-.notice p {
-  margin: 0;
 }
 
 /* --------------------------------------------------- Registre (Galerie A13) */
 
 .register {
+  composes: card from "./ui.module.css";
   list-style: none;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
 }
 
 .item {
@@ -79,13 +53,13 @@
 }
 
 .item + .item {
-  border-top: 1px solid var(--heritage-border-soft);
+  border-top: 1px solid var(--heritage-border-rule);
 }
 
 .number {
   grid-area: number;
   min-width: 1.5rem;
-  font-family: var(--heritage-font-family-serif);
+  font-family: var(--heritage-font-family-sans);
   font-weight: 500;
   font-size: 1rem;
   line-height: 2.25;
@@ -102,50 +76,28 @@
 }
 
 .fieldLabel {
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-text-primary);
+  composes: label from "./ui.module.css";
 }
 
 .textInput {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.625rem 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.9375rem;
-  color: var(--heritage-text-primary);
-}
-
-.textInput:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 1px;
-}
-
-.textInput:disabled {
-  color: var(--heritage-text-secondary);
+  composes: input from "./ui.module.css";
 }
 
 .counter {
+  composes: hint from "./ui.module.css";
   align-self: flex-end;
-  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  color: var(--heritage-text-secondary);
 }
 
-.meta,
-.state {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--heritage-text-secondary);
+.meta {
+  composes: hint from "./ui.module.css";
   font-variant-numeric: tabular-nums;
 }
 
 .state {
+  composes: hint from "./ui.module.css";
   color: var(--heritage-text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {
@@ -155,32 +107,14 @@
   column-gap: var(--heritage-space-lg);
 }
 
-.textAction,
-.textActionQuiet {
+.textAction {
+  composes: link from "./ui.module.css";
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-accent-primary);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
 }
 
 .textActionQuiet {
-  color: var(--heritage-text-secondary);
-}
-
-.textActionQuiet:disabled,
-.textAction[aria-disabled="true"] {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
+  composes: linkQuiet from "./ui.module.css";
+  position: relative;
 }
 
 .textActionQuiet:focus-visible,
@@ -203,21 +137,7 @@
 }
 
 .confirmAction {
-  min-height: 2.75rem;
-  background: none;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  padding: 0.5rem 0.875rem;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.8125rem;
-  color: var(--heritage-accent-primary);
-  cursor: pointer;
-}
-
-.confirmAction:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: button from "./ui.module.css";
 }
 
 .moves {
@@ -228,71 +148,23 @@
 }
 
 .moveButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--heritage-radius-control);
-  border: 1px solid var(--heritage-border-soft);
-  background: var(--heritage-surface-card);
-  color: var(--heritage-text-primary);
-  font-size: 1rem;
-  cursor: pointer;
-  transition: background-color var(--heritage-motion-fast) var(--heritage-easing-standard);
-}
-
-.moveButton:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-  background: var(--heritage-state-disabled-surface);
-}
-
-.moveButton:not(:disabled):hover {
-  background: var(--heritage-surface-selected);
-}
-
-.moveButton:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: iconButton from "./ui.module.css";
 }
 
 /* ------------------------------------------------------- Ajout (HeroPhoto) */
 
 .hiddenInput {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.dropzone,
-.addRow {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  cursor: pointer;
-  text-align: center;
-  transition:
-    background-color var(--heritage-motion-fast) var(--heritage-easing-standard),
-    border-color var(--heritage-motion-fast) var(--heritage-easing-standard);
+  composes: srOnly from "./ui.module.css";
 }
 
 .dropzone {
+  composes: dropzone from "./ui.module.css";
   min-height: 10rem;
   padding: var(--heritage-space-xl);
 }
 
 .addRow {
+  composes: dropzone from "./ui.module.css";
   min-height: 3.5rem;
   padding: 0.75rem 0.875rem;
 }
@@ -310,12 +182,6 @@
   color: var(--heritage-accent-primary);
 }
 
-.dropzone[aria-disabled="true"],
-.addRow[aria-disabled="true"] {
-  cursor: default;
-  background: var(--heritage-state-disabled-surface);
-}
-
 .dropzone[aria-disabled="true"] .addLabel,
 .addRow[aria-disabled="true"] .addLabel {
   color: var(--heritage-state-disabled-text);
@@ -328,9 +194,7 @@
 }
 
 .hint {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--heritage-text-secondary);
+  composes: hint from "./ui.module.css";
 }
 
 .budget {
@@ -354,7 +218,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--heritage-text-secondary);
 }
 
@@ -363,14 +227,11 @@
 }
 
 .unverified {
-  font-size: 0.8125rem;
-  color: var(--heritage-text-secondary);
+  composes: hint from "./ui.module.css";
 }
 
 .error {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "./ui.module.css";
 }
 
 /* ---------------------------------------- Aperçu (bleed des Contributions) */
@@ -382,10 +243,7 @@
 }
 
 .previewNote {
-  margin: 0;
-  text-align: center;
-  font-size: 0.8125rem;
-  color: var(--heritage-text-secondary);
+  composes: hint from "./ui.module.css";
 }
 
 .previewBleed {
@@ -403,33 +261,11 @@
 /* ------------------------------------------------------ Actions de l'étape */
 
 .stepActions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--heritage-space-md);
+  composes: actions from "./ui.module.css";
 }
 
 .skipLink {
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-text-secondary);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-}
-
-.skipLink:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-}
-
-.skipLink:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: linkQuiet from "./ui.module.css";
 }
 
 /* VID-07 — état d'envoi vers l'hébergement premium, sous la durée de la vidéo. */

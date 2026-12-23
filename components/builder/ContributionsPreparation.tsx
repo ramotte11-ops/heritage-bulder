@@ -5,6 +5,7 @@ import type { SkinVariant } from "@/config/skins";
 import { translate } from "@/lib/i18n/translate";
 import { CONTRIBUTION_FEATURES, type ContributionFeature, type ContributionsFeatures } from "@/lib/memorial/contributions/contributions-settings";
 import { ContributionsBuilderPreview } from "@/components/memorial/contributions/ContributionsBuilderPreview";
+import { TributeScope } from "./TributeScope";
 import styles from "./ContributionsPreparation.module.css";
 
 /**
@@ -15,8 +16,7 @@ import styles from "./ContributionsPreparation.module.css";
  * (l'étape du parcours) décide quand enregistrer les choix — jamais les
  * exemples, qui ne sont que visuels.
  *
- * UX-A15 (issue #110) — les interrupteurs forment une BARRE COMPACTE, ivoire
- * légèrement translucide, sur une seule ligne, posée juste au-dessus du
+ * UX-A15 (issue #110) — les interrupteurs forment une BARRE COMPACTE, sur une seule ligne, posée juste au-dessus du
  * Master. Elle est collante dans la zone du Master : quand on fait défiler
  * pour voir les cartes, elle reste en haut de l'écran (au-dessus du titre
  * décoratif du Master), si bien que chaque clic produit un changement
@@ -82,7 +82,7 @@ export function ContributionsPreparation({ language, skinVariant, features, onCh
         </fieldset>
       </div>
 
-      <div className={styles.previewBleed}>
+      <TributeScope className={styles.previewBleed}>
         <ContributionsBuilderPreview
           features={features}
           skinVariant={skinVariant}
@@ -94,7 +94,7 @@ export function ContributionsPreparation({ language, skinVariant, features, onCh
             unavailable: translate(language, "contributionsStep.previewUnavailable"),
           }}
         />
-      </div>
+      </TributeScope>
     </div>
   );
 }

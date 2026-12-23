@@ -29,7 +29,7 @@ export function reportGuestRecovery(reason: GuestRecoveryReason | "hero_photo_un
 /**
  * QG 003 — what the guest Builder shows instead of an empty screen when a
  * restored draft cannot render its step: the Builder's own chrome
- * (`BuilderScreen`: background, logo, progress), a short reassurance that
+ * (`BuilderScreen`: logo, progress), a short reassurance that
  * nothing is lost, and ONE way forward. The action is never destructive:
  * it reopens a step or reloads the page; no draft, text or photo is ever
  * erased from here.

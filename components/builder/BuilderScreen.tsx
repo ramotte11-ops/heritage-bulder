@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { ProgressBar } from "./ProgressBar";
-import { BuilderScreenNav } from "./journey/BuilderScreenNav";
+import { BuilderChrome } from "./BuilderChrome";
 import { playfairDisplay, inter } from "./fonts";
 import styles from "./BuilderScreen.module.css";
 
@@ -9,7 +8,7 @@ interface BuilderScreenProps {
    * fraction, never a step count. Each screen decides its own value. */
   progress: number;
   /** Builder continuity mission — optional save-status line
-   * (`AutosaveIndicator`), shown right under the progress bar. Absent on
+   * (`AutosaveIndicator`), shown in the header beside the logo. Absent on
    * screens that do not autosave: nothing changes for them. */
   status?: ReactNode;
   /**
@@ -29,54 +28,21 @@ interface BuilderScreenProps {
 }
 
 /**
- * Mission 024 — the chrome every Builder Guided Flow screen shares:
- * the real Studio background (mobile/desktop, Mission 023C), the
- * HERITAGE Hommage logo, the "Stories live forever" signature, the
- * centered content frame, and the progress indicator.
+ * Mission 024 — the chrome every Builder Guided Flow screen shares, so that
+ * no step can drift from the others. UX-D1: the logo, the progress bar and
+ * the compact navigation across the page (`BuilderChrome`), then the
+ * screen's own content in one left-aligned reading column.
  *
- * Extracted from Mission 023's `LanguageStep` (T01) — same markup, same
- * CSS values, nothing repositioned or re-tuned. T01 is locked and was
- * not redesigned by this extraction: `LanguageStep` now composes THIS
- * component instead of repeating its markup, but its rendered output
- * is the same (re-verified by screenshot, not just by inspection — see
- * the Mission 024 report). The point of pulling this out now, on the
- * second screen that needs it, is exactly what the mission brief asks
- * for ("le Builder utilise désormais la grammaire commune validée avec
- * T01"): one literal source for this chrome, so T01 and T02 (and every
- * future Guided Flow step) cannot silently drift apart the way two
- * hand-copied instances eventually would.
- *
- * Takes only `progress`, an optional `status` slot and `children` —
- * nothing about language,
- * editorial context, or any other domain concept. A screen's own body
- * (title, copy, options, CTA, form) is entirely its own concern,
- * composed as `children`.
+ * Takes only `progress`, an optional `status` slot and `children` — nothing
+ * about language, editorial context, or any other domain concept. A
+ * screen's own body (title, copy, options, CTA, form) is entirely its own
+ * concern, composed as `children`.
  */
 export function BuilderScreen({ progress, status, allowSticky = false, wide = false, nav = true, children }: BuilderScreenProps) {
   return (
     <main className={`${styles.page} ${allowSticky ? styles.pageAllowsSticky : ""} ${playfairDisplay.variable} ${inter.variable}`}>
-      <p className={styles.signature}>
-        Stories
-        <br />
-        live
-        <br />
-        forever
-      </p>
-
+      <BuilderChrome progress={progress} status={status} nav={nav} />
       <div className={`${styles.frame} ${wide ? styles.frameWide : ""}`}>
-        <header className={styles.brand}>
-          <p className={styles.wordmark}>HERITAGE</p>
-          <p className={styles.wordmarkSub}>Hommage</p>
-        </header>
-
-        <ProgressBar value={progress} />
-
-        {status}
-
-        {/* B03 — « Mon parcours » and Étape 3's "Voir l'aperçu": render
-            nothing unless this screen sits in a host that provides them. */}
-        {nav && <BuilderScreenNav />}
-
         {children}
       </div>
     </main>

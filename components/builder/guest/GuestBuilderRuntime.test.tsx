@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { onScreen } from "@/lib/i18n/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
@@ -532,15 +533,15 @@ describe("GuestBuilderRuntime", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: translate("fr", "ceremony.programmeConfirmAdd") }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Monter « Hommage »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Monter « Hommage »" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Modifier « Accueil »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier « Accueil »" }));
     fireEvent.change(screen.getByLabelText(translate("fr", "ceremony.programmeDetailLabel")), {
       target: { value: "Parvis" },
     });
     fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.save") }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Supprimer « Hommage »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer « Hommage »" }));
     await vi.waitFor(() => expect(
       ((store.value!.content as MemorialContent).ceremony as CeremonyContent).programme?.map((moment) => moment.label),
     ).toEqual(["Accueil"]), { timeout: 3_000 });
@@ -833,10 +834,10 @@ describe("GuestBuilderRuntime", () => {
     await screen.findByRole("heading", { name: translate("fr", "personSheet.title") });
     expect(view.container.querySelector('[aria-hidden="true"] > div')?.getAttribute("style"))
       .toContain(`${guestHeroStepProgress(store.value!) * 100}%`);
-    fireEvent.change(screen.getByLabelText(translate("fr", "personSheet.a10Question")), {
+    fireEvent.change(screen.getByLabelText(onScreen(translate("fr", "personSheet.a10Question"))), {
       target: { value: "Elle savait accueillir chacun avec douceur." },
     });
-    fireEvent.change(screen.getByLabelText(translate("fr", "personSheet.a12Question")), {
+    fireEvent.change(screen.getByLabelText(onScreen(translate("fr", "personSheet.a12Question"))), {
       target: { value: "Une attention sincère aux autres." },
     });
     fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
@@ -866,7 +867,7 @@ describe("GuestBuilderRuntime", () => {
     const props = { createStore: () => store, createId: () => "unused" };
     const first = render(<GuestBuilderRuntime {...props} />);
 
-    const lovedThings = await screen.findByLabelText(translate("fr", "personSheet.a11Question"));
+    const lovedThings = await screen.findByLabelText(onScreen(translate("fr", "personSheet.a11Question")));
     fireEvent.change(lovedThings, { target: { value: "Les longues tablées du dimanche." } });
     await vi.waitFor(() => expect((store.value!.content as unknown as { lovedThings?: unknown }).lovedThings)
       .toEqual({ text: "Les longues tablées du dimanche." }), { timeout: 3_000 });
@@ -1114,7 +1115,7 @@ describe("GuestBuilderRuntime", () => {
     };
 
     const first = render(<GuestBuilderRuntime {...props} />);
-    const announcement = await screen.findByLabelText(translate("fr", "deathNotice.announcementTitle"));
+    const announcement = await screen.findByLabelText(onScreen(translate("fr", "deathNotice.announcementTitle")));
     const expectedProgress = `${guestHeroStepProgress(fixture.draft) * 100}%`;
     expect(first.container.querySelector('[aria-hidden="true"] > div')?.getAttribute("style")).toContain(expectedProgress);
     fireEvent.change(announcement, { target: { value: "Elle restera dans nos mémoires." } });
@@ -1136,7 +1137,7 @@ describe("GuestBuilderRuntime", () => {
     fireEvent.click(screen.getByRole("button", { name: translate("fr", "deathNotice.editNotice") }));
     fireEvent.click(screen.getByRole("button", { name: translate("fr", "deathNotice.editNoticeText") }));
 
-    const reopened = await screen.findByLabelText(translate("fr", "deathNotice.announcementTitle"));
+    const reopened = await screen.findByLabelText(onScreen(translate("fr", "deathNotice.announcementTitle")));
     expect((reopened as HTMLTextAreaElement).value).toBe("Elle restera dans nos mémoires.");
     fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
     // A02 remains resolved as skipped: the canonical resolver returns to A03.
@@ -1215,7 +1216,7 @@ describe("GuestBuilderRuntime", () => {
         now={() => "2026-10-26T10:03:00.000Z"}
       />,
     );
-    const announcement = await screen.findByLabelText(translate("fr", "deathNotice.announcementTitle"));
+    const announcement = await screen.findByLabelText(onScreen(translate("fr", "deathNotice.announcementTitle")));
     const concurrent = updateGuestDraftV3(store.value!, { now: "2026-10-26T10:04:00.000Z" });
     if (!concurrent.ok) throw new Error(concurrent.reason);
     store.value = concurrent.draft;
@@ -1225,7 +1226,7 @@ describe("GuestBuilderRuntime", () => {
 
     await screen.findByText(translate("fr", "autosave.conflictTitle"));
     expect(store.value).toEqual(concurrent.draft);
-    expect(screen.getByLabelText(translate("fr", "deathNotice.announcementTitle"))).toBeTruthy();
+    expect(screen.getByLabelText(onScreen(translate("fr", "deathNotice.announcementTitle")))).toBeTruthy();
   });
 
   it("reuses T08 locally, revokes its object URL, persists ambiance plus progress, and reloads after it", async () => {
@@ -1645,7 +1646,7 @@ describe("GuestBuilderRuntime", () => {
       review(translate("fr", "journey.screen.identity"));
 
       await screen.findByRole("heading", { name: translate("fr", "hero.identityTitle") });
-      expect(screen.getByText(translate("fr", "journey.revising"))).toBeTruthy();
+      expect(screen.getByText(onScreen(translate("fr", "journey.revising")))).toBeTruthy();
       fireEvent.change(view.container.querySelector("#hero-display-name")!, { target: { value: "Jeanne Martin" } });
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
 
@@ -1700,7 +1701,7 @@ describe("GuestBuilderRuntime", () => {
       for (const id of ["photo", "crop"] as const) {
         openJourneyRubrique(translate("fr", "journey.section.person"));
         review(translate("fr", `journey.screen.${id}`));
-        await screen.findByText(translate("fr", "journey.revising"));
+        await screen.findByText(onScreen(translate("fr", "journey.revising")));
         expect(view.container.querySelector('[aria-hidden="true"] > div')?.getAttribute("style"))
           .toContain(`${guestHeroStepProgress(fixture.draft) * 100}%`);
         fireEvent.click(screen.getByRole("button", { name: translate("fr", "journey.resume") }));
@@ -1719,8 +1720,8 @@ describe("GuestBuilderRuntime", () => {
       review(translate("fr", "journey.screen.announcementPreview"));
       fireEvent.click(await screen.findByRole("button", { name: translate("fr", "deathNotice.editNotice") }));
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "deathNotice.editNoticeText") }));
-      await screen.findByLabelText(translate("fr", "deathNotice.announcementTitle"));
-      expect(screen.getByText(translate("fr", "journey.revisingAndBack"))).toBeTruthy();
+      await screen.findByLabelText(onScreen(translate("fr", "deathNotice.announcementTitle")));
+      expect(screen.getByText(onScreen(translate("fr", "journey.revisingAndBack")))).toBeTruthy();
       expect(store.value).toEqual(fixture.draft);
       fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
       await screen.findByRole("button", { name: translate("fr", "deathNotice.editNotice") });

@@ -46,6 +46,7 @@ import { PendingActionLabel } from "./PendingActionLabel";
 import { PrimaryButton } from "./PrimaryButton";
 import { LocalBlobImage } from "./LocalBlobImage";
 import screenStyles from "./BuilderScreen.module.css";
+import { MoveIcon } from "./MoveIcon";
 import styles from "./HeroCropStep.module.css";
 
 interface HeroCropStepCommonProps {
@@ -700,7 +701,7 @@ function HeroCropTool({ language, collection, crop, imageSize, disabled, double,
           aria-label={translate(language, "hero.cropMoveLeft")}
           onClick={() => pan(-PAN_STEP_PERCENT, 0)}
         >
-          <span aria-hidden="true">←</span>
+          <MoveIcon direction="left" />
         </button>
         <button
           type="button"
@@ -709,7 +710,7 @@ function HeroCropTool({ language, collection, crop, imageSize, disabled, double,
           aria-label={translate(language, "hero.cropMoveUp")}
           onClick={() => pan(0, -PAN_STEP_PERCENT)}
         >
-          <span aria-hidden="true">↑</span>
+          <MoveIcon direction="up" />
         </button>
         <button
           type="button"
@@ -718,7 +719,7 @@ function HeroCropTool({ language, collection, crop, imageSize, disabled, double,
           aria-label={translate(language, "hero.cropMoveDown")}
           onClick={() => pan(0, PAN_STEP_PERCENT)}
         >
-          <span aria-hidden="true">↓</span>
+          <MoveIcon direction="down" />
         </button>
         <button
           type="button"
@@ -727,7 +728,7 @@ function HeroCropTool({ language, collection, crop, imageSize, disabled, double,
           aria-label={translate(language, "hero.cropMoveRight")}
           onClick={() => pan(PAN_STEP_PERCENT, 0)}
         >
-          <span aria-hidden="true">→</span>
+          <MoveIcon direction="right" />
         </button>
       </div>
 

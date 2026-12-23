@@ -28,7 +28,7 @@ export function BuilderDocument({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div className={`${styles.scope} notranslate`} translate="no">
+    <div data-heritage-builder="" className={`${styles.scope} notranslate`} translate="no">
       {children}
     </div>
   );

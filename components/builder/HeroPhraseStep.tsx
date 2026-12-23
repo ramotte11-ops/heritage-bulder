@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import type { MemorialContent } from "@/types/memorial";
-import { translate, translateWith } from "@/lib/i18n/translate";
+import { translate } from "@/lib/i18n/translate";
 import { useAutosave } from "@/lib/builder/use-autosave";
 import { useRevisionedDraftPersist, type DraftSaveTransport } from "@/lib/builder/draft-revision";
 import { HERO_SHORT_PHRASE_MAX_CHARS } from "@/lib/memorial/hero";
@@ -126,10 +126,12 @@ export function HeroPhraseStep({
           onChange={(event) => handleChange(event.target.value)}
         />
         <p id="hero-phrase-hint" className={styles.hint}>
-          {translateWith(language, "hero.phraseHint", {
-            count: String(read.hero.shortPhrase?.length ?? 0),
-            max: String(HERO_SHORT_PHRASE_MAX_CHARS),
-          })}
+          <span>{translate(language, "hero.phraseOptional")}</span>
+          <span className={styles.srOnly}> · </span>
+          <span>
+            {read.hero.shortPhrase?.length ?? 0} / {HERO_SHORT_PHRASE_MAX_CHARS}
+            <span className={styles.srOnly}> {translate(language, "hero.phraseUnit")}</span>
+          </span>
         </p>
 
         <div className={screenStyles.ctaWrap}>

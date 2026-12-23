@@ -4,37 +4,28 @@
  */
 
 .copy {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-sm);
+
+    composes: copy from "../ui.module.css"
 }
 
 .title {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.625rem;
-  color: var(--heritage-text-primary);
-}
 
-@media (min-width: 40rem) {
-  .title {
-    font-size: 2rem;
-  }
+    composes: title from "../ui.module.css"
 }
 
 .body {
-  font-size: 0.9375rem;
-  color: var(--heritage-text-primary);
+
+    composes: subtitle from "../ui.module.css"
 }
 
 .kept {
-  font-size: 0.875rem;
-  color: var(--heritage-text-secondary);
+
+    composes: hint from "../ui.module.css"
 }
 
 .alert {
-  font-size: 0.875rem;
-  color: var(--heritage-text-secondary);
-  font-weight: 600;
+
+    composes: hint from "../ui.module.css";
+
+    font-weight: 600
 }

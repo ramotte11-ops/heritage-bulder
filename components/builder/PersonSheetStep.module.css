@@ -9,29 +9,15 @@
  */
 
 .copy {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-sm);
+  composes: copy from "./ui.module.css";
 }
 
 .title {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.625rem;
-  color: var(--heritage-text-primary);
-}
-
-@media (min-width: 40rem) {
-  .title {
-    font-size: 2rem;
-  }
+  composes: title from "./ui.module.css";
 }
 
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-breathing);
+  composes: form from "./ui.module.css";
 }
 
 .field {
@@ -39,7 +25,7 @@
   flex-direction: column;
   gap: var(--heritage-space-xs);
   padding-block-start: var(--heritage-space-md);
-  border-top: 1px solid var(--heritage-border-soft);
+  border-top: 1px solid var(--heritage-border-rule);
 }
 
 .field:first-of-type {
@@ -48,84 +34,34 @@
 }
 
 .fieldLabel {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.0625rem;
-  color: var(--heritage-text-primary);
+  composes: label from "./ui.module.css";
 }
 
 .helper {
-  font-size: 0.8125rem;
-  color: var(--heritage-text-secondary);
+  composes: hint from "./ui.module.css";
 }
 
 .textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 120px;
-  padding: 0.75rem 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: var(--heritage-text-primary);
-  resize: vertical;
-}
-
-.textarea:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 1px;
-}
-
-.textarea:disabled {
-  background: var(--heritage-state-disabled-surface);
-  color: var(--heritage-state-disabled-text);
+  composes: textarea from "./ui.module.css";
 }
 
 .actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--heritage-space-md);
+  composes: actions from "./ui.module.css";
 }
 
 .skipLink {
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-text-secondary);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-}
-
-.skipLink:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-}
-
-.skipLink:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: linkQuiet from "./ui.module.css";
 }
 
 .error {
-  font-size: 0.875rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "./ui.module.css";
 }
 
 /* Récit de vie — compteur de 240 caractères et indications douces. */
 .counter {
-  margin: 0.25rem 0 0;
+  composes: hint from "./ui.module.css";
   text-align: right;
-  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  color: var(--heritage-text-secondary);
 }
 
 .counter[data-limit-status="reached"],
@@ -134,8 +70,5 @@
 }
 
 .limitNotice {
-  margin: 0.25rem 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  color: var(--heritage-text-secondary);
+  composes: hint from "./ui.module.css";
 }

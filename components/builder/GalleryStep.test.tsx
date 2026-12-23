@@ -849,7 +849,7 @@ describe("10-B3-A — 500 photographs (Hero excluded), any offer, from the prepa
     await waitFor(() => expect(p.persist).toHaveBeenCalledTimes(1), { timeout: 15000 });
     expect(p.reserveUpload).toHaveBeenCalledTimes(1);
     expect(galleryOf(lastPersisted(p.persist))).toHaveLength(500);
-    expect(screen.getByTestId("gallery-not-added").textContent).toBe("2 photos n'ont pas été ajoutées : la galerie peut réunir jusqu'à 500 photos.");
+    expect(screen.getByTestId("gallery-not-added").textContent).toBe("2 photos n'ont pas été ajoutées : la galerie peut réunir jusqu'à 500 photos.");
   });
 
   it("at 500, adding is disabled with an explicit message; the counter shows 500 / 500; replacing stays possible", () => {

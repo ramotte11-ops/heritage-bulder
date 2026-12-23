@@ -1,8 +1,9 @@
-/* Reused from PR #52: the approved ivory-and-bronze keepsake album. */
+/* Reused from PR #52: the approved keepsake album, in the Builder's own
+   champagne and graphite (UX-D1). Its motion is unchanged. */
 .veil {
-  --album-ivory: #efe6d2;
-  --album-page: #faf6ec;
-  --album-bronze: #8a6a45;
+  --album-ivory: var(--heritage-surface-selected);
+  --album-page: var(--heritage-text-primary);
+  --album-bronze: var(--heritage-accent-primary);
 
   position: fixed;
   inset: 0;
@@ -11,7 +12,7 @@
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
-  background: rgb(246 241 231 / 0.78);
+  background: var(--heritage-surface-veil);
   cursor: progress;
   animation: veil-in var(--heritage-motion-fast) ease-out both;
 }
@@ -30,9 +31,8 @@
 
 .text {
   margin: 0;
-  font-family: var(--heritage-font-family-serif);
-  font-size: 1.0625rem;
-  font-style: italic;
+  font-family: var(--heritage-font-family-sans);
+  font-size: 1rem;
   color: var(--heritage-text-secondary);
 }
 

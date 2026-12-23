@@ -21,36 +21,19 @@
  */
 
 .page {
-  min-height: 100dvh;
-  background: var(--heritage-surface-page);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  composes: page from "./tribute-screen.module.css";
 }
 
 .builderBar {
-  width: 100%;
-  max-width: 28rem;
-  box-sizing: border-box;
-  padding: 1.5rem 1.25rem 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--heritage-space-sm);
-  text-align: center;
+  composes: builderBar from "./tribute-screen.module.css";
+}
+
+.column {
+  composes: column from "./tribute-screen.module.css";
 }
 
 .title {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.625rem;
-  color: var(--heritage-text-primary);
-}
-
-@media (min-width: 40rem) {
-  .title {
-    font-size: 2rem;
-  }
+  composes: title from "./ui.module.css";
 }
 
 /* The real Hero: capped only at its own desktop master's native
@@ -70,61 +53,30 @@
 }
 
 .builderControls {
-  width: 100%;
-  max-width: 28rem;
-  box-sizing: border-box;
-  padding: 0 1.25rem 2.5rem;
-  margin-top: var(--heritage-space-breathing);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--heritage-space-breathing);
+  composes: builderControls from "./tribute-screen.module.css";
 }
 
 .ctaWrap {
   width: 100%;
 }
 
-/* Correction Light / Dark — « Mon parcours » and the ambiance selector,
- * in the Builder strip ABOVE the Hero (never under it, out of sight).
- * Builder chrome only: the Studio look stays light whatever the choice. */
-.builderTools {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--heritage-space-sm);
-  padding-bottom: var(--heritage-space-sm);
-}
-
+/* Correction Light / Dark — the ambiance selector, in the Builder strip
+ * ABOVE the Hero (never under it, out of sight). Builder chrome only. */
 .ambiance {
-  margin: 0;
-  padding: 0;
-  border: none;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
+  composes: fieldset from "./ui.module.css";
 }
 
 .ambianceLegend {
-  padding: 0;
+  composes: label from "./ui.module.css";
   margin-bottom: 0.5rem;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.9375rem;
-  color: var(--heritage-text-primary);
 }
 
 /* Two equal options, side by side, the chosen one clearly marked. */
 .ambianceOptions {
-  display: inline-flex;
-  padding: 0.25rem;
-  gap: 0.25rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-pill);
-  background: var(--heritage-surface-card);
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--heritage-space-sm);
 }
 
 .ambianceOption {
@@ -135,39 +87,30 @@
 /* The native radio stays in the accessibility tree and keyboard order
  * (arrows switch the option); only its visual box is hidden. */
 .ambianceInput {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  composes: srOnly from "./ui.module.css";
 }
 
 .ambianceText {
-  display: inline-flex;
+  composes: card from "./ui.module.css";
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 6.5rem;
   min-height: 2.75rem;
-  padding: 0 1.25rem;
-  border-radius: var(--heritage-radius-pill);
+  padding: 0.375rem 0.75rem;
   font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
+  font-weight: 500;
   font-size: 0.9375rem;
   color: var(--heritage-text-secondary);
-  transition: background-color var(--heritage-motion-fast) var(--heritage-easing-standard);
+}
+
+.ambianceInput:checked + .ambianceText,
+.ambianceOption:hover .ambianceText {
+  border-color: var(--heritage-border-selected);
 }
 
 .ambianceInput:checked + .ambianceText {
-  background: var(--heritage-accent-primary);
-  color: var(--heritage-surface-card);
-}
-
-.ambianceOption:hover .ambianceInput:not(:checked) + .ambianceText {
-  background: var(--heritage-surface-selected);
+  box-shadow: inset 0 0 0 1px var(--heritage-border-selected);
+  color: var(--heritage-text-primary);
 }
 
 .ambianceInput:focus-visible + .ambianceText {
@@ -183,29 +126,25 @@
   opacity: 0.6;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ambianceText {
-    transition: none;
-  }
-}
-
 .error {
-  color: var(--heritage-state-error-text);
-  font-size: 0.875rem;
-  text-align: center;
+  composes: error from "./ui.module.css";
 }
 
 /* 13-L2 — the artistic selection: two equal cards, none preselected, no
- * price. Builder chrome only, in the Studio's light look. */
+ * price. */
 .selection {
   width: 100%;
-  max-width: 48rem;
+  max-width: 51rem;
   box-sizing: border-box;
-  padding: var(--heritage-space-breathing) 1.25rem 2.5rem;
+  padding: 0.25rem clamp(1rem, 6.2vw, 1.5rem) 2rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--heritage-space-breathing);
+  gap: var(--heritage-space-xl);
+}
+
+.selection > .ctaWrap {
+  max-width: var(--heritage-column-width);
 }
 
 .collectionCards {
@@ -228,11 +167,9 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-card, 1rem);
+  border-radius: var(--heritage-radius-control);
   background: var(--heritage-surface-card);
-  box-shadow: 0 0.375rem 1.5rem rgb(43 37 32 / 0.08);
   cursor: pointer;
-  text-align: center;
 }
 
 /* 13-L2-R1 — the two illustrations share one frame (same ratio, same crop
@@ -241,7 +178,7 @@
   display: block;
   aspect-ratio: 941 / 360;
   overflow: hidden;
-  border-bottom: 1px solid var(--heritage-border-soft);
+  border-bottom: 1px solid var(--heritage-border-rule);
 }
 
 .collectionArt img {
@@ -262,25 +199,25 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1.25rem 1.25rem 1.5rem;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 1rem 1rem 1.25rem;
 }
 
 .collectionCard[data-selected="true"] {
-  border-color: var(--heritage-text-primary);
-  box-shadow: 0 0 0 1px var(--heritage-text-primary);
+  border-color: var(--heritage-border-selected);
+  box-shadow: 0 0 0 1px var(--heritage-border-selected);
 }
 
 .collectionCard:has(:focus-visible) {
-  outline: 2px solid var(--heritage-text-primary);
+  outline: 2px solid var(--heritage-focus-ring);
   outline-offset: 2px;
 }
 
 .collectionName {
-  font-family: var(--heritage-font-family-serif);
+  font-family: var(--heritage-font-family-sans);
   font-weight: 600;
-  font-size: 1.625rem;
+  font-size: 1.25rem;
   color: var(--heritage-text-primary);
 }
 
@@ -312,6 +249,7 @@
   border: 1px solid var(--heritage-border-soft);
 }
 
+/* The collections' own two grounds (artistic values, not interface colours). */
 .swatch[data-swatch="light"] {
   background: #faeedf;
 }
@@ -324,23 +262,9 @@
 .collectionActions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem 1.5rem;
+  gap: 0 1.5rem;
 }
 
 .collectionAction {
-  padding: 0.25rem 0;
-  border: none;
-  background: none;
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.9375rem;
-  color: var(--heritage-text-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-}
-
-.collectionAction:disabled {
-  cursor: default;
-  opacity: 0.5;
+  composes: link from "./ui.module.css";
 }

@@ -21,11 +21,11 @@ import {
 import { DeathNoticeV2 } from "@/components/memorial/death-notice/v2/DeathNoticeV2";
 import { DeathNoticeEpure } from "@/components/memorial/death-notice/epure/DeathNoticeEpure";
 import { BuilderScreen } from "./BuilderScreen";
-import { BuilderScreenNav } from "./journey/BuilderScreenNav";
-import { inter, playfairDisplay } from "./fonts";
+import { BuilderChrome } from "./BuilderChrome";
 import { PendingActionLabel } from "./PendingActionLabel";
-import { ProgressBar } from "./ProgressBar";
 import { PrimaryButton } from "./PrimaryButton";
+import { TributeScope } from "./TributeScope";
+import ui from "./ui.module.css";
 import styles from "./DeathNoticePreviewStep.module.css";
 import { useRevisionedDraftPersist, type DraftSaveTransport } from "@/lib/builder/draft-revision";
 
@@ -281,7 +281,7 @@ export function DeathNoticePreviewStep({
   );
   const title = <h1 className={styles.title}>{translate(language, "deathNotice.noticeTitle")}</h1>;
   const controls = (
-    <form className={styles.builderControls} onSubmit={handleSubmit}>
+    <form className={renderer === null ? ui.form : styles.builderControls} onSubmit={handleSubmit}>
       <div className={styles.ctaWrap}>
         <PrimaryButton
           type="submit"
@@ -349,34 +349,31 @@ export function DeathNoticePreviewStep({
 
   return (
     <main className={styles.page}>
+      {/* The Builder's own head, above; the Avis itself is unchanged. */}
       <div className={styles.builderBar}>
-        <ProgressBar value={progress} />
-        {/* « Mon parcours » and, when A03 is reopened for revision, the way
-            back to where the family stopped — like every other screen.
-            Builder strip only: the Avis itself is unchanged. */}
-        <div className={`${styles.builderNav} ${playfairDisplay.variable} ${inter.variable}`}>
-          <BuilderScreenNav />
-          {title}
-        </div>
+        <BuilderChrome progress={progress} />
+        <div className={styles.column}>{title}</div>
       </div>
 
-      {renderer === "DeathNoticeEpure" ? (
-        <DeathNoticeEpure
-          hero={heroRead.hero}
-          deathNotice={deathNoticeRead.deathNotice}
-          language={language}
-          skinVariant={skinVariant}
-          headingLevel="section"
-        />
-      ) : (
-        <DeathNoticeV2
-          hero={heroRead.hero}
-          deathNotice={deathNoticeRead.deathNotice}
-          language={language}
-          skinVariant={skinVariant}
-          headingLevel="section"
-        />
-      )}
+      <TributeScope className={styles.tribute}>
+        {renderer === "DeathNoticeEpure" ? (
+          <DeathNoticeEpure
+            hero={heroRead.hero}
+            deathNotice={deathNoticeRead.deathNotice}
+            language={language}
+            skinVariant={skinVariant}
+            headingLevel="section"
+          />
+        ) : (
+          <DeathNoticeV2
+            hero={heroRead.hero}
+            deathNotice={deathNoticeRead.deathNotice}
+            language={language}
+            skinVariant={skinVariant}
+            headingLevel="section"
+          />
+        )}
+      </TributeScope>
 
       {controls}
     </main>

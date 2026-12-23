@@ -81,7 +81,7 @@ describe("13-L2-B — the artistic selection", () => {
   it("opens on the question, two equal cards, none preselected, no price and no Hero yet", () => {
     const view = render(<HeroRevealStep {...authProps()} />);
 
-    expect(screen.getByRole("heading", { name: "Quelle atmosphère souhaitez-vous donner à son hommage ?" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Quelle atmosphère souhaitez-vous donner à son hommage ?" })).toBeTruthy();
     const group = screen.getByRole("radiogroup");
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
     expect(radios).toHaveLength(2);

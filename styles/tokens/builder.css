@@ -1,0 +1,65 @@
+/*
+ * UX-D1 — l'identité graphique de l'atelier de création.
+ *
+ * Une seule source : la palette, puis les rôles sémantiques
+ * (`semantic.css`) redéfinis dans la seule portée du Builder
+ * (`[data-heritage-builder]`, posée par `BuilderDocument`). Aucun composant
+ * n'écrit de couleur : il lit un rôle, comme avant.
+ *
+ * Les hommages rendus DANS le Builder (Son portrait, l'avis, l'aperçu…)
+ * retrouvent les valeurs d'origine sous `[data-heritage-tribute]`
+ * (`semantic.css`, `TributeScope`). Hors du Builder (page publique, espace
+ * familial, administration), rien ne change.
+ */
+
+[data-heritage-builder] {
+  /* --- Palette ------------------------------------------------------- */
+  --builder-anthracite: #242424;
+  --builder-graphite: #303030;
+  --builder-graphite-raised: #3a3937;
+  --builder-champagne: #c5ab83;
+  --builder-champagne-light: #d6bf9b;
+  --builder-ivory: #f4f1eb;
+  --builder-grey: #bdbbb7;
+  --builder-border: #655c50;
+  --builder-border-field: #857a6a;
+  --builder-track: #444444;
+
+  color-scheme: dark;
+
+  /* --- Texte --------------------------------------------------------- */
+  --heritage-text-primary: var(--builder-ivory);
+  --heritage-text-secondary: var(--builder-grey);
+
+  /* --- Surfaces, bordures -------------------------------------------- */
+  --heritage-surface-page: var(--builder-anthracite);
+  --heritage-surface-card: var(--builder-graphite);
+  --heritage-surface-selected: var(--builder-graphite-raised);
+  --heritage-surface-veil: rgb(0 0 0 / 0.55);
+  --heritage-border-soft: var(--builder-border);
+  /* Un champ de saisie se reconnaît à son contour : 3:1 au moins (WCAG 1.4.11). */
+  --heritage-border-field: var(--builder-border-field);
+  --heritage-border-selected: var(--builder-champagne);
+  --heritage-border-rule: var(--builder-track);
+
+  /* --- Action, focus ------------------------------------------------- */
+  --heritage-accent-primary: var(--builder-champagne);
+  --heritage-accent-primary-hover: var(--builder-champagne-light);
+  --heritage-accent-on-primary: var(--builder-anthracite);
+  --heritage-focus-ring: var(--builder-ivory);
+
+  /* --- États --------------------------------------------------------- */
+  --heritage-state-disabled-surface: var(--builder-graphite-raised);
+  --heritage-state-disabled-text: #aaa7a2;
+  --heritage-state-error-text: #f0a99a;
+
+  /* --- Progression --------------------------------------------------- */
+  --heritage-progress-track: var(--builder-track);
+  --heritage-progress-fill: var(--builder-champagne);
+}
+
+/* La page entière, sous et autour des écrans, quel que soit le mode de
+   l'appareil : jamais de bande blanche. */
+body:has([data-heritage-builder]) {
+  background: #242424;
+}

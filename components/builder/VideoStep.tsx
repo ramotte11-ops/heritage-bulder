@@ -44,6 +44,8 @@ import { BuilderScreen } from "./BuilderScreen";
 import { PrimaryButton } from "./PrimaryButton";
 import { SkipOrErase } from "./SkipOrErase";
 import screenStyles from "./BuilderScreen.module.css";
+import { TributeScope } from "./TributeScope";
+import { MoveIcon } from "./MoveIcon";
 import styles from "./VideoStep.module.css";
 import { useVideoHosting, type HostedItemStatus } from "./useVideoHosting";
 import { previewVideoItem } from "@/lib/memorial/video/video-section";
@@ -494,7 +496,7 @@ export function VideoStep({
                         onClick={() => move(index, index - 1)}
                         aria-label={translateWith(language, "videoStep.moveUp", { title: shownTitle })}
                       >
-                        <span aria-hidden="true">↑</span>
+                        <MoveIcon direction="up" />
                       </button>
                       <button
                         type="button"
@@ -503,7 +505,7 @@ export function VideoStep({
                         onClick={() => move(index, index + 1)}
                         aria-label={translateWith(language, "videoStep.moveDown", { title: shownTitle })}
                       >
-                        <span aria-hidden="true">↓</span>
+                        <MoveIcon direction="down" />
                       </button>
                     </div>
                   )}
@@ -562,9 +564,9 @@ export function VideoStep({
         {items.length > 0 && (
           <section className={styles.preview} aria-label={translate(language, "videoStep.previewLabel")} data-video-preview="">
             <p className={styles.previewNote}>{translate(language, "videoStep.previewNote")}</p>
-            <div className={styles.previewBleed}>
+            <TributeScope className={styles.previewBleed}>
               <VideoHommageV1 items={previewItems} skinVariant="light" language={language} headingLevel="section" />
-            </div>
+            </TributeScope>
           </section>
         )}
 

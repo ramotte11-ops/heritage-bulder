@@ -40,7 +40,7 @@
 
 .item + .item,
 .pendingItem + .pendingItem {
-  border-top: 1px solid var(--heritage-border-soft);
+  border-top: 1px solid var(--heritage-border-rule);
 }
 
 @media (min-width: 40rem) {
@@ -53,7 +53,7 @@
 .number {
   grid-area: number;
   min-width: 1.5rem;
-  font-family: var(--heritage-font-family-serif);
+  font-family: var(--heritage-font-family-sans);
   font-weight: 500;
   font-size: 1rem;
   line-height: 1.5;
@@ -92,38 +92,17 @@
 }
 
 .fieldLabel {
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-text-primary);
+  composes: label from "./ui.module.css";
 }
 
 .textInput {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.625rem 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.9375rem;
-  color: var(--heritage-text-primary);
-}
-
-.textInput:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 1px;
-}
-
-.textInput:read-only {
-  color: var(--heritage-text-secondary);
+  composes: input from "./ui.module.css";
 }
 
 .counter {
+  composes: hint from "./ui.module.css";
   align-self: flex-end;
-  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  color: var(--heritage-text-secondary);
 }
 
 .actions {
@@ -134,34 +113,16 @@
 }
 
 /* HeroPhoto's text link, given a comfortable touch height. */
-.textAction,
+.textAction {
+  composes: link from "./ui.module.css";
+  position: relative;
+}
 .textActionQuiet {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-accent-primary);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
+  composes: linkQuiet from "./ui.module.css";
+  position: relative;
 }
 
 /* "Retirer" stays sober — the skip link's secondary tone, never an alarm. */
-.textActionQuiet {
-  color: var(--heritage-text-secondary);
-}
-
-.textAction:disabled,
-.textActionQuiet:disabled,
-.textAction[aria-disabled="true"] {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-}
 
 .textAction:focus-visible,
 .textActionQuiet:focus-visible,
@@ -184,27 +145,7 @@
 
 /* Traditions' secondary action. */
 .confirmAction {
-  min-height: 2.75rem;
-  background: none;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  padding: 0.5rem 0.875rem;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.8125rem;
-  color: var(--heritage-accent-primary);
-  cursor: pointer;
-}
-
-.confirmAction:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-  border-color: var(--heritage-state-disabled-surface);
-}
-
-.confirmAction:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: button from "./ui.module.css";
 }
 
 .moves {
@@ -217,33 +158,7 @@
 
 /* HeroCrop's move buttons, at a 44px touch size. */
 .moveButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: var(--heritage-radius-control);
-  border: 1px solid var(--heritage-border-soft);
-  background: var(--heritage-surface-card);
-  color: var(--heritage-text-primary);
-  font-size: 1rem;
-  cursor: pointer;
-  transition: background-color var(--heritage-motion-fast) var(--heritage-easing-standard);
-}
-
-.moveButton:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-  background: var(--heritage-state-disabled-surface);
-}
-
-.moveButton:not(:disabled):hover {
-  background: var(--heritage-surface-selected);
-}
-
-.moveButton:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: iconButton from "./ui.module.css";
 }
 
 .pendingItem {
@@ -275,69 +190,42 @@
   color: var(--heritage-text-primary);
 }
 
-.statusText,
+.statusText {
+  composes: hint from "./ui.module.css";
+}
+
 .hint {
-  font-size: 0.8125rem;
-  color: var(--heritage-text-secondary);
+  composes: hint from "./ui.module.css";
 }
 
 .error {
-  font-size: 0.875rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "./ui.module.css";
 }
 
 /* HeroPhoto's hidden-but-focusable file input. */
 .hiddenInput {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  composes: srOnly from "./ui.module.css";
 }
 
 /* HeroPhoto's big, calm add zone — shown only while the register is empty. */
-.dropzone,
-.addRow {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  cursor: pointer;
-  text-align: center;
-  transition:
-    background-color var(--heritage-motion-fast) var(--heritage-easing-standard),
-    border-color var(--heritage-motion-fast) var(--heritage-easing-standard);
-}
-
 .dropzone {
+  composes: dropzone from "./ui.module.css";
   min-height: 10rem;
   padding: var(--heritage-space-xl);
 }
-
-/* Traditions' dashed add action, once memories exist. */
 .addRow {
+  composes: dropzone from "./ui.module.css";
   min-height: 3.5rem;
   padding: 0.75rem 0.875rem;
 }
+
+/* Traditions' dashed add action, once memories exist. */
 
 .addLabel {
   font-family: var(--heritage-font-family-sans);
   font-weight: 600;
   font-size: 1rem;
   color: var(--heritage-accent-primary);
-}
-
-.dropzone[aria-disabled="true"],
-.addRow[aria-disabled="true"] {
-  cursor: default;
-  background: var(--heritage-state-disabled-surface);
 }
 
 .dropzone[aria-disabled="true"] .addLabel,
@@ -352,13 +240,5 @@
 }
 
 .srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  composes: srOnly from "./ui.module.css";
 }

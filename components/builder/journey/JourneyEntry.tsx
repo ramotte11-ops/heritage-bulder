@@ -14,6 +14,7 @@ import {
 import type { SectionId } from "@/config/sections";
 import type { CollectionId } from "@/config/skins";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
+import { BuilderBrand } from "../BuilderChrome";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { sectionStepState, type StepState } from "@/lib/builder/guided-flow/step-states";
 import { PreviewEntryContext } from "../preview/BuilderPreviewHost";
@@ -227,9 +228,6 @@ export function JourneyEntry() {
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
-        <svg className={styles.entryIcon} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-          <path d="M2 4h1.5M2 8h1.5M2 12h1.5M5.5 4H14M5.5 8H14M5.5 12H14" />
-        </svg>
         {translate(language, "journey.open")}
       </button>
       {open && <JourneyPanel journey={journey} onClose={close} />}
@@ -248,7 +246,14 @@ export function JourneyMoves({ children }: { children: ReactNode }) {
   const journey = useJourney();
   const previous = journey?.goPrevious ?? null;
   const next = journey?.goNext ?? null;
-  if (journey === null || (previous === null && next === null)) return <div className={styles.navRow}>{children}</div>;
+  if (journey === null || (previous === null && next === null)) {
+    return (
+      <div className={styles.navRow}>
+        <JourneyPlace />
+        <div className={styles.navEnd}>{children}</div>
+      </div>
+    );
+  }
   return (
     <JourneyMovesRow journey={journey} previous={previous} next={next}>
       {children}
@@ -282,15 +287,20 @@ function JourneyMovesRow({
       <svg className={styles.moveIcon} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
         <path d={key === "previous" ? "M10 3 5 8l5 5" : "M6 3l5 5-5 5"} />
       </svg>
-      <span className={styles.moveLabel}>{translate(journey.language, `journey.${key}`)}</span>
+      <span className={key === "previous" ? styles.srOnly : styles.moveLabel}>{translate(journey.language, `journey.${key}`)}</span>
     </button>
   );
   return (
     <>
       <div className={styles.navRow}>
-        {previous !== null && button("previous", previous)}
-        {children}
-        {next !== null && button("next", next)}
+        <div className={styles.navStart}>
+          {previous !== null && button("previous", previous)}
+          <JourneyPlace />
+        </div>
+        <div className={styles.navEnd}>
+          {children}
+          {next !== null && button("next", next)}
+        </div>
       </div>
       {guard.waiting && <PendingConfirm journey={journey} onStay={guard.stay} onLeave={guard.leave} />}
       {guard.failed && (
@@ -307,7 +317,7 @@ function JourneyMovesRow({
  * from the normal path, whether it is being modified or reread. Discreet,
  * above the screen's own title; absent when no screen is being answered.
  */
-export function JourneyPlace() {
+function JourneyPlace() {
   const journey = useJourney();
   const screen = journey?.snapshot.revising ?? journey?.snapshot.current ?? null;
   if (journey === null || screen === null) return null;
@@ -448,19 +458,20 @@ export function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation;
     <div className={styles.overlay} onClick={(event) => event.target === event.currentTarget && dismiss?.()}>
       <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={styles.panel} aria-busy={busy}>
         <div className={styles.panelHead}>
-          <h2 id={titleId} className={styles.panelTitle}>
-            {translate(language, view === "visibility" ? "visibility.title" : "journey.title")}
-          </h2>
+          <BuilderBrand />
           <button
             ref={closeRef}
             type="button"
-            className={styles.linkButton}
+            className={styles.closeButton}
             onClick={dismiss}
             disabled={dismiss === undefined}
           >
             {translate(language, "journey.close")}
           </button>
         </div>
+        <h2 id={titleId} className={styles.panelTitle}>
+          {translate(language, view === "visibility" ? "visibility.title" : "journey.title")}
+        </h2>
 
         {view === "visibility" && visibility !== null ? (
           <VisibilityManager
@@ -510,21 +521,10 @@ export function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation;
 
             {(canReread || canChangeStyle || preview !== null) && (
               <div className={styles.tools}>
-                {preview !== null && (
-                  <PanelTool
-                    label="preview.view"
-                    journey={journey}
-                    busy={busy}
-                    pending={false}
-                    onClick={() => {
-                      onClose();
-                      preview.open();
-                    }}
-                  />
-                )}
                 {canReread && (
                   <PanelTool
                     label="journey.fullReviewStart"
+                    short="journey.rereadShort"
                     journey={journey}
                     busy={busy}
                     pending={guard.activeKey === "fullReview"}
@@ -542,6 +542,19 @@ export function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation;
                         journey.openScreen("reveal", { returnHere: true, startTransition }),
                       )
                     }
+                  />
+                )}
+                {preview !== null && (
+                  <PanelTool
+                    label="preview.view"
+                    short="preview.short"
+                    journey={journey}
+                    busy={busy}
+                    pending={false}
+                    onClick={() => {
+                      onClose();
+                      preview.open();
+                    }}
                   />
                 )}
               </div>
@@ -582,23 +595,34 @@ function styleToolLabel(journey: JourneyNavigation): TranslationKey | null {
   return severalStyles ? "hero.changeStyle" : null;
 }
 
+/** One of the summary's own ways; `short` is what is shown when the full
+ * wording, kept as the accessible name, is too long for one compact line. */
 function PanelTool({
   label,
+  short = label,
   journey,
   busy,
   pending,
   onClick,
 }: {
   label: TranslationKey;
+  short?: TranslationKey;
   journey: JourneyNavigation;
   busy: boolean;
   pending: boolean;
   onClick: () => void;
 }) {
   return (
-    <button type="button" className={styles.actionButton} onClick={onClick} disabled={busy} aria-busy={pending || undefined}>
+    <button
+      type="button"
+      className={styles.linkButton}
+      onClick={onClick}
+      disabled={busy}
+      aria-busy={pending || undefined}
+      aria-label={short === label || pending ? undefined : translate(journey.language, label)}
+    >
       <PendingActionLabel pending={pending} pendingLabel={translate(journey.language, "common.pleaseWait")}>
-        {translate(journey.language, label)}
+        {translate(journey.language, short)}
       </PendingActionLabel>
     </button>
   );

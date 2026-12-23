@@ -16,6 +16,7 @@
  * styles/tokens/semantic.css's own docstring.
  */
 @import "./tokens/semantic.css";
+@import "./tokens/builder.css";
 
 :root {
   --background: #ffffff;

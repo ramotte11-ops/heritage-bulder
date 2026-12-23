@@ -1,5 +1,5 @@
 /*
- * A00's own body. Chrome (background, logo, signature, progress bar)
+ * A00's own body. Chrome (logo, progress bar)
  * lives in BuilderScreen.module.css. Typography, colors and card
  * treatment follow the other Guided Flow questions (T02's two-card
  * choice in particular); the three cards stay stacked at every width so
@@ -7,57 +7,34 @@
  */
 
 .copy {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-sm);
+  composes: copy from "./ui.module.css";
 }
 
 .title {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.625rem;
-  line-height: 1.25;
-  color: var(--heritage-text-primary);
-  text-wrap: balance;
-}
-
-@media (min-width: 40rem) {
-  .title {
-    font-size: 2rem;
-  }
+  composes: title from "./ui.module.css";
 }
 
 .subtitle {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: var(--heritage-text-secondary);
-  text-wrap: balance;
+  composes: subtitle from "./ui.module.css";
 }
 
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-breathing);
+  composes: form from "./ui.module.css";
 }
 
 .fieldset {
-  border: none;
-  padding: 0;
-  margin: 0;
+  composes: fieldset from "./ui.module.css";
 }
 
 .options {
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-md);
+  composes: stack from "./ui.module.css";
 }
 
 .cardTitle {
   display: block;
   font-family: var(--heritage-font-family-sans);
   font-weight: 600;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   color: var(--heritage-text-primary);
 }
 
@@ -71,30 +48,17 @@
 }
 
 .footer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-md);
+  composes: stack from "./ui.module.css";
 }
 
 .hint {
-  text-align: center;
-  font-size: 0.8125rem;
-  color: var(--heritage-text-secondary);
+  composes: hint from "./ui.module.css";
 }
 
 .error {
-  font-size: 0.875rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "./ui.module.css";
 }
 
 .srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  composes: srOnly from "./ui.module.css";
 }

@@ -1,0 +1,54 @@
+/*
+ * UX-D1 — the two screens that show a tribute at full width (« Son
+ * portrait », « Votre avis de décès »): the Builder's head above it, its
+ * commands below, both on the common margin and reading column. The tribute
+ * between them is never framed nor resized by either one.
+ */
+
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: var(--heritage-surface-page);
+}
+
+:global([data-heritage-builder]) .page {
+  min-height: 0;
+}
+
+.builderBar,
+.builderControls {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-inline: clamp(1rem, 6.2vw, 1.5rem);
+}
+
+.builderBar {
+  padding-bottom: 1.25rem;
+}
+
+.builderControls {
+  padding-bottom: 2rem;
+  margin-top: var(--heritage-space-xl);
+}
+
+.column,
+.builderControls > * {
+  width: 100%;
+  max-width: var(--heritage-column-width);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--heritage-space-lg);
+  margin-top: 1.5rem;
+}
+
+.builderControls > * + * {
+  margin-top: var(--heritage-space-sm);
+}

@@ -95,9 +95,9 @@ describe("CeremonyProgrammeStep — rendu", () => {
     const label = screen.getByLabelText("Intitulé") as HTMLInputElement;
     const detail = screen.getByLabelText("Précision (facultatif)") as HTMLInputElement;
     expect(label.value).toBe("");
-    expect(label.placeholder).toBe("Ex. : Accueil des proches");
+    expect(label.placeholder).toBe("Ex. : Accueil des proches");
     expect(detail.value).toBe("");
-    expect(detail.placeholder).toBe("Ex. : Salle paroissiale");
+    expect(detail.placeholder).toBe("Ex. : Salle paroissiale");
     expect(screen.getByRole("button", { name: /continuer/i })).toHaveProperty("disabled", true);
   });
 
@@ -196,7 +196,7 @@ describe("CeremonyProgrammeStep — Ajouter", () => {
 describe("CeremonyProgrammeStep — Modifier / Supprimer", () => {
   it("Modifier opens the moment prefilled; Enregistrer edits it in place", () => {
     render(<CeremonyProgrammeStep {...baseProps({ content: WITH_MOMENTS })} />);
-    fireEvent.click(screen.getByRole("button", { name: "Modifier « Accueil »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier « Accueil »" }));
 
     const label = screen.getByLabelText("Intitulé") as HTMLInputElement;
     expect(label.value).toBe("Accueil");
@@ -211,14 +211,14 @@ describe("CeremonyProgrammeStep — Modifier / Supprimer", () => {
 
   it("other list actions wait while a moment is being edited — one action at a time", () => {
     render(<CeremonyProgrammeStep {...baseProps({ content: WITH_MOMENTS })} />);
-    fireEvent.click(screen.getByRole("button", { name: "Modifier « Accueil »" }));
-    expect(screen.getByRole("button", { name: "Supprimer « Cérémonie »" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Monter « Cérémonie »" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Modifier « Accueil »" }));
+    expect(screen.getByRole("button", { name: "Supprimer « Cérémonie »" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Monter « Cérémonie »" })).toHaveProperty("disabled", true);
   });
 
   it("Supprimer removes the moment and announces it", () => {
     render(<CeremonyProgrammeStep {...baseProps({ content: WITH_MOMENTS })} />);
-    fireEvent.click(screen.getByRole("button", { name: "Supprimer « Cérémonie »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer « Cérémonie »" }));
 
     expect(screen.queryByText("Cérémonie")).toBeNull();
     expect(screen.getByText("« Cérémonie » a été retiré du déroulement.")).toBeTruthy();
@@ -229,15 +229,15 @@ describe("CeremonyProgrammeStep — Modifier / Supprimer", () => {
 describe("CeremonyProgrammeStep — Monter / Descendre (sans glisser-déposer)", () => {
   it("each moment has named move buttons; the ends are disabled", () => {
     render(<CeremonyProgrammeStep {...baseProps({ content: WITH_MOMENTS })} />);
-    expect(screen.getByRole("button", { name: "Monter « Accueil »" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Descendre « Accueil »" })).toHaveProperty("disabled", false);
-    expect(screen.getByRole("button", { name: "Monter « Verre de l'amitié »" })).toHaveProperty("disabled", false);
-    expect(screen.getByRole("button", { name: "Descendre « Verre de l'amitié »" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Monter « Accueil »" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Descendre « Accueil »" })).toHaveProperty("disabled", false);
+    expect(screen.getByRole("button", { name: "Monter « Verre de l'amitié »" })).toHaveProperty("disabled", false);
+    expect(screen.getByRole("button", { name: "Descendre « Verre de l'amitié »" })).toHaveProperty("disabled", true);
   });
 
   it("Descendre moves the moment one place, announces its position and keeps the focus on it", () => {
     render(<CeremonyProgrammeStep {...baseProps({ content: WITH_MOMENTS })} />);
-    fireEvent.click(screen.getByRole("button", { name: "Descendre « Accueil »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descendre « Accueil »" }));
 
     expect(momentLabels().map((text) => text.replace(/\d\d:\d\d/, ""))).toEqual([
       "Cérémonie",
@@ -245,21 +245,21 @@ describe("CeremonyProgrammeStep — Monter / Descendre (sans glisser-déposer)",
       "Verre de l'amitié",
     ]);
     expect(screen.getByText("« Accueil » est maintenant en position 2 sur 3.")).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Descendre « Accueil »" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Descendre « Accueil »" }));
   });
 
   it("reaching an end moves the focus to the other direction, never to nowhere", () => {
     render(<CeremonyProgrammeStep {...baseProps({ content: WITH_MOMENTS })} />);
-    fireEvent.click(screen.getByRole("button", { name: "Monter « Cérémonie »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Monter « Cérémonie »" }));
 
     expect(screen.getByText("« Cérémonie » est maintenant en position 1 sur 3.")).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Descendre « Cérémonie »" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Descendre « Cérémonie »" }));
   });
 
   it("Monter then Continue persists the family's order", async () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<CeremonyProgrammeStep {...baseProps({ content: WITH_MOMENTS, persist })} />);
-    fireEvent.click(screen.getByRole("button", { name: "Monter « Verre de l'amitié »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Monter « Verre de l'amitié »" }));
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
@@ -325,7 +325,7 @@ describe("CeremonyProgrammeStep — autosave et saisies non validées", () => {
       </PendingInputRegistryContext.Provider>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Modifier « Cérémonie »" }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier « Cérémonie »" }));
     expect(registry.hasPending()).toBe(false);
     fireEvent.change(screen.getByLabelText("Précision (facultatif)"), { target: { value: "Église Saint-Martin" } });
     expect(registry.hasPending()).toBe(true);
@@ -384,7 +384,7 @@ describe("CeremonyProgrammeStep — déroulement endommagé", () => {
     expect(screen.queryByText("Illisible")).toBeNull();
     expect(screen.getByRole("button", { name: "Retirer les moments illisibles" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "+ Ajouter un moment" })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Supprimer « Accueil »" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Supprimer « Accueil »" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: /continuer/i })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: "Passer cette étape" })).toHaveProperty("disabled", false);
   });

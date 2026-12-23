@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { onScreen } from "@/lib/i18n/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { MemorialContent } from "@/types/memorial";
@@ -54,7 +55,7 @@ describe("AnnouncementChoiceStep — content", () => {
   it("shows the validated French question, explanation, two cards and the hint", () => {
     renderStep();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Souhaitez-vous préparer une annonce de décès ?",
+      "Souhaitez-vous préparer une annonce de décès ?",
     );
     expect(screen.getByText("Elle informe vos proches du décès. Elle est facultative.")).toBeTruthy();
     expect(screen.getByText("Vous l'écrirez juste après le portrait.")).toBeTruthy();
@@ -65,7 +66,7 @@ describe("AnnouncementChoiceStep — content", () => {
 
   it.each(LANGUAGES)("is fully translated in %s", (language) => {
     renderStep(AFTER_IDENTITY, ok(), language);
-    for (const key of KEYS) expect(screen.getAllByText(translate(language, key)).length).toBeGreaterThan(0);
+    for (const key of KEYS) expect(screen.getAllByText(onScreen(translate(language, key))).length).toBeGreaterThan(0);
   });
 });
 

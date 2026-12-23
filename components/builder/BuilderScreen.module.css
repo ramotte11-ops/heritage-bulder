@@ -1,24 +1,34 @@
 /*
- * Mission 024 — extracted verbatim from Mission 023's LanguageStep
- * (T01): same selectors, same values, nothing repositioned. See
- * BuilderScreen.tsx's own docstring for why this exists as its own
- * file rather than staying duplicated per screen.
+ * UX-D1 — the chrome every Builder screen shares: an anthracite page, the
+ * HERITAGE Hommage logo, the progress bar and the compact navigation row
+ * across the page, then one left-aligned reading column. Matte and plain:
+ * no background image, no ornament. Colours come from the tokens
+ * (`styles/tokens/builder.css` inside the Builder).
  */
 
 .page {
+  /* The same margin for the header, the column and what follows a screen. */
+  --builder-gutter: clamp(1rem, 6.2vw, 1.5rem);
   position: relative;
   min-height: 100dvh;
   overflow: hidden;
-  background-color: var(--heritage-surface-page); /* shows while the image loads, or if it fails */
-  background-image: url("/assets/fingerprinted/a45b42834151d61381e88e010b742a15e8a851adf803bea14a375c780775d4f3-heritage-builder-background-mobile.png");
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
-  padding: 2.5rem 1.25rem;
+  padding: 0 var(--builder-gutter) 2rem;
+  background: var(--heritage-surface-page);
   font-family: var(--heritage-font-family-sans);
+  color: var(--heritage-text-primary);
+}
+
+/* Inside the Builder the whole page is already anthracite: a short screen
+   ends with its content, and « Enregistrer mon hommage » follows it. */
+:global([data-heritage-builder]) .page {
+  min-height: 0;
+}
+
+/* A tribute shown inside a screen inherits the ink of its own page. */
+.page :global([data-heritage-tribute]) {
   color: var(--heritage-text-primary);
 }
 
@@ -30,96 +40,72 @@
   overflow: clip;
 }
 
-@media (min-width: 40rem) {
-  .page {
-    background-image: url("/assets/fingerprinted/1dbc4e705f8e056cd42622cddd769b658c49d776ecd99f5891d87cce64f57393-heritage-builder-background-desktop.png");
-  }
+/* --- Header -------------------------------------------------------------- */
+
+.chrome {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: 1.125rem;
 }
 
-.signature {
-  position: absolute;
-  z-index: 1;
-  top: 1.5rem;
-  right: 1.5rem;
-  margin: 0;
+/* The logo on the left, the save status on the right. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem var(--heritage-space-lg);
+  margin-bottom: 0.875rem;
+}
+
+.brand {
+  flex: none;
+}
+
+/* The brand's own lettering: the one serif of the workshop. */
+.wordmark {
+  font-family: var(--heritage-font-family-serif);
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--heritage-text-primary);
+}
+
+.wordmarkSub {
   font-family: var(--heritage-font-family-serif);
   font-style: italic;
-  font-size: 0.6875rem;
-  line-height: 1.4;
-  text-align: right;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
   color: var(--heritage-text-secondary);
 }
 
-@media (min-width: 40rem) {
-  .signature {
-    /* Pushed further from the immediate corner than a naive top-right
-       offset would sit — the Studio desktop asset's own floral sprig
-       occupies that exact corner, and the signature must stay clear of
-       it, never overlapping. */
-    top: 6.5rem;
-    right: 3rem;
-    font-size: 0.8125rem;
-  }
-}
+/* --- Reading column ------------------------------------------------------- */
 
 .frame {
-  position: relative;
-  z-index: 1;
   width: 100%;
-  max-width: 335px;
+  max-width: var(--heritage-column-width);
+  margin-top: 1.75rem;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--heritage-space-xl);
 }
 
-@media (min-width: 40rem) {
-  .frame {
-    max-width: 600px;
-    gap: var(--heritage-space-breathing);
-  }
-}
-
-.brand {
-  text-align: center;
-}
-
-.wordmark {
-  font-family: var(--heritage-font-family-serif);
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-}
-
-.wordmarkSub {
-  margin-top: 0.125rem;
-  font-family: var(--heritage-font-family-serif);
-  font-style: italic;
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
-  color: var(--heritage-text-secondary);
-}
-
-/*
- * The shared "narrower, centered CTA on desktop" rule (Mission 023C) —
- * every Guided Flow screen's own module reuses this class (via
- * `import screenStyles from "./BuilderScreen.module.css"`) instead of
- * re-declaring it, so the one Studio-observed ratio stays in one place.
- */
 .ctaWrap {
   width: 100%;
-}
-
-@media (min-width: 40rem) {
-  .ctaWrap {
-    max-width: 335px;
-    margin-inline: auto;
-  }
 }
 
 /* 13-L2 — two crop tools side by side (Desktop, Épure's 960px breakpoint). */
 @media (min-width: 60rem) {
   .frameWide {
-    max-width: 880px;
+    max-width: 55rem;
+  }
+
+  .frameWide .ctaWrap {
+    max-width: var(--heritage-column-width);
+    margin-inline: auto;
   }
 }

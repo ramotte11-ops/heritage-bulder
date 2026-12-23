@@ -1,3 +1,4 @@
+import { BuilderBrand } from "@/components/builder/BuilderChrome";
 import { DurableSaveForm } from "@/components/builder/transfer/DurableSaveForm";
 import { GuestDraftTransfer } from "@/components/builder/transfer/GuestDraftTransfer";
 import {
@@ -25,6 +26,7 @@ export default async function DurableSavePage({
 
   return (
     <main className={styles.main} lang={language}>
+      <BuilderBrand />
       <h1 className={styles.title}>{translate(language, "durableSave.title")}</h1>
       {user ? (
         <GuestDraftTransfer accountEmail={user.email ?? ""} fallbackLanguage={language} />

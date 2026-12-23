@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  *
  * These are the "real guarantee" checks the mission brief (section 17)
  * asks for: the foundation exists, the essential tokens are present,
- * the Builder background asset paths survived the migration untouched,
+ * the Builder keeps its own identity without touching the tributes',
  * and nothing in this mission opened a client-facing way to change any
  * of it. Deliberately NOT a CSS snapshot test — that would couple this
  * suite to every future value tweak without proving anything section 2
@@ -112,17 +112,9 @@ describe("HERITAGE design tokens foundation", () => {
     }
   });
 
-  it("uses the byte-identical fingerprinted Builder background URLs", () => {
-    const builderScreenCss = readFileSync(
-      path.join(root, "components", "builder", "BuilderScreen.module.css"),
-      "utf8",
-    );
-    expect(builderScreenCss).toContain(
-      "/assets/fingerprinted/a45b42834151d61381e88e010b742a15e8a851adf803bea14a375c780775d4f3-heritage-builder-background-mobile.png",
-    );
-    expect(builderScreenCss).toContain(
-      "/assets/fingerprinted/1dbc4e705f8e056cd42622cddd769b658c49d776ecd99f5891d87cce64f57393-heritage-builder-background-desktop.png",
-    );
+  it("UX-D1 — the Builder is matte: no background image, whatever the screen", () => {
+    const screenCss = readFileSync(path.join(root, "components", "builder", "BuilderScreen.module.css"), "utf8");
+    expect(screenCss).not.toContain("url(");
   });
 
   it("adds no cultural skin runtime — no data-skin selector or skin palette anywhere in the token files", () => {
@@ -130,5 +122,64 @@ describe("HERITAGE design tokens foundation", () => {
       expect(css).not.toMatch(/data-skin/i);
       expect(css).not.toMatch(/musulman|juif|hindou|intemporel/i);
     }
+  });
+});
+
+/**
+ * UX-D1 — the Builder's graphic identity: the validated palette, readable
+ * (WCAG AA), and a tribute shown inside the Builder that keeps its own values.
+ */
+describe("UX-D1 — the Builder's palette", () => {
+  const builder = readFileSync(path.join(import.meta.dirname, "builder.css"), "utf8");
+  const declared = new Map([...builder.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]));
+  const resolve = (name: string): string => {
+    const value = declared.get(name) ?? "";
+    const reference = /^var\((--[\w-]+)\)$/.exec(value);
+    return reference ? resolve(reference[1]) : value;
+  };
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((at) => {
+      const channel = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [light, dark] = [luminance(resolve(a)), luminance(resolve(b))].sort((x, y) => y - x);
+    return (light + 0.05) / (dark + 0.05);
+  };
+
+  it("is the validated one", () => {
+    expect(globals).toContain("./tokens/builder.css");
+    expect(resolve("--heritage-surface-page")).toBe("#242424");
+    expect(resolve("--heritage-surface-card")).toBe("#303030");
+    expect(resolve("--heritage-accent-primary")).toBe("#c5ab83");
+    expect(resolve("--heritage-text-primary")).toBe("#f4f1eb");
+  });
+
+  it.each([
+    ["--heritage-text-primary", "--heritage-surface-page"],
+    ["--heritage-text-primary", "--heritage-surface-selected"],
+    ["--heritage-text-secondary", "--heritage-surface-page"],
+    ["--heritage-text-secondary", "--heritage-surface-selected"],
+    ["--heritage-accent-primary", "--heritage-surface-page"],
+    ["--heritage-accent-primary", "--heritage-surface-selected"],
+    ["--heritage-accent-on-primary", "--heritage-accent-primary"],
+    ["--heritage-accent-on-primary", "--heritage-accent-primary-hover"],
+    ["--heritage-state-disabled-text", "--heritage-state-disabled-surface"],
+    ["--heritage-state-error-text", "--heritage-surface-selected"],
+  ])("%s on %s reads at 4.5:1 or more", (text, surface) => {
+    expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(["--heritage-surface-page", "--heritage-surface-card"])("a field's border on %s stands out at 3:1 or more", (surface) => {
+    expect(contrast("--heritage-border-field", surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("a tribute inside the Builder gets back every role the Builder overrides", () => {
+    const block = /:root,\s*\[data-heritage-tribute\]\s*\{([\s\S]*?)\n\}/.exec(semantic)![1];
+    const overridden = [...declared.keys()].filter((name) => name.startsWith("--heritage-"));
+    expect(overridden.length).toBeGreaterThan(10);
+    for (const name of overridden) expect(block).toContain(`${name}:`);
   });
 });
