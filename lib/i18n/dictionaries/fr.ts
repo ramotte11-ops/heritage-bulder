@@ -956,6 +956,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "account.errorRateLimited": "Trop de tentatives en peu de temps. Patientez une minute, puis réessayez.",
   "account.errorSessionExpired": "Votre code a expiré. Demandez un nouveau code pour choisir votre mot de passe.",
   "account.errorFailed": "L'opération n'a pas pu aboutir. Votre travail est conservé ; réessayez dans un instant.",
+  "account.errorConnectionLost": "La connexion a été interrompue. Votre travail et votre adresse sont conservés ; par sécurité, saisissez de nouveau votre mot de passe ou votre code, puis réessayez.",
   "account.emailConfirm": "Confirmez votre adresse e-mail",
   "account.errorEmailsDiffer": "Les deux adresses e-mail ne sont pas identiques. Vérifiez-les.",
   "verify.intro": "Avant votre première publication, nous vérifions une seule fois que cette adresse est bien la vôtre.",

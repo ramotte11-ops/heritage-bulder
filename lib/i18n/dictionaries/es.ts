@@ -960,6 +960,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "account.errorRateLimited": "Demasiados intentos en poco tiempo. Espere un minuto y vuelva a intentarlo.",
   "account.errorSessionExpired": "Su código ha caducado. Solicite un nuevo código para elegir su contraseña.",
   "account.errorFailed": "No se pudo completar la operación. Su trabajo se conserva; vuelva a intentarlo en un momento.",
+  "account.errorConnectionLost": "La conexión se ha interrumpido. Su trabajo y su dirección se conservan; por seguridad, introduzca de nuevo su contraseña o su código y vuelva a intentarlo.",
   "account.emailConfirm": "Confirme su correo electrónico",
   "account.errorEmailsDiffer": "Las dos direcciones de correo no son idénticas. Compruébelas.",
   "verify.intro": "Antes de su primera publicación, comprobamos una sola vez que esta dirección es realmente suya.",

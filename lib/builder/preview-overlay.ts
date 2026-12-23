@@ -1,8 +1,37 @@
-import { createContext, type RefObject } from "react";
+import { createContext } from "react";
 
 /**
  * UX-B — the open Preview's own « close », for the browser's Back: Back
  * from the Preview returns to the screen underneath, never out of it.
- * `current` is `null` while no Preview is open.
  */
-export const PreviewOverlayContext = createContext<RefObject<(() => void) | null> | null>(null);
+export interface PreviewOverlay {
+  /** Closes the open Preview; `null` while none is open. */
+  closer: () => (() => void) | null;
+  /** The Preview is open, until the returned function is called. */
+  opened: (close: () => void) => () => void;
+  /** Tells the history guard that the Preview opens; returns the way to stop. */
+  onOpen: (listener: () => void) => () => void;
+}
+
+export function createPreviewOverlay(): PreviewOverlay {
+  let closer: (() => void) | null = null;
+  let listener: (() => void) | null = null;
+  return {
+    closer: () => closer,
+    opened(close) {
+      closer = close;
+      listener?.();
+      return () => {
+        closer = null;
+      };
+    },
+    onOpen(next) {
+      listener = next;
+      return () => {
+        if (listener === next) listener = null;
+      };
+    },
+  };
+}
+
+export const PreviewOverlayContext = createContext<PreviewOverlay | null>(null);

@@ -46,6 +46,7 @@ const FAILURE_KEY: Record<AccountFailure, TranslationKey> = {
   email_taken: "verify.errorEmailTaken",
   email_locked: "verify.errorEmailLocked",
   same_email: "verify.errorSameEmail",
+  connection_lost: "account.errorConnectionLost",
 };
 
 type EntryStep = "signup" | "signin" | "forgot";
@@ -65,14 +66,17 @@ export function AccountAccess({
   next,
   initialStep = "signup",
   classNames = {},
+  action = accountAction,
 }: {
   language: Language;
   next?: string;
   initialStep?: EntryStep;
   classNames?: AccountAccessClassNames;
+  /** `accountAction`, or a caller's own wrapping of it. */
+  action?: typeof accountAction;
 }) {
   const t = (key: TranslationKey) => translate(language, key);
-  const [state, formAction, pending] = useActionState(accountAction, { step: initialStep });
+  const [state, formAction, pending] = useActionState(action, { step: initialStep });
   const [entry, setEntry] = useState<EntryStep>(initialStep);
   // « Retour » from a code step: the server state is set aside until the
   // next answer (identity comparison — a new answer is a new object).

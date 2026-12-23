@@ -58,6 +58,8 @@ export type AccountFailure =
   | "email_taken"
   | "email_locked"
   | "same_email"
+  /** Told by the page itself: the request never came back. */
+  | "connection_lost"
   | "failed";
 
 export type AccountNotice = "code_sent" | "code_resent" | "not_confirmed";

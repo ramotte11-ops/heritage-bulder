@@ -969,6 +969,7 @@ export const en: Record<TranslationKey, string> = {
   "account.errorRateLimited": "Too many attempts in a short time. Please wait a minute, then try again.",
   "account.errorSessionExpired": "Your code has expired. Request a new code to choose your password.",
   "account.errorFailed": "This could not be completed. Your work is kept; please try again in a moment.",
+  "account.errorConnectionLost": "The connection was interrupted. Your work and your address are kept; for your security, please enter your password or your code again, then retry.",
   "account.emailConfirm": "Confirm your e-mail address",
   "account.errorEmailsDiffer": "The two e-mail addresses are not the same. Please check them.",
   "verify.intro": "Before your first publication, we check once that this address is really yours.",

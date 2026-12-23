@@ -43,6 +43,14 @@
   margin-right: auto;
 }
 
+/* The journey's own ways come in a framed row of their own: on the bar they
+   are commands like the others, on the same line and at the same height. */
+.commands > div,
+.collections > div {
+  padding: 0;
+  background: none;
+}
+
 .back {
   composes: living from "../../feedback/living.module.css";
   display: inline-flex;
