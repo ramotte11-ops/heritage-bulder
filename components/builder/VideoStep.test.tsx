@@ -364,13 +364,12 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
     expect(handles[0]!.release).not.toHaveBeenCalled();
   });
 
-  it("« Passer cette étape » : l'étape est passée, les vidéos déjà préparées restent", async () => {
+  it("des vidéos déjà préparées : pas de « Passer », « Continuer » les garde", async () => {
     const stored = { ...DRAFT, video: { items: [{ id: "v-9", title: "Gardée", durationSeconds: 5 }] } } as unknown as MemorialContent;
     const { persist } = setup(stored);
-    fireEvent.click(screen.getByRole("button", { name: t("videoStep.skip") }));
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled());
-    const saved = persist.mock.calls.at(-1)![0] as Record<string, unknown>;
-    expect((saved.guidedFlow as Record<string, unknown>).A16).toEqual({ status: "skipped" });
+    expect(screen.queryByRole("button", { name: t("videoStep.skip") })).toBeNull();
+    const saved = await continueAndSaved(persist);
+    expect((saved.guidedFlow as Record<string, unknown>).A16).toEqual({ status: "completed" });
     expect(saved.video).toEqual({ items: [{ id: "v-9", title: "Gardée", durationSeconds: 5 }] });
   });
 

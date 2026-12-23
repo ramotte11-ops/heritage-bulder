@@ -23,7 +23,7 @@ import { useRevisionedDraftPersist, type DraftSaveTransport } from "@/lib/builde
 import { ContributionsPreparation } from "./ContributionsPreparation";
 import { BuilderScreen } from "./BuilderScreen";
 import { PrimaryButton } from "./PrimaryButton";
-import { PendingActionLabel } from "./PendingActionLabel";
+import { SkipOrErase } from "./SkipOrErase";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./ContributionsStep.module.css";
 
@@ -65,10 +65,10 @@ export function ContributionsStep({ language, content, skinVariant, persist, pro
   const [submitError, setSubmitError] = useState(false);
   // Chef 03 / O04 — choices changed on screen are saved only by
   // « Continuer ». While they differ from the stored ones, leaving the
-  // screen (« Mon parcours », closing the tab) asks first, and « Passer »
-  // offers to save them instead of dropping them silently.
+  // screen (the summary, closing the tab) asks first. « Passer » is offered
+  // only when nothing is chosen, on screen or stored (UX-B).
   const unsaved = CONTRIBUTION_FEATURES.some((feature) => features[feature] !== stored[feature]);
-  const [confirmSkip, setConfirmSkip] = useState(false);
+  const anyChoice = CONTRIBUTION_FEATURES.some((feature) => features[feature] || stored[feature]);
   usePendingInput(unsaved && pending === null);
 
   async function resolveStep(write: (c: MemorialContent) => ContributionsStepWriteResult, action: "continue" | "skip") {
@@ -129,45 +129,17 @@ export function ContributionsStep({ language, content, skinVariant, persist, pro
               {translate(language, "common.continue")}
             </PrimaryButton>
           </div>
-          <button
-            type="button"
-            className={styles.skipLink}
+          <SkipOrErase
+            language={language}
+            filled={anyChoice}
             disabled={busy}
-            aria-busy={pending === "skip" || undefined}
-            onClick={() => {
-              if (unsaved) setConfirmSkip(true);
-              else void resolveStep(skipA15, "skip");
-            }}
-          >
-            <PendingActionLabel pending={pending === "skip"} pendingLabel={translate(language, "common.pleaseWait")}>
-              {translate(language, "contributionsStep.skip")}
-            </PendingActionLabel>
-          </button>
+            pending={pending === "skip"}
+            skipKey="contributionsStep.skip"
+            pendingKey="common.pleaseWait"
+            className={styles.skipLink}
+            onSkip={() => void resolveStep(skipA15, "skip")}
+          />
         </div>
-
-        {confirmSkip && unsaved && (
-          <div role="alert" className={styles.unsaved}>
-            <p className={styles.unsavedText}>{translate(language, "contributionsStep.unsavedChoices")}</p>
-            <div className={styles.unsavedActions}>
-              <button
-                type="button"
-                className={styles.skipLink}
-                disabled={busy}
-                onClick={() => void resolveStep((c) => commitA15(c, features), "continue")}
-              >
-                {translate(language, "contributionsStep.unsavedSave")}
-              </button>
-              <button
-                type="button"
-                className={styles.skipLink}
-                disabled={busy}
-                onClick={() => void resolveStep(skipA15, "skip")}
-              >
-                {translate(language, "contributionsStep.unsavedSkip")}
-              </button>
-            </div>
-          </div>
-        )}
 
         {submitError && (
           <p role="alert" className={styles.error}>

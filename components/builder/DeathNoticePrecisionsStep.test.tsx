@@ -166,21 +166,15 @@ describe("DeathNoticePrecisionsStep — passer → skipped, rien inventé, rien 
     expect(persistedContent.deathNotice.precisions).toEqual(EMPTY_PRECISIONS);
   });
 
-  it("Passer cette étape never invents or adds a precision even with some already opened/typed", async () => {
-    const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
-    render(<DeathNoticePrecisionsStep {...baseProps({ persist })} />);
+  it("a typed precision is never « passed »: only an explicit erasure is offered", () => {
+    render(<DeathNoticePrecisionsStep {...baseProps()} />);
+    expect(screen.getByRole("button", { name: "Passer cette étape" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /Ajouter une pensée/ }));
     fireEvent.change(screen.getByLabelText("Une pensée"), { target: { value: "Une pensée pour tous." } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Passer cette étape" }));
-
-    await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
-    const persistedContent = persist.mock.calls.at(-1)?.[0];
-    expect(persistedContent.guidedFlow.A02).toEqual({ status: "skipped" });
-    // The already-typed thought is preserved exactly as autosaved — not
-    // cleared, and never treated as newly "added" by the skip itself.
-    expect(persistedContent.deathNotice.precisions.thought).toBe("Une pensée pour tous.");
+    expect(screen.queryByRole("button", { name: "Passer cette étape" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Effacer cette réponse" })).toBeTruthy();
   });
 });
 

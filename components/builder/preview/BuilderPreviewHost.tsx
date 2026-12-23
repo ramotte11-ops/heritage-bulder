@@ -11,7 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import type { Language } from "@/config/languages";
-import type { CollectionId, SkinVariant } from "@/config/skins";
+import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
+import { offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
 import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
@@ -20,6 +21,7 @@ import { heroPhotoPath } from "./hero-photo-path";
 import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import { translate } from "@/lib/i18n/translate";
 import { createPreviewFlushRegistry, PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
+import { PreviewOverlayContext } from "@/lib/builder/preview-overlay";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembly";
 import { AlbumLotProvider } from "@/components/memorial/gallery/album-lots";
@@ -161,8 +163,8 @@ export interface BuilderPreviewHostProps {
   openOnArrival?: boolean;
   /** 13-L2-E — « Voir avec l'autre collection »: a bound, read-only
    * `loadMemorialComparisonAction`, handed only when the server offers
-   * both collections. Absent → no comparison. */
-  comparison?: { collection: CollectionId; load: () => Promise<MemorialPreviewResult> } | null;
+   * other collections (one entry each). Empty → no comparison. */
+  comparisons?: readonly { collection: CollectionId; load: () => Promise<MemorialPreviewResult> }[];
   /** QG 003 — called once each time an open Preview closes (« Revenir à
    * la création », Escape, or another screen arriving). The guest Builder
    * revokes the opening's local `blob:` URLs here. */
@@ -222,7 +224,7 @@ export function BuilderPreviewHost({
   draftContent,
   journey = null,
   openOnArrival = false,
-  comparison = null,
+  comparisons = [],
   onClosed,
   localJourney,
   footer = null,
@@ -242,7 +244,8 @@ export function BuilderPreviewHost({
   // family's own while comparing. Local state only: nothing is saved, the
   // publication panel is withdrawn, closing the Preview forgets it.
   const [compared, setCompared] = useState<AssembledMemorial | null>(null);
-  const [comparing, setComparing] = useState(false);
+  const [comparing, setComparing] = useState<CollectionId | null>(null);
+  const [comparedCollection, setComparedCollection] = useState<CollectionId | null>(null);
   const [compareFailed, setCompareFailed] = useState(false);
   // The screen (component type) on which the last attempt came back
   // unavailable: the host survives `router.refresh()`, so the alert must
@@ -324,25 +327,25 @@ export function BuilderPreviewHost({
     setPhase("closed");
   }, []);
 
-  const compare = useCallback(async () => {
-    if (comparison === null) return;
-    setComparing(true);
+  const compare = useCallback(async ({ collection, load }: (typeof comparisons)[number]) => {
+    setComparing(collection);
     setCompareFailed(false);
     let result: MemorialPreviewResult;
     try {
-      result = await comparison.load();
+      result = await load();
     } catch {
       result = { status: "unavailable" };
     }
-    setComparing(false);
+    setComparing(null);
     if (result.status !== "ready" || result.assembled.status !== "assembled") {
       setCompareFailed(true);
       return;
     }
     window.scrollTo(0, 0);
     setComparedContributions(result.contributions ?? null);
+    setComparedCollection(collection);
     setCompared(result.assembled);
-  }, [comparison]);
+  }, []);
 
   // QG 008 Lot 3 — the gallery choice (or an outdated Preview) re-reads the
   // Preview server-side, so what is shown is always what would be published.
@@ -404,6 +407,16 @@ export function BuilderPreviewHost({
     void open();
   }, [openOnArrival, available, language, open]);
 
+  // The browser's Back closes an open Preview (use-history-guard.ts).
+  const overlay = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (phase !== "open") return;
+    overlay.current = close;
+    return () => {
+      overlay.current = null;
+    };
+  }, [phase, close]);
+
   useEffect(() => {
     if (phase !== "open") return;
     function handleKeyDown(event: KeyboardEvent) {
@@ -460,22 +473,25 @@ export function BuilderPreviewHost({
             </button>
             {compared === null ? (
               <>
-                {/* 13-L6 R02 — Épure n'a qu'une ambiance (V1) : pas de « Changer l'ambiance ». */}
-                {assembled?.skin !== "epure" && <ChangeAmbianceLink className={styles.back} />}
-                {comparison !== null && (
+                {/* UX-B — « Changer l'ambiance » : seulement si la collection montrée en propose plusieurs. */}
+                <ChangeAmbianceLink className={styles.back} ambianceChoice={offersAmbianceChoice(assembled?.skin)} />
+                {comparisons.map((entry) => (
                   <button
+                    key={entry.collection}
                     type="button"
                     className={styles.back}
-                    disabled={comparing}
-                    aria-busy={comparing || undefined}
-                    onClick={() => void compare()}
+                    disabled={comparing !== null}
+                    aria-busy={comparing === entry.collection || undefined}
+                    onClick={() => void compare(entry)}
                   >
                     {/* 13-L6 R12 — retour visible immédiat, tenu jusqu'à la fin réelle. */}
-                    <PendingActionLabel pending={comparing} pendingLabel={translate(language, "common.pleaseWait")}>
-                      {translate(language, "preview.compareOther")}
+                    <PendingActionLabel pending={comparing === entry.collection} pendingLabel={translate(language, "common.pleaseWait")}>
+                      {comparisons.length === 1
+                        ? translate(language, "preview.compareOther")
+                        : translate(language, "preview.compareNamed").replace("{name}", translate(language, COLLECTION_CARDS[entry.collection].name))}
                     </PendingActionLabel>
                   </button>
-                )}
+                ))}
               </>
             ) : (
               <>
@@ -483,7 +499,7 @@ export function BuilderPreviewHost({
                   <BackPicto />
                   {translate(language, "preview.compareBack")}
                 </button>
-                <AdoptCollectionLink className={styles.primaryAction} collection={comparison?.collection} />
+                <AdoptCollectionLink className={styles.primaryAction} collection={comparedCollection ?? undefined} />
               </>
             )}
           </div>
@@ -536,6 +552,7 @@ export function BuilderPreviewHost({
   );
 
   const hosted = (
+    <PreviewOverlayContext.Provider value={overlay}>
     <PreviewFlushRegistryContext.Provider value={registry}>
       <PreviewEntryContext.Provider value={entry}>
         {journey !== null && language !== null ? (
@@ -557,6 +574,7 @@ export function BuilderPreviewHost({
         )}
       </PreviewEntryContext.Provider>
     </PreviewFlushRegistryContext.Provider>
+    </PreviewOverlayContext.Provider>
   );
 
   return draftRevision === undefined || draftContent === undefined ? (

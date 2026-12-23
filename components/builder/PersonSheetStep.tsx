@@ -24,7 +24,7 @@ import {
 } from "@/lib/builder/guided-flow/life-story-limit";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
-import { PendingActionLabel } from "./PendingActionLabel";
+import { SkipOrErase } from "./SkipOrErase";
 import { PrimaryButton } from "./PrimaryButton";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./PersonSheetStep.module.css";
@@ -139,6 +139,8 @@ export function PersonSheetStep({
   const saveDraft = useRevisionedDraftPersist(persist);
   const stepDone = useStepDone();
   const [content, setContent] = useState(initialContent);
+  // The fields are uncontrolled: an erasure mounts them again, empty.
+  const [erasures, setErasures] = useState(0);
   const [submitError, setSubmitError] = useState(false);
   const [pendingAction, setPendingAction] = useState<"continue" | "skip" | null>(null);
 
@@ -198,6 +200,19 @@ export function PersonSheetStep({
     stepDone();
   }
 
+  /** UX-B — « Effacer cette réponse », once confirmed: empties the fields;
+   * the autosave stores it. */
+  function handleErase() {
+    let next = content;
+    for (const write of [writePersonWordsFieldText, writeLovedThingsFieldText, writeLegacyFieldText]) {
+      const result = write(next, null);
+      if (!result.ok) return;
+      next = result.content;
+    }
+    setContent(next);
+    setErasures((count) => count + 1);
+  }
+
   async function handleSkip() {
     if (read.status !== "ready" || controlsDisabled) return;
 
@@ -246,6 +261,7 @@ export function PersonSheetStep({
 
       <form className={styles.form} onSubmit={handleContinue}>
         <LifeStoryField
+          key={`a10-${erasures}`}
           id="person-sheet-a10"
           language={language}
           label={translate(language, "personSheet.a10Question")}
@@ -256,6 +272,7 @@ export function PersonSheetStep({
         />
 
         <LifeStoryField
+          key={`a11-${erasures}`}
           id="person-sheet-a11"
           language={language}
           label={translate(language, "personSheet.a11Question")}
@@ -266,6 +283,7 @@ export function PersonSheetStep({
         />
 
         <LifeStoryField
+          key={`a12-${erasures}`}
           id="person-sheet-a12"
           language={language}
           label={translate(language, "personSheet.a12Question")}
@@ -287,20 +305,16 @@ export function PersonSheetStep({
             </PrimaryButton>
           </div>
 
-          <button
-            type="button"
-            className={styles.skipLink}
+          <SkipOrErase
+            language={language}
+            filled={!nothingEntered}
             disabled={controlsDisabled}
-            aria-busy={pendingAction === "skip" || undefined}
-            onClick={() => void handleSkip()}
-          >
-            <PendingActionLabel
-              pending={pendingAction === "skip"}
-              pendingLabel={translate(language, "autosave.saving")}
-            >
-              {translate(language, "personSheet.skip")}
-            </PendingActionLabel>
-          </button>
+            pending={pendingAction === "skip"}
+            skipKey="personSheet.skip"
+            className={styles.skipLink}
+            onSkip={() => void handleSkip()}
+            onErase={handleErase}
+          />
         </div>
 
         {submitError && (

@@ -240,7 +240,7 @@ describe("TraditionsStep — passer → skipped, rien inventé", () => {
     expect(persistedContent.traditions.entries).toEqual([]);
   });
 
-  it("marks A09 skipped without deleting an already confirmed entry", async () => {
+  it("an already confirmed entry leaves no « Passer »: the step continues, the entry stays", async () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     const entry = {
       id: "entry-stable",
@@ -254,11 +254,12 @@ describe("TraditionsStep — passer → skipped, rien inventé", () => {
       content: { ...CONTENT, traditions: { entries: [entry] } },
     })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Passer cette étape" }));
+    expect(screen.queryByRole("button", { name: "Passer cette étape" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
     const persistedContent = persist.mock.calls.at(-1)?.[0];
-    expect(persistedContent.guidedFlow.A09).toEqual({ status: "skipped" });
+    expect(persistedContent.guidedFlow.A09).toMatchObject({ status: "completed" });
     expect(persistedContent.traditions.entries).toEqual([entry]);
   });
 });

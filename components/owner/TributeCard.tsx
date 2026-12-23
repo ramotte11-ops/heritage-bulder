@@ -1,3 +1,5 @@
+import { resumePath } from "@/lib/builder/guided-flow/resume-welcome";
+import type { TributeCardStage } from "@/lib/owner/load-tribute-stages";
 import Link from "next/link";
 import { PendingLinkLabel } from "@/components/auth/PendingLinkLabel";
 import { heroPhotoPath } from "@/components/builder/preview/hero-photo-path";
@@ -60,6 +62,7 @@ export function TributeCard({
   deletion,
   commerce,
   premium = null,
+  stage = null,
 }: {
   tribute: FamilyTribute;
   photo: FamilyTributePhoto | null;
@@ -72,7 +75,10 @@ export function TributeCard({
   commerce?: TributeCommerce;
   /** T2-UX (UX-05) — Premium, déjà formulé (échéance ou début) ; `null` pour un hommage gratuit. */
   premium?: string | null;
+  /** UX-B — a finished preparation, or changes to publish. */
+  stage?: TributeCardStage | null;
 }) {
+  const label: TranslationKey = stage === null ? STATE_LABELS[tribute.state] : `tribute.stage.${stage}`;
   const name = tribute.displayName ?? translate(language, "owner.defaultName");
   const builderPath = `/builder/${encodeURIComponent(tribute.id)}`;
   const published = tribute.state === "published" && tribute.publicSlug !== null;
@@ -125,13 +131,13 @@ export function TributeCard({
         <h3 className={styles.name}>{name}</h3>
         {tribute.years ? <p className={styles.years}>{tribute.years}</p> : null}
 
-        <p className={styles.badge} data-state={tribute.state}>
+        <p className={styles.badge} data-state={tribute.state} data-tribute-stage={stage ?? undefined}>
           {tribute.state === "published" ? (
             <CheckIcon className={styles.badgeIcon} />
           ) : tribute.state === "in_preparation" || tribute.state === "editing" ? (
             <PencilIcon className={styles.badgeIcon} />
           ) : null}
-          {translate(language, STATE_LABELS[tribute.state])}
+          {translate(language, label)}
         </p>
 
         {isPremium ? (
@@ -172,7 +178,7 @@ export function TributeCard({
                 <ArrowIcon className={styles.pillIcon} />
               </Link>
               {/* 13-L6 R06 — « Modifier » : un vrai bouton secondaire, à côté de « Voir l'hommage ». */}
-              <Link href={builderPath} className={styles.pill} data-tribute-edit="">
+              <Link href={resumePath(builderPath)} className={styles.pill} data-tribute-edit="">
                 <PendingLinkLabel pendingLabel={translate(language, "owner.openingBuilder")}>
                   <PencilIcon className={styles.pillIcon} />
                   {translate(language, "owner.editTribute")}
@@ -180,7 +186,7 @@ export function TributeCard({
               </Link>
             </>
           ) : (
-            <Link href={builderPath} className={`${styles.pill} ${styles.pillPrimary}`}>
+            <Link href={resumePath(builderPath)} className={`${styles.pill} ${styles.pillPrimary}`}>
               <PendingLinkLabel pendingLabel={translate(language, "owner.openingBuilder")}>
                 {translate(language, "owner.resumeBuilder")}
               </PendingLinkLabel>

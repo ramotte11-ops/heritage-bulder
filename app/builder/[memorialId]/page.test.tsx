@@ -224,6 +224,14 @@ vi.mock("./album-actions", () => ({ loadOwnerAlbumLotAction }));
 const { GuidedFlowPause } = vi.hoisted(() => ({ GuidedFlowPause: vi.fn(() => null) }));
 vi.mock("@/components/builder/GuidedFlowPause", () => ({ GuidedFlowPause }));
 
+// UX-B — the return welcome, and the one read it alone needs.
+const { ResumeWelcome } = vi.hoisted(() => ({ ResumeWelcome: vi.fn(() => null) }));
+vi.mock("@/components/builder/journey/ResumeWelcome", () => ({ ResumeWelcome }));
+const { hasUnpublishedChanges } = vi.hoisted(() => ({
+  hasUnpublishedChanges: vi.fn<(memorialId: string, ownerId: string) => Promise<boolean | null>>(async () => false),
+}));
+vi.mock("@/lib/memorial/unpublished-changes", () => ({ hasUnpublishedChanges }));
+
 // Mission 033 — PAGE C's own server-side data resolution (the section-14
 // compensation pass + the initial signed read URL) and the wiring that
 // builds its real MediaEngineDeps. Both compose real Mission 030
@@ -3338,8 +3346,8 @@ describe("BuilderMemorialPage — granted access", () => {
       resumeWith(REAL_DRAFT, PAST_EVERYTHING);
       const raw = await callPageRaw();
       expect(raw.props.journey.collections).toEqual(["intemporel", "epure"]);
-      expect(raw.props.comparison.collection).toBe("epure");
-      expect(typeof raw.props.comparison.load).toBe("function");
+      expect(raw.props.comparisons.map((entry: { collection: string }) => entry.collection)).toEqual(["epure"]);
+      expect(typeof raw.props.comparisons[0].load).toBe("function");
     });
 
     it("hands the host « Gérer les rubriques visibles »: rows from the composition and the save bound to the AUTHORIZED id", async () => {
@@ -3456,6 +3464,34 @@ describe("BuilderMemorialPage — granted access", () => {
         expect(seen[0]).toBe("ceremonyMoment");
         expect(new Set(seen).size).toBe(seen.length);
         expect(saveDraftAction).not.toHaveBeenCalled();
+      });
+
+      it("?reprise=1 on a started tribute: the welcome, without writing anything", async () => {
+        resumeWith(REAL_DRAFT);
+        const raw = await callPageRaw(MEMORIAL_ID, { reprise: "1" });
+        expect(raw.props.children.type).toBe(ResumeWelcome);
+        expect(snapshotOf(raw).stage).toBe("finished");
+        expect(hasUnpublishedChanges).not.toHaveBeenCalled();
+        expect(saveDraftAction).not.toHaveBeenCalled();
+      });
+
+      it("without ?reprise=1 (a reload), or with a position in the address: never the welcome", async () => {
+        resumeWith(REAL_DRAFT);
+        expect((await callPageRaw(MEMORIAL_ID)).props.children.type).toBe(GuidedFlowPause);
+        const asked = await callPageRaw(MEMORIAL_ID, { reprise: "1", etape: "identity" });
+        expect(asked.props.children.type).toBe(HeroIdentityStep);
+      });
+
+      it.each([
+        [true, "publishedWithChanges"],
+        [false, "published"],
+        [null, "published"],
+      ] as const)("published, changes to publish = %s: stage %s", async (changes, stage) => {
+        hasUnpublishedChanges.mockResolvedValueOnce(changes);
+        resumeWith(REAL_DRAFT, { ...PAST_EVERYTHING, status: "published" });
+        const raw = await callPageRaw(MEMORIAL_ID, { reprise: "1" });
+        expect(raw.props.children.type).toBe(ResumeWelcome);
+        expect(snapshotOf(raw).stage).toBe(stage);
       });
 
       it("published: « Précédent » and a whole rubrique step over every locked screen", async () => {
@@ -3900,15 +3936,17 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
     expect(CODE.match(/initialSkin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(1);
     expect(CODE.match(/saveSkinAction\.bind\(null, access\.memorialId, resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/const memorialSkinId = resumed\.memorial\.skin;/g) ?? []).toHaveLength(1);
-    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(4);
-    // 13-L2-E — the comparison only ever targets the OTHER offered collection.
-    expect(CODE.match(/offeredCollections\.find\(\(id\) => id !== memorialSkinId\)/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(5);
+    // UX-B — does the selected collection offer several ambiances?
+    expect(CODE.match(/offersAmbianceChoice\(memorialSkinId\)/g) ?? []).toHaveLength(1);
+    // 13-L2-E — the comparison only ever targets the OTHER offered collections.
+    expect(CODE.match(/offeredCollections\.filter\(\(id\) => id !== memorialSkinId\)/g) ?? []).toHaveLength(1);
     // 13-L2-R1 — « Choisir cette collection »: T08 opens on the compared
     // collection only for the reveal revision from the Preview, and only on
     // the OTHER offered one; the claim reaches T08 alone and writes nothing.
     expect(
       CODE.match(
-        /fromPreview && query\.etape === "reveal" && otherCollection !== undefined && query\.collection === otherCollection/g,
+        /fromPreview && query\.etape === "reveal" \? otherCollections\.find\(\(id\) => id === query\.collection\)/g,
       ) ?? [],
     ).toHaveLength(1);
     expect(CODE.match(/initialChoice=\{adoptedCollection\}/g) ?? []).toHaveLength(1);

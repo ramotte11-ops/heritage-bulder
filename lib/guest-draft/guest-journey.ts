@@ -12,6 +12,7 @@ import {
   type NavigationClaim,
   type NavigationState,
 } from "@/lib/builder/guided-flow/navigation";
+import { resolveStepStates, type StepState } from "@/lib/builder/guided-flow/step-states";
 import type { GuestDraftV3 } from "./guest-draft-v3";
 import {
   resolveGuestBuilderStage,
@@ -81,4 +82,12 @@ export function resolveGuestJourney(
 export function resolveGuestNavigation(draft: GuestDraftV3, claim: NavigationClaim): NavigationState {
   if (!hasGuestJourney(draft)) return { claim: HOME, revising: null, reviewingSection: null, previous: null, next: null };
   return resolveNavigation({ content: draft.content, overrides: guestJourneyOverrides(draft) }, claim);
+}
+
+/** UX-B — what each screen holds; the photographs live beside `content`. */
+export function resolveGuestStepStates(draft: GuestDraftV3): Record<JourneyScreenId, StepState> {
+  return resolveStepStates(draft.content, {
+    overrides: guestJourneyOverrides(draft),
+    holds: { gallery: draft.photos.some((photo) => photo.placement.purpose === "gallery") },
+  });
 }

@@ -305,7 +305,7 @@ describe("DeathNoticePreviewStep — « Mon parcours » and the way back (correc
         <DeathNoticePreviewStep {...baseProps()} />
       </JourneyContext.Provider>,
     );
-    expect(screen.getByRole("button", { name: "Mon parcours" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sommaire" })).toBeTruthy();
   });
 
   it("reopened for revision: « Reprendre où j'en étais » goes back without writing anything", async () => {
@@ -323,6 +323,6 @@ describe("DeathNoticePreviewStep — « Mon parcours » and the way back (correc
 
   it("renders no navigation outside a journey", () => {
     render(<DeathNoticePreviewStep {...baseProps()} />);
-    expect(screen.queryByRole("button", { name: "Mon parcours" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sommaire" })).toBeNull();
   });
 });

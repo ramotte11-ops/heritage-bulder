@@ -42,7 +42,7 @@ import { VIDEO_HOMMAGE_TEXTS } from "@/components/memorial/video/texts";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
 import { PrimaryButton } from "./PrimaryButton";
-import { PendingActionLabel } from "./PendingActionLabel";
+import { SkipOrErase } from "./SkipOrErase";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./VideoStep.module.css";
 import { useVideoHosting, type HostedItemStatus } from "./useVideoHosting";
@@ -574,17 +574,16 @@ export function VideoStep({
               {translate(language, "common.continue")}
             </PrimaryButton>
           </div>
-          <button
-            type="button"
-            className={styles.skipLink}
+          <SkipOrErase
+            language={language}
+            filled={items.length > 0}
             disabled={busy}
-            aria-busy={pendingAction === "skip" || undefined}
-            onClick={() => void resolveStep(skipA16, "skip")}
-          >
-            <PendingActionLabel pending={pendingAction === "skip"} pendingLabel={translate(language, "common.pleaseWait")}>
-              {translate(language, "videoStep.skip")}
-            </PendingActionLabel>
-          </button>
+            pending={pendingAction === "skip"}
+            skipKey="videoStep.skip"
+            pendingKey="common.pleaseWait"
+            className={styles.skipLink}
+            onSkip={() => void resolveStep(skipA16, "skip")}
+          />
         </div>
 
         {submitError && (

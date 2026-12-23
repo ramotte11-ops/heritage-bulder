@@ -70,18 +70,39 @@ export const COLLECTION_IDS = ["intemporel", "epure"] as const;
 
 export type CollectionId = (typeof COLLECTION_IDS)[number];
 
+/** The collection a new tribute starts from when none is stored. */
+export const DEFAULT_COLLECTION: CollectionId = "intemporel";
+
+/**
+ * The artistic family a collection belongs to; every future cultural
+ * declination inherits one of these two. The family alone decides the photo
+ * framing: two crops at most, whatever the number of collections, stored
+ * where they already are (`hero.photo.crop` / `cropsBySkin.epure`).
+ */
+export type ArtisticFamily = "intemporel" | "epure";
+
 export interface CollectionDefinition {
   variants: readonly SkinVariant[];
+  family: ArtisticFamily;
   openToFamilies: boolean;
 }
 
 export const COLLECTIONS: Readonly<Record<CollectionId, CollectionDefinition>> = {
-  intemporel: { variants: ["light", "dark"], openToFamilies: true },
-  epure: { variants: ["light"], openToFamilies: true },
+  intemporel: { variants: ["light", "dark"], family: "intemporel", openToFamilies: true },
+  epure: { variants: ["light"], family: "epure", openToFamilies: true },
 };
 
 export function isCollectionId(value: unknown): value is CollectionId {
   return typeof value === "string" && (COLLECTION_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * UX-B (PO) — is there an ambiance to choose? Only when the selected
+ * collection really ships several (`variants`): Intemporel today, never
+ * Épure. A skin outside this registry offers none here.
+ */
+export function offersAmbianceChoice(skin: string | null | undefined): boolean {
+  return isCollectionId(skin) && COLLECTIONS[skin].variants.length > 1;
 }
 
 /**

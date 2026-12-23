@@ -22,7 +22,7 @@ import {
 } from "@/lib/builder/guided-flow/ceremony-step";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
-import { PendingActionLabel } from "./PendingActionLabel";
+import { SkipOrErase } from "./SkipOrErase";
 import { PrimaryButton } from "./PrimaryButton";
 import { openNativeTimePicker } from "./open-native-time-picker";
 import { createUuidV4 } from "@/lib/browser/uuid-v4";
@@ -481,20 +481,17 @@ export function CeremonyProgrammeStep({
             </PrimaryButton>
           </div>
 
-          <button
-            type="button"
-            className={styles.skipLink}
+          <SkipOrErase
+            language={language}
+            // Unreadable moments: « Continuer » waits for the repair, « Passer »
+            // stays the way on that deletes nothing.
+            filled={read.intact && moments.length > 0}
             disabled={controlsDisabled || pending}
-            aria-busy={pendingAction === "skip" || undefined}
-            onClick={() => void handleSkip()}
-          >
-            <PendingActionLabel
-              pending={pendingAction === "skip"}
-              pendingLabel={translate(language, "autosave.saving")}
-            >
-              {translate(language, "ceremony.skip")}
-            </PendingActionLabel>
-          </button>
+            pending={pendingAction === "skip"}
+            skipKey="ceremony.skip"
+            className={styles.skipLink}
+            onSkip={() => void handleSkip()}
+          />
         </div>
 
         <p className={styles.srOnly} aria-live="polite">

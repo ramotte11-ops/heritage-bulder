@@ -222,7 +222,7 @@ describe("HeroRevealStep — « Mon parcours » and the way back (correction Lig
       </JourneyContext.Provider>,
     );
 
-    expect(screen.getByRole("button", { name: "Mon parcours" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sommaire" })).toBeTruthy();
   });
 
   it("reopened for revision: the way back to where the family stopped, without saving anything", async () => {
@@ -244,7 +244,7 @@ describe("HeroRevealStep — « Mon parcours » and the way back (correction Lig
   it("renders no navigation outside a journey (unit use, the QG demo without provider)", () => {
     render(<HeroRevealStep {...baseProps()} />);
 
-    expect(screen.queryByRole("button", { name: "Mon parcours" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sommaire" })).toBeNull();
   });
 });
 

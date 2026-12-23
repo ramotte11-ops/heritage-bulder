@@ -22,6 +22,9 @@ interface BuilderScreenProps {
   /** 13-L2 — a wider frame at the Desktop breakpoint, for screens that show
    * two tools side by side (T07's double crop). Absent: nothing changes. */
   wide?: boolean;
+  /** UX-B — `false`: a screen that is itself the way in (the return
+   * welcome) shows no navigation row. */
+  nav?: boolean;
   children: ReactNode;
 }
 
@@ -49,7 +52,7 @@ interface BuilderScreenProps {
  * (title, copy, options, CTA, form) is entirely its own concern,
  * composed as `children`.
  */
-export function BuilderScreen({ progress, status, allowSticky = false, wide = false, children }: BuilderScreenProps) {
+export function BuilderScreen({ progress, status, allowSticky = false, wide = false, nav = true, children }: BuilderScreenProps) {
   return (
     <main className={`${styles.page} ${allowSticky ? styles.pageAllowsSticky : ""} ${playfairDisplay.variable} ${inter.variable}`}>
       <p className={styles.signature}>
@@ -72,7 +75,7 @@ export function BuilderScreen({ progress, status, allowSticky = false, wide = fa
 
         {/* B03 — « Mon parcours » and Étape 3's "Voir l'aperçu": render
             nothing unless this screen sits in a host that provides them. */}
-        <BuilderScreenNav />
+        {nav && <BuilderScreenNav />}
 
         {children}
       </div>

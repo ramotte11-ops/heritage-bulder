@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
 import type { CollectionId, SkinVariant } from "@/config/skins";
 import {
+  isJourneyScreenId,
   journeySectionForScreen,
   type JourneyScreenId,
   type JourneySection,
@@ -24,6 +25,7 @@ import type { SectionId } from "@/config/sections";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import { PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
 import { applyBeforeUnloadGuard } from "@/lib/builder/use-autosave";
+import { useHistoryGuard } from "@/lib/builder/use-history-guard";
 import {
   createPendingInputRegistry,
   hasIncompleteNativeInput,
@@ -249,8 +251,6 @@ export function RouteJourneyProvider({
   const draftRevision = useDraftRevisionCoordinator();
   const [pendingInputs] = useState(createPendingInputRegistry);
   const [backNavigationFailed, setBackNavigationFailed] = useState(false);
-  const backPhase = useRef<"restore" | "drain" | "waiting" | "waitingRestore" | "allow" | null>(null);
-  const backDrainResult = useRef<boolean | null>(null);
 
   const drained = useCallback(async (): Promise<boolean> => {
     if (registry === null) return true;
@@ -278,80 +278,31 @@ export function RouteJourneyProvider({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [pendingInputs]);
 
-  // App Router search-param transitions do not fire `beforeunload`.
-  // On a revised form, bounce a browser Back navigation to the still-
-  // mounted form, drain its autosave, then replay Back exactly once. An
-  // incomplete native value is the one intentional exception: the
-  // browser asks synchronously before allowing it to be abandoned.
-  useEffect(() => {
-    if (snapshot.revising === null) return;
-
-    function finishBackNavigation(safe: boolean) {
-      if (!safe) {
-        backPhase.current = null;
-        setBackNavigationFailed(true);
-        return;
-      }
-      setBackNavigationFailed(false);
-      backPhase.current = "allow";
-      window.history.back();
-    }
-
-    function handlePopState() {
-      if (backPhase.current === "allow") {
-        backPhase.current = null;
-        return;
-      }
-      if (backPhase.current === "restore") {
-        backPhase.current = null;
-        return;
-      }
-      if (backPhase.current === "waitingRestore") {
-        backPhase.current = "waiting";
-        const safe = backDrainResult.current;
-        backDrainResult.current = null;
-        if (safe !== null) finishBackNavigation(safe);
-        return;
-      }
-      if (backPhase.current === "waiting") {
-        // A second Back while the save is pending must not start another
-        // flush or move farther back. Restore the protected form once.
-        backPhase.current = "waitingRestore";
-        window.history.forward();
-        return;
-      }
-      if (backPhase.current === "drain") {
-        backPhase.current = "waiting";
-        void canLeaveCurrentScreen().then((safe) => {
-          if (backPhase.current === "waitingRestore") {
-            backDrainResult.current = safe;
-            return;
-          }
-          if (backPhase.current === "waiting") finishBackNavigation(safe);
-        });
-        return;
-      }
-
-      if (pendingInputs.hasPending() || hasIncompleteNativeInput()) {
-        const leave = window.confirm(
-          `${translate(language, "journey.pending")}\n\n${translate(language, "journey.pendingLeave")}`,
-        );
-        backPhase.current = leave ? "drain" : "restore";
-        window.history.forward();
-        return;
-      }
-
-      backPhase.current = "drain";
-      window.history.forward();
-    }
-
-    window.addEventListener("popstate", handlePopState, { capture: true });
-    return () => {
-      window.removeEventListener("popstate", handlePopState, { capture: true });
-      backPhase.current = null;
-      backDrainResult.current = null;
-    };
-  }, [snapshot.revising, language, pendingInputs, canLeaveCurrentScreen]);
+  // App Router transitions do not fire `beforeunload`: Back and Forward go
+  // through the guard, on every screen that holds input. An entry of this
+  // tribute is then always read again from the server — the App Router's
+  // own Back would show it as it was before the last save.
+  const history = useHistoryGuard({
+    active: snapshot.revising !== null || snapshot.current !== null,
+    confirmLeave: () =>
+      !(pendingInputs.hasPending() || hasIncompleteNativeInput()) ||
+      window.confirm(`${translate(language, "journey.pending")}\n\n${translate(language, "journey.pendingLeave")}`),
+    canLeave: canLeaveCurrentScreen,
+    onFailed: setBackNavigationFailed,
+    onArrive(entry) {
+      if (window.location.pathname !== builderPath) return false;
+      const screen = isJourneyScreenId(entry.heritageScreen) ? entry.heritageScreen : null;
+      router.replace(
+        screen === null
+          ? `${builderPath}${window.location.search}`
+          : claimPath(builderPath, { ...HOME, screen }),
+      );
+      return true;
+    },
+  });
+  // The App Router rewrites the entry on each of its own moves: its rank is
+  // put back every time the route has brought a screen.
+  useEffect(() => history.mark(), [history, snapshot]);
 
   const value = useMemo<JourneyNavigation>(() => {
     const from = currentClaim(snapshot, returnToPreview);
@@ -360,6 +311,7 @@ export function RouteJourneyProvider({
     async function move(claim: NavigationClaim, options: NavigationOptions, replace: boolean, suffix = ""): Promise<boolean> {
       if (!(await canLeaveCurrentScreen())) return false;
       const path = `${claimPath(builderPath, claim)}${suffix}`;
+      if (!replace) history.willPush();
       startNavigation(options, () => (replace ? router.replace(path) : router.push(path)));
       return true;
     }
@@ -380,7 +332,9 @@ export function RouteJourneyProvider({
             returnHere: options.returnHere,
           }),
           options,
-          reviewingSection,
+          // From the rubrique's list only: an answer being edited is a
+          // screen that the browser's Back must find again.
+          reviewingSection && snapshot.revising === null,
           options.collection ? `&collection=${options.collection}` : "",
         ),
       openSection: (section, options = {}) => move(openSection(section), options, reviewingSection),
@@ -394,12 +348,22 @@ export function RouteJourneyProvider({
         // else, the next position is resolved by the route from the draft
         // as just saved.
         if (snapshot.revising === null) {
+          // Same address, next screen: an entry of its own, so that Back
+          // comes to the screen just answered instead of leaving.
+          if (snapshot.current !== null) {
+            history.mark({ heritageScreen: snapshot.current });
+            history.push({ heritageScreen: null });
+          }
           router.refresh();
           return;
         }
         const path = claimPath(builderPath, afterSave(from));
-        if (from.intent === "review" || from.intent === "section") router.push(path);
-        else router.replace(path);
+        if (from.intent !== "review" && from.intent !== "section") {
+          router.replace(path);
+          return;
+        }
+        history.willPush();
+        router.push(path);
       },
       hasPendingInput: () => pendingInputs.hasPending() || hasIncompleteNativeInput(),
       visibility:
@@ -438,6 +402,7 @@ export function RouteJourneyProvider({
     draftRevision,
     backNavigationFailed,
     canLeaveCurrentScreen,
+    history,
   ]);
 
   return (

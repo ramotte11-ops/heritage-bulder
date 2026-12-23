@@ -75,16 +75,25 @@ describe("CeremonyNoteStep — A08", () => {
     expect(persist.mock.calls.at(-1)?.[0].guidedFlow.A08).toEqual({ status: "completed" });
   });
 
-  it("skips A08 without deleting an already stored note", async () => {
+  it("a stored note is never « passed »: erasing it is explicit, confirmed, then « Passer » is back", async () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     const content = { ...CONTENT, ceremony: { ...CONTENT.ceremony, note: "Note conservée" } };
     render(<CeremonyNoteStep {...baseProps({ content, persist })} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Passer cette étape" }));
+    expect(screen.queryByRole("button", { name: "Passer cette étape" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Effacer cette réponse" }));
+    expect(noteInput().value).toBe("Note conservée");
+    fireEvent.click(screen.getByRole("button", { name: "La conserver" }));
+    expect(noteInput().value).toBe("Note conservée");
+    expect(persist).not.toHaveBeenCalled();
 
+    fireEvent.click(screen.getByRole("button", { name: "Effacer cette réponse" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effacer" }));
+    expect(noteInput().value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Passer cette étape" }));
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
-    expect(persist.mock.calls.at(-1)?.[0].ceremony.note).toBe("Note conservée");
     expect(persist.mock.calls.at(-1)?.[0].guidedFlow.A08).toEqual({ status: "skipped" });
+    expect(persist.mock.calls.at(-1)?.[0].ceremony?.note ?? "").toBe("");
   });
 
   it("reloads the exact persisted note", () => {

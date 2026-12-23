@@ -3,13 +3,19 @@
 import { useState } from "react";
 import { useJourney, useStepDetour, useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
-import { isCollectionId, type CollectionId, type SkinVariant } from "@/config/skins";
+import {
+  COLLECTIONS,
+  DEFAULT_COLLECTION,
+  effectiveVariant,
+  isCollectionId,
+  offersAmbianceChoice,
+  type CollectionId,
+  type SkinVariant,
+} from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
 import type { Media } from "@/types/media";
 import type { LocalHeroRevealPort } from "@/lib/media/local-photo";
 import { translate } from "@/lib/i18n/translate";
-import type { TranslationKey } from "@/lib/i18n/keys";
-import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import {
   commitPageE,
   heroStepProgress,
@@ -22,6 +28,8 @@ import { EPURE_DEFAULT_HERO_CROP } from "@/lib/memorial/hero-crop-geometry";
 import { readHeroCollectionCrop } from "@/lib/memorial/hero";
 import { HeroEpure } from "@/components/memorial/hero/HeroEpure";
 import { HeroIntemporel } from "@/components/memorial/hero/HeroIntemporel";
+import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
+import { COLLECTION_CARDS } from "./collection-cards";
 import { BuilderScreen } from "./BuilderScreen";
 import { BuilderScreenNav } from "./journey/BuilderScreenNav";
 import { inter, playfairDisplay } from "./fonts";
@@ -211,9 +219,9 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   const journey = useJourney();
 
   const collections = props.collections ?? SINGLE_COLLECTION;
-  const isDouble = collections.includes("intemporel") && collections.includes("epure");
+  const isDouble = collections.length > 1;
   const storedSkin: CollectionId =
-    props.initialSkin !== undefined && isCollectionId(props.initialSkin) ? props.initialSkin : "intemporel";
+    props.initialSkin !== undefined && isCollectionId(props.initialSkin) ? props.initialSkin : DEFAULT_COLLECTION;
   const startsOnSelection = isDouble && readGuidedFlowState(content).T08?.status !== "completed";
 
   const [previewVariant, setPreviewVariant] = useState<SkinVariant>(initialSkinVariant);
@@ -227,7 +235,10 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   const [submitError, setSubmitError] = useState(false);
 
   // Single collection: the historical screen, whatever is stored.
-  const shownSkin: CollectionId = isDouble ? (choice ?? storedSkin) : collections[0] ?? "intemporel";
+  const shownSkin: CollectionId = isDouble ? (choice ?? storedSkin) : collections[0] ?? DEFAULT_COLLECTION;
+  const ambianceChoice = offersAmbianceChoice(shownSkin);
+  // Épure's window has a crop of its own, prepositioned when never set.
+  const ownFraming = COLLECTIONS[shownSkin].family === "epure";
 
   const read = readHeroForEditing(content);
 
@@ -256,11 +267,11 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
         await draftRevision.commit(content, (expectedRevision) =>
           isDouble
             ? props.localMedia.completeReveal(
-                shownSkin === "epure" ? initialSkinVariant : previewVariant,
+                ambianceChoice ? previewVariant : initialSkinVariant,
                 expectedRevision,
                 {
                   skinId: shownSkin,
-                  ...(shownSkin === "epure" && localPhoto.cropsBySkin?.epure == null
+                  ...(ownFraming && localPhoto.cropsBySkin?.epure == null
                     ? { cropsBySkin: { ...localPhoto.cropsBySkin, epure: EPURE_DEFAULT_HERO_CROP } }
                     : {}),
                 },
@@ -293,7 +304,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
       }
     }
 
-    if (shownSkin === "intemporel") {
+    if (ambianceChoice) {
       try {
         // Step 1 — durable FIRST. A rejection here leaves T08 incomplete;
         // nothing below ever runs.
@@ -314,7 +325,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
     // 13-L2 — Épure confirmed without a crop of its own (a draft framed
     // before the double crop): its prepositioning becomes the stored crop.
     let revealContent = content;
-    if (shownSkin === "epure" && readHeroCollectionCrop(readyHero, "epure") === null) {
+    if (ownFraming && readHeroCollectionCrop(readyHero, "epure") === null) {
       const preset = writeHeroCollectionCrop(content, "epure", EPURE_DEFAULT_HERO_CROP);
       if (!preset.ok) {
         setSubmitError(true);
@@ -396,36 +407,39 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
           }}
         >
           <div role="radiogroup" aria-labelledby="hero-selection-title" className={styles.collectionCards}>
-            {SELECTION_CARDS.map((card) => (
-              <label key={card.id} className={styles.collectionCard} data-selected={choice === card.id}>
-                <input
-                  type="radio"
-                  name="hero-collection"
-                  value={card.id}
-                  className={styles.ambianceInput}
-                  checked={choice === card.id}
-                  onChange={() => setChoice(card.id)}
-                />
-                {/* 13-L2-R1 — illustration recadrée dans le décor Studio de la
-                    collection (référence artistique validée), décorative. */}
-                <picture className={styles.collectionArt}>
-                  <source srcSet={card.art.avif} type="image/avif" />
-                  <img src={card.art.fallback} alt="" width={941} height={420} decoding="async" />
-                </picture>
-                <span className={styles.collectionBody}>
-                  <span className={styles.collectionName}>{translate(language, card.name)}</span>
-                  <span className={styles.collectionText}>{translate(language, card.text)}</span>
-                  <span className={styles.collectionLooks}>
-                    <span className={styles.swatches} aria-hidden="true">
-                      {card.swatches.map((swatch) => (
-                        <span key={swatch} className={styles.swatch} data-swatch={swatch} />
-                      ))}
+            {collections.map((id) => {
+              const card = COLLECTION_CARDS[id];
+              return (
+                <label key={id} className={styles.collectionCard} data-selected={choice === id}>
+                  <input
+                    type="radio"
+                    name="hero-collection"
+                    value={id}
+                    className={styles.ambianceInput}
+                    checked={choice === id}
+                    onChange={() => setChoice(id)}
+                  />
+                  {/* 13-L2-R1 — illustration recadrée dans le décor Studio de la
+                      collection (référence artistique validée), décorative. */}
+                  <picture className={styles.collectionArt}>
+                    <source srcSet={card.art.avif} type="image/avif" />
+                    <img src={card.art.fallback} alt="" width={941} height={420} decoding="async" />
+                  </picture>
+                  <span className={styles.collectionBody}>
+                    <span className={styles.collectionName}>{translate(language, card.name)}</span>
+                    <span className={styles.collectionText}>{translate(language, card.text)}</span>
+                    <span className={styles.collectionLooks}>
+                      <span className={styles.swatches} aria-hidden="true">
+                        {COLLECTIONS[id].variants.map((swatch) => (
+                          <span key={swatch} className={styles.swatch} data-swatch={swatch} />
+                        ))}
+                      </span>
+                      {translate(language, card.looks)}
                     </span>
-                    {translate(language, card.looks)}
                   </span>
-                </span>
-              </label>
-            ))}
+                </label>
+              );
+            })}
           </div>
           <div className={styles.ctaWrap}>
             <PrimaryButton type="submit" disabled={choice === null}>
@@ -437,7 +451,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
     );
   }
 
-  const otherSkin: CollectionId = shownSkin === "epure" ? "intemporel" : "epure";
+  const otherSkins = collections.filter((id) => id !== shownSkin);
   // 13-L2-D — « Changer de style »: T08 reopened for revision. « Annuler »
   // leaves without writing anything (the trial was local state only).
   const styleRevision = isDouble && journey !== null && journey.snapshot.revising === "reveal";
@@ -454,11 +468,11 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
         <h1 className={styles.title}>{translate(language, "hero.revealTitle")}</h1>
         <div className={`${styles.builderTools} ${playfairDisplay.variable} ${inter.variable}`}>
           <BuilderScreenNav />
-          {shownSkin === "intemporel" && (
+          {ambianceChoice && (
           <fieldset className={styles.ambiance} disabled={isSubmitting}>
             <legend className={styles.ambianceLegend}>{translate(language, "hero.ambianceLabel")}</legend>
             <div className={styles.ambianceOptions}>
-              {(["light", "dark"] as const).map((variant) => (
+              {COLLECTIONS[shownSkin].variants.map((variant) => (
                 <label key={variant} className={styles.ambianceOption}>
                   <input
                     type="radio"
@@ -481,10 +495,10 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
 
       <div
         className={styles.stage}
-        data-hero-skin-variant={shownSkin === "epure" ? "light" : previewVariant}
+        data-hero-skin-variant={effectiveVariant(shownSkin, previewVariant)}
         data-hero-collection={shownSkin}
       >
-        {shownSkin === "epure" ? (
+        {resolveSectionRenderer("hero", shownSkin) === "HeroEpure" ? (
           <HeroEpure
             hero={read.hero}
             photo={
@@ -518,14 +532,19 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
 
         {isDouble && (
           <div className={styles.collectionActions}>
-            <button
-              type="button"
-              className={styles.collectionAction}
-              disabled={isSubmitting}
-              onClick={() => setChoice(otherSkin)}
-            >
-              {translate(language, "hero.revealOtherCollection")}
-            </button>
+            {otherSkins.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={styles.collectionAction}
+                disabled={isSubmitting}
+                onClick={() => setChoice(id)}
+              >
+                {otherSkins.length === 1
+                  ? translate(language, "hero.revealOtherCollection")
+                  : translate(language, "hero.revealNamedCollection").replace("{name}", translate(language, COLLECTION_CARDS[id].name))}
+              </button>
+            ))}
             <button
               type="button"
               className={styles.collectionAction}
@@ -557,37 +576,4 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   );
 }
 
-const SINGLE_COLLECTION: readonly CollectionId[] = ["intemporel"];
-
-/** 13-L2 — the selection's two equal cards (dossier maître, sub-lot B). */
-const SELECTION_CARDS = [
-  {
-    id: "intemporel",
-    name: "hero.collectionIntemporel",
-    text: "hero.selectionIntemporelText",
-    looks: "hero.selectionLightAndDark",
-    swatches: ["light", "dark"],
-    art: {
-      avif: DECOR_FINGERPRINTS.collectionCardIntemporelAvif.src,
-      fallback: DECOR_FINGERPRINTS.collectionCardIntemporel.src,
-    },
-  },
-  {
-    id: "epure",
-    name: "hero.collectionEpure",
-    text: "hero.selectionEpureText",
-    looks: "hero.selectionLightOnly",
-    swatches: ["light"],
-    art: {
-      avif: DECOR_FINGERPRINTS.collectionCardEpureAvif.src,
-      fallback: DECOR_FINGERPRINTS.collectionCardEpure.src,
-    },
-  },
-] as const satisfies readonly {
-  id: CollectionId;
-  name: TranslationKey;
-  text: TranslationKey;
-  looks: TranslationKey;
-  swatches: readonly ("light" | "dark")[];
-  art: { avif: string; fallback: string };
-}[];
+const SINGLE_COLLECTION: readonly CollectionId[] = [DEFAULT_COLLECTION];

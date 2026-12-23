@@ -16,7 +16,7 @@ import styles from "./BuilderPreviewHost.module.css";
 export function PreviewEntry() {
   const entry = useContext(PreviewEntryContext);
   if (entry === null) return null;
-  const { language, busy, unavailable, heroPhotoRequired, heroPhotoPath, open, registerButton } = entry;
+  const { language, busy, open, registerButton } = entry;
 
   return (
     <div className={styles.entry}>
@@ -35,6 +35,18 @@ export function PreviewEntry() {
           </PendingActionLabel>
         </span>
       </button>
+      <PreviewEntryMessages />
+    </div>
+  );
+}
+
+/** Why the Preview did not open — also shown by the return welcome. */
+export function PreviewEntryMessages() {
+  const entry = useContext(PreviewEntryContext);
+  if (entry === null) return null;
+  const { language, unavailable, heroPhotoRequired, heroPhotoPath } = entry;
+  return (
+    <>
       {unavailable && (
         <p role="alert" className={styles.entryError}>
           {translate(language, "preview.unavailable")}
@@ -51,6 +63,6 @@ export function PreviewEntry() {
           )}
         </p>
       )}
-    </div>
+    </>
   );
 }

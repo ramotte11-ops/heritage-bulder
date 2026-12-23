@@ -42,11 +42,11 @@ describe("13-L1 — collection model (contrat V1.1 § 3.1)", () => {
     expect(SKINS).toContain("epure");
     expect(resolveSkinRuntime("epure")).toEqual({ status: "resolved", skin: "epure" });
     expect(COLLECTION_IDS).toEqual(["intemporel", "epure"]);
-    expect(COLLECTIONS.epure).toEqual({ variants: ["light"], openToFamilies: true });
+    expect(COLLECTIONS.epure).toEqual({ variants: ["light"], family: "epure", openToFamilies: true });
   });
 
   it("keeps Intemporel Light and Dark intact and open", () => {
-    expect(COLLECTIONS.intemporel).toEqual({ variants: ["light", "dark"], openToFamilies: true });
+    expect(COLLECTIONS.intemporel).toEqual({ variants: ["light", "dark"], family: "intemporel", openToFamilies: true });
     expect(effectiveLook("intemporel", "light")).toBe("intemporel-light");
     expect(effectiveLook("intemporel", "dark")).toBe("intemporel-dark");
   });

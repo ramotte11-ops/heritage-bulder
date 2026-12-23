@@ -169,7 +169,7 @@ describe("OwnerPage — session and access (unchanged guarantees)", () => {
 
     await render();
 
-    expect(createServerSupabaseClient).toHaveBeenCalledTimes(1);
+    expect(createServerSupabaseClient).toHaveBeenCalled();
     expect(SupabaseOwnedMemorialListRepository).toHaveBeenCalledWith({ session: "client" });
     expect(SupabaseFamilySpaceRepository).toHaveBeenCalledWith({ session: "client" });
     expect(listOwnedMemorials).toHaveBeenCalledWith("owner-1");
@@ -233,8 +233,8 @@ describe("OwnerPage — tribute cards", () => {
 
     expect(html).toContain("Mon espace famille");
     expect(html).toContain("rany@example.com");
-    expect(html).toContain(`href="/builder/${ID_2}"`);
-    expect(html).toContain(`href="/builder/${ID_3}"`);
+    expect(html).toContain(`href="/builder/${ID_2}?reprise=1"`);
+    expect(html).toContain(`href="/builder/${ID_3}?reprise=1"`);
     expect(html).toContain("Paul Brouillon");
     expect(html).toContain("Mémorial en cours de création");
   });
@@ -275,7 +275,7 @@ describe("OwnerPage — tribute cards", () => {
     expect(card).toContain('href="/hommage/95bd2601eac8"');
     expect(card).toContain("Voir l’hommage");
     expect(card).toContain("data-tribute-edit");
-    expect(card).toContain(`href="/builder/${ID_1}"`);
+    expect(card).toContain(`href="/builder/${ID_1}?reprise=1"`);
     expect(card).not.toContain("target=");
     expect(card).not.toContain("_blank");
   });
@@ -357,7 +357,7 @@ describe("OwnerPage — the Hero photograph, reused", () => {
 
     expect(card).toContain("data-tribute-no-photo");
     expect(card).not.toContain("<img");
-    expect(card).toContain(`href="/builder/${ID_2}"`);
+    expect(card).toContain(`href="/builder/${ID_2}?reprise=1"`);
   });
 
   it("still lists every tribute when statuses and photos cannot be read", async () => {
@@ -369,7 +369,7 @@ describe("OwnerPage — the Hero photograph, reused", () => {
 
     expect(html).not.toContain('role="alert"');
     expect(cardOf(html, ID_1)).toContain("/hommage/95bd2601eac8");
-    expect(cardOf(html, ID_2)).toContain(`href="/builder/${ID_2}"`);
+    expect(cardOf(html, ID_2)).toContain(`href="/builder/${ID_2}?reprise=1"`);
   });
 });
 

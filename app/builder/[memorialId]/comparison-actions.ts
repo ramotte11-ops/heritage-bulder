@@ -18,7 +18,7 @@ import { createOwnerDraftBatchResolver } from "@/lib/memorial/assembly/owner-dra
 import { ALBUM_LOT_SIZE } from "@/lib/memorial/gallery/album-lot-types";
 import { computePublicationPreview } from "@/lib/memorial/publication-preview";
 import { builderCollectionChoices } from "@/lib/memorial/collection-access";
-import { isCollectionId } from "@/config/skins";
+import { effectiveVariant, isCollectionId } from "@/config/skins";
 import type { MemorialPublicationSnapshot } from "@/lib/memorial/publish-memorial";
 import type { MemorialPreviewResult } from "@/components/builder/preview/BuilderPreviewHost";
 
@@ -66,7 +66,7 @@ export async function loadMemorialComparisonAction(
 
   const stored = resolveSkinVariantRuntime(snapshot.skinVariant);
   if (stored.status !== "resolved") return { status: "unavailable" };
-  const skinVariant = collection === "epure" ? "light" : stored.variant;
+  const skinVariant = effectiveVariant(collection, stored.variant);
 
   const preview = computePublicationPreview({ draft: content, accessLevel: snapshot.accessLevel, skin: collection });
   if (!preview.ok) return { status: "unavailable" };

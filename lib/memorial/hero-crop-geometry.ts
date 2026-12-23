@@ -1,3 +1,4 @@
+import type { ArtisticFamily } from "@/config/skins";
 import { HERO_CROP_NEUTRAL_ZOOM, type HeroCrop } from "@/types/hero";
 
 /**
@@ -124,7 +125,7 @@ export const HERO_EPURE_DESKTOP_VISIBLE_SHARE = (941 / 995) * HERO_EPURE_CROP_WI
 export const HERO_CROP_PROFILES = {
   intemporel: { windowRatio: HERO_CROP_WINDOW_RATIO, minZoom: 0.85 },
   epure: { windowRatio: HERO_EPURE_CROP_WINDOW_RATIO, minZoom: 0.86 },
-} as const satisfies Record<"intemporel" | "epure", HeroCropProfile>;
+} as const satisfies Record<ArtisticFamily, HeroCropProfile>;
 
 /** Épure's automatic prepositioning: the top of the photo is kept (dossier
  * 13-L2 § 3.6), centred horizontally, at the cover zoom. */

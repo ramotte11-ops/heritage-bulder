@@ -90,6 +90,12 @@ import { saveSkinAction, saveSkinVariantAction } from "./hero-reveal-actions";
 import { loadMemorialComparisonAction } from "./comparison-actions";
 import { saveSectionVisibilityAction } from "./visibility-actions";
 import { composeMemorial } from "@/lib/memorial/composition/compose-memorial";
+import { offersAmbianceChoice } from "@/config/skins";
+import { hasUnpublishedChanges } from "@/lib/memorial/unpublished-changes";
+import { resolveStepStates } from "@/lib/builder/guided-flow/step-states";
+import { resolveTributeStage } from "@/lib/builder/guided-flow/tribute-stage";
+import { isJourneyStarted } from "@/lib/builder/guided-flow/resume-welcome";
+import { ResumeWelcome } from "@/components/builder/journey/ResumeWelcome";
 import { resolveVisibilityEntries } from "@/lib/memorial/visibility-entries";
 import { loadMemorialPreviewAction } from "./preview-actions";
 import { publishFromPreviewAction } from "./publication-actions";
@@ -432,6 +438,12 @@ export default async function BuilderMemorialPage({
     }
   }
   const journeyLocks = lockedJourneyScreens({ status, ceremonyAnnounced });
+  // UX-B — a voluntary return (the family space's links): the welcome, once
+  // something has been answered. Read here because it alone needs to know
+  // whether a published tribute holds changes to publish.
+  const returning = query.reprise === "1";
+  const unpublishedChanges =
+    returning && status === "published" ? await hasUnpublishedChanges(access.memorialId, access.ownerId) : null;
   const memorialSkinVariant = resumed.memorial.skinVariant;
   const memorialSkinId = resumed.memorial.skin;
   const saveVisibility = saveSectionVisibilityAction.bind(null, access.memorialId);
@@ -457,25 +469,20 @@ export default async function BuilderMemorialPage({
   // 13-L2-D — the actor whose collections are offered (server-side decision).
   const collectionActor = { ownerId: access.ownerId };
   const offeredCollections = builderCollectionChoices(memorialSkinId, collectionActor);
-  // 13-L2-E — the private Preview's comparison, only when both collections
-  // are offered: read-only, bound to the AUTHORIZED id and the other one.
-  const otherCollection = offeredCollections.length > 1 ? offeredCollections.find((id) => id !== memorialSkinId) : undefined;
-  const comparison =
-    otherCollection === undefined
-      ? null
-      : {
-          collection: otherCollection,
-          load: loadMemorialComparisonAction.bind(null, access.memorialId, otherCollection),
-        };
+  // 13-L2-E — the private Preview's comparisons: one per OTHER collection
+  // offered, read-only, bound to the AUTHORIZED id and that collection.
+  const otherCollections = offeredCollections.length > 1 ? offeredCollections.filter((id) => id !== memorialSkinId) : [];
+  const comparisons = otherCollections.map((collection) => ({
+    collection,
+    load: loadMemorialComparisonAction.bind(null, access.memorialId, collection),
+  }));
   // 13-L2-R1 — « Choisir cette collection » from the comparison: T08 opens
   // directly on the collection the family has just discovered. A display
   // claim only, honored solely for the reveal revision opened from the
-  // Preview and solely for the OTHER offered collection; it writes nothing
+  // Preview and solely for ANOTHER offered collection; it writes nothing
   // (the explicit confirmation, or « Annuler », still decides).
   const adoptedCollection =
-    fromPreview && query.etape === "reveal" && otherCollection !== undefined && query.collection === otherCollection
-      ? otherCollection
-      : undefined;
+    fromPreview && query.etape === "reveal" ? otherCollections.find((id) => id === query.collection) : undefined;
 
   function previewAvailable(content: MemorialContent): boolean {
     if (memorialLanguage === null || !heroRendererExists) return false;
@@ -492,12 +499,16 @@ export default async function BuilderMemorialPage({
     shown: NavigationState = resolveNavigation({ content: initialDraft.content, locks: journeyLocks }, HOME),
   ) {
     const { revising } = shown;
+    const progressOf = (content: MemorialContent) => heroStepProgress(content, readHero(content));
+    const journeySnapshot = journeyContent === null
+      ? null
+      : resolveJourney(journeyContent, revising, shown.reviewingSection, undefined, journeyLocks);
     return (
       <BuilderPreviewHost
         available={available}
         // Back from T08 opened from the Preview: the normal route reopens it.
         openOnArrival={shown.claim.preview && revising !== "reveal" && available}
-        comparison={comparison}
+        comparisons={comparisons}
         language={memorialLanguage}
         loadPreview={loadPreview}
         publish={publish}
@@ -511,11 +522,18 @@ export default async function BuilderMemorialPage({
         draftRevision={initialDraft.revision ?? 0}
         draftContent={journeyContent ?? initialDraft.content}
         journey={
-          journeyContent === null
+          journeyContent === null || journeySnapshot === null
             ? null
             : {
                 snapshot: {
-                  ...resolveJourney(journeyContent, revising, shown.reviewingSection, undefined, journeyLocks),
+                  ...journeySnapshot,
+                  states: resolveStepStates(journeyContent, { locks: journeyLocks }),
+                  ambianceChoice: offersAmbianceChoice(memorialSkinId),
+                  // Only the welcome shows it: elsewhere the changes to publish are not read.
+                  ...(returning ? { stage: resolveTributeStage(status, journeySnapshot.current, unpublishedChanges === true) } : {}),
+                  progressCredit: journeyLocks.length === 0
+                    ? 0
+                    : progressOf(routingContent(journeyContent, journeyLocks)) - progressOf(journeyContent),
                   review: shown.claim.intent === "review",
                   navigation: { claim: shown.claim, previous: shown.previous, next: shown.next },
                 },
@@ -904,6 +922,23 @@ export default async function BuilderMemorialPage({
       />,
       false,
     );
+  }
+
+  // UX-B — the welcome of a family that comes back: continue, edit, reread.
+  // It writes nothing. Its address is its own (`?reprise=1`), so a reload of
+  // any other screen never shows it.
+  if (returning && asked.claim.screen === null && !asked.claim.preview && status !== "archived") {
+    const content = resumed.draft.content;
+    if (isJourneyStarted(resolveJourney(content, null, null, undefined, journeyLocks))) {
+      return withPreview(
+        <ResumeWelcome
+          progress={heroStepProgress(routingContent(content, journeyLocks), readHero(content))}
+          name={readHero(content).displayName}
+        />,
+        previewAvailable(content),
+        content,
+      );
+    }
   }
 
   // UX-A — a position out of the normal progression: one answer, a whole

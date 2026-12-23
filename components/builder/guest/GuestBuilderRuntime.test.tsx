@@ -299,6 +299,7 @@ function completedDraft() {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "");
   window.sessionStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -459,14 +460,19 @@ describe("GuestBuilderRuntime", () => {
       A05: { status: "skipped" as const },
       A06: { status: "skipped" as const },
     }, "ceremony.programmeTitle"],
-  ] as const)("skips %s durably without deleting ceremony fields", async (step, titleKey, records, nextTitleKey) => {
-    const preservedCeremony = {
+  ] as const)("skips %s durably without touching the other ceremony fields", async (step, titleKey, records, nextTitleKey) => {
+    const stored = {
       date: "2027-04-12",
       time: "14:30",
       venueName: "Lieu conservé",
       address: "Adresse conservée",
       access: "Accès conservé",
       note: "Note conservée",
+    };
+    // The step itself holds nothing: « Passer » is only offered then.
+    const preservedCeremony = {
+      ...stored,
+      ...{ A05: { date: null, time: null }, A06: { venueName: null }, A07: { address: null, access: null } }[step],
     };
     const fixture = ceremonyDraft({ records, ceremony: preservedCeremony });
     const store = new MemoryStore(fixture.draft);
@@ -652,7 +658,7 @@ describe("GuestBuilderRuntime", () => {
     const concurrent = updateGuestDraftV3(store.value!, { now: "2026-10-26T10:04:00.000Z" });
     if (!concurrent.ok) throw new Error(concurrent.reason);
     store.value = concurrent.draft;
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "ceremony.skip") }));
+    fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
 
     await screen.findByText(translate("fr", "autosave.conflictTitle"));
     expect(store.value).toEqual(concurrent.draft);
@@ -853,7 +859,7 @@ describe("GuestBuilderRuntime", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("reloads A10-A12 autosaved text and Skip preserves it while stopping before A13", async () => {
+  it("reloads A10-A12 autosaved text and Continue preserves it while stopping before A13", async () => {
     const fixture = personSheetDraft();
     const store = new MemoryStore(fixture.draft);
     store.assets.set(fixture.asset.localId, fixture.asset);
@@ -868,14 +874,14 @@ describe("GuestBuilderRuntime", () => {
 
     render(<GuestBuilderRuntime {...props} />);
     expect(await screen.findByDisplayValue("Les longues tablées du dimanche.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: translate("fr", "personSheet.skip") }));
+    fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
 
     await screen.findByRole("heading", { name: translate("fr", "galleryStep.title") });
     expect(store.value!.content).toMatchObject({
       lovedThings: { text: "Les longues tablées du dimanche." },
       guidedFlow: {
         A10: { status: "skipped" },
-        A11: { status: "skipped" },
+        A11: { status: "completed" },
         A12: { status: "skipped" },
       },
     });
@@ -1783,6 +1789,51 @@ describe("GuestBuilderRuntime", () => {
       expect(store.value).toEqual(before);
       expect(store.value!.photos).toEqual(fixture.draft.photos);
       expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    describe("UX-B — the return welcome", () => {
+      const title = () => screen.queryByText(translate("fr", "resume.saved"));
+
+      it("a voluntary return to a started draft is welcomed; « Continuer » leads to the next question, nothing is written", async () => {
+        const fixture = postRevealDraft("no");
+        const store = new MemoryStore(fixture.draft);
+        store.assets.set(fixture.asset.localId, fixture.asset);
+        const before = structuredClone(store.value);
+        render(<GuestBuilderRuntime createStore={() => store} createId={() => "unused"} readArrival={() => "return"} />);
+
+        await screen.findByText(translate("fr", "resume.saved"));
+        fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${translate("fr", "resume.continue")}`) }));
+        await screen.findByRole("heading", { name: translate("fr", "ceremony.momentTitle") });
+        expect(title()).toBeNull();
+        expect(store.value).toEqual(before);
+      });
+
+      it("a reload keeps the screen the family was on", async () => {
+        const fixture = postRevealDraft("no");
+        const store = new MemoryStore(fixture.draft);
+        store.assets.set(fixture.asset.localId, fixture.asset);
+        render(<GuestBuilderRuntime createStore={() => store} createId={() => "unused"} readArrival={() => "stay"} />);
+        await screen.findByRole("heading", { name: translate("fr", "ceremony.momentTitle") });
+        expect(title()).toBeNull();
+      });
+
+      it("reloading the welcome keeps the welcome", async () => {
+        const fixture = postRevealDraft("no");
+        const store = new MemoryStore(fixture.draft);
+        store.assets.set(fixture.asset.localId, fixture.asset);
+        const first = render(<GuestBuilderRuntime createStore={() => store} createId={() => "unused"} readArrival={() => "return"} />);
+        await screen.findByText(translate("fr", "resume.saved"));
+        first.unmount();
+        render(<GuestBuilderRuntime createStore={() => store} createId={() => "unused"} readArrival={() => "stay"} />);
+        expect(await screen.findByText(translate("fr", "resume.saved"))).toBeTruthy();
+      });
+
+      it("a draft with no answer yet is never welcomed back", async () => {
+        const store = new MemoryStore(newDraft());
+        render(<GuestBuilderRuntime createStore={() => store} createId={() => "unused"} readArrival={() => "return"} />);
+        await screen.findAllByRole("heading");
+        expect(title()).toBeNull();
+      });
     });
 
     it("revises an earlier answer mid-flow and comes back to the screen where the family stopped", async () => {

@@ -58,7 +58,7 @@ function variantsShown(container: HTMLElement) {
 async function renderOpen(comparison: { load: () => Promise<unknown> } | null) {
   const loadPreview = vi.fn(async () => ({ status: "ready" as const, assembled: await assembled("light") }));
   const view = render(
-    <BuilderPreviewHost available language="fr" loadPreview={loadPreview} comparison={comparison as never}>
+    <BuilderPreviewHost available language="fr" loadPreview={loadPreview} comparisons={(comparison === null ? [] : [{ collection: "epure", ...comparison }]) as never}>
       <BuilderScreen progress={0.5}>
         <h1>Écran courant</h1>
       </BuilderScreen>

@@ -67,10 +67,25 @@ import {
   hasGuestJourney,
   resolveGuestJourney,
   resolveGuestNavigation,
+  resolveGuestStepStates,
 } from "@/lib/guest-draft/guest-journey";
+import { readGuestArrival, type GuestArrival } from "@/lib/guest-draft/guest-arrival";
+import { readEntry } from "@/lib/builder/use-history-guard";
+import { isJourneyStarted } from "@/lib/builder/guided-flow/resume-welcome";
+import { offersAmbianceChoice } from "@/config/skins";
+import { readHero } from "@/lib/memorial/hero";
+import { ResumeWelcome } from "@/components/builder/journey/ResumeWelcome";
 import { readGuestPosition, saveGuestPosition } from "@/lib/guest-draft/guest-position";
 import type { JourneyScreenId } from "@/lib/builder/guided-flow/journey";
-import { HOME, afterSave, type NavigationClaim, type NavigationState } from "@/lib/builder/guided-flow/navigation";
+import {
+  HOME,
+  afterSave,
+  parseNavigation,
+  pinNavigation,
+  serializeNavigation,
+  type NavigationClaim,
+  type NavigationState,
+} from "@/lib/builder/guided-flow/navigation";
 import type { LocalPhotoSnapshot } from "@/lib/media/local-photo";
 import { createUuidV4 } from "@/lib/browser/uuid-v4";
 import { GuestDurableSaveEntry } from "./GuestDurableSaveEntry";
@@ -92,8 +107,13 @@ type RuntimeState =
       heroReadUrl: string | null;
       /** UX-A — the position, by the engine the route reads from its URL. */
       view: NavigationState;
+      /** UX-B — the return welcome is shown over that position. */
+      welcome: boolean;
     }
   | { status: "error"; reason: string };
+
+/** The return welcome, as a history entry's position. */
+const WELCOME_POSITION = "accueil";
 
 /** The catalog screen shown: the revised one, else where the family stopped. */
 function shownScreen(draft: GuestDraftV3, view: NavigationState): JourneyScreenId | null {
@@ -115,6 +135,8 @@ export interface GuestBuilderRuntimeProps {
   /** QG 003 — « Réessayer » on a stuck or failed load (never destructive). */
   reload?: () => void;
   loadingTimeoutMs?: number;
+  /** UX-B — how the family arrived (a return is welcomed). */
+  readArrival?: () => GuestArrival;
 }
 
 /** QG 003 — after this, a still-loading draft shows a visible way out. */
@@ -182,6 +204,7 @@ export function GuestBuilderRuntime({
   revokeObjectUrl = defaultRevokeObjectUrl,
   reload = defaultReload,
   loadingTimeoutMs = GUEST_LOADING_TIMEOUT_MS,
+  readArrival = readGuestArrival,
 }: GuestBuilderRuntimeProps) {
   const [runtime, setRuntime] = useState<RuntimeState>({ status: "loading" });
   const draftRef = useRef<GuestDraftV3 | null>(null);
@@ -207,7 +230,13 @@ export function GuestBuilderRuntime({
       try {
         const draft = await loadOrCreateGuestDraft({ store, createId, now });
         // UX-A — a reload comes back to the screen the family was on.
-        const view = resolveGuestNavigation(draft, readGuestPosition(draft.draftId));
+        // UX-B — a voluntary return to a started draft is welcomed first.
+        // Reloaded, the welcome stays too: its history entry says so.
+        const returning = readArrival() === "return"
+          || readEntry(window.history.state).heritagePosition === WELCOME_POSITION;
+        const welcome = returning && hasGuestJourney(draft) && isJourneyStarted(resolveGuestJourney(draft));
+        if (welcome) saveGuestPosition(draft.draftId, HOME);
+        const view = resolveGuestNavigation(draft, welcome ? HOME : readGuestPosition(draft.draftId));
         // QG 003 — an unreadable Hero photo (seen on Chrome mobile) no longer
         // blocks the whole draft: the draft opens, and the step that needs
         // the photo shows the recovery screen instead.
@@ -231,7 +260,7 @@ export function GuestBuilderRuntime({
         heroPhotoRef.current = heroPhoto;
         heroReadUrlRef.current = heroReadUrl;
         claimRef.current = view.claim;
-        setRuntime({ status: "ready", store, draft, heroPhoto, heroReadUrl, view });
+        setRuntime({ status: "ready", store, draft, heroPhoto, heroReadUrl, view, welcome });
       } catch (error: unknown) {
         if (!active) return;
         setRuntime({
@@ -249,7 +278,7 @@ export function GuestBuilderRuntime({
         heroReadUrlRef.current = null;
       }
     };
-  }, [createId, createObjectUrl, createStore, now, revokeObjectUrl]);
+  }, [createId, createObjectUrl, createStore, now, readArrival, revokeObjectUrl]);
 
   const releasePreview = useCallback(() => {
     previewSessionRef.current?.release();
@@ -288,7 +317,7 @@ export function GuestBuilderRuntime({
       heroReadUrlRef.current = null;
     }
     setRuntime((current) => current.status === "ready"
-      ? { ...current, draft, heroPhoto, heroReadUrl, view }
+      ? { ...current, draft, heroPhoto, heroReadUrl, view, welcome: false }
       : current);
   }, [createObjectUrl, revokeObjectUrl]);
 
@@ -296,7 +325,18 @@ export function GuestBuilderRuntime({
   // saved.
   const finishStep = useCallback(() => show(afterSave), [show]);
 
-  const journeyMoves = useMemo<GuestJourneyMoves>(() => ({ navigate: show, finishStep }), [finishStep, show]);
+  /** Browser Back / Forward: the history entry's own position. */
+  const restore = useCallback((position: string) => {
+    show(() => parseNavigation(Object.fromEntries(new URLSearchParams(position))));
+    if (position === WELCOME_POSITION) {
+      setRuntime((current) => current.status === "ready" ? { ...current, welcome: true } : current);
+    }
+  }, [show]);
+
+  const journeyMoves = useMemo<GuestJourneyMoves>(
+    () => ({ navigate: show, finishStep, restore }),
+    [finishStep, restore, show],
+  );
 
   const previewClosed = useCallback(() => {
     releasePreview();
@@ -393,7 +433,7 @@ export function GuestBuilderRuntime({
     );
   }
 
-  const { draft, view } = runtime;
+  const { draft, view, welcome } = runtime;
   // QG 003 — never an empty screen: a step that cannot render shows the
   // recovery screen, whose one action reopens the Hero where it can.
   const recover = (
@@ -419,7 +459,8 @@ export function GuestBuilderRuntime({
   const journeyOn = hasGuestJourney(draft);
   const shown = journeyOn ? shownScreen(draft, view) : null;
   // The authenticated rule: from T08 on, never on a Reveal (T08, A03).
-  const previewAvailable = stage === "postRevealPending" && shown !== "reveal" && shown !== "announcementPreview";
+  const previewAvailable =
+    stage === "postRevealPending" && (welcome || (shown !== "reveal" && shown !== "announcementPreview"));
   const mediaOptions = (): GuestHeroMediaOptions => ({
     store: runtime.store,
     getDraft: () => {
@@ -433,7 +474,17 @@ export function GuestBuilderRuntime({
   });
 
   const screenId = stage === "language" || stage === "welcome" ? stage : shown;
+  const journey = journeyOn ? resolveGuestJourney(draft, view.revising, view.reviewingSection) : null;
   const screen = (() => {
+    if (welcome) {
+      return (
+        <ResumeWelcome
+          progress={guestHeroStepProgress(draft)}
+          name={readHero(draft.content).displayName}
+          ownerSpace={false}
+        />
+      );
+    }
     switch (screenId) {
       case "language":
         return (
@@ -454,6 +505,7 @@ export function GuestBuilderRuntime({
                   heroPhoto: heroPhotoRef.current,
                   heroReadUrl: heroReadUrlRef.current,
                   view: resolveGuestNavigation(saved.draft, HOME),
+                  welcome: false,
                 });
               }
               return saved.response;
@@ -502,7 +554,7 @@ export function GuestBuilderRuntime({
             content={draft.content}
             // 13-L2 — an anonymous visitor: the same server-side rule as a
             // signed-in family (Épure open to every family, PO 2026-12-15).
-            collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
+            collections={builderCollectionChoices(guestDraftSkin(draft), { ownerId: null })}
             localMedia={{
               photo: runtime.heroPhoto,
               progress: guestHeroStepProgress(draft),
@@ -533,8 +585,8 @@ export function GuestBuilderRuntime({
             language={draft.language!}
             content={draft.content}
             initialSkinVariant={draft.skinVariant ?? "light"}
-            collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
-            initialSkin={draft.skinId ?? "intemporel"}
+            collections={builderCollectionChoices(guestDraftSkin(draft), { ownerId: null })}
+            initialSkin={guestDraftSkin(draft)}
             localMedia={{
               photo: { ...runtime.heroPhoto, crop: runtime.heroPhoto.crop, readUrl: runtime.heroReadUrl },
               progress: guestHeroStepProgress(draft),
@@ -704,7 +756,7 @@ export function GuestBuilderRuntime({
   // Keyed like the route's revised screens (`revision-<id>`): a revised
   // screen always mounts fresh from the saved draft, and the host closes an
   // open Preview when the screen changes.
-  const screenKey = `${view.revising !== null ? "revision-" : ""}${screenId ?? "pause"}`;
+  const screenKey = welcome ? "resume" : `${view.revising !== null ? "revision-" : ""}${screenId ?? "pause"}`;
   const keyedScreen = isValidElement(screen) ? cloneElement(screen, { key: screenKey }) : screen;
 
   // The host renders the draft conflict notice inside its Builder wrapper.
@@ -717,18 +769,22 @@ export function GuestBuilderRuntime({
           loadPreview={loadPreview}
           onClosed={previewClosed}
           openOnArrival={view.claim.preview && view.revising !== "reveal" && previewAvailable}
-          localJourney={journeyOn && draft.language !== null
+          localJourney={journey !== null && draft.language !== null
             ? (content) => (
                 <GuestJourneyProvider
                   language={draft.language!}
                   snapshot={{
-                    ...resolveGuestJourney(draft, view.revising, view.reviewingSection),
+                    ...journey,
+                    states: resolveGuestStepStates(draft),
+                    ambianceChoice: offersAmbianceChoice(guestDraftSkin(draft)),
+                    stage: journey.current === null ? "finished" : "preparing",
                     review: view.claim.intent === "review",
                     navigation: { claim: view.claim, previous: view.previous, next: view.next },
                   }}
                   skinVariant={draft.skinVariant}
-                  collections={builderCollectionChoices(draft.skinId ?? "intemporel", { ownerId: null })}
+                  collections={builderCollectionChoices(guestDraftSkin(draft), { ownerId: null })}
                   returnToPreview={view.claim.preview && view.revising === "reveal"}
+                  position={welcome ? WELCOME_POSITION : serializeNavigation(pinNavigation(view.claim, journey.current))}
                   moves={journeyMoves}
                 >
                   {content}

@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { translate } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import {
   JOURNEY_SECTION_MEMORIAL_SECTION,
-  journeySectionForScreen,
   type JourneyScreenId,
   type JourneyScreenState,
   type JourneySection,
@@ -15,11 +14,13 @@ import type { SectionId } from "@/config/sections";
 import type { CollectionId } from "@/config/skins";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import { PendingActionLabel } from "../PendingActionLabel";
+import { sectionStepState, type StepState } from "@/lib/builder/guided-flow/step-states";
+import { PreviewEntryContext } from "../preview/BuilderPreviewHost";
 import { useJourney, type JourneyNavigation, type JourneyVisibility } from "./journey-context";
 import styles from "./JourneyEntry.module.css";
 
 /**
- * B03 — « Mon parcours »: a discreet, always-present control in the
+ * B03 / UX-B — the summary (« Sommaire »): a discreet, always-present control in the
  * Builder chrome (`BuilderScreen`) and the panel it opens.
  *
  * Opening the panel is purely local UI: no navigation, no write, the
@@ -31,14 +32,25 @@ import styles from "./JourneyEntry.module.css";
  * Renders nothing outside a journey provider (T01, the Welcome).
  */
 
-const STATUS_MARK: Record<JourneyScreenState["status"], string> = {
-  done: "✓",
-  current: "●",
-  toComplete: "◐",
-  upcoming: "○",
-  deferred: "?",
-  hidden: "–",
+const STATE_MARK: Record<StepState, string> = {
+  filled: "✓",
+  skipped: "↷",
+  toComplete: "○",
+  notApplicable: "–",
 };
+
+/** The real state of a screen; derived from its status when the host gives
+ * none (the QG demo). */
+function stepState(screen: JourneyScreenState, journey: JourneyNavigation): StepState {
+  const known = journey.snapshot.states?.[screen.id];
+  if (known !== undefined) return known;
+  if (screen.status === "hidden" || screen.status === "deferred") return "notApplicable";
+  return screen.status === "done" ? "filled" : "toComplete";
+}
+
+function revealScreen(journey: JourneyNavigation): JourneyScreenState | undefined {
+  return journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === "reveal");
+}
 
 /**
  * Mission 04-D — one move out of the screen at a time, whichever journey
@@ -86,7 +98,7 @@ type GuardedAction = (startTransition: (navigate: () => void) => void) => Promis
  * and do not use the transition (the guest runtime's resume, the QG
  * demo) keeps its historical behaviour: `onDone` right after the move.
  */
-function useGuardedNavigation(journey: JourneyNavigation, onDone?: () => void) {
+export function useGuardedNavigation(journey: JourneyNavigation, onDone?: () => void) {
   const [busy, startTransition] = useTransition();
   const [navigating, startNavigation] = useTransition();
   const [failed, setFailed] = useState(false);
@@ -155,7 +167,7 @@ function useGuardedNavigation(journey: JourneyNavigation, onDone?: () => void) {
   };
 }
 
-function PendingConfirm({
+export function PendingConfirm({
   journey,
   onStay,
   onLeave,
@@ -224,13 +236,84 @@ export function JourneyEntry() {
   );
 }
 
+/**
+ * UX-B — « Précédent » / « Suivant »: the neighbouring screen, within what
+ * the family is doing (the normal path, one rubrique, the rereading). What
+ * is typed is saved first; nothing is marked as treated. Absent when there
+ * is no such screen — the question left to complete is only passed by its
+ * own « Continuer » or « Passer ».
+ */
+export function JourneyMoves({ children }: { children: ReactNode }) {
+  const journey = useJourney();
+  const previous = journey?.goPrevious ?? null;
+  const next = journey?.goNext ?? null;
+  if (journey === null || (previous === null && next === null)) return <div className={styles.navRow}>{children}</div>;
+  return (
+    <JourneyMovesRow journey={journey} previous={previous} next={next}>
+      {children}
+    </JourneyMovesRow>
+  );
+}
+
+type Move = NonNullable<JourneyNavigation["goPrevious"]>;
+
+function JourneyMovesRow({
+  journey,
+  previous,
+  next,
+  children,
+}: {
+  journey: JourneyNavigation;
+  previous: Move | null;
+  next: Move | null;
+  children: ReactNode;
+}) {
+  const guard = useGuardedNavigation(journey);
+  const button = (key: "previous" | "next", move: Move) => (
+    <button
+      type="button"
+      className={styles.moveButton}
+      data-move={key}
+      onClick={() => guard.run(key, (startTransition) => move({ startTransition }))}
+      disabled={guard.busy}
+      aria-busy={guard.activeKey === key || undefined}
+    >
+      <svg className={styles.moveIcon} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d={key === "previous" ? "M10 3 5 8l5 5" : "M6 3l5 5-5 5"} />
+      </svg>
+      <span className={styles.moveLabel}>{translate(journey.language, `journey.${key}`)}</span>
+    </button>
+  );
+  return (
+    <>
+      <div className={styles.navRow}>
+        {previous !== null && button("previous", previous)}
+        {children}
+        {next !== null && button("next", next)}
+      </div>
+      {guard.waiting && <PendingConfirm journey={journey} onStay={guard.stay} onLeave={guard.leave} />}
+      {guard.failed && (
+        <p role="alert" className={styles.error}>
+          {translate(journey.language, "journey.saveFailed")}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Shown under the Builder's navigation row while a screen is open for
  * revision: what « Continuer » will do, and the way back without
  * changing anything. */
 export function JourneyRevisingNotice() {
   const journey = useJourney();
-  if (journey === null || journey.snapshot.revising === null) return null;
-  return <RevisingNotice journey={journey} />;
+  if (journey === null) return null;
+  if (journey.snapshot.revising !== null) return <RevisingNotice journey={journey} />;
+  // UX-B — the browser's Back is guarded on the normal path too.
+  return journey.backNavigationFailed ? (
+    <p role="alert" className={styles.error}>
+      {translate(journey.language, "journey.saveFailed")}
+    </p>
+  ) : null;
 }
 
 /** UX-A — what « Continuer » will really do from here. */
@@ -248,7 +331,8 @@ function RevisingNotice({ journey }: { journey: JourneyNavigation }) {
   const fromPreview = journey.returnToPreview === true;
   // Chef 03 / O05 — a step of the full review: said so, with the way out.
   const review = journey.snapshot.review;
-  const text = review ? "journey.fullReviewNotice" : fromPreview ? "journey.revisingFromPreview" : revisingText(journey);
+  const fromPreviewText = journey.snapshot.ambianceChoice === true ? "journey.revisingFromPreview" : "journey.revisingStyleFromPreview";
+  const text = review ? "journey.fullReviewNotice" : fromPreview ? fromPreviewText : revisingText(journey);
   const way: TranslationKey = review ? "journey.fullReviewFinish" : fromPreview ? "journey.backToPreview" : "journey.resume";
   return (
     <div className={styles.revising} data-full-review={review || undefined}>
@@ -282,7 +366,7 @@ function RevisingNotice({ journey }: { journey: JourneyNavigation }) {
   );
 }
 
-function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation; onClose: () => void }) {
+export function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation; onClose: () => void }) {
   const { language, snapshot } = journey;
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -325,9 +409,18 @@ function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation; onClos
       guard.run("resume", (startTransition) =>
         (snapshot.reviewingSection === null ? journey.resume : journey.finishReview)({ startTransition }),
       ),
+    editSection: (section) =>
+      guard.run(`section-${section}`, (startTransition) => journey.openSection!(section, { startTransition })),
     busy,
     pendingKey: guard.activeKey,
   };
+  const preview = useContext(PreviewEntryContext);
+  const { startReview } = journey;
+  const reveal = revealScreen(journey);
+  const toolLabel = styleToolLabel(journey);
+  const canChangeStyle = toolLabel !== null && reveal !== undefined && reveal.accessible && reveal.status !== "current" && snapshot.revising !== "reveal";
+  const canReread = startReview !== undefined && !snapshot.review && snapshot.sections.some((section) =>
+    section.screens.some((screen) => screen.accessible && screen.status !== "current"));
 
   return (
     <div className={styles.overlay} onClick={(event) => event.target === event.currentTarget && dismiss?.()}>
@@ -393,6 +486,45 @@ function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation; onClos
               </p>
             )}
 
+            {(canReread || canChangeStyle || preview !== null) && (
+              <div className={styles.tools}>
+                {canReread && (
+                  <PanelTool
+                    label="journey.fullReviewStart"
+                    journey={journey}
+                    busy={busy}
+                    pending={guard.activeKey === "fullReview"}
+                    onClick={() => guard.run("fullReview", (startTransition) => startReview({ startTransition }))}
+                  />
+                )}
+                {canChangeStyle && (
+                  <PanelTool
+                    label={toolLabel}
+                    journey={journey}
+                    busy={busy}
+                    pending={guard.activeKey === "style"}
+                    onClick={() =>
+                      guard.run("style", (startTransition) =>
+                        journey.openScreen("reveal", { returnHere: true, startTransition }),
+                      )
+                    }
+                  />
+                )}
+                {preview !== null && (
+                  <PanelTool
+                    label="preview.view"
+                    journey={journey}
+                    busy={busy}
+                    pending={false}
+                    onClick={() => {
+                      onClose();
+                      preview.open();
+                    }}
+                  />
+                )}
+              </div>
+            )}
+
             <ol className={styles.sections}>
               {snapshot.sections.map((section) => (
                 <SectionItem key={section.id} section={section} journey={journey} actions={actions} />
@@ -415,8 +547,39 @@ interface RowActions {
   /** `section`: the rubrique to come back to when it is not the screen's own. */
   review: (id: JourneyScreenId, section?: JourneySection) => void;
   resume: () => void;
+  /** Every question of a rubrique, one after the other. */
+  editSection: (section: JourneySection) => void;
   busy: boolean;
   pendingKey: string | null;
+}
+
+/** The way to T08, named after what the selected collection really offers. */
+function styleToolLabel(journey: JourneyNavigation): TranslationKey | null {
+  const severalStyles = (journey.collections ?? []).length > 1;
+  if (journey.snapshot.ambianceChoice === true) return severalStyles ? "journey.styleAndAmbiance" : "preview.changeAmbiance";
+  return severalStyles ? "hero.changeStyle" : null;
+}
+
+function PanelTool({
+  label,
+  journey,
+  busy,
+  pending,
+  onClick,
+}: {
+  label: TranslationKey;
+  journey: JourneyNavigation;
+  busy: boolean;
+  pending: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className={styles.actionButton} onClick={onClick} disabled={busy} aria-busy={pending || undefined}>
+      <PendingActionLabel pending={pending} pendingLabel={translate(journey.language, "common.pleaseWait")}>
+        {translate(journey.language, label)}
+      </PendingActionLabel>
+    </button>
+  );
 }
 
 /**
@@ -449,9 +612,15 @@ function SectionItem({
   // does not apply at all (the death notice after « Non » / « Plus tard »)
   // shows only its note and the way back to its question.
   const listed = section.screens.some((screen) => screen.status !== "hidden" && screen.status !== "deferred");
+  const states = section.screens.map((screen) => stepState(screen, journey));
+  // « Pas encore décidé » / « Plus tard » keeps its own word (Chef 03 / O04).
+  const state = section.status === "deferred" ? "deferred" : sectionStepState(states);
+  const editable = section.screens.filter((screen) => screen.accessible);
+  const canEditSection =
+    journey.openSection !== undefined && editable.length > 1 && editable.some((screen) => screen.status !== "current");
 
   return (
-    <li className={styles.section} data-status={section.status} data-section={section.id} data-open={open}>
+    <li className={styles.section} data-status={section.status} data-state={state} data-section={section.id} data-open={open}>
       <h3 className={styles.sectionHeading}>
         <button
           type="button"
@@ -465,10 +634,14 @@ function SectionItem({
             {hiddenFromMemorial && (
               <span className={styles.hiddenTag}>{translate(language, "journey.hiddenFromMemorial")}</span>
             )}
+            {/* Only the person's own rubrique is needed to publish. */}
+            {section.id !== "person" && state === "toComplete" && (
+              <span className={styles.optional}>{translate(language, "journey.optional")}</span>
+            )}
           </span>
           <span className={styles.sectionMeta}>
             <span className={styles.sectionStatus}>
-              {translate(language, `journey.sectionStatus.${section.status}` as TranslationKey)}
+              {translate(language, state === "deferred" ? "journey.sectionStatus.deferred" : `journey.state.${state}`)}
             </span>
             <svg className={styles.chevron} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
               <path d="M4 6l4 4 4-4" />
@@ -481,14 +654,37 @@ function SectionItem({
         {choice !== null && (
           <ChangeChoiceButton choice={choice} sectionTitle={title} journey={journey} actions={actions} />
         )}
+        {canEditSection && (
+          <button
+            type="button"
+            className={styles.actionButton}
+            data-edit-section={section.id}
+            onClick={() => actions.editSection(section.id)}
+            disabled={actions.busy}
+            aria-busy={actions.pendingKey === `section-${section.id}` || undefined}
+            aria-label={`${translate(language, "journey.editSection")} — ${title}`}
+          >
+            <PendingActionLabel
+              pending={actions.pendingKey === `section-${section.id}`}
+              pendingLabel={translate(language, "common.pleaseWait")}
+            >
+              {translate(language, "journey.editSection")}
+            </PendingActionLabel>
+          </button>
+        )}
         {listed && (
           <ul className={styles.screens}>
-            {section.screens.map((screen) => {
-              const label = translate(language, `journey.screen.${screen.id}` as TranslationKey);
+            {section.screens.map((screen, index) => {
+              const label = translate(
+                language,
+                screen.id === "reveal" && journey.snapshot.ambianceChoice !== true
+                  ? "journey.screen.revealStyle"
+                  : (`journey.screen.${screen.id}` as TranslationKey),
+              );
               return (
-                <li key={screen.id} className={styles.screen} data-status={screen.status} data-screen={screen.id}>
+                <li key={screen.id} className={styles.screen} data-status={screen.status} data-state={states[index]} data-screen={screen.id}>
                   <span className={styles.mark} aria-hidden="true">
-                    {STATUS_MARK[screen.status]}
+                    {STATE_MARK[states[index]]}
                   </span>
                   <span className={styles.screenLabel}>
                     {label}
@@ -748,6 +944,8 @@ function ScreenDetail({ screen, journey }: { screen: JourneyScreenState; journey
     );
   }
   if (screen.id !== "reveal" || screen.status !== "done" || journey.skinVariant === null) return null;
+  // Never an ambiance for a collection that ships only one.
+  if (journey.snapshot.ambianceChoice !== true) return null;
   return (
     <span className={styles.screenDetail} data-ambiance={journey.skinVariant}>
       {translate(journey.language, journey.skinVariant === "dark" ? "journey.ambiance.dark" : "journey.ambiance.light")}
@@ -765,72 +963,27 @@ function ScreenDetail({ screen, journey }: { screen: JourneyScreenState; journey
  * long as the server works, never a button that looks inert.
  * Renders nothing outside a journey, or while T08 is not reopenable.
  */
-export function ChangeAmbianceLink({ className }: { className?: string }) {
+export function ChangeAmbianceLink({
+  className,
+  ambianceChoice,
+}: {
+  className?: string;
+  /** The collection shown ships several ambiances. Otherwise only « Changer
+   * de style » is offered, and only when there is another style. */
+  ambianceChoice: boolean;
+}) {
   const journey = useJourney();
-  if (journey === null) return null;
+  if (journey === null || (!ambianceChoice && (journey.collections ?? []).length < 2)) return null;
   const reveal = journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === "reveal");
   if (reveal === undefined || !reveal.accessible || reveal.status === "current" || journey.snapshot.revising === "reveal") {
     return null;
   }
-  return <ChangeAmbianceAction journey={journey} className={className} />;
-}
-
-/**
- * 13-L2-D — « Changer de style »: from any screen, once T08 is done and
- * only when the server offers both collections, T08 opens for revision
- * (same guard and drained autosave as « Revoir »), marked with the
- * rubrique the family is in, so that confirming leads back to it. The
- * reveal itself compares the collections locally; « Annuler » writes
- * nothing. Never shown on T08 itself.
- */
-export function ChangeStyleLink({ className }: { className?: string }) {
-  const journey = useJourney();
-  if (journey === null) return null;
-  const offered = journey.collections ?? [];
-  if (!offered.includes("intemporel") || !offered.includes("epure")) return null;
-  const shown = journey.snapshot.revising ?? journey.snapshot.current;
-  if (shown === "reveal") return null;
-  const reveal = journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === "reveal");
-  if (reveal === undefined || !reveal.accessible || reveal.status !== "done") return null;
-  const section = journey.snapshot.reviewingSection ?? (shown === null ? undefined : journeySectionForScreen(shown));
-  return <ChangeStyleAction journey={journey} section={section} className={className} />;
-}
-
-function ChangeStyleAction({
-  journey,
-  section,
-  className,
-}: {
-  journey: JourneyNavigation;
-  section: JourneySection | undefined;
-  className?: string;
-}) {
-  const guard = useGuardedNavigation(journey);
-  const pending = guard.activeKey === "style";
   return (
-    <div className={styles.revising}>
-      <button
-        type="button"
-        className={className ?? styles.linkButton}
-        onClick={() =>
-          guard.run("style", (startTransition) =>
-            journey.openScreen("reveal", { ...(section === undefined ? {} : { section }), startTransition }),
-          )
-        }
-        disabled={guard.busy}
-        aria-busy={pending || undefined}
-      >
-        <PendingActionLabel pending={pending} pendingLabel={translate(journey.language, "common.pleaseWait")}>
-          {translate(journey.language, "hero.changeStyle")}
-        </PendingActionLabel>
-      </button>
-      {guard.waiting && <PendingConfirm journey={journey} onStay={guard.stay} onLeave={guard.leave} />}
-      {guard.failed && (
-        <p role="alert" className={styles.error}>
-          {translate(journey.language, "journey.saveFailed")}
-        </p>
-      )}
-    </div>
+    <ChangeAmbianceAction
+      journey={journey}
+      className={className}
+      label={ambianceChoice ? "preview.changeAmbiance" : "hero.changeStyle"}
+    />
   );
 }
 
@@ -888,7 +1041,15 @@ function AdoptCollectionAction({
   );
 }
 
-function ChangeAmbianceAction({ journey, className }: { journey: JourneyNavigation; className?: string }) {
+function ChangeAmbianceAction({
+  journey,
+  className,
+  label,
+}: {
+  journey: JourneyNavigation;
+  className?: string;
+  label: TranslationKey;
+}) {
   // The guard runs the navigation in its own transition (the mechanism
   // this control introduced, now shared by every guarded move).
   const guard = useGuardedNavigation(journey);
@@ -910,7 +1071,7 @@ function ChangeAmbianceAction({ journey, className }: { journey: JourneyNavigati
           pending={pending}
           pendingLabel={translate(journey.language, "common.pleaseWait")}
         >
-          {translate(journey.language, "preview.changeAmbiance")}
+          {translate(journey.language, label)}
         </PendingActionLabel>
       </button>
       {guard.waiting && <PendingConfirm journey={journey} onStay={guard.stay} onLeave={guard.leave} />}
@@ -936,7 +1097,12 @@ function ScreenStatusAndAction({
 }) {
   const { language, snapshot } = journey;
   const beingRevised = snapshot.revising === screen.id;
-  const status = translate(language, `journey.status.${beingRevised ? "current" : screen.status}` as TranslationKey);
+  const state = stepState(screen, journey);
+  const here = beingRevised || (screen.status === "current" && snapshot.revising === null);
+  const status = translate(
+    language,
+    here ? "journey.status.current" : screen.status === "deferred" ? "journey.status.deferred" : `journey.state.${state}`,
+  );
 
   let action = null;
   if (screen.status === "current" && snapshot.revising !== null) {
@@ -976,9 +1142,9 @@ function ScreenStatusAndAction({
     );
   }
 
-  // A finished step's ✓ says « Terminée » already: the word stays for
-  // screen readers only, so the open block reads light (PO).
-  const quiet = screen.status === "done" && !beingRevised;
+  // A filled step's ✓ says so already: the word stays for screen readers
+  // only, so the open block reads light (PO).
+  const quiet = state === "filled" && !here;
   return (
     <span className={styles.statusAndAction}>
       <span className={quiet ? styles.srOnly : styles.status}>{status}</span>

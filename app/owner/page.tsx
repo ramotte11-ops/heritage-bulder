@@ -8,6 +8,9 @@ import { createServerMediaEngineDeps } from "@/lib/media/server-media-engine";
 import type { HeritageActor } from "@/lib/auth/heritage-actor";
 import { selectTribute, type FamilyTribute } from "@/lib/owner/family-space";
 import { loadFamilySpace } from "@/lib/owner/load-family-space";
+import { loadTributeStages, type TributeCardStage } from "@/lib/owner/load-tribute-stages";
+import { SupabaseDraftRepository } from "@/lib/adapters/supabase/draft-repository";
+import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 import { loadTributePhotos, type FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
 import { getPendingContributionCounts } from "@/lib/memorial/contributions/family-contribution-actions";
 import { familyCommerceRuntime } from "@/lib/commerce/family/runtime";
@@ -96,6 +99,16 @@ async function loadCommerce(ownerId: string | null, tributes: readonly FamilyTri
   return new Map(entries.filter((entry) => entry !== null));
 }
 
+/** UX-B — finished preparations and changes to publish; never blocks the space. */
+async function loadStages(ownerId: string | null, tributes: readonly FamilyTribute[]): Promise<Map<string, TributeCardStage>> {
+  if (ownerId === null) return new Map();
+  try {
+    return await loadTributeStages(new SupabaseDraftRepository(await createServerSupabaseClient()), ownerId, tributes);
+  } catch {
+    return new Map();
+  }
+}
+
 export default async function OwnerPage(
   {
     searchParams = Promise.resolve({}),
@@ -117,13 +130,15 @@ export default async function OwnerPage(
     if (selected === null) {
       view = { status: "none" };
     } else {
-      const [attentions, photos, contributions, commerce] = await Promise.all([
+      const ownerId = space.actor.owner?.id ?? null;
+      const [attentions, photos, contributions, commerce, stages] = await Promise.all([
         loadAttentions(space.repository, selected.id),
         loadPhotos(space.actor, tributes),
         loadContributionsSummary(selected.id),
-        loadCommerce(space.actor.owner?.id ?? null, tributes),
+        loadCommerce(ownerId, tributes),
+        loadStages(ownerId, tributes),
       ]);
-      view = { status: "tributes", tributes, photos, selected, attentions, contributions, ...(commerce === undefined ? {} : { commerce }) };
+      view = { status: "tributes", tributes, photos, selected, attentions, contributions, stages, ...(commerce === undefined ? {} : { commerce }) };
     }
   } else {
     view = { status: space.status };

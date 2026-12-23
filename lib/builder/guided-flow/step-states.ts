@@ -19,7 +19,7 @@ import {
 } from "./journey";
 
 /**
- * UX-A — what each step really holds, for the statuses UX-B will show:
+ * UX-A — what each step really holds, the statuses the summary shows (UX-B):
  *
  * - `filled`: treated, and something is stored;
  * - `skipped`: treated, and nothing is stored;
@@ -29,8 +29,7 @@ import {
  *
  * Read from the CONTENT, not from the record's word alone: a venue typed
  * then passed is stored and may be published, so it is `filled`; a venue
- * validated then emptied is `skipped`. « Mon parcours » still shows
- * `JourneyScreenStatus`, unchanged.
+ * validated then emptied is `skipped`.
  */
 export type StepState = "filled" | "skipped" | "toComplete" | "notApplicable";
 
@@ -93,4 +92,16 @@ export function resolveStepStates(
       return [id, (holds?.[id] ?? HOLDS[id]?.(content) ?? true) ? "filled" : "skipped"];
     }),
   ) as Record<JourneyScreenId, StepState>;
+}
+
+/**
+ * UX-B — one status for a whole rubrique. `notApplicable` screens do not
+ * count; a rubrique passed in full reads `skipped`, one real answer makes
+ * it `filled`, and anything left to do reads `toComplete`.
+ */
+export function sectionStepState(states: readonly StepState[]): StepState {
+  const applicable = states.filter((state) => state !== "notApplicable");
+  if (applicable.length === 0) return "notApplicable";
+  if (applicable.includes("toComplete")) return "toComplete";
+  return applicable.includes("filled") ? "filled" : "skipped";
 }

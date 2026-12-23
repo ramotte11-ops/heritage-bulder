@@ -43,6 +43,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("UX-B — tribute stage on the card", () => {
+  it.each([
+    ["in_preparation", "finished", "Terminé, non publié"],
+    ["published", "publishedWithChanges", "Publié, avec des modifications à publier"],
+  ] as const)("%s + %s", (state, stage, label) => {
+    render(<TributeCard tribute={{ ...tribute, state }} photo={null} language="fr" notes={[]} stage={stage} />);
+    expect(screen.getByText(label)).toBeTruthy();
+  });
+});
+
 describe("tribute visibility controls", () => {
   it("only offers actions enabled by the server, on the matching card", () => {
     const submitAction = vi.fn(async () => "confirmed" as const);
@@ -53,7 +63,7 @@ describe("tribute visibility controls", () => {
     rerender(<TributeCard tribute={{ ...tribute, state: "voluntarily_withdrawn" }} photo={null} language="fr" notes={[]} visibility={{ operation: "restore", submitAction }} />);
     expect(screen.getByText("Privé")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Voir l’hommage" })).toBeNull();
-    expect(screen.getAllByRole("link").some((link) => link.getAttribute("href") === "/builder/tribute")).toBe(true);
+    expect(screen.getAllByRole("link").some((link) => link.getAttribute("href") === "/builder/tribute?reprise=1")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /Gérer l’hommage/ }));
     fireEvent.click(screen.getByRole("button", { name: "Remettre en ligne" }));
     expect(screen.getByRole("dialog", { name: "Remettre votre hommage en ligne ?" })).toBeTruthy();
