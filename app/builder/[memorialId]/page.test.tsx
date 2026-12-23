@@ -1988,7 +1988,7 @@ describe("BuilderMemorialPage — granted access", () => {
     });
   });
 
-  describe("A00 — the death-notice choice (after identity, before the Hero)", () => {
+  describe("A00 — the death-notice choice (after the short phrase, before the photo)", () => {
     const HERO_PHOTO = {
       mediaId: "cccccccc-cccc-4ccc-8ccc-000000000001",
       crop: { focalX: 0.5, focalY: 0.5, zoom: 1 },
@@ -2019,8 +2019,8 @@ describe("BuilderMemorialPage — granted access", () => {
       resumeBuilderSession.mockResolvedValue({ status: "resumable", memorial, draft: version });
     }
 
-    it("renders AnnouncementChoiceStep right after identity, before the Hero phrase, for an announcement memorial", async () => {
-      const version = draft({ T04: { status: "skipped" } });
+    it("renders AnnouncementChoiceStep right after the short phrase, before the photo, for an announcement memorial", async () => {
+      const version = draft({ T04: { status: "skipped" }, T05: { status: "skipped" } });
       resumeWith(CONFIGURED_MEMORIAL, version);
 
       const result = await callPage();
@@ -2033,7 +2033,7 @@ describe("BuilderMemorialPage — granted access", () => {
     });
 
     it("wires its persist to saveDraftAction, bound to the AUTHORIZED memorialId", async () => {
-      resumeWith(CONFIGURED_MEMORIAL, draft({ T04: { status: "skipped" } }));
+      resumeWith(CONFIGURED_MEMORIAL, draft({ T04: { status: "skipped" }, T05: { status: "skipped" } }));
 
       const result = await callPage();
       await result.props.persist({ guidedFlow: { A00: { status: "completed", answer: "no" } } });
@@ -2055,7 +2055,7 @@ describe("BuilderMemorialPage — granted access", () => {
       async (editorialContext) => {
         resumeWith(
           { ...LANGUAGE_AND_CONTEXT_CHOSEN_BUT_OTHERWISE_UNCONFIGURED, editorialContext },
-          draft({ T04: { status: "skipped" } }),
+          draft({ T04: { status: "skipped" }, T05: { status: "skipped" } }),
         );
 
         const result = await callPage();
@@ -3526,9 +3526,9 @@ describe("BuilderMemorialPage — granted access", () => {
       it("?apres= gives the NEXT screen, computed from the stored draft — a reload shows the same step", async () => {
         resumeWith(REAL_DRAFT);
         const first = await callPageRaw(MEMORIAL_ID, { parcours: "revue", apres: "identity" });
-        expect(snapshotOf(first)).toMatchObject({ revising: "announcementChoice", review: true });
+        expect(snapshotOf(first)).toMatchObject({ revising: "phrase", review: true });
         const reloaded = await callPageRaw(MEMORIAL_ID, { parcours: "revue", apres: "identity" });
-        expect(snapshotOf(reloaded).revising).toBe("announcementChoice");
+        expect(snapshotOf(reloaded).revising).toBe("phrase");
         expect(reloaded.props.children.type).toBe(first.props.children.type);
       });
 

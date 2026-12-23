@@ -4,8 +4,7 @@ import { useState } from "react";
 import { useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import type { MemorialContent } from "@/types/memorial";
-import type { TranslationKey } from "@/lib/i18n/keys";
-import { translate } from "@/lib/i18n/translate";
+import { translate, translateWith } from "@/lib/i18n/translate";
 import { useAutosave } from "@/lib/builder/use-autosave";
 import { useRevisionedDraftPersist, type DraftSaveTransport } from "@/lib/builder/draft-revision";
 import { HERO_SHORT_PHRASE_MAX_CHARS } from "@/lib/memorial/hero";
@@ -15,7 +14,6 @@ import {
   readHeroForEditing,
   writeShortPhrase,
 } from "@/lib/builder/guided-flow/hero-step";
-import { readAnnouncementChoice } from "@/lib/builder/guided-flow/announcement-choice-step";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
 import { PrimaryButton } from "./PrimaryButton";
@@ -42,16 +40,6 @@ interface HeroPhraseStepProps {
  * mission). A separate page from PAGE A on purpose (mission brief
  * section 6): identity is a fact, this is an intention, and the two
  * deserve their own moment rather than being crammed onto one screen.
- *
- * ## Wording depends on A00, never the model
- *
- * The title/subtitle read from `hero.phraseTitle{Announcement,
- * Remembrance}` / `hero.phraseSubtitle{Announcement,Remembrance}` —
- * A00's answer (B02-L2: "yes" → the announcement wording, "no"/"later"
- * → the remembrance wording) only ever selects WHICH translation key to read,
- * never changes what gets written (`shortPhrase`, always — mission
- * brief section 7). No `AnnouncementHero`/`RemembranceHero` type exists
- * anywhere in this codebase.
  *
  * ## Never blocks, never fakes a phrase
  *
@@ -115,15 +103,6 @@ export function HeroPhraseStep({
     );
   }
 
-  // A00: the announcement wording ("partager avec l'annonce") only when a
-  // notice is actually planned — "Non"/"Plus tard" read the remembrance
-  // wording (validated by the QG). A00 always precedes this page.
-  const announcementWording = readAnnouncementChoice(content) === "yes";
-  const titleKey: TranslationKey = announcementWording ? "hero.phraseTitleAnnouncement" : "hero.phraseTitleRemembrance";
-  const subtitleKey: TranslationKey = announcementWording
-    ? "hero.phraseSubtitleAnnouncement"
-    : "hero.phraseSubtitleRemembrance";
-
   const progress = progressOverride ?? heroStepProgress(content, read.hero);
 
   return (
@@ -132,8 +111,8 @@ export function HeroPhraseStep({
       status={<AutosaveIndicator language={language} state={autosaveState} onRetry={retryAutosave} />}
     >
       <div className={styles.copy}>
-        <h1 className={styles.title}>{translate(language, titleKey)}</h1>
-        <p className={styles.subtitle}>{translate(language, subtitleKey)}</p>
+        <h1 className={styles.title}>{translate(language, "hero.phraseTitle")}</h1>
+        <p className={styles.subtitle}>{translate(language, "hero.phraseSubtitle")}</p>
       </div>
 
       <form className={styles.form} onSubmit={handleSubmit}>
@@ -142,9 +121,16 @@ export function HeroPhraseStep({
           defaultValue={read.hero.shortPhrase ?? ""}
           maxLength={HERO_SHORT_PHRASE_MAX_CHARS}
           disabled={isSubmitting}
-          aria-label={translate(language, titleKey)}
+          aria-label={translate(language, "hero.phraseTitle")}
+          aria-describedby="hero-phrase-hint"
           onChange={(event) => handleChange(event.target.value)}
         />
+        <p id="hero-phrase-hint" className={styles.hint}>
+          {translateWith(language, "hero.phraseHint", {
+            count: String(read.hero.shortPhrase?.length ?? 0),
+            max: String(HERO_SHORT_PHRASE_MAX_CHARS),
+          })}
+        </p>
 
         <div className={screenStyles.ctaWrap}>
           <PrimaryButton

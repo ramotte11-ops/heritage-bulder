@@ -38,7 +38,7 @@
 .textarea {
   width: 100%;
   box-sizing: border-box;
-  min-height: 108px;
+  min-height: 84px;
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--heritage-border-soft);
   border-radius: var(--heritage-radius-control);
@@ -63,4 +63,11 @@
 .error {
   font-size: 0.875rem;
   color: var(--heritage-state-error-text);
+}
+
+.hint {
+  margin-top: calc(var(--heritage-space-md) * -1);
+  font-size: 0.8125rem;
+  text-align: center;
+  color: var(--heritage-text-secondary);
 }

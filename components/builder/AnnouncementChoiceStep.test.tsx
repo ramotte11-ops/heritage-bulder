@@ -45,27 +45,22 @@ const KEYS: TranslationKey[] = [
   "announcementChoice.subtitle",
   "announcementChoice.yesTitle",
   "announcementChoice.yesDescription",
-  "announcementChoice.noTitle",
-  "announcementChoice.noDescription",
   "announcementChoice.laterTitle",
   "announcementChoice.laterDescription",
   "announcementChoice.changeLater",
 ];
 
 describe("AnnouncementChoiceStep — content", () => {
-  it("shows the validated French question, explanation, three cards and the hint", () => {
+  it("shows the validated French question, explanation, two cards and the hint", () => {
     renderStep();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-      "Souhaitez-vous également publier une annonce de décès ?",
+      "Souhaitez-vous préparer une annonce de décès ?",
     );
-    expect(
-      screen.getByText("L'annonce permet d'informer vos proches du décès. Elle est facultative et peut être ajoutée plus tard."),
-    ).toBeTruthy();
-    expect(screen.getByText("Je souhaite préparer une annonce de décès.")).toBeTruthy();
-    expect(screen.getByText("Je souhaite créer uniquement l'hommage pour le moment.")).toBeTruthy();
-    expect(screen.getByText("Je préfère décider ultérieurement.")).toBeTruthy();
+    expect(screen.getByText("Elle informe vos proches du décès. Elle est facultative.")).toBeTruthy();
+    expect(screen.getByText("Vous l'écrirez juste après le portrait.")).toBeTruthy();
+    expect(screen.getByText("Je n'ai pas encore décidé.")).toBeTruthy();
     expect(screen.getByText("Vous pourrez modifier votre choix ultérieurement.")).toBeTruthy();
-    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
   });
 
   it.each(LANGUAGES)("is fully translated in %s", (language) => {
@@ -87,7 +82,7 @@ describe("AnnouncementChoiceStep — selection", () => {
 
   it.each([
     ["yes", { status: "completed", answer: "yes" }, /^Oui/],
-    ["no", { status: "completed", answer: "no" }, /^Non/],
+    ["no", { status: "completed", answer: "no" }, /^Plus tard/],
     ["later", { status: "skipped", answer: "later" }, /^Plus tard/],
   ] as const)("restores a recorded %s when the screen is shown again", (_answer, record, label) => {
     const content = { ...AFTER_IDENTITY, guidedFlow: { T04: { status: "skipped" }, A00: record } } as unknown as MemorialContent;
@@ -99,7 +94,6 @@ describe("AnnouncementChoiceStep — selection", () => {
 describe("AnnouncementChoiceStep — Continue", () => {
   it.each([
     [/Oui/, { status: "completed", answer: "yes" }],
-    [/Non/, { status: "completed", answer: "no" }],
     [/Plus tard/, { status: "skipped", answer: "later" }],
   ] as const)("saves the chosen answer (%s) on top of the draft, then refreshes", async (label, record) => {
     const persist = renderStep();
@@ -113,9 +107,24 @@ describe("AnnouncementChoiceStep — Continue", () => {
     expect(saved.hero).toEqual((AFTER_IDENTITY as Record<string, unknown>).hero);
   });
 
+  it.each([
+    [/Plus tard/, { status: "completed", answer: "no" }],
+    [/Oui/, { status: "completed", answer: "yes" }],
+  ] as const)("UX-C — an earlier « Non » is rewritten only by another answer (%s)", async (label, record) => {
+    const content = {
+      ...AFTER_IDENTITY,
+      guidedFlow: { T04: { status: "skipped" }, A00: { status: "completed", answer: "no" } },
+    } as unknown as MemorialContent;
+    const persist = renderStep(content);
+    fireEvent.click(screen.getByLabelText(label));
+    fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
+    await vi.waitFor(() => expect(persist).toHaveBeenCalled());
+    expect((persist.mock.calls[0][0] as { guidedFlow: Record<string, unknown> }).guidedFlow.A00).toEqual(record);
+  });
+
   it("on a failed save: shows the generic error and never moves on", async () => {
     renderStep(AFTER_IDENTITY, vi.fn().mockRejectedValue(new Error("network")));
-    fireEvent.click(screen.getByLabelText(/Non/));
+    fireEvent.click(screen.getByLabelText(/Plus tard/));
     fireEvent.click(screen.getByRole("button", { name: /Continuer/ }));
 
     await vi.waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Une erreur est survenue."));

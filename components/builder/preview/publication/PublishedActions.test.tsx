@@ -17,7 +17,7 @@ function setClipboard(writeText: ((text: string) => Promise<void>) | undefined) 
 
 /** T2-UX lot 3 — UX-10: the success screen's ways out. */
 describe("PublishedActions", () => {
-  it("opens the public tribute in a new tab, keeps « Revenir à la création » and adds the family space", () => {
+  it("opens the public tribute in a new tab, keeps « Retour à la création » and adds the family space", () => {
     const back = vi.fn();
     render(<PublishedActions language="fr" publicSlug="abc123def456" onBackToCreation={back} />);
     const view = screen.getByRole("link", { name: /Voir mon hommage/ });
@@ -26,7 +26,7 @@ describe("PublishedActions", () => {
     expect(view.getAttribute("rel")).toBe("noopener noreferrer");
     expect(view.textContent).toContain("(s’ouvre dans un nouvel onglet)");
     expect(screen.getByRole("link", { name: "Retour à mon espace famille" }).getAttribute("href")).toBe("/owner");
-    fireEvent.click(screen.getByRole("button", { name: "Revenir à la création" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retour à la création" }));
     expect(back).toHaveBeenCalledOnce();
   });
 
@@ -79,6 +79,6 @@ describe("PublishedActions", () => {
     expect(screen.queryByRole("link", { name: /Voir mon hommage/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Copier l’adresse" })).toBeNull();
     expect(screen.getByRole("link", { name: "Retour à mon espace famille" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Revenir à la création" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Retour à la création" })).toBeTruthy();
   });
 });

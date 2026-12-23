@@ -253,7 +253,7 @@ describe("guest Builder local runtime", () => {
     updated = updateGuestDraftV3(current, { content: identity.content, now: T1 });
     if (!updated.ok) throw new GuestBuilderRuntimeError(updated.reason);
     current = updated.draft;
-    expect(resolveGuestBuilderStage(current)).toBe("announcementChoice");
+    expect(resolveGuestBuilderStage(current)).toBe("phrase");
 
     const announcement = commitA00(current.content, "no");
     if (!announcement.ok) throw new Error(announcement.reason);

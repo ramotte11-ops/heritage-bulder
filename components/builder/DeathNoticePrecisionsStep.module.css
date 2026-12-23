@@ -38,7 +38,7 @@
 .fieldsList {
   display: flex;
   flex-direction: column;
-  gap: var(--heritage-space-md);
+  gap: var(--heritage-space-sm);
 }
 
 .addAction {
@@ -78,6 +78,12 @@
   font-weight: 600;
   font-size: 0.875rem;
   color: var(--heritage-text-primary);
+}
+
+.fieldHint {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--heritage-text-secondary);
 }
 
 .textarea {

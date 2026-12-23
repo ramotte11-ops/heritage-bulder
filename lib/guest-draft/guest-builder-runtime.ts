@@ -125,8 +125,8 @@ export function resolveGuestBuilderStage(draft: GuestDraftV3): GuestBuilderStage
   if (draft.language === null) return "language";
   if (needsWelcome(null, draft.content)) return "welcome";
   if (needsPageA(draft.content)) return "identity";
-  if (needsA00(draft.content)) return "announcementChoice";
   if (needsPageB(draft.content)) return "phrase";
+  if (needsA00(draft.content)) return "announcementChoice";
   if (!isGuestHeroPhotoComplete(draft)) return "heroPhoto";
   if (!isGuestHeroCropComplete(draft)) return "heroCrop";
   if (!isGuestHeroRevealComplete(draft)) return "heroReveal";

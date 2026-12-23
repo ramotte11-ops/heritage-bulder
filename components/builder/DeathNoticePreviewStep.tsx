@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useStepDetour, useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import type { Skin, SkinVariant } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
+import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate } from "@/lib/i18n/translate";
 import { resolveSkinRuntime } from "@/lib/memorial/skin-runtime";
 import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
@@ -77,8 +78,8 @@ interface DeathNoticePreviewStepProps {
  *
  * Avis de décès V2 — integration: the Memorial zone below is now the
  * validated `DeathNoticeV2` (the same renderer the assembled Memorial
- * uses for `deathNotice`), at its default `page` heading level — A03
- * has no Hero above it. Everything else on this screen is unchanged.
+ * uses for `deathNotice`), at its `section` heading level under this
+ * screen's own title (UX-C). Everything else on this screen is unchanged.
  * The notes below about `DeathNoticeIntemporel` (V1, kept registered
  * for rollback) describe the layout decision, which V2 follows as is:
  * full-bleed, its width capped only by its own stylesheet.
@@ -104,8 +105,8 @@ interface DeathNoticePreviewStepProps {
  *      published page or a future Live Preview. Nothing here (this
  *      component's own CSS) sets a width, background, or padding on it.
  *   2. A slim, visually distinct Builder strip above (progress) and
- *      below (the three Builder-only controls: "Modifier l'annonce",
- *      "Modifier les précisions", "Continuer") — capped at a modest
+ *      below (« Continuer », then « Modifier mon avis de décès » and its two
+ *      parts) — capped at a modest
  *      reading width of its own (`DeathNoticePreviewStep.module.css`'s
  *      own `.builderBar`/`.builderControls`), which never reaches into
  *      or resizes the Memorial above/below it.
@@ -158,6 +159,8 @@ export function DeathNoticePreviewStep({
   const openStep = useStepDetour();
   const [pendingAction, setPendingAction] = useState<"announcement" | "precisions" | "continue" | null>(null);
   const [submitError, setSubmitError] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const editChoicesId = useId();
   const isSubmitting = pendingAction !== null;
 
   const heroRead = readHeroForEditing(content);
@@ -263,39 +266,22 @@ export function DeathNoticePreviewStep({
     stepDone();
   }
 
+  const editChoice = (action: "announcement" | "precisions", label: TranslationKey, edit: () => Promise<void>) => (
+    <button
+      type="button"
+      className={styles.editChoice}
+      disabled={isSubmitting}
+      aria-busy={pendingAction === action || undefined}
+      onClick={() => void edit()}
+    >
+      <PendingActionLabel pending={pendingAction === action} pendingLabel={translate(language, "common.pleaseWait")}>
+        {translate(language, label)}
+      </PendingActionLabel>
+    </button>
+  );
+  const title = <h1 className={styles.title}>{translate(language, "deathNotice.noticeTitle")}</h1>;
   const controls = (
     <form className={styles.builderControls} onSubmit={handleSubmit}>
-      <div className={styles.editLinks}>
-        <button
-          type="button"
-          className={styles.editLink}
-          disabled={isSubmitting}
-          aria-busy={pendingAction === "announcement" || undefined}
-          onClick={() => void handleEditAnnouncement()}
-        >
-          <PendingActionLabel
-            pending={pendingAction === "announcement"}
-            pendingLabel={translate(language, "common.pleaseWait")}
-          >
-            {translate(language, "deathNotice.editAnnouncement")}
-          </PendingActionLabel>
-        </button>
-        <button
-          type="button"
-          className={styles.editLink}
-          disabled={isSubmitting}
-          aria-busy={pendingAction === "precisions" || undefined}
-          onClick={() => void handleEditPrecisions()}
-        >
-          <PendingActionLabel
-            pending={pendingAction === "precisions"}
-            pendingLabel={translate(language, "common.pleaseWait")}
-          >
-            {translate(language, "deathNotice.editPrecisions")}
-          </PendingActionLabel>
-        </button>
-      </div>
-
       <div className={styles.ctaWrap}>
         <PrimaryButton
           type="submit"
@@ -305,6 +291,24 @@ export function DeathNoticePreviewStep({
         >
           {translate(language, renderer === null ? "deathNotice.reviewedContinue" : "common.continue")}
         </PrimaryButton>
+      </div>
+
+      {/* One way to modify the notice; it leads to either of its two parts. */}
+      <div className={styles.editZone}>
+        <button
+          type="button"
+          className={styles.editLink}
+          disabled={isSubmitting}
+          aria-expanded={choosing}
+          aria-controls={editChoicesId}
+          onClick={() => setChoosing((value) => !value)}
+        >
+          {translate(language, "deathNotice.editNotice")}
+        </button>
+        <div id={editChoicesId} hidden={!choosing} className={styles.editChoices}>
+          {editChoice("announcement", "deathNotice.editNoticeText", handleEditAnnouncement)}
+          {editChoice("precisions", "deathNotice.editNoticeDetails", handleEditPrecisions)}
+        </div>
       </div>
 
       {submitError && (
@@ -321,6 +325,7 @@ export function DeathNoticePreviewStep({
     const dates = formatHeroDateRange(hero.birth, hero.death, language);
     return (
       <BuilderScreen progress={progress}>
+        {title}
         <p role="alert" className={styles.unavailable}>
           {translate(language, "deathNotice.previewSkinUnavailable")}
         </p>
@@ -351,6 +356,7 @@ export function DeathNoticePreviewStep({
             Builder strip only: the Avis itself is unchanged. */}
         <div className={`${styles.builderNav} ${playfairDisplay.variable} ${inter.variable}`}>
           <BuilderScreenNav />
+          {title}
         </div>
       </div>
 
@@ -360,6 +366,7 @@ export function DeathNoticePreviewStep({
           deathNotice={deathNoticeRead.deathNotice}
           language={language}
           skinVariant={skinVariant}
+          headingLevel="section"
         />
       ) : (
         <DeathNoticeV2
@@ -367,6 +374,7 @@ export function DeathNoticePreviewStep({
           deathNotice={deathNoticeRead.deathNotice}
           language={language}
           skinVariant={skinVariant}
+          headingLevel="section"
         />
       )}
 

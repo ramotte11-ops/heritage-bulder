@@ -196,7 +196,7 @@ const COMMANDS: Command[] = [
       const harness = mount(<BuilderScreenNav />, { snapshot: resolveJourney(PARTIAL, "identity") });
       openPanel();
       openBlock("L'annonce de décès");
-      return { harness, control: () => screen.getByRole("button", { name: "Continuer ici" }) };
+      return { harness, control: () => screen.getByRole("button", { name: /^Continuer ici/ }) };
     },
   },
   {
@@ -263,14 +263,14 @@ const COMMANDS: Command[] = [
     inPanel: false,
     url: "/builder/m-1?etape=reveal&rubrique=person&apercu=1",
     start() {
-      const harness = mount(<ChangeAmbianceLink ambianceChoice />, { snapshot: resolveJourney(PARTIAL) });
+      const harness = mount(<ChangeAmbianceLink kind="ambiance" />, { snapshot: resolveJourney(PARTIAL) });
       return { harness, control: () => screen.getByRole("button", { name: "Changer l'ambiance" }) };
     },
   },
 ];
 
 function expectBusy(control: HTMLElement) {
-  expect(control.textContent).toBe("Un instant…");
+  expect(control.textContent).toContain("Un instant…");
   expect(control.getAttribute("aria-busy")).toBe("true");
   expect(control).toHaveProperty("disabled", true);
   expect(within(control).getByRole("status").textContent).toBe("Un instant…");
@@ -369,7 +369,7 @@ describe("Mission 04-D — one move at a time across the journey controls", () =
   it("« Changer l'ambiance » in flight: « Reprendre mon parcours depuis le début » starts nothing", async () => {
     const harness = mount(
       <>
-        <ChangeAmbianceLink ambianceChoice />
+        <ChangeAmbianceLink kind="ambiance" />
         <FullReviewEntry />
       </>,
       { snapshot: resolveJourney(DONE) },
@@ -473,7 +473,6 @@ describe("Mission 04-D — FR / EN / ES", () => {
     fireEvent.click(screen.getByRole("button", { name: review }));
     await harness.releaseDrain();
     const button = screen.getByRole("button", { name: review });
-    expect(button.textContent).toBe(wait);
     expect(within(button).getByRole("status").textContent).toBe(wait);
     expect(dialog()).not.toBeNull();
     await harness.arrive();

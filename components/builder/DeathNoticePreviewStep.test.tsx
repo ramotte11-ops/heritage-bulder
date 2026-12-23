@@ -144,10 +144,11 @@ describe("DeathNoticePreviewStep — Avis de décès V2, the validated renderer"
     expect(children[children.length - 1].tagName).toBe("FORM");
   });
 
-  it("A03 has no Hero above it: the Avis title is the page's <h1>, the name an <h2>", () => {
+  it("UX-C — the screen is titled « Votre avis de décès »; the Avis keeps its own title and name below it", () => {
     render(<DeathNoticePreviewStep {...baseProps()} />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Avis de décès");
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Jean Dupont");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Votre avis de décès");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Avis de décès");
+    expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Jean Dupont");
   });
 
   /* jsdom has no layout: this pins the one rule that keeps V2 from
@@ -159,11 +160,15 @@ describe("DeathNoticePreviewStep — Avis de décès V2, the validated renderer"
     expect(css).toMatch(/\.page > \[data-heritage-skin\]\s*\{\s*align-self: stretch;\s*\}/);
   });
 
-  it("keeps the three Builder controls", () => {
+  it("UX-C — two commands, « Continuer » and « Modifier mon avis de décès », which leads to both texts", () => {
     render(<DeathNoticePreviewStep {...baseProps()} />);
-    expect(screen.getByRole("button", { name: "Modifier l'annonce" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Modifier les précisions" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Continuer" })).toBeTruthy();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Continuer", "Modifier mon avis de décès"]);
+    const edit = screen.getByRole("button", { name: "Modifier mon avis de décès" });
+    expect(edit.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(edit);
+    expect(edit.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Le texte de l'annonce" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Les précisions facultatives" })).toBeTruthy();
   });
 });
 
@@ -173,14 +178,13 @@ describe("DeathNoticePreviewStep — the skin guard (mission brief section 11)",
     expect(screen.getByText("Jean Dupont")).toBeTruthy();
   });
 
-  it("L7-B — renders the real Épure renderer for the epure skin, with the three controls, and validates", async () => {
+  it("L7-B — renders the real Épure renderer for the epure skin, with its controls, and validates", async () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     const { container } = render(<DeathNoticePreviewStep {...baseProps({ skin: "epure", persist })} />);
     expect(screen.getByTestId("death-notice-epure")).toBeTruthy();
     expect(container.querySelector('[data-testid="death-notice-v2"]')).toBeNull();
     expect(container.querySelector("main")!.children).toContain(container.querySelector('[data-heritage-skin="epure"]'));
-    expect(screen.getByRole("button", { name: "Modifier l'annonce" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Modifier les précisions" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Modifier mon avis de décès" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
     expect(persist.mock.calls[0][0].guidedFlow.A03.status).toBe("completed");
@@ -210,8 +214,8 @@ describe("DeathNoticePreviewStep — the skin guard (mission brief section 11)",
   it("L7-B — unavailable renderer: both edits stay, and going on is an explicit confirmation, never « Continuer »", async () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<DeathNoticePreviewStep {...baseProps({ skin: "musulman", persist })} />);
-    expect(screen.getByText("Modifier l'annonce")).toBeTruthy();
-    expect(screen.getByText("Modifier les précisions")).toBeTruthy();
+    expect(screen.getByText("Le texte de l'annonce")).toBeTruthy();
+    expect(screen.getByText("Les précisions facultatives")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Continuer" })).toBeNull();
     expect(persist).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "J'ai relu mes textes, continuer" }));
@@ -226,12 +230,12 @@ describe("DeathNoticePreviewStep — the skin guard (mission brief section 11)",
   });
 });
 
-describe("DeathNoticePreviewStep — 'Modifier l'annonce' / 'Modifier les précisions' (mission brief section 10)", () => {
+describe("DeathNoticePreviewStep — « Modifier mon avis de décès » (mission brief section 10)", () => {
   it("reopens A01 and persists, without deleting the family's own text", async () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<DeathNoticePreviewStep {...baseProps({ persist })} />);
 
-    fireEvent.click(screen.getByText("Modifier l'annonce"));
+    fireEvent.click(screen.getByText("Le texte de l'annonce"));
 
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
     const [persistedContent] = persist.mock.calls[0];
@@ -246,7 +250,7 @@ describe("DeathNoticePreviewStep — 'Modifier l'annonce' / 'Modifier les préci
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<DeathNoticePreviewStep {...baseProps({ persist })} />);
 
-    fireEvent.click(screen.getByText("Modifier les précisions"));
+    fireEvent.click(screen.getByText("Les précisions facultatives"));
 
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));
     const [persistedContent] = persist.mock.calls[0];

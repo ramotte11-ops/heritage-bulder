@@ -11,7 +11,8 @@ import styles from "./BuilderPreviewHost.module.css";
  * progress/autosave zone (QG Q4). Renders nothing at all — no reserved
  * space — outside a `BuilderPreviewHost`, before T08, for a skin with no
  * Hero renderer, and on the Reveal screens (the host decides all of
- * that; this control only reads it).
+ * that; this control only reads it). Why it did not open is said by
+ * `PreviewEntryMessages`, under the navigation row.
  */
 export function PreviewEntry() {
   const entry = useContext(PreviewEntryContext);
@@ -19,28 +20,25 @@ export function PreviewEntry() {
   const { language, busy, open, registerButton } = entry;
 
   return (
-    <div className={styles.entry}>
-      <button
-        ref={registerButton}
-        type="button"
-        className={styles.entryButton}
-        aria-label={busy ? translate(language, "preview.loading") : undefined}
-        aria-busy={busy}
-        disabled={busy}
-        onClick={open}
-      >
-        <span aria-hidden={busy || undefined}>
-          <PendingActionLabel pending={busy} pendingLabel={translate(language, "preview.loading")}>
-            {translate(language, "preview.view")}
-          </PendingActionLabel>
-        </span>
-      </button>
-      <PreviewEntryMessages />
-    </div>
+    <button
+      ref={registerButton}
+      type="button"
+      className={styles.entryButton}
+      aria-label={busy ? translate(language, "preview.loading") : undefined}
+      aria-busy={busy}
+      disabled={busy}
+      onClick={open}
+    >
+      <span aria-hidden={busy || undefined}>
+        <PendingActionLabel pending={busy} pendingLabel={translate(language, "preview.loading")}>
+          {translate(language, "preview.view")}
+        </PendingActionLabel>
+      </span>
+    </button>
   );
 }
 
-/** Why the Preview did not open — also shown by the return welcome. */
+/** Why the Preview did not open — under the navigation row and in the return welcome. */
 export function PreviewEntryMessages() {
   const entry = useContext(PreviewEntryContext);
   if (entry === null) return null;

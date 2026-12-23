@@ -155,7 +155,7 @@ describe("MemorialCards — measurement: no card is ever truncated", () => {
     expect(card(container, "story").style.getPropertyValue("--oy")).toBe("400px");
   });
 
-  it("in the Builder Preview, the sticky « Revenir à la création » bar is accounted for", () => {
+  it("in the Builder Preview, the sticky « Retour à la création » bar is accounted for", () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
       if (this.hasAttribute("data-bar")) return 42;
       return heights[this.getAttribute("data-memorial-section") ?? ""] ?? 0;

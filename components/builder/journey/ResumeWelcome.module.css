@@ -52,6 +52,25 @@
   opacity: 0.7;
 }
 
+/* Beyond the three intentions: a plain link. */
+.other {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  border: none;
+  background: none;
+  font-family: var(--heritage-font-family-sans);
+  color: var(--heritage-accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.1875rem;
+  cursor: pointer;
+}
+
+.other:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
 .label {
   font-weight: 600;
   font-size: 0.9375rem;

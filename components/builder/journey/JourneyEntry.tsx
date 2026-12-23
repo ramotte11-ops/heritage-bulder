@@ -5,6 +5,7 @@ import { translate } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import {
   JOURNEY_SECTION_MEMORIAL_SECTION,
+  journeySectionForScreen,
   type JourneyScreenId,
   type JourneyScreenState,
   type JourneySection,
@@ -301,6 +302,28 @@ function JourneyMovesRow({
   );
 }
 
+/**
+ * UX-C — where the family is: the rubrique of the screen shown and, away
+ * from the normal path, whether it is being modified or reread. Discreet,
+ * above the screen's own title; absent when no screen is being answered.
+ */
+export function JourneyPlace() {
+  const journey = useJourney();
+  const screen = journey?.snapshot.revising ?? journey?.snapshot.current ?? null;
+  if (journey === null || screen === null) return null;
+  const { language, snapshot } = journey;
+  // The question that decides of the death notice belongs to it for the
+  // family, wherever the summary lists it.
+  const section = screen === "announcementChoice" ? "deathNotice" : journeySectionForScreen(screen);
+  const mode = snapshot.review ? "reread" : snapshot.revising !== null ? "edit" : null;
+  return (
+    <p className={styles.place} data-journey-place={section} data-journey-mode={mode ?? "create"}>
+      <span>{translate(language, `journey.section.${section}` as TranslationKey)}</span>
+      {mode !== null && <span className={styles.mode}>{translate(language, `journey.mode.${mode}`)}</span>}
+    </p>
+  );
+}
+
 /** Shown under the Builder's navigation row while a screen is open for
  * revision: what « Continuer » will do, and the way back without
  * changing anything. */
@@ -331,15 +354,14 @@ function RevisingNotice({ journey }: { journey: JourneyNavigation }) {
   const fromPreview = journey.returnToPreview === true;
   // Chef 03 / O05 — a step of the full review: said so, with the way out.
   const review = journey.snapshot.review;
-  const fromPreviewText = journey.snapshot.ambianceChoice === true ? "journey.revisingFromPreview" : "journey.revisingStyleFromPreview";
-  const text = review ? "journey.fullReviewNotice" : fromPreview ? fromPreviewText : revisingText(journey);
+  const text = review ? "journey.fullReviewNotice" : fromPreview ? "journey.revisingFromPreview" : revisingText(journey);
   const way: TranslationKey = review ? "journey.fullReviewFinish" : fromPreview ? "journey.backToPreview" : "journey.resume";
   return (
     <div className={styles.revising} data-full-review={review || undefined}>
       <p className={styles.revisingText}>{translate(journey.language, text)}</p>
       <button
         type="button"
-        className={styles.linkButton}
+        className={styles.quietLink}
         onClick={() => guard.run("resume", (startTransition) => journey.resume({ startTransition }))}
         disabled={guard.busy}
         aria-busy={guard.activeKey === "resume" || undefined}
@@ -488,6 +510,18 @@ export function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation;
 
             {(canReread || canChangeStyle || preview !== null) && (
               <div className={styles.tools}>
+                {preview !== null && (
+                  <PanelTool
+                    label="preview.view"
+                    journey={journey}
+                    busy={busy}
+                    pending={false}
+                    onClick={() => {
+                      onClose();
+                      preview.open();
+                    }}
+                  />
+                )}
                 {canReread && (
                   <PanelTool
                     label="journey.fullReviewStart"
@@ -508,18 +542,6 @@ export function JourneyPanel({ journey, onClose }: { journey: JourneyNavigation;
                         journey.openScreen("reveal", { returnHere: true, startTransition }),
                       )
                     }
-                  />
-                )}
-                {preview !== null && (
-                  <PanelTool
-                    label="preview.view"
-                    journey={journey}
-                    busy={busy}
-                    pending={false}
-                    onClick={() => {
-                      onClose();
-                      preview.open();
-                    }}
                   />
                 )}
               </div>
@@ -651,13 +673,36 @@ function SectionItem({
       </h3>
       <div id={contentId} hidden={!open}>
         {noteKey !== null && <p className={styles.hiddenNote}>{translate(language, noteKey)}</p>}
+        {section.screens.some((screen) => screen.locked) && (
+          <p className={styles.lockedNote} data-locked-note="">
+            <RowIcon kind="locked" />
+            {translate(language, "journey.lockedAfterPublication")}
+          </p>
+        )}
         {choice !== null && (
           <ChangeChoiceButton choice={choice} sectionTitle={title} journey={journey} actions={actions} />
+        )}
+        {listed && (
+          <ul className={styles.screens}>
+            {section.screens.map((screen, index) => {
+              const label = translate(
+                language,
+                screen.id === "reveal" && journey.snapshot.ambianceChoice !== true
+                  ? "journey.screen.revealStyle"
+                  : (`journey.screen.${screen.id}` as TranslationKey),
+              );
+              return (
+                <li key={screen.id} className={styles.screen} data-status={screen.status} data-state={states[index]} data-screen={screen.id}>
+                  <ScreenRow screen={screen} state={states[index]} label={label} journey={journey} actions={actions} />
+                </li>
+              );
+            })}
+          </ul>
         )}
         {canEditSection && (
           <button
             type="button"
-            className={styles.actionButton}
+            className={styles.quietLink}
             data-edit-section={section.id}
             onClick={() => actions.editSection(section.id)}
             disabled={actions.busy}
@@ -671,30 +716,6 @@ function SectionItem({
               {translate(language, "journey.editSection")}
             </PendingActionLabel>
           </button>
-        )}
-        {listed && (
-          <ul className={styles.screens}>
-            {section.screens.map((screen, index) => {
-              const label = translate(
-                language,
-                screen.id === "reveal" && journey.snapshot.ambianceChoice !== true
-                  ? "journey.screen.revealStyle"
-                  : (`journey.screen.${screen.id}` as TranslationKey),
-              );
-              return (
-                <li key={screen.id} className={styles.screen} data-status={screen.status} data-state={states[index]} data-screen={screen.id}>
-                  <span className={styles.mark} aria-hidden="true">
-                    {STATE_MARK[states[index]]}
-                  </span>
-                  <span className={styles.screenLabel}>
-                    {label}
-                    <ScreenDetail screen={screen} journey={journey} />
-                  </span>
-                  <ScreenStatusAndAction screen={screen} label={label} journey={journey} actions={actions} />
-                </li>
-              );
-            })}
-          </ul>
         )}
       </div>
     </li>
@@ -926,14 +947,7 @@ function FullReviewAction({
 /** T08's row, once T08 is done: the ambiance actually saved
  * (`memorials.skin_variant`), so the family sees which one they chose. */
 function ScreenDetail({ screen, journey }: { screen: JourneyScreenState; journey: JourneyNavigation }) {
-  // Chef 03 / O04 — after publication: said, never a « Revoir » that fails.
-  if (screen.locked) {
-    return (
-      <span className={styles.screenDetail} data-locked="true">
-        {translate(journey.language, "journey.lockedAfterPublication")}
-      </span>
-    );
-  }
+  if (screen.locked) return null;
   // Chef 03 / O03 — repères not confirmed yet: say they are not in the
   // memorial, so « À compléter » is never a mystery.
   if (screen.pendingConfirmation) {
@@ -965,15 +979,15 @@ function ScreenDetail({ screen, journey }: { screen: JourneyScreenState; journey
  */
 export function ChangeAmbianceLink({
   className,
-  ambianceChoice,
+  kind,
 }: {
   className?: string;
-  /** The collection shown ships several ambiances. Otherwise only « Changer
-   * de style » is offered, and only when there is another style. */
-  ambianceChoice: boolean;
+  /** « Ambiance » — the host shows it only for a collection shipping
+   * several; « Collection » — only when there is another one to choose. */
+  kind: "ambiance" | "collection";
 }) {
   const journey = useJourney();
-  if (journey === null || (!ambianceChoice && (journey.collections ?? []).length < 2)) return null;
+  if (journey === null || (kind === "collection" && (journey.collections ?? []).length < 2)) return null;
   const reveal = journey.snapshot.sections.flatMap((section) => section.screens).find((screen) => screen.id === "reveal");
   if (reveal === undefined || !reveal.accessible || reveal.status === "current" || journey.snapshot.revising === "reveal") {
     return null;
@@ -982,7 +996,8 @@ export function ChangeAmbianceLink({
     <ChangeAmbianceAction
       journey={journey}
       className={className}
-      label={ambianceChoice ? "preview.changeAmbiance" : "hero.changeStyle"}
+      label={kind === "ambiance" ? "preview.ambiance" : "preview.collection"}
+      name={kind === "ambiance" ? "preview.changeAmbiance" : undefined}
     />
   );
 }
@@ -1045,10 +1060,13 @@ function ChangeAmbianceAction({
   journey,
   className,
   label,
+  name,
 }: {
   journey: JourneyNavigation;
   className?: string;
   label: TranslationKey;
+  /** The full name read by screen readers, when the label is shortened. */
+  name?: TranslationKey;
 }) {
   // The guard runs the navigation in its own transition (the mechanism
   // this control introduced, now shared by every guarded move).
@@ -1066,6 +1084,7 @@ function ChangeAmbianceAction({
         }
         disabled={guard.busy}
         aria-busy={pending || undefined}
+        aria-label={name === undefined || pending ? undefined : translate(journey.language, name)}
       >
         <PendingActionLabel
           pending={pending}
@@ -1084,71 +1103,94 @@ function ChangeAmbianceAction({
   );
 }
 
-function ScreenStatusAndAction({
+/** A pencil, a padlock: decorative, always beside words. */
+function RowIcon({ kind }: { kind: "edit" | "locked" }) {
+  return (
+    <svg className={styles.rowIcon} viewBox="0 0 16 16" aria-hidden="true" focusable="false" data-icon={kind}>
+      <path
+        d={
+          kind === "edit"
+            ? "M3 13l.6-2.7 7.2-7.2a1.2 1.2 0 0 1 1.7 0l.4.4a1.2 1.2 0 0 1 0 1.7l-7.2 7.2L3 13zM9.8 4.1l2.1 2.1"
+            : "M4 7.5h8v5.5H4zM5.5 7.5V5.3a2.5 2.5 0 0 1 5 0v2.2"
+        }
+      />
+    </svg>
+  );
+}
+
+/**
+ * UX-C — one answer of the summary: the whole line opens it, a pencil says
+ * so. A line that opens nothing (being answered, to come, not planned) is
+ * plain text; a line locked since publication carries a padlock, explained
+ * once for the rubrique (`journey.lockedAfterPublication`).
+ */
+function ScreenRow({
   screen,
+  state,
   label,
   journey,
   actions,
 }: {
   screen: JourneyScreenState;
+  state: StepState;
   label: string;
   journey: JourneyNavigation;
   actions: RowActions;
 }) {
   const { language, snapshot } = journey;
+  const aboutId = useId();
   const beingRevised = snapshot.revising === screen.id;
-  const state = stepState(screen, journey);
   const here = beingRevised || (screen.status === "current" && snapshot.revising === null);
+  const resumes = screen.status === "current" && snapshot.revising !== null;
+  const opens = !resumes && screen.accessible && screen.status !== "current" && !beingRevised;
   const status = translate(
     language,
     here ? "journey.status.current" : screen.status === "deferred" ? "journey.status.deferred" : `journey.state.${state}`,
   );
-
-  let action = null;
-  if (screen.status === "current" && snapshot.revising !== null) {
-    action = (
-      <button
-        type="button"
-        className={styles.actionButton}
-        onClick={actions.resume}
-        disabled={actions.busy}
-        aria-busy={actions.pendingKey === "resume" || undefined}
-      >
-        <PendingActionLabel
-          pending={actions.pendingKey === "resume"}
-          pendingLabel={translate(language, "common.pleaseWait")}
-        >
-          {translate(language, "journey.continueHere")}
-        </PendingActionLabel>
-      </button>
-    );
-  } else if (screen.accessible && screen.status !== "current" && !beingRevised) {
-    action = (
-      <button
-        type="button"
-        className={styles.actionButton}
-        onClick={() => actions.review(screen.id)}
-        disabled={actions.busy}
-        aria-busy={actions.pendingKey === screen.id || undefined}
-        aria-label={`${translate(language, "journey.review")} — ${label}`}
-      >
-        <PendingActionLabel
-          pending={actions.pendingKey === screen.id}
-          pendingLabel={translate(language, "common.pleaseWait")}
-        >
-          {translate(language, "journey.review")}
-        </PendingActionLabel>
-      </button>
-    );
-  }
-
-  // A filled step's ✓ says so already: the word stays for screen readers
+  // A filled answer's ✓ says so already: the word stays for screen readers
   // only, so the open block reads light (PO).
   const quiet = state === "filled" && !here;
+  const pending = actions.pendingKey === (resumes ? "resume" : screen.id);
+
+  const content = (
+    <>
+      <span className={styles.mark} aria-hidden="true">
+        {STATE_MARK[state]}
+      </span>
+      <span className={styles.screenLabel}>
+        {label}
+        <span id={aboutId}>
+          <ScreenDetail screen={screen} journey={journey} />
+          <span className={quiet || resumes ? styles.srOnly : styles.status}> {status}</span>
+        </span>
+      </span>
+      <span className={styles.rowEnd}>
+        <PendingActionLabel pending={pending} pendingLabel={translate(language, "common.pleaseWait")}>
+          {resumes && translate(language, "journey.continueHere")}
+          {opens && <RowIcon kind="edit" />}
+          {screen.locked && (
+            <>
+              <RowIcon kind="locked" />
+              <span className={styles.srOnly}>{translate(language, "journey.locked")}</span>
+            </>
+          )}
+        </PendingActionLabel>
+      </span>
+    </>
+  );
+
+  if (!opens && !resumes) return <div className={styles.row}>{content}</div>;
   return (
-    <span className={styles.statusAndAction}>
-      <span className={quiet ? styles.srOnly : styles.status}>{status}</span>
-      {action}
-    </span>
+    <button
+      type="button"
+      className={styles.row}
+      onClick={resumes ? actions.resume : () => actions.review(screen.id)}
+      disabled={actions.busy}
+      aria-busy={pending || undefined}
+      aria-label={`${translate(language, resumes ? "journey.continueHere" : "journey.review")} — ${label}`}
+      aria-describedby={aboutId}
+    >
+      {content}
+    </button>
   );
 }

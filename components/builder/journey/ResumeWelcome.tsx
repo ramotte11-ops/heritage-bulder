@@ -23,6 +23,7 @@ import styles from "./ResumeWelcome.module.css";
  * tribute's stage: the next rubrique while it is being prepared, the
  * Preview (where « Publier » lives) once the path is finished or when a
  * published tribute holds changes to publish, the summary once published.
+ * The Preview is reachable from here as soon as the host offers it.
  */
 export function ResumeWelcome({
   progress,
@@ -38,6 +39,9 @@ export function ResumeWelcome({
   if (journey === null) return null;
   return <Welcome journey={journey} progress={progress} name={name} ownerSpace={ownerSpace} />;
 }
+
+/** The three main intentions; what follows them is a plain link. */
+const INTENTIONS = 3;
 
 type ChoiceId = "continue" | "edit" | "reread" | "preview";
 
@@ -59,6 +63,7 @@ function Welcome({
   const stage = snapshot.stage ?? null;
   const published = stage === "published" || stage === "publishedWithChanges";
   const next = snapshot.current;
+  const canContinue = next !== null;
 
   const hints: Record<ChoiceId, string> = {
     continue:
@@ -69,12 +74,7 @@ function Welcome({
           }),
     edit: translate(language, "resume.editHint"),
     reread: translate(language, "resume.rereadHint"),
-    preview: translate(
-      language,
-      stage === "publishedWithChanges"
-        ? "resume.previewChangesHint"
-        : published ? "resume.previewPublishedHint" : "resume.previewFinishedHint",
-    ),
+    preview: stage === "publishedWithChanges" ? translate(language, "resume.previewChangesHint") : "",
   };
   const labels: Record<ChoiceId, TranslationKey> = {
     continue: published ? "resume.continuePublished" : "resume.continue",
@@ -83,7 +83,9 @@ function Welcome({
     preview:
       stage === "publishedWithChanges"
         ? "resume.previewChanges"
-        : published ? "resume.previewPublished" : ownerSpace ? "resume.previewFinished" : "resume.previewFinishedGuest",
+        : published || canContinue
+          ? "resume.previewPublished"
+          : ownerSpace ? "resume.previewFinished" : "resume.previewFinishedGuest",
   };
   const run: Record<ChoiceId, () => void> = {
     continue: () => guard.run("continue", (startTransition) => journey.finishReview({ startTransition })),
@@ -92,14 +94,13 @@ function Welcome({
     preview: () => preview?.open(),
   };
 
-  // The Preview is not offered while the main photo or the ambiance is
-  // missing: the summary then leads to them.
-  const canPreview = preview !== null && stage !== "preparing";
-  const canContinue = next !== null;
+  // The host offers no Preview while the main photo or the ambiance is
+  // missing; from then on, it is always one gesture away.
+  const canPreview = preview !== null;
   const canReread = startReview !== undefined;
   const order: readonly ChoiceId[] = published
     ? stage === "publishedWithChanges" ? ["preview", "edit", "reread", "continue"] : ["edit", "reread", "preview", "continue"]
-    : canContinue ? ["continue", "edit", "reread"] : ["preview", "edit", "reread"];
+    : canContinue ? ["continue", "edit", "reread", "preview"] : ["preview", "edit", "reread"];
   const available: Record<ChoiceId, boolean> = { continue: canContinue, edit: true, reread: canReread, preview: canPreview };
   const choices = order.filter((id) => available[id]);
 
@@ -119,12 +120,13 @@ function Welcome({
 
       <ul className={styles.choices}>
         {choices.map((id, index) => {
+          const other = index >= INTENTIONS;
           const pending = guard.activeKey === id || (id === "preview" && preview?.busy === true);
           return (
             <li key={id}>
               <button
                 type="button"
-                className={`${styles.choice} ${index === 0 ? styles.primary : ""}`}
+                className={other ? styles.other : `${styles.choice} ${index === 0 ? styles.primary : ""}`}
                 data-resume-choice={id}
                 onClick={run[id]}
                 disabled={guard.busy || preview?.busy === true}
@@ -136,7 +138,7 @@ function Welcome({
                     {translate(language, labels[id])}
                   </PendingActionLabel>
                 </span>
-                {hints[id] !== "" && <span className={styles.hint}>{hints[id]}</span>}
+                {!other && hints[id] !== "" && <span className={styles.hint}>{hints[id]}</span>}
               </button>
             </li>
           );

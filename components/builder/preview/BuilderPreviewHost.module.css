@@ -15,38 +15,39 @@
   background: var(--heritage-surface-page);
 }
 
-/* QG Q4 — a thin sticky bar holding "Revenir à la création". */
+/* UX-C — the compact, sticky bar: « Retour » on the left, « Collection »
+ * and « Ambiance » on the right, on one line. */
 .bar {
   position: sticky;
   top: 0;
   z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-  padding: 0.5rem 1rem;
+  padding: 0.25rem 0.75rem;
   background: var(--heritage-surface-page);
   border-bottom: 1px solid var(--heritage-border-soft);
 }
 
-/*
- * 13-L6 R01/R06 — the bar's actions and « Voir l'aperçu » are real buttons:
- * light secondary pills (card surface, soft border, discreet picto), and one
- * primary action (olive, the PrimaryButton's own tokens) where a choice is
- * made. Same identity as the Builder's existing controls; no new palette.
- */
+.commands {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.commands > :first-child {
+  margin-right: auto;
+}
+
 .back,
 .entryButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  min-height: 2.5rem;
-  padding: 0.45rem 1rem;
-  border: 1px solid var(--heritage-border-selected);
-  border-radius: var(--heritage-radius-pill);
-  background: var(--heritage-surface-card);
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.625rem;
+  border: none;
+  border-radius: var(--heritage-radius-control);
+  background: none;
   font-family: var(--heritage-font-family-sans);
   font-weight: 600;
   font-size: 0.875rem;
@@ -54,14 +55,16 @@
   color: var(--heritage-text-primary);
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(51, 61, 43, 0.08);
-  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.entryButton {
+  font-size: 0.8125rem;
 }
 
 .back:hover:not(:disabled),
+.back[aria-expanded="true"],
 .entryButton:hover:not(:disabled) {
   background: var(--heritage-surface-selected);
-  border-color: var(--heritage-accent-primary);
 }
 
 .back:disabled,
@@ -70,17 +73,36 @@
   opacity: 0.85;
 }
 
+/* « Collection »: the ones offered, tried on in place. */
+.collections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem 0.5rem;
+  padding: 0.25rem 0 0.375rem;
+}
+
+.collection {
+  composes: back;
+  border: 1px solid var(--heritage-border-soft);
+  background: var(--heritage-surface-card);
+}
+
+.collection[aria-pressed="true"] {
+  border-color: var(--heritage-accent-primary);
+  background: var(--heritage-surface-selected);
+}
+
 /* « Choisir cette collection » — the one decision of the comparison. */
 .primaryAction {
   composes: back;
-  border-color: var(--heritage-accent-primary);
   background: var(--heritage-accent-primary);
   color: var(--heritage-surface-card);
 }
 
 .primaryAction:hover:not(:disabled) {
   background: var(--heritage-accent-primary-hover);
-  border-color: var(--heritage-accent-primary-hover);
 }
 
 .picto {
@@ -99,22 +121,6 @@
   cursor: progress;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .back,
-  .entryButton {
-    transition: none;
-  }
-}
-
-/* QG Q4 — "Voir l'aperçu": a discreet control under progress/autosave. */
-.entry {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  text-align: center;
-}
-
 .entryError {
   font-family: var(--heritage-font-family-sans);
   font-size: 0.8125rem;
@@ -123,12 +129,10 @@
 
 /* 13-L2-E — the private comparison's notice: nothing is saved or published. */
 .compareNotice {
+  width: 100%;
   margin: 0;
-  padding: 0.5rem 1.25rem;
   text-align: center;
   font-family: var(--heritage-font-family-sans);
-  font-size: 0.875rem;
-  color: var(--heritage-text-primary);
-  background: var(--heritage-surface-card);
-  border-bottom: 1px solid var(--heritage-border-soft);
+  font-size: 0.8125rem;
+  color: var(--heritage-text-secondary);
 }
