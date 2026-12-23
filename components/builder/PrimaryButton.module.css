@@ -1,6 +1,8 @@
 .button {
   width: 100%;
-  min-height: 3.5rem; /* 56px, per the Studio spec */
+  min-height: 3.125rem;
+  padding: 0.625rem 1rem;
+  text-align: center;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -9,10 +11,10 @@
   border: none;
   font-family: var(--heritage-font-family-sans);
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   background: var(--heritage-accent-primary);
-  color: var(--heritage-surface-card);
+  color: var(--heritage-accent-on-primary);
   transition: background-color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
@@ -24,7 +26,7 @@
 
 .button[data-pending="true"]:disabled {
   background: var(--heritage-accent-primary);
-  color: var(--heritage-surface-card);
+  color: var(--heritage-accent-on-primary);
   cursor: progress;
 }
 

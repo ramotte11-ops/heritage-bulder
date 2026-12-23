@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { onScreen } from "@/lib/i18n/test-support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { translate, translateWith } from "@/lib/i18n/translate";
@@ -207,7 +208,7 @@ describe("VID-07 — A16 sans hébergement disponible : exactement VID-06", () =
     setup({ hosting, uploads });
     await waitFor(() => expect(hosting.load).toHaveBeenCalled());
     await add("a.mp4", 30);
-    expect(screen.getByText(t("videoStep.localNotice"))).toBeTruthy();
+    expect(screen.getByText(onScreen(t("videoStep.localNotice")))).toBeTruthy();
     expect(hostedNotice()).toBeNull();
     expect(hosting.request).not.toHaveBeenCalled();
     expect(uploads.upload).not.toHaveBeenCalled();
@@ -220,7 +221,7 @@ describe("VID-07 — A16 sans hébergement disponible : exactement VID-06", () =
     setup({ hosting, uploads });
     await waitFor(() => expect(hosting.load).toHaveBeenCalled());
     await add("a.mp4", 30);
-    expect(screen.getByText(t("videoStep.localNotice"))).toBeTruthy();
+    expect(screen.getByText(onScreen(t("videoStep.localNotice")))).toBeTruthy();
     expect(uploads.upload).not.toHaveBeenCalled();
   });
 });
@@ -240,13 +241,13 @@ describe("VID-07 — A16 premium : du fichier choisi à la vidéo conservée", (
     act(() => call.options.onProgress!(250, 1000));
     const bar = within(row()).getByRole("progressbar", { name: translateWith("fr", "videoStep.transferProgressLabel", { title: "Souvenir 1" }) });
     expect(bar.getAttribute("value")).toBe("25");
-    expect(within(row()).getByText(translateWith("fr", "videoStep.transferProgress", { percent: 25 }))).toBeTruthy();
+    expect(within(row()).getByText(onScreen(translateWith("fr", "videoStep.transferProgress", { percent: 25 })))).toBeTruthy();
     expect(screen.queryByText(KEPT)).toBeNull();
 
     // Fichier entièrement reçu par l'hébergeur : ce n'est PAS encore une vidéo conservée.
     await act(async () => call.finish({ status: "done" }));
     expect(hostingState()).toBe("processing");
-    expect(within(row()).getByText(t("videoStep.hostedProcessing"))).toBeTruthy();
+    expect(within(row()).getByText(onScreen(t("videoStep.hostedProcessing")))).toBeTruthy();
     expect(screen.queryByText(KEPT)).toBeNull();
 
     server.received("v-1");
@@ -259,7 +260,7 @@ describe("VID-07 — A16 premium : du fichier choisi à la vidéo conservée", (
     await waitFor(() => expect(hostingState()).toBe("ready"));
     expect(within(row()).getByText(KEPT)).toBeTruthy();
     // La durée mesurée par l'hébergeur remplace celle du navigateur.
-    expect(within(row()).getByText(translateWith("fr", "videoStep.duration", { duration: "4 min 28 s" }))).toBeTruthy();
+    expect(within(row()).getByText(onScreen(translateWith("fr", "videoStep.duration", { duration: "4 min 28 s" })))).toBeTruthy();
   });
 
   it("le brouillon enregistre la durée vérifiée, jamais un fichier ni une adresse", async () => {
@@ -269,7 +270,7 @@ describe("VID-07 — A16 premium : du fichier choisi à la vidéo conservée", (
     await waitFor(() => expect(uploads.calls).toHaveLength(1));
     await act(async () => uploads.last().finish({ status: "done" }));
     server.ready("v-1", 58.2);
-    await waitFor(() => expect(within(row()).getByText(translateWith("fr", "videoStep.duration", { duration: "58 s" }))).toBeTruthy());
+    await waitFor(() => expect(within(row()).getByText(onScreen(translateWith("fr", "videoStep.duration", { duration: "58 s" })))).toBeTruthy());
     expect(hostingState()).toBe("ready");
     fireEvent.click(screen.getByRole("button", { name: t("common.continue") }));
     await waitFor(() => expect(routerRefresh).toHaveBeenCalled(), { timeout: 4000 });

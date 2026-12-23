@@ -40,6 +40,7 @@ import { DraftRevisionProvider } from "@/lib/builder/draft-revision";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
 import { useDocumentLanguage } from "@/components/builder/BuilderDocument";
 import { DraftConflictNotice } from "@/components/builder/DraftConflictNotice";
+import { TributeScope } from "../TributeScope";
 import styles from "./BuilderPreviewHost.module.css";
 import type { PreviewContributions } from "@/lib/memorial/contributions/preview-contributions";
 import { PreviewRealContributions } from "@/components/memorial/contributions/PreviewRealContributions";
@@ -552,23 +553,25 @@ export function BuilderPreviewHost({
               </div>
             )}
           </div>
-          {/* M3 — the one place Offrandes symboliques exist: free tries,
-              simulated server response, nothing recorded. */}
-          <OfferingsPreviewProvider>
-            {/* VID-08 — what the video rubrique can really play here: local
-                files of this session, or the family's hosted videos. */}
-            <VideoPreviewProvider load={videoHosting}>
-              <PreviewRealContributions contributions={compared !== null ? comparedContributions : contributions}>
-                {albumLots ? (
-                  <AlbumLotProvider load={albumLots}>
+          <TributeScope className={styles.tribute}>
+            {/* M3 — the one place Offrandes symboliques exist: free tries,
+                simulated server response, nothing recorded. */}
+            <OfferingsPreviewProvider>
+              {/* VID-08 — what the video rubrique can really play here: local
+                  files of this session, or the family's hosted videos. */}
+              <VideoPreviewProvider load={videoHosting}>
+                <PreviewRealContributions contributions={compared !== null ? comparedContributions : contributions}>
+                  {albumLots ? (
+                    <AlbumLotProvider load={albumLots}>
+                      <MemorialAssembly assembled={compared ?? assembled} />
+                    </AlbumLotProvider>
+                  ) : (
                     <MemorialAssembly assembled={compared ?? assembled} />
-                  </AlbumLotProvider>
-                ) : (
-                  <MemorialAssembly assembled={compared ?? assembled} />
-                )}
-              </PreviewRealContributions>
-            </VideoPreviewProvider>
-          </OfferingsPreviewProvider>
+                  )}
+                </PreviewRealContributions>
+              </VideoPreviewProvider>
+            </OfferingsPreviewProvider>
+          </TributeScope>
           {/* VID-15 — décision PO : l'aperçu commence par le Hero. « Publier »
               vient APRÈS l'hommage ; le choix des six photos d'un hommage
               gratuit se fait dans sa confirmation, jamais au-dessus du Hero. */}

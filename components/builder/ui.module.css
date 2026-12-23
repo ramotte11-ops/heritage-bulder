@@ -1,0 +1,291 @@
+/*
+ * UX-D1 — les composants graphiques communs des écrans du Builder.
+ *
+ * Un titre, un champ, un lien ou une carte se dessine ici, une seule fois :
+ * les feuilles des écrans les reprennent par `composes` et n'ajoutent que ce
+ * qui leur est propre. Couleurs, rayons et espacements : `styles/tokens`.
+ */
+
+/* --- Textes ------------------------------------------------------------ */
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--heritage-space-md);
+}
+
+.title {
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 600;
+  font-size: var(--heritage-title-size);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--heritage-text-primary);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+.subtitle {
+  font-family: var(--heritage-font-family-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--heritage-text-secondary);
+  text-wrap: pretty;
+}
+
+.label {
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--heritage-text-primary);
+}
+
+.hint {
+  margin: 0;
+  font-family: var(--heritage-font-family-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--heritage-text-secondary);
+  text-wrap: pretty;
+}
+
+.error {
+  margin: 0;
+  font-family: var(--heritage-font-family-sans);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--heritage-state-error-text);
+}
+
+/* --- Mise en page ------------------------------------------------------ */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--heritage-space-xl);
+}
+
+.fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* Des choix ou des champs, l'un sous l'autre. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--heritage-space-md);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--heritage-space-sm);
+}
+
+/* L'action principale, puis ses issues secondaires. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--heritage-space-sm);
+}
+
+/* --- Champs ------------------------------------------------------------ */
+
+.input,
+.textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-control);
+  background: var(--heritage-surface-card);
+  font-family: var(--heritage-font-family-sans);
+  font-size: 1rem;
+  color: var(--heritage-text-primary);
+}
+
+.input {
+  min-height: 3rem;
+  padding: 0.625rem 0.875rem;
+}
+
+.textarea {
+  min-height: 7.5rem;
+  padding: 0.875rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--heritage-text-secondary);
+  opacity: 1;
+}
+
+.input:focus-visible,
+.textarea:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 1px;
+}
+
+.input:disabled,
+.textarea:disabled {
+  background: var(--heritage-state-disabled-surface);
+  color: var(--heritage-state-disabled-text);
+  opacity: 1;
+}
+
+/* --- Commandes --------------------------------------------------------- */
+
+/* Une commande écrite : champagne ; `linkQuiet` pour une issue. */
+.link,
+.linkQuiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  border: none;
+  border-radius: 0.25rem;
+  background: none;
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link {
+  color: var(--heritage-accent-primary);
+}
+
+.linkQuiet {
+  color: var(--heritage-text-secondary);
+}
+
+.link:hover,
+.linkQuiet:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.link:disabled,
+.linkQuiet:disabled,
+.link[aria-disabled="true"],
+.linkQuiet[aria-disabled="true"] {
+  cursor: not-allowed;
+  color: var(--heritage-state-disabled-text);
+  text-decoration: none;
+}
+
+/* Un bouton secondaire, contour fin. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-control);
+  background: transparent;
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--heritage-accent-primary);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Un bouton d'une seule icône. */
+.iconButton {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-control);
+  background: var(--heritage-surface-card);
+  font-size: 1rem;
+  color: var(--heritage-accent-primary);
+  cursor: pointer;
+  transition: background-color var(--heritage-motion-fast) var(--heritage-easing-standard);
+}
+
+.button:hover:not(:disabled),
+.iconButton:hover:not(:disabled) {
+  background: var(--heritage-surface-selected);
+  border-color: var(--heritage-border-selected);
+}
+
+.button:disabled,
+.iconButton:disabled {
+  cursor: not-allowed;
+  border-color: var(--heritage-state-disabled-surface);
+  color: var(--heritage-state-disabled-text);
+}
+
+.link:focus-visible,
+.linkQuiet:focus-visible,
+.button:focus-visible,
+.iconButton:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
+/* --- Surfaces ---------------------------------------------------------- */
+
+.card {
+  border: 1px solid var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-control);
+  background: var(--heritage-surface-card);
+}
+
+/* La zone ou la ligne d'ajout, en pointillé. */
+.dropzone {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-control);
+  background: var(--heritage-surface-card);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--heritage-motion-fast) var(--heritage-easing-standard);
+}
+
+.dropzone:hover {
+  border-color: var(--heritage-border-selected);
+}
+
+.dropzone[aria-disabled="true"] {
+  cursor: default;
+  border-color: var(--heritage-state-disabled-surface);
+  background: var(--heritage-state-disabled-surface);
+  color: var(--heritage-state-disabled-text);
+}
+
+/* --- Accessibilité ----------------------------------------------------- */
+
+/* Lu et atteignable au clavier, jamais peint. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

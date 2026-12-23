@@ -27,6 +27,25 @@
   --heritage-font-family-serif: var(--font-heritage-serif, "Playfair Display", Georgia, serif);
   --heritage-font-family-sans: var(--font-heritage-sans, Inter, system-ui, sans-serif);
 
+  /* --- Dimensions (UX-D1) -------------------------------------------- */
+  --heritage-title-size: 1.75rem;
+  --heritage-column-width: 27.5rem; /* 440px: the reading column of a question */
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --heritage-title-size: 1.875rem;
+  }
+}
+
+/*
+ * UX-D1 — the colour roles. `[data-heritage-tribute]` declares them again
+ * around a tribute rendered INSIDE the Builder, whose own scope
+ * (`builder.css`) overrides them: a tribute always reads these values,
+ * whatever the workshop around it looks like.
+ */
+:root,
+[data-heritage-tribute] {
   /* --- Text ---------------------------------------------------------- */
   --heritage-text-primary: var(--heritage-color-ink-900);
   --heritage-text-secondary: var(--heritage-color-ink-600);
@@ -35,12 +54,15 @@
   --heritage-surface-page: var(--heritage-color-cream-100);
   --heritage-surface-card: var(--heritage-color-paper);
   --heritage-surface-selected: var(--heritage-color-sand-100);
+  --heritage-surface-veil: rgb(43 39 33 / 0.28);
   --heritage-border-soft: var(--heritage-color-sand-300);
   --heritage-border-selected: var(--heritage-color-sand-500);
+  --heritage-border-rule: var(--heritage-color-sand-300);
 
   /* --- Accent / action ------------------------------------------------- */
   --heritage-accent-primary: var(--heritage-color-olive-700);
   --heritage-accent-primary-hover: var(--heritage-color-olive-800);
+  --heritage-accent-on-primary: var(--heritage-color-paper);
   /* Focus rings reuse the accent color rather than a separate value —
      that was already true of every hardcoded `outline` in the Builder
      (ChoiceCard, PrimaryButton, Preview triggers all used #3e4a34). */
@@ -54,4 +76,16 @@
   /* --- Progress ---------------------------------------------------------- */
   --heritage-progress-track: var(--heritage-color-sand-200);
   --heritage-progress-fill: var(--heritage-color-olive-700);
+}
+
+/* A tribute keeps the page and the native controls it has on its public page. */
+[data-heritage-tribute] {
+  background: var(--heritage-surface-page);
+  color-scheme: normal;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-heritage-tribute] {
+    color-scheme: dark;
+  }
 }

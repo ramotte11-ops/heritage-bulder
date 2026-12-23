@@ -1,3 +1,4 @@
+import { BuilderBrand } from "@/components/builder/BuilderChrome";
 import { GuestDraftTransfer } from "@/components/builder/transfer/GuestDraftTransfer";
 import styles from "@/components/builder/transfer/DurableSave.module.css";
 import { translate } from "@/lib/i18n/translate";
@@ -18,6 +19,7 @@ export default async function GuestDraftResumePage() {
 
   return (
     <main className={styles.main}>
+      <BuilderBrand />
       <h1 className={styles.title}>{translate(language, "durableSave.title")}</h1>
       {user ? (
         <GuestDraftTransfer accountEmail={user.email ?? ""} fallbackLanguage={language} />

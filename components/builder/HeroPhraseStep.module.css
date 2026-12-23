@@ -5,69 +5,39 @@
  */
 
 .copy {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-sm);
+  composes: copy from "./ui.module.css";
 }
 
 .title {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.625rem;
-  color: var(--heritage-text-primary);
-}
-
-@media (min-width: 40rem) {
-  .title {
-    font-size: 2rem;
-  }
+  composes: title from "./ui.module.css";
 }
 
 .subtitle {
-  font-size: 0.9375rem;
-  color: var(--heritage-text-secondary);
+  composes: subtitle from "./ui.module.css";
 }
 
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-breathing);
+  composes: form from "./ui.module.css";
 }
 
 .textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 84px;
-  padding: 0.75rem 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: var(--heritage-text-primary);
-  resize: vertical;
-}
-
-.textarea:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 1px;
-}
-
-.textarea:disabled {
-  background: var(--heritage-state-disabled-surface);
-  color: var(--heritage-state-disabled-text);
+  composes: textarea from "./ui.module.css";
 }
 
 .error {
-  font-size: 0.875rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "./ui.module.css";
 }
 
+/* « Facultatif » à gauche, le compte à droite, juste sous le champ. */
 .hint {
+  composes: hint from "./ui.module.css";
+  display: flex;
+  justify-content: space-between;
+  gap: var(--heritage-space-md);
   margin-top: calc(var(--heritage-space-md) * -1);
-  font-size: 0.8125rem;
-  text-align: center;
-  color: var(--heritage-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.srOnly {
+  composes: srOnly from "./ui.module.css";
 }

@@ -1,33 +1,23 @@
-/* QG 008 Lot 2 — sober entry, outside the Masters' compositions. To be
-   reviewed artistically by the PO before any public test. */
+/* QG 008 Lot 2 — « Enregistrer mon hommage », under every guest screen, on
+   the reading column (UX-D1), outside the Masters' compositions. */
 .entry {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  margin: 2rem auto 1.5rem;
-  padding: 0 16px;
-  max-width: 36rem;
-  text-align: center;
+  align-items: flex-start;
+  width: 100%;
+  max-width: calc(var(--heritage-column-width) + 2 * clamp(1rem, 6.2vw, 1.5rem));
+  margin: 0 auto;
+  padding: 0 clamp(1rem, 6.2vw, 1.5rem) 2.5rem;
 }
 
 .button {
-  font: inherit;
-  padding: 0.65rem 1.4rem;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
+  composes: link from "../ui.module.css";
 }
 
 .button:disabled {
-  opacity: 0.6;
   cursor: progress;
 }
 
 .hint {
-  margin: 0;
-  font-size: 0.875rem;
-  opacity: 0.8;
+  composes: hint from "../ui.module.css";
 }

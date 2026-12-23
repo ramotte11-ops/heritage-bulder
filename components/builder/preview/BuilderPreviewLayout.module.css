@@ -6,7 +6,7 @@
  * accent, the same card border and radius, the same 40rem breakpoint
  * T01/T02 already use. No new palette, no new background image — this
  * file only arranges the Builder/Preview relationship; whatever chrome
- * (Studio background, logo, signature) wraps it is a future Guided Flow
+ * (logo, progress bar) wraps it is a future Guided Flow
  * screen's own concern, exactly like BuilderScreen already is for
  * T01/T02.
  *
@@ -58,7 +58,7 @@
   background: var(--heritage-surface-card);
   color: var(--heritage-accent-primary);
   font-family: var(--heritage-font-family-sans);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 500;
   padding: 0.625rem 1.125rem;
   cursor: pointer;

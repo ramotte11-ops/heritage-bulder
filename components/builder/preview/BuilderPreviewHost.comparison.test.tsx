@@ -86,7 +86,7 @@ describe("BuilderPreviewHost — 13-L2-E comparison", () => {
       fireEvent.click(screen.getByRole("button", { name: "Épure" }));
     });
     expect(load).toHaveBeenCalledOnce();
-    expect(screen.getByRole("status").textContent).toBe("Simple essai : rien n'est enregistré ni publié.");
+    expect(screen.getByRole("status").textContent).toBe("Simple essai : rien n'est enregistré ni publié.");
     expect(variantsShown(container).has("dark")).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Intemporel" }));

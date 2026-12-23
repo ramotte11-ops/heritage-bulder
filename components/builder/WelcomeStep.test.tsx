@@ -68,9 +68,9 @@ describe("WelcomeStep — real, translated interface", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
-  it("keeps the decorative sprig out of the accessibility tree", () => {
+  it("UX-D1 — carries no floral ornament", () => {
     render(<WelcomeStep language="fr" content={{}} persist={ok()} />);
-    expect(document.querySelector("img")?.getAttribute("alt")).toBe("");
+    expect(document.querySelector("img")).toBeNull();
   });
 });
 

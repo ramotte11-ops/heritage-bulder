@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { onScreen } from "@/lib/i18n/test-support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { translate, translateWith } from "@/lib/i18n/translate";
@@ -143,7 +144,7 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
     setup();
     expect(screen.getByRole("heading", { level: 1, name: t("videoStep.title") })).toBeTruthy();
     expect(screen.getByText(t("videoStep.addFirst"))).toBeTruthy();
-    expect(screen.getByText(t("videoStep.localNotice"))).toBeTruthy();
+    expect(screen.getByText(onScreen(t("videoStep.localNotice")))).toBeTruthy();
     expect(document.querySelector("[data-video-preview]")).toBeNull();
     expect(document.querySelector("[data-video-register]")).toBeNull();
   });
@@ -168,7 +169,7 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
 
   it("10-B3-C : le sous-titre annonce 6 vidéos et 20 minutes", () => {
     setup();
-    expect(screen.getByText(tc("videoStep.subtitle"))).toBeTruthy();
+    expect(screen.getByText(onScreen(tc("videoStep.subtitle")))).toBeTruthy();
     expect(tc("videoStep.subtitle")).toContain("6 vidéos, 20 minutes");
     // Les textes lisent le miroir des réglages SQL (video-capacity.test.ts).
     expect(VIDEO_CAPACITY_TEXT).toEqual(CAPACITY);
@@ -236,7 +237,7 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
     await add({ name: "flux.webm", durationSeconds: null });
     expect(rows()).toHaveLength(2);
     expect(rows()[1]!.querySelector("[data-video-duration]")?.getAttribute("data-video-duration")).toBe("unknown");
-    expect(screen.getByText(tc("videoStep.budgetUnverified"))).toBeTruthy();
+    expect(screen.getByText(onScreen(tc("videoStep.budgetUnverified")))).toBeTruthy();
     expect(document.querySelector("[data-video-compliance]")?.getAttribute("data-video-compliance")).toBe("unverified");
     const saved = await continueAndSaved(persist);
     expect((saved.video as { items: { durationSeconds: number | null }[] }).items.map((i) => i.durationSeconds)).toEqual([100, null]);

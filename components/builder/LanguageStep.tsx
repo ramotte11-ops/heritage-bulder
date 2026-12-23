@@ -49,16 +49,12 @@ interface LanguageStepProps {
  *
  * Every piece of it — the logo/header, the progress indicator, the
  * title, the three language options, the selected state, and the CTA —
- * is real markup and real state, per the mission brief's "CODE for what
- * lives, assets for what brings texture" principle (section 2). The
- * ONE piece that IS an image is the decorative background itself
- * (Mission 023C's real Studio assets — see BuilderScreen.module.css's
- * `.page`), and nothing functional is ever drawn into it: no title, no
- * option, no CTA, no progress bar is part of that picture.
+ * is real markup and real state. Since UX-D1 the screen holds no image
+ * at all.
  *
  * ## Mission 024 — shared chrome
  *
- * The background/signature/logo/progress-bar chrome moved into
+ * The logo/progress-bar chrome moved into
  * `BuilderScreen` so T02 (and later steps) share the literal same
  * markup rather than a copy that could drift — this component's own
  * rendered output is unchanged by that extraction.

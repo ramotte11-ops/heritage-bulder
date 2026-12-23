@@ -4,11 +4,12 @@ import { useEffect, useSyncExternalStore } from "react";
 import { DEFAULT_LANGUAGE, type Language } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
 import { recoveryLanguage, useDocumentLanguage } from "./BuilderDocument";
+import { BuilderChrome } from "./BuilderChrome";
 import { inter, playfairDisplay } from "./fonts";
 import { PrimaryButton } from "./PrimaryButton";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./guest/GuestRecoveryScreen.module.css";
-import linkStyles from "./DeathNoticePreviewStep.module.css";
+import ui from "./ui.module.css";
 
 const noSubscription = () => () => {};
 
@@ -46,11 +47,8 @@ export function BuilderErrorScreen({ error, retry, builder = true }: {
 
   return (
     <main className={`${screenStyles.page} ${playfairDisplay.variable} ${inter.variable}`} lang={language} data-builder-error="">
+      <BuilderChrome nav={false} />
       <div className={screenStyles.frame}>
-        <header className={screenStyles.brand}>
-          <p className={screenStyles.wordmark}>HERITAGE</p>
-          <p className={screenStyles.wordmarkSub}>Hommage</p>
-        </header>
         <section className={styles.copy} role="alert">
           <h1 className={styles.title}>{translate(language, "guestRecovery.title")}</h1>
           <p className={styles.body}>{translate(language, "screenError.body")}</p>
@@ -65,11 +63,9 @@ export function BuilderErrorScreen({ error, retry, builder = true }: {
         >
           <PrimaryButton type="submit">{translate(language, "guestRecovery.retry")}</PrimaryButton>
         </form>
-        <div className={linkStyles.editLinks}>
-          <button type="button" className={linkStyles.editLink} onClick={() => window.location.reload()}>
-            {translate(language, "screenError.reload")}
-          </button>
-        </div>
+        <button type="button" className={ui.linkQuiet} onClick={() => window.location.reload()}>
+          {translate(language, "screenError.reload")}
+        </button>
       </div>
     </main>
   );

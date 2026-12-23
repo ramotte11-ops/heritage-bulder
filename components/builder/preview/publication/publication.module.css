@@ -395,14 +395,14 @@ a.primary {
 .scrim {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 1040;
   background: var(--scrim);
   backdrop-filter: blur(6px) saturate(0.9);
 }
 
 .stage {
   position: fixed;
-  z-index: 41;
+  z-index: 1041;
   inset: 2rem;
   display: flex;
   flex-direction: column;
@@ -1937,4 +1937,73 @@ a.primary {
   .offerContents li em {
     font-size: 0.95rem;
   }
+}
+
+/* --- UX-D1 — dans le Builder ------------------------------------------ */
+/*
+ * Le même parcours, à l'identité graphique de l'atelier : seules la palette
+ * et la typographie sont reprises des jetons du Builder ; la composition est
+ * celle d'origine. Les pages Compte, Activation et Commerce, hors du
+ * Builder, gardent les valeurs ci-dessus.
+ */
+:global([data-heritage-builder]) .surface[data-ambiance] {
+  --f-display: var(--heritage-font-family-sans);
+  --f-serif: var(--heritage-font-family-sans);
+  --f-italic: var(--heritage-font-family-sans);
+  --f-name: var(--heritage-font-family-sans);
+  --f-sans: var(--heritage-font-family-sans);
+  --grain: none;
+  --page: var(--heritage-surface-page);
+  --paper: var(--heritage-surface-page);
+  --paper-2: var(--heritage-surface-page);
+  --card: var(--heritage-surface-card);
+  --recess: var(--heritage-surface-card);
+  --ink: var(--heritage-text-primary);
+  --body: var(--heritage-text-primary);
+  --muted: var(--heritage-text-secondary);
+  --bronze: var(--heritage-accent-primary);
+  --champagne: var(--heritage-accent-primary);
+  --hair: var(--heritage-border-rule);
+  --hair-strong: var(--heritage-border-soft);
+  --olive: var(--heritage-accent-primary);
+  --olive-hover: var(--heritage-accent-primary-hover);
+  --on-olive: var(--heritage-accent-on-primary);
+  --olive-line: transparent;
+  --scrim: var(--heritage-surface-veil);
+  --shadow: 0 0 0 1px var(--heritage-border-rule);
+  --error: var(--heritage-state-error-text);
+  --focus: var(--heritage-focus-ring);
+  --offer-choice: var(--heritage-surface-selected);
+  --offer-choice-hover: var(--heritage-surface-selected);
+  --offer-choice-line: var(--heritage-border-selected);
+  --offer-choice-inset: transparent;
+}
+
+:global([data-heritage-builder]) .surface[data-ambiance] * {
+  font-style: normal;
+}
+
+/* Surfaces mates : ni ornement, ni reflet, ni relief de cire. */
+:global([data-heritage-builder]) .surface .fleuron {
+  display: none;
+}
+
+:global([data-heritage-builder]) .surface .seal {
+  background: var(--card);
+  box-shadow: none;
+  color: var(--champagne);
+}
+
+:global([data-heritage-builder]) .surface .durationPremium,
+:global([data-heritage-builder]) .surface .offerCardComplete {
+  background: var(--card);
+}
+
+:global([data-heritage-builder]) .surface .tile[data-on] .tileMark,
+:global([data-heritage-builder]) .surface .steps li[data-done] .stepMark {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6.5 12.5l3.6 3.4 7.4-8' fill='none' stroke='%23242424' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+:global([data-heritage-builder]) .surface .cardCount {
+  white-space: nowrap;
 }

@@ -40,6 +40,7 @@ import {
   type GalleryEditResult,
 } from "@/lib/memorial/gallery-content";
 import { LocalBlobImage } from "./LocalBlobImage";
+import { MoveIcon } from "./MoveIcon";
 import styles from "./GalleryWorkshop.module.css";
 
 /**
@@ -789,7 +790,7 @@ function GalleryRegisterRow({
           aria-describedby={itemId}
           onClick={() => onMove(mediaId, -1)}
         >
-          <span aria-hidden="true">↑</span>
+          <MoveIcon direction="up" />
         </button>
         <button
           ref={register(`${mediaId}:down`)}
@@ -800,7 +801,7 @@ function GalleryRegisterRow({
           aria-describedby={itemId}
           onClick={() => onMove(mediaId, 1)}
         >
-          <span aria-hidden="true">↓</span>
+          <MoveIcon direction="down" />
         </button>
       </div>
     </li>

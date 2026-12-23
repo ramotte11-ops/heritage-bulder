@@ -7,40 +7,25 @@
  */
 
 .copy {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-sm);
+  composes: copy from "./ui.module.css";
 }
 
 .title {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.625rem;
-  color: var(--heritage-text-primary);
-}
-
-@media (min-width: 40rem) {
-  .title {
-    font-size: 2rem;
-  }
+  composes: title from "./ui.module.css";
 }
 
 .subtitle {
-  font-size: 0.9375rem;
-  color: var(--heritage-text-secondary);
+  composes: subtitle from "./ui.module.css";
 }
 
 .form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-breathing);
+  composes: form from "./ui.module.css";
 }
 
 .sectionHeading {
   font-family: var(--heritage-font-family-sans);
   font-weight: 600;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--heritage-text-secondary);
@@ -94,141 +79,42 @@
 }
 
 .secondaryAction {
-  background: none;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  padding: 0.5rem 0.75rem;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.8125rem;
-  color: var(--heritage-accent-primary);
-  cursor: pointer;
-}
-
-.secondaryAction:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-  border-color: var(--heritage-state-disabled-surface);
-}
-
-.secondaryAction:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: button from "./ui.module.css";
 }
 
 .addAction {
+  composes: dropzone from "./ui.module.css";
   width: 100%;
-  box-sizing: border-box;
-  text-align: left;
+  min-height: 3.25rem;
   padding: 0.75rem 0.875rem;
-  border: 1px dashed var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: none;
   font-family: var(--heritage-font-family-sans);
   font-weight: 600;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--heritage-accent-primary);
-  cursor: pointer;
-}
-
-.addAction:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-  border-color: var(--heritage-state-disabled-surface);
-}
-
-.addAction:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
 }
 
 .fieldLabel {
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-text-primary);
+  composes: label from "./ui.module.css";
 }
 
 .textInput {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.625rem 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.9375rem;
-  color: var(--heritage-text-primary);
-}
-
-.textInput:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 1px;
-}
-
-.textInput:disabled {
-  background: var(--heritage-state-disabled-surface);
-  color: var(--heritage-state-disabled-text);
+  composes: input from "./ui.module.css";
 }
 
 .textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 84px;
-  padding: 0.75rem 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: var(--heritage-text-primary);
-  resize: vertical;
-}
-
-.textarea:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 1px;
-}
-
-.textarea:disabled {
-  background: var(--heritage-state-disabled-surface);
-  color: var(--heritage-state-disabled-text);
+  composes: textarea from "./ui.module.css";
 }
 
 .actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--heritage-space-md);
+  composes: actions from "./ui.module.css";
 }
 
 .skipLink {
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-text-secondary);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-}
-
-.skipLink:disabled {
-  cursor: not-allowed;
-  color: var(--heritage-state-disabled-text);
-}
-
-.skipLink:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+  composes: linkQuiet from "./ui.module.css";
 }
 
 .error {
-  font-size: 0.875rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "./ui.module.css";
 }
 
 /* Chef 03 / O05 — the full review's explicit confirmation, in the step's
@@ -236,9 +122,8 @@
 .reviewConfirm {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--heritage-space-xs);
-  text-align: center;
 }
 
 .reviewConfirmText {

@@ -160,7 +160,7 @@ describe("10-B1 — A → E → C", () => {
     openA();
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("data-step")).toBe("offer");
-    expect(within(dialog).getByRole("heading", { level: 2 }).textContent).toBe("Comment souhaitez-vous partager cet hommage ?");
+    expect(within(dialog).getByRole("heading", { level: 2 }).textContent).toBe("Comment souhaitez-vous partager cet hommage ?");
     expect(dialog.getAttribute("aria-labelledby")).toBe("publication-stage-title");
     expect(confirmButton()).toBeNull();
     expect(within(dialog).getByText("Rien n'est publié avant votre confirmation.")).toBeTruthy();
@@ -251,7 +251,7 @@ describe("10-B1 — OfferChoice", () => {
   it("the key link is never a way to /activate (that would create a NEW tribute)", () => {
     show();
     expect(document.querySelector("a[href]")).toBeNull();
-    const key = screen.getByRole("button", { name: "Vous possédez déjà une clé HERITAGE ?" });
+    const key = screen.getByRole("button", { name: "Vous possédez déjà une clé HERITAGE ?" });
     expect(key.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(key);
     expect(key.getAttribute("aria-expanded")).toBe("true");
@@ -297,7 +297,7 @@ describe("10-B1 — OfferChoice", () => {
 
   it("FR, EN, ES: titles, the free sentence and the price in each language's own layout", () => {
     for (const [language, title, sentence, price] of [
-      ["fr", "Comment souhaitez-vous partager cet hommage ?", PO_SENTENCE, /^99\s€$/u],
+      ["fr", "Comment souhaitez-vous partager cet hommage ?", PO_SENTENCE, /^99\s€$/u],
       ["en", "How would you like to share this tribute?", "You will be able to choose the complete tribute later, without starting your tribute over.", /^€99$/],
       ["es", "¿Cómo desea compartir este homenaje?", "Podrá elegir el homenaje completo más adelante, sin volver a empezar su homenaje.", /^99\s€$/u],
     ] as const) {

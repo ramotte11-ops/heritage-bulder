@@ -1,3 +1,4 @@
+import { BuilderChrome } from "@/components/builder/BuilderChrome";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import { inter, playfairDisplay } from "@/components/builder/fonts";
 import screenStyles from "@/components/builder/BuilderScreen.module.css";
@@ -18,20 +19,8 @@ import styles from "./BuilderOpening.module.css";
 export function BuilderOpening() {
   return (
     <main className={`${screenStyles.page} ${playfairDisplay.variable} ${inter.variable}`}>
-      <p className={screenStyles.signature}>
-        Stories
-        <br />
-        live
-        <br />
-        forever
-      </p>
-
-      <div className={`${screenStyles.frame} ${styles.frame}`}>
-        <header className={screenStyles.brand}>
-          <p className={screenStyles.wordmark}>HERITAGE</p>
-          <p className={screenStyles.wordmarkSub}>Hommage</p>
-        </header>
-
+      <BuilderChrome nav={false} />
+      <div className={screenStyles.frame}>
         <div className={styles.status} aria-busy="true">
           <PendingActionLabel
             pending

@@ -5,8 +5,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--heritage-space-md);
-  min-height: 3.5rem; /* 56px mobile, per the Studio spec */
-  padding: 0 1.125rem;
+  min-height: 3.5rem;
+  padding: 0.75rem 0.875rem;
   border-radius: var(--heritage-radius-control);
   border: 1px solid var(--heritage-border-soft);
   background: var(--heritage-surface-card);
@@ -16,15 +16,12 @@
     border-color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
-@media (min-width: 40rem) {
-  .card,
-  .cardSelected {
-    min-height: 4rem; /* 64px desktop */
-  }
+.cardSelected {
+  border-color: var(--heritage-border-selected);
+  box-shadow: inset 0 0 0 1px var(--heritage-border-selected);
 }
 
-.cardSelected {
-  background: var(--heritage-surface-selected);
+.card:hover {
   border-color: var(--heritage-border-selected);
 }
 
@@ -70,7 +67,7 @@
  */
 .roomy {
   align-items: flex-start;
-  padding: 1.25rem 1.25rem;
+  padding: 1rem 0.875rem 1.125rem;
   gap: var(--heritage-space-lg);
 }
 

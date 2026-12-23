@@ -6,45 +6,45 @@
  */
 
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--heritage-space-xs);
+  composes: field from "./ui.module.css";
 }
 
 .label {
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-text-primary);
+  composes: label from "./ui.module.css";
 }
 
+/* Deux façons de dire une date : un seul choix, marqué en champagne. */
 .modeToggle {
   display: inline-flex;
+  flex-wrap: wrap;
   align-self: flex-start;
-  padding: 3px;
-  border-radius: var(--heritage-radius-pill);
-  background: var(--heritage-color-sand-100);
-  gap: 2px;
+  gap: var(--heritage-space-sm);
 }
 
 .mode,
 .modeSelected {
   display: inline-flex;
   align-items: center;
-  padding: 0.375rem 0.75rem;
-  border-radius: var(--heritage-radius-pill);
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--heritage-border-soft);
+  border-radius: var(--heritage-radius-control);
   font-family: var(--heritage-font-family-sans);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--heritage-text-secondary);
   cursor: pointer;
-  transition: background var(--heritage-motion-fast) var(--heritage-easing-standard),
-    color var(--heritage-motion-fast) var(--heritage-easing-standard);
 }
 
 .modeSelected {
+  border-color: var(--heritage-border-selected);
   background: var(--heritage-surface-card);
   color: var(--heritage-text-primary);
-  box-shadow: var(--heritage-shadow-paper);
+}
+
+.mode:has(input:focus-visible),
+.modeSelected:has(input:focus-visible) {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
 }
 
 /* Visually hidden but still focusable/clickable — same technique as
@@ -63,30 +63,9 @@
 }
 
 .input {
-  width: 100%;
-  box-sizing: border-box;
-  height: 48px;
-  padding: 0 0.875rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.9375rem;
-  color: var(--heritage-text-primary);
-}
-
-.input:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 1px;
-}
-
-.input:disabled {
-  background: var(--heritage-state-disabled-surface);
-  color: var(--heritage-state-disabled-text);
+  composes: input from "./ui.module.css";
 }
 
 .fieldError {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "./ui.module.css";
 }

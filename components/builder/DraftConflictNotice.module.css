@@ -3,15 +3,16 @@
   z-index: 10;
   margin: var(--heritage-space-sm) auto;
   width: min(calc(100% - 2rem), 40rem);
-  padding: var(--heritage-space-sm);
+  padding: var(--heritage-space-md) var(--heritage-space-lg);
   display: grid;
   gap: var(--heritage-space-xs);
   font-family: var(--heritage-font-family-sans);
   font-size: 0.875rem;
   line-height: 1.4;
   color: var(--heritage-state-error-text);
-  background: var(--heritage-color-ivory, #fffaf0);
+  background: var(--heritage-surface-card);
   border: 1px solid currentColor;
+  border-radius: var(--heritage-radius-control);
 }
 
 .actions {

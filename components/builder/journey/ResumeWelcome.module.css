@@ -1,37 +1,29 @@
-/* UX-B — the return welcome: three compact choices, same surfaces, tokens
-   and type as the Builder's cards. */
+/* UX-B — the return welcome: three intentions as cards, what follows them as
+   written commands. */
 .stage {
-  align-self: center;
-  padding: 0.125rem 0.75rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-pill);
   font-family: var(--heritage-font-family-sans);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--heritage-text-secondary);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--heritage-accent-primary);
 }
 
 .choices {
+  composes: stack from "../ui.module.css";
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
 }
 
 .choice {
+  composes: card from "../ui.module.css";
   display: flex;
   width: 100%;
-  min-height: 4rem;
+  min-height: 4.75rem;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 0.125rem;
-  padding: 0.75rem 1.125rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem;
   font-family: var(--heritage-font-family-sans);
   text-align: left;
   color: var(--heritage-text-primary);
@@ -52,43 +44,31 @@
   opacity: 0.7;
 }
 
-/* Beyond the three intentions: a plain link. */
+/* Beyond the three intentions: a written command. */
 .other {
-  display: block;
-  width: 100%;
-  min-height: 2.75rem;
-  border: none;
-  background: none;
-  font-family: var(--heritage-font-family-sans);
-  color: var(--heritage-accent-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-  cursor: pointer;
+  composes: link from "../ui.module.css";
 }
 
-.other:focus-visible {
-  outline: 2px solid var(--heritage-focus-ring);
-  outline-offset: 2px;
+.other:disabled {
+  cursor: progress;
 }
 
-.label {
+.choice .label {
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
 }
 
 .hint {
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--heritage-text-secondary);
+  composes: hint from "../ui.module.css";
 }
 
-.primary {
+.choice.primary {
   border-color: transparent;
   background: var(--heritage-accent-primary);
-  color: var(--heritage-surface-card);
+  color: var(--heritage-accent-on-primary);
 }
 
-.primary:hover:not(:disabled) {
+.choice.primary:hover:not(:disabled) {
   background: var(--heritage-accent-primary-hover);
 }
 
@@ -97,8 +77,5 @@
 }
 
 .error {
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.8125rem;
-  text-align: center;
-  color: var(--heritage-state-error-text);
+  composes: error from "../ui.module.css";
 }

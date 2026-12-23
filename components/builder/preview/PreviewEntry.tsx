@@ -29,7 +29,16 @@ export function PreviewEntry() {
       disabled={busy}
       onClick={open}
     >
-      <span aria-hidden={busy || undefined}>
+      <svg className={styles.picto} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path
+          d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9.25a2.75 2.75 0 1 1 0 5.5 2.75 2.75 0 0 1 0-5.5Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span className={styles.entryLabel} aria-hidden={busy || undefined}>
         <PendingActionLabel pending={busy} pendingLabel={translate(language, "preview.loading")}>
           {translate(language, "preview.view")}
         </PendingActionLabel>

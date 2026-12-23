@@ -1,4 +1,5 @@
-/* L7-B — carries attributes only: no box, no effect on any screen's layout. */
+/* L7-B — carries attributes only (language guard, UX-D1 graphic identity):
+   no box, no effect on any screen's layout. */
 .scope {
   display: contents;
 }

@@ -9,9 +9,9 @@
   flex-direction: column;
   gap: 0.25rem;
   margin: var(--heritage-space-sm, 0.75rem) auto 0;
-  max-width: 335px;
+  max-width: var(--heritage-column-width);
   padding: 0.75rem 1rem;
-  border-left: 2px solid color-mix(in srgb, var(--heritage-text-secondary) 40%, transparent);
+  border-left: 2px solid var(--heritage-accent-primary);
   font-family: var(--heritage-font-family-sans);
   color: var(--heritage-text-secondary);
 }
@@ -24,7 +24,7 @@
 }
 
 .text {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   margin: 0;
 }
 
@@ -35,7 +35,7 @@
   border: 0;
   background: none;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.1875rem;

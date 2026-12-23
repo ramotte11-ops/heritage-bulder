@@ -48,7 +48,7 @@ describe("CeremonyNoteStep — A08", () => {
   it("renders the existing optional-note contract without inventing a character limit", () => {
     render(<CeremonyNoteStep {...baseProps()} />);
 
-    expect(screen.getByRole("heading", { name: "Une note pratique ?" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Une note pratique ?" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /continuer/i })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: "Passer cette étape" })).toHaveProperty("disabled", false);
     expect(noteInput().hasAttribute("maxlength")).toBe(false);

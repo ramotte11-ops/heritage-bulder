@@ -138,7 +138,8 @@ describe("DeathNoticePreviewStep — Avis de décès V2, the validated renderer"
     const { container } = render(<DeathNoticePreviewStep {...baseProps()} />);
     const page = container.querySelector("main") as HTMLElement;
     const children = Array.from(page.children);
-    const scope = page.querySelector('[data-heritage-skin="intemporel"]') as HTMLElement;
+    const scope = page.querySelector('[data-heritage-skin="intemporel"]')!.parentElement as HTMLElement;
+    expect(scope.hasAttribute("data-heritage-tribute")).toBe(true);
     expect(children).toContain(scope);
     expect(children.indexOf(scope)).toBeGreaterThan(0);
     expect(children[children.length - 1].tagName).toBe("FORM");
@@ -157,7 +158,7 @@ describe("DeathNoticePreviewStep — Avis de décès V2, the validated renderer"
    * verified in a real browser during the integration QA. */
   it("the page stretches the Memorial zone to its full width", () => {
     const css = readFileSync(path.resolve(import.meta.dirname, "DeathNoticePreviewStep.module.css"), "utf8");
-    expect(css).toMatch(/\.page > \[data-heritage-skin\]\s*\{\s*align-self: stretch;\s*\}/);
+    expect(css).toMatch(/\.tribute\s*\{\s*align-self: stretch;\s*\}/);
   });
 
   it("UX-C — two commands, « Continuer » and « Modifier mon avis de décès », which leads to both texts", () => {
@@ -183,7 +184,7 @@ describe("DeathNoticePreviewStep — the skin guard (mission brief section 11)",
     const { container } = render(<DeathNoticePreviewStep {...baseProps({ skin: "epure", persist })} />);
     expect(screen.getByTestId("death-notice-epure")).toBeTruthy();
     expect(container.querySelector('[data-testid="death-notice-v2"]')).toBeNull();
-    expect(container.querySelector("main")!.children).toContain(container.querySelector('[data-heritage-skin="epure"]'));
+    expect(container.querySelector("main")!.children).toContain(container.querySelector('[data-heritage-skin="epure"]')!.parentElement);
     expect(screen.getByRole("button", { name: "Modifier mon avis de décès" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1));

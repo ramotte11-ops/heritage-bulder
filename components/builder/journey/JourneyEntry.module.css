@@ -1,31 +1,40 @@
 /*
- * B03 — « Mon parcours ». Existing Builder grammar only: semantic tokens
- * (surfaces, borders, olive accent, Playfair/Inter), the same discreet
- * underlined control as "Voir l'aperçu", the same card surface as the
- * Guided Flow choice cards. No new artwork, no Master touched.
+ * B03 — the Builder's navigation row and its summary. The common graphic
+ * components (../ui.module.css) and the tokens only.
  */
 
 .nav {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--heritage-space-sm);
-  text-align: center;
+  gap: var(--heritage-space-xs);
+  margin-top: 0.625rem;
 }
 
-/* UX-C — one compact group of commands: the only primary action of a
-   screen is its own « Continuer ». */
+/* UX-D1 — one compact line: where the family is on the left, its commands
+   on the right. */
 .navRow {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.125rem;
-  max-width: 100%;
-  padding: 0.125rem 0.25rem;
-  border: 1px solid var(--heritage-border-soft);
-  border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-card);
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.navStart,
+.navEnd {
+  display: flex;
+  align-items: center;
+}
+
+.navStart {
+  min-width: 0;
+}
+
+.navEnd {
+  flex: none;
+  gap: 0.25rem;
+  margin-left: auto;
+  margin-right: -0.5rem;
 }
 
 /* UX-C — the rubrique of the screen, and what the family is doing there. */
@@ -33,74 +42,52 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 0.25rem 0.5rem;
+  gap: 0.125rem 0.5rem;
+  min-width: 0;
   font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.8125rem;
-  letter-spacing: 0.02em;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  line-height: 1.3;
   color: var(--heritage-accent-primary);
 }
 
 .mode {
   padding: 0.0625rem 0.5rem;
+  border: 1px solid var(--heritage-border-soft);
   border-radius: var(--heritage-radius-pill);
-  background: var(--heritage-surface-selected);
-  font-size: 0.75rem;
-  color: var(--heritage-text-primary);
-}
-
-/* « Sommaire »: its list glyph and its word, inside the group. */
-.entryButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4375rem;
-  min-height: 2.75rem;
-  padding: 0.25rem 0.625rem;
-  border: none;
-  border-radius: var(--heritage-radius-control);
-  background: none;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.8125rem;
-  color: var(--heritage-text-primary);
-  cursor: pointer;
-}
-
-.entryButton:hover {
-  background: var(--heritage-surface-selected);
-}
-
-/* UX-B — the neighbouring screen: a chevron on a phone, its word beside it
-   as soon as there is room. */
-.moveButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  min-width: 2.5rem;
-  min-height: 2.75rem;
-  padding: 0.25rem 0.5rem;
-  border: none;
-  background: none;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
   font-size: 0.8125rem;
   color: var(--heritage-text-secondary);
-  cursor: pointer;
+}
+
+.entryButton,
+.moveButton {
+  composes: linkQuiet from "../ui.module.css";
+  padding: 0.25rem 0.5rem;
+}
+
+.entryButton:hover,
+.moveButton:hover {
+  color: var(--heritage-text-primary);
+}
+
+/* UX-B — the neighbouring screen: a chevron, and its word beside it as soon
+   as there is room. Before the rubrique's name, the chevron alone. */
+.moveButton {
+  justify-content: center;
+  min-width: 2.75rem;
+}
+
+.moveButton[data-move="previous"] {
+  margin-left: -0.875rem;
+  color: var(--heritage-accent-primary);
 }
 
 .moveButton[data-move="next"] {
   flex-direction: row-reverse;
 }
 
-.moveButton:hover {
-  color: var(--heritage-text-primary);
-}
-
 .moveButton:disabled {
   cursor: progress;
-  opacity: 0.6;
 }
 
 .moveIcon {
@@ -109,12 +96,12 @@
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.75;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-@media (max-width: 29.99rem) {
+@media (max-width: 39.99rem) {
   .moveLabel {
     position: absolute;
     width: 1px;
@@ -125,110 +112,77 @@
   }
 }
 
+/* Desktop: the rubrique stands on the reading column, the commands at the
+   edge of the page. */
+@media (min-width: 75rem) {
+  .navRow {
+    display: grid;
+    grid-template-columns: 1fr var(--heritage-column-width) 1fr;
+  }
+
+  .navRow > .navStart,
+  .navRow > .place {
+    grid-column: 2;
+  }
+
+  .navRow > .navEnd {
+    grid-column: 3;
+  }
+
+  .nav > :not(.navRow) {
+    width: 100%;
+    max-width: var(--heritage-column-width);
+    margin-inline: auto;
+  }
+}
+
+.revising {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--heritage-space-lg);
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--heritage-radius-control);
+  background: var(--heritage-surface-card);
+}
+
+.revisingText {
+  composes: hint from "../ui.module.css";
+}
+
+/* The journey's own ways: written commands, on one compact line. */
+.linkButton,
+.quietLink {
+  composes: link from "../ui.module.css";
+}
+
+.linkButton:disabled,
+.quietLink:disabled {
+  cursor: progress;
+}
+
 /* The summary's own ways: reread, style and ambiance, preview. */
 .tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
+  gap: 0 clamp(0.75rem, 14vw - 2.1rem, 1.375rem);
+  margin-top: 0.75rem;
 }
 
 .optional {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   color: var(--heritage-text-secondary);
 }
 
-.entryIcon {
-  width: 0.875rem;
-  height: 0.875rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-.entryButton:focus-visible,
-.moveButton:focus-visible,
-.linkButton:focus-visible,
-.quietLink:focus-visible,
 .row:focus-visible,
-.actionButton:focus-visible,
 .resumeButton:focus-visible {
   outline: 2px solid var(--heritage-focus-ring);
   outline-offset: 2px;
 }
 
-.revising {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  max-width: 30rem;
-}
-
-.revisingText {
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.8125rem;
-  line-height: 1.45;
-  color: var(--heritage-text-secondary);
-}
-
-/* 13-L6 R06 — the journey's secondary actions (« Changer de style »,
- * « Reprendre mon parcours depuis le début », « Changer l'ambiance »…) are
- * recognisable buttons: light pills, same tokens as the Preview bar. */
-.linkButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 2.5rem;
-  padding: 0.45rem 1rem;
-  border: 1px solid var(--heritage-border-selected);
-  border-radius: var(--heritage-radius-pill);
-  background: var(--heritage-surface-card);
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  line-height: 1.2;
-  color: var(--heritage-text-primary);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-/* A way out or a second choice: never competes with the main action. */
-.quietLink {
-  min-height: 2.75rem;
-  padding: 0 0.25rem;
-  border: none;
-  background: none;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--heritage-accent-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-  cursor: pointer;
-}
-
-.quietLink:disabled {
-  cursor: progress;
-  opacity: 0.7;
-}
-
-.linkButton:hover:not(:disabled) {
-  background: var(--heritage-surface-selected);
-  border-color: var(--heritage-accent-primary);
-}
-
-.linkButton:disabled {
-  cursor: progress;
-  opacity: 0.85;
-}
-
 .error {
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.8125rem;
-  color: var(--heritage-state-error-text);
+  composes: error from "../ui.module.css";
 }
 
 /* --- Panel ------------------------------------------------------------
@@ -241,7 +195,7 @@
   z-index: 50;
   display: flex;
   justify-content: flex-end;
-  background: rgb(43 39 33 / 0.28);
+  background: var(--heritage-surface-veil);
 }
 
 .panel {
@@ -249,7 +203,7 @@
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 1.5rem 1.25rem 2.5rem;
+  padding: 1.125rem clamp(1rem, 6.2vw, 1.5rem) 2.5rem;
   background: var(--heritage-surface-page);
   font-family: var(--heritage-font-family-sans);
   color: var(--heritage-text-primary);
@@ -258,45 +212,50 @@
 
 @media (min-width: 40rem) {
   .panel {
-    width: min(28rem, 100%);
-    padding: 2.25rem 2rem 3rem;
-    border-left: 1px solid var(--heritage-border-soft);
+    width: min(30.5rem, 100%);
+    border-left: 1px solid var(--heritage-border-rule);
   }
 }
 
 .panelHead {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--heritage-space-md);
 }
 
+.closeButton {
+  composes: linkQuiet from "../ui.module.css";
+}
+
+.closeButton:disabled {
+  cursor: progress;
+}
+
 .panelTitle {
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 600;
-  font-size: 1.5rem;
-  line-height: 1.25;
+  composes: title from "../ui.module.css";
+  margin-top: 1.5rem;
 }
 
 .intro {
+  composes: subtitle from "../ui.module.css";
   margin-top: 0.5rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--heritage-text-secondary);
 }
 
 .resumeButton {
   display: block;
   width: 100%;
-  min-height: 3rem;
+  min-height: 3.125rem;
   margin-top: 1.25rem;
+  padding: 0.625rem 1rem;
   border: none;
   border-radius: var(--heritage-radius-control);
   background: var(--heritage-accent-primary);
-  color: var(--heritage-surface-card);
+  color: var(--heritage-accent-on-primary);
   font-family: var(--heritage-font-family-sans);
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   cursor: pointer;
 }
 
@@ -306,27 +265,32 @@
 
 .sections {
   list-style: none;
-  margin: 1.25rem 0 0;
+  margin: 0.75rem 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 
+/* Closed: a plain graphite block; open: outlined. */
 .section {
-  border: 1px solid var(--heritage-border-soft);
+  border: 1px solid transparent;
   border-radius: var(--heritage-radius-control);
   background: var(--heritage-surface-card);
 }
 
+.section[data-open="true"] {
+  border-color: var(--heritage-border-soft);
+}
+
 .section > div {
-  padding: 0 1rem 0.875rem;
+  padding: 0 0.875rem 0.625rem;
 }
 
 .section[data-status="hidden"],
 .section[data-status="deferred"] {
   background: transparent;
-  border-style: dashed;
+  border-color: var(--heritage-border-rule);
 }
 
 /* A rubrique's header is one button: title on the left, its single
@@ -342,10 +306,11 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--heritage-space-md);
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 0.875rem;
   border: none;
   border-radius: var(--heritage-radius-control);
   background: none;
+  font-family: inherit;
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -376,7 +341,7 @@
   padding: 0.0625rem 0.5rem;
   border: 1px solid var(--heritage-border-soft);
   border-radius: var(--heritage-radius-pill);
-  font-size: 0.6875rem;
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--heritage-text-secondary);
   white-space: nowrap;
@@ -387,7 +352,7 @@
   height: 1rem;
   flex: none;
   fill: none;
-  stroke: var(--heritage-text-secondary);
+  stroke: var(--heritage-accent-primary);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -400,35 +365,15 @@
 
 /* Read by screen readers, not shown (a finished step's « Terminée »). */
 .srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  composes: srOnly from "../ui.module.css";
 }
 
 /* « Gérer les rubriques visibles » — a distinct entry under the blocks. */
 .manageButton {
-  display: block;
+  composes: button from "../ui.module.css";
   width: 100%;
-  min-height: 3rem;
+  min-height: 3.125rem;
   margin-top: 1rem;
-  border: 1px dashed var(--heritage-border-selected);
-  border-radius: var(--heritage-radius-control);
-  background: transparent;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.9375rem;
-  color: var(--heritage-accent-primary);
-  cursor: pointer;
-}
-
-.manageButton:hover {
-  background: var(--heritage-surface-selected);
 }
 
 .visibility {
@@ -459,7 +404,7 @@
 }
 
 .visibilityRow + .visibilityRow {
-  border-top: 1px solid var(--heritage-border-soft);
+  border-top: 1px solid var(--heritage-border-rule);
 }
 
 .visibilityRow[data-hidden="true"] .visibilityLabel {
@@ -471,10 +416,15 @@
 }
 
 .sectionTitle {
-  font-family: var(--heritage-font-family-serif);
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 500;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.section[data-open="true"] .sectionTitle {
   font-weight: 600;
   font-size: 1.0625rem;
-  line-height: 1.3;
 }
 
 .section[data-status="hidden"] .sectionTitle,
@@ -485,9 +435,8 @@
 
 .sectionStatus,
 .status {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-size: 0.875rem;
+  font-weight: 400;
   color: var(--heritage-text-secondary);
   white-space: nowrap;
 }
@@ -498,7 +447,7 @@
 
 .hiddenNote {
   margin-top: 0.375rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   color: var(--heritage-text-secondary);
 }
@@ -512,7 +461,7 @@
 }
 
 .screen {
-  border-top: 1px solid var(--heritage-border-soft);
+  border-top: 1px solid var(--heritage-border-rule);
 }
 
 /* One answer, one line; as a button, the whole line opens it. */
@@ -527,7 +476,7 @@
   border: none;
   background: none;
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: inherit;
   text-align: left;
 }
@@ -548,7 +497,7 @@ button.row:disabled {
   display: inline-flex;
   align-items: center;
   font-weight: 600;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--heritage-accent-primary);
 }
 
@@ -568,7 +517,7 @@ button.row:disabled {
   align-items: flex-start;
   gap: 0.5rem;
   margin: 0.25rem 0 0.625rem;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   color: var(--heritage-text-secondary);
 }
@@ -604,7 +553,7 @@ button.row:disabled {
 /* T08's row: the saved ambiance, under the screen's name. */
 .screenDetail {
   display: block;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--heritage-text-secondary);
 }
 
@@ -615,23 +564,13 @@ button.row:disabled {
 }
 
 .actionButton {
-  min-height: 2.25rem;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--heritage-border-selected);
-  border-radius: var(--heritage-radius-pill);
-  background: transparent;
-  font-family: var(--heritage-font-family-sans);
-  font-weight: 600;
-  font-size: 0.8125rem;
-  color: var(--heritage-accent-primary);
-  cursor: pointer;
+  composes: button from "../ui.module.css";
 }
 
-.actionButton:hover {
-  background: var(--heritage-surface-selected);
+.actionButton:disabled {
+  cursor: progress;
 }
 
-.actionButton:disabled,
 .resumeButton:disabled {
   cursor: progress;
   opacity: 0.6;
@@ -653,7 +592,7 @@ button.row:disabled {
   padding: 0.875rem 1rem;
   border: 1px solid var(--heritage-border-selected);
   border-radius: var(--heritage-radius-control);
-  background: var(--heritage-surface-selected);
+  background: var(--heritage-surface-card);
   text-align: left;
 }
 

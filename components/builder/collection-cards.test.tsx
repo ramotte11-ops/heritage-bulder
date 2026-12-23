@@ -110,7 +110,7 @@ describe("future collections, through the registries alone", () => {
     render(<HeroRevealStep {...(props(FUTURE) as unknown as ComponentProps<typeof HeroRevealStep>)} />);
     fireEvent.click(screen.getAllByRole("radio")[0]);
     fireEvent.click(screen.getByRole("button", { name: "Découvrir mon hommage" }));
-    expect(screen.getByRole("button", { name: "Découvrir « Annuler »" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Découvrir « Annuler »" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Découvrir l'autre collection" })).toBeNull();
   });
 

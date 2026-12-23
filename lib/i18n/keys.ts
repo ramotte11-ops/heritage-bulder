@@ -59,7 +59,7 @@
  * instead of the form when the stored Hero is corrupted (never silently
  * treated as empty — mission brief section 10). PAGE B's copy is
  * `phraseTitle`/`phraseSubtitle`, whatever A00 says (UX-C: the phrase now
- * comes first), with `phraseHint` as its optional/length reminder. PAGE B's own CTA reuses
+ * comes first), with `phraseOptional`/`phraseUnit` as its optional/length reminder. PAGE B's own CTA reuses
  * `common.continue`, same as PAGE A.
  *
  * Mission 033 adds `hero.photo*` for PAGE C (T06, the Hero photo
@@ -232,6 +232,7 @@ export const TRANSLATION_KEYS = [
   "announcementChoice.changeLater",
   // Mission 026 — Live Preview layout mechanic.
   "preview.view",
+  "preview.short",
   "preview.hide",
   "preview.backToCreation",
   "preview.changeAmbiance",
@@ -313,6 +314,7 @@ export const TRANSLATION_KEYS = [
   "journey.mode.reread",
   // Chef 03 / O05 — « Reprendre mon parcours depuis le début ».
   "journey.fullReviewStart",
+  "journey.rereadShort",
   "journey.fullReviewNotice",
   "journey.fullReviewFinish",
   "traditions.reviewConfirm",
@@ -388,7 +390,8 @@ export const TRANSLATION_KEYS = [
   "hero.dataUnavailable",
   "hero.phraseTitle",
   "hero.phraseSubtitle",
-  "hero.phraseHint",
+  "hero.phraseOptional",
+  "hero.phraseUnit",
   // Mission 033 — PAGE C (T06 photo Hero).
   "hero.photoTitle",
   "hero.photoSubtitle",
