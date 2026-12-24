@@ -1,14 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AdminSupportRepository } from "@/lib/adapters/admin-support-repository";
 import type { Owner } from "@/types/owner";
-import type { Entitlement } from "@/types/entitlement";
-import type { MemorialSupportSummary, OwnerSupportSummary } from "@/types/admin-support";
+import type {
+  EntitlementSupportSummary,
+  MemorialSupportSummary,
+  OwnerSupportSummary,
+} from "@/types/admin-support";
+import type { AccessLevel } from "@/config/access-levels";
 import type { EntitlementSource, EntitlementStatus } from "@/config/entitlements";
 import type { OfferId } from "@/config/offers";
 import type { EditorialContext, MemorialType } from "@/config/memorial";
 import type { Language } from "@/config/languages";
 import type { Skin, SkinVariant } from "@/config/skins";
 import type { MemorialStatus } from "@/types/memorial";
+import { supportPublicationState } from "@/lib/admin/support-publication";
 import { SupabaseOwnerRepository } from "./owner-repository";
 import { ENTITLEMENT_COLUMNS } from "./entitlement-repository";
 
@@ -49,6 +54,7 @@ interface EntitlementRow {
   source: EntitlementSource;
   external_order_id: string | null;
   offer_id: OfferId;
+  access_level: AccessLevel | null;
   status: EntitlementStatus;
   owner_id: string | null;
   created_at: string;
@@ -67,8 +73,16 @@ interface MemorialSummaryRow {
   language: Language | null;
   status: MemorialStatus;
   slug: string | null;
+  access_level: AccessLevel;
+  first_published_at: string | null;
+  free_public_until: string | null;
   created_at: string;
   updated_at: string;
+  complete_until?: string | null;
+  complete_pending_publication?: boolean | null;
+  voluntarily_withdrawn_at?: string | null;
+  permanently_deleted_at?: string | null;
+  conversion_kept_private_at?: string | null;
 }
 
 /**
@@ -77,7 +91,27 @@ interface MemorialSummaryRow {
  * words are not support material.
  */
 const MEMORIAL_SUMMARY_COLUMNS =
-  "id, owner_id, entitlement_id, memorial_type, editorial_context, skin_id, skin_variant, language, status, slug, created_at, updated_at";
+  "id, owner_id, entitlement_id, memorial_type, editorial_context, skin_id, skin_variant, language, status, slug, access_level, first_published_at, free_public_until, created_at, updated_at";
+
+/**
+ * 12-REC-02-B — lifecycle columns added by later migrations. As in the
+ * owner space, a column PostgreSQL reports absent (42703) is dropped from
+ * the read: the state it records cannot exist in that database.
+ */
+const LIFECYCLE_COLUMNS = [
+  "complete_until",
+  "complete_pending_publication",
+  "voluntarily_withdrawn_at",
+  "permanently_deleted_at",
+  "conversion_kept_private_at",
+] as const;
+
+function missingLifecycleColumn(error: { code?: string; message?: string }) {
+  if (error.code !== "42703") return undefined;
+  return LIFECYCLE_COLUMNS.find((column) => new RegExp(`\\b${column}\\b`, "u").test(error.message ?? ""));
+}
+
+const SUPPORT_ENTITLEMENT_COLUMNS = `${ENTITLEMENT_COLUMNS}, access_level`;
 
 const OWNER_COLUMNS = "id, auth_user_id, email, created_at, updated_at";
 
@@ -110,12 +144,13 @@ function toOwnerSummaryFromOwner(owner: Owner): OwnerSupportSummary {
   };
 }
 
-function toEntitlement(row: EntitlementRow): Entitlement {
+function toEntitlement(row: EntitlementRow): EntitlementSupportSummary {
   return {
     id: row.id,
     source: row.source,
     externalOrderId: row.external_order_id,
     offerId: row.offer_id,
+    accessLevel: row.access_level,
     status: row.status,
     ownerId: row.owner_id,
     createdAt: row.created_at,
@@ -124,7 +159,7 @@ function toEntitlement(row: EntitlementRow): Entitlement {
   };
 }
 
-function toMemorialSummary(row: MemorialSummaryRow): MemorialSupportSummary {
+function toMemorialSummary(row: MemorialSummaryRow, now: Date): MemorialSupportSummary {
   return {
     id: row.id,
     ownerId: row.owner_id,
@@ -135,6 +170,23 @@ function toMemorialSummary(row: MemorialSummaryRow): MemorialSupportSummary {
     skinVariant: row.skin_variant,
     language: row.language,
     status: row.status,
+    accessLevel: row.access_level,
+    publicationState: supportPublicationState(
+      {
+        status: row.status,
+        accessLevel: row.access_level,
+        freePublicUntil: row.free_public_until,
+        completeUntil: row.complete_until,
+        completePendingPublication: row.complete_pending_publication,
+        voluntarilyWithdrawnAt: row.voluntarily_withdrawn_at,
+        conversionKeptPrivateAt: row.conversion_kept_private_at,
+        permanentlyDeletedAt: row.permanently_deleted_at,
+      },
+      now,
+    ),
+    firstPublishedAt: row.first_published_at,
+    visibleUntil:
+      (row.access_level === "complet" ? row.complete_until : row.free_public_until) ?? null,
     slug: row.slug,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -152,7 +204,11 @@ export class SupabaseAdminSupportRepository implements AdminSupportRepository {
    */
   private readonly owners: SupabaseOwnerRepository;
 
-  constructor(private readonly client: SupabaseClient) {
+  /** `now` is injectable for tests only. */
+  constructor(
+    private readonly client: SupabaseClient,
+    private readonly now: () => Date = () => new Date(),
+  ) {
     this.owners = new SupabaseOwnerRepository(client);
   }
 
@@ -176,10 +232,10 @@ export class SupabaseAdminSupportRepository implements AdminSupportRepository {
     return owner ? toOwnerSummaryFromOwner(owner) : null;
   }
 
-  async findEntitlementById(entitlementId: string): Promise<Entitlement | null> {
+  async findEntitlementById(entitlementId: string): Promise<EntitlementSupportSummary | null> {
     const { data, error } = await this.client
       .from("entitlements")
-      .select(ENTITLEMENT_COLUMNS)
+      .select(SUPPORT_ENTITLEMENT_COLUMNS)
       .eq("id", entitlementId)
       .maybeSingle<EntitlementRow>();
 
@@ -190,7 +246,7 @@ export class SupabaseAdminSupportRepository implements AdminSupportRepository {
   async findEntitlementByExternalOrder(
     source: EntitlementSource,
     externalOrderId: string,
-  ): Promise<Entitlement | null> {
+  ): Promise<EntitlementSupportSummary | null> {
     // Exact equality on both halves of
     // `entitlements_external_order_unique`, so at most one row can
     // match. Same named-column discipline as every other read here:
@@ -198,7 +254,7 @@ export class SupabaseAdminSupportRepository implements AdminSupportRepository {
     // never leaves PostgreSQL.
     const { data, error } = await this.client
       .from("entitlements")
-      .select(ENTITLEMENT_COLUMNS)
+      .select(SUPPORT_ENTITLEMENT_COLUMNS)
       .eq("source", source)
       .eq("external_order_id", externalOrderId)
       .maybeSingle<EntitlementRow>();
@@ -207,10 +263,10 @@ export class SupabaseAdminSupportRepository implements AdminSupportRepository {
     return data ? toEntitlement(data) : null;
   }
 
-  async findEntitlementsByOwnerId(ownerId: string): Promise<Entitlement[]> {
+  async findEntitlementsByOwnerId(ownerId: string): Promise<EntitlementSupportSummary[]> {
     const { data, error } = await this.client
       .from("entitlements")
-      .select(ENTITLEMENT_COLUMNS)
+      .select(SUPPORT_ENTITLEMENT_COLUMNS)
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: true })
       .returns<EntitlementRow[]>();
@@ -220,14 +276,7 @@ export class SupabaseAdminSupportRepository implements AdminSupportRepository {
   }
 
   async findMemorialSummaryById(memorialId: string): Promise<MemorialSupportSummary | null> {
-    const { data, error } = await this.client
-      .from("memorials")
-      .select(MEMORIAL_SUMMARY_COLUMNS)
-      .eq("id", memorialId)
-      .maybeSingle<MemorialSummaryRow>();
-
-    if (error) throw error;
-    return data ? toMemorialSummary(data) : null;
+    return this.findMemorialSummary("id", memorialId);
   }
 
   async findMemorialSummaryByEntitlementId(
@@ -237,13 +286,28 @@ export class SupabaseAdminSupportRepository implements AdminSupportRepository {
     // rather than a "first match": at most one memorial can ever exist
     // for a right. The association comes from that real relation and
     // nothing else.
-    const { data, error } = await this.client
-      .from("memorials")
-      .select(MEMORIAL_SUMMARY_COLUMNS)
-      .eq("entitlement_id", entitlementId)
-      .maybeSingle<MemorialSummaryRow>();
+    return this.findMemorialSummary("entitlement_id", entitlementId);
+  }
 
-    if (error) throw error;
-    return data ? toMemorialSummary(data) : null;
+  private async findMemorialSummary(
+    key: "id" | "entitlement_id",
+    value: string,
+  ): Promise<MemorialSupportSummary | null> {
+    let lifecycle: string[] = [...LIFECYCLE_COLUMNS];
+
+    // Bounded: each retry drops one column, and any other error rejects.
+    for (;;) {
+      const { data, error } = await this.client
+        .from("memorials")
+        .select([MEMORIAL_SUMMARY_COLUMNS, ...lifecycle].join(", "))
+        .eq(key, value)
+        .maybeSingle<MemorialSummaryRow>();
+
+      if (!error) return data ? toMemorialSummary(data, this.now()) : null;
+
+      const missing = missingLifecycleColumn(error);
+      if (missing === undefined || !lifecycle.includes(missing)) throw error;
+      lifecycle = lifecycle.filter((column) => column !== missing);
+    }
   }
 }

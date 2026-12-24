@@ -1,6 +1,9 @@
 import type { EntitlementSource } from "@/config/entitlements";
-import type { Entitlement } from "@/types/entitlement";
-import type { MemorialSupportSummary, OwnerSupportSummary } from "@/types/admin-support";
+import type {
+  EntitlementSupportSummary,
+  MemorialSupportSummary,
+  OwnerSupportSummary,
+} from "@/types/admin-support";
 
 /**
  * Mission 015A — the read-only contract behind HERITAGE staff support.
@@ -59,7 +62,7 @@ export interface AdminSupportRepository {
   findOwnerByEmail(email: string): Promise<OwnerSupportSummary | null>;
 
   /** The entitlement with this id, or null. */
-  findEntitlementById(entitlementId: string): Promise<Entitlement | null>;
+  findEntitlementById(entitlementId: string): Promise<EntitlementSupportSummary | null>;
 
   /**
    * Mission 019B — the right recorded for one commercial order
@@ -81,7 +84,7 @@ export interface AdminSupportRepository {
   findEntitlementByExternalOrder(
     source: EntitlementSource,
     externalOrderId: string,
-  ): Promise<Entitlement | null>;
+  ): Promise<EntitlementSupportSummary | null>;
 
   /**
    * Every right belonging to this owner, oldest first.
@@ -92,7 +95,7 @@ export interface AdminSupportRepository {
    * There is deliberately no "list all entitlements", no pagination, and
    * no filtering — those would be the beginnings of a CRM.
    */
-  findEntitlementsByOwnerId(ownerId: string): Promise<Entitlement[]>;
+  findEntitlementsByOwnerId(ownerId: string): Promise<EntitlementSupportSummary[]>;
 
   /** The memorial with this id, summarised for support, or null. */
   findMemorialSummaryById(memorialId: string): Promise<MemorialSupportSummary | null>;
