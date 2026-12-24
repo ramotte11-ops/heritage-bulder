@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
-import { SPACE_CREATION_HREF } from "@/lib/guest-draft/guest-entry";
+import { GUEST_CREATION_HREF, SPACE_CREATION_HREF } from "@/lib/guest-draft/guest-entry";
 import { createIndexedDbGuestDraftV3Store, type GuestDraftV3Store } from "@/lib/guest-draft/guest-draft-v3-store";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { readHero } from "@/lib/memorial/hero";
+import { useSameAccount } from "./use-same-account";
+import { WaitingLink } from "../builder/WaitingLink";
 import styles from "./FamilySpace.module.css";
 
 interface UnsavedTribute {
@@ -15,39 +17,51 @@ interface UnsavedTribute {
 }
 
 /**
- * UX-F (F09) — the tributes begun in THIS browser and saved in no account.
- * « Créer un nouvel hommage » sets them aside: this is where they are found
- * again. Read locally only; nothing is sent, and nothing is shown without one.
+ * UX-F (F09) — the tributes THIS account began in this browser and has not
+ * saved yet. « Créer un nouvel hommage » sets them aside: this is where they
+ * are found again. Read locally only, and shown only while the account is the
+ * one signed in.
+ *
+ * The browser's guest draft belongs to no account: its presence is said,
+ * without its name, and it opens where it always did.
  */
 export function UnsavedTributes({
   language,
+  account,
   createStore = createIndexedDbGuestDraftV3Store,
 }: {
   language: Language;
-  createStore?: () => Pick<GuestDraftV3Store, "listStarted" | "resume">;
+  account: string;
+  createStore?: (account: string | null) => Pick<GuestDraftV3Store, "listStarted" | "resume">;
 }) {
   const router = useRouter();
   const [tributes, setTributes] = useState<readonly UnsavedTribute[]>([]);
+  const [guest, setGuest] = useState(false);
+  const { state } = useSameAccount(account, tributes.length > 0);
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void createStore().listStarted().then((drafts) => {
+    void createStore(null).listStarted().then((drafts) => {
+      if (active) setGuest(drafts.length > 0);
+    });
+    void createStore(account).listStarted().then((drafts) => {
       if (active) setTributes(drafts.map((draft) => ({ id: draft.draftId, name: readHero(draft.content).displayName })));
     });
     return () => {
       active = false;
     };
-  }, [createStore]);
+  }, [account, createStore]);
 
-  if (tributes.length === 0) return null;
+  const shown = tributes.length > 0 && state === "same";
+  if (!shown && !guest) return null;
 
   async function resume(id: string) {
     if (opening !== null) return;
     setOpening(id);
     setFailed(false);
-    if ((await createStore().resume(id)).ok) {
+    if ((await createStore(account).resume(id)).ok) {
       router.push(SPACE_CREATION_HREF);
       return;
     }
@@ -56,8 +70,9 @@ export function UnsavedTributes({
   }
 
   return (
-    <section className={styles.unsaved} aria-labelledby="unsaved-tributes" data-unsaved-tributes="">
-      <h3 id="unsaved-tributes" className={styles.unsavedTitle}>
+    <section className={styles.unsaved} aria-label={translate(language, "owner.unsavedTitle")} data-unsaved-tributes="">
+      {shown ? (<>
+      <h3 className={styles.unsavedTitle}>
         {translate(language, "owner.unsavedTitle")}
       </h3>
       <ul className={styles.unsavedList}>
@@ -77,6 +92,15 @@ export function UnsavedTributes({
           </li>
         ))}
       </ul>
+      </>) : null}
+      {guest ? (
+        <div className={styles.unsavedItem} data-guest-draft="">
+          <span>{translate(language, "owner.guestDraft")}</span>
+          <WaitingLink className={styles.pill} href={GUEST_CREATION_HREF} pendingLabel={translate(language, "common.pleaseWait")}>
+            {translate(language, "owner.guestDraftOpen")}
+          </WaitingLink>
+        </div>
+      ) : null}
       {failed ? (
         <p role="alert" className={styles.note}>
           {translate(language, "owner.unsavedFailed")}

@@ -76,6 +76,7 @@ class MemoryStore implements GuestBuilderDraftStore {
 
   /** UX-F (F09) — the drafts set aside, as the browser's store keeps them. */
   kept: GuestDraftV3[] = [];
+  async isStillOpen() { return this.value !== null; }
   async startNew(draft: GuestDraftV3): Promise<GuestDraftV3WriteResult> {
     if (this.value !== null) this.kept.push(this.value);
     this.value = structuredClone(draft);
@@ -1337,6 +1338,7 @@ describe("GuestBuilderRuntime", () => {
       updatePhotoPlacement: async () => ({ ok: false as const, reason: "unavailable" as const }),
       removePhoto: async () => ({ ok: false as const, reason: "unavailable" as const }),
       startNew: async () => ({ ok: false as const, reason: "unavailable" as const }),
+      isStillOpen: async () => true,
     });
 
     const reload = vi.fn();
@@ -1372,6 +1374,7 @@ describe("GuestBuilderRuntime", () => {
         updatePhotoPlacement: async () => ({ ok: false as const, reason: "unavailable" as const }),
         removePhoto: async () => ({ ok: false as const, reason: "unavailable" as const }),
       startNew: async () => ({ ok: false as const, reason: "unavailable" as const }),
+      isStillOpen: async () => true,
       });
     }
 
@@ -1938,26 +1941,26 @@ describe("UX-F (F09) — « Créer un nouvel hommage » from the family space", 
     if (!updated.ok) throw new Error(updated.reason);
     return updated.draft;
   }
-  const show = (store: MemoryStore) => {
+  const show = (store: MemoryStore, account: string | null = "account-a", reload?: () => void) => {
     let id = 0;
     const createStore = () => store;
     const createId = () => `new-${++id}`;
-    render(<GuestBuilderRuntime createStore={createStore} createId={createId} readArrival={() => "return"} />);
+    render(<GuestBuilderRuntime account={account} createStore={createStore} createId={createId} readArrival={() => "return"} {...(reload ? { reload } : {})} />);
   };
 
   it("opens a blank path, keeps the tribute already begun, and settles the address", async () => {
-    window.history.replaceState(null, "", "/creer?nouveau=1");
+    window.history.replaceState(null, "", "/owner/creer?nouveau=1");
     const store = new MemoryStore(startedDraft());
     show(store);
     expect(await screen.findByText("Français")).toBeTruthy();
-    expect(screen.queryByText(/Rani Facteur/)).toBeNull();
+    expect(screen.queryByDisplayValue("Rani Facteur")).toBeNull();
     expect(store.value).toMatchObject({ language: null, content: {} });
     expect(store.kept).toEqual([startedDraft()]);
-    expect(window.location.search).toBe("?espace=1");
+    expect(window.location.pathname + window.location.search).toBe("/owner/creer");
   });
 
   it("never falls back on the earlier tribute when the new one cannot be opened", async () => {
-    window.history.replaceState(null, "", "/creer?nouveau=1");
+    window.history.replaceState(null, "", "/owner/creer?nouveau=1");
     const store = new MemoryStore(startedDraft());
     store.startNew = async () => ({ ok: false, reason: "quota_exceeded" });
     show(store);
@@ -1967,11 +1970,33 @@ describe("UX-F (F09) — « Créer un nouvel hommage » from the family space", 
   });
 
   it.each([
-    ["?espace=1", "durableSave.entryHintSpace"],
-    ["", "durableSave.entryHint"],
-  ] as const)("address « %s » : the words fit whether the family has its account", async (search, hint) => {
-    window.history.replaceState(null, "", `/creer${search}`);
-    show(new MemoryStore(startedDraft()));
+    ["account-a", "durableSave.entryHintSpace"],
+    [null, "durableSave.entryHint"],
+  ] as const)("account %s: the words fit whether the family has its account", async (account, hint) => {
+    window.history.replaceState(null, "", "/creer");
+    show(new MemoryStore(startedDraft()), account);
     expect(await screen.findByText(translate("fr", hint))).toBeTruthy();
+  });
+
+  it("the guest workshop never sets the guest draft aside, whatever its address says", async () => {
+    window.history.replaceState(null, "", "/creer?nouveau=1");
+    const store = new MemoryStore(startedDraft());
+    show(store, null);
+    expect(await screen.findByDisplayValue("Rani Facteur")).toBeTruthy();
+    expect(store.kept).toEqual([]);
+  });
+
+  it("an older tab lets go of a guest draft an account has taken since", async () => {
+    window.history.replaceState(null, "", "/creer");
+    const reload = vi.fn();
+    const store = new MemoryStore(startedDraft());
+    show(store, null, reload);
+    await screen.findByDisplayValue("Rani Facteur");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await Promise.resolve();
+    expect(reload).not.toHaveBeenCalled();
+    store.value = null;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
   });
 });

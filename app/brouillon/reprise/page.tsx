@@ -23,7 +23,7 @@ export default async function GuestDraftResumePage() {
       <BuilderBrand />
       <h1 className={styles.title}>{translate(language, "durableSave.title")}</h1>
       {user ? (
-        <GuestDraftTransfer accountEmail={user.email ?? ""} fallbackLanguage={language} />
+        <GuestDraftTransfer account={user.id} accountEmail={user.email ?? ""} fallbackLanguage={language} />
       ) : (
         <>
           <p className={styles.text}>{translate(language, "durableSave.signInAgain")}</p>

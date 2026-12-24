@@ -19,7 +19,7 @@ import {
 } from "@/app/builder/[memorialId]/gallery-media-actions";
 import type { Language } from "@/config/languages";
 import { createIndexedDbGuestDraftV3Store } from "@/lib/guest-draft/guest-draft-v3-store";
-import { SPACE_CREATION_HREF } from "@/lib/guest-draft/guest-entry";
+import { GUEST_CREATION_HREF, SPACE_CREATION_HREF } from "@/lib/guest-draft/guest-entry";
 import type { PreviewGuestSaveResult } from "@/lib/guest-draft/guest-draft-transfer";
 import { serializableGuestDraft } from "@/lib/guest-draft/guest-transfer-plan";
 import { translate, translateWith } from "@/lib/i18n/translate";
@@ -27,6 +27,7 @@ import { uploadAuthenticatedGalleryPhoto } from "@/lib/media/authenticated-galle
 import { Skeleton } from "@/components/feedback/Skeleton";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { WaitingLink } from "../WaitingLink";
+import { durableSaveHref } from "../guest/GuestDurableSaveEntry";
 import { DURABLE_SAVE_FALLBACK_LANGUAGE } from "./durable-save-language";
 import {
   runGuestDraftTransfer,
@@ -69,15 +70,23 @@ function deadline(iso: string | null, language: Language): string | null {
  * work can continue without creating or re-anchoring anything.
  */
 export function GuestDraftTransfer({
+  account,
   accountEmail,
+  fromSpace = false,
   fallbackLanguage = DURABLE_SAVE_FALLBACK_LANGUAGE,
 }: {
+  /** UX-F (F09) — the account shown: the draft is saved in this one only. */
+  account: string;
   accountEmail: string;
+  /** The draft is one of that account's; otherwise the browser's guest draft. */
+  fromSpace?: boolean;
   fallbackLanguage?: Language;
 }) {
   const router = useRouter();
   const initialized = useRef(false);
   const storeRef = useRef<ReturnType<typeof createIndexedDbGuestDraftV3Store> | null>(null);
+  // The guest draft becomes the account's once its save has begun.
+  const [owned, setOwned] = useState(fromSpace);
   const [language, setLanguage] = useState<Language>(fallbackLanguage);
   const [status, setStatus] = useState<PreflightStatus>("loading");
   const [preview, setPreview] = useState<SavePreview | null>(null);
@@ -90,7 +99,7 @@ export function GuestDraftTransfer({
     setStatus("transferring");
     setResult(null);
     // The store of the preview shown: this draft, and no other, is saved then removed.
-    const store = (storeRef.current ??= createIndexedDbGuestDraftV3Store());
+    const store = (storeRef.current ??= createIndexedDbGuestDraftV3Store(owned ? account : null));
     const outcome = await runGuestDraftTransfer({
       readLocalDraft: () => store.read(),
       readLocalPhoto: async (localId) => {
@@ -100,7 +109,15 @@ export function GuestDraftTransfer({
       clearLocalDraft: async () => {
         await store.clear();
       },
-      begin: (draft) => beginGuestDraftTransferAction(draft),
+      begin: async (draft) => {
+        const started = await beginGuestDraftTransferAction(draft, account);
+        if (started.status === "ready" && !owned && (await store.claim(account)).ok) {
+          setOwned(true);
+          // A reload resumes the save where the draft now is.
+          window.history.replaceState(window.history.state, "", durableSaveHref(draft.language ?? fallbackLanguage, true));
+        }
+        return started;
+      },
       upload: (memorialId, purpose, file) =>
         purpose === "hero"
           ? uploadAuthenticatedGalleryPhoto(
@@ -115,7 +132,7 @@ export function GuestDraftTransfer({
             ),
       record: (transferKey, localId, mediaId, purpose) =>
         recordGuestTransferPhotoAction(transferKey, localId, mediaId, purpose),
-      commit: (draft) => commitGuestDraftTransferAction(draft),
+      commit: (draft) => commitGuestDraftTransferAction(draft, account),
       onProgress: setProgress,
     });
     setResult(outcome);
@@ -124,13 +141,13 @@ export function GuestDraftTransfer({
       return;
     }
     setStatus("preview");
-  }, [router]);
+  }, [account, fallbackLanguage, owned, router]);
 
   const loadPreview = useCallback(async () => {
     setStatus("loading");
     setResult(null);
     setPreview(null);
-    const store = (storeRef.current = createIndexedDbGuestDraftV3Store());
+    const store = (storeRef.current = createIndexedDbGuestDraftV3Store(owned ? account : null));
     let read: Awaited<ReturnType<typeof store.read>>;
     try {
       read = await store.read();
@@ -151,7 +168,7 @@ export function GuestDraftTransfer({
     setLanguage(draftLanguage);
     let outcome: PreviewGuestSaveResult;
     try {
-      outcome = await previewGuestDraftSaveAction(serializableGuestDraft(read.draft));
+      outcome = await previewGuestDraftSaveAction(serializableGuestDraft(read.draft), account);
     } catch {
       setStatus("failed");
       return;
@@ -173,7 +190,7 @@ export function GuestDraftTransfer({
           ? "identity_refused"
           : "refused",
     );
-  }, [fallbackLanguage, run]);
+  }, [account, fallbackLanguage, owned, run]);
 
   useEffect(() => {
     if (initialized.current) return;
@@ -196,7 +213,8 @@ export function GuestDraftTransfer({
     router.refresh();
   }
 
-  const changeAccountControl = status !== "transferring" ? (
+  // An account's own draft is saved in no other one.
+  const changeAccountControl = status !== "transferring" && !owned ? (
     <>
       <button
         type="button"
@@ -215,6 +233,7 @@ export function GuestDraftTransfer({
     </>
   ) : null;
 
+  const backHref = owned ? SPACE_CREATION_HREF : GUEST_CREATION_HREF;
   let content;
   if (status === "loading") {
     content = (
@@ -234,7 +253,7 @@ export function GuestDraftTransfer({
       </p>
     );
   } else if (result !== null) {
-    content = resultContent(result, language, preview, run);
+    content = resultContent(result, language, preview, run, backHref);
   } else if (status === "no_local_draft") {
     content = (
       <div data-guest-transfer="no-local-draft">
@@ -243,7 +262,7 @@ export function GuestDraftTransfer({
           <WaitingLink className={styles.secondary} href="/owner" pendingLabel={translate(language, "common.pleaseWait")}>
             {translate(language, "durableSave.openExisting")}
           </WaitingLink>
-          <WaitingLink className={styles.secondary} href={SPACE_CREATION_HREF} pendingLabel={translate(language, "common.pleaseWait")}>
+          <WaitingLink className={styles.secondary} href={backHref} pendingLabel={translate(language, "common.pleaseWait")}>
             {translate(language, "durableSave.backToBuilder")}
           </WaitingLink>
         </div>
@@ -253,13 +272,13 @@ export function GuestDraftTransfer({
     content = (
       <div data-guest-transfer="unauthenticated">
         <p className={styles.text}>{translate(language, "durableSave.signInAgain")}</p>
-        <WaitingLink className={styles.primary} href={`/brouillon/sauvegarder?langue=${language}`} pendingLabel={translate(language, "common.pleaseWait")}>
+        <WaitingLink className={styles.primary} href={durableSaveHref(language, owned)} pendingLabel={translate(language, "common.pleaseWait")}>
           {translate(language, "durableSave.submit")}
         </WaitingLink>
       </div>
     );
   } else if (status === "failed") {
-    content = <Failure language={language} retry={loadPreview} />;
+    content = <Failure language={language} retry={loadPreview} backHref={backHref} />;
   } else if (status === "refused" || status === "identity_refused") {
     content = (
       <div data-guest-transfer="preview-refused">
@@ -332,7 +351,7 @@ function LimitReached({ language, max }: { language: Language; max: number }) {
   );
 }
 
-function Failure({ language, retry, storage = false }: { language: Language; retry: () => Promise<void>; storage?: boolean }) {
+function Failure({ language, retry, backHref, storage = false }: { language: Language; retry: () => Promise<void>; backHref: string; storage?: boolean }) {
   return (
     <div data-guest-transfer="failed">
       <p role="alert" className={styles.alert}>
@@ -342,7 +361,7 @@ function Failure({ language, retry, storage = false }: { language: Language; ret
         <button type="button" className={styles.primary} onClick={() => void retry()}>
           {translate(language, "durableSave.retry")}
         </button>
-        <WaitingLink className={styles.secondary} href={SPACE_CREATION_HREF} pendingLabel={translate(language, "common.pleaseWait")}>
+        <WaitingLink className={styles.secondary} href={backHref} pendingLabel={translate(language, "common.pleaseWait")}>
           {translate(language, "durableSave.backToBuilder")}
         </WaitingLink>
       </div>
@@ -355,6 +374,7 @@ function resultContent(
   language: Language,
   preview: SavePreview | null,
   retry: () => Promise<void>,
+  backHref: string,
 ) {
   switch (result.status) {
     case "no_local_draft":
@@ -366,6 +386,6 @@ function resultContent(
     case "identity_refused":
       return <p role="alert" className={styles.alert}>{translate(language, "durableSave.previewRefused")}</p>;
     case "failed":
-      return <Failure language={language} retry={retry} storage={result.reason === "storage_budget_reached"} />;
+      return <Failure language={language} retry={retry} backHref={backHref} storage={result.reason === "storage_budget_reached"} />;
   }
 }

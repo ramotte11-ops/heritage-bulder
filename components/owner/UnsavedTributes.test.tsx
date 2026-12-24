@@ -5,6 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { createGuestDraftV3 } from "@/lib/guest-draft/guest-draft-v3";
 
 const push = vi.hoisted(() => vi.fn());
+const check = vi.hoisted(() => ({ state: "same" }));
+vi.mock("./use-same-account", () => ({ useSameAccount: () => ({ state: check.state, check: () => {} }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const { UnsavedTributes } = await import("./UnsavedTributes");
@@ -23,31 +25,50 @@ function draft(draftId: string, displayName: string | null) {
 afterEach(() => {
   cleanup();
   push.mockReset();
+  check.state = "same";
 });
 
 describe("UX-F (F09) — the tributes begun in this browser", () => {
   it("shows nothing without one", async () => {
     const listStarted = vi.fn(async () => []);
     const createStore = () => ({ listStarted, resume: vi.fn() });
-    const { container } = render(<UnsavedTributes language="fr" createStore={createStore} />);
+    const { container } = render(<UnsavedTributes language="fr" account="account-a" createStore={createStore} />);
     await waitFor(() => expect(listStarted).toHaveBeenCalled());
     expect(container.innerHTML).toBe("");
   });
 
   it("names each of them and reopens the chosen one", async () => {
     const resume = vi.fn(async () => ({ ok: true as const }));
-    const createStore = () => ({ listStarted: async () => [draft("a", "Rani Facteur"), draft("b", null)], resume });
-    render(<UnsavedTributes language="fr" createStore={createStore} />);
+    const createStore = (account: string | null) => ({ listStarted: async () => (account === "account-a" ? [draft("a", "Rani Facteur"), draft("b", null)] : []), resume });
+    render(<UnsavedTributes language="fr" account="account-a" createStore={createStore} />);
     fireEvent.click(await screen.findByRole("button", { name: "Reprendre l'hommage à Rani Facteur" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/creer?espace=1"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/owner/creer"));
     expect(resume).toHaveBeenCalledExactlyOnceWith("a");
   });
 
   it("says when one cannot be reopened, and stays", async () => {
-    const createStore = () => ({ listStarted: async () => [draft("a", "Rani Facteur")], resume: async () => ({ ok: false as const }) });
-    render(<UnsavedTributes language="fr" createStore={createStore} />);
+    const createStore = (account: string | null) => ({ listStarted: async () => (account === "account-a" ? [draft("a", "Rani Facteur")] : []), resume: async () => ({ ok: false as const }) });
+    render(<UnsavedTributes language="fr" account="account-a" createStore={createStore} />);
     fireEvent.click(await screen.findByRole("button", { name: /Rani Facteur/ }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it.each(["checking", "unreachable"])("names nothing while the account is « %s »", async (state) => {
+    check.state = state;
+    const listStarted = vi.fn(async () => [draft("a", "Rani Facteur")]);
+    const createStore = (account: string | null) => ({ listStarted: account === null ? async () => [] : listStarted, resume: vi.fn() });
+    const { container } = render(<UnsavedTributes language="fr" account="account-a" createStore={createStore} />);
+    await waitFor(() => expect(listStarted).toHaveBeenCalled());
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("says a guest draft is there without its name, and attributes it to no one", async () => {
+    const resume = vi.fn();
+    const createStore = (account: string | null) => ({ listStarted: async () => (account === null ? [draft("g", "Rani Facteur")] : []), resume });
+    const { container } = render(<UnsavedTributes language="fr" account="account-b" createStore={createStore} />);
+    expect((await screen.findByRole("link")).getAttribute("href")).toBe("/creer");
+    expect(container.textContent).not.toContain("Rani");
+    expect(resume).not.toHaveBeenCalled();
   });
 });

@@ -905,6 +905,8 @@ export const TRANSLATION_KEYS = [
   "owner.unsavedResume",
   "owner.unsavedResumeNamed",
   "owner.unsavedFailed",
+  "owner.guestDraft",
+  "owner.guestDraftOpen",
   "owner.createLimit",
   "owner.stateInPreparation",
   "owner.statePublished",
@@ -1057,6 +1059,7 @@ export const TRANSLATION_KEYS = [
   "guestRecovery.slowBody",
   "guestRecovery.blockedBody",
   "guestRecovery.unavailableBody",
+  "guestRecovery.accountBody",
   "guestRecovery.retry",
   "guestRecovery.actionFailed",
   // L7-B — écran d'erreur HERITAGE (Builder et dernier recours global).

@@ -54,7 +54,9 @@ export interface GuestDraftV3StorageDriver {
   startNew(draft: GuestDraftV3): Promise<GuestDraftV3DriverWriteResult>;
   /** Puts a draft set aside back in progress; the started one is set aside. */
   resume(draftId: string): Promise<GuestDraftV3DriverWriteResult>;
-  /** Every draft of this browser, in progress or set aside. */
+  /** Moves the draft in progress to `account`, whole; its own one is set aside. */
+  claim(draftId: string, account: string): Promise<GuestDraftV3DriverWriteResult>;
+  /** Every draft of this scope, in progress or set aside. */
   readAll(): Promise<unknown[]>;
   /** Removes one draft (`null`: the one in progress) and the photos no other draft holds. */
   clear(draftId: string | null): Promise<void>;
@@ -148,6 +150,29 @@ export class GuestDraftV3Store {
     }
   }
 
+  /**
+   * The guest draft is being saved in `account`: from now
+   * on it is that account's.
+   * Interrupted, the save is resumed from that account's space, and only there.
+   */
+  async claim(account: string): Promise<{ ok: boolean }> {
+    if (this.boundTo === null) return { ok: false };
+    try {
+      return { ok: (await this.driver.claim(this.boundTo, account)) === "saved" };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  /** `false` once the draft opened here is no longer the one in progress. */
+  async isStillOpen(): Promise<boolean> {
+    try {
+      return this.boundTo === null || draftIdOf(await this.driver.readCurrent()) === this.boundTo;
+    } catch {
+      return true;
+    }
+  }
+
   /** Puts a draft of this browser back in progress. */
   async resume(draftId: string): Promise<{ ok: true } | { ok: false }> {
     try {
@@ -157,7 +182,7 @@ export class GuestDraftV3Store {
     }
   }
 
-  /** The started drafts of this browser, most recent first. */
+  /** The started drafts of this scope, most recent first. */
   async listStarted(): Promise<GuestDraftV3[]> {
     await this.readActive();
     try {
@@ -423,7 +448,14 @@ const ASSET_STORE_NAME = "photo-assets";
 const ACTIVE_DRAFT_KEY = "v3:active";
 const PREVIOUS_ACTIVE_DRAFT_KEY = "v2:active";
 const LEGACY_ACTIVE_DRAFT_KEY = "v1:active";
-/** UX-F (F09) — a started draft set aside, by its own id. */
+/**
+ * UX-F (F09) — the drafts an account began or is saving live under its own id,
+ * apart from the guest draft: a store opened for one of them has no key that
+ * reaches another. The guest's keys are the historical ones, untouched.
+ */
+const ACCOUNT_PREFIX = "account:";
+const accountScope = (account: string) => `${ACCOUNT_PREFIX}${account}:`;
+/** A started draft set aside, by its own id. */
 const KEPT_DRAFT_PREFIX = "v3:kept:";
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -442,7 +474,17 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
 }
 
 class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
-  constructor(private readonly factory: IDBFactory) {}
+  /** `""` for the guest, else the account's own prefix. */
+  private scope: string;
+
+  constructor(private readonly factory: IDBFactory, account: string | null) {
+    this.scope = account === null ? "" : accountScope(account);
+  }
+
+  private get activeKey() { return this.scope + ACTIVE_DRAFT_KEY; }
+  private keptKey(draftId: string | number) { return `${this.scope}${KEPT_DRAFT_PREFIX}${draftId}`; }
+  /** The V1/V2 records are the guest's: no account ever had one. */
+  private get earlierKeys() { return this.scope === "" ? [PREVIOUS_ACTIVE_DRAFT_KEY, LEGACY_ACTIVE_DRAFT_KEY] : []; }
 
   private open(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
@@ -480,9 +522,9 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
     }
   }
 
-  readCurrent() { return this.readDraftKey(ACTIVE_DRAFT_KEY); }
-  readPrevious() { return this.readDraftKey(PREVIOUS_ACTIVE_DRAFT_KEY); }
-  readLegacy() { return this.readDraftKey(LEGACY_ACTIVE_DRAFT_KEY); }
+  readCurrent() { return this.readDraftKey(this.activeKey); }
+  readPrevious() { return this.scope === "" ? this.readDraftKey(PREVIOUS_ACTIVE_DRAFT_KEY) : Promise.resolve(null); }
+  readLegacy() { return this.scope === "" ? this.readDraftKey(LEGACY_ACTIVE_DRAFT_KEY) : Promise.resolve(null); }
 
   async readAssets(localIds: readonly string[]): Promise<unknown[]> {
     if (localIds.length === 0) return [];
@@ -511,12 +553,8 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
       const done = transactionDone(transaction);
       try {
         const store = transaction.objectStore(DRAFT_STORE_NAME);
-        const [current, previous, legacy] = await Promise.all([
-          requestResult(store.get(ACTIVE_DRAFT_KEY)),
-          requestResult(store.get(PREVIOUS_ACTIVE_DRAFT_KEY)),
-          requestResult(store.get(LEGACY_ACTIVE_DRAFT_KEY)),
-        ]);
-        if (current !== undefined || previous !== undefined || legacy !== undefined) {
+        const found = await Promise.all([this.activeKey, ...this.earlierKeys].map((key) => requestResult(store.get(key))));
+        if (found.some((record) => record !== undefined)) {
           await done;
           return "conflict";
         }
@@ -526,7 +564,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
           await done;
           return "missing_asset";
         }
-        await requestResult(store.put(draft, ACTIVE_DRAFT_KEY));
+        await requestResult(store.put(draft, this.activeKey));
         await done;
         return "saved";
       } catch (error) {
@@ -545,7 +583,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
       const done = transactionDone(transaction);
       try {
         const store = transaction.objectStore(DRAFT_STORE_NAME);
-        const current = await requestResult(store.get(ACTIVE_DRAFT_KEY));
+        const current = await requestResult(store.get(this.activeKey));
         if (!isExpectedRevision(current, expectedRevision) || draftIdOf(current) !== draft.draftId) {
           await done;
           return "conflict";
@@ -556,7 +594,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
           await done;
           return "missing_asset";
         }
-        await requestResult(store.put(draft, ACTIVE_DRAFT_KEY));
+        await requestResult(store.put(draft, this.activeKey));
         await done;
         return "saved";
       } catch (error) {
@@ -575,7 +613,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
       const done = transactionDone(transaction);
       try {
         const drafts = transaction.objectStore(DRAFT_STORE_NAME);
-        const current = await requestResult(drafts.get(ACTIVE_DRAFT_KEY));
+        const current = await requestResult(drafts.get(this.activeKey));
         if (!isExpectedRevision(current, expectedRevision) || draftIdOf(current) !== draft.draftId) {
           await done;
           return "conflict";
@@ -586,7 +624,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
           return "conflict";
         }
         await requestResult(assets.add(asset, asset.localId));
-        await requestResult(drafts.put(draft, ACTIVE_DRAFT_KEY));
+        await requestResult(drafts.put(draft, this.activeKey));
         await done;
         return "saved";
       } catch (error) {
@@ -607,7 +645,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
         const drafts = transaction.objectStore(DRAFT_STORE_NAME);
         const sourceKey = source.schemaVersion === 2 ? PREVIOUS_ACTIVE_DRAFT_KEY : LEGACY_ACTIVE_DRAFT_KEY;
         const [current, previous] = await Promise.all([
-          requestResult(drafts.get(ACTIVE_DRAFT_KEY)),
+          requestResult(drafts.get(this.activeKey)),
           requestResult(drafts.get(sourceKey)),
         ]);
         if (current !== undefined || !isExpectedRevision(previous, source.revision) || !isSchemaVersion(previous, source.schemaVersion)) {
@@ -621,7 +659,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
           return "conflict";
         }
         for (const asset of migration.assets) await requestResult(assets.add(asset, asset.localId));
-        await requestResult(drafts.put(migration.draft, ACTIVE_DRAFT_KEY));
+        await requestResult(drafts.put(migration.draft, this.activeKey));
         // The V1/V2 record remains intact until an explicit clear.
         await done;
         return "saved";
@@ -637,7 +675,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
   /** Keeps what is in progress, unless nothing was answered in it. */
   private async setAside(drafts: IDBObjectStore, current: unknown): Promise<void> {
     if (current === undefined || isBlankGuestDraft(current)) return;
-    await requestResult(drafts.put(current, KEPT_DRAFT_PREFIX + (draftIdOf(current) ?? Date.now())));
+    await requestResult(drafts.put(current, this.keptKey(draftIdOf(current) ?? Date.now())));
   }
 
   private async changeActive(
@@ -650,7 +688,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
       const done = transactionDone(transaction);
       try {
         const drafts = transaction.objectStore(DRAFT_STORE_NAME);
-        const outcome = await change(drafts, await requestResult(drafts.get(ACTIVE_DRAFT_KEY)));
+        const outcome = await change(drafts, await requestResult(drafts.get(this.activeKey)));
         await done;
         return outcome;
       } catch (error) {
@@ -666,14 +704,11 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
     return this.changeActive(async (drafts, current) => {
       if (current === undefined) {
         // An earlier version that could not be migrated is never covered.
-        const [previous, legacy] = await Promise.all([
-          requestResult(drafts.get(PREVIOUS_ACTIVE_DRAFT_KEY)),
-          requestResult(drafts.get(LEGACY_ACTIVE_DRAFT_KEY)),
-        ]);
-        if (previous !== undefined || legacy !== undefined) return "conflict";
+        const earlier = await Promise.all(this.earlierKeys.map((key) => requestResult(drafts.get(key))));
+        if (earlier.some((record) => record !== undefined)) return "conflict";
       }
       await this.setAside(drafts, current);
-      await requestResult(drafts.put(draft, ACTIVE_DRAFT_KEY));
+      await requestResult(drafts.put(draft, this.activeKey));
       return "saved";
     });
   }
@@ -681,13 +716,30 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
   resume(draftId: string): Promise<GuestDraftV3DriverWriteResult> {
     return this.changeActive(async (drafts, current) => {
       if (draftIdOf(current) === draftId) return "saved";
-      const kept: unknown = await requestResult(drafts.get(KEPT_DRAFT_PREFIX + draftId));
+      const kept: unknown = await requestResult(drafts.get(this.keptKey(draftId)));
       if (kept === undefined) return "conflict";
       await this.setAside(drafts, current);
-      await requestResult(drafts.put(kept, ACTIVE_DRAFT_KEY));
-      await requestResult(drafts.delete(KEPT_DRAFT_PREFIX + draftId));
+      await requestResult(drafts.put(kept, this.activeKey));
+      await requestResult(drafts.delete(this.keptKey(draftId)));
       return "saved";
     });
+  }
+
+  async claim(draftId: string, account: string): Promise<GuestDraftV3DriverWriteResult> {
+    if (this.scope !== "") return "conflict";
+    const outcome = await this.changeActive(async (drafts, current) => {
+      if (draftIdOf(current) !== draftId) return "conflict";
+      const target = accountScope(account);
+      const theirs: unknown = await requestResult(drafts.get(target + ACTIVE_DRAFT_KEY));
+      if (theirs !== undefined && draftIdOf(theirs) !== draftId && !isBlankGuestDraft(theirs)) {
+        await requestResult(drafts.put(theirs, `${target}${KEPT_DRAFT_PREFIX}${draftIdOf(theirs) ?? Date.now()}`));
+      }
+      await requestResult(drafts.put(current, target + ACTIVE_DRAFT_KEY));
+      for (const key of [this.activeKey, ...this.earlierKeys]) await requestResult(drafts.delete(key));
+      return "saved";
+    });
+    if (outcome === "saved") this.scope = accountScope(account);
+    return outcome;
   }
 
   async readAll(): Promise<unknown[]> {
@@ -696,9 +748,13 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
       const transaction = database.transaction(DRAFT_STORE_NAME, "readonly");
       const done = transactionDone(transaction);
       // The V1/V2 records left by a migration do not validate as V3.
-      const values = await requestResult(transaction.objectStore(DRAFT_STORE_NAME).getAll());
+      const drafts = transaction.objectStore(DRAFT_STORE_NAME);
+      const [keys, values] = await Promise.all([requestResult(drafts.getAllKeys()), requestResult(drafts.getAll())]);
       await done;
-      return values;
+      return values.filter((_, index) => {
+        const key = String(keys[index]);
+        return this.scope === "" ? !key.startsWith(ACCOUNT_PREFIX) : key.startsWith(this.scope);
+      });
     } finally {
       database.close();
     }
@@ -711,11 +767,11 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
       const done = transactionDone(transaction);
       try {
         const drafts = transaction.objectStore(DRAFT_STORE_NAME);
-        const current: unknown = await requestResult(drafts.get(ACTIVE_DRAFT_KEY));
+        const current: unknown = await requestResult(drafts.get(this.activeKey));
         if (draftId === null || current === undefined || draftIdOf(current) === draftId) {
-          for (const key of [ACTIVE_DRAFT_KEY, PREVIOUS_ACTIVE_DRAFT_KEY, LEGACY_ACTIVE_DRAFT_KEY]) await requestResult(drafts.delete(key));
+          for (const key of [this.activeKey, ...this.earlierKeys]) await requestResult(drafts.delete(key));
         }
-        if (draftId !== null) await requestResult(drafts.delete(KEPT_DRAFT_PREFIX + draftId));
+        if (draftId !== null) await requestResult(drafts.delete(this.keptKey(draftId)));
         const assets = transaction.objectStore(ASSET_STORE_NAME);
         const held = heldPhotos(await requestResult(drafts.getAll()));
         if (held !== null) {
@@ -753,10 +809,12 @@ function isSchemaVersion(value: unknown, schemaVersion: number): boolean {
   return typeof value === "object" && value !== null && "schemaVersion" in value && value.schemaVersion === schemaVersion;
 }
 
+/** `account`: the drafts of that account; `null`: the guest draft. */
 export function createIndexedDbGuestDraftV3Store(
+  account: string | null = null,
   factory: IDBFactory | undefined = typeof indexedDB === "undefined" ? undefined : indexedDB,
 ): GuestDraftV3Store {
-  if (factory) return new GuestDraftV3Store(new IndexedDbGuestDraftV3Driver(factory));
+  if (factory) return new GuestDraftV3Store(new IndexedDbGuestDraftV3Driver(factory, account));
   const unavailable = async (): Promise<never> => {
     throw new GuestDraftV3StorageError("unavailable", "IndexedDB is not available in this environment.");
   };
@@ -772,6 +830,7 @@ export function createIndexedDbGuestDraftV3Store(
     migrate: unavailable,
     startNew: unavailable,
     resume: unavailable,
+    claim: unavailable,
     readAll: unavailable,
     clear: unavailable,
   });

@@ -197,7 +197,7 @@ describe("OwnerPage — session and access (unchanged guarantees)", () => {
 
     expect(html).not.toContain("/builder/");
     expect(html).toContain('href="/activate"');
-    expect(html).toContain('href="/creer?nouveau=1"');
+    expect(html).toContain('href="/owner/creer?nouveau=1"');
     expect(html).not.toContain('role="alert"');
     expect(countOfferings).not.toHaveBeenCalled();
   });
@@ -210,7 +210,7 @@ describe("OwnerPage — session and access (unchanged guarantees)", () => {
 
     expect(html).toContain('role="alert"');
     expect(html).not.toContain('href="/activate"');
-    expect(html).not.toContain('href="/creer?nouveau=1"');
+    expect(html).not.toContain('href="/owner/creer?nouveau=1"');
   });
 
   it("keeps privileged clients out of the page: lists on the session client, status and photos through server-only loaders", () => {
@@ -381,7 +381,7 @@ describe("OwnerPage — creating a new tribute", () => {
 
     const html = await render();
 
-    expect(html).toContain('href="/creer?nouveau=1"');
+    expect(html).toContain('href="/owner/creer?nouveau=1"');
     expect(html).not.toContain("data-create-limit");
   });
 
@@ -403,7 +403,7 @@ describe("OwnerPage — creating a new tribute", () => {
 
     const html = await render();
 
-    expect(html).not.toContain('href="/creer?nouveau=1"');
+    expect(html).not.toContain('href="/owner/creer?nouveau=1"');
     expect(html).toContain('data-create-tribute="limit"');
     expect(html).toContain("Votre compte a déjà 3 hommages gratuits en préparation");
   });
@@ -415,7 +415,7 @@ describe("OwnerPage — creating a new tribute", () => {
 
     const html = await render();
 
-    expect(html).toContain('href="/creer?nouveau=1"');
+    expect(html).toContain('href="/owner/creer?nouveau=1"');
     expect(html).not.toContain("Hommages gratuits en préparation");
   });
 });

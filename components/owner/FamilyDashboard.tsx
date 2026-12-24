@@ -115,6 +115,7 @@ export function FamilyDashboard({
   publication,
   view,
   now,
+  account = null,
 }: {
   language: Language;
   /** `?langue=` as explicitly requested, kept on the space's own links. */
@@ -124,6 +125,8 @@ export function FamilyDashboard({
   publication: OwnerFreePublicationStatus;
   view: FamilyDashboardView;
   now: Date;
+  /** UX-F (F09) — whose local drafts may be listed. */
+  account?: string | null;
 }) {
   const query = (params: Record<string, string>) => {
     const search = new URLSearchParams({ ...(languageParam ? { langue: languageParam } : {}), ...params });
@@ -229,7 +232,7 @@ export function FamilyDashboard({
           )}
 
           {createEntry}
-          <UnsavedTributes language={language} />
+          {account !== null ? <UnsavedTributes language={language} account={account} /> : null}
         </section>
       )}
 

@@ -23,8 +23,9 @@ import styles from "./GuestDurableSaveEntry.module.css";
  */
 export const DURABLE_SAVE_PATH = "/brouillon/sauvegarder";
 
-export function durableSaveHref(language: Language): string {
-  return `${DURABLE_SAVE_PATH}?langue=${language}`;
+/** `fromSpace`: the draft to save is one of the signed-in account's. */
+export function durableSaveHref(language: Language, fromSpace = false): string {
+  return `${DURABLE_SAVE_PATH}?langue=${language}${fromSpace ? "&espace=1" : ""}`;
 }
 
 export function GuestDurableSaveEntry({
@@ -54,7 +55,7 @@ export function GuestDurableSaveEntry({
       setLeaving(false);
       return;
     }
-    navigate(durableSaveHref(language));
+    navigate(durableSaveHref(language, fromSpace));
   }
 
   return (

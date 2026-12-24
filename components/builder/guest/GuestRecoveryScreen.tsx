@@ -16,7 +16,8 @@ export type GuestRecoveryReason =
   | "skin_variant_missing"
   | "loading_slow"
   | "storage_blocked"
-  | "storage_unavailable";
+  | "storage_unavailable"
+  | "account_unverified";
 
 /**
  * QG 003 — the discreet technical trace of a recovery: a reason code only,

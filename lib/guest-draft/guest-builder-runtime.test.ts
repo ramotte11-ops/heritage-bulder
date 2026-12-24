@@ -387,6 +387,10 @@ describe("guest Builder local runtime", () => {
       .filter((path) => /GuestBuilderRuntime/.test(readFileSync(join(appRoot, String(path)), "utf8")))
       .map((path) => String(path).split("\\").join("/"));
     expect(publicRoutes).toEqual(["creer/page.tsx"]);
+    // UX-F (F09): the family's own workshop shows it too, behind the session.
+    const accountPage = readFileSync(join(appRoot, "owner/creer/page.tsx"), "utf8");
+    expect(accountPage).toMatch(/if \(user === null\) redirect\("\/login\?next=\/owner\/creer"\);/);
+    expect(accountPage).toMatch(/<AccountWorkshop key=\{user\.id\} account=\{user\.id\} \/>/);
 
     const authenticatedPage = readFileSync(join(appRoot, "builder/[memorialId]/page.tsx"), "utf8");
     expect(authenticatedPage).toMatch(/authorizeMemorialForRequest/);

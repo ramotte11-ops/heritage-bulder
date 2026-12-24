@@ -14,11 +14,11 @@ import styles from "./DurableSave.module.css";
  * The family's local draft is not sent anywhere here; it stays in this
  * browser until the transfer.
  */
-export function DurableSaveForm({ language }: { language: Language }) {
+export function DurableSaveForm({ language, next = DURABLE_SAVE_RETURN_PATH }: { language: Language; next?: string }) {
   return (
     <AccountAccess
       language={language}
-      next={DURABLE_SAVE_RETURN_PATH}
+      next={next}
       initialStep="signup"
       action={durableSaveAction}
       classNames={{
