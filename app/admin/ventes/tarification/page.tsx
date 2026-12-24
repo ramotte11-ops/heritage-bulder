@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { ReactNode } from "react";
-import { notFound } from "next/navigation";
 import { verifyAdminCapability, type VerifiedAdmin } from "@/lib/admin/commerce-access";
 import {
   COMMERCE_PRICE_MANAGE_CAPABILITY, listPriceVersions, priceErrorMessage, readActivePrice, readPriceChange,
   type AdminPriceChangeView, type AdminPriceVersionView,
 } from "@/lib/admin/price-access";
 import type { PriceNextStep, PriceVersionState } from "@/lib/commerce/pricing/price-registry";
-import { Facts, Notice, SALES_ROOT, SalesShell, SalesTable } from "../components";
+import { EnvironmentBadge, Facts, Notice, SALES_ROOT, SalesShell, SalesTable } from "../components";
+import { denySales } from "../denied";
 import { date, money, uuid } from "../display";
 import type { SearchParameters } from "../query";
 import styles from "../page.module.css";
@@ -76,7 +76,7 @@ function isOpen({ state }: AdminPriceVersionView) {
 function Workspace({ children }: { children: ReactNode }) {
   return (
     <SalesShell section="tarification">
-      <p className={styles.badge}>Environnement de test</p>
+      <EnvironmentBadge />
       <nav className={styles.actions} aria-label="Navigation tarifaire">
         <a href={path}>Tarif en vigueur</a>
         <a href={historyPath()}>Historique des tarifs</a>
@@ -160,7 +160,7 @@ function History({ items, next }: {
 
 export default async function PricingPage({ searchParams }: { searchParams?: Promise<SearchParameters> } = {}) {
   const active = await readActivePrice();
-  if (active.status === "denied") notFound();
+  if (active.status === "denied") return denySales();
   if (active.status !== "ok") {
     return <SalesShell section="tarification"><Notice title="Tarification indisponible">{active.message}</Notice></SalesShell>;
   }
@@ -175,7 +175,7 @@ export default async function PricingPage({ searchParams }: { searchParams?: Pro
   }
 
   const gate = await verifyAdminCapability(COMMERCE_PRICE_MANAGE_CAPABILITY);
-  if (gate.status === "denied") notFound();
+  if (gate.status === "denied") return denySales();
   if (gate.status !== "granted") {
     return <SalesShell section="tarification"><Notice title="Consultation suspendue">{priceErrorMessage(gate.status)}</Notice></SalesShell>;
   }
@@ -183,7 +183,7 @@ export default async function PricingPage({ searchParams }: { searchParams?: Pro
   let details: ReactNode;
   if (version) {
     const result = await readPriceChange(version);
-    if (result.status === "denied") notFound();
+    if (result.status === "denied") return denySales();
     if (result.status === "recovery_locked") {
       return <SalesShell section="tarification"><Notice title="Consultation suspendue">{result.message}</Notice></SalesShell>;
     }
@@ -191,7 +191,7 @@ export default async function PricingPage({ searchParams }: { searchParams?: Pro
       : <Notice title="Changement indisponible">{result.message}</Notice>;
   } else {
     const result = await listPriceVersions(PAGE_SIZE, cursor);
-    if (result.status === "denied") notFound();
+    if (result.status === "denied") return denySales();
     if (result.status === "recovery_locked") {
       return <SalesShell section="tarification"><Notice title="Consultation suspendue">{result.message}</Notice></SalesShell>;
     }

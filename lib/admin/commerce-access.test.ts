@@ -68,6 +68,62 @@ describe("accès commercial serveur", () => {
     expect(mocks.commerceAdminReadsRuntime).not.toHaveBeenCalled();
   });
 
+  describe("production publiée", () => {
+    const host = "https://abcdefghijklmnopqrst.supabase.co";
+    const deploy = { site: { id: "site-1" }, deploy: { context: "production", published: true } };
+    beforeEach(() => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", host);
+      vi.stubEnv("HERITAGE_DELETION_BLOBS_SITE", "site-1");
+      vi.stubGlobal("Netlify", { context: deploy });
+      mocks.getClaims.mockResolvedValue(claims({ iss: host + "/auth/v1" }));
+    });
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it.each(["test", "live"])("accepte le même compte vérifié (%s)", async (environment) => {
+      vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", environment);
+      await expect(read()).resolves.toEqual({ status: "ok", data: {} });
+    });
+
+    it.each([
+      ["simple mot de passe", { aal: "aal1" }],
+      ["autre projet Supabase", { iss: "https://zzzzzzzzzzzzzzzzzzzz.supabase.co/auth/v1" }],
+      ["émetteur local", { iss: "http://127.0.0.1:4302/auth/v1" }],
+    ])("garde chaque contrôle d’identité (%s)", async (_case, overrides) => {
+      mocks.getClaims.mockResolvedValue(claims({ iss: host + "/auth/v1", ...overrides }));
+      await expect(read()).resolves.toEqual({ status: "denied" });
+      expect(mocks.commerceAdminReadsRuntime).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["aperçu", { ...deploy, deploy: { context: "deploy-preview", published: true } }],
+      ["ancien déploiement", { ...deploy, deploy: { context: "production", published: false } }],
+      ["autre site", { ...deploy, site: { id: "site-2" } }],
+      ["hors Netlify", undefined],
+    ])("reste fermé ailleurs (%s)", async (_case, context) => {
+      vi.stubGlobal("Netlify", { context });
+      await expect(read()).resolves.toEqual({ status: "denied" });
+      expect(mocks.createServerSupabaseClient).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["HERITAGE_COMMERCE_ENVIRONMENT", ""],
+      ["HERITAGE_DELETION_BLOBS_SITE", ""],
+      ["NEXT_PUBLIC_SUPABASE_URL", "http://abcdefghijklmnopqrst.supabase.co"],
+      ["NEXT_PUBLIC_SUPABASE_URL", "https://abcdefghijklmnopqrst.supabase.co.example.com"],
+      ["NEXT_PUBLIC_SUPABASE_URL", "https://x@abcdefghijklmnopqrst.supabase.co"],
+    ])("reste fermé si la configuration est absente ou douteuse (%s=%s)", async (key, value) => {
+      vi.stubEnv(key, value);
+      await expect(read()).resolves.toEqual({ status: "denied" });
+      expect(mocks.createServerSupabaseClient).not.toHaveBeenCalled();
+    });
+
+    it("respecte le verrou de restauration", async () => {
+      mocks.heritageTrafficAllowed.mockReturnValue(false);
+      await expect(read()).resolves.toEqual({ status: "recovery_locked" });
+    });
+  });
+
   it("applique le verrou de restauration avant Auth et toute lecture", async () => {
     mocks.heritageTrafficAllowed.mockReturnValue(false);
     await expect(read()).resolves.toEqual({ status: "recovery_locked" });

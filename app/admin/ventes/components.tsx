@@ -44,6 +44,15 @@ export function Notice({ title, children }: { title: string; children: ReactNode
   return <section className={styles.notice}><h2>{title}</h2><p>{children}</p></section>;
 }
 
+/** L'environnement réellement configuré : jamais « test » affiché sur des paiements réels. */
+export function EnvironmentBadge() {
+  return (
+    <p className={styles.badge}>
+      {process.env.HERITAGE_COMMERCE_ENVIRONMENT === "live" ? "Paiements réels" : "Environnement de test"}
+    </p>
+  );
+}
+
 export type FailureStatus = "denied" | "recovery_locked" | "unavailable" | "invalid" | "not_found" | "not_configured";
 
 export function ReadNotice({ status }: { status: FailureStatus }) {

@@ -6,6 +6,7 @@ import {
   type CommerceAdminReads,
 } from "@/lib/commerce/admin/admin-reads";
 import { commerceAdminReadsRuntime } from "@/lib/commerce/admin/runtime";
+import type { NetlifyRuntime } from "@/lib/owner/netlify-deletion-register";
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 
@@ -16,7 +17,23 @@ const CAPABILITIES_KEY = "heritage_capabilities";
 export type Blocked = { status: "denied" } | { status: "recovery_locked" } | { status: "unavailable" };
 type Gate = Blocked | { status: "granted"; context: CommerceAdminContext };
 
-/** Reading real financial data requires joint qualification. Only a loopback test can run this lot. */
+/**
+ * Hosted access: only the published production deploy of the HERITAGE Netlify
+ * project (same proof as the deletion register), with a declared commerce
+ * environment and the project's own Supabase Auth as the single issuer.
+ */
+function hostedAuthIssuer(): string | null {
+  const { NODE_ENV, HERITAGE_COMMERCE_ENVIRONMENT: environment, HERITAGE_DELETION_BLOBS_SITE: site,
+    NEXT_PUBLIC_SUPABASE_URL: url } = process.env;
+  const context = (globalThis as { Netlify?: NetlifyRuntime }).Netlify?.context;
+  if (NODE_ENV !== "production" || (environment !== "test" && environment !== "live")
+    || !site || context?.site?.id !== site
+    || context.deploy?.context !== "production" || context.deploy.published !== true
+    || !/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(url ?? "")) return null;
+  return new URL(url!).origin + "/auth/v1";
+}
+
+/** Development: a loopback test database only. */
 function localTestAuthIssuer(): string | null {
   if (process.env.NODE_ENV !== "development" || process.env.CONTEXT === "production"
     || process.env.HERITAGE_COMMERCE_ENVIRONMENT !== "test") return null;
@@ -41,13 +58,13 @@ export interface VerifiedAdmin {
 type IdentityGate = Blocked | { status: "granted"; admin: VerifiedAdmin };
 
 /**
- * Shared server-side verification: loopback test only, recovery barrier,
+ * Shared server-side verification: loopback test or published production, recovery barrier,
  * JWT verified (AAL2, unexpired, well-formed), session checked online, Heritage
  * admin with a verified factor, and the named capability in app_metadata.
  * Never trusts a browser-provided identity or capability.
  */
 export async function verifyAdminCapability(capability: string): Promise<IdentityGate> {
-  const issuer = localTestAuthIssuer();
+  const issuer = localTestAuthIssuer() ?? hostedAuthIssuer();
   if (!issuer) return { status: "denied" };
   if (!heritageTrafficAllowed()) return { status: "recovery_locked" };
 
