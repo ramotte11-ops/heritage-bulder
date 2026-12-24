@@ -32,6 +32,15 @@ const links = [
   { href: "/admin/ventes", label: "Ventes", icon: <span className={styles.pictogram} aria-hidden="true">€</span> },
   { href: "/admin", label: "Recherche support", icon: <AdminPictogram name="support" /> },
   { href: "/admin/atelier", label: "Atelier", icon: <AdminPictogram name="atelier" /> },
+  {
+    href: "/admin/sante",
+    label: "Santé de HERITAGE",
+    icon: (
+      <svg className={styles.pictogram} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 12.5h4l3-7 4 13 3-6h4" />
+      </svg>
+    ),
+  },
 ] as const;
 
 export function AdminShell({
