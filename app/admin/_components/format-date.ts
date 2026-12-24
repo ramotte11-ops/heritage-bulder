@@ -16,3 +16,10 @@ const DAY_FORMAT = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZ
 export function formatDay(value: string): string {
   return DAY_FORMAT.format(new Date(value));
 }
+
+const PARIS_FORMAT = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris" });
+
+/** French legal time, summer and winter, whatever the server's or the reader's zone. */
+export function formatParisDate(iso: string): string {
+  return `${PARIS_FORMAT.format(new Date(iso))}, heure de Paris`;
+}
