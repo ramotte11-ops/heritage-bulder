@@ -66,11 +66,7 @@ Vérifié sur base jetable le 24 décembre 2026 (sauf les lignes « code », lue
   achat réel ;
 - aucun contrôle n'empêche le passage alors que des sessions de test sont encore ouvertes : les solder avant.
 
-**À corriger avant `live`** (code, hors de cette mission) :
-
-- le rapprochement planifié ne tourne qu'en `test` (`netlify/functions/commerce-reconcile.mts`) ;
-- les pages d'administration Ventes et Tarification n'acceptent qu'une machine locale
-  (`lib/admin/commerce-access.ts`) : fermées sur le site hébergé, en `test` comme en `live`.
+**À corriger avant `live`** : §7.
 
 ## 5. Journal indisponible au retour du paiement : garanties
 
@@ -100,6 +96,31 @@ que les webhooks (Stripe, Mux).
 clé **K1** (création de paiements) avant la réouverture neutralise aussi cet ancien déploiement. La clé **K2**, en
 lecture seule, suffit au webhook.
 
+### Pourquoi aucune nouvelle session publique n'est possible après la réouverture
+
+| Verrou | Effet |
+| --- | --- |
+| `HERITAGE_CHECKOUT` retiré | Le site publié ne propose ni n'accepte aucun achat |
+| K2 en lecture seule | Même en cas d'erreur de variable, Stripe refuse la création |
+| K1 révoquée | Un ancien déploiement, encore joignable à son adresse propre, ne peut plus rien créer |
+| `HERITAGE_COMMERCE_RECONCILE` éteint | Aucun rejeu automatique de création |
+| Commande exigée en base | Un paiement sans commande HERITAGE n'accorde aucun droit |
+
+La création d'une session passe par un seul appel Stripe, avec la clé du déploiement. Restent donc payables les
+seules sessions B et C, comptées à l'étape 9. Cette garantie dépend de la révocation **effective** de K1 et des
+droits réels de K2 : deux contrôles à faire dans Stripe pendant la session, non vérifiables d'avance.
+
+### Accessibilité du webhook
+
+| Étapes | Site | Webhook | Conséquence |
+| --- | --- | --- | --- |
+| 2 à 9 | privé | Bloqué par la connexion Netlify (attendu, à constater) | A passe par le retour du navigateur ; Stripe marque l'envoi en échec et réessaie |
+| 10 à 13 | public | **Accessible** : 401 sans signature (étape 10), 200 signé (étape 11) | B et C ne sont payés qu'après ces deux preuves |
+| 14 | public | Désactivé chez Stripe | Fin |
+
+Constat du 24 décembre : site public, la route répond 503 par `hommages.netlify.app`. C'est la réponse de
+l'application (webhook éteint), donc la route est joignable.
+
 ### Avant la session
 
 - **PO** : fusion et publication acceptées (la production est à `c4225a4`, la publication emporte aussi UX-F).
@@ -119,18 +140,18 @@ lecture seule, suffit au webhook.
 | 5 | Administration → « Remplacer la clé » sur le droit, sans empreinte provisoire | Clé affichée : **R-1 levée en réel** |
 | 6 | Compte famille de recette, trois hommages gratuits **A**, **B**, **C**. Payer A (`4242 4242 4242 4242`) | A Premium **par le retour du navigateur** : le webhook est bloqué |
 | 7 | Saisir la clé sur A | Refus, clé toujours disponible |
-| 8 | Ouvrir les pages de paiement Stripe de B et C **sans payer**. Dans un autre onglet, convertir B avec la clé | B Premium par la clé. **Finir l'étape 11 sous 2 heures** (durée des pages) |
-| 9 | Retirer `HERITAGE_CHECKOUT`, remplacer K1 par K2, publication n° 2. **Révoquer K1** chez Stripe | Plus aucun paiement ne peut être créé |
-| 10 | Production **publique** à nouveau | Aucun achat proposé ; webhook : 401 sans signature |
-| 11 | Payer C, puis B, dans les onglets restés ouverts | C Premium **par le webhook seul**. B : `refused_duplicate`, date inchangée. L'écran de retour indique « indisponible » : normal |
-| 12 | Stripe : renvoyer l'événement `checkout.session.completed` de A | 200, rien de nouveau |
+| 8 | Ouvrir les pages de paiement Stripe de B et C **sans payer**. Dans un autre onglet, convertir B avec la clé | B Premium par la clé. **Finir l'étape 12 sous 2 heures** (durée des pages) |
+| 9 | Retirer `HERITAGE_CHECKOUT`, remplacer K1 par K2, publication n° 2. **Révoquer K1** chez Stripe, effet immédiat, sans délai de grâce. Relancer la requête de l'étape 1 | Bloc C : **exactement trois commandes**, A `paid`, B et C `open`. Sinon rester privé |
+| 10 | Production **publique** à nouveau, puis (e) | Aucun achat proposé ; webhook : **401** |
+| 11 | Stripe : renvoyer l'événement `checkout.session.completed` de A | **200**, rien de nouveau. Sinon ne pas payer B ni C |
+| 12 | Payer C, puis B, dans les onglets restés ouverts | C Premium **par le webhook seul**. B : `refused_duplicate`, date inchangée. L'écran de retour indique « indisponible » : normal |
 | 13 | Relancer l'étape 1, puis Netlify → Blobs → `heritage-premium-journal-v1` | Bloc A : 10 OK. Journal : clé `consumed`, **deux** entrées `grant/direct_payment/…` (A et C), dates identiques à la base |
 | 14 | Désactiver le point de terminaison Stripe | Fin. `HERITAGE_STRIPE_WEBHOOK` sera retiré à la prochaine publication ordinaire |
 
 **Arrêt** : un ECHEC au bloc A, deux attributions sur un hommage, une date Premium modifiée, une session
 `cs_live_…`, ou un doute sur la protection. Dans ce cas, garder le site privé, révoquer K1, puis étape 9.
 
-`HERITAGE_COMMERCE_RECONCILE` reste éteint : il expirerait la page de B avant l'étape 11. L'incident
+`HERITAGE_COMMERCE_RECONCILE` reste éteint : il expirerait la page de B avant l'étape 12. L'incident
 `duplicate_payment` de B restera ouvert ; il ne bloque que de nouveaux achats de test sur B.
 
 (a) Droit de recette :
@@ -174,3 +195,35 @@ begin
 end $$;
 select state, amount_cents, stripe_price_ref from public.commerce_price_versions where environment = 'test';
 ```
+
+(e) Webhook joignable, sans signature (PowerShell, réponse attendue : `401`) :
+
+```powershell
+try { (Invoke-WebRequest -UseBasicParsing -Method Post -Uri "https://app.herelys.com/api/stripe/webhook").StatusCode } catch { [int]$_.Exception.Response.StatusCode }
+```
+
+## 7. Lot à réaliser avant l'ouverture commerciale (planifié, non développé)
+
+| Sujet | Aujourd'hui | Correction prévue | Mécanisme réutilisé |
+| --- | --- | --- | --- |
+| Rapprochement automatique en `live` | La fonction planifiée s'arrête hors `test` | Lever cette seule condition et adapter ses tests | Interrupteur `HERITAGE_COMMERCE_RECONCILE` ; accord obligatoire entre environnement, clé et base ; verrou de restauration |
+| Pages Ventes et Tarification | Réservées à une machine locale ; la vue d'ensemble n'affiche que `test` | Accepter aussi la production publiée, avec l'adresse Supabase de production comme seul émetteur ; afficher l'environnement réel | Tous les contrôles actuels, inchangés : session vérifiée en ligne, compte administrateur, double authentification, capacité nommée |
+| Double authentification de la PO | Aucun écran ne permet d'inscrire l'application d'authentification ni d'ouvrir une session renforcée | Un écran d'administration pour ces deux actions. **Sans lui, ouvrir les pages ne suffit pas** | Double authentification de Supabase |
+| Capacités du compte PO | À attribuer | `commerce.read` et `commerce.price.manage` | `app_metadata.heritage_capabilities`, écriture distante sous GO PO |
+
+Le rapprochement en `live` garde une limite volontaire : une création de paiement restée incertaine n'est pas
+libérée automatiquement tant que l'inventaire Stripe n'a pas été qualifié (`HERITAGE_COMMERCE_ABSENCE_PROOF`,
+hypothèse H-INV) ; elle ouvre un incident.
+
+## 8. Limites résiduelles S2 conservées
+
+Source : `docs/s2-journal-premium.md` §7.6. Aucune n'est levée par cette mission en l'état.
+
+- **R-1** : corrigée dans le code, à publier et à constater en réel (étape 5).
+- **R-2** : préparée ; levée possible pour les clés historiques seulement.
+- **R-3** : redirection de la page racine, non traitée.
+- **R-4** : diagnostic d'accès de l'outil d'export, non traité.
+- Restauration réelle de B et retour arrière jamais rejoués en production.
+- Clés gérées HH1 : base jetable seulement.
+- Commande d'export rédigée pour macOS ou Linux.
+- Journal en retard au moment d'une restauration : reprise manuelle depuis Stripe (§5).
