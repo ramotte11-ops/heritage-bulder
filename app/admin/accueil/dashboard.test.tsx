@@ -29,7 +29,10 @@ describe("Tableau de bord", () => {
     const markup = await render({});
 
     expect(markup).toMatch(/<strong>0<\/strong>/);
-    expect(markup.match(/<dd>0<\/dd>/g)).toHaveLength(7);
+    expect(markup.match(/<dd class="[^"]*count[^"]*">0<\/dd>/g)).toHaveLength(7);
+    // No total, no share: neither a percentage nor a filled bar.
+    expect(markup).not.toMatch(/\d\s*%|inline-size/);
+    expect(markup.match(/Aucun hommage à répartir/g)).toHaveLength(3);
     expect(markup).toContain("Aucune activité enregistrée.");
     expect(markup).not.toMatch(/indisponible|a échoué/);
   });
@@ -41,7 +44,35 @@ describe("Tableau de bord", () => {
     expect(missing).toContain("Information indisponible.");
     expect(failed).toContain("La lecture a échoué.");
     expect(failed).toContain('role="alert"');
-    for (const markup of [missing, failed]) expect(markup).not.toMatch(/<dd>|<strong>/);
+    for (const markup of [missing, failed]) expect(markup).not.toMatch(/<dd|<strong>|inline-size|%/);
+  });
+
+  it("dessine chaque barre à la proportion exacte affichée à côté", async () => {
+    const markup = await render({
+      counters: {
+        status: "ready",
+        value: {
+          total: 8,
+          level: { free: 8, premium: 0, unknown: 0 },
+          publication: { online: 4, inPreparation: 3, offline: 1, unknown: 0 },
+          collection: { intemporel: 6, epure: 2, other: 0 },
+        },
+      },
+    });
+    const widths = [...markup.matchAll(/inline-size:([\d.]+)%/g)].map((match) => Number(match[1]));
+    const shares = [...markup.matchAll(/>([\d,]+)\s%<\/dd>/g)].map((match) => match[1]);
+
+    // Premium is a real zero: a percentage, but no filled bar.
+    expect(widths).toEqual([100, 50, 37.5, 12.5, 75, 25]);
+    expect(shares).toEqual(["100", "0", "50", "37,5", "12,5", "75", "25"]);
+  });
+
+  it("n’arrondit ni à 0 % ni à 100 % une part qui ne l’est pas", async () => {
+    const value = { ...ZERO, total: 5000, level: { free: 4999, premium: 1, unknown: 0 } };
+    const markup = await render({ counters: { status: "ready", value } });
+
+    expect(markup).toMatch(/&gt; 99,9\s%/);
+    expect(markup).toMatch(/&lt; 0,1\s%/);
   });
 
   it("signale les hommages non classés au lieu de les fondre dans un autre compteur", async () => {

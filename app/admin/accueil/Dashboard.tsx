@@ -29,7 +29,22 @@ function ReadingNotice({ status }: { status: "unavailable" | "error" }) {
   );
 }
 
-function Breakdown({ title, rows }: { title: string; rows: [label: string, count: number][] }) {
+const PERCENT_FORMAT = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+
+/** Rounding never turns "a few" into 0 %, nor "nearly all" into 100 %. */
+function formatShare(share: number): string {
+  if (share > 0 && share < 0.001) return `< ${PERCENT_FORMAT.format(0.001)}`;
+  if (share < 1 && share > 0.999) return `> ${PERCENT_FORMAT.format(0.999)}`;
+  return PERCENT_FORMAT.format(share);
+}
+
+/**
+ * Each bar is the row's share of `total`, on the same 0–100 % track. The
+ * figures beside it say the same thing in text, so the bar is decorative
+ * for assistive technologies. With no memorial at all there is no share to
+ * compute: the zeros stay, without a percentage.
+ */
+function Breakdown({ title, total, rows }: { title: string; total: number; rows: [label: string, count: number][] }) {
   return (
     <section className={styles.panel}>
       <h3>{title}</h3>
@@ -37,10 +52,15 @@ function Breakdown({ title, rows }: { title: string; rows: [label: string, count
         {rows.map(([label, count]) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{NUMBER_FORMAT.format(count)}</dd>
+            <dd className={styles.count}>{NUMBER_FORMAT.format(count)}</dd>
+            {total > 0 ? <dd className={styles.share}>{formatShare(count / total)}</dd> : null}
+            <dd className={styles.track} aria-hidden="true">
+              {count > 0 ? <span style={{ inlineSize: `${(count / total) * 100}%` }} /> : null}
+            </dd>
           </div>
         ))}
       </dl>
+      {total === 0 ? <p className={styles.empty}>Aucun hommage à répartir pour le moment.</p> : null}
     </section>
   );
 }
@@ -61,10 +81,12 @@ function Counters({ counters }: { counters: DashboardCounters }) {
         </p>
         <Breakdown
           title="Offre"
+          total={total}
           rows={[["Gratuits", level.free], ["Premium", level.premium], ...remainder("Non renseignée", level.unknown)]}
         />
         <Breakdown
           title="Publication"
+          total={total}
           rows={[
             ["En ligne", publication.online],
             ["En préparation", publication.inPreparation],
@@ -74,6 +96,7 @@ function Counters({ counters }: { counters: DashboardCounters }) {
         />
         <Breakdown
           title="Collection"
+          total={total}
           rows={[
             ["Intemporel", collection.intemporel],
             ["Épure", collection.epure],
@@ -85,6 +108,7 @@ function Counters({ counters }: { counters: DashboardCounters }) {
         <summary>Comment lire ces chiffres</summary>
         <ul>
           <li>Chaque hommage compte une seule fois par bloc. Chaque bloc totalise tous les hommages.</li>
+          <li>Pourcentages et barres : part du total, arrondie au dixième.</li>
           <li>Les hommages supprimés définitivement sont exclus.</li>
           <li>Offre : niveau actuel. Un hommage gratuit passé en Premium compte uniquement en Premium.</li>
           <li>En ligne : la page publique est consultable en ce moment.</li>
