@@ -139,6 +139,8 @@ export interface BuilderPreviewHostProps {
   keyConversionHref?: string;
   /** UX-D3 — the guest Builder only: where the family signs in to publish. */
   signInHref?: string;
+  /** UX-F — that family comes from its own space: it saves, it does not sign in. */
+  signedInFamily?: boolean;
   /** Revision read with the draft rendered by this route. Required by the
    * real Builder; omitted only by isolated host tests. */
   draftRevision?: number;
@@ -212,7 +214,7 @@ export interface PreviewEntryState {
   opening?: "preview" | "publish";
   /** UX-F — « Publier » outside the Preview: straight to its publication,
    * or (guest) the way to sign in. Absent: this host publishes nothing. */
-  publication?: { start: () => void } | { signInHref: string };
+  publication?: { start: () => void } | { signInHref: string; signedIn: boolean };
   /** Everything has just been published from here; the route has not re-read it. */
   publishedNow?: boolean;
   /** Callback ref for the "Voir l'aperçu" button (focus on return). */
@@ -234,6 +236,7 @@ export function BuilderPreviewHost({
   startCompleteCheckout,
   keyConversionHref,
   signInHref,
+  signedInFamily = false,
   draftRevision,
   draftContent,
   journey = null,
@@ -468,12 +471,12 @@ export function BuilderPreviewHost({
             heroPhotoPath: heroPhotoPath(journey?.builderPath ?? null),
             open: () => void open(),
             opening: direct ? "publish" : "preview",
-            publication: publishes ? { start: () => void open(true) } : signInHref !== undefined ? { signInHref } : undefined,
+            publication: publishes ? { start: () => void open(true) } : signInHref !== undefined ? { signInHref, signedIn: signedInFamily } : undefined,
             publishedNow,
             registerButton: setEntryButton,
           }
         : null,
-    [available, language, phase, unavailable, heroPhotoRequired, journey?.builderPath, open, setEntryButton, direct, publishes, signInHref, publishedNow],
+    [available, language, phase, unavailable, heroPhotoRequired, journey?.builderPath, open, setEntryButton, direct, publishes, signInHref, signedInFamily, publishedNow],
   );
 
   const isOpen = phase === "open" && assembled !== null && language !== null;
@@ -618,7 +621,7 @@ export function BuilderPreviewHost({
             />
           )}
           {publish === undefined && signInHref !== undefined && (
-            <GuestInvitation language={language} ambiance="dark" signInHref={signInHref} suspended={compared !== null} />
+            <GuestInvitation language={language} ambiance="dark" signInHref={signInHref} signedIn={signedInFamily} suspended={compared !== null} />
           )}
         </main>
       )}

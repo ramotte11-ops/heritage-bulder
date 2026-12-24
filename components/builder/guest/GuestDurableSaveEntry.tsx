@@ -29,9 +29,12 @@ export function durableSaveHref(language: Language): string {
 
 export function GuestDurableSaveEntry({
   language,
+  fromSpace = false,
   navigate = (href: string) => window.location.assign(href),
 }: {
   language: Language;
+  /** UX-F — the family already has its account. */
+  fromSpace?: boolean;
   navigate?: (href: string) => void;
 }) {
   const registry = useContext(PreviewFlushRegistryContext);
@@ -70,7 +73,7 @@ export function GuestDurableSaveEntry({
           {translate(language, "durableSave.entry")}
         </PendingActionLabel>
       </button>
-      <p className={styles.hint}>{translate(language, "durableSave.entryHint")}</p>
+      <p className={styles.hint}>{translate(language, fromSpace ? "durableSave.entryHintSpace" : "durableSave.entryHint")}</p>
     </aside>
   );
 }

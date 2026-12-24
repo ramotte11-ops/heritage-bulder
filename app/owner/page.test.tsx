@@ -69,7 +69,7 @@ const { redirect } = vi.hoisted(() => ({
     throw new Error(`REDIRECT:${url}`);
   }),
 }));
-vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/navigation", () => ({ redirect, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 // Imported after the mocks above are registered.
 const { default: OwnerPage } = await import("./page");
@@ -197,7 +197,7 @@ describe("OwnerPage — session and access (unchanged guarantees)", () => {
 
     expect(html).not.toContain("/builder/");
     expect(html).toContain('href="/activate"');
-    expect(html).toContain('href="/creer"');
+    expect(html).toContain('href="/creer?nouveau=1"');
     expect(html).not.toContain('role="alert"');
     expect(countOfferings).not.toHaveBeenCalled();
   });
@@ -210,7 +210,7 @@ describe("OwnerPage — session and access (unchanged guarantees)", () => {
 
     expect(html).toContain('role="alert"');
     expect(html).not.toContain('href="/activate"');
-    expect(html).not.toContain('href="/creer"');
+    expect(html).not.toContain('href="/creer?nouveau=1"');
   });
 
   it("keeps privileged clients out of the page: lists on the session client, status and photos through server-only loaders", () => {
@@ -381,8 +381,19 @@ describe("OwnerPage — creating a new tribute", () => {
 
     const html = await render();
 
-    expect(html).toContain('href="/creer"');
+    expect(html).toContain('href="/creer?nouveau=1"');
     expect(html).not.toContain("data-create-limit");
+  });
+
+  it.each([
+    ["fr", "Hommages gratuits en préparation : 0 sur 3. Vos hommages Premium ne sont pas comptés."],
+    ["en", "Free tributes in preparation: 0 of 3. Your Premium tributes are not counted."],
+    ["es", "Homenajes gratuitos en preparación: 0 de 3. Sus homenajes Premium no se cuentan."],
+  ])("UX-F (F10) — the counter says what it counts (%s)", async (langue, text) => {
+    getHeritageActor.mockResolvedValue(OWNER);
+    listOwnedMemorials.mockResolvedValue([DRAFT]);
+    loadOwnerFreePublicationStatus.mockResolvedValue({ status: "opens_on_next_save", activeFreeDrafts: 0, maxFreeDrafts: 3 });
+    expect(await render({ langue })).toContain(text);
   });
 
   it("at the account's official limit: no link, and the reason in plain words", async () => {
@@ -392,9 +403,9 @@ describe("OwnerPage — creating a new tribute", () => {
 
     const html = await render();
 
-    expect(html).not.toContain('href="/creer"');
+    expect(html).not.toContain('href="/creer?nouveau=1"');
     expect(html).toContain('data-create-tribute="limit"');
-    expect(html).toContain("Votre compte a déjà 3 hommages en préparation");
+    expect(html).toContain("Votre compte a déjà 3 hommages gratuits en préparation");
   });
 
   it("keeps the entry open when the official counter is unavailable — the database still decides at save time", async () => {
@@ -404,8 +415,8 @@ describe("OwnerPage — creating a new tribute", () => {
 
     const html = await render();
 
-    expect(html).toContain('href="/creer"');
-    expect(html).not.toContain("Hommages en préparation");
+    expect(html).toContain('href="/creer?nouveau=1"');
+    expect(html).not.toContain("Hommages gratuits en préparation");
   });
 });
 
@@ -574,7 +585,7 @@ describe("OwnerPage — free publication information (QG 017 A2, unchanged rules
 
     expect(html).toContain('lang="es"');
     expect(html).toContain("Mi espacio familiar");
-    expect(html).toContain("Homenajes en preparación: 3 / 3");
+    expect(html).toContain("Homenajes gratuitos en preparación: 3 de 3");
     expect(html).toContain('data-owner-free-publication="window_open"');
     expect(html.match(/data-free-deadline="publish"/g)).toHaveLength(3);
     expect(html.match(/data-free-deadline="draft"/g)).toHaveLength(3);

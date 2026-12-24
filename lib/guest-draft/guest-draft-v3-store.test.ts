@@ -13,6 +13,7 @@ import {
   createIndexedDbGuestDraftV3Store,
   GuestDraftV3StorageError,
   GuestDraftV3Store,
+  isBlankGuestDraft,
   type GuestDraftMigrationSource,
   type GuestDraftV3DriverWriteResult,
   type GuestDraftV3StorageDriver,
@@ -89,10 +90,11 @@ interface MemoryDatabase {
   legacy: unknown | null;
   assets: Map<string, unknown>;
   assetWrites: number;
+  kept: Map<string, GuestDraftV3>;
 }
 
 function memoryDatabase(): MemoryDatabase {
-  return { current: null, previous: null, legacy: null, assets: new Map(), assetWrites: 0 };
+  return { current: null, previous: null, legacy: null, assets: new Map(), assetWrites: 0, kept: new Map() };
 }
 
 class MemoryDriver implements GuestDraftV3StorageDriver {
@@ -160,11 +162,34 @@ class MemoryDriver implements GuestDraftV3StorageDriver {
     return "saved";
   }
 
-  async clear() {
-    this.database.current = null;
-    this.database.previous = null;
-    this.database.legacy = null;
-    this.database.assets.clear();
+  private setAside() {
+    const current = this.database.current as GuestDraftV3 | null;
+    if (current !== null && !isBlankGuestDraft(current)) this.database.kept.set(current.draftId, current);
+  }
+  async startNew(draft: GuestDraftV3): Promise<GuestDraftV3DriverWriteResult> {
+    this.failIfRequested();
+    this.setAside();
+    this.database.current = structuredClone(draft);
+    return "saved";
+  }
+  async resume(draftId: string): Promise<GuestDraftV3DriverWriteResult> {
+    const kept = this.database.kept.get(draftId);
+    if (kept === undefined) return "conflict";
+    this.setAside();
+    this.database.kept.delete(draftId);
+    this.database.current = kept;
+    return "saved";
+  }
+  async readAll() { return structuredClone([this.database.current, this.database.previous, this.database.legacy, ...this.database.kept.values()]); }
+
+  async clear(draftId: string | null) {
+    if (draftId === null || (this.database.current as GuestDraftV3 | null)?.draftId === draftId) {
+      this.database.current = null;
+      this.database.previous = null;
+      this.database.legacy = null;
+    }
+    if (draftId !== null) this.database.kept.delete(draftId);
+    if (this.database.current === null && this.database.kept.size === 0) this.database.assets.clear();
   }
 }
 
@@ -408,5 +433,64 @@ describe("V3 isolation boundaries", () => {
     const implementation = `${domain}\n${storage}`;
     expect(implementation).not.toMatch(/@supabase|lib\/supabase|fetch\s*\(|XMLHttpRequest|WebSocket/);
     expect(implementation).not.toMatch(/navigator\.storage\.persist|mediaId|memorialId|app\/builder|server action/i);
+  });
+});
+
+describe("UX-F (F09) — a new tribute never replaces the one already begun", () => {
+  const blank = (draftId: string) => {
+    const created = createGuestDraftV3({ draftId, transferKey: `${draftId}-key`, now: T1 });
+    if (!created.ok) throw new Error(created.reason);
+    return created.draft;
+  };
+
+  it("sets the started draft aside, whole, and opens a blank one", async () => {
+    const database = memoryDatabase();
+    database.current = v3Draft();
+    const store = new GuestDraftV3Store(new MemoryDriver(database));
+    expect(await store.startNew(blank("new"))).toEqual({ ok: true });
+    expect(await store.read()).toMatchObject({ status: "ready", draft: { draftId: "new", content: {}, language: null } });
+    expect(await store.listStarted()).toEqual([v3Draft()]);
+  });
+
+  it("migrates an earlier version first, so that it is set aside with its photos", async () => {
+    const database = memoryDatabase();
+    database.previous = v2Draft();
+    const store = new GuestDraftV3Store(new MemoryDriver(database));
+    expect(await store.startNew(blank("new"))).toEqual({ ok: true });
+    const [kept] = await store.listStarted();
+    expect(kept).toMatchObject({ draftId: "guest-v2", content: { hero: { displayName: "Ana" } } });
+    expect(kept.photos).toHaveLength(2);
+    expect(database.assets.size).toBe(2);
+  });
+
+  it("brings a kept draft back, and keeps the other one in its turn", async () => {
+    const database = memoryDatabase();
+    database.current = v3Draft();
+    await new GuestDraftV3Store(new MemoryDriver(database)).startNew({ ...blank("new"), content: v3Draft().content });
+    const store = new GuestDraftV3Store(new MemoryDriver(database));
+    expect(await store.resume("guest-v3")).toEqual({ ok: true });
+    expect(await store.read()).toMatchObject({ status: "ready", draft: v3Draft() });
+    expect((await store.listStarted()).map(({ draftId }) => draftId).sort()).toEqual(["guest-v3", "new"]);
+    expect(await store.resume("unknown")).toEqual({ ok: false });
+  });
+
+  it("a tab left on the previous tribute can neither read, write nor remove the new one", async () => {
+    const database = memoryDatabase();
+    database.current = v3Draft();
+    const older = new GuestDraftV3Store(new MemoryDriver(database));
+    await older.read();
+    await new GuestDraftV3Store(new MemoryDriver(database)).startNew(blank("new"));
+    expect(await older.read()).toMatchObject({ status: "error" });
+    expect(await older.addPhoto(prepared("late"), 0, T2)).toEqual({ ok: false, reason: "revision_conflict" });
+    await older.clear();
+    expect(database.current).toMatchObject({ draftId: "new" });
+  });
+
+  it("keeps nothing of a draft nobody answered", () => {
+    expect(isBlankGuestDraft(blank("a"))).toBe(true);
+    expect(isBlankGuestDraft({ ...blank("a"), content: { welcome: { status: "completed" }, hero: { displayName: null, photo: null } } })).toBe(true);
+    expect(isBlankGuestDraft(v3Draft())).toBe(false);
+    expect(isBlankGuestDraft({ ...blank("a"), photos: [{}] })).toBe(false);
+    expect(isBlankGuestDraft({ draftId: "damaged" })).toBe(false);
   });
 });

@@ -24,7 +24,8 @@ export function usePublishAction(): PublishAction | null {
   if (entry === null || entry.publication === undefined || entry.publishedNow === true) return null;
   if (stage === null || stage === "published") return null;
   if ("signInHref" in entry.publication) {
-    return { kind: "signIn", label: "publish.signInToPublish", changes: false, href: entry.publication.signInHref };
+    const { signInHref, signedIn } = entry.publication;
+    return { kind: "signIn", label: signedIn ? "publish.saveToPublish" : "publish.signInToPublish", changes: false, href: signInHref };
   }
   const changes = stage === "publishedWithChanges";
   return {

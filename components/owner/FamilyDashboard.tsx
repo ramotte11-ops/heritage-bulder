@@ -7,6 +7,7 @@ import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publi
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { canCreateTribute, type FamilyTribute } from "@/lib/owner/family-space";
 import type { FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
+import { NEW_TRIBUTE_HREF } from "@/lib/guest-draft/guest-entry";
 import { PlusIcon } from "./FamilyIcons";
 import {
   AttentionsCard,
@@ -19,6 +20,7 @@ import {
 import { FamilyShell } from "./FamilyShell";
 import { TributeCard, type TributeCommerce } from "./TributeCard";
 import { FamilyDeletionNotice } from "./TributeDeletionDialog";
+import { UnsavedTributes } from "./UnsavedTributes";
 import styles from "./FamilySpace.module.css";
 
 const DATE_LOCALES: Record<Language, string> = { fr: "fr-FR", en: "en-GB", es: "es-ES" };
@@ -134,7 +136,7 @@ export function FamilyDashboard({
   const createEntry = (
     <div className={styles.create}>
       {mayCreate ? (
-        <Link href="/creer" prefetch={false} className={`${styles.pill} ${styles.pillWide}`} data-create-tribute="">
+        <Link href={NEW_TRIBUTE_HREF} prefetch={false} className={`${styles.pill} ${styles.pillWide}`} data-create-tribute="">
           <PlusIcon className={styles.pillIcon} />
           {translate(language, "owner.createTribute")}
         </Link>
@@ -227,6 +229,7 @@ export function FamilyDashboard({
           )}
 
           {createEntry}
+          <UnsavedTributes language={language} />
         </section>
       )}
 

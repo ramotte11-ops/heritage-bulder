@@ -31,6 +31,11 @@
 
 ## « Créer un nouvel hommage »
 
+**Depuis UX-F (F09)**, le lien est `/creer?nouveau=1` : il ouvre toujours un parcours vierge. Le brouillon local déjà
+commencé est mis de côté dans le même navigateur (`v3:kept:<id>`), entier, et se retrouve dans l'espace famille sous
+« Commencés sur ce navigateur, pas encore enregistrés ». Rien n'est créé côté serveur avant l'enregistrement.
+`/creer` sans paramètre garde le comportement décrit ci-dessous.
+
 Lien vers `/creer` (Builder invité). Vérifié : `/creer` **reprend** l'unique brouillon local du navigateur, il ne
 le remplace jamais ; ce brouillon n'est effacé qu'après un transfert réussi (`run-guest-draft-transfer.ts`).
 Un brouillon local non sauvegardé ne peut donc pas être écrasé : la famille le retrouve tel quel.

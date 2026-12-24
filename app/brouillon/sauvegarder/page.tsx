@@ -6,6 +6,7 @@ import {
   durableSaveLanguage,
 } from "@/components/builder/transfer/durable-save-language";
 import styles from "@/components/builder/transfer/DurableSave.module.css";
+import { SPACE_CREATION_HREF } from "@/lib/guest-draft/guest-entry";
 import { translate } from "@/lib/i18n/translate";
 import { getAuthenticatedUser } from "@/lib/supabase/session";
 
@@ -39,7 +40,7 @@ export default async function DurableSavePage({
         </>
       )}
       <div className={styles.actions}>
-        <WaitingLink className={styles.secondary} href="/creer" pendingLabel={translate(language, "common.pleaseWait")}>
+        <WaitingLink className={styles.secondary} href={user ? SPACE_CREATION_HREF : "/creer"} pendingLabel={translate(language, "common.pleaseWait")}>
           {translate(language, "durableSave.backToBuilder")}
         </WaitingLink>
       </div>

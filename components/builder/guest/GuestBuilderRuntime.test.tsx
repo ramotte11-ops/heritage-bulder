@@ -74,6 +74,14 @@ class MemoryStore implements GuestBuilderDraftStore {
     return { ok: true };
   }
 
+  /** UX-F (F09) — the drafts set aside, as the browser's store keeps them. */
+  kept: GuestDraftV3[] = [];
+  async startNew(draft: GuestDraftV3): Promise<GuestDraftV3WriteResult> {
+    if (this.value !== null) this.kept.push(this.value);
+    this.value = structuredClone(draft);
+    return { ok: true };
+  }
+
   async readPhoto(localId: string) {
     const asset = this.assets.get(localId);
     return asset === undefined
@@ -1328,6 +1336,7 @@ describe("GuestBuilderRuntime", () => {
       replacePhoto: async () => ({ ok: false as const, reason: "unavailable" as const }),
       updatePhotoPlacement: async () => ({ ok: false as const, reason: "unavailable" as const }),
       removePhoto: async () => ({ ok: false as const, reason: "unavailable" as const }),
+      startNew: async () => ({ ok: false as const, reason: "unavailable" as const }),
     });
 
     const reload = vi.fn();
@@ -1362,6 +1371,7 @@ describe("GuestBuilderRuntime", () => {
         replacePhoto: async () => ({ ok: false as const, reason: "unavailable" as const }),
         updatePhotoPlacement: async () => ({ ok: false as const, reason: "unavailable" as const }),
         removePhoto: async () => ({ ok: false as const, reason: "unavailable" as const }),
+      startNew: async () => ({ ok: false as const, reason: "unavailable" as const }),
       });
     }
 
@@ -1913,5 +1923,55 @@ describe("GuestBuilderRuntime", () => {
       expect(builderScreen!.hasAttribute("hidden")).toBe(true);
       expect(fetchSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("UX-F (F09) — « Créer un nouvel hommage » from the family space", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  function startedDraft(): GuestDraftV3 {
+    const updated = updateGuestDraftV3(newDraft(), {
+      now: "2026-10-26T09:01:00.000Z",
+      language: "fr",
+      content: { hero: { displayName: "Rani Facteur", birth: null, death: null, shortPhrase: null, photo: null } } as never,
+    });
+    if (!updated.ok) throw new Error(updated.reason);
+    return updated.draft;
+  }
+  const show = (store: MemoryStore) => {
+    let id = 0;
+    const createStore = () => store;
+    const createId = () => `new-${++id}`;
+    render(<GuestBuilderRuntime createStore={createStore} createId={createId} readArrival={() => "return"} />);
+  };
+
+  it("opens a blank path, keeps the tribute already begun, and settles the address", async () => {
+    window.history.replaceState(null, "", "/creer?nouveau=1");
+    const store = new MemoryStore(startedDraft());
+    show(store);
+    expect(await screen.findByText("Français")).toBeTruthy();
+    expect(screen.queryByText(/Rani Facteur/)).toBeNull();
+    expect(store.value).toMatchObject({ language: null, content: {} });
+    expect(store.kept).toEqual([startedDraft()]);
+    expect(window.location.search).toBe("?espace=1");
+  });
+
+  it("never falls back on the earlier tribute when the new one cannot be opened", async () => {
+    window.history.replaceState(null, "", "/creer?nouveau=1");
+    const store = new MemoryStore(startedDraft());
+    store.startNew = async () => ({ ok: false, reason: "quota_exceeded" });
+    show(store);
+    expect(await screen.findByRole("button", { name: /Réessayer|Try again/ })).toBeTruthy();
+    expect(store.value).toEqual(startedDraft());
+    expect(window.location.search).toBe("?nouveau=1");
+  });
+
+  it.each([
+    ["?espace=1", "durableSave.entryHintSpace"],
+    ["", "durableSave.entryHint"],
+  ] as const)("address « %s » : the words fit whether the family has its account", async (search, hint) => {
+    window.history.replaceState(null, "", `/creer${search}`);
+    show(new MemoryStore(startedDraft()));
+    expect(await screen.findByText(translate("fr", hint))).toBeTruthy();
   });
 });

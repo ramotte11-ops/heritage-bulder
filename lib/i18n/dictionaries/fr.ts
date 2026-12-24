@@ -690,6 +690,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "viewer.photoUnavailable": "Cette photo ne peut pas être chargée pour le moment.",
   "durableSave.entry": "Enregistrer mon hommage",
   "durableSave.entryHint": "Créez votre compte pour retrouver votre hommage à tout moment.",
+  "durableSave.entryHintSpace": "Il sera enregistré dans votre espace famille.",
   "durableSave.title": "Enregistrer votre hommage",
   "durableSave.intro": "Créez votre compte avec votre adresse e-mail et un mot de passe : votre hommage sera enregistré et vous le retrouverez à tout moment. Vous avez déjà un compte ? Connectez-vous.",
   "durableSave.sameBrowser": "Restez dans ce navigateur jusqu'à la fin de l'enregistrement : votre travail y est conservé.",
@@ -717,9 +718,9 @@ export const fr: Partial<Record<TranslationKey, string>> = {
     "Vous pouvez publier gratuitement un de vos hommages jusqu'au {date}.",
   "durableSave.freePublicationUnavailable":
     "La publication gratuite de votre compte est déjà utilisée ou terminée ; cet hommage pourra être publié avec l'offre complète.",
-  "durableSave.activeDraftCount": "Hommages en préparation : {count} / {max}",
+  "durableSave.activeDraftCount": "Hommages gratuits en préparation : {count} sur {max}",
   "durableSave.limitReached":
-    "Votre compte a déjà {max} hommages en préparation. L'hommage en cours est conservé uniquement dans ce navigateur : ne fermez pas cette page et n'effacez pas les données du site. Publiez ou terminez un hommage depuis votre espace famille.",
+    "Votre compte a déjà {max} hommages gratuits en préparation. L'hommage en cours est conservé uniquement dans ce navigateur : ne fermez pas cette page et n'effacez pas les données du site. Publiez ou terminez un hommage depuis votre espace famille.",
   "durableSave.previewRefused":
     "Cet hommage ne peut pas être enregistré avec ce compte. Il est conservé uniquement dans ce navigateur ; vous pouvez changer de compte ou réessayer.",
   "durableSave.changeAccount": "Changer de compte",
@@ -729,7 +730,8 @@ export const fr: Partial<Record<TranslationKey, string>> = {
     "L'espace photos de l'offre gratuite de votre compte est plein. Passez à l'offre complète ou retirez des photos.",
   "owner.eyebrow": "Espace famille",
   "owner.title": "Mes hommages",
-  "owner.activeDraftCount": "Hommages en préparation : {count} / {max}",
+  "owner.activeDraftCount":
+    "Hommages gratuits en préparation : {count} sur {max}. Vos hommages Premium ne sont pas comptés.",
   "owner.freePublicationAvailable":
     "Publication gratuite disponible jusqu'au {date}, pour un seul de vos hommages.",
   "owner.freePublicationAvailableOnSave":
@@ -752,7 +754,11 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "owner.account": "Mon compte",
   "owner.tributesHeading": "Mes hommages",
   "owner.createTribute": "Créer un nouvel hommage",
-  "owner.createLimit": "Votre compte a déjà {max} hommages en préparation. Publiez ou terminez l’un d’eux pour en créer un nouveau.",
+  "owner.unsavedTitle": "Commencés sur ce navigateur, pas encore enregistrés",
+  "owner.unsavedResume": "Reprendre",
+  "owner.unsavedResumeNamed": "Reprendre l'hommage à {name}",
+  "owner.unsavedFailed": "Cet hommage n'a pas pu être rouvert. Rechargez la page, puis réessayez.",
+  "owner.createLimit": "Votre compte a déjà {max} hommages gratuits en préparation. Publiez ou terminez l’un d’eux pour en créer un nouveau.",
   "owner.stateInPreparation": "En préparation",
   "owner.statePublished": "Publié",
   "owner.stateEditing": "Modifications en cours",
@@ -1048,6 +1054,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "publish.inviteSaved": "Votre hommage est enregistré.",
   "publish.seeOptions": "Voir les possibilités",
   "publish.signInToPublish": "Me connecter pour publier",
+  "publish.saveToPublish": "Enregistrer pour publier",
   "publish.continueReview": "Poursuivre la relecture",
   "publish.notNow": "Pas maintenant",
   "publish.freeEyebrow": "Publication · Hommage gratuit",

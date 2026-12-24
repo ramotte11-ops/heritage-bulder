@@ -704,6 +704,7 @@ export const en: Record<TranslationKey, string> = {
   "viewer.photoUnavailable": "This photo cannot be loaded at the moment.",
   "durableSave.entry": "Save my tribute",
   "durableSave.entryHint": "Create your account to find your tribute again at any time.",
+  "durableSave.entryHintSpace": "It will be saved in your family space.",
   "durableSave.title": "Save your tribute",
   "durableSave.intro": "Create your account with your e-mail address and a password: your tribute will be saved and you can come back to it at any time. Already have an account? Sign in.",
   "durableSave.sameBrowser": "Stay in this browser until the save is complete: your work is kept here.",
@@ -730,9 +731,9 @@ export const en: Record<TranslationKey, string> = {
   "durableSave.freePublicationAvailable": "You can publish one of your tributes for free until {date}.",
   "durableSave.freePublicationUnavailable":
     "Your account's free publication has already been used or has ended; this tribute can be published with the complete offer.",
-  "durableSave.activeDraftCount": "Tributes being prepared: {count} / {max}",
+  "durableSave.activeDraftCount": "Free tributes in preparation: {count} of {max}",
   "durableSave.limitReached":
-    "Your account already has {max} tributes being prepared. The current tribute is kept only in this browser: do not close this page or clear the site data. Publish or complete a tribute from your family space.",
+    "Your account already has {max} free tributes being prepared. The current tribute is kept only in this browser: do not close this page or clear the site data. Publish or complete a tribute from your family space.",
   "durableSave.previewRefused":
     "This tribute cannot be saved with this account. It is kept only in this browser; you can change account or try again.",
   "durableSave.changeAccount": "Change account",
@@ -742,7 +743,8 @@ export const en: Record<TranslationKey, string> = {
     "The photo space included with your account's free offer is full. Upgrade to the complete offer or remove some photos.",
   "owner.eyebrow": "Family space",
   "owner.title": "My tributes",
-  "owner.activeDraftCount": "Tributes in preparation: {count} / {max}",
+  "owner.activeDraftCount":
+    "Free tributes in preparation: {count} of {max}. Your Premium tributes are not counted.",
   "owner.freePublicationAvailable":
     "Free publication available until {date}, for one of your tributes only.",
   "owner.freePublicationAvailableOnSave":
@@ -765,7 +767,11 @@ export const en: Record<TranslationKey, string> = {
   "owner.account": "My account",
   "owner.tributesHeading": "My tributes",
   "owner.createTribute": "Create a new tribute",
-  "owner.createLimit": "Your account already has {max} tributes in preparation. Publish or finish one of them to create a new one.",
+  "owner.unsavedTitle": "Started in this browser, not saved yet",
+  "owner.unsavedResume": "Resume",
+  "owner.unsavedResumeNamed": "Resume the tribute to {name}",
+  "owner.unsavedFailed": "This tribute could not be reopened. Reload the page, then try again.",
+  "owner.createLimit": "Your account already has {max} free tributes in preparation. Publish or finish one of them to create a new one.",
   "owner.stateInPreparation": "In preparation",
   "owner.statePublished": "Published",
   "owner.stateEditing": "Changes in progress",
@@ -1061,6 +1067,7 @@ export const en: Record<TranslationKey, string> = {
   "publish.inviteSaved": "Your tribute is saved.",
   "publish.seeOptions": "See the options",
   "publish.signInToPublish": "Sign in to publish",
+  "publish.saveToPublish": "Save to publish",
   "publish.continueReview": "Continue reviewing",
   "publish.notNow": "Not now",
   "publish.freeEyebrow": "Publication · Free tribute",

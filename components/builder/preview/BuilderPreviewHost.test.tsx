@@ -660,7 +660,7 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
       const { unmount } = render(
         <BuilderPreviewHost available language="fr" loadPreview={withPublication} signInHref="/brouillon/sauvegarder?langue=fr"><Outside /></BuilderPreviewHost>,
       );
-      expect(state().publication).toEqual(["signInHref"]);
+      expect(state().publication).toEqual(["signInHref", "signedIn"]);
       unmount();
       render(<BuilderPreviewHost available language="fr" loadPreview={withPublication}><Outside /></BuilderPreviewHost>);
       expect(state().publication).toBeNull();

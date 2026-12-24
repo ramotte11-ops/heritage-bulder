@@ -40,6 +40,7 @@ import {
   loadOrCreateGuestDraft,
   resolveGuestBuilderStage,
   saveGuestDraftLanguage,
+  startNewGuestDraft,
   type GuestBuilderDraftStore,
 } from "@/lib/guest-draft/guest-builder-runtime";
 import { createIndexedDbGuestDraftV3Store, type GuestDraftV3Store } from "@/lib/guest-draft/guest-draft-v3-store";
@@ -70,6 +71,7 @@ import {
   resolveGuestStepStates,
 } from "@/lib/guest-draft/guest-journey";
 import { readGuestArrival, type GuestArrival } from "@/lib/guest-draft/guest-arrival";
+import { readGuestEntry, settleGuestEntry } from "@/lib/guest-draft/guest-entry";
 import { readEntry } from "@/lib/builder/use-history-guard";
 import { isJourneyStarted } from "@/lib/builder/guided-flow/resume-welcome";
 import { offersAmbianceChoice } from "@/config/skins";
@@ -94,7 +96,7 @@ import { isLanguage, type Language } from "@/config/languages";
 
 type GuestBuilderStore = GuestBuilderDraftStore & Pick<
   GuestDraftV3Store,
-  "readPhoto" | "addPhoto" | "replacePhoto" | "updatePhotoPlacement" | "removePhoto"
+  "startNew" | "readPhoto" | "addPhoto" | "replacePhoto" | "updatePhotoPlacement" | "removePhoto"
 >;
 
 type RuntimeState =
@@ -109,6 +111,8 @@ type RuntimeState =
       view: NavigationState;
       /** UX-B — the return welcome is shown over that position. */
       welcome: boolean;
+      /** UX-F — opened from the family space, by a family that has its account. */
+      fromSpace: boolean;
     }
   | { status: "error"; reason: string };
 
@@ -228,7 +232,11 @@ export function GuestBuilderRuntime({
     const store = createStore();
     void (async () => {
       try {
-        const draft = await loadOrCreateGuestDraft({ store, createId, now });
+        const { startNew, fromSpace } = readGuestEntry();
+        const draft = startNew
+          ? await startNewGuestDraft({ store, createId, now })
+          : await loadOrCreateGuestDraft({ store, createId, now });
+        if (startNew && active) settleGuestEntry();
         // UX-A — a reload comes back to the screen the family was on.
         // UX-B — a voluntary return to a started draft is welcomed first.
         // Reloaded, the welcome stays too: its history entry says so.
@@ -260,7 +268,7 @@ export function GuestBuilderRuntime({
         heroPhotoRef.current = heroPhoto;
         heroReadUrlRef.current = heroReadUrl;
         claimRef.current = view.claim;
-        setRuntime({ status: "ready", store, draft, heroPhoto, heroReadUrl, view, welcome });
+        setRuntime({ status: "ready", store, draft, heroPhoto, heroReadUrl, view, welcome, fromSpace });
       } catch (error: unknown) {
         if (!active) return;
         setRuntime({
@@ -433,7 +441,7 @@ export function GuestBuilderRuntime({
     );
   }
 
-  const { draft, view, welcome } = runtime;
+  const { draft, view, welcome, fromSpace } = runtime;
   // QG 003 — never an empty screen: a step that cannot render shows the
   // recovery screen, whose one action reopens the Hero where it can.
   const recover = (
@@ -481,7 +489,7 @@ export function GuestBuilderRuntime({
         <ResumeWelcome
           progress={guestHeroStepProgress(draft)}
           name={readHero(draft.content).displayName}
-          ownerSpace={false}
+          ownerSpace={fromSpace}
         />
       );
     }
@@ -500,6 +508,7 @@ export function GuestBuilderRuntime({
                 draftRef.current = saved.draft;
                 setRuntime({
                   status: "ready",
+                  fromSpace,
                   store: runtime.store,
                   draft: saved.draft,
                   heroPhoto: heroPhotoRef.current,
@@ -739,7 +748,7 @@ export function GuestBuilderRuntime({
         // publication stages remain outside QG 003.
         return (
           <div data-guest-builder-pending="post-reveal">
-            <GuidedFlowPause language={draft.language!} progress={guestHeroStepProgress(draft)} ownerSpace={false} />
+            <GuidedFlowPause language={draft.language!} progress={guestHeroStepProgress(draft)} ownerSpace={fromSpace} />
           </div>
         );
     }
@@ -769,6 +778,7 @@ export function GuestBuilderRuntime({
           loadPreview={loadPreview}
           onClosed={previewClosed}
           signInHref={draft.language !== null ? durableSaveHref(draft.language) : undefined}
+          signedInFamily={fromSpace}
           openOnArrival={view.claim.preview && view.revising !== "reveal" && previewAvailable}
           localJourney={journey !== null && draft.language !== null
             ? (content) => (
@@ -794,7 +804,7 @@ export function GuestBuilderRuntime({
             : undefined}
           // QG 008 Lot 2 — the durable save, offered from the first
           // question after the language (never before: nothing to save).
-          footer={draft.language !== null ? <GuestDurableSaveEntry language={draft.language} /> : null}
+          footer={draft.language !== null ? <GuestDurableSaveEntry language={draft.language} fromSpace={fromSpace} /> : null}
         >
           {keyedScreen}
         </BuilderPreviewHost>

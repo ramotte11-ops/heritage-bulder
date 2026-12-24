@@ -35,7 +35,7 @@ function show(content: MemorialContent, stage: TributeStage, options: { ownerSpa
   const snapshot: JourneySnapshot = { ...resolveJourney(content), stage };
   render(
     <PreviewEntryContext.Provider
-      value={options.preview === false ? null : { language: "fr", busy: false, unavailable: false, heroPhotoRequired: options.photoMissing, heroPhotoPath: "/builder/m-1?etape=photo", open, publication: "publication" in options ? options.publication : options.ownerSpace === false ? { signInHref: "/brouillon/sauvegarder?langue=fr" } : { start }, publishedNow: options.publishedNow, registerButton: () => {} }}
+      value={options.preview === false ? null : { language: "fr", busy: false, unavailable: false, heroPhotoRequired: options.photoMissing, heroPhotoPath: "/builder/m-1?etape=photo", open, publication: "publication" in options ? options.publication : options.ownerSpace === false ? { signedIn: false, signInHref: "/brouillon/sauvegarder?langue=fr" } : { start }, publishedNow: options.publishedNow, registerButton: () => {} }}
     >
       <RouteJourneyProvider language="fr" snapshot={snapshot} builderPath="/builder/m-1">
         <ResumeWelcome progress={0.6} name="Marie" ownerSpace={options.ownerSpace} />

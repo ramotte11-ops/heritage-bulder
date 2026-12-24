@@ -100,7 +100,7 @@ describe("GuidedFlowPause — UX-F, « Publier » at the end of the path", () =>
   });
 
   it("guest: a link to sign in, and nothing that publishes", () => {
-    publishing("finished", { publication: { signInHref: "/brouillon/sauvegarder?langue=fr" } }, { ownerSpace: false });
+    publishing("finished", { publication: { signedIn: false, signInHref: "/brouillon/sauvegarder?langue=fr" } }, { ownerSpace: false });
     expect(screen.getByRole("link", { name: "Me connecter pour publier" }).getAttribute("href")).toBe("/brouillon/sauvegarder?langue=fr");
     expect(screen.queryByRole("button", { name: CTA })).toBeNull();
   });

@@ -695,6 +695,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "viewer.photoUnavailable": "Esta foto no se puede cargar en este momento.",
   "durableSave.entry": "Guardar mi homenaje",
   "durableSave.entryHint": "Cree su cuenta para recuperar su homenaje en cualquier momento.",
+  "durableSave.entryHintSpace": "Se guardará en su espacio familiar.",
   "durableSave.title": "Guardar su homenaje",
   "durableSave.intro": "Cree su cuenta con su correo electrónico y una contraseña: su homenaje quedará guardado y podrá retomarlo en cualquier momento. ¿Ya tiene una cuenta? Inicie sesión.",
   "durableSave.sameBrowser": "Permanezca en este navegador hasta que termine el guardado: su trabajo se conserva aquí.",
@@ -721,9 +722,9 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "durableSave.freePublicationAvailable": "Puede publicar gratis uno de sus homenajes hasta el {date}.",
   "durableSave.freePublicationUnavailable":
     "La publicación gratuita de su cuenta ya se ha utilizado o ha terminado; este homenaje podrá publicarse con la oferta completa.",
-  "durableSave.activeDraftCount": "Homenajes en preparación: {count} / {max}",
+  "durableSave.activeDraftCount": "Homenajes gratuitos en preparación: {count} de {max}",
   "durableSave.limitReached":
-    "Su cuenta ya tiene {max} homenajes en preparación. El homenaje actual se conserva únicamente en este navegador: no cierre esta página ni borre los datos del sitio. Publique o termine un homenaje desde su espacio familiar.",
+    "Su cuenta ya tiene {max} homenajes gratuitos en preparación. El homenaje actual se conserva únicamente en este navegador: no cierre esta página ni borre los datos del sitio. Publique o termine un homenaje desde su espacio familiar.",
   "durableSave.previewRefused":
     "Este homenaje no puede guardarse con esta cuenta. Se conserva únicamente en este navegador; puede cambiar de cuenta o volver a intentarlo.",
   "durableSave.changeAccount": "Cambiar de cuenta",
@@ -733,7 +734,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
     "El espacio para fotos de la oferta gratuita de su cuenta está lleno. Pase a la oferta completa o retire algunas fotos.",
   "owner.eyebrow": "Espacio familiar",
   "owner.title": "Mis homenajes",
-  "owner.activeDraftCount": "Homenajes en preparación: {count} / {max}",
+  "owner.activeDraftCount":
+    "Homenajes gratuitos en preparación: {count} de {max}. Sus homenajes Premium no se cuentan.",
   "owner.freePublicationAvailable":
     "Publicación gratuita disponible hasta el {date}, para uno solo de sus homenajes.",
   "owner.freePublicationAvailableOnSave":
@@ -756,7 +758,11 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "owner.account": "Mi cuenta",
   "owner.tributesHeading": "Mis homenajes",
   "owner.createTribute": "Crear un nuevo homenaje",
-  "owner.createLimit": "Su cuenta ya tiene {max} homenajes en preparación. Publique o termine uno de ellos para crear uno nuevo.",
+  "owner.unsavedTitle": "Empezados en este navegador, aún sin guardar",
+  "owner.unsavedResume": "Retomar",
+  "owner.unsavedResumeNamed": "Retomar el homenaje a {name}",
+  "owner.unsavedFailed": "No se ha podido abrir este homenaje. Recargue la página e inténtelo de nuevo.",
+  "owner.createLimit": "Su cuenta ya tiene {max} homenajes gratuitos en preparación. Publique o termine uno de ellos para crear uno nuevo.",
   "owner.stateInPreparation": "En preparación",
   "owner.statePublished": "Publicado",
   "owner.stateEditing": "Cambios en curso",
@@ -1052,6 +1058,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "publish.inviteSaved": "Su homenaje está guardado.",
   "publish.seeOptions": "Ver las opciones",
   "publish.signInToPublish": "Iniciar sesión para publicar",
+  "publish.saveToPublish": "Guardar para publicar",
   "publish.continueReview": "Seguir revisando",
   "publish.notNow": "Ahora no",
   "publish.freeEyebrow": "Publicación · Homenaje gratuito",

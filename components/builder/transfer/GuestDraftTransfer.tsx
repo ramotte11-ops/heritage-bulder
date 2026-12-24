@@ -19,6 +19,7 @@ import {
 } from "@/app/builder/[memorialId]/gallery-media-actions";
 import type { Language } from "@/config/languages";
 import { createIndexedDbGuestDraftV3Store } from "@/lib/guest-draft/guest-draft-v3-store";
+import { SPACE_CREATION_HREF } from "@/lib/guest-draft/guest-entry";
 import type { PreviewGuestSaveResult } from "@/lib/guest-draft/guest-draft-transfer";
 import { serializableGuestDraft } from "@/lib/guest-draft/guest-transfer-plan";
 import { translate, translateWith } from "@/lib/i18n/translate";
@@ -76,6 +77,7 @@ export function GuestDraftTransfer({
 }) {
   const router = useRouter();
   const initialized = useRef(false);
+  const storeRef = useRef<ReturnType<typeof createIndexedDbGuestDraftV3Store> | null>(null);
   const [language, setLanguage] = useState<Language>(fallbackLanguage);
   const [status, setStatus] = useState<PreflightStatus>("loading");
   const [preview, setPreview] = useState<SavePreview | null>(null);
@@ -87,7 +89,8 @@ export function GuestDraftTransfer({
   const run = useCallback(async () => {
     setStatus("transferring");
     setResult(null);
-    const store = createIndexedDbGuestDraftV3Store();
+    // The store of the preview shown: this draft, and no other, is saved then removed.
+    const store = (storeRef.current ??= createIndexedDbGuestDraftV3Store());
     const outcome = await runGuestDraftTransfer({
       readLocalDraft: () => store.read(),
       readLocalPhoto: async (localId) => {
@@ -127,7 +130,7 @@ export function GuestDraftTransfer({
     setStatus("loading");
     setResult(null);
     setPreview(null);
-    const store = createIndexedDbGuestDraftV3Store();
+    const store = (storeRef.current = createIndexedDbGuestDraftV3Store());
     let read: Awaited<ReturnType<typeof store.read>>;
     try {
       read = await store.read();
@@ -240,7 +243,7 @@ export function GuestDraftTransfer({
           <WaitingLink className={styles.secondary} href="/owner" pendingLabel={translate(language, "common.pleaseWait")}>
             {translate(language, "durableSave.openExisting")}
           </WaitingLink>
-          <WaitingLink className={styles.secondary} href="/creer" pendingLabel={translate(language, "common.pleaseWait")}>
+          <WaitingLink className={styles.secondary} href={SPACE_CREATION_HREF} pendingLabel={translate(language, "common.pleaseWait")}>
             {translate(language, "durableSave.backToBuilder")}
           </WaitingLink>
         </div>
@@ -339,7 +342,7 @@ function Failure({ language, retry, storage = false }: { language: Language; ret
         <button type="button" className={styles.primary} onClick={() => void retry()}>
           {translate(language, "durableSave.retry")}
         </button>
-        <WaitingLink className={styles.secondary} href="/creer" pendingLabel={translate(language, "common.pleaseWait")}>
+        <WaitingLink className={styles.secondary} href={SPACE_CREATION_HREF} pendingLabel={translate(language, "common.pleaseWait")}>
           {translate(language, "durableSave.backToBuilder")}
         </WaitingLink>
       </div>

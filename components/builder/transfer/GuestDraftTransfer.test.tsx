@@ -100,7 +100,7 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
     expect(await screen.findByText(/Compte connecté : famille@example\.test/)).toBeTruthy();
     expect(screen.getByText(/Cet hommage sera conservé jusqu'au 29 décembre 2026/)).toBeTruthy();
     expect(screen.getByText(/publier gratuitement un de vos hommages jusqu'au 24 novembre 2026/)).toBeTruthy();
-    expect(screen.getByText("Hommages en préparation : 2 / 3")).toBeTruthy();
+    expect(screen.getByText("Hommages gratuits en préparation : 2 sur 3")).toBeTruthy();
     expect(beginGuestDraftTransferAction).not.toHaveBeenCalled();
     expect(clear).not.toHaveBeenCalled();
 
@@ -111,9 +111,9 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
   });
 
   it.each([
-    [0, "Hommages en préparation : 1 / 3"],
-    [1, "Hommages en préparation : 2 / 3"],
-    [2, "Hommages en préparation : 3 / 3"],
+    [0, "Hommages gratuits en préparation : 1 sur 3"],
+    [1, "Hommages gratuits en préparation : 2 sur 3"],
+    [2, "Hommages gratuits en préparation : 3 sur 3"],
   ])("previews the first, second and third draft (%i already active)", async (activeFreeDrafts, expected) => {
     previewGuestDraftSaveAction.mockResolvedValue({ ...CREATE_PREVIEW, activeFreeDrafts });
     render(<GuestDraftTransfer accountEmail="famille@example.test" />);
@@ -134,7 +134,7 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
     });
     render(<GuestDraftTransfer accountEmail="famille@example.test" />);
 
-    expect(await screen.findByText(/déjà 3 hommages en préparation/)).toBeTruthy();
+    expect(await screen.findByText(/déjà 3 hommages gratuits en préparation/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Continuer" })).toBeNull();
     expect(screen.getByRole("link", { name: "Ouvrir l'hommage enregistré" }).getAttribute("href")).toBe("/owner?langue=fr");
     expect(beginGuestDraftTransferAction).not.toHaveBeenCalled();
@@ -192,7 +192,7 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
     render(<GuestDraftTransfer accountEmail="familia@example.test" />);
 
     expect(await screen.findByText(/Cuenta conectada: familia@example\.test/)).toBeTruthy();
-    expect(screen.getByText("Homenajes en preparación: 2 / 3")).toBeTruthy();
+    expect(screen.getByText("Homenajes gratuitos en preparación: 2 de 3")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cambiar de cuenta" })).toBeTruthy();
   });

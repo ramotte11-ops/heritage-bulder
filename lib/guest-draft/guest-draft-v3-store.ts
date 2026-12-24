@@ -50,7 +50,14 @@ export interface GuestDraftV3StorageDriver {
   replace(draft: GuestDraftV3, expectedRevision: number): Promise<GuestDraftV3DriverWriteResult>;
   writePhoto(draft: GuestDraftV3, asset: GuestDraftPhotoAsset, expectedRevision: number): Promise<GuestDraftV3DriverWriteResult>;
   migrate(migration: GuestDraftV3Migration, source: GuestDraftMigrationSource): Promise<GuestDraftV3DriverWriteResult>;
-  clear(): Promise<void>;
+  /** Puts `draft` in progress; the started one it finds there is set aside. */
+  startNew(draft: GuestDraftV3): Promise<GuestDraftV3DriverWriteResult>;
+  /** Puts a draft set aside back in progress; the started one is set aside. */
+  resume(draftId: string): Promise<GuestDraftV3DriverWriteResult>;
+  /** Every draft of this browser, in progress or set aside. */
+  readAll(): Promise<unknown[]>;
+  /** Removes one draft (`null`: the one in progress) and the photos no other draft holds. */
+  clear(draftId: string | null): Promise<void>;
 }
 
 export type GuestDraftV3ReadResult =
@@ -85,10 +92,87 @@ function migrationFailure(error: GuestDraftV3StorageError): GuestDraftV3ReadResu
   return { status: "migration_failed", error };
 }
 
+/**
+ * Nothing answered yet: no photo, no content but the Welcome's own marker or
+ * an empty Hero. Only such a draft may give its place without being kept.
+ */
+export function isBlankGuestDraft(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null) return false;
+  const { content, photos } = raw as { content?: unknown; photos?: unknown };
+  if (!Array.isArray(photos) || photos.length > 0 || typeof content !== "object" || content === null) return false;
+  return Object.entries(content).every(([key, value]) =>
+    key === "welcome" ||
+    (key === "hero" && (value === null || (typeof value === "object" && Object.values(value as object).every((field) => field === null)))));
+}
+
+function draftIdOf(raw: unknown): string | null {
+  const id = typeof raw === "object" && raw !== null ? (raw as { draftId?: unknown }).draftId : undefined;
+  return typeof id === "string" ? id : null;
+}
+
 export class GuestDraftV3Store {
+  /**
+   * The draft this store works on, from its first read. Another tab may put
+   * another tribute in progress meanwhile: this one then never reads it,
+   * writes over it or removes it.
+   */
+  private boundTo: string | null = null;
+
   constructor(private readonly driver: GuestDraftV3StorageDriver) {}
 
   async read(): Promise<GuestDraftV3ReadResult> {
+    const result = await this.readActive();
+    if (result.status !== "ready") return result;
+    if (this.boundTo !== null && this.boundTo !== result.draft.draftId) {
+      return { status: "error", error: new GuestDraftV3StorageError("transaction_failed", "Another tribute is now in progress in this browser.") };
+    }
+    this.boundTo = result.draft.draftId;
+    return result;
+  }
+
+  /** UX-F (F09) — opens a blank tribute; the one already begun is kept aside. */
+  async startNew(draft: GuestDraftV3): Promise<GuestDraftV3WriteResult> {
+    const checked = validateGuestDraftV3(draft);
+    if (!checked.ok) return { ok: false, reason: checked.reason };
+    if (draft.revision !== 0 || draft.photos.length > 0) return { ok: false, reason: "invalid_revision" };
+    // An earlier version is migrated first, so that it is set aside too.
+    const found = await this.readActive();
+    if (found.status === "migration_failed" || found.status === "error") return { ok: false, reason: found.error.code };
+    try {
+      const outcome = await this.driver.startNew(structuredClone(draft));
+      if (outcome !== "saved") return { ok: false, reason: "revision_conflict" };
+      this.boundTo = draft.draftId;
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, reason: storageError(error).code };
+    }
+  }
+
+  /** Puts a draft of this browser back in progress. */
+  async resume(draftId: string): Promise<{ ok: true } | { ok: false }> {
+    try {
+      return { ok: (await this.driver.resume(draftId)) === "saved" };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  /** The started drafts of this browser, most recent first. */
+  async listStarted(): Promise<GuestDraftV3[]> {
+    await this.readActive();
+    try {
+      return (await this.driver.readAll())
+        .flatMap((raw) => {
+          const checked = validateGuestDraftV3(raw);
+          return checked.ok && !isBlankGuestDraft(checked.draft) ? [checked.draft] : [];
+        })
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    } catch {
+      return [];
+    }
+  }
+
+  private async readActive(): Promise<GuestDraftV3ReadResult> {
     let current: unknown | null;
     try {
       current = await this.driver.readCurrent();
@@ -203,7 +287,10 @@ export class GuestDraftV3Store {
       const outcome = expectedRevision === null
         ? await this.driver.create(structuredClone(draft))
         : await this.driver.replace(structuredClone(draft), expectedRevision);
-      if (outcome === "saved") return { ok: true };
+      if (outcome === "saved") {
+        this.boundTo ??= draft.draftId;
+        return { ok: true };
+      }
       return { ok: false, reason: outcome === "missing_asset" ? "missing_photo_asset" : "revision_conflict" };
     } catch (error) {
       return { ok: false, reason: storageError(error).code };
@@ -304,6 +391,7 @@ export class GuestDraftV3Store {
     if (raw === null) return { ok: false, reason: "revision_conflict" };
     const checked = validateGuestDraftV3(raw);
     if (!checked.ok) return { ok: false, reason: checked.reason };
+    if (this.boundTo !== null && this.boundTo !== checked.draft.draftId) return { ok: false, reason: "revision_conflict" };
     return checked.draft.revision === expectedRevision
       ? { ok: true, draft: checked.draft }
       : { ok: false, reason: "revision_conflict" };
@@ -320,7 +408,7 @@ export class GuestDraftV3Store {
 
   async clear(): Promise<{ ok: true } | { ok: false; reason: GuestDraftV3StorageErrorCode }> {
     try {
-      await this.driver.clear();
+      await this.driver.clear(this.boundTo);
       return { ok: true };
     } catch (error) {
       return { ok: false, reason: storageError(error).code };
@@ -335,6 +423,8 @@ const ASSET_STORE_NAME = "photo-assets";
 const ACTIVE_DRAFT_KEY = "v3:active";
 const PREVIOUS_ACTIVE_DRAFT_KEY = "v2:active";
 const LEGACY_ACTIVE_DRAFT_KEY = "v1:active";
+/** UX-F (F09) — a started draft set aside, by its own id. */
+const KEPT_DRAFT_PREFIX = "v3:kept:";
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -456,7 +546,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
       try {
         const store = transaction.objectStore(DRAFT_STORE_NAME);
         const current = await requestResult(store.get(ACTIVE_DRAFT_KEY));
-        if (!isExpectedRevision(current, expectedRevision)) {
+        if (!isExpectedRevision(current, expectedRevision) || draftIdOf(current) !== draft.draftId) {
           await done;
           return "conflict";
         }
@@ -486,7 +576,7 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
       try {
         const drafts = transaction.objectStore(DRAFT_STORE_NAME);
         const current = await requestResult(drafts.get(ACTIVE_DRAFT_KEY));
-        if (!isExpectedRevision(current, expectedRevision)) {
+        if (!isExpectedRevision(current, expectedRevision) || draftIdOf(current) !== draft.draftId) {
           await done;
           return "conflict";
         }
@@ -544,14 +634,95 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
     }
   }
 
-  async clear(): Promise<void> {
+  /** Keeps what is in progress, unless nothing was answered in it. */
+  private async setAside(drafts: IDBObjectStore, current: unknown): Promise<void> {
+    if (current === undefined || isBlankGuestDraft(current)) return;
+    await requestResult(drafts.put(current, KEPT_DRAFT_PREFIX + (draftIdOf(current) ?? Date.now())));
+  }
+
+  private async changeActive(
+    change: (drafts: IDBObjectStore, current: unknown) => Promise<GuestDraftV3DriverWriteResult>,
+  ): Promise<GuestDraftV3DriverWriteResult> {
+    const database = await this.open();
+    try {
+      // One transaction: the draft in progress is never absent nor lost.
+      const transaction = database.transaction(DRAFT_STORE_NAME, "readwrite");
+      const done = transactionDone(transaction);
+      try {
+        const drafts = transaction.objectStore(DRAFT_STORE_NAME);
+        const outcome = await change(drafts, await requestResult(drafts.get(ACTIVE_DRAFT_KEY)));
+        await done;
+        return outcome;
+      } catch (error) {
+        await done.catch(() => undefined);
+        throw error;
+      }
+    } finally {
+      database.close();
+    }
+  }
+
+  startNew(draft: GuestDraftV3): Promise<GuestDraftV3DriverWriteResult> {
+    return this.changeActive(async (drafts, current) => {
+      if (current === undefined) {
+        // An earlier version that could not be migrated is never covered.
+        const [previous, legacy] = await Promise.all([
+          requestResult(drafts.get(PREVIOUS_ACTIVE_DRAFT_KEY)),
+          requestResult(drafts.get(LEGACY_ACTIVE_DRAFT_KEY)),
+        ]);
+        if (previous !== undefined || legacy !== undefined) return "conflict";
+      }
+      await this.setAside(drafts, current);
+      await requestResult(drafts.put(draft, ACTIVE_DRAFT_KEY));
+      return "saved";
+    });
+  }
+
+  resume(draftId: string): Promise<GuestDraftV3DriverWriteResult> {
+    return this.changeActive(async (drafts, current) => {
+      if (draftIdOf(current) === draftId) return "saved";
+      const kept: unknown = await requestResult(drafts.get(KEPT_DRAFT_PREFIX + draftId));
+      if (kept === undefined) return "conflict";
+      await this.setAside(drafts, current);
+      await requestResult(drafts.put(kept, ACTIVE_DRAFT_KEY));
+      await requestResult(drafts.delete(KEPT_DRAFT_PREFIX + draftId));
+      return "saved";
+    });
+  }
+
+  async readAll(): Promise<unknown[]> {
+    const database = await this.open();
+    try {
+      const transaction = database.transaction(DRAFT_STORE_NAME, "readonly");
+      const done = transactionDone(transaction);
+      // The V1/V2 records left by a migration do not validate as V3.
+      const values = await requestResult(transaction.objectStore(DRAFT_STORE_NAME).getAll());
+      await done;
+      return values;
+    } finally {
+      database.close();
+    }
+  }
+
+  async clear(draftId: string | null): Promise<void> {
     const database = await this.open();
     try {
       const transaction = database.transaction([DRAFT_STORE_NAME, ASSET_STORE_NAME], "readwrite");
       const done = transactionDone(transaction);
       try {
-        await requestResult(transaction.objectStore(DRAFT_STORE_NAME).clear());
-        await requestResult(transaction.objectStore(ASSET_STORE_NAME).clear());
+        const drafts = transaction.objectStore(DRAFT_STORE_NAME);
+        const current: unknown = await requestResult(drafts.get(ACTIVE_DRAFT_KEY));
+        if (draftId === null || current === undefined || draftIdOf(current) === draftId) {
+          for (const key of [ACTIVE_DRAFT_KEY, PREVIOUS_ACTIVE_DRAFT_KEY, LEGACY_ACTIVE_DRAFT_KEY]) await requestResult(drafts.delete(key));
+        }
+        if (draftId !== null) await requestResult(drafts.delete(KEPT_DRAFT_PREFIX + draftId));
+        const assets = transaction.objectStore(ASSET_STORE_NAME);
+        const held = heldPhotos(await requestResult(drafts.getAll()));
+        if (held !== null) {
+          for (const key of await requestResult(assets.getAllKeys())) {
+            if (!held.has(String(key))) await requestResult(assets.delete(key));
+          }
+        }
         await done;
       } catch (error) {
         await done.catch(() => undefined);
@@ -565,6 +736,17 @@ class IndexedDbGuestDraftV3Driver implements GuestDraftV3StorageDriver {
 
 function isExpectedRevision(value: unknown, revision: number): boolean {
   return typeof value === "object" && value !== null && "revision" in value && value.revision === revision;
+}
+
+/** The photos the remaining drafts hold; `null` when one cannot tell. */
+function heldPhotos(drafts: readonly unknown[]): Set<string> | null {
+  const held = new Set<string>();
+  for (const draft of drafts) {
+    const photos = typeof draft === "object" && draft !== null ? (draft as { photos?: unknown }).photos : undefined;
+    if (!Array.isArray(photos)) return null;
+    for (const photo of photos as { localId?: unknown }[]) held.add(String(photo?.localId));
+  }
+  return held;
 }
 
 function isSchemaVersion(value: unknown, schemaVersion: number): boolean {
@@ -588,6 +770,9 @@ export function createIndexedDbGuestDraftV3Store(
     replace: unavailable,
     writePhoto: unavailable,
     migrate: unavailable,
+    startNew: unavailable,
+    resume: unavailable,
+    readAll: unavailable,
     clear: unavailable,
   });
 }
