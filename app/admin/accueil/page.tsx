@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requireAdminForRequest } from "@/lib/admin/admin-session";
 import { AdminPictogram, AdminShell } from "../_components/AdminShell";
+import { Dashboard, DashboardLoading } from "./Dashboard";
 import styles from "./page.module.css";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +29,9 @@ export default async function AdminHomePage() {
 
   return (
     <AdminShell current="/admin/accueil" title="Mon administration">
+      <Suspense fallback={<DashboardLoading />}>
+        <Dashboard />
+      </Suspense>
       <ul className={styles.cards} role="list" aria-label="Raccourcis administratifs">
         {tools.map(({ href, title, description, icon }) => (
           <li key={href}>

@@ -15,6 +15,7 @@ import type { MemorialSupportSummary, OwnerSupportSummary } from "@/types/admin-
 import { EntitlementActions } from "@/components/admin/EntitlementActions";
 import { EtsyOrderProvision } from "@/components/admin/EtsyOrderProvision";
 import { AdminShell } from "./_components/AdminShell";
+import { formatDate } from "./_components/format-date";
 import {
   CONTEXT_LABELS,
   LANGUAGE_LABELS,
@@ -68,18 +69,6 @@ import styles from "./page.module.css";
  * somebody's support record.
  */
 export const dynamic = "force-dynamic";
-
-// Fixed locale and UTC on purpose: two staff members reading the same
-// ticket must see the same timestamp, whatever their machine says.
-const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
-function formatDate(iso: string): string {
-  return `${DATE_FORMAT.format(new Date(iso))} UTC`;
-}
 
 type SearchParam = string | string[] | undefined;
 
@@ -233,7 +222,13 @@ function EntitlementCard({ entitlement, memorial }: EntitlementSupportView) {
       {memorial ? (
         <MemorialFields memorial={memorial} />
       ) : (
-        <p className={styles.muted}>Aucun hommage : ce droit n’a jamais été activé.</p>
+        <p className={styles.muted}>
+          {/* A key spent on converting an existing tribute is redeemed, but
+              that tribute stays attached to its original right. */}
+          {entitlement.status === "redeemed"
+            ? "Aucun hommage créé par ce droit. Il a pu servir à passer un hommage existant en Premium."
+            : "Aucun hommage : ce droit n’a jamais été activé."}
+        </p>
       )}
 
       <h4 className={styles.subTitle}>Origine du droit</h4>

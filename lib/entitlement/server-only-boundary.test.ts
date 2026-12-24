@@ -92,6 +92,9 @@ const SERVER_ONLY_MODULES = [
   // may import them.
   "lib/adapters/supabase/admin-support-repository.ts",
   "lib/admin/admin-session.ts",
+  // Mission 12-C.1: the dashboard reads, across every family's records.
+  "lib/adapters/supabase/admin-dashboard-repository.ts",
+  "lib/admin/dashboard-session.ts",
   // Mission 015B: the audited Admin mutations. The adapter constructs
   // the service-role client's RPC calls; the pure module generates a
   // fresh activation key via node:crypto (lib/entitlement/activation-key.ts)
