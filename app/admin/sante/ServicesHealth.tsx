@@ -1,6 +1,6 @@
 import { loadServicesHealth } from "@/lib/admin/services-health-session";
 import type { HealthStatus, ServiceHealth, ServiceId } from "@/lib/admin/services-health";
-import { formatDate } from "../_components/format-date";
+import { formatParisDate } from "../_components/format-date";
 import { refreshServicesHealthAction } from "./actions";
 import { RefreshButton } from "./RefreshButton";
 import styles from "./page.module.css";
@@ -8,13 +8,13 @@ import styles from "./page.module.css";
 /** Mission 12-C.3 — the state of each service, in plain French. */
 
 const SERVICES: Record<ServiceId, { name: string; contact: string }> = {
-  site: { name: "Site public et création d’hommages", contact: "Chef 12, administration" },
-  database: { name: "Base de données (Supabase)", contact: "Chef 12, administration" },
-  media: { name: "Photos des familles (Supabase)", contact: "Chef 12, administration" },
-  video: { name: "Service vidéo (Mux)", contact: "Chef 10, commerce et vidéo" },
-  payment: { name: "Service de paiement (Stripe)", contact: "Chef 10, commerce et vidéo" },
-  backups: { name: "Sauvegardes", contact: "Chefs 11 et 15, sauvegarde et maintenance" },
-  register: { name: "Registre indépendant des suppressions", contact: "Chefs 11 et 15, sauvegarde et maintenance" },
+  site: { name: "Site public et création d’hommages", contact: "Chef 11" },
+  database: { name: "Base de données (Supabase)", contact: "Chef 15" },
+  media: { name: "Photos des familles (Supabase)", contact: "Chef 15" },
+  video: { name: "Service vidéo (Mux)", contact: "Chef 11" },
+  payment: { name: "Service de paiement (Stripe)", contact: "Chef 10" },
+  backups: { name: "Sauvegardes", contact: "Chefs 11 et 15" },
+  register: { name: "Registre indépendant des suppressions", contact: "Chefs 11 et 15" },
 };
 
 const STATUS: Record<HealthStatus, { label: string; mark: string }> = {
@@ -24,16 +24,20 @@ const STATUS: Record<HealthStatus, { label: string; mark: string }> = {
   grey: { label: "État non vérifié", mark: "?" },
 };
 
-/** The most serious first; "everything works" only when every service was observed. */
+const SUMMARY: [HealthStatus, one: string, many: string][] = [
+  ["green", "service opérationnel", "services opérationnels"],
+  ["orange", "service en vigilance", "services en vigilance"],
+  ["red", "service en incident", "services en incident"],
+  ["grey", "service non vérifié", "services non vérifiés"],
+];
+
+/** How many services are in each state; a state nobody is in is left out. */
 export function summaryOf(services: readonly ServiceHealth[]): string {
-  const count = (status: HealthStatus) => services.filter((service) => service.status === status).length;
-  const [red, orange, grey] = [count("red"), count("orange"), count("grey")];
-  const parts = [
-    red > 0 ? `${red} ${red > 1 ? "incidents constatés" : "incident constaté"}` : "",
-    orange > 0 ? `${orange} ${orange > 1 ? "services demandent" : "service demande"} votre vigilance` : "",
-    grey > 0 ? `${grey} ${grey > 1 ? "services non vérifiés" : "service non vérifié"}` : "",
-  ].filter(Boolean);
-  return parts.length > 0 ? `${parts.join(", ")}.` : "Tous les services contrôlés sont opérationnels.";
+  const parts = SUMMARY.flatMap(([status, one, many]) => {
+    const count = services.filter((service) => service.status === status).length;
+    return count > 0 ? [`${count} ${count > 1 ? many : one}`] : [];
+  });
+  return `${parts.join(", ")}.`;
 }
 
 export function ServicesHealthLoading() {
@@ -52,7 +56,7 @@ function Service({ service: { id, status, explanation, lastReliableAt } }: { ser
       <dl className={styles.facts}>
         <div>
           <dt>Dernier contrôle fiable</dt>
-          <dd>{lastReliableAt ? <time dateTime={lastReliableAt}>{formatDate(lastReliableAt)}</time> : "Aucun à ce jour"}</dd>
+          <dd>{lastReliableAt ? <time dateTime={lastReliableAt}>{formatParisDate(lastReliableAt)}</time> : "Aucun à ce jour"}</dd>
         </div>
         {status === "green" ? null : (
           <div>
@@ -76,7 +80,7 @@ export async function ServicesHealth() {
       <div className={styles.overview}>
         <div role="status">
           <p className={styles.summary}>{summaryOf(services)}</p>
-          <p className={styles.muted}>Contrôle du <time dateTime={checkedAt}>{formatDate(checkedAt)}</time></p>
+          <p className={styles.muted}>Contrôle du <time dateTime={checkedAt}>{formatParisDate(checkedAt)}</time></p>
         </div>
         <form action={refreshServicesHealthAction}>
           <RefreshButton />
