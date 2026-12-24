@@ -13,7 +13,7 @@ import {
   termPath, type JournalStore, type KeyRequest,
 } from "./premium-journal";
 import { recentDays, recoverJournal, type RecoveryMode } from "./recovery";
-import { exportInitialJournal } from "./journal-export";
+import { exportInitialJournal, sweepRecentJournal } from "./journal-export";
 import { anomalyReporter } from "./runtime";
 import { supabasePremiumEngine, type RpcClient } from "./supabase-engine";
 import { supabasePremiumReadModel } from "./supabase-read-model";
@@ -335,6 +335,38 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
     b.q(`insert into memorial_access_events (memorial_id, owner_id, event, from_level, to_level, source, external_reference)
       values ('${keyFirst}', '${o}', 'access.upgraded', 'avis', 'complet', 'direct_payment', 'stripe:cs_test_Forged')`);
     expect(r2Failures(b.q)).toEqual(["A1", "A6"]);
+  });
+
+  it("R-2 — journal indisponible au retour du paiement : événement non traité, rattrapé par le balayage à la date d'origine, puis restituable", async () => {
+    const b = bench();
+    const o = b.owner(); const m = b.free(o);
+    const pre = b.snapshot();
+    const order = b.q(`select s2_bench.paid_order('${o}', '${m}', 'R2Down', 0, 0)`);
+    expect(b.q(`select public.commerce_decide_grant_v1('${order}', true, null, 'normal', 'r2', null)`)).toBe("granted");
+    const path = grantPath("direct_payment", "stripe:cs_test_R2Down");
+    const report = async (p: string) => { throw new Error(p); };
+    // Journal hors d'accès, puis écriture en échec : jamais tenu pour prouvé (webhook : 500, repris).
+    expect(await stripeGrantJournal({ ...b.gate, deps: null }, report)("cs_test_R2Down")).toBe(false);
+    const broken = new Proxy(b.store, { get: (target, key) => {
+      const value = Reflect.get(target, key);
+      return typeof value === "function" ? async () => { throw new Error("blobs down"); } : value;
+    } });
+    expect(await stripeGrantJournal({ ...b.gate, deps: { ...b.deps, store: broken } }, report)("cs_test_R2Down")).toBe(false);
+    expect(await readStrong(b.store, path)).toBeNull();
+    const at = canonicalTimestamp(b.q(`select to_jsonb(created_at) #>> '{}' from memorial_access_events where memorial_id = '${m}' and event = 'access.upgraded'`));
+
+    // Journal revenu : le balayage planifié suffit, sans renvoi de Stripe ; le renvoi ultérieur ne change rien.
+    const model = supabasePremiumReadModel({ ...fromClient(b.db), rpc: b.client.rpc } as never);
+    const since = new Date(Date.now() - 35 * 86_400_000).toISOString();
+    expect((await sweepRecentJournal(b.deps, model, since)).written).toContain(path);
+    expect(decodeGrant((await readStrong(b.store, path))!.data).at).toBe(at);
+    expect(await stripeGrantJournal(b.gate, report)("cs_test_R2Down")).toBe(true);
+    expect((await sweepRecentJournal(b.deps, model, since)).written).toEqual([]);
+
+    b.restore(pre);
+    expect((await b.incident()).restored).toContain(path);
+    expect(canonicalTimestamp(b.q(`select to_jsonb(created_at) #>> '{}' from memorial_access_events where memorial_id = '${m}' and event = 'access.upgraded'`))).toBe(at);
+    expect(b.q(`select count(*) from memorial_access_events where memorial_id = '${m}' and event = 'access.upgraded'`)).toBe("1");
   });
 
   it("anomalie : incident P1 bloquant via open_premium_journal_anomaly_v1, idempotent, sujet conforme", async () => {

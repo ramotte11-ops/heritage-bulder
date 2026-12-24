@@ -29,62 +29,109 @@ webhook répond alors 500, Stripe le renvoie, et le balayage de routine rattrape
 | Paiement, puis clé sur le même hommage | clé refusée, toujours disponible, utilisable sur un autre hommage |
 | Clé, puis paiement tardif | `refused_duplicate`, incident `duplicate_payment`, date Premium inchangée |
 | Paiement, puis clé **gérée HH1** | clé retenue (`held`), aucune seconde attribution |
+| Journal indisponible au retour du paiement | non tenu pour prouvé ; rattrapé par le seul balayage, à la date d'origine, puis restituable après restauration |
 | Courses simultanées clé / paiement (banc S2-B) | une attribution par hommage |
 
 `supabase/verifications/chef10_r2_qualification_croisee.sql` (lecture seule) compare les circuits entre eux. Les
 contrôles A1 et A6 ont été vus en ECHEC sur une double attribution fabriquée ; A2 à A5 et A7 à A10 n'ont été vus
 qu'en OK.
 
-## 3. Ce que la recette réelle peut et ne peut pas prouver
+## 3. Deux qualifications distinctes
 
-- **Peut** : paiement Stripe TEST réel croisé avec une clé **historique** (celles que produit l'administration).
-- **Ne peut pas** : croisement avec une clé **gérée HH1**. La porte HH1 est fermée et aucune émission de droit géré
-  n'est raccordée au site (réserve T5-B, `docs/chef14-t2-conversion-premium.md` §7). Ce cas reste prouvé en base
-  jetable seulement ; il devra être rejoué en réel avant d'ouvrir les cartes cadeaux.
-
-## 4. Décisions PO avant la session
-
-| # | Décision | Recommandation |
+| | Clés **historiques** | Clés **gérées HH1** (futures cartes cadeaux) |
 | --- | --- | --- |
-| D1 | Fusionner la branche et publier. La production est à `c4225a4` ; la publication emporte aussi UX-F | Oui, si UX-F est accepté |
-| D2 | Ouvrir le mode **TEST** sur `app.herelys.com` pendant la session. `docs/commerce-stripe-configuration.md` prévoyait un environnement isolé | Oui, fenêtre courte : aucun client, aucun coût. **Risque** : pendant la fenêtre, tout visiteur disposant d'un compte peut obtenir un Premium avec la carte de test |
-| D3 | Écritures SQL sur B : un droit de recette, et la ligne `commerce_settings` en `test` | Oui. Cette ligne ne se supprime pas ; elle ne peut ensuite évoluer que vers `live` |
+| Origine | Administration, seules clés existantes aujourd'hui | Émission non raccordée au site, porte HH1 fermée |
+| Croisement avec un paiement | Clé refusée et **toujours disponible** | Clé **retenue** (`held`), à traiter |
+| Preuve | Base jetable, puis recette réelle du §6 | Base jetable **seulement** |
+| Conclusion possible après la recette | R-2 levée pour ces clés | **Aucune** : recette propre avant toute vente de cartes cadeaux |
 
-Sans D2, seules les étapes 1 et 2 sont faisables : elles suffisent à lever R-1.
+## 4. Environnement `test`, puis `live` : conséquences exactes
 
-## 5. Déroulé mutualisé (une session, deux publications)
+Vérifié sur base jetable le 24 décembre 2026 (sauf les lignes « code », lues dans les sources).
 
-**Avant la session**, compte Stripe en mode test, sans frais :
+**Inscrire `test`** (`commerce_settings`, une seule ligne) :
 
-- un produit et un prix en EUR, TTC, portant une clé de recherche (ce sera le pointeur) ;
-- une clé restreinte `rk_test_…` avec les droits de `docs/commerce-stripe-configuration.md`, plus **Prices en
-  écriture** (l'activation du tarif transfère la clé de recherche) ;
-- un point de terminaison `https://app.herelys.com/api/stripe/webhook`, version d'API et événements de
-  `docs/commerce-stripe-architecture.md` (B3).
+- n'ouvre rien à lui seul : les interrupteurs Netlify restent nécessaires ;
+- la ligne ne peut pas être supprimée ; les commandes de test non plus ;
+- les hommages passés Premium par un paiement de test le **restent**, y compris après `live`. N'utiliser que des
+  hommages de recette.
 
-Aucune de ces valeurs ne passe par la conversation : saisie directe dans Netlify.
+**Passer à `live`** (`update`, décision PO distincte) :
+
+- irréversible : le retour à `test` est refusé. Plus aucune recette Stripe TEST n'est ensuite possible sur cette base ;
+- tout appel resté en `test` est refusé. Il faut donc changer en même temps les variables Netlify, la clé
+  `rk_live_…`, le secret du webhook, le produit et la clé de recherche ;
+- le tarif repart de zéro : aucun tarif actif en `live` tant qu'il n'y est pas enregistré ;
+- commandes, tarifs et incidents de test sont conservés, étiquetés `test` ; un incident de test ne bloque pas un
+  achat réel ;
+- aucun contrôle n'empêche le passage alors que des sessions de test sont encore ouvertes : les solder avant.
+
+**À corriger avant `live`** (code, hors de cette mission) :
+
+- le rapprochement planifié ne tourne qu'en `test` (`netlify/functions/commerce-reconcile.mts`) ;
+- les pages d'administration Ventes et Tarification n'acceptent qu'une machine locale
+  (`lib/admin/commerce-access.ts`) : fermées sur le site hébergé, en `test` comme en `live`.
+
+## 5. Journal indisponible au retour du paiement : garanties
+
+1. **Le droit est acquis.** La base l'accorde avec sa date ; le journal n'en est que la copie indépendante.
+2. **L'entrée manquante n'est jamais tenue pour faite.** Le webhook répond 500 et Stripe réessaie : jusqu'à trois
+   jours en réel, trois fois en quelques heures en test.
+3. **Rattrapage sans Stripe.** Le balayage, toutes les 5 minutes, relit les attributions des 35 derniers jours et
+   écrit celles qui manquent, à leur date d'origine. Il fonctionne en `test` comme en `live`, même si le
+   rapprochement commerce est éteint.
+4. **Aucun doublon** : l'entrée est écrite une fois, les passages suivants ne changent rien.
+
+**Limites.** Si la base était perdue et restaurée à un point antérieur **avant** le rattrapage, le journal ne
+restituerait pas ce droit : la preuve restante serait le paiement chez Stripe, à traiter à la main. Une panne de
+plus de 35 jours demanderait un export complet. Une clé, elle, n'est jamais consommée quand le journal est
+indisponible.
+
+## 6. Recette Stripe TEST réservée
+
+**Protection retenue : la visibilité « privée » du projet Netlify**, incluse dans le plan Personal actuel. Le site
+entier demande alors la connexion Netlify de la propriétaire de l'équipe. Aucun développement. Les paiements sont
+préparés pendant cette fermeture ; le site n'est rouvert qu'une fois la création de paiements redevenue impossible.
+
+Contreparties : `app.herelys.com` et les hommages publiés sont inaccessibles au public pendant la fenêtre, de même
+que les webhooks (Stripe, Mux).
+
+**Pourquoi deux clés Stripe.** Un ancien déploiement Netlify garde ses variables et une adresse propre. Révoquer la
+clé **K1** (création de paiements) avant la réouverture neutralise aussi cet ancien déploiement. La clé **K2**, en
+lecture seule, suffit au webhook.
+
+### Avant la session
+
+- **PO** : fusion et publication acceptées (la production est à `c4225a4`, la publication emporte aussi UX-F).
+- **Stripe, mode test** : un produit ; un prix unique en EUR, TTC, avec une clé de recherche ; K1 `rk_test_…` selon
+  `docs/commerce-stripe-configuration.md` ; K2, mêmes ressources en lecture seule ; un point de terminaison
+  `https://app.herelys.com/api/stripe/webhook` (version d'API et événements : `docs/commerce-stripe-architecture.md`).
+- Aucune de ces valeurs dans la conversation : saisie directe dans Netlify.
+
+### Déroulé
 
 | # | Opération | Attendu |
 | --- | --- | --- |
-| 1 | SQL Editor B : `chef10_r2_qualification_croisee.sql`, puis (d) | Bloc A : 10 OK. Bloc B : état des portes. (d) : au moins 1, sinon l'étape 4 est impossible. Un ECHEC : arrêt |
-| 2 | Publication n° 1 (avec les variables de l'étape 3 si D2 est accordée). Créer le droit de recette (a), puis Administration → « ID de droit » → « Remplacer la clé », **sans empreinte provisoire** | Clé affichée : **R-1 levée en réel** |
-| 3 | Si D2 et D3 : exécuter (b), puis variables Netlify, Production seulement (c) | Webhook : 401 sans signature, et non plus 503 |
-| 4 | Administration → Ventes → Tarification : adopter le prix Stripe, confirmer | Un tarif actif |
-| 5 | Compte famille de test, deux hommages gratuits **A** et **B**. Payer A avec `4242 4242 4242 4242` | A Premium |
-| 6 | Stripe → événement `checkout.session.completed` → « Renvoyer » | 200, rien de nouveau |
-| 7 | Saisir la clé de l'étape 2 sur A | Refus, clé toujours disponible |
-| 8 | Ouvrir la page de paiement de B **sans payer**. Dans un autre onglet, convertir B avec la clé | B Premium par la clé |
-| 9 | Payer dans l'onglet resté ouvert | Commande `refused_duplicate`, incident `duplicate_payment` ; date Premium de B inchangée |
-| 10 | Relancer la requête de l'étape 1 | Bloc A : 10 OK. A : une attribution `direct_payment`. B : une attribution `activation_key` |
-| 11 | Netlify → Blobs → `heritage-premium-journal-v1` | `key/<droit>` en `consumed` ; **une** entrée `grant/direct_payment/…`, celle de A ; dates identiques à l'étape 10 |
-| 12 | **Fermer** : retirer `HERITAGE_CHECKOUT`, `HERITAGE_STRIPE_WEBHOOK` et `HERITAGE_COMMERCE_PRICING`, publication n° 2 ; désactiver le point de terminaison Stripe | Webhook : 503 |
+| 1 | SQL Editor B : `chef10_r2_qualification_croisee.sql` | Bloc A : 10 OK, sinon arrêt |
+| 2 | Netlify : production **privée**. Vérifier en navigation privée | Connexion Netlify exigée. **Sinon arrêt** : ne pas poser la suite |
+| 3 | Variables (c), puis publication n° 1 | Site utilisable, toujours privé |
+| 4 | SQL (a), (b), (d) | Droit de recette, `test`, un tarif `active` |
+| 5 | Administration → « Remplacer la clé » sur le droit, sans empreinte provisoire | Clé affichée : **R-1 levée en réel** |
+| 6 | Compte famille de recette, trois hommages gratuits **A**, **B**, **C**. Payer A (`4242 4242 4242 4242`) | A Premium **par le retour du navigateur** : le webhook est bloqué |
+| 7 | Saisir la clé sur A | Refus, clé toujours disponible |
+| 8 | Ouvrir les pages de paiement Stripe de B et C **sans payer**. Dans un autre onglet, convertir B avec la clé | B Premium par la clé. **Finir l'étape 11 sous 2 heures** (durée des pages) |
+| 9 | Retirer `HERITAGE_CHECKOUT`, remplacer K1 par K2, publication n° 2. **Révoquer K1** chez Stripe | Plus aucun paiement ne peut être créé |
+| 10 | Production **publique** à nouveau | Aucun achat proposé ; webhook : 401 sans signature |
+| 11 | Payer C, puis B, dans les onglets restés ouverts | C Premium **par le webhook seul**. B : `refused_duplicate`, date inchangée. L'écran de retour indique « indisponible » : normal |
+| 12 | Stripe : renvoyer l'événement `checkout.session.completed` de A | 200, rien de nouveau |
+| 13 | Relancer l'étape 1, puis Netlify → Blobs → `heritage-premium-journal-v1` | Bloc A : 10 OK. Journal : clé `consumed`, **deux** entrées `grant/direct_payment/…` (A et C), dates identiques à la base |
+| 14 | Désactiver le point de terminaison Stripe | Fin. `HERITAGE_STRIPE_WEBHOOK` sera retiré à la prochaine publication ordinaire |
 
-`HERITAGE_COMMERCE_RECONCILE` reste éteint : le rapprochement expirerait la session de l'étape 8 avant l'étape 9.
-L'incident de l'étape 9 est attendu. L'administration l'affiche mais ne permet pas encore de le clore : il restera
-ouvert et ne bloque que de nouveaux achats sur B.
+**Arrêt** : un ECHEC au bloc A, deux attributions sur un hommage, une date Premium modifiée, une session
+`cs_live_…`, ou un doute sur la protection. Dans ce cas, garder le site privé, révoquer K1, puis étape 9.
 
-**Arrêt immédiat** (puis étape 12) : un ECHEC au bloc A, deux attributions sur un hommage, une date Premium
-modifiée, ou une session `cs_live_…`.
+`HERITAGE_COMMERCE_RECONCILE` reste éteint : il expirerait la page de B avant l'étape 11. L'incident
+`duplicate_payment` de B restera ouvert ; il ne bloque que de nouveaux achats de test sur B.
 
 (a) Droit de recette :
 
@@ -94,19 +141,36 @@ values ('direct', 'recette-r1-r2', 'intemporel', 'complet')
 returning id, status, access_level;
 ```
 
-(b) Environnement commerce de la base :
+(b) Environnement commerce de la base (§4) :
 
 ```sql
 insert into public.commerce_settings (environment) values ('test') returning environment;
 ```
 
-(c) `HERITAGE_COMMERCE_ENVIRONMENT=test`, `STRIPE_RESTRICTED_KEY`, `STRIPE_WEBHOOK_SECRET`,
+(c) `HERITAGE_COMMERCE_ENVIRONMENT=test`, `STRIPE_RESTRICTED_KEY` (K1), `STRIPE_WEBHOOK_SECRET`,
 `HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY`, `HERITAGE_CHECKOUT_PRODUCT_ID`, `NEXT_PUBLIC_SITE_URL=https://app.herelys.com`
-(si absente), puis `HERITAGE_CHECKOUT`, `HERITAGE_STRIPE_WEBHOOK` et `HERITAGE_COMMERCE_PRICING` à `enabled`.
+(si absente), puis `HERITAGE_CHECKOUT` et `HERITAGE_STRIPE_WEBHOOK` à `enabled`.
 
-(d) Comptes habilités à gérer le tarif (lecture seule ; non exécuté en base jetable, qui n'a pas ce schéma) :
+(d) Tarif de test. La page Tarification étant fermée sur le site hébergé (§4), on passe par les fonctions du
+registre. Recopier **exactement** l'identifiant du prix, celui du produit et le montant en centimes affichés par
+Stripe : la base ne les relit pas chez Stripe ; un écart rend l'achat indisponible, sans risque d'encaissement.
 
 ```sql
-select count(*) from auth.users
- where jsonb_exists(raw_app_meta_data -> 'heritage_capabilities', 'commerce.price.manage');
+do $$
+declare
+  v_price text := 'price_REMPLACER'; v_product text := 'prod_REMPLACER'; v_cents integer := 0; -- à compléter
+  v_actor uuid := '00000000-0000-0000-0000-000000000000'; -- identifiant du compte administrateur PO
+  r jsonb; v uuid;
+begin
+  r := public.prepare_commerce_price_change_v1('test', v_actor, gen_random_uuid(), 'adopt', v_cents, 'eur', v_product, v_price);
+  v := (select id from public.commerce_price_versions where environment = 'test' and stripe_price_ref = v_price and state = 'prepared');
+  if v is null then raise exception 'préparation refusée : %', r; end if;
+  r := public.record_commerce_price_observation_v1('test', v, v_actor, jsonb_build_object(
+    'price_id', v_price, 'product_id', v_product, 'product_active', true, 'active', true, 'type', 'one_time',
+    'billing_scheme', 'per_unit', 'currency', 'eur', 'unit_amount', v_cents, 'tax_behavior', 'inclusive', 'livemode', false));
+  r := public.begin_commerce_price_activation_v1('test', v, v_actor, public.commerce_price_confirmation_v1(v));
+  r := public.complete_commerce_price_activation_v1('test', v, v_actor, v_price);
+  if r->>'outcome' <> 'activated' then raise exception 'activation refusée : %', r; end if;
+end $$;
+select state, amount_cents, stripe_price_ref from public.commerce_price_versions where environment = 'test';
 ```
