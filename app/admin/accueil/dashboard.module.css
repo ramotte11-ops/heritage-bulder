@@ -1,0 +1,212 @@
+/* 12-C.1 — direction B, inside AdminShell, whose `--admin-*` tokens are reused. */
+
+.dashboard,
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dashboard {
+  gap: 2.5rem;
+  margin-block-end: 2.5rem;
+}
+
+.section {
+  gap: 1rem;
+}
+
+.section h2 {
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+.muted,
+.loading,
+.activity time {
+  color: var(--admin-muted);
+  font-size: 0.9375rem;
+}
+
+.loading {
+  margin-block-end: 2.5rem;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.total,
+.panel,
+.activity,
+.notice {
+  border: 1px solid var(--admin-border);
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+}
+
+.total,
+.panel {
+  padding: clamp(1.125rem, 3vw, 1.5rem);
+}
+
+.total {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.total strong {
+  color: var(--admin-accent);
+  font-size: clamp(2.25rem, 6vw, 3rem);
+  font-weight: 650;
+  line-height: 1.1;
+}
+
+.panel h3 {
+  margin-block-end: 0.75rem;
+  font-size: 1rem;
+}
+
+.rows {
+  display: grid;
+  gap: 1rem;
+}
+
+.rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: 0.375rem 0.625rem;
+}
+
+.rows dt,
+.share,
+.empty {
+  color: var(--admin-muted);
+}
+
+.count {
+  grid-column: 2;
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.count,
+.share {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.share {
+  min-inline-size: 4.25em;
+  font-size: 0.9375rem;
+}
+
+.track {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  block-size: 0.5rem;
+  border-radius: 0 4px 4px 0;
+  background: var(--admin-selected);
+}
+
+.track span {
+  display: block;
+  min-inline-size: 3px;
+  block-size: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--admin-accent);
+}
+
+.empty {
+  margin-block-start: 1rem;
+  font-size: 0.9375rem;
+}
+
+.details {
+  font-size: 0.9375rem;
+}
+
+.details summary {
+  inline-size: fit-content;
+  padding-block: 0.5rem;
+  color: var(--admin-accent);
+  cursor: pointer;
+}
+
+.details ul {
+  display: grid;
+  gap: 0.35rem;
+  max-inline-size: 75ch;
+  padding-inline-start: 1.25rem;
+}
+
+.activity {
+  list-style: none;
+}
+
+.activity li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 0.35rem clamp(1.125rem, 3vw, 1.5rem);
+}
+
+.activity li + li {
+  border-block-start: 1px solid var(--admin-border);
+}
+
+.event {
+  font-weight: 600;
+}
+
+.activity a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--admin-accent);
+}
+
+.notice {
+  padding: 1rem 1.25rem;
+}
+
+.notice[data-tone="alert"] {
+  border-inline-start: 4px solid #a63d2f;
+}
+
+.noticeTitle {
+  font-weight: 650;
+}
+
+@media (max-width: 48rem) {
+  .figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .activity li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .event {
+    grid-column: 1 / -1;
+    padding-block-start: 0.5rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .track {
+    outline: 1px solid CanvasText;
+  }
+
+  .track span {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

@@ -12,10 +12,14 @@ import type { OfferId } from "@/config/offers";
 import type { EditorialContext, MemorialType } from "@/config/memorial";
 import type { Language } from "@/config/languages";
 import type { Skin, SkinVariant } from "@/config/skins";
-import type { MemorialStatus } from "@/types/memorial";
-import { supportPublicationState } from "@/lib/admin/support-publication";
 import { SupabaseOwnerRepository } from "./owner-repository";
 import { ENTITLEMENT_COLUMNS } from "./entitlement-repository";
+import {
+  LIFECYCLE_COLUMNS,
+  publicationStateOf,
+  readWithOptionalColumns,
+  type MemorialLifecycleRow,
+} from "./memorial-lifecycle";
 
 /**
  * SERVER ONLY. Mission 015A — the reads behind HERITAGE staff support.
@@ -62,7 +66,7 @@ interface EntitlementRow {
   updated_at: string;
 }
 
-interface MemorialSummaryRow {
+interface MemorialSummaryRow extends MemorialLifecycleRow {
   id: string;
   owner_id: string;
   entitlement_id: string;
@@ -71,18 +75,10 @@ interface MemorialSummaryRow {
   skin_id: Skin;
   skin_variant: SkinVariant;
   language: Language | null;
-  status: MemorialStatus;
   slug: string | null;
-  access_level: AccessLevel;
   first_published_at: string | null;
-  free_public_until: string | null;
   created_at: string;
   updated_at: string;
-  complete_until?: string | null;
-  complete_pending_publication?: boolean | null;
-  voluntarily_withdrawn_at?: string | null;
-  permanently_deleted_at?: string | null;
-  conversion_kept_private_at?: string | null;
 }
 
 /**
@@ -92,24 +88,6 @@ interface MemorialSummaryRow {
  */
 const MEMORIAL_SUMMARY_COLUMNS =
   "id, owner_id, entitlement_id, memorial_type, editorial_context, skin_id, skin_variant, language, status, slug, access_level, first_published_at, free_public_until, created_at, updated_at";
-
-/**
- * 12-REC-02-B — lifecycle columns added by later migrations. As in the
- * owner space, a column PostgreSQL reports absent (42703) is dropped from
- * the read: the state it records cannot exist in that database.
- */
-const LIFECYCLE_COLUMNS = [
-  "complete_until",
-  "complete_pending_publication",
-  "voluntarily_withdrawn_at",
-  "permanently_deleted_at",
-  "conversion_kept_private_at",
-] as const;
-
-function missingLifecycleColumn(error: { code?: string; message?: string }) {
-  if (error.code !== "42703") return undefined;
-  return LIFECYCLE_COLUMNS.find((column) => new RegExp(`\\b${column}\\b`, "u").test(error.message ?? ""));
-}
 
 const SUPPORT_ENTITLEMENT_COLUMNS = `${ENTITLEMENT_COLUMNS}, access_level`;
 
@@ -171,19 +149,7 @@ function toMemorialSummary(row: MemorialSummaryRow, now: Date): MemorialSupportS
     language: row.language,
     status: row.status,
     accessLevel: row.access_level,
-    publicationState: supportPublicationState(
-      {
-        status: row.status,
-        accessLevel: row.access_level,
-        freePublicUntil: row.free_public_until,
-        completeUntil: row.complete_until,
-        completePendingPublication: row.complete_pending_publication,
-        voluntarilyWithdrawnAt: row.voluntarily_withdrawn_at,
-        conversionKeptPrivateAt: row.conversion_kept_private_at,
-        permanentlyDeletedAt: row.permanently_deleted_at,
-      },
-      now,
-    ),
+    publicationState: publicationStateOf(row, now),
     firstPublishedAt: row.first_published_at,
     visibleUntil:
       (row.access_level === "complet" ? row.complete_until : row.free_public_until) ?? null,
@@ -293,21 +259,16 @@ export class SupabaseAdminSupportRepository implements AdminSupportRepository {
     key: "id" | "entitlement_id",
     value: string,
   ): Promise<MemorialSupportSummary | null> {
-    let lifecycle: string[] = [...LIFECYCLE_COLUMNS];
-
-    // Bounded: each retry drops one column, and any other error rejects.
-    for (;;) {
-      const { data, error } = await this.client
-        .from("memorials")
-        .select([MEMORIAL_SUMMARY_COLUMNS, ...lifecycle].join(", "))
-        .eq(key, value)
-        .maybeSingle<MemorialSummaryRow>();
-
-      if (!error) return data ? toMemorialSummary(data, this.now()) : null;
-
-      const missing = missingLifecycleColumn(error);
-      if (missing === undefined || !lifecycle.includes(missing)) throw error;
-      lifecycle = lifecycle.filter((column) => column !== missing);
-    }
+    const { data } = await readWithOptionalColumns(
+      MEMORIAL_SUMMARY_COLUMNS,
+      LIFECYCLE_COLUMNS,
+      (columns) =>
+        this.client
+          .from("memorials")
+          .select(columns)
+          .eq(key, value)
+          .maybeSingle<MemorialSummaryRow>(),
+    );
+    return data ? toMemorialSummary(data, this.now()) : null;
   }
 }

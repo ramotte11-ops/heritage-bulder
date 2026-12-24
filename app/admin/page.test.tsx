@@ -316,6 +316,14 @@ describe("AdminSupportPage — what a record shows", () => {
     expect(markup).not.toMatch(/>(Gratuit|Premium)</);
   });
 
+  it("never says that a right spent on a conversion was not activated", async () => {
+    found([view(1, { status: "redeemed", accessLevel: "complet" }, null)]);
+    const markup = await search();
+
+    expect(markup).toContain("Il a pu servir à passer un hommage existant en Premium.");
+    expect(markup).not.toContain("jamais été activé");
+  });
+
   it("shows an owner who holds no right", async () => {
     found([]);
     expect(await search()).toContain("Ce propriétaire existe mais ne détient aucun droit.");
