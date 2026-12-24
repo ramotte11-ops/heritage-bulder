@@ -9,3 +9,10 @@ const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
 export function formatDate(iso: string): string {
   return `${DATE_FORMAT.format(new Date(iso))} UTC`;
 }
+
+const DAY_FORMAT = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" });
+
+/** The day alone, where several dates share one row. */
+export function formatDay(value: string): string {
+  return DAY_FORMAT.format(new Date(value));
+}

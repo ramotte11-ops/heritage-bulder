@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { loadAdminDashboard, type Reading } from "@/lib/admin/dashboard-session";
 import type { DashboardCounters, DashboardEvent } from "@/lib/admin/dashboard";
 import { formatDate } from "../_components/format-date";
+import { ReadingNotice } from "../_components/ReadingNotice";
 import styles from "./dashboard.module.css";
 
 /** Mission 12-C.1 — figures and recent activity. Read-only. */
@@ -14,20 +15,6 @@ const EVENT_LABELS: Record<DashboardEvent["type"], string> = {
 };
 
 const NUMBER_FORMAT = new Intl.NumberFormat("fr-FR");
-
-function ReadingNotice({ status }: { status: "unavailable" | "error" }) {
-  return status === "error" ? (
-    <div className={styles.notice} data-tone="alert" role="alert">
-      <p className={styles.noticeTitle}>La lecture a échoué.</p>
-      <p>Aucune donnée n’est affichée. Rechargez la page dans quelques instants.</p>
-    </div>
-  ) : (
-    <div className={styles.notice} role="status">
-      <p className={styles.noticeTitle}>Information indisponible.</p>
-      <p>Cet environnement ne fournit pas les données nécessaires. Ce n’est pas un résultat nul.</p>
-    </div>
-  );
-}
 
 const PERCENT_FORMAT = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
 

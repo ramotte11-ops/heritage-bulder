@@ -1,86 +1,96 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { DashboardActivation, DashboardMemorial } from "@/lib/admin/dashboard";
-import {
-  LIFECYCLE_COLUMNS,
-  publicationStateOf,
-  readWithOptionalColumns,
-  type MemorialLifecycleRow,
-} from "./memorial-lifecycle";
+import type { DashboardCounters, DashboardEvent } from "@/lib/admin/dashboard";
+import { memorialCondition, type MemorialFilter } from "./memorial-filters";
+import { BUCKET_COLUMNS, readWithOptionalColumns } from "./memorial-lifecycle";
+
+/** `deleted` embeds the right's memorial; the read below narrows it to a deleted one. */
+const ACTIVATION_COLUMNS: string =
+  "id, at:redeemed_at, deleted:memorials!memorials_entitlement_id_fkey(id)";
 
 /**
- * SERVER ONLY. Mission 12-C.1 — the two reads behind the dashboard, with
- * the `SELECT` that `service_role` already holds on `memorials` and
- * `entitlements`. Columns are named one by one: no content, no owner, no
- * email, no slug, no activation key. There is no write method.
+ * SERVER ONLY. Mission 12-C.1 — the reads behind the dashboard, with the
+ * `SELECT` that `service_role` already holds on `memorials` and
+ * `entitlements`. The database counts: what comes back is a number, or an
+ * id and a date. No content, no owner, no email, no slug, no activation
+ * key. There is no write method.
  */
-
-const MEMORIAL_COLUMNS =
-  "id, entitlement_id, skin_id, status, access_level, free_public_until, first_published_at, created_at";
-
-const PAGE_SIZE = 1000;
-
-interface DashboardMemorialRow extends MemorialLifecycleRow {
-  id: string;
-  entitlement_id: string;
-  skin_id: string;
-  first_published_at: string | null;
-  created_at: string;
-  free_draft_recovery_until?: string | null;
-}
-
 export class SupabaseAdminDashboardRepository {
   constructor(private readonly client: SupabaseClient) {}
 
-  /** Every memorial, deleted ones included and marked as such. */
-  async findMemorials(now: Date): Promise<DashboardMemorial[]> {
-    const memorials: DashboardMemorial[] = [];
-    let optional: readonly string[] = [...LIFECYCLE_COLUMNS, "free_draft_recovery_until"];
-    let after: string | null = null;
-
-    // Until an EMPTY page, not a short one: the API may cap a page below
-    // PAGE_SIZE, and a silent cap would become a wrong total.
-    for (;;) {
-      const cursor: string | null = after;
-      const { data, columns } = await readWithOptionalColumns(MEMORIAL_COLUMNS, optional, (columns) => {
-        const query = this.client.from("memorials").select(columns);
-        return (cursor === null ? query : query.gt("id", cursor))
-          .order("id", { ascending: true })
-          .limit(PAGE_SIZE)
-          .returns<DashboardMemorialRow[]>();
-      });
-      const rows: DashboardMemorialRow[] = data ?? [];
-      if (rows.length === 0) return memorials;
-
-      optional = optional.filter((column) => columns.includes(column));
-      after = rows[rows.length - 1].id;
-      for (const row of rows) {
-        memorials.push({
-          id: row.id,
-          entitlementId: row.entitlement_id,
-          accessLevel: row.access_level,
-          skin: row.skin_id,
-          publicationState: publicationStateOf(row, now),
-          freeDraftRecoveryUntil: row.free_draft_recovery_until ?? null,
-          createdAt: row.created_at,
-          firstPublishedAt: row.first_published_at,
-        });
-      }
-    }
+  async findCount(filter: MemorialFilter, now: Date): Promise<number> {
+    // One row rather than a HEAD request, whose errors carry no message and
+    // would hide which column is absent.
+    const { count } = await readWithOptionalColumns("id", BUCKET_COLUMNS, (_, present) =>
+      this.client
+        .from("memorials")
+        .select("id", { count: "exact" })
+        .or(memorialCondition(filter, now, present))
+        .limit(1),
+    );
+    if (count === null) throw new Error("The database returned no count");
+    return count;
   }
 
-  /** The latest Premium rights activated, most recent first. */
-  async findRecentActivations(limit: number): Promise<DashboardActivation[]> {
-    const { data, error } = await this.client
-      .from("entitlements")
-      .select("id, redeemed_at")
-      .eq("status", "redeemed")
-      .eq("access_level", "complet")
-      .not("redeemed_at", "is", null)
-      .order("redeemed_at", { ascending: false })
-      .limit(limit)
-      .returns<{ id: string; redeemed_at: string }[]>();
+  async findCounters(now: Date): Promise<DashboardCounters> {
+    const count = (filter: MemorialFilter) => this.findCount(filter, now);
+    const [total, free, premium, online, inPreparation, offline, intemporel, epure] = await Promise.all([
+      count({}),
+      count({ level: "free" }),
+      count({ level: "premium" }),
+      count({ publication: "online" }),
+      count({ publication: "inPreparation" }),
+      count({ publication: "offline" }),
+      count({ collection: "intemporel" }),
+      count({ collection: "epure" }),
+    ]);
+    // What no bucket names. A memorial created between two of these counts
+    // must not read as a negative remainder.
+    const rest = (...counted: number[]) => Math.max(0, counted.reduce((left, value) => left - value, total));
+    return {
+      total,
+      level: { free, premium, unknown: rest(free, premium) },
+      publication: { online, inPreparation, offline, unknown: rest(online, inPreparation, offline) },
+      collection: { intemporel, epure, other: rest(intemporel, epure) },
+    };
+  }
 
-    if (error) throw error;
-    return (data ?? []).map((row) => ({ entitlementId: row.id, activatedAt: row.redeemed_at }));
+  /** The latest creations or first publications, most recent first. */
+  async findRecentMemorialEvents(type: "created" | "published", limit: number, now: Date): Promise<DashboardEvent[]> {
+    const column = type === "created" ? "created_at" : "first_published_at";
+    const { data } = await readWithOptionalColumns("id", BUCKET_COLUMNS, (_, present) =>
+      this.client
+        .from("memorials")
+        .select(`id, at:${column}`)
+        .or(memorialCondition({}, now, present))
+        .not(column, "is", null)
+        .order(column, { ascending: false })
+        .limit(limit)
+        .returns<{ id: string; at: string }[]>(),
+    );
+    return (data ?? []).map(({ id, at }) => ({ type, at, reference: { kind: "memorialId", id } }));
+  }
+
+  /** The latest Premium rights activated, except those of deleted memorials. */
+  async findRecentActivations(limit: number): Promise<DashboardEvent[]> {
+    const { data } = await readWithOptionalColumns("id", ["permanently_deleted_at"], (_, present) => {
+      let rights = this.client
+        .from("entitlements")
+        .select<string, { id: string; at: string }>(ACTIVATION_COLUMNS)
+        .eq("status", "redeemed")
+        .eq("access_level", "complet")
+        .not("redeemed_at", "is", null);
+      // Keeps the rights for which no deleted memorial is embedded.
+      if (present.length > 0) {
+        rights = rights
+          .or("permanently_deleted_at.not.is.null", { referencedTable: "deleted" })
+          .is("deleted", null);
+      }
+      return rights.order("redeemed_at", { ascending: false }).limit(limit);
+    });
+    return (data ?? []).map(({ id, at }) => ({
+      type: "activated",
+      at,
+      reference: { kind: "entitlementId", id },
+    }));
   }
 }

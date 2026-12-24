@@ -1,0 +1,198 @@
+/* 12-C.2 — direction B. The form, the results area and the messages are
+   Support's own; only the list is specific. */
+
+.flow { composes: flow from "../page.module.css"; }
+.field { composes: field from "../page.module.css"; }
+.muted { composes: muted from "../page.module.css"; }
+.results { composes: results from "../page.module.css"; }
+.count { composes: resultsTitle from "../page.module.css"; }
+.message { composes: message from "../page.module.css"; }
+.messageTitle { composes: messageTitle from "../page.module.css"; }
+
+.form {
+  composes: form from "../page.module.css";
+}
+
+.flow .form {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.search,
+.actions {
+  grid-column: 1 / -1;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.actions a,
+.pagination a,
+.table a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--admin-accent);
+}
+
+.table {
+  inline-size: 100%;
+  border: 1px solid var(--admin-border);
+  border-collapse: separate;
+  border-radius: var(--heritage-radius-control);
+  border-spacing: 0;
+  background: var(--admin-surface);
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 0.35rem 0.5rem;
+  text-align: start;
+}
+
+.table th {
+  padding-block: 0.75rem;
+  color: var(--admin-muted);
+  font-weight: 600;
+  vertical-align: bottom;
+}
+
+.table td {
+  border-block-start: 1px solid var(--admin-border);
+}
+
+.table :is(th, td):first-child {
+  padding-inline-start: 1.125rem;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 1.125rem;
+}
+
+.table td:first-child {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.table time,
+.badge {
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--admin-border);
+  border-radius: 999px;
+  background: var(--admin-canvas);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.badge[data-level="premium"] {
+  border-color: var(--admin-accent);
+  background: var(--admin-accent);
+  color: var(--admin-surface);
+}
+
+.badge[data-publication="online"] {
+  border-color: #b9d6c4;
+  background: #e9f4ed;
+  color: #22583a;
+}
+
+.cardOnly {
+  display: none;
+}
+
+.pagination {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.pagination > :last-child {
+  justify-self: end;
+}
+
+/* Below this width eight columns no longer fit: each row becomes a card. */
+@media (max-width: 75rem) {
+  .table,
+  .table tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .table {
+    border: 0;
+    background: none;
+    font-size: 1rem;
+  }
+
+  .table thead {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.75rem 1rem;
+    padding: 1.125rem;
+    border: 1px solid var(--admin-border);
+    border-radius: var(--heritage-radius-control);
+    background: var(--admin-surface);
+  }
+
+  .table tr > td:is(td, :first-child, :last-child) {
+    padding: 0;
+    border: 0;
+  }
+
+  .table td::before {
+    display: block;
+    color: var(--admin-muted);
+    font-size: 0.875rem;
+    font-weight: 400;
+    content: attr(data-label);
+  }
+
+  .table td:first-child,
+  .table td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .table td:last-child::before {
+    content: none;
+  }
+
+  .badge {
+    font-size: 0.875rem;
+  }
+
+  .cardOnly {
+    display: inline;
+    white-space: pre;
+  }
+}
+
+@media (max-width: 48rem) {
+  .flow .form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 24rem) {
+  .flow .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

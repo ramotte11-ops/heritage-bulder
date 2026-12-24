@@ -18,6 +18,9 @@ export const LIFECYCLE_COLUMNS = [
   "conversion_kept_private_at",
 ] as const;
 
+/** Everything `bucketsOf` may need beyond the columns of the first schema. */
+export const BUCKET_COLUMNS = [...LIFECYCLE_COLUMNS, "free_draft_recovery_until"] as const;
+
 export interface MemorialLifecycleRow {
   status: MemorialStatus;
   access_level: AccessLevel;
@@ -45,23 +48,28 @@ export function publicationStateOf(row: MemorialLifecycleRow, now: Date): Suppor
   );
 }
 
+/** End of public visibility for the current level, when one is stored. */
+export function visibleUntilOf(row: MemorialLifecycleRow): string | null {
+  return (row.access_level === "complet" ? row.complete_until : row.free_public_until) ?? null;
+}
+
 type ReadError = { code?: string; message?: string };
 
 /**
  * Runs `read` with every optional column, then again without each one the
  * database reports absent. Bounded: a retry always drops one column, and
- * any other error rejects.
+ * any other error rejects. `present` lets a read condition its filters too.
  */
-export async function readWithOptionalColumns<T>(
+export async function readWithOptionalColumns<R extends { error: ReadError | null }>(
   required: string,
   optional: readonly string[],
-  read: (columns: string) => PromiseLike<{ data: T; error: ReadError | null }>,
-): Promise<{ data: T; columns: string }> {
+  read: (columns: string, present: readonly string[]) => PromiseLike<R>,
+): Promise<R> {
   let present = [...optional];
   for (;;) {
-    const columns = [required, ...present].join(", ");
-    const { data, error } = await read(columns);
-    if (!error) return { data, columns };
+    const result = await read([required, ...present].join(", "), present);
+    const { error } = result;
+    if (!error) return result;
 
     const missing =
       error.code === "42703"
