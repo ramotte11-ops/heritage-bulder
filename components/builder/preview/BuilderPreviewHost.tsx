@@ -208,6 +208,13 @@ export interface PreviewEntryState {
   /** Where « Ajouter la photo principale » leads (`null` without a route). */
   heroPhotoPath?: string | null;
   open: () => void;
+  /** UX-F — what the opening under way was asked for. */
+  opening?: "preview" | "publish";
+  /** UX-F — « Publier » outside the Preview: straight to its publication,
+   * or (guest) the way to sign in. Absent: this host publishes nothing. */
+  publication?: { start: () => void } | { signInHref: string };
+  /** Everything has just been published from here; the route has not re-read it. */
+  publishedNow?: boolean;
   /** Callback ref for the "Voir l'aperçu" button (focus on return). */
   registerButton: (button: HTMLButtonElement | null) => void;
 }
@@ -273,6 +280,12 @@ export function BuilderPreviewHost({
   const screenKey = isValidElement(children) ? children.key : null;
   const revising = journey?.snapshot.revising ?? null;
 
+  // UX-F — the Preview opened to publish at once, and what was last published here.
+  const [direct, setDirect] = useState(false);
+  const directOpener = useRef<HTMLElement | null>(null);
+  const [publishedAt, setPublishedAt] = useState<{ revision: number | undefined } | null>(null);
+  const publishedNow = publishedAt !== null && publishedAt.revision === draftRevision;
+
   const entryButtonRef = useRef<HTMLButtonElement | null>(null);
   const setEntryButton = useCallback((button: HTMLButtonElement | null) => {
     entryButtonRef.current = button;
@@ -286,9 +299,12 @@ export function BuilderPreviewHost({
     onClosedRef.current = onClosed;
   }, [onClosed]);
 
-  const open = useCallback(async () => {
+  const open = useCallback(async (toPublish = false) => {
     if (busy.current || !available) return;
     busy.current = true;
+    const active = document.activeElement;
+    directOpener.current = toPublish && active instanceof HTMLElement && active !== document.body ? active : null;
+    setDirect(toPublish);
     setPhase("loading");
     setUnavailableOn(null);
 
@@ -387,7 +403,8 @@ export function BuilderPreviewHost({
       backButtonRef.current?.focus();
     } else if (phase === "closed" && previous === "open") {
       window.scrollTo(0, builderScrollY.current);
-      entryButtonRef.current?.focus();
+      const opener = directOpener.current;
+      (opener?.isConnected ? opener : entryButtonRef.current)?.focus();
       onClosedRef.current?.();
     }
   }, [phase]);
@@ -433,6 +450,13 @@ export function BuilderPreviewHost({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [phase, close]);
 
+  const publishes = publish !== undefined;
+  const publishHere: PublishFromPreview = async (...confirmation) => {
+    const outcome = await publish!(...confirmation);
+    if (outcome === "published" || outcome === "already_published" || outcome === "republished") setPublishedAt({ revision: draftRevision });
+    return outcome;
+  };
+
   const entry = useMemo<PreviewEntryState | null>(
     () =>
       available && language !== null
@@ -443,10 +467,13 @@ export function BuilderPreviewHost({
             heroPhotoRequired,
             heroPhotoPath: heroPhotoPath(journey?.builderPath ?? null),
             open: () => void open(),
+            opening: direct ? "publish" : "preview",
+            publication: publishes ? { start: () => void open(true) } : signInHref !== undefined ? { signInHref } : undefined,
+            publishedNow,
             registerButton: setEntryButton,
           }
         : null,
-    [available, language, phase, unavailable, heroPhotoRequired, journey?.builderPath, open, setEntryButton],
+    [available, language, phase, unavailable, heroPhotoRequired, journey?.builderPath, open, setEntryButton, direct, publishes, signInHref, publishedNow],
   );
 
   const isOpen = phase === "open" && assembled !== null && language !== null;
@@ -580,7 +607,8 @@ export function BuilderPreviewHost({
               language={language}
               publication={publication}
               recap={recap}
-              publish={publish}
+              publish={publishHere}
+              direct={direct}
               reload={reload}
               builderPath={journey?.builderPath ?? null}
               onBackToCreation={close}

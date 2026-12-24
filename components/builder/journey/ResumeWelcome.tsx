@@ -9,6 +9,8 @@ import { BuilderScreen } from "../BuilderScreen";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { PreviewEntryContext } from "../preview/BuilderPreviewHost";
 import { PreviewEntryMessages } from "../preview/PreviewEntry";
+import { usePublishAction } from "../preview/use-publish-action";
+import { WaitingLink } from "../WaitingLink";
 import pauseStyles from "../GuidedFlowPause.module.css";
 import { JourneyPanel, PendingConfirm, useGuardedNavigation } from "./JourneyEntry";
 import { useJourney, type JourneyNavigation } from "./journey-context";
@@ -20,10 +22,9 @@ import styles from "./ResumeWelcome.module.css";
  * family space, the guest coming back to `/creer`), never on a reload.
  *
  * It asks nothing and writes nothing. What it offers first follows the
- * tribute's stage: the next rubrique while it is being prepared, the
- * Preview (where « Publier » lives) once the path is finished or when a
- * published tribute holds changes to publish, the summary once published.
- * The Preview is reachable from here as soon as the host offers it.
+ * tribute's stage: the next rubrique while it is being prepared, « Publier »
+ * (UX-F) once the path is finished or when a published tribute holds changes
+ * to publish, the summary once published. The Preview is reachable from here as soon as the host offers it.
  */
 export function ResumeWelcome({
   progress,
@@ -32,7 +33,7 @@ export function ResumeWelcome({
 }: {
   progress: number;
   name: string | null;
-  /** `false` for the guest: no family space, and nothing to publish yet. */
+  /** `false` for the guest: no family space, and signing in comes before publishing. */
   ownerSpace?: boolean;
 }) {
   const journey = useJourney();
@@ -43,7 +44,7 @@ export function ResumeWelcome({
 /** The three main intentions; what follows them is a plain link. */
 const INTENTIONS = 3;
 
-type ChoiceId = "continue" | "edit" | "reread" | "preview";
+type ChoiceId = "continue" | "edit" | "reread" | "publish" | "preview";
 
 function Welcome({
   journey,
@@ -60,7 +61,8 @@ function Welcome({
   const guard = useGuardedNavigation(journey);
   const preview = useContext(PreviewEntryContext);
   const [summary, setSummary] = useState(false);
-  const stage = snapshot.stage ?? null;
+  const publish = usePublishAction();
+  const stage = snapshot.stage != null && preview?.publishedNow === true ? "published" : (snapshot.stage ?? null);
   const published = stage === "published" || stage === "publishedWithChanges";
   const next = snapshot.current;
   const canContinue = next !== null;
@@ -74,23 +76,21 @@ function Welcome({
           }),
     edit: translate(language, "resume.editHint"),
     reread: translate(language, "resume.rereadHint"),
-    preview: stage === "publishedWithChanges" ? translate(language, "resume.previewChangesHint") : "",
+    publish: publish?.changes ? translate(language, "resume.previewChangesHint") : "",
+    preview: "",
   };
   const labels: Record<ChoiceId, TranslationKey> = {
     continue: published ? "resume.continuePublished" : "resume.continue",
     edit: "resume.edit",
     reread: "journey.fullReviewStart",
-    preview:
-      stage === "publishedWithChanges"
-        ? "resume.previewChanges"
-        : published || canContinue
-          ? "resume.previewPublished"
-          : ownerSpace ? "resume.previewFinished" : "resume.previewFinishedGuest",
+    publish: publish?.label ?? "publish.inviteCta",
+    preview: ownerSpace || canContinue ? "resume.previewPublished" : "resume.previewFinishedGuest",
   };
   const run: Record<ChoiceId, () => void> = {
     continue: () => guard.run("continue", (startTransition) => journey.finishReview({ startTransition })),
     edit: () => setSummary(true),
     reread: () => guard.run("reread", (startTransition) => startReview!({ startTransition })),
+    publish: () => publish?.kind === "publish" && publish.start(),
     preview: () => preview?.open(),
   };
 
@@ -99,9 +99,9 @@ function Welcome({
   const canPreview = preview !== null;
   const canReread = startReview !== undefined;
   const order: readonly ChoiceId[] = published
-    ? stage === "publishedWithChanges" ? ["preview", "edit", "reread", "continue"] : ["edit", "reread", "preview", "continue"]
-    : canContinue ? ["continue", "edit", "reread", "preview"] : ["preview", "edit", "reread"];
-  const available: Record<ChoiceId, boolean> = { continue: canContinue, edit: true, reread: canReread, preview: canPreview };
+    ? stage === "publishedWithChanges" ? ["publish", "preview", "edit", "reread", "continue"] : ["edit", "reread", "preview", "continue"]
+    : canContinue ? ["continue", "edit", "reread", "publish", "preview"] : ["publish", "preview", "edit", "reread"];
+  const available: Record<ChoiceId, boolean> = { continue: canContinue, edit: true, reread: canReread, publish: publish !== null, preview: canPreview };
   const choices = order.filter((id) => available[id]);
 
   return (
@@ -121,12 +121,22 @@ function Welcome({
       <ul className={styles.choices}>
         {choices.map((id, index) => {
           const other = index >= INTENTIONS;
-          const pending = guard.activeKey === id || (id === "preview" && preview?.busy === true);
+          const pending = guard.activeKey === id || (preview?.busy === true && id === (preview.opening ?? "preview"));
+          const className = other ? styles.other : `${styles.choice} ${index === 0 ? styles.primary : ""}`;
+          if (id === "publish" && publish?.kind === "signIn") {
+            return (
+              <li key={id}>
+                <WaitingLink className={className} href={publish.href} pendingLabel={translate(language, "common.pleaseWait")} data-resume-choice={id}>
+                  <span className={styles.label}>{translate(language, publish.label)}</span>
+                </WaitingLink>
+              </li>
+            );
+          }
           return (
             <li key={id}>
               <button
                 type="button"
-                className={other ? styles.other : `${styles.choice} ${index === 0 ? styles.primary : ""}`}
+                className={className}
                 data-resume-choice={id}
                 onClick={run[id]}
                 disabled={guard.busy || preview?.busy === true}

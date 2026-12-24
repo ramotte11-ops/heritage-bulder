@@ -1,0 +1,78 @@
+/*
+ * UX-F — l'extrait d'un chapitre du Récit et sa page de lecture. L'extrait
+ * garde l'écriture du Master qui le porte ; la page prend le fond et l'encre
+ * de la page secondaire de chaque habillage (SecondaryPage).
+ */
+
+.excerpt {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  display: block;
+  min-height: 44px;
+  margin: 0 0 -8px;
+  padding: 0 12px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+  cursor: pointer;
+}
+
+.more:hover {
+  text-decoration-thickness: 2px;
+}
+
+.more:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.reading {
+  --reading-ink: #2f2924;
+  box-sizing: border-box;
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: calc(max(12px, env(safe-area-inset-top)) + 84px) 24px calc(env(safe-area-inset-bottom) + 72px);
+  color: var(--reading-ink);
+}
+
+.reading[data-tone="dark"] {
+  --reading-ink: #f1e5cc;
+}
+
+.reading[data-tone="epure"] {
+  --reading-ink: #12394a;
+}
+
+.title {
+  margin: 0 0 1.25rem;
+  font-family: var(--font-heritage-serif), "Playfair Display", Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(1.625rem, 5vw, 2.125rem);
+  line-height: 1.2;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.reading[data-tone="epure"] .title {
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+}
+
+/* Les alinéas de la famille sont rendus tels qu'elle les a écrits. */
+.whole {
+  margin: 0;
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-size: 1.1875rem;
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

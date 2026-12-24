@@ -60,6 +60,17 @@ describe("QG 008 Lot 2 — guest transfer plan", () => {
     expect((content.guidedFlow as Record<string, unknown>).T08).toEqual({ status: "completed" });
   });
 
+  it("UX-F — a very long récit is transferred whole, and accepted by the local draft", () => {
+    const text = `${"Elle aimait la mer. ".repeat(1000)}\n\n${"x".repeat(3000)} 🌊`;
+    const base = transferableDraft();
+    const draft = { ...base, content: { ...base.content, personWords: { text }, lovedThings: { text }, legacy: { text } } as MemorialContent };
+    const kept = serializableGuestDraft(draft);
+    expect(validateGuestDraftV3(kept).ok).toBe(true);
+    const built = buildTransferredContent(kept, FULL_MAP);
+    if (!built.ok) throw new Error(built.reason);
+    expect(built.content).toMatchObject({ personWords: { text }, lovedThings: { text }, legacy: { text } });
+  });
+
   it("never mutates the local draft", () => {
     const draft = transferableDraft();
     const before = structuredClone(draft);

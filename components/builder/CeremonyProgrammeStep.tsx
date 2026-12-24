@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useStepDone } from "./journey/journey-context";
-import { hasIncompleteNativeInput, usePendingInput } from "./journey/pending-input";
+import { usePendingInput } from "./journey/pending-input";
 import type { Language } from "@/config/languages";
 import type { CeremonyMoment } from "@/types/ceremony";
 import type { MemorialContent } from "@/types/memorial";
@@ -24,7 +24,7 @@ import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
 import { SkipOrErase } from "./SkipOrErase";
 import { PrimaryButton } from "./PrimaryButton";
-import { openNativeTimePicker } from "./open-native-time-picker";
+import { TimeField } from "./TimeField";
 import { createUuidV4 } from "@/lib/browser/uuid-v4";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./CeremonyProgrammeStep.module.css";
@@ -110,14 +110,10 @@ export function CeremonyProgrammeStep({
   const [content, setContent] = useState(initialContent);
   const [composer, setComposer] = useState<MomentDraft | null>(null);
   const [editing, setEditing] = useState<{ id: string; draft: MomentDraft } | null>(null);
-  const [timeIncomplete, setTimeIncomplete] = useState(false);
-  const [nativeBlocked, setNativeBlocked] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [submitError, setSubmitError] = useState(false);
   const [pendingAction, setPendingAction] = useState<"continue" | "skip" | null>(null);
 
-  const formRef = useRef<HTMLFormElement>(null);
-  const timeInputRef = useRef<HTMLInputElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const actionRefs = useRef(new Map<string, HTMLButtonElement>());
   // Set by an event handler, consumed after the next commit: which
@@ -154,28 +150,15 @@ export function CeremonyProgrammeStep({
     };
   }
 
-  function timeLeftIncomplete(): boolean {
-    return timeInputRef.current?.validity.badInput === true;
-  }
-
   function closeDrafts() {
     setComposer(null);
     setEditing(null);
-    setTimeIncomplete(false);
-    setNativeBlocked(false);
   }
 
   function confirmComposer() {
     if (composer === null || controlsDisabled || composer.label.trim() === "") return;
-    if (timeLeftIncomplete()) {
-      setTimeIncomplete(true);
-      return;
-    }
     const result = addCeremonyProgrammeMoment(content, { id: createUuidV4(), ...draftInput(composer) });
-    if (!result.ok) {
-      if (result.reason === "time") setTimeIncomplete(true);
-      return;
-    }
+    if (!result.ok) return;
     setContent(result.content);
     closeDrafts();
     focusRequest.current = "add";
@@ -183,15 +166,8 @@ export function CeremonyProgrammeStep({
 
   function confirmEdit() {
     if (editing === null || controlsDisabled || editing.draft.label.trim() === "") return;
-    if (timeLeftIncomplete()) {
-      setTimeIncomplete(true);
-      return;
-    }
     const result = updateCeremonyProgrammeMoment(content, editing.id, draftInput(editing.draft));
-    if (!result.ok) {
-      if (result.reason === "time") setTimeIncomplete(true);
-      return;
-    }
+    if (!result.ok) return;
     setContent(result.content);
     focusRequest.current = `${editing.id}:edit`;
     closeDrafts();
@@ -240,17 +216,6 @@ export function CeremonyProgrammeStep({
     if (result.ok) setContent(result.content);
   }
 
-  /** Continue/Skip never leave with unconfirmed input — including a
-   * native time field typed halfway, which reads empty. */
-  function blockedByUnconfirmedInput(): boolean {
-    if (pending) return true;
-    if (formRef.current !== null && hasIncompleteNativeInput(formRef.current)) {
-      setNativeBlocked(true);
-      return true;
-    }
-    return false;
-  }
-
   async function drainAutosave(): Promise<boolean> {
     try {
       await flush();
@@ -287,12 +252,12 @@ export function CeremonyProgrammeStep({
 
   async function handleContinue(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (read.status !== "ready" || controlsDisabled || blockedByUnconfirmedInput()) return;
+    if (read.status !== "ready" || controlsDisabled || pending) return;
     await leave(commitA14, "continue");
   }
 
   async function handleSkip() {
-    if (read.status !== "ready" || controlsDisabled || blockedByUnconfirmedInput()) return;
+    if (read.status !== "ready" || controlsDisabled || pending) return;
     await leave(skipA14, "skip");
   }
 
@@ -307,7 +272,6 @@ export function CeremonyProgrammeStep({
   }
 
   const progress = progressOverride ?? ceremonyStepProgress(content);
-  const showPendingHint = pending || nativeBlocked;
 
   return (
     <BuilderScreen
@@ -319,7 +283,7 @@ export function CeremonyProgrammeStep({
         <p className={styles.subtitle}>{translate(language, "ceremony.programmeSubtitle")}</p>
       </div>
 
-      <form ref={formRef} className={styles.form} onSubmit={handleContinue} noValidate>
+      <form className={styles.form} onSubmit={handleContinue} noValidate>
         {!read.intact && (
           <div className={styles.notice}>
             <p>{translate(language, "ceremony.programmeDamaged")}</p>
@@ -339,13 +303,7 @@ export function CeremonyProgrammeStep({
                     language={language}
                     draft={editing.draft}
                     disabled={controlsDisabled}
-                    timeIncomplete={timeIncomplete}
-                    timeInputRef={timeInputRef}
-                    onChange={(draft) => {
-                      setEditing({ id: moment.id, draft });
-                      setTimeIncomplete(false);
-                      setNativeBlocked(false);
-                    }}
+                    onChange={(draft) => setEditing({ id: moment.id, draft })}
                     onEnter={confirmEdit}
                   />
                   <div className={styles.draftActions}>
@@ -433,13 +391,7 @@ export function CeremonyProgrammeStep({
               language={language}
               draft={composer}
               disabled={controlsDisabled}
-              timeIncomplete={timeIncomplete}
-              timeInputRef={timeInputRef}
-              onChange={(draft) => {
-                setComposer(draft);
-                setTimeIncomplete(false);
-                setNativeBlocked(false);
-              }}
+              onChange={(draft) => setComposer(draft)}
               onEnter={confirmComposer}
             />
             <div className={styles.draftActions}>
@@ -469,7 +421,7 @@ export function CeremonyProgrammeStep({
         )}
 
         <div className={styles.actions}>
-          {showPendingHint && <p className={styles.hint}>{translate(language, "ceremony.programmePendingHint")}</p>}
+          {pending && <p className={styles.hint}>{translate(language, "ceremony.programmePendingHint")}</p>}
 
           <div className={screenStyles.ctaWrap}>
             <PrimaryButton
@@ -514,8 +466,6 @@ interface MomentFieldsProps {
   language: Language;
   draft: MomentDraft;
   disabled: boolean;
-  timeIncomplete: boolean;
-  timeInputRef: RefObject<HTMLInputElement | null>;
   onChange: (draft: MomentDraft) => void;
   /** Enter in a text field confirms the moment — never the whole step. */
   onEnter: () => void;
@@ -526,13 +476,9 @@ function MomentFields({
   language,
   draft,
   disabled,
-  timeIncomplete,
-  timeInputRef,
   onChange,
   onEnter,
 }: MomentFieldsProps) {
-  const timeErrorId = `${idPrefix}-time-error`;
-
   function confirmOnEnter(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -545,23 +491,13 @@ function MomentFields({
         <label htmlFor={`${idPrefix}-time`} className={styles.fieldLabel}>
           {translate(language, "ceremony.programmeTimeLabel")}
         </label>
-        <input
-          ref={timeInputRef}
+        <TimeField
           id={`${idPrefix}-time`}
-          type="time"
-          className={styles.timeInput}
+          language={language}
           value={draft.time}
           disabled={disabled}
-          aria-invalid={timeIncomplete || undefined}
-          aria-describedby={timeIncomplete ? timeErrorId : undefined}
-          onClick={(event) => openNativeTimePicker(event.currentTarget)}
-          onChange={(event) => onChange({ ...draft, time: event.target.value })}
+          onChange={(time) => onChange({ ...draft, time })}
         />
-        {timeIncomplete && (
-          <p id={timeErrorId} role="alert" className={styles.error}>
-            {translate(language, "ceremony.programmeTimeIncomplete")}
-          </p>
-        )}
       </div>
       <div className={styles.field}>
         <label htmlFor={`${idPrefix}-label`} className={styles.fieldLabel}>

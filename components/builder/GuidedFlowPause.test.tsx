@@ -2,6 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { GuidedFlowPause } from "./GuidedFlowPause";
+import { resolveJourney } from "@/lib/builder/guided-flow/journey";
+import type { TributeStage } from "@/lib/builder/guided-flow/tribute-stage";
+import type { MemorialContent } from "@/types/memorial";
+import { JourneyContext, type JourneyNavigation } from "./journey/journey-context";
 import { PreviewEntryContext, type PreviewEntryState } from "./preview/BuilderPreviewHost";
 
 /**
@@ -62,6 +66,43 @@ describe("GuidedFlowPause — openPreview (Lot 3)", () => {
     const button = document.querySelector("[data-pause-preview]") as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(button.getAttribute("aria-busy")).toBe("true");
+  });
+});
+
+describe("GuidedFlowPause — UX-F, « Publier » at the end of the path", () => {
+  const publishing = (stage: TributeStage | null, overrides: Partial<PreviewEntryState>, props: { ownerSpace?: boolean; openPreview?: boolean } = { openPreview: true }) => {
+    const snapshot = { ...resolveJourney({} as MemorialContent), stage };
+    render(
+      <PreviewEntryContext.Provider value={entry(overrides)}>
+        <JourneyContext.Provider value={{ language: "fr", snapshot, finishReview: vi.fn() } as unknown as JourneyNavigation}>
+          <GuidedFlowPause language="fr" progress={1} {...props} />
+        </JourneyContext.Provider>
+      </PreviewEntryContext.Provider>,
+    );
+  };
+  const action = () => document.querySelector<HTMLElement>("[data-pause-publish]");
+
+  it.each([["finished", "Publier mon hommage"], ["publishedWithChanges", "Publier mes modifications"]] as const)("%s: « %s », first, without the Preview", (stage, label) => {
+    const start = vi.fn();
+    const open = vi.fn();
+    publishing(stage, { publication: { start }, open });
+    expect(action()!.textContent).toBe(label);
+    expect(action()!.compareDocumentPosition(screen.getByRole("button", { name: CTA })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(action()!);
+    expect(start).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it.each([["published", false], [null, false], ["finished", true]] as const)("stage %s, just published %s: nothing to publish", (stage, publishedNow) => {
+    publishing(stage, { publication: { start: vi.fn() }, publishedNow });
+    expect(action()).toBeNull();
+    expect(screen.getByRole("button", { name: CTA })).toBeTruthy();
+  });
+
+  it("guest: a link to sign in, and nothing that publishes", () => {
+    publishing("finished", { publication: { signInHref: "/brouillon/sauvegarder?langue=fr" } }, { ownerSpace: false });
+    expect(screen.getByRole("link", { name: "Me connecter pour publier" }).getAttribute("href")).toBe("/brouillon/sauvegarder?langue=fr");
+    expect(screen.queryByRole("button", { name: CTA })).toBeNull();
   });
 });
 

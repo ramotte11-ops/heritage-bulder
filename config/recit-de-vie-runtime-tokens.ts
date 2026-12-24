@@ -213,9 +213,3 @@ export const RECIT_RUNTIME_DATA_FIELD = {
   a11: "lovedThings.text",
   a12: "legacy.text",
 } as const;
-
-/** `execution-contract.json`'s `max_characters_each`, verbatim — a
- * product/Builder-side target this runtime does not itself enforce by
- * truncating (truncation is an explicit RED condition; see the
- * component's own docstring). */
-export const RECIT_RUNTIME_MAX_CHARACTERS_EACH = 240;

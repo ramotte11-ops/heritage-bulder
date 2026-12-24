@@ -19,7 +19,7 @@ import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
 import { SkipOrErase } from "./SkipOrErase";
 import { PrimaryButton } from "./PrimaryButton";
-import { openNativeTimePicker } from "./open-native-time-picker";
+import { TimeField } from "./TimeField";
 import screenStyles from "./BuilderScreen.module.css";
 import styles from "./CeremonyDateTimeStep.module.css";
 
@@ -193,14 +193,12 @@ export function CeremonyDateTimeStep({ language, content: initialContent, persis
             <label htmlFor="ceremony-time" className={styles.fieldLabel}>
               {translate(language, "ceremony.timeLabel")}
             </label>
-            <input
+            <TimeField
               id="ceremony-time"
-              type="time"
-              className={styles.input}
-              defaultValue={read.ceremony.time ?? ""}
+              language={language}
+              value={read.ceremony.time ?? ""}
               disabled={controlsDisabled}
-              onClick={(event) => openNativeTimePicker(event.currentTarget)}
-              onChange={(event) => handleTimeChange(event.target.value)}
+              onChange={handleTimeChange}
             />
           </div>
         </div>

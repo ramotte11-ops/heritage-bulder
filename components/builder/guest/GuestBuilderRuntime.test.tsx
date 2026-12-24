@@ -391,9 +391,8 @@ describe("GuestBuilderRuntime", () => {
     await screen.findByRole("heading", { name: translate("fr", "ceremony.dateTimeTitle") });
     expect(first.container.querySelector('[aria-hidden="true"] > div')?.getAttribute("style"))
       .toContain(`${guestHeroStepProgress(fixture.draft) * 100}%`);
-    fireEvent.change(screen.getByLabelText(translate("fr", "ceremony.timeLabel")), {
-      target: { value: "09:15" },
-    });
+    fireEvent.change(screen.getByLabelText(translate("fr", "ceremony.timeLabel")), { target: { value: "09" } });
+    fireEvent.change(screen.getByLabelText(translate("fr", "ceremony.minutesLabel")), { target: { value: "15" } });
     fireEvent.click(screen.getByRole("button", { name: translate("fr", "common.continue") }));
 
     await screen.findByRole("heading", { name: translate("fr", "ceremony.venueTitle") });

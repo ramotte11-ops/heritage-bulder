@@ -572,6 +572,7 @@ describe("BuilderMemorialPage — granted access", () => {
     retireGalleryPhotoAction.mockClear();
     SupabaseMemorialConfigRepository.mockClear();
     saveDraftAction.mockClear();
+    hasUnpublishedChanges.mockClear();
     saveLanguageAction.mockClear();
     draftRepositoryInstance.saveDraftContent.mockReset();
   });
@@ -3475,6 +3476,15 @@ describe("BuilderMemorialPage — granted access", () => {
         expect(saveDraftAction).not.toHaveBeenCalled();
       });
 
+      it("UX-F — ?reprise=1 on a tribute nobody has started: its own address, so the first answer leads to the next question", async () => {
+        resumeWith({ content: { welcome: { status: "completed" } }, updatedAt: "2026-01-01T00:00:00.000Z" } as unknown as MemorialVersion, { ...PAST_EVERYTHING, editorialContext: "announcement" });
+        await expect(callPageRaw(MEMORIAL_ID, { reprise: "1" })).rejects.toThrow();
+        expect(redirect).toHaveBeenLastCalledWith(`/builder/${MEMORIAL_ID}`);
+        const first = await callPageRaw(MEMORIAL_ID);
+        expect(first.props.children.type).toBe(HeroIdentityStep);
+        expect(saveDraftAction).not.toHaveBeenCalled();
+      });
+
       it("without ?reprise=1 (a reload), or with a position in the address: never the welcome", async () => {
         resumeWith(REAL_DRAFT);
         expect((await callPageRaw(MEMORIAL_ID)).props.children.type).toBe(GuidedFlowPause);
@@ -3492,6 +3502,24 @@ describe("BuilderMemorialPage — granted access", () => {
         const raw = await callPageRaw(MEMORIAL_ID, { reprise: "1" });
         expect(raw.props.children.type).toBe(ResumeWelcome);
         expect(snapshotOf(raw).stage).toBe(stage);
+      });
+
+      it.each([
+        [true, "publishedWithChanges"],
+        [false, "published"],
+      ] as const)("UX-F — the end of the path, published, changes to publish = %s: stage %s", async (changes, stage) => {
+        hasUnpublishedChanges.mockResolvedValueOnce(changes);
+        resumeWith(REAL_DRAFT, { ...PAST_EVERYTHING, status: "published" });
+        const raw = await callPageRaw(MEMORIAL_ID);
+        expect(raw.props.children.type).toBe(GuidedFlowPause);
+        expect(snapshotOf(raw).stage).toBe(stage);
+      });
+
+      it("UX-F — no other screen reads the changes to publish", async () => {
+        resumeWith(REAL_DRAFT, { ...PAST_EVERYTHING, status: "published" });
+        const raw = await callPageRaw(MEMORIAL_ID, { etape: "phrase" });
+        expect(snapshotOf(raw).stage).toBeUndefined();
+        expect(hasUnpublishedChanges).not.toHaveBeenCalled();
       });
 
       it("published: « Précédent » and a whole rubrique step over every locked screen", async () => {

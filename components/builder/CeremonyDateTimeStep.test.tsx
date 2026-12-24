@@ -37,46 +37,44 @@ function baseProps(overrides: Partial<Parameters<typeof CeremonyDateTimeStep>[0]
   } as Parameters<typeof CeremonyDateTimeStep>[0];
 }
 
-function timeInput(): HTMLInputElement {
-  return screen.getByLabelText("Heure") as HTMLInputElement;
+const hour = () => screen.getByLabelText("Heure") as HTMLSelectElement;
+const minutes = () => screen.getByLabelText("Minutes") as HTMLSelectElement;
+const shownTime = () => `${hour().value}:${minutes().value}`;
+function chooseTime(value: string) {
+  const [h, m] = value.split(":");
+  fireEvent.change(hour(), { target: { value: h } });
+  fireEvent.change(minutes(), { target: { value: m } });
 }
 
-describe("CeremonyDateTimeStep — sélecteur horaire Android", () => {
-  it("keeps the stored time and explicitly opens the native picker from the field tap", () => {
-    render(<CeremonyDateTimeStep {...baseProps()} />);
-    const input = timeInput();
-    const showPicker = vi.fn();
-    Object.defineProperty(input, "showPicker", { configurable: true, value: showPicker });
-
-    expect(input.value).toBe("14:00");
-    fireEvent.click(input);
-
-    expect(showPicker).toHaveBeenCalledOnce();
+describe("CeremonyDateTimeStep — l'heure (UX-F, « Définir » tronqué sur Android)", () => {
+  it("never relies on the clock Android draws itself", () => {
+    const { container } = render(<CeremonyDateTimeStep {...baseProps()} />);
+    expect(container.querySelector('input[type="time"]')).toBeNull();
+    expect(shownTime()).toBe("14:00");
+    expect(hour().selectedOptions[0].textContent).toBe("14 h");
   });
 
-  it("retains normal input behaviour when showPicker is unavailable", () => {
-    render(<CeremonyDateTimeStep {...baseProps()} />);
-    const input = timeInput();
-    Object.defineProperty(input, "showPicker", { configurable: true, value: undefined });
-
-    expect(() => fireEvent.click(input)).not.toThrow();
-    fireEvent.change(input, { target: { value: "15:30" } });
-    expect(input.value).toBe("15:30");
+  it("offers every minute, and an hour alone is already a whole time", () => {
+    const content = { ...CONTENT, ceremony: { ...CONTENT.ceremony, time: null } };
+    render(<CeremonyDateTimeStep {...baseProps({ content })} />);
+    expect(minutes().disabled).toBe(true);
+    fireEvent.change(hour(), { target: { value: "09" } });
+    expect(shownTime()).toBe("09:00");
+    expect(minutes().options).toHaveLength(60);
+    fireEvent.change(hour(), { target: { value: "" } });
+    expect(shownTime()).toBe(":");
   });
 
-  it("retains normal input behaviour when showPicker is rejected", () => {
-    render(<CeremonyDateTimeStep {...baseProps()} />);
-    const input = timeInput();
-    Object.defineProperty(input, "showPicker", {
-      configurable: true,
-      value: vi.fn(() => {
-        throw new DOMException("Picker already open", "InvalidStateError");
-      }),
-    });
+  it("keeps the minutes when only the hour changes", () => {
+    const content = { ...CONTENT, ceremony: { ...CONTENT.ceremony, time: "10:42" } };
+    render(<CeremonyDateTimeStep {...baseProps({ content })} />);
+    fireEvent.change(hour(), { target: { value: "16" } });
+    expect(shownTime()).toBe("16:42");
+  });
 
-    expect(() => fireEvent.click(input)).not.toThrow();
-    fireEvent.change(input, { target: { value: "15:30" } });
-    expect(input.value).toBe("15:30");
+  it.each([["en", "Time", "2 PM"], ["es", "Hora", "14"]] as const)("%s: the hour as the tribute writes it", (language, label, text) => {
+    render(<CeremonyDateTimeStep {...baseProps({ language })} />);
+    expect((screen.getByLabelText(label) as HTMLSelectElement).selectedOptions[0].textContent).toBe(text);
   });
 });
 
@@ -86,7 +84,7 @@ describe("CeremonyDateTimeStep — modification et persistance", () => {
     const content = { ...CONTENT, ceremony: { ...CONTENT.ceremony, date: null, time: null } };
     render(<CeremonyDateTimeStep {...baseProps({ content, persist })} />);
 
-    fireEvent.change(timeInput(), { target: { value: "09:15" } });
+    chooseTime("09:15");
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
@@ -97,7 +95,7 @@ describe("CeremonyDateTimeStep — modification et persistance", () => {
     const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
     render(<CeremonyDateTimeStep {...baseProps({ persist })} />);
 
-    fireEvent.change(timeInput(), { target: { value: "16:45" } });
+    chooseTime("16:45");
     fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
 
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
@@ -110,7 +108,7 @@ describe("CeremonyDateTimeStep — modification et persistance", () => {
 
   it("reloads the exact persisted time", () => {
     const { unmount } = render(<CeremonyDateTimeStep {...baseProps()} />);
-    fireEvent.change(timeInput(), { target: { value: "16:45" } });
+    chooseTime("16:45");
     unmount();
 
     render(
@@ -119,6 +117,6 @@ describe("CeremonyDateTimeStep — modification et persistance", () => {
       />,
     );
 
-    expect(timeInput().value).toBe("16:45");
+    expect(shownTime()).toBe("16:45");
   });
 });

@@ -30,8 +30,7 @@ import { readLegacy } from "./legacy";
  * `execution-contract.json`: `"text_normalization": "NFC; collapse all
  * whitespace to one U+0020; trim; count Unicode code points"`. Applied
  * before the family-vs-fallback decision AND before display — this
- * Handoff treats A10/A11/A12 as short single-line blurbs (240 characters
- * max), a deliberate departure from the withdrawn V1.3.1 package's
+ * Handoff treats A10/A11/A12 as short single-line blurbs, a deliberate departure from the withdrawn V1.3.1 package's
  * multi-paragraph doctrine (HANDOFF.md section 5: "Les retours et
  * suites de blancs sont remplacés par un espace simple").
  *
@@ -43,14 +42,10 @@ import { readLegacy } from "./legacy";
  *
  * ## Never truncates
  *
- * `max_characters_each: 240` is a Builder-side/product capacity target
- * the Handoff's own Desktop Master already demonstrates headroom for
- * (273/334/280-character witness text fit within the canonical boxes)
- * — not something this module enforces by cutting text. `QA.md`'s own
- * RED-verdict list names "texte tronqué" as an immediate failure; this
- * module exposes `countLifeStoryCodePoints` as a read-only utility (for
- * a future Builder-side input guard, out of this mission's scope — "ne
- * pas reconstruire le Builder") but never clips `displayText` on it.
+ * UX-F — the family's text has no length limit (PO decision). `displayText`
+ * is always whole; the Master shows an excerpt of it beyond 140 characters
+ * (`life-story-excerpt.ts`) and « Voir plus » opens `fullText`, which also
+ * keeps the family's own line breaks.
  *
  * ## Fallback text lives in i18n, never here, never in the data
  *
@@ -100,9 +95,7 @@ export function normalizeLifeStoryText(raw: string): string {
 
 /** Unicode code point count, never UTF-16 code units (so an astral
  * character — most emoji, some scripts — counts once, matching the
- * contract's own "count Unicode code points"). Read-only measurement;
- * see this module's own top docstring for why it is never used to
- * truncate `displayText`. */
+ * contract's own "count Unicode code points"). Read-only measurement. */
 export function countLifeStoryCodePoints(text: string): number {
   return Array.from(text).length;
 }
@@ -122,6 +115,9 @@ export interface LifeStoryMatterContent {
    * marker — see `lib/i18n/dictionaries/en.ts`'s own note on
    * `recit.a10Fallback`/`a11Fallback`/`a12Fallback`. */
   displayText: string;
+  /** The same text for the reading window: only NFC-normalized and trimmed,
+   * the family's line breaks kept. */
+  fullText: string;
   /** `true` exactly when `displayText` is the HERITAGE fallback rather
    * than the family's own words. */
   isFallback: boolean;
@@ -149,6 +145,7 @@ export function resolveLifeStoryMatter(
     labelKey: LIFE_STORY_LABEL_KEY[id],
     familyText,
     displayText,
+    fullText: familyText === null || raw === null ? displayText : raw.normalize("NFC").trim(),
     isFallback: familyText === null,
   };
 }

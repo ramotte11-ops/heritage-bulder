@@ -66,7 +66,11 @@ function momentLabels(): string[] {
 
 function addMoment(label: string, time = "", detail = "") {
   fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un moment" }));
-  if (time !== "") fireEvent.change(screen.getByLabelText("Heure (facultatif)"), { target: { value: time } });
+  if (time !== "") {
+    const [hour, minutes] = time.split(":");
+    fireEvent.change(screen.getByLabelText("Heure (facultatif)"), { target: { value: hour } });
+    fireEvent.change(screen.getByLabelText("Minutes"), { target: { value: minutes } });
+  }
   fireEvent.change(screen.getByLabelText("Intitulé"), { target: { value: label } });
   if (detail !== "") fireEvent.change(screen.getByLabelText("Précision (facultatif)"), { target: { value: detail } });
   fireEvent.click(screen.getByRole("button", { name: "Ajouter ce moment" }));
@@ -139,18 +143,6 @@ describe("CeremonyProgrammeStep — rendu", () => {
 });
 
 describe("CeremonyProgrammeStep — Ajouter", () => {
-  it("opens the native time picker from the whole time field", () => {
-    render(<CeremonyProgrammeStep {...baseProps()} />);
-    fireEvent.click(screen.getByRole("button", { name: "+ Ajouter un moment" }));
-    const input = screen.getByLabelText("Heure (facultatif)") as HTMLInputElement;
-    const showPicker = vi.fn();
-    Object.defineProperty(input, "showPicker", { configurable: true, value: showPicker });
-
-    fireEvent.click(input);
-
-    expect(showPicker).toHaveBeenCalledOnce();
-  });
-
   it("adds a confirmed moment: card appears, composer closes, Continue enables", () => {
     render(<CeremonyProgrammeStep {...baseProps()} />);
     addMoment("Accueil des proches", "14:30", "Salle paroissiale");
@@ -200,7 +192,8 @@ describe("CeremonyProgrammeStep — Modifier / Supprimer", () => {
 
     const label = screen.getByLabelText("Intitulé") as HTMLInputElement;
     expect(label.value).toBe("Accueil");
-    expect((screen.getByLabelText("Heure (facultatif)") as HTMLInputElement).value).toBe("14:00");
+    expect((screen.getByLabelText("Heure (facultatif)") as HTMLSelectElement).value).toBe("14");
+    expect((screen.getByLabelText("Minutes") as HTMLSelectElement).value).toBe("00");
     fireEvent.change(label, { target: { value: "Accueil des proches" } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
 

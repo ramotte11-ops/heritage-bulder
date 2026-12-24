@@ -41,8 +41,7 @@ export const VIDEO_EPURE_DESKTOP_BACKGROUND = {
 
 /**
  * Fond Mobile en trois pièces (largeur source 1024) : haut 880, milieu
- * 240 (périodique, répété verticalement) et bas 400. La scène Mobile a
- * une hauteur variable selon le nombre de vidéos de la scène.
+ * 240 (périodique, répété verticalement) et bas 400.
  */
 export const VIDEO_EPURE_MOBILE_BACKGROUND = {
   width: 1024,
@@ -86,16 +85,14 @@ export const VIDEO_EPURE_SPRIG = {
 } as const;
 
 /**
- * Hauteur source de la scène Mobile selon le nombre de vidéos de la scène
- * (contrat § 3) : 1 → 1240, 2 → 1392, 3 → 1536.
+ * Hauteur source de la scène Mobile : celle du Master (1024 × 1536), quel que
+ * soit le nombre de vidéos.
+ *
+ * UX-F (recette PO) — le contrat § 3 la réduisait à 1240 ou 1392 pour une ou
+ * deux vidéos : la carte devenait la plus courte de l'hommage, loin sous la
+ * hauteur de l'écran, et la suivante la recouvrait trop tôt.
  */
-export const VIDEO_EPURE_MOBILE_SCENE_HEIGHT: Readonly<Record<1 | 2 | 3, number>> = { 1: 1240, 2: 1392, 3: 1536 };
-
-/** Hauteur source de la scène Mobile pour `count` vidéos dans la scène. */
-export function videoEpureMobileSceneHeight(count: number): number {
-  const n = Math.min(3, Math.max(1, Math.round(count))) as 1 | 2 | 3;
-  return VIDEO_EPURE_MOBILE_SCENE_HEIGHT[n];
-}
+export const VIDEO_EPURE_MOBILE_SCENE_HEIGHT = 1536;
 
 /**
  * Tailles de texte (pixels source), ajustées par le paquet sur les

@@ -97,10 +97,19 @@ function useEndOfPreview({
  * page cannot be observed, the pill is there from the start: the way to
  * publish never depends on the choreography.
  */
-export function useInvitation({ watching, proposes }: { watching: boolean; proposes: boolean }) {
+export function useInvitation({
+  watching,
+  proposes,
+  shownAtOnce = false,
+}: {
+  watching: boolean;
+  proposes: boolean;
+  /** UX-F — the family has just asked for it: no end of page to wait for. */
+  shownAtOnce?: boolean;
+}) {
   const end = useRef<HTMLDivElement | null>(null);
-  const [arrival, setArrival] = useState<InvitationArrival | null>(null);
-  const [met, setMet] = useState(() => typeof IntersectionObserver === "undefined");
+  const [arrival, setArrival] = useState<InvitationArrival | null>(shownAtOnce ? "quick" : null);
+  const [met, setMet] = useState(() => shownAtOnce || typeof IntersectionObserver === "undefined");
   const { playing } = useEndOfPreview({
     end,
     watching: watching && arrival === null,

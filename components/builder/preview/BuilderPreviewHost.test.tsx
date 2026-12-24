@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { useEffect, useState } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useContext, useEffect, useState } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { translate } from "@/lib/i18n/translate";
+import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
 import type { MemorialContent } from "@/types/memorial";
 import { assembleMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import {
@@ -44,7 +46,7 @@ class StubResizeObserver {
 }
 vi.stubGlobal("ResizeObserver", StubResizeObserver);
 
-const { BuilderPreviewHost } = await import("./BuilderPreviewHost");
+const { BuilderPreviewHost, PreviewEntryContext } = await import("./BuilderPreviewHost");
 type HostResult = Awaited<ReturnType<React.ComponentProps<typeof BuilderPreviewHost>["loadPreview"]>>;
 const { BuilderScreen } = await import("@/components/builder/BuilderScreen");
 const { useAutosave } = await import("@/lib/builder/use-autosave");
@@ -588,6 +590,81 @@ describe("QG 008 Lot 3 — « Publier » exists only where the page asks for it"
     expect(visible.querySelector('[data-section="hero"]')!.textContent).toBe("Le portrait de votre proche");
     expect(dialog.querySelector("[data-publication-recap-duration]")!.textContent).toContain("45");
     expect(dialog.textContent).not.toContain("tel que vous le voyez");
+  });
+
+  describe("UX-F — « Publier » outside the Preview", () => {
+    function Outside() {
+      const entry = useContext(PreviewEntryContext);
+      const publication = entry?.publication;
+      return (
+        <BuilderScreen progress={1}>
+          <h1>Fin du parcours</h1>
+          <button type="button" disabled={entry?.busy} onClick={() => publication !== undefined && "start" in publication && publication.start()}>
+            Publier directement
+          </button>
+          <p data-state="">{JSON.stringify({ publication: publication === undefined ? null : Object.keys(publication), now: entry?.publishedNow })}</p>
+        </BuilderScreen>
+      );
+    }
+    const state = () => JSON.parse(document.querySelector("[data-state]")!.textContent!);
+    function show(publication: Partial<PreviewPublication> = {}, publish: PublishFromPreview = vi.fn(async () => "published" as const)) {
+      const load = vi.fn(async () => ({ ...(await withPublication()), publication: { ...PUBLICATION, ...publication } }) as HostResult);
+      render(
+        <BuilderPreviewHost available language="fr" loadPreview={load} publish={publish} draftRevision={4} draftContent={{}}>
+          <Outside />
+        </BuilderPreviewHost>,
+      );
+      const button = screen.getByRole("button", { name: "Publier directement" });
+      button.focus();
+      fireEvent.click(button);
+      return { load, publish, button };
+    }
+
+    it("opens the confirmation at once, on the same server read; nothing is sent before « Confirmer »", async () => {
+      const { load, publish } = show();
+      await screen.findByRole("dialog", { name: "Ce que vos proches découvriront" });
+      expect(load).toHaveBeenCalledOnce();
+      expect(publish).not.toHaveBeenCalled();
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" })));
+      expect(publish).toHaveBeenCalledExactlyOnceWith(4, PUBLICATION.digest, undefined);
+      expect(await screen.findByRole("dialog", { name: translate("fr", "publish.done") })).toBeTruthy();
+      expect(state()).toEqual({ publication: ["start"], now: true });
+    });
+
+    it.each(["« Retour »", "Échap"])("%s leaves without publishing, back to the same screen and button", async (way) => {
+      const { publish, button } = show();
+      await screen.findByRole("dialog", { name: "Ce que vos proches découvriront" });
+      if (way === "Échap") fireEvent.keyDown(document.body, { key: "Escape" });
+      else fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Retour" }));
+      await waitFor(() => expect(document.querySelector("[data-memorial-preview]")).toBeNull());
+      expect(document.activeElement).toBe(button);
+      expect(publish).not.toHaveBeenCalled();
+      expect(state().now).toBe(false);
+    });
+
+    it("changes to publish: their own panel, already open", async () => {
+      show({ readiness: "published", republication: "ready" });
+      expect(await screen.findByRole("button", { name: "Publier mes modifications" })).toBeTruthy();
+    });
+
+    it("refused by the server: said, and no longer proposed as ready", async () => {
+      show({}, vi.fn(async () => "free_window_closed" as const));
+      await screen.findByRole("dialog", { name: "Ce que vos proches découvriront" });
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" })));
+      expect(screen.getByRole("alert").textContent).toBe(translate("fr", "publish.windowClosed"));
+      expect(document.querySelector("[data-memorial-preview]")).toBeTruthy();
+      expect(state().now).toBe(false);
+    });
+
+    it("the guest host only knows the way to sign in; a host that publishes nothing offers nothing", () => {
+      const { unmount } = render(
+        <BuilderPreviewHost available language="fr" loadPreview={withPublication} signInHref="/brouillon/sauvegarder?langue=fr"><Outside /></BuilderPreviewHost>,
+      );
+      expect(state().publication).toEqual(["signInHref"]);
+      unmount();
+      render(<BuilderPreviewHost available language="fr" loadPreview={withPublication}><Outside /></BuilderPreviewHost>);
+      expect(state().publication).toBeNull();
+    });
   });
 
   it("a gallery choice reloads the Preview through the same server read, with the selection", async () => {

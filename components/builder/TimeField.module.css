@@ -1,0 +1,10 @@
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--heritage-space-sm);
+  max-width: 16rem;
+}
+
+.list {
+  composes: input from "./ui.module.css";
+}

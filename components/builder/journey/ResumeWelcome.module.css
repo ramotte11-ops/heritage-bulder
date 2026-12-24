@@ -27,6 +27,8 @@
   padding: 0.75rem 0.875rem;
   font-family: var(--heritage-font-family-sans);
   text-align: left;
+  text-decoration: none;
+  box-sizing: border-box;
   color: var(--heritage-text-primary);
   cursor: pointer;
 }

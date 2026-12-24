@@ -32,6 +32,13 @@ describe("computePublicationPreview — avis gallery", () => {
     expect(publishedIds(result.projection.content)).toEqual([1, 2, 3, 4, 5, 6].map(galleryId));
   });
 
+  it.each(["avis", "complet"])("UX-F — a very long récit is published whole (%s)", (accessLevel) => {
+    const text = `${"Elle aimait la mer. ".repeat(1000)}\n\n${"x".repeat(3000)} 🌊`;
+    const draft = { ...withGallery(1), personWords: { text }, lovedThings: { text }, legacy: { text } } as MemorialContent;
+    const result = ok(computePublicationPreview({ draft, accessLevel, skin: "intemporel" }));
+    expect(result.projection.content).toMatchObject({ personWords: { text }, lovedThings: { text }, legacy: { text } });
+  });
+
   it("7 photos: the six first in the Builder's order are PROPOSED, the 7th stays in the draft", () => {
     const draft = withGallery(7);
     const result = ok(computePublicationPreview({ draft, accessLevel: "avis", skin: "intemporel" }));

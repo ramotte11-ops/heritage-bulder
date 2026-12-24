@@ -569,8 +569,7 @@
  * lit aucune.
  *
  * Géométrie en pixels source du Master, convertie par `--u` :
- *   Mobile  : 1 px source = 100cqw / 1024 (scène 1024 × 1240 / 1392 / 1536
- *             selon 1, 2 ou 3 vidéos dans la scène) ;
+ *   Mobile  : 1 px source = 100cqw / 1024 (scène 1024 × 1536) ;
  *   Desktop : 1 px source = 100cqw / 1672 (scène 1672 × 941).
  * Les textes sont posés par leur ligne de base (k EB Garamond = 0,3545).
  * ===================================================================== */

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import type { MemorialContent } from "@/types/memorial";
-import { translate, translateWith } from "@/lib/i18n/translate";
+import { translate } from "@/lib/i18n/translate";
 import { useAutosave } from "@/lib/builder/use-autosave";
 import { useRevisionedDraftPersist, type DraftSaveTransport } from "@/lib/builder/draft-revision";
 import {
@@ -16,12 +16,6 @@ import {
   writeLovedThingsFieldText,
   writePersonWordsFieldText,
 } from "@/lib/builder/guided-flow/person-sheet-step";
-import {
-  LIFE_STORY_MAX_CHARACTERS,
-  acceptLifeStoryEdit,
-  countLifeStoryCharacters,
-  lifeStoryLimitStatus,
-} from "@/lib/builder/guided-flow/life-story-limit";
 import { AutosaveIndicator } from "./AutosaveIndicator";
 import { BuilderScreen } from "./BuilderScreen";
 import { SkipOrErase } from "./SkipOrErase";
@@ -61,47 +55,16 @@ interface PersonSheetStepProps {
  */
 interface LifeStoryFieldProps {
   id: string;
-  language: Language;
   label: string;
   helper: string;
-  /** Le texte enregistré, affiché EN ENTIER, même au-delà de la limite. */
   initialValue: string;
   disabled: boolean;
-  onAcceptedChange: (value: string) => void;
+  onChange: (value: string) => void;
 }
 
-/**
- * Un chapitre du Récit (A10/A11/A12), avec son compteur de 240 caractères
- * (règle : lib/builder/guided-flow/life-story-limit.ts). Une frappe ou un
- * collage qui ferait dépasser la limite est refusé en entier — jamais
- * tronqué ; un texte déjà plus long reste entier, se raccourcit ou se
- * corrige librement, mais ne s'allonge pas.
- */
-function LifeStoryField({ id, language, label, helper, initialValue, disabled, onAcceptedChange }: LifeStoryFieldProps) {
-  const [value, setValue] = useState(initialValue);
-  const [refused, setRefused] = useState(false);
-  const status = lifeStoryLimitStatus(value);
-  const max = LIFE_STORY_MAX_CHARACTERS;
-
-  function handleChange(next: string) {
-    if (!acceptLifeStoryEdit(value, next)) {
-      setRefused(true);
-      return;
-    }
-    setRefused(false);
-    setValue(next);
-    onAcceptedChange(next);
-  }
-
-  const notice =
-    status === "over"
-      ? translateWith(language, "personSheet.overLimit", { max })
-      : refused
-        ? translateWith(language, "personSheet.limitRefused", { max })
-        : status === "reached"
-          ? translateWith(language, "personSheet.limitReached", { max })
-          : null;
-
+/** One chapter (A10/A11/A12). UX-F — no length limit: the tribute shows an
+ * excerpt and opens the whole text (`LifeStoryChapterText`). */
+function LifeStoryField({ id, label, helper, initialValue, disabled, onChange }: LifeStoryFieldProps) {
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.fieldLabel}>
@@ -113,19 +76,11 @@ function LifeStoryField({ id, language, label, helper, initialValue, disabled, o
       <textarea
         id={id}
         className={styles.textarea}
-        value={value}
+        defaultValue={initialValue}
         disabled={disabled}
-        aria-describedby={`${id}-helper ${id}-count`}
-        onChange={(event) => handleChange(event.target.value)}
+        aria-describedby={`${id}-helper`}
+        onChange={(event) => onChange(event.target.value)}
       />
-      <p id={`${id}-count`} className={styles.counter} data-limit-status={status} aria-live="polite">
-        {translateWith(language, "personSheet.counter", { count: countLifeStoryCharacters(value), max })}
-      </p>
-      {notice !== null && (
-        <p className={styles.limitNotice} data-limit-status={status}>
-          {notice}
-        </p>
-      )}
     </div>
   );
 }
@@ -265,34 +220,31 @@ export function PersonSheetStep({
         <LifeStoryField
           key={`a10-${erasures}`}
           id="person-sheet-a10"
-          language={language}
           label={translate(language, "personSheet.a10Question")}
           helper={translate(language, "personSheet.a10Helper")}
           initialValue={read.personWords.text ?? ""}
           disabled={controlsDisabled}
-          onAcceptedChange={handlePersonWordsChange}
+          onChange={handlePersonWordsChange}
         />
 
         <LifeStoryField
           key={`a11-${erasures}`}
           id="person-sheet-a11"
-          language={language}
           label={translate(language, "personSheet.a11Question")}
           helper={translate(language, "personSheet.a11Helper")}
           initialValue={read.lovedThings.text ?? ""}
           disabled={controlsDisabled}
-          onAcceptedChange={handleLovedThingsChange}
+          onChange={handleLovedThingsChange}
         />
 
         <LifeStoryField
           key={`a12-${erasures}`}
           id="person-sheet-a12"
-          language={language}
           label={translate(language, "personSheet.a12Question")}
           helper={translate(language, "personSheet.a12Helper")}
           initialValue={read.legacy.text ?? ""}
           disabled={controlsDisabled}
-          onAcceptedChange={handleLegacyChange}
+          onChange={handleLegacyChange}
         />
 
         <div className={styles.actions}>

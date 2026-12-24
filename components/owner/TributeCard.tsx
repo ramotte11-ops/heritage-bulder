@@ -9,7 +9,7 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import type { FamilyTribute, FamilyTributeState } from "@/lib/owner/family-space";
 import type { FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
 import type { FamilyCommercePresentation, FamilyCommerceStatus } from "@/lib/commerce/family/family-commerce-types";
-import { ArrowIcon, CheckIcon, EmptyPhotoOrnament, PencilIcon } from "./FamilyIcons";
+import { ArrowIcon, CheckIcon, PencilIcon, UserIcon } from "./FamilyIcons";
 import { TributeVisibilityMenu, type TributeVisibilityControl } from "./TributeVisibilityMenu";
 import type { TributeDeletionControl } from "./TributeDeletionDialog";
 import styles from "./FamilySpace.module.css";
@@ -119,7 +119,7 @@ export function TributeCard({
               />
             ) : (
               <div className={styles.noPhoto} data-tribute-no-photo="">
-                <EmptyPhotoOrnament className={styles.noPhotoOrnament} />
+                <UserIcon className={styles.noPhotoIcon} />
                 <p className={styles.noPhotoText}>{translate(language, "owner.noPhoto")}</p>
               </div>
             )}

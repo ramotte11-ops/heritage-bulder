@@ -1,137 +1,61 @@
 /*
- * Espace famille — reconstruction de la maquette du Studio (« Mon espace
- * famille », Desktop et Mobile) en composants réels.
+ * UX-F — « Mon espace » dans l'identité de l'atelier de création.
  *
- * Grammaire HERITAGE existante : papier ivoire et feuillages du Builder
- * (public/assets/builder/backgrounds), Playfair Display + Inter
- * (components/builder/fonts.ts), jetons sémantiques (styles/tokens).
- * Le bordeaux et les teintes « papier » de la maquette n'existaient pas :
- * ils sont déclarés ICI, sur `.space`, et ne sortent pas de cet espace.
+ * Aucune couleur ici : les rôles sémantiques (`styles/tokens`), redéfinis par
+ * la portée `data-heritage-builder` que pose le cadre de l'espace, comme dans
+ * le Builder. Logo, boutons, liens et cartes reprennent ses composants
+ * (`../builder/ui.module.css`), leur réponse au geste comprise.
  */
 
 .space {
-  --family-bordeaux: #8c3b49;
-  --family-bordeaux-deep: #7d2f3d;
-  --family-olive: var(--heritage-accent-primary);
-  --family-ink: #2b2d21;
-  --family-ink-soft: #5f5a4d;
-  --family-rule: #d9cdb8;
-  --family-card-top: #f9f2e6;
-  --family-card-bottom: #f3e7d5;
-  --family-print: #fbf6ec;
-  --family-kraft: #e4d2b4;
-
   position: relative;
-  isolation: isolate;
   min-height: 100dvh;
   overflow: hidden;
-  background-color: var(--heritage-surface-page);
+  background: var(--heritage-surface-page);
   font-family: var(--heritage-font-family-sans);
-  color: var(--family-ink);
-}
-
-/* Le papier ivoire du Builder, tenu fixe derrière le contenu : une couche
-   fixe plutôt que `background-attachment: fixed`, instable sur mobile. */
-.space::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background-image: url("/assets/fingerprinted/a45b42834151d61381e88e010b742a15e8a851adf803bea14a375c780775d4f3-heritage-builder-background-mobile.png");
-  background-size: cover;
-  background-position: center;
-  pointer-events: none;
-}
-
-@media (min-width: 40rem) {
-  .space::before {
-    background-image: url("/assets/fingerprinted/1dbc4e705f8e056cd42622cddd769b658c49d776ecd99f5891d87cce64f57393-heritage-builder-background-desktop.png");
-  }
-}
-
-.corner {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  z-index: -1;
-  width: min(46vw, 16.25rem);
-  pointer-events: none;
-  filter: drop-shadow(0 -2px 3px rgb(60 30 30 / 0.18));
+  color: var(--heritage-text-primary);
 }
 
 .frame {
   width: 100%;
   max-width: 64rem;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 5rem;
+  padding: 1.125rem 1.25rem 4rem;
 }
 
 @media (min-width: 40rem) {
   .frame {
-    padding: 2.25rem 2.75rem 7rem;
+    padding: 1.125rem 1.5rem 4rem;
   }
 }
 
-/* --- En-tête : logo centré, filet bicolore, « Mon compte » ------------- */
+/* --- En-tête : le logo, « Mon compte », un filet ------------------------ */
 
 .header {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--heritage-border-rule);
 }
 
 .brand {
-  text-align: center;
   color: inherit;
   text-decoration: none;
 }
 
 .wordmark {
-  font-family: var(--heritage-font-family-serif);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
+  composes: wordmark from "../builder/BuilderScreen.module.css";
 }
 
 .wordmarkSub {
-  margin-top: 0.125rem;
-  font-family: var(--heritage-font-family-serif);
-  font-style: italic;
-  font-size: 0.625rem;
-  letter-spacing: 0.08em;
-  color: var(--family-ink-soft);
-}
-
-.brandRule {
-  width: min(60%, 9rem);
-  height: 2px;
-  margin-top: 0.875rem;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--family-olive) 0 50%, var(--family-bordeaux) 50% 100%);
-  opacity: 0.85;
-}
-
-@media (min-width: 40rem) {
-  .wordmark {
-    font-size: 1.0625rem;
-  }
-
-  .wordmarkSub {
-    font-size: 0.75rem;
-  }
-
-  .brandRule {
-    width: 22rem;
-    margin-top: 1.125rem;
-  }
+  composes: wordmarkSub from "../builder/BuilderScreen.module.css";
 }
 
 .account {
-  position: absolute;
-  top: -0.25rem;
-  right: -0.25rem;
+  position: relative;
   z-index: 5;
 }
 
@@ -184,11 +108,6 @@
 }
 
 @media (min-width: 40rem) {
-  .account {
-    top: 0;
-    right: 0;
-  }
-
   .accountLabel,
   .accountChevron {
     display: inline-block;
@@ -202,9 +121,9 @@
   width: max-content;
   max-width: min(18rem, calc(100vw - 2.5rem));
   padding: 0.875rem 1rem;
-  border: 1px solid var(--family-rule);
+  border: 1px solid var(--heritage-border-soft);
   border-radius: var(--heritage-radius-control);
-  background: var(--family-print);
+  background: var(--heritage-surface-card);
   box-shadow: var(--heritage-shadow-elevated);
   display: flex;
   flex-direction: column;
@@ -214,84 +133,24 @@
 
 .accountEmail {
   font-size: 0.8125rem;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
   overflow-wrap: anywhere;
 }
 
 .signOut {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--family-olive);
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-  cursor: pointer;
+  composes: link from "../builder/ui.module.css";
 }
 
-/* --- Titre et filet au rameau ------------------------------------------ */
+/* --- Titre --------------------------------------------------------------- */
 
 .title {
-  margin-top: 1.5rem;
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 500;
-  font-size: 1.75rem;
-  line-height: 1.15;
-  text-align: center;
-  color: var(--family-ink);
-}
-
-.titleRule {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
-}
-
-.titleRule::before,
-.titleRule::after {
-  content: "";
-  width: 3.25rem;
-  height: 1px;
-  background: color-mix(in srgb, var(--family-olive) 45%, transparent);
-}
-
-.sprig {
-  width: 1.875rem;
-  height: auto;
-}
-
-@media (min-width: 40rem) {
-  .title {
-    margin-top: 2.75rem;
-    font-size: 3.25rem;
-  }
-
-  .titleRule {
-    gap: 1rem;
-    margin-top: 1.375rem;
-  }
-
-  .titleRule::before,
-  .titleRule::after {
-    width: 5.75rem;
-  }
-
-  .sprig {
-    width: 2.75rem;
-  }
+  composes: title from "../builder/ui.module.css";
+  margin-top: 1.75rem;
 }
 
 .subtitle {
-  margin-top: 0.875rem;
-  font-family: var(--heritage-font-family-serif);
-  font-style: italic;
-  font-size: 1.0625rem;
-  text-align: center;
-  color: var(--family-ink-soft);
+  composes: subtitle from "../builder/ui.module.css";
+  margin-top: 0.5rem;
 }
 
 /* --- « Mes hommages » --------------------------------------------------- */
@@ -323,29 +182,13 @@
 
 .sectionHead {
   grid-area: head;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  font-family: var(--heritage-font-family-serif);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 1.1875rem;
-}
-
-.sectionHead::before {
-  content: "";
-  width: 0.75rem;
-  height: 1px;
-  background: color-mix(in srgb, var(--family-ink) 45%, transparent);
 }
 
 @media (min-width: 40rem) {
   .sectionHead {
-    gap: 1.125rem;
-    font-size: 1.75rem;
-  }
-
-  .sectionHead::before {
-    width: 1.625rem;
+    font-size: 1.375rem;
   }
 }
 
@@ -369,21 +212,21 @@
   gap: 0.125rem;
   font-size: 0.8125rem;
   line-height: 1.5;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 .note {
   font-size: 0.8125rem;
   line-height: 1.5;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 .alert {
   margin-top: 2rem;
   padding: 1rem 1.25rem;
-  border: 1px solid var(--family-rule);
+  border: 1px solid var(--heritage-border-soft);
   border-radius: var(--heritage-radius-control);
-  background: color-mix(in srgb, var(--family-print) 82%, transparent);
+  background: var(--heritage-surface-card);
   font-size: 0.9375rem;
   line-height: 1.5;
   text-align: center;
@@ -396,9 +239,9 @@
   gap: 1rem;
   margin-top: 2rem;
   padding: 2rem 1.25rem;
-  border: 1px solid var(--family-rule);
+  border: 1px solid var(--heritage-border-soft);
   border-radius: 0.875rem;
-  background: linear-gradient(160deg, var(--family-card-top), var(--family-card-bottom));
+  background: var(--heritage-surface-card);
   text-align: center;
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -433,11 +276,8 @@
   height: 100%;
   padding: 0.75rem 0.875rem 0.75rem 0.625rem;
   border-radius: 0.75rem;
-  background: linear-gradient(155deg, var(--family-card-top), var(--family-card-bottom));
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.7) inset,
-    0 14px 26px -18px rgb(92 70 40 / 0.5),
-    0 2px 6px rgb(92 70 40 / 0.08);
+  border: 1px solid var(--heritage-border-soft);
+  background: var(--heritage-surface-card);
 }
 
 @media (min-width: 40rem) {
@@ -454,7 +294,7 @@
   inset-block-start: 0.125rem;
   inset-inline-end: 0.125rem;
   z-index: 2;
-  color: var(--family-ink);
+  color: var(--heritage-text-primary);
 }
 
 .visibilityTrigger,
@@ -487,11 +327,11 @@
 
 .visibilityActions,
 .visibilityDialog {
-  color: var(--family-ink);
-  background: var(--family-card-top);
+  color: var(--heritage-text-primary);
+  background: var(--heritage-surface-card);
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   border-radius: 0.75rem;
-  box-shadow: 0 12px 30px rgb(35 28 20 / 0.24);
+  box-shadow: var(--heritage-elevation-hover);
 }
 
 .visibilityActions {
@@ -519,7 +359,7 @@
 }
 
 .visibilityDialog::backdrop {
-  background: rgb(26 22 17 / 0.55);
+  background: var(--heritage-surface-veil);
 }
 
 .visibilityDialogContent {
@@ -561,11 +401,10 @@
   min-inline-size: 0;
   min-block-size: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--family-ink-soft);
-  border-radius: 0.375rem;
-  color-scheme: light;
-  background-color: var(--family-print);
-  color: var(--family-ink);
+  border: 1px solid var(--heritage-border-field);
+  border-radius: var(--heritage-radius-control);
+  background-color: var(--heritage-surface-card);
+  color: var(--heritage-text-primary);
   caret-color: currentColor;
   font: inherit;
   font-size: max(1em, 1rem);
@@ -581,7 +420,7 @@
 }
 
 .visibilityField input:disabled {
-  background-color: var(--family-card-bottom);
+  background-color: var(--heritage-surface-card);
 }
 
 .visibilityRecovery {
@@ -616,7 +455,7 @@
 .visibilityPending {
   margin: 0;
   padding: 0 1.25rem 1rem;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
   font-size: 0.875rem;
 }
 
@@ -628,10 +467,10 @@
   max-inline-size: min(16rem, 75vw);
   margin: 0;
   padding: 0.375rem 0.625rem;
-  border: 1px solid var(--family-ink-soft);
+  border: 1px solid var(--heritage-text-secondary);
   border-radius: 0.5rem;
-  background-color: var(--family-print);
-  color: var(--family-ink);
+  background-color: var(--heritage-surface-card);
+  color: var(--heritage-text-primary);
   font-size: 0.875rem;
 }
 
@@ -652,49 +491,21 @@
   opacity: 0.65;
 }
 
-/* Le tirage papier : une photographie bordée de crème, légèrement
-   inclinée, posée sur un papier kraft qui dépasse derrière elle. */
+/* La photographie, nette et droite dans sa carte. */
 .print {
   position: relative;
-  transform: rotate(-2deg);
-}
-
-.print::before {
-  content: "";
-  position: absolute;
-  inset: -0.25rem -0.375rem 0.125rem -0.25rem;
-  border-radius: 2px;
-  background: var(--family-kraft);
-  transform: rotate(-3deg);
-  box-shadow: 0 2px 6px rgb(92 70 40 / 0.18);
 }
 
 .printPaper {
-  position: relative;
-  padding: 0.3125rem;
-  border-radius: 2px;
-  background: var(--family-print);
-  box-shadow:
-    0 6px 14px -6px rgb(60 44 22 / 0.45),
-    0 1px 2px rgb(60 44 22 / 0.18);
-}
-
-@media (min-width: 40rem) {
-  .print {
-    margin-top: -1.5rem;
-    transform: rotate(-3deg);
-  }
-
-  .printPaper {
-    padding: 0.5rem;
-  }
+  overflow: hidden;
+  border-radius: var(--heritage-radius-control);
 }
 
 .window {
   position: relative;
   aspect-ratio: 4 / 5;
   overflow: hidden;
-  background: #ebe0cc;
+  background: var(--heritage-surface-selected);
 }
 
 .photo {
@@ -719,22 +530,19 @@
   justify-content: center;
   gap: 0.375rem;
   padding: 0.5rem;
-  background: linear-gradient(180deg, #f1e8d7, #e9dcc5);
   text-align: center;
 }
 
-.noPhotoOrnament {
-  width: 38%;
-  max-width: 3.5rem;
-  height: auto;
+.noPhotoIcon {
+  width: 2rem;
+  height: 2rem;
+  color: var(--heritage-text-secondary);
 }
 
 .noPhotoText {
-  font-family: var(--heritage-font-family-serif);
-  font-style: italic;
   font-size: 0.6875rem;
   line-height: 1.3;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 @media (min-width: 40rem) {
@@ -752,7 +560,6 @@
 }
 
 .name {
-  font-family: var(--heritage-font-family-serif);
   font-weight: 500;
   font-size: 1.0625rem;
   line-height: 1.2;
@@ -761,14 +568,14 @@
 
 .years {
   font-size: 0.75rem;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
   letter-spacing: 0.01em;
 }
 
 .meta {
   font-size: 0.6875rem;
   line-height: 1.4;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 /* T2-UX (UX-05) — Premium : un filet champagne et une petite capitale, à
@@ -780,14 +587,14 @@
   gap: 0.25rem 0.5rem;
   font-size: 0.6875rem;
   line-height: 1.4;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 .premiumMark {
   padding: 0.0625rem 0.4375rem;
-  border: 1px solid #c9a96a;
+  border: 1px solid var(--heritage-accent-primary);
   border-radius: 0.25rem;
-  color: #8a6a2e;
+  color: var(--heritage-accent-primary);
   font-size: 0.625rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -823,26 +630,26 @@
   margin-top: 0.25rem;
   padding: 0.1875rem 0.625rem 0.1875rem 0.5rem;
   border-radius: 0.375rem;
-  background: #f0dfc4;
+  background: var(--heritage-surface-selected);
   font-size: 0.6875rem;
   font-weight: 500;
-  color: #7a5a2c;
+  color: var(--heritage-text-primary);
 }
 
 .badge[data-state="published"] {
-  background: #a8505c;
-  color: #fff8f1;
+  background: var(--heritage-accent-primary);
+  color: var(--heritage-accent-on-primary);
 }
 
 .badge[data-state="editing"] {
-  background: #e3e6d6;
-  color: var(--family-olive);
+  background: var(--heritage-surface-selected);
+  color: var(--heritage-accent-primary);
 }
 
 .badge[data-state="no_longer_visible"],
 .badge[data-state="archived"] {
-  background: #e7e1d4;
-  color: var(--family-ink-soft);
+  background: var(--heritage-surface-selected);
+  color: var(--heritage-text-secondary);
 }
 
 .badgeIcon {
@@ -878,45 +685,23 @@
   }
 }
 
-/* --- Boutons en pilule et liens ----------------------------------------- */
+/* --- Boutons et liens ---------------------------------------------------- */
 
 .pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.625rem;
-  min-height: 2.75rem;
-  padding: 0.375rem 1.125rem;
-  border: 1px solid var(--family-olive);
-  border-radius: var(--heritage-radius-pill);
-  background: color-mix(in srgb, var(--family-print) 70%, transparent);
-  font-family: var(--heritage-font-family-sans);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  composes: button from "../builder/ui.module.css";
   line-height: 1.2;
-  color: var(--family-ink);
-  text-decoration: none;
-  transition:
-    background-color var(--heritage-motion-fast) var(--heritage-easing-standard),
-    transform var(--heritage-motion-fast) var(--heritage-easing-standard),
-    box-shadow var(--heritage-motion-fast) var(--heritage-easing-standard);
-}
-
-.pill:hover {
-  background: var(--family-print);
-  box-shadow: 0 4px 10px -6px rgb(60 44 22 / 0.5);
-}
-
-.pill:active {
-  transform: translateY(1px);
+  color: var(--heritage-text-primary);
 }
 
 .pillPrimary {
-  background: var(--family-olive);
-  color: #fbf6ec;
+  --waiting-ink: currentColor;
+  border-color: transparent;
+  background: var(--heritage-accent-primary);
+  color: var(--heritage-accent-on-primary);
 }
 
-.pillPrimary:hover {
+.pillPrimary:hover:not(:disabled) {
+  border-color: transparent;
   background: var(--heritage-accent-primary-hover);
 }
 
@@ -931,28 +716,19 @@
 }
 
 .pill[aria-disabled="true"] {
-  border-color: var(--family-rule);
+  border-color: var(--heritage-border-soft);
   color: var(--heritage-state-disabled-text);
   cursor: default;
-  box-shadow: none;
-  background: color-mix(in srgb, var(--family-print) 50%, transparent);
 }
 
 @media (min-width: 40rem) {
   .pill {
-    min-height: 2.75rem;
-    padding: 0.5rem 1.5rem;
+    padding: 0.5rem 1.25rem;
     font-size: 0.9375rem;
   }
 
   .card .pill {
     min-width: 13.5rem;
-    justify-content: space-between;
-    padding-inline: 1.875rem 1.5rem;
-  }
-
-  .card .pillPrimary {
-    justify-content: center;
   }
 
   .pillWide {
@@ -966,15 +742,8 @@
 }
 
 .textLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 2rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--family-ink);
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
+  composes: link from "../builder/ui.module.css";
+  font-size: 0.875rem;
 }
 
 .textLinkIcon {
@@ -988,7 +757,7 @@
   height: 1px;
   margin: 1.5rem 0 1.25rem;
   border: none;
-  background: var(--family-rule);
+  background: var(--heritage-border-soft);
 }
 
 @media (min-width: 40rem) {
@@ -1004,7 +773,7 @@
   gap: 0.5rem 0.625rem;
   margin-bottom: 1rem;
   font-size: 0.8125rem;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 .switcherList {
@@ -1021,18 +790,18 @@
   align-items: center;
   min-height: 2rem;
   padding: 0.125rem 0.875rem;
-  border: 1px solid var(--family-rule);
+  border: 1px solid var(--heritage-border-soft);
   border-radius: var(--heritage-radius-pill);
-  background: color-mix(in srgb, var(--family-print) 60%, transparent);
+  background: var(--heritage-surface-card);
   font-weight: 500;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
   text-decoration: none;
 }
 
 .switcherLink[aria-current="true"] {
-  border-color: var(--family-olive);
-  background: var(--family-print);
-  color: var(--family-ink);
+  border-color: var(--heritage-accent-primary);
+  background: var(--heritage-surface-card);
+  color: var(--heritage-text-primary);
 }
 
 /* --- Cartes secondaires -------------------------------------------------- */
@@ -1055,10 +824,9 @@
   display: flex;
   flex-direction: column;
   padding: 0.875rem 1rem 1rem;
-  border: 1px solid var(--family-rule);
+  border: 1px solid var(--heritage-border-soft);
   border-radius: 0.625rem;
-  background: color-mix(in srgb, var(--family-print) 72%, transparent);
-  box-shadow: var(--heritage-shadow-paper);
+  background: var(--heritage-surface-card);
 }
 
 @media (min-width: 40rem) {
@@ -1082,7 +850,6 @@
 
 .featureTitle {
   flex: 1;
-  font-family: var(--heritage-font-family-serif);
   font-weight: 500;
   font-size: 1.0625rem;
   line-height: 1.2;
@@ -1110,7 +877,7 @@
   margin-top: 0.75rem;
   font-size: 0.875rem;
   line-height: 1.55;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 .soon {
@@ -1121,23 +888,21 @@
   border-radius: var(--heritage-radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 /* Lot 3 — the number of stories and photographs awaiting the family. */
 .contributionsCount {
   margin-top: 0.75rem;
-  font-family: var(--heritage-font-family-serif);
   font-size: 1rem;
   font-weight: 600;
-  color: var(--family-ink);
+  color: var(--heritage-text-primary);
 }
 
 .contributionsCount[data-contributions-pending="0"],
 .contributionsCount[data-contributions-pending="unavailable"] {
   font-weight: 400;
-  font-style: italic;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 .feature[data-available="false"] .featureArrow {
@@ -1166,10 +931,7 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 50%;
-  background: var(--family-print);
-  box-shadow:
-    0 4px 10px -5px rgb(92 70 40 / 0.4),
-    0 0 0 1px rgb(255 255 255 / 0.8) inset;
+  background: var(--heritage-surface-selected);
 }
 
 .counterIcon {
@@ -1179,21 +941,20 @@
 
 .counter[data-kind="coeur"] .counterIcon,
 .attention[data-kind="coeur"] .attentionIcon {
-  color: var(--family-bordeaux);
+  color: var(--heritage-accent-primary);
 }
 
 .counter[data-kind="bougie"] .counterIcon {
-  color: #c79a3d;
+  color: var(--heritage-accent-primary);
 }
 
 .counter[data-kind="lys"] .counterIcon,
 .attention[data-kind="lys"] .attentionIcon,
 .attention[data-kind="bougie"] .attentionIcon {
-  color: var(--family-bordeaux);
+  color: var(--heritage-accent-primary);
 }
 
 .counterValue {
-  font-family: var(--heritage-font-family-serif);
   font-size: 1rem;
   font-variant-numeric: lining-nums;
 }
@@ -1239,7 +1000,7 @@
 }
 
 .attention + .attention {
-  border-top: 1px solid var(--family-rule);
+  border-top: 1px solid var(--heritage-border-soft);
 }
 
 .attentionIcon {
@@ -1259,22 +1020,19 @@
   margin-top: 0.125rem;
   font-size: 0.75rem;
   font-weight: 400;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 .featureFoot {
   margin-top: auto;
   padding-top: 0.625rem;
-  text-align: center;
 }
 
 .featureEmpty {
   margin-top: 0.875rem;
-  font-family: var(--heritage-font-family-serif);
-  font-style: italic;
   font-size: 0.9375rem;
   line-height: 1.5;
-  color: var(--family-ink-soft);
+  color: var(--heritage-text-secondary);
 }
 
 /* --- Page « Carnet des attentions » -------------------------------------- */
@@ -1285,7 +1043,7 @@
 
 .journal {
   max-width: 40rem;
-  margin: 1.75rem auto 0;
+  margin: 1.75rem 0 0;
 }
 
 .journal .feature + .feature {
@@ -1301,15 +1059,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pill,
   .accountChevron {
     transition: none;
   }
 }
 
 @media print {
-  .space::before,
-  .corner,
   .account {
     display: none;
   }
