@@ -45,6 +45,11 @@ export function publicationStateOf(row: MemorialLifecycleRow, now: Date): Suppor
   );
 }
 
+/** End of public visibility for the current level, when one is stored. */
+export function visibleUntilOf(row: MemorialLifecycleRow): string | null {
+  return (row.access_level === "complet" ? row.complete_until : row.free_public_until) ?? null;
+}
+
 type ReadError = { code?: string; message?: string };
 
 /**

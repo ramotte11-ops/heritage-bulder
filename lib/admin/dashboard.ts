@@ -24,6 +24,8 @@ export interface DashboardMemorial {
   freeDraftRecoveryUntil: string | null;
   createdAt: string;
   firstPublishedAt: string | null;
+  /** End of public visibility for the current level, when one is stored. */
+  visibleUntil: string | null;
 }
 
 export interface DashboardActivation {
@@ -40,6 +42,13 @@ export interface DashboardCounters {
 }
 
 type PublicationBucket = keyof DashboardCounters["publication"];
+
+/** The one bucket a memorial falls in, for each breakdown. */
+export interface MemorialBuckets {
+  level: keyof DashboardCounters["level"];
+  publication: PublicationBucket;
+  collection: keyof DashboardCounters["collection"];
+}
 
 function publicationBucket(memorial: DashboardMemorial, now: Date): PublicationBucket {
   switch (memorial.publicationState) {
@@ -64,6 +73,15 @@ export function isActiveMemorial(memorial: DashboardMemorial): boolean {
   return memorial.publicationState !== "deleted";
 }
 
+/** Shared by the counters and the memorial list, so that both always agree. */
+export function bucketsOf(memorial: DashboardMemorial, now: Date): MemorialBuckets {
+  return {
+    level: memorial.accessLevel === "avis" ? "free" : memorial.accessLevel === "complet" ? "premium" : "unknown",
+    publication: publicationBucket(memorial, now),
+    collection: isCollectionId(memorial.skin) ? memorial.skin : "other",
+  };
+}
+
 export function countMemorials(memorials: readonly DashboardMemorial[], now: Date): DashboardCounters {
   const counters: DashboardCounters = {
     total: 0,
@@ -73,11 +91,10 @@ export function countMemorials(memorials: readonly DashboardMemorial[], now: Dat
   };
   for (const memorial of memorials.filter(isActiveMemorial)) {
     counters.total += 1;
-    const level =
-      memorial.accessLevel === "avis" ? "free" : memorial.accessLevel === "complet" ? "premium" : "unknown";
-    counters.level[level] += 1;
-    counters.publication[publicationBucket(memorial, now)] += 1;
-    counters.collection[isCollectionId(memorial.skin) ? memorial.skin : "other"] += 1;
+    const buckets = bucketsOf(memorial, now);
+    counters.level[buckets.level] += 1;
+    counters.publication[buckets.publication] += 1;
+    counters.collection[buckets.collection] += 1;
   }
   return counters;
 }

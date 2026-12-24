@@ -18,6 +18,7 @@ import {
   LIFECYCLE_COLUMNS,
   publicationStateOf,
   readWithOptionalColumns,
+  visibleUntilOf,
   type MemorialLifecycleRow,
 } from "./memorial-lifecycle";
 
@@ -151,8 +152,7 @@ function toMemorialSummary(row: MemorialSummaryRow, now: Date): MemorialSupportS
     accessLevel: row.access_level,
     publicationState: publicationStateOf(row, now),
     firstPublishedAt: row.first_published_at,
-    visibleUntil:
-      (row.access_level === "complet" ? row.complete_until : row.free_public_until) ?? null,
+    visibleUntil: visibleUntilOf(row),
     slug: row.slug,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

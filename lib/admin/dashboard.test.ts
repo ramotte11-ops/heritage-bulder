@@ -11,7 +11,7 @@ function memorial(overrides: Partial<DashboardMemorial> = {}): DashboardMemorial
   return {
     id: `m${n}`, entitlementId: `e${n}`, accessLevel: "avis", skin: "intemporel",
     publicationState: "draft", freeDraftRecoveryUntil: FUTURE,
-    createdAt: "2026-11-01T00:00:00Z", firstPublishedAt: null, ...overrides,
+    createdAt: "2026-11-01T00:00:00Z", firstPublishedAt: null, visibleUntil: null, ...overrides,
   };
 }
 const sum = (bucket: Record<string, number>) => Object.values(bucket).reduce((a, b) => a + b, 0);

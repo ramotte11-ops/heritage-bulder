@@ -28,6 +28,7 @@ export function AdminPictogram({ name }: { name: keyof typeof pictograms }) {
 
 const links = [
   { href: "/admin/accueil", label: "Accueil", icon: <AdminPictogram name="home" /> },
+  { href: "/admin/hommages", label: "Hommages", icon: <span className={styles.pictogram} aria-hidden="true">≡</span> },
   { href: "/admin/ventes", label: "Ventes", icon: <span className={styles.pictogram} aria-hidden="true">€</span> },
   { href: "/admin", label: "Recherche support", icon: <AdminPictogram name="support" /> },
   { href: "/admin/atelier", label: "Atelier", icon: <AdminPictogram name="atelier" /> },

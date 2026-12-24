@@ -33,12 +33,12 @@ export type DashboardOutcome =
 
 const UNAVAILABLE_CODES = ["42703", "42P01", "42501", "PGRST204", "PGRST205"];
 
-async function reading<T>(name: string, read: () => Promise<T>): Promise<Reading<T>> {
+export async function reading<T>(name: string, read: () => Promise<T>): Promise<Reading<T>> {
   try {
     return { status: "ready", value: await read() };
   } catch (error) {
     const code = (error as { code?: unknown } | null)?.code;
-    console.error("Admin dashboard read failed:", name, typeof code === "string" ? code : "no code");
+    console.error("Admin read failed:", name, typeof code === "string" ? code : "no code");
     return { status: UNAVAILABLE_CODES.includes(code as string) ? "unavailable" : "error" };
   }
 }

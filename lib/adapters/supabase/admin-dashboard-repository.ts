@@ -4,6 +4,7 @@ import {
   LIFECYCLE_COLUMNS,
   publicationStateOf,
   readWithOptionalColumns,
+  visibleUntilOf,
   type MemorialLifecycleRow,
 } from "./memorial-lifecycle";
 
@@ -63,6 +64,7 @@ export class SupabaseAdminDashboardRepository {
           freeDraftRecoveryUntil: row.free_draft_recovery_until ?? null,
           createdAt: row.created_at,
           firstPublishedAt: row.first_published_at,
+          visibleUntil: visibleUntilOf(row),
         });
       }
     }
