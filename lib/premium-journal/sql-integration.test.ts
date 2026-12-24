@@ -1,9 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { startBlobsEmulator, type BlobsEmulator } from "@/lib/blobs/testing/blobs-emulator";
 import type { AdminEntitlementRepository } from "@/lib/adapters/admin-entitlement-repository";
+import { replaceEntitlementActivationKeyAsAdmin } from "@/lib/admin/admin-mutations";
+import { hashActivationKey, parseActivationKey } from "@/lib/entitlement/activation-key";
 import { consumeKeyWithJournal, journalTerm, type KeyConsumptionDeps } from "./key-consumption";
 import {
   activationMemorialId, canonicalTimestamp, claimKeyPath, decodeClaim, decodeGrant, grantPath, keyOperationId, readStrong,
@@ -257,6 +260,81 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
       .toBe(canonicalTimestamp(dbAt));
     expect(b.q(`select access_level from memorials where id = '${m}'`)).toBe("complet");
     expect(anomalies).toEqual([]);
+  });
+
+  /** Verdicts ECHEC de la requête de recette R-2, exécutée telle quelle. */
+  const r2Failures = (q: (sql: string) => string) =>
+    q(readFileSync("supabase/verifications/chef10_r2_qualification_croisee.sql", "utf8")).split("\n")
+      .filter((line) => line.endsWith("|ECHEC")).map((line) => /\|(A\d+) /.exec(line)?.[1]).sort();
+
+  it("R-1 — droit créé sans clé : clé posée par l'administration, auditée, consommée ; restituée après restauration", async () => {
+    const b = bench();
+    const o = b.owner(); const m = b.free(o);
+    const e = b.q(`insert into public.entitlements (source, external_order_id, offer_id, access_level)
+      values ('direct', 'recette-r1', 'intemporel', 'complet') returning id`);
+    const pre = b.snapshot();
+    const repo = journaledAdminEntitlementRepository({} as AdminEntitlementRepository, b.gate);
+    const replaced = await replaceEntitlementActivationKeyAsAdmin({ adminEntitlementRepository: repo },
+      { entitlementId: e, adminAuthUserId: randomUUID() });
+    if (replaced.status !== "replaced") throw new Error(replaced.status);
+    const parsed = parseActivationKey(replaced.rawActivationKey);
+    if (!parsed.ok) throw new Error("unreadable generated key");
+    const h = hashActivationKey(parsed.key);
+    expect(b.q(`select activation_key_hash from entitlements where id = '${e}'`)).toBe(h);
+    expect(b.q(`select action || ':' || (context->>'had_activation_key') from admin_audit_events where target_id = '${e}'`))
+      .toBe("activation_key.replaced:false");
+    const consumed = await consumeKeyWithJournal(b.deps, { entitlementId: e, keyHash: h, ownerId: o, target: { type: "convert", memorialId: m } });
+    expect(consumed).toMatchObject({ status: "confirmed", memorialId: m });
+
+    b.restore(pre); // la base revient au droit SANS clé
+    const report = await b.incident();
+    expect(report.anomalies).toEqual([]);
+    expect(report.restored).toContain(claimKeyPath(e));
+    expect(canonicalTimestamp(b.q(`select to_jsonb(consumed_at) #>> '{}' from public.read_entitlement_journal_state_v1('${e}')`)))
+      .toBe((consumed as { at: string }).at);
+    expect(r2Failures(b.q)).toEqual([]);
+  });
+
+  it("R-2 — croisement paiement / clé, dans les deux ordres : une seule attribution, clé et paiement jamais perdus", async () => {
+    const b = bench();
+    const o = b.owner(); const paidFirst = b.free(o); const keyFirst = b.free(o); const heldTarget = b.free(o);
+    const after = stripeGrantJournal(b.gate, async (path) => { throw new Error(path); });
+    const pay = (m: string, ref: string) => b.q(`select s2_bench.paid_order('${o}', '${m}', '${ref}', 0, 0)`);
+    const decide = (order: string) => b.q(`select public.commerce_decide_grant_v1('${order}', true, null, 'normal', 'r2', null)`);
+    const upgrades = (m: string) => b.q(`select count(*) from memorial_access_events where memorial_id = '${m}' and event = 'access.upgraded'`);
+    const convert = (e: string, h: string, m: string) => consumeKeyWithJournal(b.deps,
+      { entitlementId: e, keyHash: h, ownerId: o, target: { type: "convert", memorialId: m } });
+
+    // Paiement d'abord (notification rejouée) ; la clé est refusée, reste disponible, puis sert ailleurs.
+    const order = pay(paidFirst, "R2PaidFirst");
+    expect([decide(order), await after("cs_test_R2PaidFirst")]).toEqual(["granted", true]);
+    expect([decide(order), await after("cs_test_R2PaidFirst")]).toEqual(["granted", true]);
+    const h = hex(); const e = b.key(h);
+    expect(await convert(e, h, paidFirst)).toEqual({ status: "refused", reason: "target_already_complete" });
+    expect(b.q(`select status from entitlements where id = '${e}'`)).toBe("available");
+    expect(await convert(e, h, keyFirst)).toMatchObject({ status: "confirmed", memorialId: keyFirst });
+
+    // Clé d'abord : le paiement tardif est refusé en doublon, tracé, sans seconde attribution ni entrée de journal.
+    const at = b.q(`select access_level_changed_at from memorials where id = '${keyFirst}'`);
+    const late = pay(keyFirst, "R2Late");
+    expect(decide(late)).toBe("refused_duplicate");
+    expect(await after("cs_test_R2Late")).toBe(false);
+    expect(await readStrong(b.store, grantPath("direct_payment", "stripe:cs_test_R2Late"))).toBeNull();
+    expect(b.q(`select incident_type from commerce_incidents where order_id = '${late}'`)).toBe("duplicate_payment");
+    expect(b.q(`select access_level_changed_at from memorials where id = '${keyFirst}'`)).toBe(at);
+
+    // Clé gérée HH1 après paiement : retenue (jamais une seconde attribution).
+    decide(pay(heldTarget, "R2Held"));
+    const managedHash = hex();
+    const managed = b.q(`select s2_bench.key_id('${managedHash}', true, clock_timestamp() + interval '1 day')`);
+    expect(await convert(managed, managedHash, heldTarget)).toMatchObject({ status: "held" });
+    expect([paidFirst, keyFirst, heldTarget].map(upgrades)).toEqual(["1", "1", "1"]);
+    expect(r2Failures(b.q)).toEqual([]);
+
+    // La requête de recette détecte réellement une double attribution et une commande sans preuve.
+    b.q(`insert into memorial_access_events (memorial_id, owner_id, event, from_level, to_level, source, external_reference)
+      values ('${keyFirst}', '${o}', 'access.upgraded', 'avis', 'complet', 'direct_payment', 'stripe:cs_test_Forged')`);
+    expect(r2Failures(b.q)).toEqual(["A1", "A6"]);
   });
 
   it("anomalie : incident P1 bloquant via open_premium_journal_anomaly_v1, idempotent, sujet conforme", async () => {

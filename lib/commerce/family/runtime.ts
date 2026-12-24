@@ -5,7 +5,7 @@ import { createCheckoutService } from "@/lib/commerce/stripe/checkout-service";
 import { createSupabaseCommerceRepository } from "@/lib/commerce/stripe/commerce-repository";
 import { readCommerceCheckoutConfig } from "@/lib/commerce/stripe/config";
 import { createPaymentSync } from "@/lib/commerce/stripe/payment-sync";
-import { reportIncompleteCommerce } from "@/lib/commerce/stripe/runtime";
+import { grantJournal, reportIncompleteCommerce } from "@/lib/commerce/stripe/runtime";
 import { createStripeProvider } from "@/lib/commerce/stripe/stripe-provider";
 import { createFamilyCommerce, type FamilyCommerce } from "./family-commerce";
 import type { PresentedQuote } from "./family-commerce-types";
@@ -29,7 +29,8 @@ export function familyCommerceRuntime(env: Env = process.env): FamilyCommerce | 
   const { config } = read;
   const repository = createSupabaseCommerceRepository(createServiceRoleSupabaseClient(), config.environment);
   const provider = createStripeProvider({ apiKey: config.restrictedKey });
-  const sync = createPaymentSync({ provider, repository, environment: config.environment, now: Date.now });
+  // S2 : le retour du navigateur peut attribuer AVANT le webhook ; même preuve indépendante que lui.
+  const sync = createPaymentSync({ provider, repository, environment: config.environment, now: Date.now, afterGrant: grantJournal(env) });
   return createFamilyCommerce({
     environment: config.environment,
     checkout: createCheckoutService({ config, provider, repository, sync }),

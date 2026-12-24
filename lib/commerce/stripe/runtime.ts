@@ -24,7 +24,7 @@ import { stripeGrantJournal } from "@/lib/premium-journal/wiring";
 type Env = Readonly<Record<string, string | undefined>>;
 
 /** S2 — preuve indépendante des attributions Stripe quand le journal Premium est activé. */
-function grantJournal(env: Env): ((sessionId: string) => Promise<boolean>) | undefined {
+export function grantJournal(env: Env): ((sessionId: string) => Promise<boolean>) | undefined {
   const gate = premiumJournalGate(env as NodeJS.ProcessEnv);
   if (!gate) return undefined;
   const report = anomalyReporter(createServiceRoleSupabaseClient(), journalEnvironment(env as NodeJS.ProcessEnv));
