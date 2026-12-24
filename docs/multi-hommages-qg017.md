@@ -39,7 +39,7 @@ une migration relue, ou désactivable (`NULL`).
    - `create` : « Cet hommage sera conservé jusqu'au {freeDraftUntil}. » + selon `freePublishUntil` :
      « Vous pouvez publier gratuitement **un** de vos hommages jusqu'au {date}. » ou « La publication gratuite
      de votre compte est déjà utilisée ou terminée ; cet hommage pourra être publié avec l'offre complète. »
-     + « Hommages en préparation : {activeFreeDrafts + 1} / {maxFreeDrafts} » ;
+     + « Hommages gratuits en préparation : {activeFreeDrafts + 1} sur {maxFreeDrafts} » ;
    - `resume` : « Cet hommage est déjà enregistré » + ses dates ;
    - `limit_reached` : message ci-dessous, lien vers l'espace famille (`/owner`), **aucun** bouton Continuer.
    Boutons : **Continuer** (lance le transfert existant `/brouillon/reprise`) · **Changer de compte**
@@ -56,7 +56,7 @@ une migration relue, ou désactivable (`NULL`).
    - budget de stockage atteint (`HD507`, à mapper dans la chaîne média : aujourd'hui seuls 42501/23514/40001
      le sont, `lib/adapters/supabase/media-repository.ts`) : « L'espace photos de l'offre gratuite de votre
      compte est plein. Passez à l'offre complète ou retirez des photos. »
-4. **Espace famille (`/owner`)**, FR/EN/ES : compteur « Hommages en préparation : n / 3 » (hommages gratuits
+4. **Espace famille (`/owner`)**, FR/EN/ES : compteur « Hommages gratuits en préparation : n sur 3 » (hommages gratuits
    non publiés, préparation en cours) ; échéances par hommage (déjà présentes, à traduire) ; encadré unique :
    « Publication gratuite de votre compte : disponible jusqu'au {date} pour **un** de vos hommages » / « déjà
    utilisée » / « terminée ».

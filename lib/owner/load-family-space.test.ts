@@ -107,7 +107,7 @@ describe("loadFamilySpace — outcomes (unchanged)", () => {
   it("an Owner with no tribute gets « none » with the publication status", async () => {
     nominal();
     listOwnedMemorials.mockResolvedValue([]);
-    expect(await loadFamilySpace()).toEqual({ status: "none", email: "famille@example.test", isOwner: true, publication: PUBLICATION });
+    expect(await loadFamilySpace()).toEqual({ status: "none", email: "famille@example.test", account: "user-1", isOwner: true, publication: PUBLICATION });
   });
 
   it("a failed tribute list gets « error », even when the other reads succeeded", async () => {

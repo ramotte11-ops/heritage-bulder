@@ -120,11 +120,6 @@
   composes: input from "./ui.module.css";
 }
 
-.timeInput {
-  composes: input from "./ui.module.css";
-  max-width: 10rem;
-}
-
 .actions {
   composes: actions from "./ui.module.css";
 }

@@ -16,11 +16,13 @@ export function GuestInvitation({
   language,
   ambiance,
   signInHref,
+  signedIn = false,
   suspended,
 }: {
   language: Language;
   ambiance: "light" | "dark";
   signInHref: string;
+  signedIn?: boolean;
   suspended: boolean;
 }) {
   const { end, arrival, pill, show, dismiss } = useInvitation({ watching: !suspended, proposes: true });
@@ -41,7 +43,7 @@ export function GuestInvitation({
       onClose={dismiss}
     >
       <WaitingLink className={styles.primary} href={signInHref} pendingLabel={translate(language, "common.pleaseWait")} data-publication-sign-in="">
-        {translate(language, "publish.signInToPublish")}
+        {translate(language, signedIn ? "publish.saveToPublish" : "publish.signInToPublish")}
       </WaitingLink>
     </FloatingInvitation>
   );

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { memoryIndexedDb } from "./indexed-db-test-double";
 import { describe, expect, it } from "vitest";
 import { createGuestDraft, type GuestDraftPhoto, type GuestDraftV2 } from "./guest-draft";
 import {
@@ -13,6 +14,7 @@ import {
   createIndexedDbGuestDraftV3Store,
   GuestDraftV3StorageError,
   GuestDraftV3Store,
+  isBlankGuestDraft,
   type GuestDraftMigrationSource,
   type GuestDraftV3DriverWriteResult,
   type GuestDraftV3StorageDriver,
@@ -89,10 +91,11 @@ interface MemoryDatabase {
   legacy: unknown | null;
   assets: Map<string, unknown>;
   assetWrites: number;
+  kept: Map<string, GuestDraftV3>;
 }
 
 function memoryDatabase(): MemoryDatabase {
-  return { current: null, previous: null, legacy: null, assets: new Map(), assetWrites: 0 };
+  return { current: null, previous: null, legacy: null, assets: new Map(), assetWrites: 0, kept: new Map() };
 }
 
 class MemoryDriver implements GuestDraftV3StorageDriver {
@@ -160,11 +163,35 @@ class MemoryDriver implements GuestDraftV3StorageDriver {
     return "saved";
   }
 
-  async clear() {
-    this.database.current = null;
-    this.database.previous = null;
-    this.database.legacy = null;
-    this.database.assets.clear();
+  private setAside() {
+    const current = this.database.current as GuestDraftV3 | null;
+    if (current !== null && !isBlankGuestDraft(current)) this.database.kept.set(current.draftId, current);
+  }
+  async startNew(draft: GuestDraftV3): Promise<GuestDraftV3DriverWriteResult> {
+    this.failIfRequested();
+    this.setAside();
+    this.database.current = structuredClone(draft);
+    return "saved";
+  }
+  async resume(draftId: string): Promise<GuestDraftV3DriverWriteResult> {
+    const kept = this.database.kept.get(draftId);
+    if (kept === undefined) return "conflict";
+    this.setAside();
+    this.database.kept.delete(draftId);
+    this.database.current = kept;
+    return "saved";
+  }
+  async claim(): Promise<GuestDraftV3DriverWriteResult> { return "conflict"; }
+  async readAll() { return structuredClone([this.database.current, this.database.previous, this.database.legacy, ...this.database.kept.values()]); }
+
+  async clear(draftId: string | null) {
+    if (draftId === null || (this.database.current as GuestDraftV3 | null)?.draftId === draftId) {
+      this.database.current = null;
+      this.database.previous = null;
+      this.database.legacy = null;
+    }
+    if (draftId !== null) this.database.kept.delete(draftId);
+    if (this.database.current === null && this.database.kept.size === 0) this.database.assets.clear();
   }
 }
 
@@ -395,7 +422,7 @@ describe("guest draft V3 media contract", () => {
   });
 
   it("fails safely when IndexedDB is unavailable", async () => {
-    const store = createIndexedDbGuestDraftV3Store(undefined);
+    const store = createIndexedDbGuestDraftV3Store(null, undefined);
     await expect(store.read()).resolves.toMatchObject({ status: "error", error: { code: "unavailable" } });
     await expect(store.save(v3Draft(), null)).resolves.toEqual({ ok: false, reason: "unavailable" });
   });
@@ -408,5 +435,155 @@ describe("V3 isolation boundaries", () => {
     const implementation = `${domain}\n${storage}`;
     expect(implementation).not.toMatch(/@supabase|lib\/supabase|fetch\s*\(|XMLHttpRequest|WebSocket/);
     expect(implementation).not.toMatch(/navigator\.storage\.persist|mediaId|memorialId|app\/builder|server action/i);
+  });
+});
+
+describe("UX-F (F09) — a new tribute never replaces the one already begun", () => {
+  const blank = (draftId: string) => {
+    const created = createGuestDraftV3({ draftId, transferKey: `${draftId}-key`, now: T1 });
+    if (!created.ok) throw new Error(created.reason);
+    return created.draft;
+  };
+
+  it("sets the started draft aside, whole, and opens a blank one", async () => {
+    const database = memoryDatabase();
+    database.current = v3Draft();
+    const store = new GuestDraftV3Store(new MemoryDriver(database));
+    expect(await store.startNew(blank("new"))).toEqual({ ok: true });
+    expect(await store.read()).toMatchObject({ status: "ready", draft: { draftId: "new", content: {}, language: null } });
+    expect(await store.listStarted()).toEqual([v3Draft()]);
+  });
+
+  it("migrates an earlier version first, so that it is set aside with its photos", async () => {
+    const database = memoryDatabase();
+    database.previous = v2Draft();
+    const store = new GuestDraftV3Store(new MemoryDriver(database));
+    expect(await store.startNew(blank("new"))).toEqual({ ok: true });
+    const [kept] = await store.listStarted();
+    expect(kept).toMatchObject({ draftId: "guest-v2", content: { hero: { displayName: "Ana" } } });
+    expect(kept.photos).toHaveLength(2);
+    expect(database.assets.size).toBe(2);
+  });
+
+  it("brings a kept draft back, and keeps the other one in its turn", async () => {
+    const database = memoryDatabase();
+    database.current = v3Draft();
+    await new GuestDraftV3Store(new MemoryDriver(database)).startNew({ ...blank("new"), content: v3Draft().content });
+    const store = new GuestDraftV3Store(new MemoryDriver(database));
+    expect(await store.resume("guest-v3")).toEqual({ ok: true });
+    expect(await store.read()).toMatchObject({ status: "ready", draft: v3Draft() });
+    expect((await store.listStarted()).map(({ draftId }) => draftId).sort()).toEqual(["guest-v3", "new"]);
+    expect(await store.resume("unknown")).toEqual({ ok: false });
+  });
+
+  it("a tab left on the previous tribute can neither read, write nor remove the new one", async () => {
+    const database = memoryDatabase();
+    database.current = v3Draft();
+    const older = new GuestDraftV3Store(new MemoryDriver(database));
+    await older.read();
+    await new GuestDraftV3Store(new MemoryDriver(database)).startNew(blank("new"));
+    expect(await older.read()).toMatchObject({ status: "error" });
+    expect(await older.addPhoto(prepared("late"), 0, T2)).toEqual({ ok: false, reason: "revision_conflict" });
+    await older.clear();
+    expect(database.current).toMatchObject({ draftId: "new" });
+  });
+
+  it("keeps nothing of a draft nobody answered", () => {
+    expect(isBlankGuestDraft(blank("a"))).toBe(true);
+    expect(isBlankGuestDraft({ ...blank("a"), content: { welcome: { status: "completed" }, hero: { displayName: null, photo: null } } })).toBe(true);
+    expect(isBlankGuestDraft(v3Draft())).toBe(false);
+    expect(isBlankGuestDraft({ ...blank("a"), photos: [{}] })).toBe(false);
+    expect(isBlankGuestDraft({ draftId: "damaged" })).toBe(false);
+  });
+});
+
+describe("UX-F (F09) — the drafts of one account are out of reach of another", () => {
+  const started = (draftId: string, displayName: string): GuestDraftV3 => {
+    const created = createGuestDraftV3({
+      draftId, transferKey: `${draftId}-key`, now: T0, language: "fr",
+      content: { hero: { displayName, birth: null, death: null, shortPhrase: null, photo: null } } as never,
+    });
+    if (!created.ok) throw new Error(created.reason);
+    return created.draft;
+  };
+  function browser() {
+    const factory = memoryIndexedDb();
+    return (account: string | null) => createIndexedDbGuestDraftV3Store(account, factory);
+  }
+  const names = async (store: GuestDraftV3Store) =>
+    (await store.listStarted()).map((draft) => (draft.content as { hero: { displayName: string } }).hero.displayName).sort();
+
+  it("B neither sees, resumes, writes nor removes what A began; A finds it whole, with its photo", async () => {
+    const open = browser();
+    const a = open("A");
+    await a.startNew(started("a1", "Rani"));
+    expect(await a.addPhoto(prepared("photo-a"), 0, T1)).toMatchObject({ ok: true });
+    await open("A").startNew(started("a2", "Jeanne"));
+
+    const b = open("B");
+    expect(await b.read()).toEqual({ status: "empty" });
+    expect(await names(b)).toEqual([]);
+    expect(await b.resume("a1")).toEqual({ ok: false });
+    await b.startNew(started("b1", "Louis"));
+    expect(await names(b)).toEqual(["Louis"]);
+    await b.clear();
+    expect(await b.read()).toEqual({ status: "empty" });
+
+    const back = open("A");
+    expect(await names(back)).toEqual(["Jeanne", "Rani"]);
+    expect(await back.resume("a1")).toEqual({ ok: true });
+    expect(await back.read()).toMatchObject({ status: "ready", draft: { draftId: "a1", photos: [{ localId: "photo-a" }] } });
+    expect(await back.readPhoto("photo-a")).toMatchObject({ ok: true });
+  });
+
+  it("a historical guest draft stays the guest's, seen by no account's workshop", async () => {
+    const open = browser();
+    await open(null).save(started("g", "Rani"), null);
+    for (const account of ["A", "B"]) {
+      expect(await open(account).read()).toEqual({ status: "empty" });
+      expect(await names(open(account))).toEqual([]);
+      await open(account).startNew(started(`new-${account}`, account));
+    }
+    expect(await names(open(null))).toEqual(["Rani"]);
+    expect(await open(null).read()).toMatchObject({ status: "ready", draft: { draftId: "g" } });
+  });
+
+  it("saved by A, the guest draft moves to A whole; an interrupted save is resumed by A alone", async () => {
+    const open = browser();
+    const olderTab = open(null);
+    await olderTab.save(started("g", "Rani"), null);
+    await olderTab.addPhoto(prepared("photo-g"), 0, T1);
+    await open("A").startNew(started("a1", "Jeanne"));
+
+    const saving = open(null);
+    await saving.read();
+    expect(await olderTab.isStillOpen()).toBe(true);
+    expect(await saving.claim("A")).toEqual({ ok: true });
+    expect(await olderTab.isStillOpen()).toBe(false);
+    expect(await saving.readPhoto("photo-g")).toMatchObject({ ok: true });
+    expect(await open(null).read()).toEqual({ status: "empty" });
+    expect(await open("B").read()).toEqual({ status: "empty" });
+    expect(await open("A").read()).toMatchObject({ status: "ready", draft: { draftId: "g" } });
+    expect(await names(open("A"))).toEqual(["Jeanne", "Rani"]);
+
+    // Saved: only that draft and its photo leave the browser.
+    await saving.clear();
+    expect(await names(open("A"))).toEqual(["Jeanne"]);
+    expect(await open("A").readPhoto("photo-g")).toMatchObject({ ok: false });
+  });
+
+  it("removing one draft leaves the photos every other scope holds", async () => {
+    const open = browser();
+    const [guest, a, b] = [open(null), open("A"), open("B")];
+    await guest.save(started("g", "Guest"), null);
+    await a.startNew(started("a1", "A"));
+    await b.startNew(started("b1", "B"));
+    await guest.addPhoto(prepared("pg"), 0, T1);
+    await a.addPhoto(prepared("pa"), 0, T1);
+    await b.addPhoto(prepared("pb"), 0, T1);
+    await b.clear();
+    expect(await guest.readPhoto("pg")).toMatchObject({ ok: true });
+    expect(await a.readPhoto("pa")).toMatchObject({ ok: true });
+    expect(await b.readPhoto("pb")).toMatchObject({ ok: false });
   });
 });

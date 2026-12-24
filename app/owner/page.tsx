@@ -152,6 +152,7 @@ export default async function OwnerPage(
       isOwner={space.status === "ready" || (space.status === "none" && space.isOwner)}
       publication={space.status === "error" ? UNKNOWN_OWNER_FREE_PUBLICATION_STATUS : space.publication}
       view={view}
+      account={space.status === "error" ? null : space.account}
       now={new Date()}
     />
   );

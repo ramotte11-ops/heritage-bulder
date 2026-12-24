@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState, type ComponentProps } from "react";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { PreviewPublication, PublishFromPreview, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
@@ -70,6 +70,12 @@ export interface PreviewPublicationPanelProps {
   keyConversionHref?: string;
   /** Another collection is being tried on: nothing is proposed meanwhile. */
   suspended?: boolean;
+  /**
+   * UX-F — the family asked to publish from outside the Preview: the
+   * publication is there at once, without the tribute to go through first.
+   * Leaving it before confirming returns to the screen it came from.
+   */
+  direct?: boolean;
 }
 
 const ERROR_KEYS = {
@@ -82,6 +88,14 @@ const ERROR_KEYS = {
 } as const;
 
 type StageMode = "offer" | "recap" | "verify" | "ready";
+
+/** The stage a first publication opens on; `null` when something must be said first. */
+function firstStage({ readiness, accessLevel, offerChoice }: PreviewPublication): StageMode | null {
+  if (readiness !== "publishable") return null;
+  if (accessLevel !== "avis" || offerChoice === undefined) return "recap";
+  const refused = offerChoice.free.eligibility !== "eligible" && offerChoice.complete.acquisition === "unavailable";
+  return refused ? null : "offer";
+}
 
 const STAGE_TITLE_ID = "publication-stage-title";
 
@@ -96,8 +110,11 @@ export function PreviewPublicationPanel({
   startCompleteCheckout,
   keyConversionHref,
   suspended = false,
+  direct = false,
 }: PreviewPublicationPanelProps) {
-  const [stage, setStage] = useState<StageMode | null>(null);
+  const [stage, setStage] = useState<StageMode | null>(() => (direct ? firstStage(publication) : null));
+  // Until the first answer of the server, or the stage left.
+  const [cameToPublish, setCameToPublish] = useState(stage !== null);
   const [pending, setPending] = useState(false);
   const [checkoutPending, setCheckoutPending] = useState(false);
   const checkoutInFlight = useRef(false);
@@ -121,12 +138,13 @@ export function PreviewPublicationPanel({
     if (stage === "offer") document.querySelector<HTMLButtonElement>("[data-offer-choose]:not(:disabled), [data-complete-checkout]:not(:disabled)")?.focus({ preventScroll: true });
   }, [stage]);
 
+  const leaveStage = useEffectEvent(() => closeStage());
   useEffect(() => {
     if (stage === null) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !inFlight.current && !checkoutInFlight.current) {
         event.stopPropagation();
-        setStage(null);
+        leaveStage();
       }
     };
     document.addEventListener("keydown", onKey, true);
@@ -152,7 +170,11 @@ export function PreviewPublicationPanel({
         ? republication === "ready"
         : readiness === "publishable" && refusal === null && outcome !== "hero_photo_required" && outcome !== "published" && outcome !== "already_published";
 
-  const { arrival, pill, end, show, dismiss } = useInvitation({ watching: !suspended && stage === null, proposes });
+  const { arrival, pill, end, show, dismiss } = useInvitation({
+    watching: !suspended && stage === null,
+    proposes,
+    shownAtOnce: direct && !cameToPublish,
+  });
 
   const published = outcome === "published" || outcome === "already_published" ||
     (readiness === "published" && republication === undefined);
@@ -246,6 +268,7 @@ export function PreviewPublicationPanel({
     inFlight.current = false;
     setPending(false);
     setOutcome(result);
+    if (result !== "email_unverified") setCameToPublish(false);
     // The answer to the family's own gesture, said at once.
     if (result !== "email_unverified") show();
     // T2-UX (UX-10) — one read of the Preview, to learn the public address
@@ -276,6 +299,7 @@ export function PreviewPublicationPanel({
   function closeStage() {
     if (checkoutInFlight.current) return;
     if (outcome === "email_unverified") setOutcome(null);
+    if (cameToPublish) return onBackToCreation();
     setStage(null);
   }
 
@@ -455,7 +479,7 @@ export function PreviewPublicationPanel({
   );
   const cancelButton = (
     <button type="button" className={styles.ghost} disabled={pending || checkoutPending} onClick={closeStage}>
-      {t("publish.cancel")}
+      {t(cameToPublish ? "common.back" : "publish.cancel")}
     </button>
   );
 

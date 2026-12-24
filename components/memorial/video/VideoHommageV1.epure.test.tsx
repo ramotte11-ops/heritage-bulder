@@ -12,7 +12,7 @@ vi.mock("next/font/google", () => ({
 }));
 
 const { VideoHommageV1 } = await import("./VideoHommageV1");
-const { VIDEO_EPURE_SPRIG, videoEpureMobileSceneHeight } = await import("@/config/video-epure-tokens");
+const { VIDEO_EPURE_SPRIG, VIDEO_EPURE_MOBILE_SCENE_HEIGHT } = await import("@/config/video-epure-tokens");
 
 afterEach(cleanup);
 
@@ -60,11 +60,11 @@ describe("13-L5 — Vidéo hommage, habillage Épure (même moteur)", () => {
     expect(buttons[2]!.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("sizes the Mobile scene by the number of videos in the scene (1240 / 1392 / 1536)", () => {
-    expect([1, 2, 3, 6].map(videoEpureMobileSceneHeight)).toEqual([1240, 1392, 1536, 1536]);
-    const { container } = render(<VideoHommageV1 items={THREE.slice(0, 2)} skinVariant="light" language="fr" dress="epure" />);
+  it.each([1, 2, 3])("keeps the Master's own Mobile height (1024 × 1536) with %i video(s) — UX-F", (count) => {
+    expect(VIDEO_EPURE_MOBILE_SCENE_HEIGHT).toBe(1536);
+    const { container } = render(<VideoHommageV1 items={THREE.slice(0, count)} skinVariant="light" language="fr" dress="epure" />);
     const scene = container.querySelector("[data-video-hommage] > div") as HTMLElement;
-    expect(scene.style.getPropertyValue("--video-epure-scene-h")).toBe("1392");
+    expect(scene.style.getPropertyValue("--video-epure-scene-h")).toBe("1536");
   });
 
   it("keeps « Voir plus de vidéos » under the scene from the fourth video, in the Épure selectors", () => {

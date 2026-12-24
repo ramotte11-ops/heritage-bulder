@@ -87,6 +87,37 @@
   color: var(--heritage-text-secondary);
 }
 
+/* UX-F — on a computer the head is one line: the logo, the save status, then
+   the navigation (`journey/JourneyEntry.module.css` places its own cells),
+   with the progress bar right under it. */
+@media (min-width: 60rem) {
+  .chrome {
+    display: grid;
+    grid-template-columns: minmax(14rem, auto) minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--heritage-space-lg);
+    padding-top: 0.5rem;
+  }
+
+  .chrome > * {
+    grid-column: 1 / -1;
+  }
+
+  .chrome > .head {
+    grid-area: 1 / 1;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    min-height: 2.75rem;
+    margin-bottom: 0.375rem;
+  }
+}
+
+@media (min-width: 75rem) {
+  .chrome {
+    grid-template-columns: 1fr var(--heritage-column-width) 1fr;
+  }
+}
+
 /* --- Reading column ------------------------------------------------------- */
 
 .frame {

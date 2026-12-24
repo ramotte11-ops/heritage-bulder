@@ -1,0 +1,9 @@
+/* Au-dessus de l'atelier masqué, qui reste monté : rien de saisi n'est perdu. */
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow: auto;
+  visibility: visible;
+  background: var(--heritage-surface-page);
+}

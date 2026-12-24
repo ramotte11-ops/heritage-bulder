@@ -102,15 +102,9 @@ export async function loadOrCreateGuestDraft({
   if (read.status === "ready") return read.draft;
   if (read.status !== "empty") throw readFailure(read);
 
-  const created = createGuestDraftV3({
-    draftId: createId(),
-    transferKey: createId(),
-    now: nowIso(now),
-  });
-  if (!created.ok) throw new GuestBuilderRuntimeError(created.reason);
-
-  const saved = await store.save(created.draft, null);
-  if (saved.ok) return created.draft;
+  const created = createBlankDraft(createId, now);
+  const saved = await store.save(created, null);
+  if (saved.ok) return created;
   if (saved.reason !== "revision_conflict") throw writeFailure(saved);
 
   // Another tab created the single active draft between read and create.
@@ -118,6 +112,27 @@ export async function loadOrCreateGuestDraft({
   if (concurrent.status === "ready") return concurrent.draft;
   if (concurrent.status === "empty") throw new GuestBuilderRuntimeError("revision_conflict");
   throw readFailure(concurrent);
+}
+
+function createBlankDraft(createId: () => string, now: (() => string) | undefined): GuestDraftV3 {
+  const created = createGuestDraftV3({ draftId: createId(), transferKey: createId(), now: nowIso(now) });
+  if (!created.ok) throw new GuestBuilderRuntimeError(created.reason);
+  return created.draft;
+}
+
+/** UX-F (F09) — « Créer un nouvel hommage »: always a blank path. A failure
+ * is said; it never falls back on the tribute already begun. */
+export async function startNewGuestDraft({
+  store,
+  createId,
+  now,
+}: Omit<LoadGuestDraftOptions, "store"> & {
+  store: { startNew(draft: GuestDraftV3): Promise<GuestDraftV3WriteResult> };
+}): Promise<GuestDraftV3> {
+  const created = createBlankDraft(createId, now);
+  const saved = await store.startNew(created);
+  if (!saved.ok) throw writeFailure(saved);
+  return created;
 }
 
 /** The shared Builder route, stopped immediately after T08/reveal. */

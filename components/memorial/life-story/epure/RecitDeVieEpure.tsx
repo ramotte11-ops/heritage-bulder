@@ -8,10 +8,10 @@ import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { readHero } from "@/lib/memorial/hero";
 import { resolveLifeStoryContent } from "@/lib/memorial/life-story-content";
-import { bindSpaceBeforePunctuation } from "@/lib/memorial/life-story-v2-typography";
 import { RECIT_EPURE_GEOMETRY as G, RECIT_EPURE_PAPER } from "@/config/recit-de-vie-epure-tokens";
 import { EpurePaper } from "@/components/memorial/epure/EpurePaper";
 import { EPURE_FONT_CLASSES } from "@/components/memorial/epure/epure-text";
+import { LifeStoryChapterText } from "../LifeStoryChapterText";
 import styles from "./RecitDeVieEpure.module.css";
 
 /**
@@ -87,7 +87,13 @@ export function RecitDeVieEpure({ content, language }: RecitDeVieEpureProps) {
                 <div className={styles.text}>
                   <h3 className={styles.chapterTitle}>{translate(language, CHAPTER_TITLE_KEY[matter.id])}</h3>
                   <span className={styles.accent} aria-hidden="true" />
-                  <p className={styles.body}>{bindSpaceBeforePunctuation(matter.displayText)}</p>
+                  <LifeStoryChapterText
+                    matter={matter}
+                    title={translate(language, CHAPTER_TITLE_KEY[matter.id])}
+                    language={language}
+                    tone="epure"
+                    className={styles.body}
+                  />
                 </div>
               </article>
             </div>

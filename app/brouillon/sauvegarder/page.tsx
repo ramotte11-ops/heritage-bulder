@@ -6,6 +6,7 @@ import {
   durableSaveLanguage,
 } from "@/components/builder/transfer/durable-save-language";
 import styles from "@/components/builder/transfer/DurableSave.module.css";
+import { GUEST_CREATION_HREF, SPACE_CREATION_HREF } from "@/lib/guest-draft/guest-entry";
 import { translate } from "@/lib/i18n/translate";
 import { getAuthenticatedUser } from "@/lib/supabase/session";
 
@@ -20,9 +21,12 @@ import { getAuthenticatedUser } from "@/lib/supabase/session";
 export default async function DurableSavePage({
   searchParams,
 }: {
-  searchParams: Promise<{ langue?: string | string[] }>;
+  searchParams: Promise<{ langue?: string | string[]; espace?: string | string[] }>;
 }) {
-  const language = durableSaveLanguage((await searchParams).langue);
+  const params = await searchParams;
+  const language = durableSaveLanguage(params.langue);
+  // UX-F (F09) — the draft comes from the account's own workshop.
+  const fromSpace = params.espace === "1";
   const user = await getAuthenticatedUser();
 
   return (
@@ -30,16 +34,16 @@ export default async function DurableSavePage({
       <BuilderBrand />
       <h1 className={styles.title}>{translate(language, "durableSave.title")}</h1>
       {user ? (
-        <GuestDraftTransfer accountEmail={user.email ?? ""} fallbackLanguage={language} />
+        <GuestDraftTransfer account={user.id} fromSpace={fromSpace} accountEmail={user.email ?? ""} fallbackLanguage={language} />
       ) : (
         <>
           <p className={styles.text}>{translate(language, "durableSave.intro")}</p>
           <p className={styles.text}><strong>{translate(language, "durableSave.sameBrowser")}</strong></p>
-          <DurableSaveForm language={language} />
+          <DurableSaveForm language={language} next={fromSpace ? SPACE_CREATION_HREF : undefined} />
         </>
       )}
       <div className={styles.actions}>
-        <WaitingLink className={styles.secondary} href="/creer" pendingLabel={translate(language, "common.pleaseWait")}>
+        <WaitingLink className={styles.secondary} href={fromSpace ? SPACE_CREATION_HREF : GUEST_CREATION_HREF} pendingLabel={translate(language, "common.pleaseWait")}>
           {translate(language, "durableSave.backToBuilder")}
         </WaitingLink>
       </div>

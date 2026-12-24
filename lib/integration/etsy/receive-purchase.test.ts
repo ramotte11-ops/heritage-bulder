@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { EntitlementRepository } from "@/lib/adapters/entitlement-repository";
 import type { Entitlement } from "@/types/entitlement";
+import { hashActivationKey, parseActivationKey } from "@/lib/entitlement/activation-key";
 import type { EtsyListingMapping } from "./listing-mapping";
 import { receiveEtsyPurchase } from "./receive-purchase";
 
@@ -401,6 +402,28 @@ describe("receiveEtsyPurchase — nothing personal crosses this boundary", () =>
     receiptPdfUrl: "https://etsy.example/receipt.pdf",
   };
 
+  /**
+   * The key and its hash are drawn at random: now and then they hold « 4242 »
+   * on their own. Each is first proven to be exactly the generated secret —
+   * nothing of the buyer can be inside it — then set apart, by its whole
+   * value. Everything else is still searched.
+   */
+  function hashOf(rawKey: string): string {
+    const parsed = parseActivationKey(rawKey);
+    if (!parsed.ok) throw new Error(`Not a generated activation key: ${parsed.reason}`);
+    return hashActivationKey(parsed.key);
+  }
+  function expectNoBuyerData(value: unknown, secret: string) {
+    const searched = JSON.stringify(value).replaceAll(JSON.stringify(secret), '"<secret>"');
+    for (const personal of Object.values(PII)) expect(searched).not.toContain(personal);
+  }
+
+  it("the search still finds a buyer's data next to the secret, and is not fooled by the secret", () => {
+    expect(() => expectNoBuyerData({ hash: "ab4242cd", other: "4242" }, "ab4242cd")).toThrow();
+    expect(() => expectNoBuyerData({ hash: "ab4242cd4242" }, "ab4242cd")).toThrow();
+    expectNoBuyerData({ hash: "ab4242cd" }, "ab4242cd");
+  });
+
   it("keeps buyer identity and payment data out of every result", async () => {
     const { repository: entitlementRepository } = uniqueIndexRepository();
 
@@ -420,23 +443,20 @@ describe("receiveEtsyPurchase — nothing personal crosses this boundary", () =>
       MAPPINGS,
     );
 
-    for (const result of [provisioned, retry, refused]) {
-      const serialised = JSON.stringify(result);
-      for (const value of Object.values(PII)) {
-        expect(serialised).not.toContain(value);
-      }
-    }
+    if (provisioned.status !== "provisioned") throw new Error("unreachable");
+    expect(hashOf(provisioned.rawActivationKey)).toMatch(/^[0-9a-f]{64}$/);
+    for (const result of [provisioned, retry, refused]) expectNoBuyerData(result, provisioned.rawActivationKey);
   });
 
   it("keeps buyer identity and payment data out of persistence too", async () => {
     const { repository: entitlementRepository, issueWithActivationKey } = uniqueIndexRepository();
 
-    await receiveEtsyPurchase({ entitlementRepository }, purchaseInput(PII), MAPPINGS);
+    const provisioned = await receiveEtsyPurchase({ entitlementRepository }, purchaseInput(PII), MAPPINGS);
+    if (provisioned.status !== "provisioned") throw new Error("unreachable");
 
-    const serialised = JSON.stringify(issueWithActivationKey.mock.calls[0][0]);
-    for (const value of Object.values(PII)) {
-      expect(serialised).not.toContain(value);
-    }
+    const persisted = issueWithActivationKey.mock.calls[0][0];
+    expect(persisted.activationKeyHash).toBe(hashOf(provisioned.rawActivationKey));
+    expectNoBuyerData(persisted, persisted.activationKeyHash);
     // No full Etsy payload is retained anywhere on the path: the domain
     // receives five fields and no more.
     expect(Object.keys(issueWithActivationKey.mock.calls[0][0]).sort()).toEqual([

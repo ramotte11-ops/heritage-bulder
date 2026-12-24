@@ -40,6 +40,7 @@ import {
   loadOrCreateGuestDraft,
   resolveGuestBuilderStage,
   saveGuestDraftLanguage,
+  startNewGuestDraft,
   type GuestBuilderDraftStore,
 } from "@/lib/guest-draft/guest-builder-runtime";
 import { createIndexedDbGuestDraftV3Store, type GuestDraftV3Store } from "@/lib/guest-draft/guest-draft-v3-store";
@@ -70,6 +71,7 @@ import {
   resolveGuestStepStates,
 } from "@/lib/guest-draft/guest-journey";
 import { readGuestArrival, type GuestArrival } from "@/lib/guest-draft/guest-arrival";
+import { asksForNewTribute, settleNewTribute } from "@/lib/guest-draft/guest-entry";
 import { readEntry } from "@/lib/builder/use-history-guard";
 import { isJourneyStarted } from "@/lib/builder/guided-flow/resume-welcome";
 import { offersAmbianceChoice } from "@/config/skins";
@@ -94,7 +96,7 @@ import { isLanguage, type Language } from "@/config/languages";
 
 type GuestBuilderStore = GuestBuilderDraftStore & Pick<
   GuestDraftV3Store,
-  "readPhoto" | "addPhoto" | "replacePhoto" | "updatePhotoPlacement" | "removePhoto"
+  "startNew" | "isStillOpen" | "readPhoto" | "addPhoto" | "replacePhoto" | "updatePhotoPlacement" | "removePhoto"
 >;
 
 type RuntimeState =
@@ -126,8 +128,11 @@ function showsReveal(draft: GuestDraftV3, view: NavigationState): boolean {
 }
 
 export interface GuestBuilderRuntimeProps {
+  /** UX-F (F09) — the account whose local drafts are opened (`/owner/creer`);
+   * `null`, the guest draft (`/creer`). The caller has verified it. */
+  account?: string | null;
   /** Injection points exist for deterministic browser-contract tests only. */
-  createStore?: () => GuestBuilderStore;
+  createStore?: (account: string | null) => GuestBuilderStore;
   createId?: () => string;
   now?: () => string;
   createObjectUrl?: (blob: Blob) => string;
@@ -153,8 +158,8 @@ function fallbackLanguage(): Language {
   return isLanguage(preferred) ? preferred : "fr";
 }
 
-function defaultCreateStore(): GuestBuilderStore {
-  return createIndexedDbGuestDraftV3Store();
+function defaultCreateStore(account: string | null): GuestBuilderStore {
+  return createIndexedDbGuestDraftV3Store(account);
 }
 
 function defaultCreateId(): string {
@@ -197,6 +202,7 @@ function defaultRevokeObjectUrl(url: string): void {
  * no production route imports this component.
  */
 export function GuestBuilderRuntime({
+  account = null,
   createStore = defaultCreateStore,
   createId = defaultCreateId,
   now = defaultNow,
@@ -225,10 +231,14 @@ export function GuestBuilderRuntime({
 
   useEffect(() => {
     let active = true;
-    const store = createStore();
+    const store = createStore(account);
     void (async () => {
       try {
-        const draft = await loadOrCreateGuestDraft({ store, createId, now });
+        const startNew = account !== null && asksForNewTribute();
+        const draft = startNew
+          ? await startNewGuestDraft({ store, createId, now })
+          : await loadOrCreateGuestDraft({ store, createId, now });
+        if (startNew && active) settleNewTribute();
         // UX-A — a reload comes back to the screen the family was on.
         // UX-B — a voluntary return to a started draft is welcomed first.
         // Reloaded, the welcome stays too: its history entry says so.
@@ -278,7 +288,7 @@ export function GuestBuilderRuntime({
         heroReadUrlRef.current = null;
       }
     };
-  }, [createId, createObjectUrl, createStore, now, readArrival, revokeObjectUrl]);
+  }, [account, createId, createObjectUrl, createStore, now, readArrival, revokeObjectUrl]);
 
   const releasePreview = useCallback(() => {
     previewSessionRef.current?.release();
@@ -344,6 +354,21 @@ export function GuestBuilderRuntime({
   }, [releasePreview, show]);
 
   const store = runtime.status === "ready" ? runtime.store : null;
+
+  // UX-F (F09) — an older tab of the guest draft, once an account has taken
+  // it: its page no longer shows it to whoever comes next.
+  useEffect(() => {
+    if (account !== null || store === null) return;
+    const shown = () => {
+      if (document.visibilityState === "visible") void store.isStillOpen().then((open) => open || reload());
+    };
+    document.addEventListener("visibilitychange", shown);
+    window.addEventListener("pageshow", shown);
+    return () => {
+      document.removeEventListener("visibilitychange", shown);
+      window.removeEventListener("pageshow", shown);
+    };
+  }, [account, reload, store]);
   const persist = useCallback<DraftSaveTransport>(async (content, expectedRevision) => {
     if (store === null) throw new GuestBuilderRuntimeError("unavailable");
     const transport = createGuestDraftSaveTransport({
@@ -434,6 +459,8 @@ export function GuestBuilderRuntime({
   }
 
   const { draft, view, welcome } = runtime;
+  // UX-F — a family that has its account: no word invites it to create one.
+  const fromSpace = account !== null;
   // QG 003 — never an empty screen: a step that cannot render shows the
   // recovery screen, whose one action reopens the Hero where it can.
   const recover = (
@@ -481,7 +508,7 @@ export function GuestBuilderRuntime({
         <ResumeWelcome
           progress={guestHeroStepProgress(draft)}
           name={readHero(draft.content).displayName}
-          ownerSpace={false}
+          ownerSpace={fromSpace}
         />
       );
     }
@@ -739,7 +766,7 @@ export function GuestBuilderRuntime({
         // publication stages remain outside QG 003.
         return (
           <div data-guest-builder-pending="post-reveal">
-            <GuidedFlowPause language={draft.language!} progress={guestHeroStepProgress(draft)} ownerSpace={false} />
+            <GuidedFlowPause language={draft.language!} progress={guestHeroStepProgress(draft)} ownerSpace={fromSpace} />
           </div>
         );
     }
@@ -768,7 +795,8 @@ export function GuestBuilderRuntime({
           language={draft.language}
           loadPreview={loadPreview}
           onClosed={previewClosed}
-          signInHref={draft.language !== null ? durableSaveHref(draft.language) : undefined}
+          signInHref={draft.language !== null ? durableSaveHref(draft.language, fromSpace) : undefined}
+          signedInFamily={fromSpace}
           openOnArrival={view.claim.preview && view.revising !== "reveal" && previewAvailable}
           localJourney={journey !== null && draft.language !== null
             ? (content) => (
@@ -794,7 +822,7 @@ export function GuestBuilderRuntime({
             : undefined}
           // QG 008 Lot 2 — the durable save, offered from the first
           // question after the language (never before: nothing to save).
-          footer={draft.language !== null ? <GuestDurableSaveEntry language={draft.language} /> : null}
+          footer={draft.language !== null ? <GuestDurableSaveEntry language={draft.language} fromSpace={fromSpace} /> : null}
         >
           {keyedScreen}
         </BuilderPreviewHost>

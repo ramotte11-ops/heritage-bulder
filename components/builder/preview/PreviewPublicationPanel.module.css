@@ -68,6 +68,39 @@
   cursor: progress;
 }
 
+/* UX-F — « Publier » and what goes with it, at the end of the path. */
+a.primary {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.beside {
+  composes: raised from "../../feedback/living.module.css";
+  border: 1px solid var(--heritage-border-field);
+  border-radius: var(--heritage-radius-control);
+  padding: 0.625rem 1.25rem;
+  background: transparent;
+  color: var(--heritage-text-primary);
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 600;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.beside:hover:not(:disabled) {
+  border-color: var(--heritage-border-selected);
+}
+
+.beside:disabled {
+  cursor: progress;
+}
+
+.beside:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
 .secondary {
   composes: living from "../../feedback/living.module.css";
   background: none;

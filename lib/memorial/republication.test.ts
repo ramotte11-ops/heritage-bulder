@@ -1,3 +1,9 @@
+import {
+  commitPersonSheet,
+  writeLegacyFieldText,
+  writeLovedThingsFieldText,
+  writePersonWordsFieldText,
+} from "@/lib/builder/guided-flow/person-sheet-step";
 import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MemorialContent } from "@/types/memorial";
@@ -38,7 +44,29 @@ function fixture(
 const change = (content: MemorialContent, key: string, value: unknown): MemorialContent =>
   ({ ...content, [key]: value }) as MemorialContent;
 
+/** UX-F — no limit of its own on a chapter: line breaks, a very long word, emoji included. */
+const LONG_STORY = `  ${"Elle aimait la mer, le vent et les longues tablées. ".repeat(400)}\n\n${"x".repeat(3000)} 🌊 Fin.`;
+
 describe("republication plan", () => {
+  it("UX-F — a very long récit is published again whole, never shortened", () => {
+    const basis = fixture();
+    let draft = basis.draft;
+    for (const write of [writePersonWordsFieldText, writeLovedThingsFieldText, writeLegacyFieldText]) {
+      const written = write(draft, LONG_STORY.trim());
+      if (!written.ok) throw new Error(written.reason);
+      draft = written.content;
+    }
+    const committed = commitPersonSheet(draft);
+    if (!committed.ok) throw new Error(committed.reason);
+    for (const accessLevel of ["avis", "complet"] as const) {
+      const plan = planRepublication({ ...basis, accessLevel, draft: committed.content });
+      expect(plan?.state).toBe("ready");
+      for (const key of ["personWords", "lovedThings", "legacy"]) {
+        expect((plan!.content as Record<string, unknown>)[key]).toEqual({ text: LONG_STORY.trim() });
+      }
+    }
+  });
+
   it("detects changes to the récit, a confirmed avis, and confirmed traditions", () => {
     const basis = fixture();
     const raw = basis.draft as Record<string, Record<string, unknown>>;

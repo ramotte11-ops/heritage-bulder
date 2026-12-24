@@ -17,7 +17,7 @@ interface GuidedFlowPauseProps {
    * the surrounding `BuilderPreviewHost` places in the chrome. */
   ownerSpace?: boolean;
   /** QG 008 Lot 3 — the authenticated Builder: the resting screen leads to
-   * the private Preview first (where « Publier » lives). */
+   * the private Preview as well. */
   openPreview?: boolean;
 }
 
@@ -48,7 +48,8 @@ export function GuidedFlowPause({ language, progress, ownerSpace = true, openPre
         <h1 className={styles.title}>{translate(language, "flowPause.title")}</h1>
         {ownerSpace && <p className={styles.body}>{translate(language, "flowPause.body")}</p>}
       </div>
-      {openPreview && <PausePreviewCta />}
+      {/* UX-F — « Publier », wherever the host can publish or lead to it. */}
+      <PausePreviewCta preview={openPreview} />
       {/* Chef 03 / O05 — go through every answer again, in order. */}
       <FullReviewEntry />
 

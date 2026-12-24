@@ -30,10 +30,12 @@ import { buildFamilyTributes, type FamilyTribute } from "./family-space";
 export type FamilySpace =
   | { status: "visitor" }
   | { status: "error"; email: string | null }
-  | { status: "none"; email: string | null; isOwner: boolean; publication: OwnerFreePublicationStatus }
+  | { status: "none"; email: string | null; account: string | null; isOwner: boolean; publication: OwnerFreePublicationStatus }
   | {
       status: "ready";
       email: string | null;
+      /** The session's own account id (Auth), never the Owner's. */
+      account: string | null;
       actor: HeritageActor;
       publication: OwnerFreePublicationStatus;
       tributes: FamilyTribute[];
@@ -51,10 +53,11 @@ export async function loadFamilySpace(): Promise<FamilySpace> {
 
   if (actor.audience === "visitor") return { status: "visitor" };
   const email = actor.identity?.email ?? null;
+  const account = actor.identity?.id ?? null;
 
   const gate = requireOwner(actor);
   if (gate.status !== "granted") {
-    return { status: "none", email, isOwner: false, publication: UNKNOWN_OWNER_FREE_PUBLICATION_STATUS };
+    return { status: "none", email, account, isOwner: false, publication: UNKNOWN_OWNER_FREE_PUBLICATION_STATUS };
   }
 
   // Mission 04-G / L1.2 — once the Owner gate is granted, the three reads
@@ -83,7 +86,7 @@ export async function loadFamilySpace(): Promise<FamilySpace> {
   }
 
   const memorials = memorialsRead.value;
-  if (memorials.length === 0) return { status: "none", email, isOwner: true, publication };
+  if (memorials.length === 0) return { status: "none", email, account, isOwner: true, publication };
 
   const repository = new SupabaseFamilySpaceRepository(client.value);
   // Statuses, years and photo references are an enrichment of the list:
@@ -101,6 +104,7 @@ export async function loadFamilySpace(): Promise<FamilySpace> {
   return {
     status: "ready",
     email,
+    account,
     actor,
     publication,
     tributes: buildFamilyTributes(memorials, details),

@@ -439,11 +439,12 @@ export default async function BuilderMemorialPage({
   }
   const journeyLocks = lockedJourneyScreens({ status, ceremonyAnnounced });
   // UX-B — a voluntary return (the family space's links): the welcome, once
-  // something has been answered. Read here because it alone needs to know
-  // whether a published tribute holds changes to publish.
+  // something has been answered.
   const returning = query.reprise === "1";
-  const unpublishedChanges =
-    returning && status === "published" ? await hasUnpublishedChanges(access.memorialId, access.ownerId) : null;
+  // Whether a published tribute holds changes to publish: read only for the
+  // welcome and the end of the path, which propose to publish them (UX-F).
+  const readUnpublishedChanges = async () =>
+    status === "published" && (await hasUnpublishedChanges(access.memorialId, access.ownerId)) === true;
   const memorialSkinVariant = resumed.memorial.skinVariant;
   const memorialSkinId = resumed.memorial.skin;
   const saveVisibility = saveSectionVisibilityAction.bind(null, access.memorialId);
@@ -497,6 +498,8 @@ export default async function BuilderMemorialPage({
     available: boolean,
     journeyContent: MemorialContent | null = null,
     shown: NavigationState = resolveNavigation({ content: initialDraft.content, locks: journeyLocks }, HOME),
+    /** Only the return welcome and the end of the path show the tribute's stage. */
+    unpublishedChanges: boolean | null = null,
   ) {
     const { revising } = shown;
     const progressOf = (content: MemorialContent) => heroStepProgress(content, readHero(content));
@@ -529,8 +532,10 @@ export default async function BuilderMemorialPage({
                   ...journeySnapshot,
                   states: resolveStepStates(journeyContent, { locks: journeyLocks }),
                   ambianceChoice: offersAmbianceChoice(memorialSkinId),
-                  // Only the welcome shows it: elsewhere the changes to publish are not read.
-                  ...(returning ? { stage: resolveTributeStage(status, journeySnapshot.current, unpublishedChanges === true) } : {}),
+                  // Elsewhere, the changes to publish are not read.
+                  ...(unpublishedChanges === null
+                    ? {}
+                    : { stage: resolveTributeStage(status, journeySnapshot.current, unpublishedChanges) }),
                   progressCredit: journeyLocks.length === 0
                     ? 0
                     : progressOf(routingContent(journeyContent, journeyLocks)) - progressOf(journeyContent),
@@ -879,7 +884,7 @@ export default async function BuilderMemorialPage({
       : resolveNavigation(navigationContext, { ...HOME, section: asked.reviewingSection, preview: asked.claim.preview });
 
   /** The Guided Flow's resting screen (see the end of this route). */
-  const showPause = (content: MemorialContent) =>
+  const showPause = async (content: MemorialContent) =>
     withPreview(
       <GuidedFlowPause
         language={language}
@@ -890,6 +895,7 @@ export default async function BuilderMemorialPage({
       previewAvailable(content),
       content,
       normalRoute,
+      await readUnpublishedChanges(),
     );
 
   /** The current screen of the normal route, wrapped.
@@ -937,8 +943,14 @@ export default async function BuilderMemorialPage({
         />,
         previewAvailable(content),
         content,
+        undefined,
+        await readUnpublishedChanges(),
       );
     }
+    // UX-F — nothing answered yet: this is a creation, not a return. The
+    // address says so before the first question, or the welcome would come
+    // in place of the second one.
+    redirect(builderPath);
   }
 
   // UX-A — a position out of the normal progression: one answer, a whole

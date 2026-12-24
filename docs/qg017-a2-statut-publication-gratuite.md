@@ -64,7 +64,7 @@ héritée, un renouvellement à 12 mois ou une dérogation étaient donc mal aff
 | `expired` | Le délai de publication gratuite de votre compte est écoulé. | Your account's free publication period has ended. | El plazo de publicación gratuita de su cuenta ha terminado. |
 | + `renewsAt` (used / expired) | Une nouvelle publication gratuite sera possible à partir du {date}. | A new free publication will be possible from {date}. | Será posible una nueva publicación gratuita a partir del {date}. |
 | `unknown` | Chaque compte dispose d'une publication gratuite par période de 12 mois. | Each account has one free publication per 12-month period. | Cada cuenta dispone de una publicación gratuita por periodo de 12 meses. |
-| compteur | Hommages en préparation : {n} / {max} | Tributes in preparation: {n} / {max} | Homenajes en preparación: {n} / {max} |
+| compteur (UX-F : gratuits seulement) | Hommages gratuits en préparation : {n} sur {max}. Vos hommages Premium ne sont pas comptés. | Free tributes in preparation: {n} of {max}. Your Premium tributes are not counted. | Homenajes gratuitos en preparación: {n} de {max}. Sus homenajes Premium no se cuentan. |
 | par hommage | Publication gratuite possible jusqu'au {date} | Free publication possible until {date} | Publicación gratuita posible hasta el {date} |
 
 6. **Tests applicatifs** : mapping et fermeture par défaut de l'adaptateur ; rendu des 4 états (avec et sans

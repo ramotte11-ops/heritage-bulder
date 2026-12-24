@@ -31,7 +31,19 @@
 
 ## « Créer un nouvel hommage »
 
-Lien vers `/creer` (Builder invité). Vérifié : `/creer` **reprend** l'unique brouillon local du navigateur, il ne
+**Depuis UX-F (F09)**, le lien est `/owner/creer?nouveau=1` : l'atelier du compte, derrière la session comme tout
+`/owner`. Il ouvre toujours un parcours vierge ; le brouillon déjà commencé par ce compte est mis de côté, entier.
+
+- **Un compartiment par compte** dans l'IndexedDB du navigateur (clés `account:<id>:…`) : un compte ne voit, ne
+  reprend, n'enregistre ni ne supprime les brouillons d'un autre. Ce n'est pas un chiffrement : une personne qui
+  inspecte le stockage du navigateur avec des outils techniques peut toujours le lire.
+- **Le brouillon invité** (clés historiques, `/creer`) n'appartient à aucun compte. L'espace famille signale sa
+  présence sans son nom. Il passe au compte affiché quand la famille confirme son enregistrement, jamais avant.
+- **Pages gardées par le navigateur** (ancien onglet, Retour) : l'atelier redemande quel compte est connecté
+  (`/owner/creer/compte`) et se masque jusqu'à la réponse. Le serveur refuse un enregistrement confirmé sur une page
+  affichée pour un autre compte.
+
+Avant UX-F : lien vers `/creer` (Builder invité). Vérifié : `/creer` **reprend** l'unique brouillon local du navigateur, il ne
 le remplace jamais ; ce brouillon n'est effacé qu'après un transfert réussi (`run-guest-draft-transfer.ts`).
 Un brouillon local non sauvegardé ne peut donc pas être écrasé : la famille le retrouve tel quel.
 À la limite officielle du compte (`activeFreeDrafts ≥ maxFreeDrafts`), l'entrée est désactivée et expliquée ;

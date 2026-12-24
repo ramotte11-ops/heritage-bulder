@@ -36,9 +36,14 @@ import { getAuthenticatedUser } from "@/lib/supabase/session";
  * which re-authorize the owner of the memorial on every call.
  */
 
-async function sessionIdentity(): Promise<AuthenticatedIdentity | null> {
+/**
+ * `shownAccount` (UX-F, F09) only ever narrows: the draft leaves the browser
+ * for the account the family saw on its screen, never for another one signed
+ * in since from another tab.
+ */
+async function sessionIdentity(shownAccount?: unknown): Promise<AuthenticatedIdentity | null> {
   const user = await getAuthenticatedUser();
-  if (!user) return null;
+  if (!user || (shownAccount !== undefined && shownAccount !== user.id)) return null;
   return {
     id: user.id,
     email: user.email,
@@ -95,12 +100,12 @@ const saveTransferredContent: SaveTransferredContent = async ({ memorialId, cont
 };
 
 /** QG 017 — read-only: the deadlines a save would give, before « Continuer ». */
-export async function previewGuestDraftSaveAction(rawDraft: unknown): Promise<PreviewGuestSaveResult> {
-  return previewGuestDraftSave(deps(), await sessionIdentity(), rawDraft);
+export async function previewGuestDraftSaveAction(rawDraft: unknown, shownAccount: string): Promise<PreviewGuestSaveResult> {
+  return previewGuestDraftSave(deps(), await sessionIdentity(shownAccount ?? null), rawDraft);
 }
 
-export async function beginGuestDraftTransferAction(rawDraft: unknown): Promise<StartGuestTransferResult> {
-  return startGuestDraftTransfer(deps(), await sessionIdentity(), rawDraft);
+export async function beginGuestDraftTransferAction(rawDraft: unknown, shownAccount: string): Promise<StartGuestTransferResult> {
+  return startGuestDraftTransfer(deps(), await sessionIdentity(shownAccount ?? null), rawDraft);
 }
 
 export async function recordGuestTransferPhotoAction(
@@ -115,6 +120,6 @@ export async function recordGuestTransferPhotoAction(
   return recordGuestTransferPhoto(deps(), await sessionIdentity(), { transferKey, localId, mediaId, purpose });
 }
 
-export async function commitGuestDraftTransferAction(rawDraft: unknown): Promise<CommitGuestTransferResult> {
-  return commitGuestDraftTransfer({ ...deps(), saveContent: saveTransferredContent }, await sessionIdentity(), rawDraft);
+export async function commitGuestDraftTransferAction(rawDraft: unknown, shownAccount: string): Promise<CommitGuestTransferResult> {
+  return commitGuestDraftTransfer({ ...deps(), saveContent: saveTransferredContent }, await sessionIdentity(shownAccount ?? null), rawDraft);
 }

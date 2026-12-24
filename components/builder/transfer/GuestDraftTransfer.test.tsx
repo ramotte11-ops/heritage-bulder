@@ -34,13 +34,18 @@ vi.mock("@/app/brouillon/reprise/actions", () => ({
 const { signOutGuestDraftAccountAction } = vi.hoisted(() => ({ signOutGuestDraftAccountAction: vi.fn() }));
 vi.mock("@/app/brouillon/reprise/change-account-action", () => ({ signOutGuestDraftAccountAction }));
 
-const { read, readPhoto, clear } = vi.hoisted(() => ({
+const { read, readPhoto, clear, claim, opened } = vi.hoisted(() => ({
+  claim: vi.fn(),
+  opened: vi.fn(),
   read: vi.fn(),
   readPhoto: vi.fn(),
   clear: vi.fn(),
 }));
 vi.mock("@/lib/guest-draft/guest-draft-v3-store", () => ({
-  createIndexedDbGuestDraftV3Store: () => ({ read, readPhoto, clear }),
+  createIndexedDbGuestDraftV3Store: (account: string | null) => {
+    opened(account);
+    return { read, readPhoto, clear, claim };
+  },
 }));
 
 vi.mock("@/app/builder/[memorialId]/media-actions", () => ({
@@ -72,6 +77,8 @@ beforeEach(() => {
   read.mockResolvedValue({ status: "ready", draft: transferableDraft({ galleryCount: 0 }) });
   readPhoto.mockResolvedValue({ ok: true, asset: guestAsset(HERO_LOCAL_ID) });
   clear.mockResolvedValue(undefined);
+  claim.mockResolvedValue({ ok: true });
+  window.history.replaceState(null, "", "/brouillon/reprise");
   previewGuestDraftSaveAction.mockResolvedValue(CREATE_PREVIEW);
   beginGuestDraftTransferAction.mockResolvedValue({
     status: "ready",
@@ -95,12 +102,12 @@ afterEach(cleanup);
 
 describe("GuestDraftTransfer — QG 017 preflight", () => {
   it("shows the account and real create preview, and sends nothing before Continue", async () => {
-    render(<GuestDraftTransfer accountEmail="famille@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
 
     expect(await screen.findByText(/Compte connecté : famille@example\.test/)).toBeTruthy();
-    expect(screen.getByText(/Cet hommage sera conservé jusqu'au 29 décembre 2026/)).toBeTruthy();
+    expect(await screen.findByText(/Cet hommage sera conservé jusqu'au 29 décembre 2026/)).toBeTruthy();
     expect(screen.getByText(/publier gratuitement un de vos hommages jusqu'au 24 novembre 2026/)).toBeTruthy();
-    expect(screen.getByText("Hommages en préparation : 2 / 3")).toBeTruthy();
+    expect(screen.getByText("Hommages gratuits en préparation : 2 sur 3")).toBeTruthy();
     expect(beginGuestDraftTransferAction).not.toHaveBeenCalled();
     expect(clear).not.toHaveBeenCalled();
 
@@ -111,12 +118,12 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
   });
 
   it.each([
-    [0, "Hommages en préparation : 1 / 3"],
-    [1, "Hommages en préparation : 2 / 3"],
-    [2, "Hommages en préparation : 3 / 3"],
+    [0, "Hommages gratuits en préparation : 1 sur 3"],
+    [1, "Hommages gratuits en préparation : 2 sur 3"],
+    [2, "Hommages gratuits en préparation : 3 sur 3"],
   ])("previews the first, second and third draft (%i already active)", async (activeFreeDrafts, expected) => {
     previewGuestDraftSaveAction.mockResolvedValue({ ...CREATE_PREVIEW, activeFreeDrafts });
-    render(<GuestDraftTransfer accountEmail="famille@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
 
     expect(await screen.findByText(expected)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continuer" })).toBeTruthy();
@@ -132,9 +139,9 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
       freePublishUntil: null,
       freeDraftUntil: null,
     });
-    render(<GuestDraftTransfer accountEmail="famille@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
 
-    expect(await screen.findByText(/déjà 3 hommages en préparation/)).toBeTruthy();
+    expect(await screen.findByText(/déjà 3 hommages gratuits en préparation/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Continuer" })).toBeNull();
     expect(screen.getByRole("link", { name: "Ouvrir l'hommage enregistré" }).getAttribute("href")).toBe("/owner?langue=fr");
     expect(beginGuestDraftTransferAction).not.toHaveBeenCalled();
@@ -143,7 +150,7 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
 
   it("keeps a refused preview local and offers a retry", async () => {
     previewGuestDraftSaveAction.mockResolvedValue({ status: "refused" });
-    render(<GuestDraftTransfer accountEmail="famille@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
 
     expect(await screen.findByText(/conservé uniquement dans ce navigateur/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Réessayer" })).toBeTruthy();
@@ -166,7 +173,7 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
       created: false,
       pending: [],
     });
-    render(<GuestDraftTransfer accountEmail="famille@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
 
     await waitFor(() => expect(beginGuestDraftTransferAction).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: "Continuer" })).toBeNull();
@@ -174,7 +181,7 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
   });
 
   it("changes account with a local sign-out and never clears the guest draft", async () => {
-    render(<GuestDraftTransfer accountEmail="famille@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
     await screen.findByRole("button", { name: "Changer de compte" });
 
     fireEvent.click(screen.getByRole("button", { name: "Changer de compte" }));
@@ -189,17 +196,17 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
       status: "ready",
       draft: transferableDraft({ galleryCount: 0, language: "es" }),
     });
-    render(<GuestDraftTransfer accountEmail="familia@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="familia@example.test" />);
 
     expect(await screen.findByText(/Cuenta conectada: familia@example\.test/)).toBeTruthy();
-    expect(screen.getByText("Homenajes en preparación: 2 / 3")).toBeTruthy();
+    expect(await screen.findByText("Homenajes gratuitos en preparación: 2 de 3")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cambiar de cuenta" })).toBeTruthy();
   });
 
   it("keeps the local draft when the transfer fails", async () => {
     beginGuestDraftTransferAction.mockRejectedValue(new Error("network"));
-    render(<GuestDraftTransfer accountEmail="famille@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
     fireEvent.click(await screen.findByRole("button", { name: "Continuer" }));
 
     expect(await screen.findByText(/toujours conservé sur ce navigateur/)).toBeTruthy();
@@ -217,11 +224,43 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
       pending: [{ localId: HERO_LOCAL_ID, purpose: "hero" }],
     });
     uploadAuthenticatedGalleryPhoto.mockRejectedValue(new MediaActionError("storage_budget_reached"));
-    render(<GuestDraftTransfer accountEmail="famille@example.test" />);
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
     fireEvent.click(await screen.findByRole("button", { name: "Continuer" }));
 
     expect(await screen.findByText(/L'espace photos de l'offre gratuite de votre compte est plein/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("HD507");
     expect(clear).not.toHaveBeenCalled();
+  });
+});
+
+describe("UX-F (F09) — one account, one draft", () => {
+  it("the guest draft becomes the account's as soon as its save has begun, and only then", async () => {
+    beginGuestDraftTransferAction.mockResolvedValueOnce({ status: "active_draft_exists", memorialId: null });
+    const { unmount } = render(<GuestDraftTransfer account="account-a" accountEmail="a@example.test" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continuer" }));
+    await waitFor(() => expect(beginGuestDraftTransferAction).toHaveBeenCalledOnce());
+    expect(claim).not.toHaveBeenCalled();
+    unmount();
+
+    commitGuestDraftTransferAction.mockRejectedValueOnce(new Error("offline"));
+    render(<GuestDraftTransfer account="account-a" accountEmail="a@example.test" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continuer" }));
+    await waitFor(() => expect(claim).toHaveBeenCalledExactlyOnceWith("account-a"));
+    const back = await screen.findByRole("link", { name: /Revenir à mon hommage/ });
+    expect(back.getAttribute("href")).toBe("/owner/creer");
+    expect(screen.queryByRole("button", { name: "Changer de compte" })).toBeNull();
+    expect(window.location.search).toContain("espace=1");
+    expect(clear).not.toHaveBeenCalled();
+  });
+
+  it("from the account's workshop, opens that account's draft and names it to the server at each step", async () => {
+    render(<GuestDraftTransfer account="account-b" fromSpace accountEmail="b@example.test" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continuer" }));
+    await waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    expect(new Set(opened.mock.calls.flat())).toEqual(new Set(["account-b"]));
+    for (const action of [previewGuestDraftSaveAction, beginGuestDraftTransferAction, commitGuestDraftTransferAction]) {
+      expect(action.mock.calls.every(([, account]) => account === "account-b")).toBe(true);
+    }
+    expect(claim).not.toHaveBeenCalled();
   });
 });

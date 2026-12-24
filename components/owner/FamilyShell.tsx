@@ -4,14 +4,14 @@ import { signOut } from "@/app/auth/actions";
 import { inter, playfairDisplay } from "@/components/builder/fonts";
 import type { Language } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
-import { ChevronIcon, SprigOrnament, TornCornerOrnament, UserIcon } from "./FamilyIcons";
+import { ChevronIcon, UserIcon } from "./FamilyIcons";
 import { SignOutSubmit } from "./SignOutSubmit";
 import styles from "./FamilySpace.module.css";
 
 /**
- * Espace famille — le cadre commun des pages de l'espace : papier ivoire
- * du Builder, logo HERITAGE Hommage et son filet bicolore, « Mon compte »,
- * titre au rameau, coin de papier bordeaux. Aucune donnée, aucune décision :
+ * Espace famille — le cadre commun des pages de l'espace, dans
+ * l'identité de l'atelier de création (UX-F : même portée de jetons,
+ * `styles/tokens/builder.css`) : logo, « Mon compte », titre. Aucune donnée, aucune décision :
  * la page qui l'utilise a déjà résolu la session.
  *
  * « Mon compte » est un `<details>` natif : il s'ouvre sans JavaScript et
@@ -35,14 +35,13 @@ export function FamilyShell({
   children: ReactNode;
 }) {
   return (
-    <main className={`${styles.space} ${playfairDisplay.variable} ${inter.variable}`} lang={language}>
+    <main data-heritage-builder="" className={`${styles.space} ${playfairDisplay.variable} ${inter.variable}`} lang={language}>
       <div className={styles.frame}>
         <header className={styles.header}>
           <Link href={homeHref} className={styles.brand}>
             <p className={styles.wordmark}>HERITAGE</p>
             <p className={styles.wordmarkSub}>Hommage</p>
           </Link>
-          <span className={styles.brandRule} aria-hidden="true" />
 
           {email ? (
             <details className={styles.account} data-family-account="">
@@ -66,14 +65,10 @@ export function FamilyShell({
         </header>
 
         <h1 className={styles.title}>{title}</h1>
-        <div className={styles.titleRule} aria-hidden="true">
-          <SprigOrnament className={styles.sprig} />
-        </div>
         {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
 
         {children}
       </div>
-      <TornCornerOrnament className={styles.corner} />
     </main>
   );
 }

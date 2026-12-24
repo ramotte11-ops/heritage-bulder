@@ -5,6 +5,7 @@ import type { TributeStage } from "@/lib/builder/guided-flow/tribute-stage";
 import { resolveJourney, type JourneySnapshot } from "@/lib/builder/guided-flow/journey";
 import { throughA02, throughA03 } from "@/lib/memorial/assembly/test-fixtures";
 import { translate } from "@/lib/i18n/translate";
+import type { PreviewEntryState } from "../preview/BuilderPreviewHost";
 import type { MemorialContent } from "@/types/memorial";
 
 const { push, replace, refresh } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
@@ -28,12 +29,13 @@ const FINISHED = (() => {
   } as unknown as MemorialContent;
 })();
 const open = vi.fn();
+const start = vi.fn();
 
-function show(content: MemorialContent, stage: TributeStage, options: { ownerSpace?: boolean; preview?: boolean; photoMissing?: boolean } = {}) {
+function show(content: MemorialContent, stage: TributeStage, options: { ownerSpace?: boolean; preview?: boolean; photoMissing?: boolean; publication?: PreviewEntryState["publication"]; publishedNow?: boolean } = {}) {
   const snapshot: JourneySnapshot = { ...resolveJourney(content), stage };
   render(
     <PreviewEntryContext.Provider
-      value={options.preview === false ? null : { language: "fr", busy: false, unavailable: false, heroPhotoRequired: options.photoMissing, heroPhotoPath: "/builder/m-1?etape=photo", open, registerButton: () => {} }}
+      value={options.preview === false ? null : { language: "fr", busy: false, unavailable: false, heroPhotoRequired: options.photoMissing, heroPhotoPath: "/builder/m-1?etape=photo", open, publication: "publication" in options ? options.publication : options.ownerSpace === false ? { signedIn: false, signInHref: "/brouillon/sauvegarder?langue=fr" } : { start }, publishedNow: options.publishedNow, registerButton: () => {} }}
     >
       <RouteJourneyProvider language="fr" snapshot={snapshot} builderPath="/builder/m-1">
         <ResumeWelcome progress={0.6} name="Marie" ownerSpace={options.ownerSpace} />
@@ -56,7 +58,8 @@ describe("ResumeWelcome", () => {
     expect(choices()).toEqual(["continue", "edit", "reread"]);
     cleanup();
     show(STARTED, "preparing");
-    expect(choices()).toEqual(["continue", "edit", "reread", "preview"]);
+    expect(choices()).toEqual(["continue", "edit", "reread", "publish", "preview"]);
+    expect(choice("publish").textContent).toBe(translate("fr", "publish.inviteCta"));
     expect(choice("preview").textContent).toBe(translate("fr", "resume.previewPublished"));
     fireEvent.click(choice("preview"));
     expect(open).toHaveBeenCalledOnce();
@@ -79,9 +82,13 @@ describe("ResumeWelcome", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/builder\/m-1\?.*parcours=revue/)));
   });
 
-  it("finished: the Preview first, and nothing left to continue", () => {
+  it("UX-F — finished: « Publier » first, straight, then the Preview, and nothing left to continue", () => {
     show(FINISHED, "finished");
-    expect(choices()).toEqual(["preview", "edit", "reread"]);
+    expect(choices()).toEqual(["publish", "preview", "edit", "reread"]);
+    expect(choice("publish").textContent).toBe(translate("fr", "publish.inviteCta"));
+    fireEvent.click(choice("publish"));
+    expect(start).toHaveBeenCalledOnce();
+    expect(open).not.toHaveBeenCalled();
     fireEvent.click(choice("preview"));
     expect(open).toHaveBeenCalledOnce();
   });
@@ -97,21 +104,30 @@ describe("ResumeWelcome", () => {
     expect(screen.getByRole("link", { name: translate("fr", "publish.addHeroPhoto") }).getAttribute("href")).toBe("/builder/m-1?etape=photo");
   });
 
-  it("published: edit first; published with changes: verifying and publishing them first", () => {
+  it("published: edit first; published with changes: publishing them first", () => {
     show(FINISHED, "published");
     expect(choices()).toEqual(["edit", "reread", "preview"]);
     cleanup();
     show(FINISHED, "publishedWithChanges");
-    expect(choices()).toEqual(["preview", "edit", "reread"]);
-    expect(choice("preview").textContent).toContain(translate("fr", "resume.previewChanges"));
+    expect(choices()).toEqual(["publish", "preview", "edit", "reread"]);
+    expect(choice("publish").textContent).toBe(translate("fr", "republish.cta") + translate("fr", "resume.previewChangesHint"));
     cleanup();
     show(STARTED, "published");
     expect(choices().at(-1)).toBe("continue");
   });
 
-  it("the guest is never told to publish, nor sent to a family space", () => {
+  it("UX-F — published a moment ago from here: said at once, and no longer proposed", () => {
+    show(FINISHED, "publishedWithChanges", { publishedNow: true });
+    expect(choices()).toEqual(["edit", "reread", "preview"]);
+    expect(document.querySelector('[data-tribute-stage="published"]')).toBeTruthy();
+  });
+
+  it("the guest is led to sign in before publishing, never sent to a family space", () => {
     show(FINISHED, "finished", { ownerSpace: false });
     expect(choice("preview").textContent).toContain(translate("fr", "resume.previewFinishedGuest"));
-    expect(screen.queryByRole("link")).toBeNull();
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      [translate("fr", "publish.signInToPublish"), "/brouillon/sauvegarder?langue=fr"],
+    ]);
   });
 });

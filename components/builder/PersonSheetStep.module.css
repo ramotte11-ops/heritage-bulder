@@ -56,19 +56,3 @@
 .error {
   composes: error from "./ui.module.css";
 }
-
-/* Récit de vie — compteur de 240 caractères et indications douces. */
-.counter {
-  composes: hint from "./ui.module.css";
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.counter[data-limit-status="reached"],
-.counter[data-limit-status="over"] {
-  color: var(--heritage-text-primary);
-}
-
-.limitNotice {
-  composes: hint from "./ui.module.css";
-}

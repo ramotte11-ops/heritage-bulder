@@ -7,7 +7,6 @@ import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { readHero } from "@/lib/memorial/hero";
 import { resolveLifeStoryContent } from "@/lib/memorial/life-story-content";
-import { bindSpaceBeforePunctuation } from "@/lib/memorial/life-story-v2-typography";
 import { ebGaramond, playfairDisplay } from "@/components/builder/fonts";
 import type { SkinVariant } from "@/config/skins";
 import {
@@ -17,6 +16,7 @@ import {
   type RecitV2MobileArtworkTokens,
 } from "@/config/recit-de-vie-v2-tokens";
 import { SkinScope } from "@/components/memorial/SkinScope";
+import { LifeStoryChapterText } from "../LifeStoryChapterText";
 import styles from "./RecitDeVieV2.module.css";
 
 /**
@@ -111,7 +111,7 @@ export function RecitDeVieV2({ skinVariant, ...props }: RecitDeVieV2Props) {
   const { artwork, tokens } = resolveRecitV2MobileArtwork(skinVariant);
   return (
     <SkinScope skin="intemporel" skinVariant={skinVariant}>
-      <RecitDeVieV2Layout {...props} artwork={artwork} tokens={tokens} />
+      <RecitDeVieV2Layout {...props} skinVariant={skinVariant} artwork={artwork} tokens={tokens} />
     </SkinScope>
   );
 }
@@ -119,9 +119,10 @@ export function RecitDeVieV2({ skinVariant, ...props }: RecitDeVieV2Props) {
 function RecitDeVieV2Layout({
   content,
   language,
+  skinVariant,
   artwork,
   tokens: T,
-}: Omit<RecitDeVieV2Props, "skinVariant"> & { artwork: RecitV2Artwork; tokens: RecitV2MobileArtworkTokens }) {
+}: RecitDeVieV2Props & { artwork: RecitV2Artwork; tokens: RecitV2MobileArtworkTokens }) {
   const matters = resolveLifeStoryContent(content, language);
   const name = readHero(content).displayName?.trim() ?? "";
   const intro = name !== "" ? translateWith(language, "recit.v2.intro", { name }) : translate(language, "recit.v2.introNoName");
@@ -184,7 +185,13 @@ function RecitDeVieV2Layout({
                   <div className={styles.text}>
                     <h3 className={styles.chapterTitle}>{translate(language, CHAPTER_TITLE_KEY[matter.id])}</h3>
                     <span className={styles.rule} aria-hidden="true" />
-                    <p className={styles.body}>{bindSpaceBeforePunctuation(matter.displayText)}</p>
+                    <LifeStoryChapterText
+                      matter={matter}
+                      title={translate(language, CHAPTER_TITLE_KEY[matter.id])}
+                      language={language}
+                      tone={skinVariant}
+                      className={styles.body}
+                    />
                   </div>
                 </article>
               </div>

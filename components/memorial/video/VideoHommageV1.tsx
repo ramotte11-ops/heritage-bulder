@@ -22,8 +22,8 @@ import { VideoHommageSelectors } from "./VideoHommageSelectors";
 import {
   VIDEO_EPURE_DESKTOP_BACKGROUND,
   VIDEO_EPURE_MOBILE_BACKGROUND,
+  VIDEO_EPURE_MOBILE_SCENE_HEIGHT,
   VIDEO_EPURE_SPRIG,
-  videoEpureMobileSceneHeight,
   type EpureVideoImage,
 } from "@/config/video-epure-tokens";
 import styles from "./VideoHommageV1.module.css";
@@ -31,8 +31,9 @@ import styles from "./VideoHommageV1.module.css";
 /** 13-L5 — `image-set` AVIF puis WebP d'une image Épure (fond posé par la feuille de style). */
 const imageSet = (image: EpureVideoImage) => `image-set(url("${image.avif}") type("image/avif"), url("${image.webp}") type("image/webp"))`;
 
-/** 13-L5 — fonds vierges Épure, transmis à la feuille de style en variables. */
+/** 13-L5 — hauteur du Master et fonds vierges Épure, transmis à la feuille de style en variables. */
 const EPURE_BACKGROUNDS = {
+  "--video-epure-scene-h": String(VIDEO_EPURE_MOBILE_SCENE_HEIGHT),
   "--video-paper-mobile": VIDEO_EPURE_MOBILE_BACKGROUND.paper,
   "--video-paper-desktop": VIDEO_EPURE_DESKTOP_BACKGROUND.paper,
   "--video-epure-d-1280": imageSet(VIDEO_EPURE_DESKTOP_BACKGROUND.w1280),
@@ -137,7 +138,7 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
   const presentation = VIDEO_HOMMAGE_PRESENTATION_VARIANT;
   const epure = dress === "epure";
   const paperVars: Record<string, string> = epure
-    ? { ...EPURE_BACKGROUNDS, "--video-epure-scene-h": String(videoEpureMobileSceneHeight(shown.length)) }
+    ? EPURE_BACKGROUNDS
     : {
         "--video-paper-mobile": VIDEO_MASTERS.mobile[presentation].paper,
         "--video-paper-desktop": VIDEO_MASTERS.desktop[presentation].paper,
