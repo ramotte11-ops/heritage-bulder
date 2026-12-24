@@ -28,11 +28,6 @@ export interface DashboardMemorial {
   visibleUntil: string | null;
 }
 
-export interface DashboardActivation {
-  entitlementId: string;
-  activatedAt: string;
-}
-
 export interface DashboardCounters {
   /** Every memorial except the permanently deleted ones. */
   total: number;
@@ -69,34 +64,16 @@ function publicationBucket(memorial: DashboardMemorial, now: Date): PublicationB
   }
 }
 
-export function isActiveMemorial(memorial: DashboardMemorial): boolean {
-  return memorial.publicationState !== "deleted";
-}
-
-/** Shared by the counters and the memorial list, so that both always agree. */
+/**
+ * The reference rule. The database applies its mirror, `memorialCondition`
+ * (lib/adapters/supabase/memorial-filters.ts), to count and to filter.
+ */
 export function bucketsOf(memorial: DashboardMemorial, now: Date): MemorialBuckets {
   return {
     level: memorial.accessLevel === "avis" ? "free" : memorial.accessLevel === "complet" ? "premium" : "unknown",
     publication: publicationBucket(memorial, now),
     collection: isCollectionId(memorial.skin) ? memorial.skin : "other",
   };
-}
-
-export function countMemorials(memorials: readonly DashboardMemorial[], now: Date): DashboardCounters {
-  const counters: DashboardCounters = {
-    total: 0,
-    level: { free: 0, premium: 0, unknown: 0 },
-    publication: { online: 0, inPreparation: 0, offline: 0, unknown: 0 },
-    collection: { intemporel: 0, epure: 0, other: 0 },
-  };
-  for (const memorial of memorials.filter(isActiveMemorial)) {
-    counters.total += 1;
-    const buckets = bucketsOf(memorial, now);
-    counters.level[buckets.level] += 1;
-    counters.publication[buckets.publication] += 1;
-    counters.collection[buckets.collection] += 1;
-  }
-  return counters;
 }
 
 /**
@@ -116,26 +93,13 @@ export type DashboardEvent = {
 
 export const RECENT_ACTIVITY_LIMIT = 10;
 
+/** The latest events of several sources, each already limited to `limit`. */
 export function recentActivity(
-  memorials: readonly DashboardMemorial[],
-  activations: readonly DashboardActivation[],
+  sources: readonly (readonly DashboardEvent[])[],
   limit = RECENT_ACTIVITY_LIMIT,
 ): DashboardEvent[] {
-  const deletedRights = new Set(
-    memorials.filter((memorial) => !isActiveMemorial(memorial)).map((memorial) => memorial.entitlementId),
-  );
-  const events: DashboardEvent[] = memorials.filter(isActiveMemorial).flatMap((memorial) => {
-    const reference = { kind: "memorialId", id: memorial.id } as const;
-    return [
-      ...(memorial.firstPublishedAt
-        ? [{ type: "published", at: memorial.firstPublishedAt, reference } as const]
-        : []),
-      { type: "created", at: memorial.createdAt, reference } as const,
-    ];
-  });
-  for (const { entitlementId, activatedAt } of activations) {
-    if (deletedRights.has(entitlementId)) continue;
-    events.push({ type: "activated", at: activatedAt, reference: { kind: "entitlementId", id: entitlementId } });
-  }
-  return events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, limit);
+  return sources
+    .flat()
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, limit);
 }

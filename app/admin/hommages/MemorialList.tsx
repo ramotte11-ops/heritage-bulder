@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Skin } from "@/config/skins";
-import { loadMemorialList, type OwnedMemorialPage } from "@/lib/admin/memorial-list-session";
+import { loadMemorialList } from "@/lib/admin/memorial-list-session";
 import {
   hasFilters,
   listHref,
@@ -57,7 +57,7 @@ function Email({ value }: { value: string }) {
 }
 
 /** Roles are explicit: on mobile, CSS turns rows into cards, which would drop them. */
-function Row({ item }: { item: OwnedMemorialPage["items"][number] }) {
+function Row({ item }: { item: MemorialListItem }) {
   const { memorial, level, publication, ownerEmail } = item;
   const cells = [
     ownerEmail ? <Email key="owner" value={ownerEmail} /> : "Non renseigné",

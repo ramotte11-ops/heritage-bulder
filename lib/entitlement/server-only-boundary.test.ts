@@ -98,6 +98,7 @@ const SERVER_ONLY_MODULES = [
   // Mission 12-C.2: the memorial list, with the owners' email addresses.
   "lib/adapters/supabase/admin-memorial-list-repository.ts",
   "lib/admin/memorial-list-session.ts",
+  "lib/adapters/supabase/memorial-filters.ts",
   // Mission 015B: the audited Admin mutations. The adapter constructs
   // the service-role client's RPC calls; the pure module generates a
   // fresh activation key via node:crypto (lib/entitlement/activation-key.ts)

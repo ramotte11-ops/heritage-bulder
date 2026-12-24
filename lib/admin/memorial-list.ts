@@ -1,12 +1,12 @@
 import { isValidEmail } from "@/lib/auth/validate-email";
-import { bucketsOf, isActiveMemorial, type DashboardMemorial, type MemorialBuckets } from "./dashboard";
+import type { DashboardMemorial, MemorialBuckets } from "./dashboard";
 import { isUuid } from "./support-search";
 
 /**
  * Mission 12-C.2 — the memorial list, as pure functions: reading the
- * criteria from the URL, then filtering, sorting and paging.
+ * criteria from the URL and naming the buckets they stand for.
  *
- * A filter compares the very buckets the dashboard counts (`bucketsOf`),
+ * A filter is one of the buckets the dashboard counts (`MemorialBuckets`),
  * so "En ligne" here lists exactly the memorials counted there.
  */
 export const PAGE_SIZE = 25;
@@ -93,6 +93,7 @@ export function listHref(criteria: MemorialListCriteria, page: number): string {
 
 export interface MemorialListItem extends MemorialBuckets {
   memorial: DashboardMemorial;
+  ownerEmail: string | null;
 }
 
 export interface MemorialPage {
@@ -103,32 +104,11 @@ export interface MemorialPage {
   pageCount: number;
 }
 
-export function pageOfMemorials(
-  memorials: readonly DashboardMemorial[],
-  criteria: MemorialListCriteria,
-  /** Whether a memorial answers the search; every one does without a search. */
-  matches: (memorial: DashboardMemorial) => boolean,
-  now: Date,
-): MemorialPage {
-  const { offre, collection, statut, tri } = criteria;
-  const items = memorials
-    .filter((memorial) => isActiveMemorial(memorial) && matches(memorial))
-    .map((memorial) => ({ memorial, ...bucketsOf(memorial, now) }))
-    .filter(
-      (item) =>
-        (!offre || item.level === LEVEL_FILTERS[offre]) &&
-        (!collection || item.collection === COLLECTION_FILTERS[collection]) &&
-        (!statut || item.publication === STATUS_FILTERS[statut]),
-    );
-
-  // The id settles equal dates, so that no memorial moves between pages.
-  const direction = tri === "anciens" ? 1 : -1;
-  items.sort(
-    ({ memorial: a }, { memorial: b }) =>
-      direction * (Date.parse(a.createdAt) - Date.parse(b.createdAt)) || (a.id < b.id ? -1 : 1),
-  );
-
-  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
-  const page = Math.min(criteria.page, pageCount);
-  return { items: items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), count: items.length, page, pageCount };
+/** The criteria as buckets, the terms the counters and the filters share. */
+export function bucketsWanted({ offre, collection, statut }: MemorialListCriteria): Partial<MemorialBuckets> {
+  return {
+    level: offre && LEVEL_FILTERS[offre],
+    collection: collection && COLLECTION_FILTERS[collection],
+    publication: statut && STATUS_FILTERS[statut],
+  };
 }
