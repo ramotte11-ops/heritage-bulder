@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startBlobsEmulator, type BlobsEmulator } from "@/lib/blobs/testing/blobs-emulator";
 import type { EntitlementRepository } from "@/lib/adapters/entitlement-repository";
 import type { AdminEntitlementRepository } from "@/lib/adapters/admin-entitlement-repository";
+import { replaceEntitlementActivationKeyAsAdmin } from "@/lib/admin/admin-mutations";
 import type { PremiumKeyConversionPort } from "@/lib/entitlement/premium-key-conversion";
 import { consumeKeyWithJournal, type KeyConsumptionDeps } from "./key-consumption";
 import {
@@ -189,6 +190,47 @@ describe("S2 — administration des clés", () => {
       adminOp: derivedAdminOp("key", t.entitlementId, t.keyHash, next) });
     expect(await repo.mutateActivationKey({ entitlementId: t.entitlementId, nextActivationKeyHash: next, adminAuthUserId: admin }))
       .toEqual({ status: "replaced" });
+  });
+
+  it("R-1 — droit sans clé : clé posée par le chemin admin complet, consommable une fois ; invalidation sans objet", async () => {
+    const t = setup();
+    t.engine.addKey(t.entitlementId, null);
+    const repo = journaledAdminEntitlementRepository(neverCalled as AdminEntitlementRepository, t.gate);
+    expect(await repo.mutateActivationKey({ entitlementId: t.entitlementId, nextActivationKeyHash: null, adminAuthUserId: admin }))
+      .toEqual({ status: "noActivationKey" });
+    expect(await t.claimOf()).toBeNull();
+
+    const replaced = await replaceEntitlementActivationKeyAsAdmin({ adminEntitlementRepository: repo },
+      { entitlementId: t.entitlementId, adminAuthUserId: admin });
+    expect(replaced).toMatchObject({ status: "replaced", rawActivationKey: expect.any(String) });
+    const current = t.engine.state.keys.get(t.entitlementId)!.hash!;
+    expect(await t.claimOf()).toMatchObject({ state: "rekeyed", keyHash: current });
+    const redeem = (ownerId: string) => journaledEntitlementRepository(neverCalled as EntitlementRepository, t.gate)
+      .redeemWithActivationKey({ entitlementId: t.entitlementId, expectedActivationKeyHash: current, ownerId,
+        memorialType: "person", skinId: "intemporel", skinVariant: "light" } as Parameters<EntitlementRepository["redeemWithActivationKey"]>[0]);
+    expect((await redeem(t.ownerId)).status).toBe("redeemed");
+    expect((await redeem(randomUUID())).status).not.toBe("redeemed");
+    expect(t.engine.consumptions).toBe(1);
+  });
+
+  it("R-1 — droit sans clé : réponse perdue reprise ; clé invalidée puis reposée, l'ancienne reste refusée", async () => {
+    const t = setup();
+    t.engine.addKey(t.entitlementId, null);
+    const repo = journaledAdminEntitlementRepository(neverCalled as AdminEntitlementRepository, t.gate);
+    const [first, second] = [hash("first"), hash("second")];
+    const change = (nextActivationKeyHash: string | null) =>
+      repo.mutateActivationKey({ entitlementId: t.entitlementId, nextActivationKeyHash, adminAuthUserId: admin });
+    t.engine.faults.push("after-commit");
+    await expect(change(first)).rejects.toThrow(PremiumJournalUnavailableError);
+    expect(await change(first)).toEqual({ status: "replaced" });
+    expect(await change(null)).toEqual({ status: "invalidated" });
+    expect(await change(second)).toEqual({ status: "replaced" });
+    expect(await t.claimOf()).toMatchObject({ state: "rekeyed", keyHash: second });
+    // Une ancienne clé remise en base (restauration) reste refusée par la garde du journal.
+    t.engine.addKey(t.entitlementId, first);
+    expect(await consumeKeyWithJournal(t.deps, { entitlementId: t.entitlementId, keyHash: first, ownerId: t.ownerId,
+      target: { type: "activate", memorialType: "person", skinId: "intemporel", skinVariant: "light" } }))
+      .toEqual({ status: "refused", reason: "activation_key_superseded" });
   });
 
   it("révocation puis rejeu idempotent ; droit inconnu ; portail fermé : rien n'est modifié", async () => {

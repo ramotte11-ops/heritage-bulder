@@ -71,7 +71,6 @@ async function restoreTerm(deps: KeyConsumptionDeps, mode: RecoveryMode, path: s
 /** Réapplique un remplacement ou une invalidation effacé, par la fonction admin existante (incident seulement). */
 async function reapplyRekey(deps: KeyConsumptionDeps, entitlementId: string, adminUserId: string, state: EntitlementState,
   keyHash: string | null): Promise<string> {
-  if (state.activationKeyHash === null) return "no_activation_key";
   return deps.engine.mutateKey(entitlementId, adminUserId, state.activationKeyHash, keyHash);
 }
 

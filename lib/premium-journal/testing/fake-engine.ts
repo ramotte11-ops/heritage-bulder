@@ -51,7 +51,7 @@ export class FakePremiumEngine implements PremiumEngine {
   constructor(public clock: () => Date) {}
   private nowText() { return canonicalTimestamp(this.clockText?.() ?? this.clock().toISOString()); }
 
-  addKey(entitlementId: string, hash: string) { this.state.keys.set(entitlementId, { hash, status: "available" }); }
+  addKey(entitlementId: string, hash: string | null) { this.state.keys.set(entitlementId, { hash, status: "available" }); }
   addMemorial(id: string, ownerId: string, level: "avis" | "complet" = "avis", publishedAt: string | null = null) {
     this.state.memorials.set(id, { ownerId, level, term: null, publishedAt, deletedAt: null });
   }
@@ -187,13 +187,13 @@ export class FakePremiumEngine implements PremiumEngine {
     return sameTerm(m.term, term) ? "already_equal" as const : "divergent" as const;
   }
 
-  async mutateKey(entitlementId: string, _admin: string, expected: string, next: string | null) {
+  async mutateKey(entitlementId: string, _admin: string, expected: string | null, next: string | null) {
     this.fault("before-commit");
     const key = this.state.keys.get(entitlementId);
     if (!key) return "not_found";
     if (key.status !== "available") return "not_available";
-    if (key.hash === null) return "no_activation_key";
     if (key.hash !== expected) return "key_mismatch";
+    if (key.hash === null && next === null) return "no_activation_key";
     if (key.hash === next) return "same_activation_key";
     key.hash = next;
     this.fault("after-commit");

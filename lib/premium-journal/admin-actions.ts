@@ -32,7 +32,7 @@ export type AdminKeyRequest = {
   entitlementId: string;
   adminOp: string;
   adminUserId: string;
-  /** Empreinte de la clé actuelle, connue de l'administrateur (null pour une révocation). */
+  /** Empreinte de la clé actuelle ; null pour une révocation, ou pour poser une clé sur un droit qui n'en a pas (R-1). */
   expectedKeyHash: string | null;
   change: AdminKeyAction;
 };
@@ -43,8 +43,11 @@ function assertAdminKeyRequest(r: AdminKeyRequest) {
   if (!isJournalUuid(r?.entitlementId) || !isJournalUuid(r.adminOp) || !isJournalUuid(r.adminUserId)) {
     throw new JournalArgumentError("admin identifier");
   }
-  const needsHash = r.change?.action !== "revoke";
-  if (needsHash ? !(typeof r.expectedKeyHash === "string" && hex64.test(r.expectedKeyHash)) : r.expectedKeyHash !== null) {
+  const { expectedKeyHash } = r;
+  const action = r.change?.action;
+  const readable = expectedKeyHash === null ? action !== "invalidate"
+    : action !== "revoke" && typeof expectedKeyHash === "string" && hex64.test(expectedKeyHash);
+  if (!readable) {
     throw new JournalArgumentError("expected key hash");
   }
   if (r.change?.action === "replace" ? !hex64.test(r.change.nextKeyHash) : !["invalidate", "revoke"].includes(r.change?.action)) {
@@ -69,7 +72,7 @@ export async function advanceMaintenance(deps: KeyConsumptionDeps, loaded: Loade
   try {
     outcome = m.change.action === "revoke"
       ? await engine.revokeEntitlement(m.entitlementId, m.adminUserId)
-      : await engine.mutateKey(m.entitlementId, m.adminUserId, m.expectedKeyHash!,
+      : await engine.mutateKey(m.entitlementId, m.adminUserId, m.expectedKeyHash,
         m.change.action === "replace" ? m.change.nextKeyHash : null);
   } catch {
     return { status: "verifying" };

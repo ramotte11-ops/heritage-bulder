@@ -315,11 +315,12 @@ dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`
 
 ### 7.6 Réserves et ce qui n'est pas rejoué en réel
 
-- **R-1 — Défaut D-S2-1, correctif obligatoire avant ouverture commerciale** : le chemin journalisé doit accepter
+- **R-1 — état au 24 décembre 2026 : corrigé et vérifié en local, non publié** (`docs/r2-qualification-stripe-hh1.md`
+  §1). Énoncé d'origine — défaut D-S2-1, correctif obligatoire avant ouverture commerciale : le chemin journalisé doit accepter
   le remplacement de clé d'un droit disponible sans clé (comme `admin_mutate_activation_key`), avec un test passant
   par `journaledAdminEntitlementRepository`. D'ici là, aucun droit ne doit être créé sans clé hors recette ; le
   contournement du §7.5 reste exceptionnel et soumis à l'accord de la PO.
-- **R-2 — Stripe/HH1** : qualification croisée en réel maintenue dans le chantier commercial (Chef 10), avant
+- **R-2 — Stripe/HH1** (préparée, `docs/r2-qualification-stripe-hh1.md`) : qualification croisée en réel maintenue dans le chantier commercial (Chef 10), avant
   ouverture commerciale ; en production le webhook répond 503 (configuration commerce absente, refus voulu).
 - **R-3 — Page racine `app.herelys.com`** : page de fondation technique antérieure à S2 ; redirection confiée au
   Chef 10, au prochain déploiement.

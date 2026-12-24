@@ -182,11 +182,13 @@ export function journaledAdminEntitlementRepository(base: AdminEntitlementReposi
         return { status: nextActivationKeyHash === null ? "invalidated" : "replaced" };
       }
       if (state.status !== "available") return { status: "notAvailable" };
-      if (state.activationKeyHash === null) return { status: "noActivationKey" };
+      // R-1 : un droit sans clé (jamais posée, ou invalidée) reçoit sa clé par le même remplacement, comme le
+      // permet `admin_mutate_activation_key` ; seule une invalidation sans clé n'a rien à faire.
+      if (state.activationKeyHash === null && nextActivationKeyHash === null) return { status: "noActivationKey" };
       if (state.activationKeyHash === nextActivationKeyHash) return { status: "sameActivationKey" };
       return settle(await adminKeyAction(deps, {
         entitlementId, adminUserId: adminAuthUserId, expectedKeyHash: state.activationKeyHash,
-        adminOp: derivedAdminOp("key", entitlementId, state.activationKeyHash, nextActivationKeyHash ?? "invalidate"),
+        adminOp: derivedAdminOp("key", entitlementId, state.activationKeyHash ?? "keyless", nextActivationKeyHash ?? "invalidate"),
         change: nextActivationKeyHash === null ? { action: "invalidate" } : { action: "replace", nextKeyHash: nextActivationKeyHash },
       }));
     },

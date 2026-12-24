@@ -71,8 +71,8 @@ export interface PremiumEngine {
   readAccessEvent(source: GrantSource | "activation_key", externalReference: string): Promise<AccessEvent | null>;
   replayGrant(grant: GrantReplay, date: EngineDate): Promise<"applied" | "already_applied" | "refused" | "operation_mismatch">;
   restoreTerm(memorialId: string, term: PremiumTerm, incident: string): Promise<"restored" | "already_equal" | "refused" | "divergent">;
-  /** `admin_mutate_activation_key` existante ; nextKeyHash null : invalidation. */
-  mutateKey(entitlementId: string, adminUserId: string, expectedKeyHash: string, nextKeyHash: string | null): Promise<string>;
+  /** `admin_mutate_activation_key` existante ; expectedKeyHash null : droit sans clé ; nextKeyHash null : invalidation. */
+  mutateKey(entitlementId: string, adminUserId: string, expectedKeyHash: string | null, nextKeyHash: string | null): Promise<string>;
   /** `admin_revoke_entitlement` existante. */
   revokeEntitlement(entitlementId: string, adminUserId: string): Promise<string>;
   /** `upgrade_memorial_access_v1` existante, source admin, idempotente par référence. */

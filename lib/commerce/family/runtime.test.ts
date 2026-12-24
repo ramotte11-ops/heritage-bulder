@@ -5,6 +5,11 @@ const rpc = vi.fn();
 const serviceClient = vi.fn(() => ({ rpc }));
 vi.mock("@/lib/commerce/stripe/stripe-provider", () => ({ createStripeProvider: (...args: unknown[]) => providerFactory(...args) }));
 vi.mock("@/lib/supabase/service-role-client", () => ({ createServiceRoleSupabaseClient: () => serviceClient() }));
+const syncDeps = vi.fn();
+vi.mock("@/lib/commerce/stripe/payment-sync", async (original) => {
+  const actual = await original<typeof import("@/lib/commerce/stripe/payment-sync")>();
+  return { ...actual, createPaymentSync: (deps: Parameters<typeof actual.createPaymentSync>[0]) => { syncDeps(deps); return actual.createPaymentSync(deps); } };
+});
 
 const { completeOfferAvailability, familyCommerceRuntime, resumePrice } = await import("./runtime");
 const { resetCommerceReportsForTests } = await import("@/lib/commerce/stripe/runtime");
@@ -47,6 +52,14 @@ describe("10-C.1-C — familyCommerceRuntime : fermé par défaut", () => {
     expect(runtime).not.toBeNull();
     expect(Object.keys(runtime ?? {}).sort()).toEqual(["quote", "returnFromCheckout", "start", "status"]);
     expect(providerFactory).toHaveBeenCalledTimes(1);
+  });
+
+  it("R-2: the browser return journals a grant like the webhook does; journal unwritable: the grant is never taken for proven", async () => {
+    syncDeps.mockClear();
+    familyCommerceRuntime(checkoutEnv);
+    expect(syncDeps.mock.lastCall![0].afterGrant).toBeUndefined();
+    familyCommerceRuntime({ ...checkoutEnv, HERITAGE_PREMIUM_JOURNAL: "enabled" });
+    await expect(syncDeps.mock.lastCall![0].afterGrant("cs_test_Abc")).resolves.toBe(false);
   });
 
   it("does nothing during an unreleased Chef 11 recovery (no read, no Stripe call)", async () => {
