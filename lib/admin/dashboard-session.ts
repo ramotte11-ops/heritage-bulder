@@ -15,7 +15,7 @@ import {
 
 /**
  * A zero is a `ready` value. `unavailable`: this database does not offer
- * the information (column or table absent, or not readable). `error`: the
+ * the information (column, table or function absent, or not readable). `error`: the
  * read failed and may succeed later. Neither is ever shown as a number.
  */
 export type Reading<T> = { status: "ready"; value: T } | { status: "unavailable" } | { status: "error" };
@@ -29,7 +29,7 @@ export type DashboardOutcome =
       activity: Reading<DashboardEvent[]>;
     };
 
-const UNAVAILABLE_CODES = ["42703", "42P01", "42501", "PGRST204", "PGRST205"];
+const UNAVAILABLE_CODES = ["42703", "42P01", "42501", "PGRST202", "PGRST204", "PGRST205"];
 
 export async function reading<T>(name: string, read: () => Promise<T>): Promise<Reading<T>> {
   try {
