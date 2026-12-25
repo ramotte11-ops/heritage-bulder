@@ -34,16 +34,43 @@ Lecture : tout administrateur. Création, remplacement, révocation : session en
 de moins de dix minutes, droit `commerce.price.manage`. Sur `main`, `lib/admin/commerce-access.ts` n'accepte ces
 sessions que pour l'environnement local : l'ouverture à l'environnement hébergé est dans la PR 190.
 
-## 3. Mise en service (chaque étape sur GO nommé)
+## 3. Mise en service (après la finalisation S2, chaque étape sur GO nommé)
 
-1. Contrôle avant : `supabase/verifications/chef12_gifts_preflight.sql`.
-2. Migrations, dans cet ordre et une par une : `20261225090000`, `20261225100000`, `20261225110000`, `20261225120000`.
-3. Contrôle après : `supabase/verifications/chef12_gifts_postflight.sql`.
-4. Publication du code. La migration passe avant : sans elle, l'écran des cadeaux reste indisponible, et les
-   actions du Support continuent avec les fonctions existantes.
-5. Recette PO (§4).
+1. Contrôles avant, dans le SQL Editor de Supabase B (`nudqzbdfnjzlnyffllgs`) :
+   `supabase/installation/v1-sql-editor/00_…`, `00b_…`, puis `supabase/verifications/chef12_gifts_preflight.sql`.
+2. Migrations, une par une : `01_…` à `04_…` du même dossier, soit `20261225090000`, `20261225100000`,
+   `20261225110000`, `20261225120000`. Chaque bloc est tout ou rien et vérifie l'ordre et l'empreinte du texte.
+3. Contrôles après : `99_…`, `chef12_gifts_postflight.sql` (8 OK) et `chef10_r2_qualification_croisee.sql` (10 OK).
+4. Variable Netlify du §3.2, puis publication du code. La migration passe avant : sans elle, l'écran des cadeaux reste
+   indisponible, et les actions du Support continuent avec les fonctions existantes.
+5. Accès de la PO : `docs/commerce-administration-acces.md` §2. Puis recette (§4).
 
-Aucune variable nouvelle : `HERITAGE_PREMIUM_JOURNAL` et `HERITAGE_PREMIUM_JOURNAL_EXPORT` servent déjà au journal.
+Les blocs exigent exactement 92 versions au départ : ces quatre migrations s'installent **avant** toute migration S2
+plus récente. Générés par `scripts/db/build-sql-editor-installation.py --lot v1` ; essai local :
+`bash scripts/db/test-v1-sql-editor-installation.sh`.
+
+### 3.1 Anciens contrôles : ECHEC attendus après installation
+
+| Contrôle | Ligne | Raison |
+| --- | --- | --- |
+| `chef14_t2_postflight` et `chef14_s2_postflight` | nombre et dernière version | valeurs figées à 90 et 92 |
+| `chef14_t2_postflight` | corps de `heritage_hh1.reserve` et `project` | `20261225120000` y remplace la porte unique par `writes_open(origine)` |
+| `chef14_s2_postflight` | aucune consommation par le journal | normal dès la première clé utilisée en service |
+| `c3_security_postflight` | arrêt « catalog regression » | comptes figés à l'époque C3, déjà dépassés à 92 versions |
+
+Toute autre ligne en ECHEC est une anomalie : arrêt.
+
+### 3.2 Configuration
+
+| Variable | Rôle ici |
+| --- | --- |
+| `HERITAGE_PREMIUM_JOURNAL`, `HERITAGE_PREMIUM_JOURNAL_EXPORT` | déjà en service avec S2 ; sans elles, aucun cadeau n'est créé |
+| `HERITAGE_COMMERCE_ENVIRONMENT` | **à poser** (`test`) : exigée par l'accès renforcé de la PR 190. Sans elle, ni Ventes ni création de cadeau en ligne |
+| `HERITAGE_DELETION_BLOBS_SITE` | doit désigner le projet Netlify publié ; déjà requise par le registre de suppression |
+
+`HERITAGE_COMMERCE_ENVIRONMENT=test` seule n'ouvre ni achat, ni webhook, ni rapprochement, ni tarification : chacun a
+son propre interrupteur (`HERITAGE_CHECKOUT`, `HERITAGE_STRIPE_WEBHOOK`, `HERITAGE_COMMERCE_RECONCILE`,
+`HERITAGE_COMMERCE_PRICING`). Vérifier qu'ils sont absents avant de la poser.
 
 ## 4. Recette PO
 
@@ -58,8 +85,8 @@ Aucune variable nouvelle : `HERITAGE_PREMIUM_JOURNAL` et `HERITAGE_PREMIUM_JOURN
 ## 5. Retour arrière
 
 1. Republier la version précédente du code. Les cadeaux déjà utilisés et leurs hommages ne changent pas.
-2. Si nécessaire seulement : `supabase/rollbacks/20261225120000_chef12_gifts_s2.down.sql`. Il ferme l'émission et rend
+2. Si nécessaire seulement : bloc `R4_…` de `supabase/installation/v1-sql-editor/`. Il ferme l'émission et rend
    aux moteurs leur texte exact d'avant. Les cadeaux existants restent utilisables.
-3. Puis, en ordre inverse, les retours arrière de `20261225110000`, `20261225100000` et `20261225090000`.
+3. Puis `R3_…`, `R2_…` et `R1_…`. Une migration plus récente encore installée les fait refuser.
 
 Ne jamais effacer les entrées `gift-intent/` et `gift/` du journal : elles servent à restituer les droits.

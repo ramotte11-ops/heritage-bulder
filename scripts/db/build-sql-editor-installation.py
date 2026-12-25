@@ -34,7 +34,9 @@ lot plus récent ne périme jamais les fichiers d'un lot plus ancien.
 S2 (intégration) : lot s2, journal Premium (S2-B Codex puis S2-R1), SANS bloc de
 retour arrière : le retour arrière S2 garde le schéma (docs/s2-journal-premium.md §6).
 
-Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2]
+Administration V1 (Chef 12) : lot v1, notifications, surveillance et cadeaux.
+
+Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
   --lot   : un seul lot (par défaut : tous).
 """
@@ -199,18 +201,39 @@ S2_STEPS = [
        "to_regprocedure('public.read_premium_access_event_v1(text,text)') is not null")]),
 ]
 
+# Administration V1 (Chef 12) : notifications, surveillance, cadeaux Premium.
+# Point de départ attendu : 92 versions (dernière 20261221120000, S2-R1).
+V1_STEPS = [
+    ("20261225090000", "chef12_admin_notifications",
+     [("table", "public.admin_notification_settings", "to_regclass('public.admin_notification_settings') is not null"),
+      ("fonction", "public.admin_notifications_read_v1", "exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'admin_notifications_read_v1')")],
+     [("table T2", "heritage_hh1.consumptions", "to_regclass('heritage_hh1.consumptions') is not null"),
+      ("table", "public.commerce_orders", "to_regclass('public.commerce_orders') is not null")]),
+    ("20261225100000", "chef12_technical_watch",
+     [("fonction", "public.technical_watch_read_v1()", "to_regprocedure('public.technical_watch_read_v1()') is not null")],
+     [("fonction", "public.admin_notifications_read_v1", "exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'admin_notifications_read_v1')")]),
+    ("20261225110000", "chef12_premium_gifts",
+     [("fonction", "public.admin_right_is_managed_v1(uuid)", "to_regprocedure('public.admin_right_is_managed_v1(uuid)') is not null")],
+     [("fonction S2-B", "public.read_entitlement_journal_state_v1(uuid)", "to_regprocedure('public.read_entitlement_journal_state_v1(uuid)') is not null")]),
+    ("20261225120000", "chef12_gifts_s2",
+     [("fonction", "heritage_hh1.writes_open(text)", "to_regprocedure('heritage_hh1.writes_open(text)') is not null"),
+      ("fonction", "public.read_gift_issue_v1(uuid)", "to_regprocedure('public.read_gift_issue_v1(uuid)') is not null")],
+     [("fonction", "public.admin_gifts_read_v1(integer,integer)", "to_regprocedure('public.admin_gifts_read_v1(integer,integer)') is not null")]),
+]
+
 LOTS = {
     "m8": {"steps": M8_STEPS, "previous": "20261116100000", "base_count": 44, "folder": "m8-sql-editor"},
     "vid": {"steps": VID_STEPS, "previous": "20261122090000", "base_count": 49, "folder": "vid-sql-editor"},
     "t2": {"steps": T2_STEPS, "previous": "20261215090000", "base_count": 89, "folder": "t2-sql-editor"},
     "s2": {"steps": S2_STEPS, "previous": "20261216090000", "base_count": 90, "folder": "s2-sql-editor",
            "rollback": False},
+    "v1": {"steps": V1_STEPS, "previous": "20261221120000", "base_count": 92, "folder": "v1-sql-editor"},
 }
 LOT = "m8"
 STEPS = M8_STEPS
 PREVIOUS = "20261116100000"          # dernière version enregistrée en production (QG, M8-DB-02)
 BASE_COUNT = 44                       # versions enregistrées avant l'étape 1
-WORDS = {1: "UNE", 2: "DEUX", 3: "TROIS", 5: "CINQ"}
+WORDS = {1: "UNE", 2: "DEUX", 3: "TROIS", 4: "QUATRE", 5: "CINQ"}
 
 
 def select_lot(name: str) -> None:
@@ -561,7 +584,7 @@ def info_rows() -> str:
                   "(select count(*) from heritage_hh1.rights where state not in ('available','revoked'))"),
                  ("clés historiques disponibles (nombre)",
                   "select count(*)::text from public.entitlements where status = 'available'")]
-    elif LOT == "s2":
+    elif LOT in ("s2", "v1"):
         items = [("hommages complets | gratuits",
                   "select count(*) filter (where access_level = 'complet') || '|' || count(*) filter (where access_level = 'avis') from public.memorials"),
                  ("clés historiques (disponibles|consommées)",
