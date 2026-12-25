@@ -46,6 +46,9 @@ C5_AFTER="$($C5 -Atc "$C5_ENGINE")"
 C5_CREATED="$($C5 -Atc "select admin_gifts_read_v1(1,0)->>'created';")"
 C5_GIFTS=20261225110000_chef12_premium_gifts
 C5_S2=20261225120000_chef12_gifts_s2
+C5_GUARD=20261226090000_chef10_s2_recovery_guard
+$C5 -f "$REPO_ROOT/supabase/rollbacks/$C5_GUARD.down.sql"
+[ "$($C5 -Atc "$C5_ENGINE")" = "$C5_BEFORE_GUARD" ] || { echo "FAIL garde S2 non retirée exactement" >&2; exit 1; }
 $C5 -f "$REPO_ROOT/supabase/rollbacks/$C5_S2.down.sql"
 [ "$($C5 -Atc "$C5_ENGINE")" = "$C5_BEFORE" ] || { echo "FAIL moteurs non restitués" >&2; exit 1; }
 [ "$($C5 -Atc "select admin_gifts_read_v1(1,0)->>'open' || ':' || (admin_gifts_read_v1(1,0)->>'created');")" = "false:$C5_CREATED" ]
@@ -54,6 +57,7 @@ C5_CHECK="$($C5 -At -f "$REPO_ROOT/supabase/verifications/chef12_gifts_preflight
 [ "$(grep -c '|OK$' <<<"$C5_CHECK")" = 6 ] && ! grep -q ECHEC <<<"$C5_CHECK" || { echo "$C5_CHECK"; echo "FAIL contrôle avant" >&2; exit 1; }
 $C5 -f "$MIGRATIONS_DIR/$C5_GIFTS.sql"
 $C5 -f "$MIGRATIONS_DIR/$C5_S2.sql"
+$C5 -f "$MIGRATIONS_DIR/$C5_GUARD.sql"
 C5_CHECK="$($C5 -At -f "$REPO_ROOT/supabase/verifications/chef12_gifts_postflight.sql")"
 [ "$(grep -c '|OK$' <<<"$C5_CHECK")" = 9 ] && ! grep -q ECHEC <<<"$C5_CHECK" || { echo "$C5_CHECK"; echo "FAIL contrôle après" >&2; exit 1; }
 [ "$($C5 -Atc "$C5_ENGINE")" = "$C5_AFTER" ] || { echo "FAIL réapplication différente" >&2; exit 1; }

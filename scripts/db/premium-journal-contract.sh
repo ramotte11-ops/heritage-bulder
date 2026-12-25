@@ -45,6 +45,24 @@ wait "$first" "$second"
 grep -qx upgraded "$PGDATA_DIR/stripe-managed-first"
 grep -qx held "$PGDATA_DIR/managed-second"
 
+# Libération pendant une restitution : elle attend la fin, puis la restitution suivante est refusée.
+$DB -c "create table s2_bench.guard as select gen_random_uuid() i, o, s2_bench.free(o) m1, s2_bench.free(o) m2 from (select s2_bench.owner_id() o) x;
+  select s2_bench.open_recovery(i) from s2_bench.guard;" >/dev/null
+PGAPPNAME=s2-guard-restore $DB -Atc "begin; select public.replay_premium_grant_v1(m1,o,'admin','garde:1',now()-interval '1 day',i) from s2_bench.guard; select pg_sleep(2); commit;" > "$PGDATA_DIR/guard-restore" &
+first=$!
+wait_for_state s2-guard-restore "wait_event='PgSleep'"
+PGAPPNAME=s2-guard-release $DB -Atc "begin; select s2_bench.close_recovery(i) from s2_bench.guard; select pg_sleep(1); commit;" > "$PGDATA_DIR/guard-release" &
+second=$!
+wait_for_state s2-guard-release "wait_event_type='Lock'"
+wait "$first"
+wait_for_state s2-guard-release "wait_event='PgSleep'"
+# Cette restitution attend la libération non validée, puis constate l'incident clôturé.
+guard_late="$($DB -v VERBOSITY=sqlstate -Atc "select public.replay_premium_grant_v1(m2,o,'admin','garde:2',now()-interval '1 day',i) from s2_bench.guard;" 2>&1 || true)"
+wait "$second"
+grep -qx applied "$PGDATA_DIR/guard-restore"; grep -qx t "$PGDATA_DIR/guard-release"; grep -q HH423 <<<"$guard_late"
+[ "$($DB -Atc "select count(*) from public.memorial_access_events where external_reference in ('garde:1','garde:2')")" = 1 ]
+echo "PASS libération concurrente : attend la restitution en cours, ferme la suivante"
+
 $DB <<'SQL'
 do $$
 begin

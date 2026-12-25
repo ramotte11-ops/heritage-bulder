@@ -3,8 +3,8 @@
 Réserves d'origine : `docs/s2-journal-premium.md` §7.6. Rien de ce document n'a été exécuté à distance.
 
 **Actualisé le 25 décembre 2026** : les cadeaux administratifs émettent désormais de vraies clés gérées HH1
-(`docs/administration-v1.md`). La recette du §6 se tient après la mise en service commune, sur une base à 96 versions
-au moins, au code définitif de `main`.
+(`docs/administration-v1.md`). La recette du §6 se tient après la mise en service commune, sur une base à 97 versions
+(finalisation S2 comprise), au code définitif de `main`.
 
 ## 1. Correctifs (code seulement, aucune migration)
 
@@ -21,7 +21,7 @@ l'inscrivaient. Il passe désormais par la même preuve. Sans effet jusqu'ici : 
 conservée : si le journal est indisponible au moment du retour, la page peut déjà montrer l'hommage Premium ; le
 webhook répond alors 500, Stripe le renvoie, et le balayage de routine rattrape l'entrée.
 
-## 2. Preuves locales (base jetable, 92 migrations, chemin journalisé complet)
+## 2. Preuves locales (base jetable, 97 migrations, chemin journalisé complet)
 
 `scripts/db/premium-journal-integration.sh` :
 
@@ -34,6 +34,8 @@ webhook répond alors 500, Stripe le renvoie, et le balayage de routine rattrape
 | Clé, puis paiement tardif | `refused_duplicate`, incident `duplicate_payment`, date Premium inchangée |
 | Paiement, puis clé **gérée HH1** | clé retenue (`held`), aucune seconde attribution |
 | Journal indisponible au retour du paiement | non tenu pour prouvé ; rattrapé par le seul balayage, à la date d'origine, puis restituable après restauration |
+| Paiement, clé HH1 retenue, puis restauration de la base | paiement et date d'origine rétablis, clé de nouveau retenue ; de même pour une activation interrompue |
+| Incident de restauration inventé, clos ou périmé | refus `HH423`, rien d'écrit |
 | Courses simultanées clé / paiement (banc S2-B) | une attribution par hommage |
 
 `supabase/verifications/chef10_r2_qualification_croisee.sql` (lecture seule) compare les circuits entre eux. Les
@@ -229,10 +231,8 @@ hypothèse H-INV) ; elle ouvre un incident.
 Source : `docs/s2-journal-premium.md` §7.6. Aucune n'est levée par cette mission en l'état.
 
 - **R-1** : corrigée dans le code, à publier et à constater en réel (étape 5).
-- **R-2** : préparée ; levée possible pour les clés historiques seulement.
-- **R-3** : redirection de la page racine, non traitée.
-- **R-4** : diagnostic d'accès de l'outil d'export, non traité.
+- **R-2** : préparée ; levée possible pour les clés historiques et les cadeaux (étape 7 bis).
+- **R-3** et **R-4** : corrigées dans le code, à publier.
 - Restauration réelle de B et retour arrière jamais rejoués en production.
 - Clés gérées HH1 : base jetable seulement jusqu'à l'étape 7 bis ; cartes vendues et packs non qualifiés.
-- Commande d'export rédigée pour macOS ou Linux.
 - Journal en retard au moment d'une restauration : reprise manuelle depuis Stripe (§5).

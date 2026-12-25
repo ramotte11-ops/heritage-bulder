@@ -25,12 +25,13 @@ La base émet, le journal indépendant (Netlify Blobs, S2) porte la preuve. L'au
   restent derrière `heritage_hh1.gate`, fermée.
 
 **Restauration de la base.** Réappliquer d'abord les migrations manquantes, puis la récupération complète habituelle
-(`docs/s2-journal-premium.md`). Elle recrée les cadeaux à leur date d'origine, puis rejoue remplacements, révocations
+(`docs/s2-journal-premium.md` §8). Elle recrée les cadeaux à leur date d'origine, puis rejoue remplacements, révocations
 et utilisations. Hors incident, un cadeau absent de la base est signalé, jamais recréé en silence.
 
 Un identifiant d'incident n'autorise rien à lui seul. La base n'accepte une date d'origine, ou un remplacement après
 échéance, que si l'opérateur y a rejoué le registre des suppressions pour cet incident (`deletion-recovery.mjs replay`)
-et ne l'a pas encore libéré (`release`). Sinon : refus `HH423`, rien n'est écrit. La récupération du journal se fait donc
+et ne l'a pas encore libéré (`release`). Sinon : refus `HH423`, rien n'est écrit. Depuis `20261226090000`,
+cette règle vaut aussi pour l'utilisation des clés, les attributions et les échéances. La récupération du journal se fait donc
 **après** `replay` et **avant** `release`, ordre déjà prévu par le contrat S2-A §7.2.
 
 ## 2. Accès
@@ -46,9 +47,13 @@ sessions que pour l'environnement local : l'ouverture à l'environnement héberg
 2. Migrations, une par une : `01_…` à `04_…` du même dossier, soit `20261225090000`, `20261225100000`,
    `20261225110000`, `20261225120000`. Chaque bloc est tout ou rien et vérifie l'ordre et l'empreinte du texte.
 3. Contrôles après : `99_…`, `chef12_gifts_postflight.sql` (9 OK) et `chef10_r2_qualification_croisee.sql` (10 OK).
-4. Variable Netlify du §3.2, puis publication du code. La migration passe avant : sans elle, l'écran des cadeaux reste
-   indisponible, et les actions du Support continuent avec les fonctions existantes.
-5. Accès de la PO : `docs/commerce-administration-acces.md` §2. Puis recette (§4).
+4. Finalisation S2, 97e version : `chef10_s2_final_preflight.sql` (4 OK), puis
+   `supabase/installation/s2-final-sql-editor/01_…`, puis `chef10_s2_final_postflight.sql` (6 OK). Si la ligne INFO
+   du registre des suppressions dit « NON initialisé », le signaler avant de continuer.
+5. Variable Netlify du §3.2, puis publication du code. La migration passe avant : sans elle, l'écran des cadeaux reste
+   indisponible, et les actions du Support continuent avec les fonctions existantes. Le code publié avant cette
+   séquence reste compatible avec les 97 versions : la finalisation ne change que les restaurations.
+6. Accès de la PO : `docs/commerce-administration-acces.md` §2. Puis recette (§4).
 
 Les blocs exigent exactement 92 versions au départ : ces quatre migrations s'installent **avant** toute migration S2
 plus récente. Générés par `scripts/db/build-sql-editor-installation.py --lot v1` ; essai local :
@@ -60,6 +65,7 @@ plus récente. Générés par `scripts/db/build-sql-editor-installation.py --lot
 | --- | --- | --- |
 | `chef14_t2_postflight` et `chef14_s2_postflight` | nombre et dernière version | valeurs figées à 90 et 92 |
 | `chef14_t2_postflight` | corps de `heritage_hh1.reserve` et `project` | `20261225120000` y remplace la porte unique par `writes_open(origine)` |
+| `chef14_s2_postflight` | corps de `consume_activation_key_v2`, `replay_premium_grant_v1` et `restore_premium_term_v1` | `20261226090000` y ajoute la preuve d'incident ; `chef10_s2_final_postflight` vérifie que rien d'autre n'a changé |
 | `chef14_s2_postflight` | aucune consommation par le journal | normal dès la première clé utilisée en service |
 | `c3_security_postflight` | arrêt « catalog regression » | comptes figés à l'époque C3, déjà dépassés à 92 versions |
 
@@ -90,7 +96,7 @@ son propre interrupteur (`HERITAGE_CHECKOUT`, `HERITAGE_STRIPE_WEBHOOK`, `HERITA
 ## 5. Retour arrière
 
 1. Republier la version précédente du code. Les cadeaux déjà utilisés et leurs hommages ne changent pas.
-2. Si nécessaire seulement : bloc `R4_…` de `supabase/installation/v1-sql-editor/`. Il ferme l'émission et rend
+2. Si nécessaire seulement : d'abord `R1_…` de `supabase/installation/s2-final-sql-editor/`, puis bloc `R4_…` de `supabase/installation/v1-sql-editor/`. Il ferme l'émission et rend
    aux moteurs leur texte exact d'avant. Les cadeaux existants restent utilisables.
 3. Puis `R3_…`, `R2_…` et `R1_…`. Une migration plus récente encore installée les fait refuser.
 

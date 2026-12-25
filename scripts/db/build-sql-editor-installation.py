@@ -35,8 +35,9 @@ S2 (intégration) : lot s2, journal Premium (S2-B Codex puis S2-R1), SANS bloc d
 retour arrière : le retour arrière S2 garde le schéma (docs/s2-journal-premium.md §6).
 
 Administration V1 (Chef 12) : lot v1, notifications, surveillance et cadeaux.
+Finalisation S2 (Chef 10) : lot s2f, garde de restauration, après le lot v1.
 
-Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1]
+Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
   --lot   : un seul lot (par défaut : tous).
 """
@@ -223,6 +224,22 @@ V1_STEPS = [
       ("table Chef 11", "public.memorial_deletion_recovery_replays", "to_regclass('public.memorial_deletion_recovery_replays') is not null")]),
 ]
 
+# Finalisation S2 (Chef 10) : les trois fonctions historiques du journal exigent
+# un incident prouvé. Point de départ attendu : 96 versions (lot v1 installé).
+def _garde(name: str) -> str:
+    return ("exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace"
+            f" and proname = '{name}' and prosrc like '%heritage_hh1.require_open_recovery(p_recovery_incident)%')")
+
+
+S2F_STEPS = [
+    ("20261226090000", "chef10_s2_recovery_guard",
+     [("garde de restauration", f"public.{name}", _garde(name))
+      for name in ("consume_activation_key_v2", "replay_premium_grant_v1", "restore_premium_term_v1")],
+     [("fonction", "heritage_hh1.require_open_recovery(uuid)", "to_regprocedure('heritage_hh1.require_open_recovery(uuid)') is not null"),
+      ("fonction S2-B", "public.restore_premium_term_v1(uuid,timestamptz,timestamptz,timestamptz,uuid)",
+       "to_regprocedure('public.restore_premium_term_v1(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid)') is not null")]),
+]
+
 LOTS = {
     "m8": {"steps": M8_STEPS, "previous": "20261116100000", "base_count": 44, "folder": "m8-sql-editor"},
     "vid": {"steps": VID_STEPS, "previous": "20261122090000", "base_count": 49, "folder": "vid-sql-editor"},
@@ -230,6 +247,7 @@ LOTS = {
     "s2": {"steps": S2_STEPS, "previous": "20261216090000", "base_count": 90, "folder": "s2-sql-editor",
            "rollback": False},
     "v1": {"steps": V1_STEPS, "previous": "20261221120000", "base_count": 92, "folder": "v1-sql-editor"},
+    "s2f": {"steps": S2F_STEPS, "previous": "20261225120000", "base_count": 96, "folder": "s2-final-sql-editor"},
 }
 LOT = "m8"
 STEPS = M8_STEPS

@@ -1,13 +1,15 @@
-import { randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startBlobsEmulator, type BlobsEmulator } from "@/lib/blobs/testing/blobs-emulator";
+import { deletionDigest, emptyDeletionDigest, sealDeletionReceipt, signDeletionEvidence, type DeletionRegister } from "@/lib/owner/deletion-ledger";
 import { activationState, exportReportPath, exportRevocationPath, probeSuspension } from "./activation";
 import type { PremiumReadModel } from "./journal-export";
 import {
-  exportStatus, inspectJournal, parseInspectTarget, PortalOpenError, revokeInitialExport, runInitialExport, settleJournal, SETTLE_WINDOW_DAYS, type OperatorContext,
+  exportStatus, inspectJournal, parseInspectTarget, PortalOpenError, recordingFetch, recoverAfterRestore, revokeInitialExport, runInitialExport, settleJournal, SETTLE_WINDOW_DAYS, type OperatorContext,
 } from "./operator";
+import { consumeKeyWithJournal } from "./key-consumption";
 import { canonicalJson, claimKeyPath, createOnce, grantPath, readStrong, type JournalStore } from "./premium-journal";
 import { journalActivated, resetJournalActivationCache, ROUTINE_WINDOW_DAYS } from "./runtime";
 import { FakePremiumEngine } from "./testing/fake-engine";
@@ -163,6 +165,68 @@ describe("finalisation S2 — sonde du portail", () => {
     expect(await probeSuspension("https://h.example", (async () => { throw new Error("x"); }) as unknown as typeof fetch, now))
       .toMatchObject({ status: 0, suspended: false });
     await expect(probeSuspension("http://h.example", answer(CLOSED()), now)).rejects.toThrow("https");
+  });
+});
+
+describe("S2 final — récupération des droits après une restauration, par l'opérateur", () => {
+  function restored() {
+    const { store, ctx } = setup([CLOSED]);
+    const engine = ctx.deps.engine as FakePremiumEngine;
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const receiptKey = randomBytes(32); const epoch = randomUUID(); const incident = randomUUID();
+    const gone = randomUUID(); const kept = randomUUID(); const owner = randomUUID();
+    const receipt = { id: randomUUID(), memorialId: gone, slug: null, deletedAt: "2026-12-20T10:00:00.000Z", rank: 1,
+      previousDigest: emptyDeletionDigest, videoRefs: [] } as Parameters<typeof sealDeletionReceipt>[2];
+    const envelope = sealDeletionReceipt(receiptKey, epoch, receipt);
+    const register: DeletionRegister = { add: async () => { throw new Error("read only"); }, read: async (_e, rank) => (rank === 1 ? envelope : null) };
+    const target = "https://abcdefghijklmnopqrst.supabase.co";
+    const cut = (over: object = {}) => signDeletionEvidence(privateKey.export({ type: "pkcs8", format: "pem" }).toString(), "cut",
+      { incident, target, epoch, rank: 1, digest: deletionDigest(envelope), ...over });
+    const env = { NODE_ENV: "production", HERITAGE_RECOVERY_INCIDENT: incident, NEXT_PUBLIC_SUPABASE_URL: target,
+      HERITAGE_RECOVERY_OPERATOR_PUBLIC_KEY: publicKey.export({ type: "spki", format: "pem" }).toString(),
+      HERITAGE_DELETION_RECEIPT_KEY: receiptKey.toString("hex") };
+    const use = async (memorialId: string) => {
+      const entitlementId = randomUUID(); const keyHash = createHash("sha256").update(entitlementId).digest("hex");
+      engine.addKey(entitlementId, keyHash); engine.addMemorial(memorialId, owner);
+      return { entitlementId, keyHash, ownerId: owner, target: { type: "convert" as const, memorialId } };
+    };
+    return { store, ctx, engine, register, cut, env, use, gone, kept };
+  }
+
+  it("restitue les droits, jamais un hommage des reçus de suppression ; relance sans effet, bilan complet", async () => {
+    const t = restored();
+    const requests = [await t.use(t.kept), await t.use(t.gone)];
+    const before = t.engine.snapshot();
+    for (const request of requests) expect((await consumeKeyWithJournal(t.ctx.deps, request)).status).toBe("confirmed");
+    t.engine.restore(before);
+    const run = await recoverAfterRestore(t.ctx, t.cut(), t.env, t.register);
+    expect(run).toMatchObject({ complete: true, clean: true,
+      report: { restored: [claimKeyPath(requests[0].entitlementId)], deleted: [claimKeyPath(requests[1].entitlementId)], anomalies: [] } });
+    expect(t.engine.state.memorials.get(t.gone)!.level).toBe("avis");
+    expect(await recoverAfterRestore(t.ctx, t.cut(), t.env, t.register)).toEqual(run);
+  });
+
+  it("refuse sans incident, portail ouvert, borne d'une autre base ou d'un autre incident, registre différent", async () => {
+    const t = restored();
+    const refuse = (error: string | typeof PortalOpenError, cut = t.cut(), env: Record<string, string | undefined> = t.env, ctx = t.ctx, register = t.register) =>
+      expect(recoverAfterRestore(ctx, cut, env, register)).rejects.toThrow(error);
+    await refuse("open restore incident", t.cut(), { ...t.env, HERITAGE_RECOVERY_INCIDENT: undefined });
+    await refuse(PortalOpenError, t.cut(), t.env, setup([OPEN]).ctx);
+    await refuse("different database", t.cut({ target: "https://zzzzzzzzzzzzzzzzzzzz.supabase.co" }));
+    await refuse("Invalid independent deletion cut", t.cut({ incident: randomUUID() }));
+    await refuse("Missing deletion receipt", t.cut(), t.env, t.ctx, { ...t.register, read: async () => null });
+    expect((await t.store.list({ prefix: "recovery/" })).blobs).toEqual([]);
+  });
+
+  it("R-4 — un accès refusé est nommé, sans adresse ni secret", async () => {
+    const refusals = new Set<string>();
+    const answers = [new Response('{"message":"Invalid API key sb_secret_x"}', { status: 401 }), new Response('{"code":"HH423"}', { status: 400 }), new Response("[]")];
+    const read = recordingFetch(refusals, (async () => answers.shift() ?? Promise.reject(new Error("down"))) as unknown as typeof fetch);
+    expect((await read("https://b.example/rest/v1/entitlements?select=id")).status).toBe(401);
+    expect(await (await read("https://b.example/rest/v1/rpc/consume_activation_key_v2")).json()).toEqual({ code: "HH423" });
+    await read("https://b.example/rest/v1/memorials");
+    await expect(read("https://b.example/rest/v1/owners")).rejects.toThrow("down");
+    expect([...refusals]).toEqual(["entitlements : HTTP 401", "consume_activation_key_v2 : HTTP 400 HH423", "owners : injoignable"]);
   });
 });
 

@@ -20,7 +20,7 @@ import {
 import { completeGift, giftEntry, sameGift } from "./gift-issue";
 import {
   adminGrantReference, canonicalJson, createOnce, decodeGift, decodeGiftIntent, decodeGrant, decodeIntent, decodeTerm, encodeEntry, giftPath, grantPath, isJournalUuid,
-  readStrong, sameInstant, sameTerm, utcDay, type PremiumTerm,
+  readStrong, sameInstant, sameTerm, utcDay, type KeyClaim, type PremiumTerm,
 } from "./premium-journal";
 
 export { journalGrant };
@@ -75,12 +75,14 @@ async function reapplyRekey(deps: KeyConsumptionDeps, mode: IncidentMode, entitl
   return deps.engine.mutateKey(entitlementId, adminUserId, state.activationKeyHash, keyHash, mode.incident);
 }
 
-async function recoverKey(deps: KeyConsumptionDeps, mode: RecoveryMode, path: string, report: RecoveryReport): Promise<void> {
+async function recoverKey(deps: KeyConsumptionDeps, mode: RecoveryMode, path: string, report: RecoveryReport,
+  pass: KeyPass | null): Promise<void> {
   const entitlementId = path.slice("key/".length);
   const loaded = await load(deps.store, entitlementId);
   if (loaded === "unresolved") { report.unresolved.push(path); return; }
   if (loaded === null) return; // index écrit, enregistrement jamais créé : rien n'a été consommé
   const { claim } = loaded;
+  if (mode.kind === "incident" && keyPassOf(claim) !== pass) return; // traitée à son propre passage
   if (claim.state === "released" && claim.guard === undefined) return;
   if (claim.state === "anomaly") { report.anomalies.push({ path, reason: claim.reason }); return; }
   if (claim.state === "pending") {
@@ -229,11 +231,23 @@ async function recoverTermEntry(deps: KeyConsumptionDeps, mode: RecoveryMode, pa
   await restoreTerm(deps, mode, path, memorialId, term, report);
 }
 
+/**
+ * Restauration : l'ordre des preuves compte. Une clé RETENUE l'a été parce que
+ * l'hommage était déjà Premium, et une demande INTERROMPUE n'a pas de date
+ * prouvée. Rejouées avant un paiement ou une attribution, elles prendraient sa
+ * place : elles passent donc après toutes les attributions, retenues en dernier.
+ */
+type KeyPass = "pending" | "held";
+const latePasses: readonly KeyPass[] = ["pending", "held"];
+const keyPassOf = (claim: KeyClaim): KeyPass | null => claim.state === "pending" ? "pending"
+  : claim.state === "consumed" && claim.outcome.result === "held" ? "held" : null;
+
 /** Traite une entrée du journal ; une erreur de lecture ou du moteur la laisse à reprendre. */
-export async function recoverEntry(deps: KeyConsumptionDeps, mode: RecoveryMode, path: string, report: RecoveryReport): Promise<void> {
+export async function recoverEntry(deps: KeyConsumptionDeps, mode: RecoveryMode, step: string, report: RecoveryReport): Promise<void> {
+  const [path, pass = null] = step.split("#") as [string, KeyPass?];
   try {
     if (path.startsWith("gift-intent/")) await recoverGift(deps, mode, path, report);
-    else if (path.startsWith("key/")) await recoverKey(deps, mode, path, report);
+    else if (path.startsWith("key/")) await recoverKey(deps, mode, path, report, pass);
     else if (path.startsWith("grant-intent/")) await recoverIntent(deps, mode, path, report);
     else if (path.startsWith("grant/")) await recoverGrant(deps, mode, path, report);
     else if (path.startsWith("term/")) await recoverTermEntry(deps, mode, path, report);
@@ -248,9 +262,18 @@ function dedupe(report: RecoveryReport): RecoveryReport {
     anomalies: unique(report.anomalies), unresolved: unique(report.unresolved) };
 }
 
-/** Ordre de restitution : cadeaux émis, consommations et actions de clé, intentions, attributions, puis échéances. */
-export const fullRecoveryPrefixes = ["gift-intent/", "key/", "grant-intent/", "grant/", "term/"] as const;
+/** Ordre de restitution : cadeaux émis, clés soldées, attributions, intentions, clés interrompues puis retenues, échéances. */
+export const fullRecoveryPrefixes = ["gift-intent/", "key/", "grant/", "grant-intent/", "term/"] as const;
 const rank = (path: string) => fullRecoveryPrefixes.findIndex((p) => path.startsWith(p));
+
+/** Étapes d'une restauration, dans l'ordre ; les clés reviennent (`key/<id>#held`) après les attributions. */
+function incidentSteps(paths: readonly string[]): string[] {
+  const sorted = [...paths].sort(byPrefixOrder);
+  const keys = sorted.filter((path) => path.startsWith("key/"));
+  const terms = sorted.filter((path) => path.startsWith("term/"));
+  return [...sorted.filter((path) => !path.startsWith("term/")),
+    ...latePasses.flatMap((pass) => keys.map((path) => `${path}#${pass}`)), ...terms];
+}
 const byPrefixOrder = (a: string, b: string) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
 
 /**
@@ -280,7 +303,8 @@ export async function recoverJournal(deps: KeyConsumptionDeps, days: readonly st
       }
     }
   }
-  for (const path of [...paths].sort(byPrefixOrder)) await recoverEntry(deps, mode, path, report);
+  const steps = mode.kind === "incident" ? incidentSteps([...paths]) : [...paths].sort(byPrefixOrder);
+  for (const path of steps) await recoverEntry(deps, mode, path, report);
   return dedupe(report);
 }
 
@@ -303,9 +327,10 @@ export async function recoverJournalFull(deps: KeyConsumptionDeps, mode: Inciden
   const pageSize = options.pageSize ?? 200;
   const report = emptyReport();
   const { store } = deps;
-  const paths: string[] = [];
+  let paths: string[] = [];
   try {
-    for (const prefix of fullRecoveryPrefixes) paths.push(...(await store.list({ prefix })).blobs.map((b) => b.key).sort());
+    for (const prefix of fullRecoveryPrefixes) paths.push(...(await store.list({ prefix })).blobs.map((b) => b.key));
+    paths = incidentSteps(paths);
   } catch {
     report.unresolved.push("list");
     return { complete: false, pagesDone: 0, report };

@@ -65,6 +65,16 @@ describe("probeSite", () => {
     }
   });
 
+  it("accepts the home page leading to the family space, and no other redirect", async () => {
+    const to = (location: string, status = 307) => () => new Response(null, { status, headers: { location } });
+    expect((await probe(to("/owner"), html)).status).toBe("green");
+    expect((await probe(to("https://site.test/owner"), html)).status).toBe("green");
+    expect((await probe(to("https://ailleurs.test/owner"), html)).status).toBe("red");
+    expect((await probe(to("/maintenance"), html)).status).toBe("red");
+    expect((await probe(to("/owner", 302), html)).status).toBe("red");
+    expect((await probe(html, to("/owner"))).status).toBe("red");
+  });
+
   it("names what does not open", async () => {
     expect(await probe(html, () => html(500))).toMatchObject({ status: "red", explanation: expect.stringContaining("création d’un hommage ne s’ouvre pas") });
     expect((await probe(() => html(404), html)).status).toBe("red");

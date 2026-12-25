@@ -1,5 +1,5 @@
-// S2 — Façade opérateur du journal Premium : mise en service et retour
-// arrière, depuis le poste opérateur, HORS Netlify. Jamais importée par
+// S2 — Façade opérateur du journal Premium : mise en service, retour
+// arrière et récupération après restauration, depuis le poste opérateur, HORS Netlify. Jamais importée par
 // l'application (verrou no-runtime-import) ; seul point d'entrée :
 // scripts/premium-journal/journal-operator.mjs.
 //
@@ -13,7 +13,9 @@
 // l'export, le solde ou la révocation.
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { operatorDeletionRegisterAccess } from "@/lib/owner/netlify-deletion-register";
+import { deletionKey, readDeletionEvidence, verifyDeletionRestore, type DeletionRegister } from "@/lib/owner/deletion-ledger";
+import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
+import { netlifyDeletionRegister, operatorDeletionRegisterAccess } from "@/lib/owner/netlify-deletion-register";
 import { getSupabaseServiceRoleEnv } from "@/lib/supabase/env";
 import { premiumJournalStore } from "./blobs-store";
 import { exportInitialJournal, type ExportReport, type PremiumReadModel } from "./journal-export";
@@ -23,7 +25,7 @@ import {
 } from "./activation";
 import type { KeyConsumptionDeps } from "./key-consumption";
 import { claimKeyPath, grantPath, isJournalUuid, readStrong, termPath, type GrantSource } from "./premium-journal";
-import { recentDays, recoverJournal, routineRecovery, type RecoveryReport } from "./recovery";
+import { recentDays, recoverJournal, recoverJournalFull, recoveryPagePath, routineRecovery, type RecoveryReport } from "./recovery";
 import { supabasePremiumEngine } from "./supabase-engine";
 import { supabasePremiumReadModel } from "./supabase-read-model";
 
@@ -37,7 +39,32 @@ export type OperatorContext = {
   model: PremiumReadModel;
   productionUrl: string;
   fetchImpl: typeof fetch;
+  /** Refus d'accès de la base rencontrés, sans adresse ni secret (« fonction : HTTP 401 »). */
+  refusals?: ReadonlySet<string>;
 };
+
+/**
+ * Réserve R-4 : un accès refusé se lisait « incomplete » ou « unresolved » sans
+ * motif. Relève seulement le nom de la table ou fonction, le statut et le code.
+ */
+export function recordingFetch(refusals: Set<string>, base: typeof fetch = fetch): typeof fetch {
+  return async (input, init) => {
+    const name = new URL(input instanceof Request ? input.url : String(input)).pathname.split("/").pop();
+    let response: Response;
+    try {
+      response = await base(input, init);
+    } catch (error) {
+      refusals.add(`${name} : injoignable`);
+      throw error;
+    }
+    if (!response.ok) {
+      const body = await response.clone().json().catch(() => null) as { code?: unknown } | null;
+      const code = typeof body?.code === "string" && /^[A-Z0-9]{3,10}$/.test(body.code) ? ` ${body.code}` : "";
+      refusals.add(`${name} : HTTP ${response.status}${code}`);
+    }
+    return response;
+  };
+}
 
 export class PortalOpenError extends Error {
   constructor(status: number) {
@@ -55,9 +82,11 @@ export function operatorContext(env: Env = process.env): OperatorContext {
   const store = premiumJournalStore(operatorDeletionRegisterAccess(env));
   if (!store) throw new Error("premium journal operator: journal access unavailable");
   const { url, serviceRoleKey } = getSupabaseServiceRoleEnv();
-  const client = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const refusals = new Set<string>();
+  const client = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: recordingFetch(refusals) } });
   return { deps: { store, engine: supabasePremiumEngine(client), now: () => new Date() }, model: supabasePremiumReadModel(client),
-    productionUrl, fetchImpl: fetch };
+    productionUrl, fetchImpl: fetch, refusals };
 }
 
 async function requireClosedPortal(ctx: OperatorContext) {
@@ -122,6 +151,41 @@ export const exportStatus = (ctx: Pick<OperatorContext, "deps">, exportId: strin
 export async function settleJournal(ctx: OperatorContext): Promise<RecoveryReport> {
   await requireClosedPortal(ctx);
   return recoverJournal(ctx.deps, recentDays(ctx.deps.now(), SETTLE_WINDOW_DAYS), routineRecovery);
+}
+
+export type RestoreRecovery = { complete: boolean; pagesDone: number; clean: boolean; report: RecoveryReport };
+
+/**
+ * Récupération des droits après une restauration (contrat §7.2, étape 3),
+ * APRÈS `deletion-recovery.mjs replay` et AVANT `release`. Les hommages
+ * supprimés viennent de la borne signée et des reçus revérifiés, jamais d'une
+ * liste saisie. Reprenable : une passe interrompue se relance à l'identique.
+ * La base refuse de son côté tout incident non rejoué ou déjà libéré (HH423).
+ */
+export async function recoverAfterRestore(ctx: OperatorContext, signedCut: string, env: Env = process.env,
+  register: DeletionRegister = netlifyDeletionRegister(env, undefined, operatorDeletionRegisterAccess(env))): Promise<RestoreRecovery> {
+  const { HERITAGE_RECOVERY_INCIDENT: incident, HERITAGE_RECOVERY_OPERATOR_PUBLIC_KEY: publicKey, NEXT_PUBLIC_SUPABASE_URL: url } = env;
+  if (!isJournalUuid(incident) || !publicKey || !url || heritageTrafficAllowed(env as NodeJS.ProcessEnv)) {
+    throw new Error("premium journal operator: recover requires an open restore incident");
+  }
+  await requireClosedPortal(ctx);
+  const target = (readDeletionEvidence(publicKey, "cut", signedCut) as { target?: unknown } | null)?.target;
+  if (target !== new URL(url).origin) throw new Error("premium journal operator: signed cut is for a different database");
+  const { receipts } = await verifyDeletionRestore(register, deletionKey(env.HERITAGE_DELETION_RECEIPT_KEY), publicKey, signedCut, incident);
+  const run = await recoverJournalFull(ctx.deps, { kind: "incident", incident, deletedMemorials: new Set(receipts.map((r) => r.memorialId)) });
+  // Bilan de TOUTES les passes : une anomalie d'une page déjà traitée ne disparaît pas à la relance.
+  const total: RecoveryReport = { resumed: [], restored: [], deleted: [], anomalies: [], unresolved: run.report.unresolved };
+  for (let page = 0; page < run.pagesDone; page += 1) {
+    const stored = await readStrong(ctx.deps.store, recoveryPagePath(incident, page));
+    if (stored === null) throw new Error("premium journal operator: recovery page unavailable");
+    const { report } = JSON.parse(stored.data) as { report: RecoveryReport };
+    total.resumed.push(...report.resumed);
+    total.restored.push(...report.restored);
+    total.deleted.push(...report.deleted);
+    total.anomalies.push(...report.anomalies);
+  }
+  return { complete: run.complete, pagesDone: run.pagesDone,
+    clean: run.complete && total.anomalies.length === 0 && total.unresolved.length === 0, report: total };
 }
 
 /** Révocation définitive d'un export : il ne peut plus jamais mettre le journal en service. */
