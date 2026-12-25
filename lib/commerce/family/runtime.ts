@@ -22,11 +22,26 @@ import type { PresentedQuote } from "./family-commerce-types";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export function familyCommerceRuntime(env: Env = process.env): FamilyCommerce | null {
+/**
+ * R-2 — la famille revient de Stripe à l'adresse d'où elle est partie : le
+ * site répond sous plusieurs adresses, et la session n'existe que sous celle
+ * où elle s'est connectée. `origin` : l'adresse de la requête en cours ;
+ * absente ou non sûre, l'adresse configurée.
+ */
+function returnOrigin(configured: string, origin: string | null): string {
+  try {
+    const url = new URL(origin ?? "");
+    return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === "localhost") ? url.origin : configured;
+  } catch {
+    return configured;
+  }
+}
+
+export function familyCommerceRuntime(env: Env = process.env, origin: string | null = null): FamilyCommerce | null {
   const read = readCommerceCheckoutConfig(env);
   if (read.status === "incomplete") reportIncompleteCommerce("checkout", read.invalid);
   if (read.status !== "configured") return null;
-  const { config } = read;
+  const config = { ...read.config, siteOrigin: returnOrigin(read.config.siteOrigin, origin) };
   const repository = createSupabaseCommerceRepository(createServiceRoleSupabaseClient(), config.environment);
   const provider = createStripeProvider({ apiKey: config.restrictedKey });
   // S2 : le retour du navigateur peut attribuer AVANT le webhook ; même preuve indépendante que lui.

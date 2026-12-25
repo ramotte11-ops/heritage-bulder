@@ -24,7 +24,7 @@ Une configuration demandée mais invalide est journalisée **par noms de variabl
 | `HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY` | création, tarification | **Pointeur** Stripe (10-C.2) : clé de recherche transférée au prix actif à chaque activation ; `^[A-Za-z0-9_.:-]{1,200}$`, jamais `heritage_pv_…` |
 | `HERITAGE_CHECKOUT_PRODUCT_ID` | création, tarification | `prod_…` attendu pour le tarif |
 | `HERITAGE_COMMERCE_PRICING` | tarification | `enabled` pour ouvrir les contrats de gestion du tarif (10-C.2), indépendant de `HERITAGE_CHECKOUT` |
-| `NEXT_PUBLIC_SITE_URL` | création | Origine https (http seulement sur localhost) des adresses de retour |
+| `NEXT_PUBLIC_SITE_URL` | création | Origine https (http seulement sur localhost). Adresse de retour de secours : la famille revient à l'adresse d'où elle est partie |
 | `HERITAGE_CHECKOUT` | création | `enabled` pour ouvrir |
 | `HERITAGE_STRIPE_WEBHOOK` | webhook | `enabled` pour ouvrir |
 | `HERITAGE_COMMERCE_RECONCILE` | rapprochement | `enabled` pour ouvrir (fonction planifiée, test ou live, déploiement de production publié) |

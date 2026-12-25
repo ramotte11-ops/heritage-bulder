@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isLanguage, type Language } from "@/config/languages";
 import { getHeritageActor } from "@/lib/auth/heritage-session";
+import { checkoutReference, RETURN_COOKIE, RETURN_PATH } from "@/lib/commerce/family/return-reference";
 import { familyCommerceRuntime, resumePrice } from "@/lib/commerce/family/runtime";
 import type { PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { translate } from "@/lib/i18n/translate";
@@ -21,8 +23,10 @@ import { readCommerceStatusAction, startCompleteCheckoutAction } from "../action
  * (`PaymentSync.syncSession`), où seul le SQL accorde les droits ; enfin il
  * relit l'état en base. Le navigateur ne déclenche rien d'autre.
  *
- * Non connecté : la page de connexion, puis l'espace familial — jamais un
- * renvoi qui recopierait l'identifiant de session dans une autre URL.
+ * Non connecté : la page de connexion, puis CETTE page, qui reprend la
+ * référence dans un cookie (return-reference.ts) — jamais un renvoi qui
+ * recopierait l'identifiant de session dans une autre URL. Sans aucune
+ * référence (connexion finie dans un autre navigateur) : l'espace familial.
  */
 export const dynamic = "force-dynamic";
 
@@ -36,15 +40,18 @@ type Search = { session_id?: string | string[]; langue?: string | string[] };
 export default async function CommerceReturnPage({ searchParams = Promise.resolve({}) }: { searchParams?: Promise<Search> } = {}) {
   const query = await searchParams;
   const languageParam = typeof query.langue === "string" && isLanguage(query.langue) ? query.langue : null;
+  // L'URL de Stripe prime ; le cookie ne sert qu'à une adresse sans référence.
+  const sessionId = query.session_id ?? (await cookies()).get(RETURN_COOKIE)?.value;
   const actor = await getHeritageActor();
-  if (actor.audience === "visitor") redirect(`/login?next=/owner${languageParam ? `&langue=${languageParam}` : ""}`);
+  if (sessionId === undefined) redirect("/owner");
+  if (actor.audience === "visitor") redirect(`/login?next=${checkoutReference(sessionId) ? RETURN_PATH : "/owner"}${languageParam ? `&langue=${languageParam}` : ""}`);
 
   const runtime = familyCommerceRuntime();
   let screen: CommerceScreen = { kind: "unavailable" };
   let memorialId: string | null = null;
   let price: PresentedQuote | null = null;
   if (runtime !== null && actor.owner !== null) {
-    const result = await runtime.returnFromCheckout(actor.owner.id, query.session_id);
+    const result = await runtime.returnFromCheckout(actor.owner.id, sessionId);
     if (result.kind === "state") {
       screen = { kind: "state", status: result.status };
       memorialId = result.memorialId;

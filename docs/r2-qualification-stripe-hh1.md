@@ -145,7 +145,7 @@ l'application (webhook éteint), donc la route est joignable.
 | 3 | Variables (c), puis publication n° 1 | Site utilisable, toujours privé |
 | 4 | SQL (a), (b), (d) | Droit de recette, `test`, un tarif `active` |
 | 5 | Administration → « Remplacer la clé » sur le droit (a), sans empreinte provisoire. Jamais un cadeau : il serait retenu à l'étape 7 | Clé affichée : **R-1 levée en réel** |
-| 6 | Compte famille de recette, trois hommages gratuits **A**, **B**, **C**. Payer A (`4242 4242 4242 4242`) | A Premium **par le retour du navigateur** : le webhook est bloqué |
+| 6 | Compte famille de recette, trois hommages gratuits **A**, **B**, **C**. Payer A (`4242 4242 4242 4242`) | A Premium **par le retour du navigateur** : le webhook est bloqué. Si une reconnexion est demandée, se connecter : la confirmation suit. Sinon, §6 bis |
 | 7 | Saisir la clé sur A | Refus, clé toujours disponible |
 | 7 bis | Créer un cadeau de recette (« Cadeaux Premium »), saisir sa clé sur A | Clé **retenue** (`held`), aucune seconde attribution, date Premium de A inchangée. Ce cadeau est sacrifié |
 | 8 | Ouvrir les pages de paiement Stripe de B et C **sans payer**. Dans un autre onglet, convertir B avec la clé | B Premium par la clé. **Finir l'étape 12 sous 2 heures** (durée des pages) |
@@ -178,7 +178,7 @@ insert into public.commerce_settings (environment) values ('test') returning env
 
 (c) `HERITAGE_COMMERCE_ENVIRONMENT=test` (en principe déjà posée), `STRIPE_RESTRICTED_KEY` (K1), `STRIPE_WEBHOOK_SECRET`,
 `HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY`, `HERITAGE_CHECKOUT_PRODUCT_ID`, `NEXT_PUBLIC_SITE_URL=https://app.herelys.com`
-(si absente), puis `HERITAGE_CHECKOUT` et `HERITAGE_STRIPE_WEBHOOK` à `enabled`.
+(si absente ; une autre adresse https déjà posée convient, voir §6 bis), puis `HERITAGE_CHECKOUT` et `HERITAGE_STRIPE_WEBHOOK` à `enabled`.
 
 (d) Tarif de test. La tarification restant fermée (`HERITAGE_COMMERCE_PRICING`), on passe par les fonctions du
 registre. Recopier **exactement** l'identifiant du prix, celui du produit et le montant en centimes affichés par
@@ -208,6 +208,54 @@ select state, amount_cents, stripe_price_ref from public.commerce_price_versions
 
 ```powershell
 try { (Invoke-WebRequest -UseBasicParsing -Method Post -Uri "https://app.herelys.com/api/stripe/webhook").StatusCode } catch { [int]$_.Exception.Response.StatusCode }
+```
+
+## 6 bis. Interruption du 25 décembre 2026 et reprise
+
+**Constat** (journaux Netlify, heures de Paris). Le paiement de test A a réussi à 15 h 53 mais l'hommage est resté
+gratuit (`open` / `pending`). Trois faits se sont enchaînés :
+
+1. départ depuis `app.herelys.com`, retour de Stripe sur `hommages.netlify.app` (adresse de `NEXT_PUBLIC_SITE_URL`) :
+   la session familiale n'existe que sur l'adresse où elle a été ouverte ;
+2. la page de retour, sans session, menait à la connexion puis à l'espace familial, en perdant la référence du paiement ;
+3. webhook bloqué par la protection privée (attendu) et rapprochement éteint (protocole) : aucun rattrapage.
+
+Les points 1 et 2 sont des défauts de l'application, reproductibles sur un site public ; là, le webhook aurait
+rattrapé le paiement. Une seule commande existe parce qu'un seul départ vers Stripe a eu lieu (15 h 36) : la commande
+naît à ce départ, pas à la création de l'hommage. Les pages de B et C (étape 8) n'ont jamais été ouvertes : rien à
+expirer, aucun doublon.
+
+**Correction** : le retour se fait à l'adresse de départ, et la référence survit à la reconnexion (cookie de même
+hôte, illisible par les scripts, une heure). Les contrôles sont inchangés : commande de la famille connectée, relecture
+chez Stripe, attribution unique par la base, puis journal. Aucune publication d'hommage. Limite : une connexion
+terminée dans un **autre** navigateur n'a pas la référence ; le webhook reste alors le filet.
+
+**Pendant l'interruption**
+
+- Révoquer K1 chez Stripe tout de suite. Rien n'en dépend : aucune page B ou C n'est ouverte, et le paiement A
+  reste enregistré chez Stripe.
+- Laisser le site privé. Ne lancer aucun achat, **surtout pas « reprendre le paiement » sur A**.
+
+**Reprise** (chaque étape distante sous GO)
+
+| # | Opération | Attendu |
+| --- | --- | --- |
+| R1 | Créer **K1 bis** (`rk_test_…`, mêmes droits que K1) et la poser dans `STRIPE_RESTRICTED_KEY`. Ne pas changer les autres variables. Publier le code corrigé, site toujours **privé** | Connexion Netlify exigée |
+| R2 | SQL Editor B : requête ci-dessous | Une ligne, `open` / `pending`. **Garder une copie du résultat** |
+| R3 | Fenêtre privée, **sans se connecter à HERITAGE** : ouvrir `https://app.herelys.com/owner/commerce/retour?session_id=` suivi de l'identifiant `cs_test_…` de la requête R2. Passer la connexion Netlify, puis se connecter avec le compte famille | Page « Votre hommage complet est activé. » **sans nouvel achat** |
+| R4 | Recharger la page, puis relancer la requête R2 | `paid` / `granted` / `complet`, hommage non publié, `granted_at` inchangé d'une lecture à l'autre |
+| R5 | Netlify → Blobs → `heritage-premium-journal-v1` | **Une** entrée `grant/direct_payment/…` pour A |
+| R6 | Reprendre le §6 à l'étape 7, avec les hommages B et C existants. À l'étape 9, lire « K1 bis » pour « K1 » | Trois commandes à l'étape 9 |
+
+`granted_at` est la date réelle d'attribution (la reprise) ; `provider_paid_at` garde celle du paiement. Si R3 échoue,
+ne pas repayer et ne rien attribuer à la main : garder l'écran et le résultat R2.
+
+```sql
+select o.checkout_session_id, o.payment_state, o.grant_state, o.granted_at, m.access_level, m.status,
+       (select min(p.provider_paid_at) from public.commerce_payments p where p.order_id = o.id) as provider_paid_at,
+       (select count(*) from public.commerce_orders) as commandes
+  from public.commerce_orders o join public.memorials m on m.id = o.memorial_id
+ where o.environment = 'test' order by o.created_at;
 ```
 
 ## 7. Lot à réaliser avant l'ouverture commerciale

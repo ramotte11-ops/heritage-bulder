@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSupabaseSession } from "@/lib/supabase/proxy-session";
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
+import { checkoutReference, RETURN_COOKIE, RETURN_PATH, returnCookieOptions } from "@/lib/commerce/family/return-reference";
 
 /**
  * Keeps the Supabase Auth session cookie fresh for the pages that
@@ -38,7 +39,11 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const needsSession = /^\/(?:owner|admin|auth|builder|brouillon)(?:\/|$)/.test(path)
     || path === "/login" || path === "/activate";
-  return needsSession ? updateSupabaseSession(request) : NextResponse.next();
+  const response = needsSession ? await updateSupabaseSession(request) : NextResponse.next();
+  // A page cannot write a cookie: the payment reference is kept here, in case the family must sign in again.
+  const reference = path === RETURN_PATH ? checkoutReference(request.nextUrl.searchParams.get("session_id")) : null;
+  if (reference !== null) response.cookies.set(RETURN_COOKIE, reference, returnCookieOptions(request.nextUrl.protocol === "https:"));
+  return response;
 }
 
 export const config = {

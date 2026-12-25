@@ -51,7 +51,8 @@ export async function getSiteUrl(): Promise<string> {
   return base.replace(/\/+$/, "");
 }
 
-async function siteUrlFromRequestHeaders(): Promise<string | null> {
+/** The address this request came in on, `null` when there is no Host header. */
+export async function siteUrlFromRequestHeaders(): Promise<string | null> {
   const headersList = await headers();
   const host = headersList.get("x-forwarded-host") ?? headersList.get("host");
   if (!host || host.length === 0) {

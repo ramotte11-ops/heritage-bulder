@@ -2,6 +2,7 @@
 
 import { authorizeMemorialForRequest } from "@/lib/auth/heritage-session";
 import { familyCommerceRuntime } from "@/lib/commerce/family/runtime";
+import { siteUrlFromRequestHeaders } from "@/lib/supabase/site-url";
 import type { CommerceStatusResult, FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 
 /**
@@ -26,7 +27,7 @@ function presentedQuote(value: unknown): PresentedQuote | null {
 }
 
 export async function startCompleteCheckoutAction(memorialId: string, presented: unknown = null): Promise<FamilyStartResult> {
-  const runtime = familyCommerceRuntime();
+  const runtime = familyCommerceRuntime(process.env, await siteUrlFromRequestHeaders());
   if (runtime === null) return { kind: "unavailable" };
   let access;
   try {
