@@ -1,0 +1,321 @@
+/* 12-C.4-A — direction B, inside AdminShell, whose `--admin-*` tokens are reused. */
+
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.muted,
+.list time,
+.preview time {
+  color: var(--admin-muted);
+  font-size: 0.9375rem;
+}
+
+.srOnly {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The bell */
+
+.bell {
+  position: relative;
+  flex: none;
+}
+
+.bell summary,
+.bellPlaceholder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+  color: var(--admin-accent);
+}
+
+.bell summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.bell summary::-webkit-details-marker {
+  display: none;
+}
+
+.bell summary:hover,
+.bell[open] summary {
+  border-color: var(--admin-accent);
+  background: var(--admin-selected);
+}
+
+.bellIcon {
+  display: block;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+}
+
+.counter {
+  position: absolute;
+  inset-block-start: -0.5rem;
+  inset-inline-end: -0.5rem;
+  min-inline-size: 1.375rem;
+  padding-inline: 0.35rem;
+  border: 2px solid var(--admin-canvas);
+  border-radius: 999px;
+  background: var(--admin-accent);
+  color: var(--admin-surface);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.375rem;
+  text-align: center;
+}
+
+.counter[data-unknown] {
+  background: var(--admin-muted);
+}
+
+.panel {
+  position: absolute;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.75rem;
+  inline-size: min(23rem, calc(100vw - 2rem));
+  padding: 1.125rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+  box-shadow: 0 8px 24px rgb(37 40 45 / 14%);
+}
+
+.panel h2 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.preview,
+.list {
+  display: grid;
+  list-style: none;
+}
+
+.preview li {
+  display: grid;
+  padding-block: 0.5rem;
+  border-block-start: 1px solid var(--admin-border);
+}
+
+.preview a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 1.75rem;
+  text-underline-offset: 0.2em;
+}
+
+.preview li[data-read="false"] a {
+  font-weight: 700;
+}
+
+.preview li[data-read="false"] a::after {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: var(--admin-accent);
+  content: "";
+}
+
+.panelActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--admin-border);
+}
+
+/* The page */
+
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+}
+
+.overview h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.panelActions a,
+.itemActions a,
+.pagination a,
+.empty a,
+.mark button {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--admin-accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.mark button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.mark button[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.mark p {
+  color: #8c2b1f;
+  font-size: 0.9375rem;
+}
+
+.filters {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.filters a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: 1rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+  text-decoration: none;
+}
+
+.filters a:hover {
+  border-color: var(--admin-accent);
+}
+
+.filters a[aria-current] {
+  border-color: var(--admin-accent);
+  background: var(--admin-selected);
+  color: var(--admin-accent);
+  font-weight: 700;
+}
+
+.list {
+  border: 1px solid var(--admin-border);
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding: 1rem clamp(1rem, 3vw, 1.5rem);
+}
+
+.list li + li {
+  border-block-start: 1px solid var(--admin-border);
+}
+
+.list li[data-read="false"] {
+  box-shadow: inset 3px 0 var(--admin-accent);
+}
+
+.facts {
+  display: grid;
+  flex: 1 1 20rem;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+
+.facts h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.list li[data-read="false"] h3 {
+  font-weight: 700;
+}
+
+.badge {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--admin-selected);
+  color: var(--admin-accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.empty {
+  padding: 1.25rem;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+}
+
+@media (forced-colors: active) {
+  .counter,
+  .badge {
+    border: 1px solid CanvasText;
+  }
+
+  .preview li[data-read="false"] a::after {
+    background: CanvasText;
+  }
+}
+
+/* 12-C.4-B — technical alerts, with the colours of « Santé de HERITAGE » */
+
+.list li[data-level="incident"] h3,
+.preview li[data-level="incident"] a {
+  color: #8c2b1f;
+}
+
+.list li[data-level="vigilance"] h3,
+.preview li[data-level="vigilance"] a {
+  color: #7a4300;
+}
+
+.list li[data-level="resolved"] h3,
+.preview li[data-level="resolved"] a {
+  color: #22583a;
+}

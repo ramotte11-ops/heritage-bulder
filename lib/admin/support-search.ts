@@ -1,6 +1,9 @@
 import type { AdminSupportRepository } from "@/lib/adapters/admin-support-repository";
-import type { Entitlement } from "@/types/entitlement";
-import type { MemorialSupportSummary, OwnerSupportSummary } from "@/types/admin-support";
+import type {
+  EntitlementSupportSummary,
+  MemorialSupportSummary,
+  OwnerSupportSummary,
+} from "@/types/admin-support";
 import { isValidEmail } from "@/lib/auth/validate-email";
 
 /**
@@ -60,7 +63,7 @@ export type AdminSupportQueryKind = (typeof ADMIN_SUPPORT_QUERY_KINDS)[number];
 
 /** One right, with the memorial it produced when it has been redeemed. */
 export interface EntitlementSupportView {
-  entitlement: Entitlement;
+  entitlement: EntitlementSupportSummary;
   /** `null` when the right has not been redeemed — and therefore has no
    * memorial. Read from `memorials.entitlement_id`, never inferred. */
   memorial: MemorialSupportSummary | null;
@@ -96,14 +99,14 @@ export interface AdminSupportSearchDeps {
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isUuid(value: string): boolean {
+export function isUuid(value: string): boolean {
   return UUID.test(value);
 }
 
 /** Pairs each right with its memorial, one lookup per right. */
 async function withMemorials(
   repository: AdminSupportRepository,
-  entitlements: Entitlement[],
+  entitlements: EntitlementSupportSummary[],
 ): Promise<EntitlementSupportView[]> {
   return Promise.all(
     entitlements.map(async (entitlement) => ({

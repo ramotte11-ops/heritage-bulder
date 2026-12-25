@@ -1,6 +1,9 @@
+import type { AccessLevel } from "@/config/access-levels";
 import type { EditorialContext, MemorialType } from "@/config/memorial";
 import type { Language } from "@/config/languages";
 import type { Skin, SkinVariant } from "@/config/skins";
+import type { SupportPublicationState } from "@/lib/admin/support-publication";
+import type { Entitlement } from "@/types/entitlement";
 import type { MemorialStatus } from "@/types/memorial";
 
 /**
@@ -46,7 +49,23 @@ export interface MemorialSupportSummary {
   skinVariant: SkinVariant;
   language: Language | null;
   status: MemorialStatus;
+  /** 12-REC-02-B — the tribute's effective level: `avis` (Gratuit) or `complet` (Premium). */
+  accessLevel: AccessLevel;
+  /** 12-REC-02-B — already decided by the adapter; see `supportPublicationState`. */
+  publicationState: SupportPublicationState;
+  firstPublishedAt: string | null;
+  /** End of public visibility for the current level, when one is stored. */
+  visibleUntil: string | null;
   slug: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * 12-REC-02-B — a right as support sees it. Its own type rather than a
+ * new field on `Entitlement`, which activation and commerce share.
+ * `accessLevel` is nullable because the column still is.
+ */
+export interface EntitlementSupportSummary extends Entitlement {
+  accessLevel: AccessLevel | null;
 }

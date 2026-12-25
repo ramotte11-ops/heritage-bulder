@@ -1,6 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import styles from "../accueil/page.module.css";
+import { BellPictogram, NotificationBell, NotificationBellLoading } from "./NotificationBell";
 
 const pictograms = {
   home: <path d="M3 10.5 12 3l9 7.5M5 10v10h5v-6h4v6h5V10" />,
@@ -29,10 +30,21 @@ export function AdminPictogram({ name }: { name: keyof typeof pictograms }) {
 
 const links = [
   { href: "/admin/accueil", label: "Accueil", icon: <AdminPictogram name="home" /> },
+  { href: "/admin/hommages", label: "Hommages", icon: <span className={styles.pictogram} aria-hidden="true">≡</span> },
   { href: "/admin/ventes", label: "Ventes", icon: <span className={styles.pictogram} aria-hidden="true">€</span> },
   { href: "/admin", label: "Recherche support", icon: <AdminPictogram name="support" /> },
   { href: "/admin/securite", label: "Sécurité", icon: <AdminPictogram name="security" /> },
   { href: "/admin/atelier", label: "Atelier", icon: <AdminPictogram name="atelier" /> },
+  {
+    href: "/admin/sante",
+    label: "Santé de HERITAGE",
+    icon: (
+      <svg className={styles.pictogram} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 12.5h4l3-7 4 13 3-6h4" />
+      </svg>
+    ),
+  },
+  { href: "/admin/notifications", label: "Notifications", icon: <BellPictogram className={styles.pictogram} /> },
 ] as const;
 
 export function AdminShell({
@@ -61,6 +73,9 @@ export function AdminShell({
       <main className={styles.content} id="contenu-administratif" tabIndex={-1}>
         <header className={styles.heading}>
           <h1>{title}</h1>
+          <Suspense fallback={<NotificationBellLoading />}>
+            <NotificationBell />
+          </Suspense>
         </header>
         {children}
       </main>

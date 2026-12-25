@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AdminSupportRepository } from "@/lib/adapters/admin-support-repository";
-import type { Entitlement } from "@/types/entitlement";
-import type { MemorialSupportSummary, OwnerSupportSummary } from "@/types/admin-support";
+import type {
+  EntitlementSupportSummary,
+  MemorialSupportSummary,
+  OwnerSupportSummary,
+} from "@/types/admin-support";
 import {
   parseAdminSupportQueryKind,
   searchAdminSupport,
@@ -29,11 +32,12 @@ const OWNER: OwnerSupportSummary = {
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
-const REDEEMED: Entitlement = {
+const REDEEMED: EntitlementSupportSummary = {
   id: ENT_REDEEMED,
   source: "etsy",
   externalOrderId: "ORDER-1",
   offerId: "intemporel",
+  accessLevel: "complet",
   status: "redeemed",
   ownerId: OWNER_ID,
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -45,7 +49,7 @@ const REDEEMED: Entitlement = {
  * lookup validates that shape before reading anything. */
 const ETSY_ORDER_ID = "3216549870";
 
-const AVAILABLE: Entitlement = {
+const AVAILABLE: EntitlementSupportSummary = {
   ...REDEEMED,
   id: ENT_AVAILABLE,
   externalOrderId: ETSY_ORDER_ID,
@@ -64,6 +68,10 @@ const MEMORIAL: MemorialSupportSummary = {
   skinVariant: "light",
   language: "fr",
   status: "draft",
+  accessLevel: "complet",
+  publicationState: "draft",
+  firstPublishedAt: null,
+  visibleUntil: null,
   slug: null,
   createdAt: "2026-01-02T00:00:00.000Z",
   updatedAt: "2026-01-03T00:00:00.000Z",

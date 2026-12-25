@@ -117,6 +117,11 @@ export async function observeDeletionRegister(
 
 export async function readAdminMaintenanceStatus(): Promise<MaintenanceStatus | null> {
   if ((await requireAdminForRequest()).status !== "granted") return null;
+  return observeMaintenanceStatus();
+}
+
+/** SERVER ONLY, no session: for the scheduled watch (12-C.4-B). A request goes through the gate above. */
+export async function observeMaintenanceStatus(): Promise<MaintenanceStatus> {
   const release = heritageRecoveryRelease() ?? undefined;
   const recovery = release ? "open" : heritageTrafficAllowed() ? "unverified" : "locked";
   const observedAt = new Date().toISOString();

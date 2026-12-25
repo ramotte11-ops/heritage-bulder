@@ -95,12 +95,17 @@
 }
 
 .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   margin-block-end: 2.25rem;
   padding-block-end: 1.75rem;
   border-block-end: 1px solid var(--admin-border);
 }
 
 .heading h1 {
+  min-inline-size: 0;
   font-size: clamp(1.75rem, 4vw, 2.75rem);
   font-weight: 650;
   letter-spacing: -0.025em;
@@ -180,7 +185,7 @@
   }
 
   .navigation {
-    grid-template-columns: 1fr 1fr 1.55fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     max-inline-size: 38rem;
   }
 

@@ -81,6 +81,7 @@ const ENTITLEMENT_ROW = {
   source: "etsy",
   external_order_id: "ORDER-1",
   offer_id: "intemporel",
+  access_level: "complet",
   status: "redeemed",
   owner_id: OWNER_ROW.id,
   created_at: "2026-01-01T00:00:00.000Z",
@@ -98,6 +99,9 @@ const MEMORIAL_ROW = {
   skin_variant: "light",
   language: "fr",
   status: "draft",
+  access_level: "complet",
+  first_published_at: null,
+  free_public_until: null,
   slug: null,
   created_at: "2026-01-02T00:00:00.000Z",
   updated_at: "2026-01-03T00:00:00.000Z",
@@ -225,6 +229,10 @@ describe("SupabaseAdminSupportRepository — mapping and relations", () => {
       skinVariant: "light",
       language: "fr",
       status: "draft",
+      accessLevel: "complet",
+      publicationState: "draft",
+      firstPublishedAt: null,
+      visibleUntil: null,
       slug: null,
       createdAt: MEMORIAL_ROW.created_at,
       updatedAt: MEMORIAL_ROW.updated_at,
@@ -256,6 +264,84 @@ describe("SupabaseAdminSupportRepository — mapping and relations", () => {
     const { repo } = repository({}, { entitlements: { data: null, error: null } });
 
     expect(await repo.findEntitlementsByOwnerId(OWNER_ROW.id)).toEqual([]);
+  });
+});
+
+describe("SupabaseAdminSupportRepository — level and publication (12-REC-02-B)", () => {
+  it("carries the level of a right, and null while the column is", async () => {
+    for (const access_level of ["avis", "complet", null]) {
+      const { repo } = repository({
+        entitlements: { data: { ...ENTITLEMENT_ROW, access_level }, error: null },
+      });
+      expect(await repo.findEntitlementById(ENTITLEMENT_ROW.id)).toMatchObject({
+        accessLevel: access_level,
+      });
+    }
+  });
+
+  it("reports the deadline of the memorial's current level", async () => {
+    const row = {
+      ...MEMORIAL_ROW,
+      status: "published",
+      first_published_at: "2026-01-04T00:00:00Z",
+      free_public_until: "2026-02-18T00:00:00Z",
+      complete_until: "2036-01-04T00:00:00Z",
+    };
+    const read = async (access_level: string) =>
+      repository({ memorials: { data: { ...row, access_level }, error: null } })
+        .repo.findMemorialSummaryById(row.id);
+
+    expect(await read("avis")).toMatchObject({
+      accessLevel: "avis", visibleUntil: row.free_public_until,
+    });
+    expect(await read("complet")).toMatchObject({
+      accessLevel: "complet", visibleUntil: row.complete_until, firstPublishedAt: row.first_published_at,
+    });
+  });
+
+  /** A database where some lifecycle columns do not exist yet. */
+  function partialSchema(absent: string[], failure?: unknown) {
+    const selects: string[] = [];
+    const supabase = {
+      from: () => {
+        let columns = "";
+        const builder = {
+          select(value: string) { columns = value; selects.push(value); return builder; },
+          eq: () => builder,
+          maybeSingle: async () => {
+            const missing = absent.find((column) => columns.includes(column));
+            if (missing) {
+              return { data: null, error: { code: "42703", message: `column memorials.${missing} does not exist` } };
+            }
+            return failure ? { data: null, error: failure } : { data: MEMORIAL_ROW, error: null };
+          },
+        };
+        return builder;
+      },
+    };
+    const repo = new SupabaseAdminSupportRepository(
+      supabase as unknown as ConstructorParameters<typeof SupabaseAdminSupportRepository>[0],
+    );
+    return { repo, selects };
+  }
+
+  it("drops only the lifecycle columns PostgreSQL reports absent", async () => {
+    const { repo, selects } = partialSchema(["conversion_kept_private_at", "complete_until"]);
+
+    expect(await repo.findMemorialSummaryById(MEMORIAL_ROW.id)).toMatchObject({ id: MEMORIAL_ROW.id });
+    expect(selects).toHaveLength(3);
+    expect(selects[2]).toMatch(/voluntarily_withdrawn_at/);
+    expect(selects[2]).toMatch(/permanently_deleted_at/);
+  });
+
+  it("rejects on a missing base column or any other failure, without retrying", async () => {
+    for (const { repo, selects } of [
+      partialSchema(["access_level"]),
+      partialSchema([], { code: "57014", message: "timeout reading complete_until" }),
+    ]) {
+      await expect(repo.findMemorialSummaryById(MEMORIAL_ROW.id)).rejects.toBeTruthy();
+      expect(selects).toHaveLength(1);
+    }
   });
 });
 
