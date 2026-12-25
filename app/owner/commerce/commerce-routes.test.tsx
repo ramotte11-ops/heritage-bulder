@@ -19,6 +19,11 @@ vi.mock("next/font/google", () => ({
   Playfair_Display: () => ({ variable: "--e", className: "" }),
   Inter: () => ({ variable: "--f", className: "" }),
 }));
+const cookieValue = vi.hoisted(() => ({ current: undefined as string | undefined }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "app.heritage.test", "x-forwarded-proto": "https" }),
+  cookies: async () => ({ get: (name: string) => (name === "heritage_commerce_return" && cookieValue.current ? { name, value: cookieValue.current } : undefined) }),
+}));
 const { getHeritageActor, authorizeMemorialForRequest, familyCommerceRuntime, redirect } = vi.hoisted(() => ({
   getHeritageActor: vi.fn(),
   authorizeMemorialForRequest: vi.fn(),
@@ -63,6 +68,7 @@ beforeEach(() => {
   getHeritageActor.mockReset();
   authorizeMemorialForRequest.mockReset();
   familyCommerceRuntime.mockReset();
+  cookieValue.current = undefined;
 });
 afterEach(cleanup);
 
@@ -89,6 +95,8 @@ describe("startCompleteCheckoutAction / readCommerceStatusAction", () => {
     familyCommerceRuntime.mockReturnValue(engine);
     authorizeMemorialForRequest.mockResolvedValue({ status: "granted", ownerId: OWNER, memorialId: MEMORIAL });
     await expect(startCompleteCheckoutAction(MEMORIAL)).resolves.toEqual({ kind: "redirect", url: "https://checkout.stripe.com/c/pay/cs_test_A" });
+    // R-2: Stripe sends the family back to the address it left from.
+    expect(familyCommerceRuntime).toHaveBeenCalledWith(process.env, "https://app.heritage.test");
     // No price seen: passed as such; the server will answer with the price to confirm (10-C.2).
     expect(engine.start).toHaveBeenCalledWith(OWNER, MEMORIAL, null);
     await startCompleteCheckoutAction(MEMORIAL, { version: "pv:fictive-119", amountMinor: 11_900 });
@@ -112,9 +120,28 @@ describe("startCompleteCheckoutAction / readCommerceStatusAction", () => {
 });
 
 describe("/owner/commerce/retour", () => {
-  it("signed out: sign-in, then the family space; the session id is never copied into another URL", async () => {
+  it("signed out: sign-in, then this page again; the session id is never copied into another URL", async () => {
     getHeritageActor.mockResolvedValue({ audience: "visitor", identity: null, owner: null, isHeritageAdmin: false });
-    await expect(ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_Secret" }) })).rejects.toThrow("NEXT_REDIRECT /login?next=/owner");
+    await expect(ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_Secret" }) })).rejects.toThrow(/^NEXT_REDIRECT \/login\?next=\/owner\/commerce\/retour$/);
+    await expect(ReturnPage({ searchParams: Promise.resolve({ session_id: "forged", langue: "es" }) })).rejects.toThrow(/^NEXT_REDIRECT \/login\?next=\/owner&langue=es$/);
+  });
+
+  it("R-2: signed in again, the kept reference is verified for the session's owner, exactly like Stripe's", async () => {
+    const engine = runtime();
+    familyCommerceRuntime.mockReturnValue(engine);
+    getHeritageActor.mockResolvedValue(owner);
+    cookieValue.current = "cs_test_Kept";
+    render(await ReturnPage());
+    expect(engine.returnFromCheckout).toHaveBeenCalledExactlyOnceWith(OWNER, "cs_test_Kept");
+    // A new return always wins over an older kept reference.
+    await ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_New" }) });
+    expect(engine.returnFromCheckout).toHaveBeenLastCalledWith(OWNER, "cs_test_New");
+  });
+
+  it("R-2: no reference at all (signed in from another browser): the family space, not an error", async () => {
+    familyCommerceRuntime.mockReturnValue(runtime());
+    getHeritageActor.mockResolvedValue(owner);
+    await expect(ReturnPage()).rejects.toThrow(/^NEXT_REDIRECT \/owner$/);
   });
 
   it("the return is verified for the session's owner, with the untrusted id passed as is", async () => {

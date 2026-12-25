@@ -3,7 +3,7 @@ import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { config, proxy } from "./proxy";
 
-const refresh = vi.hoisted(() => vi.fn(async () => new Response(null, { status: 204 })));
+const refresh = vi.hoisted(() => vi.fn(async () => (await import("next/server")).NextResponse.next()));
 vi.mock("@/lib/supabase/proxy-session", () => ({ updateSupabaseSession: refresh }));
 afterEach(() => {
   vi.clearAllMocks();
@@ -52,6 +52,25 @@ describe("proxy matcher", () => {
     expect(result.status).toBe(503);
     expect(result.headers.get("cache-control")).toBe("no-store");
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("R-2 — the payment reference survives a new sign-in", () => {
+  const cookie = async (url: string) => (await proxy(new NextRequest(url))).headers.get("set-cookie");
+
+  it("is kept for the return page only, out of reach of scripts, for an hour", async () => {
+    const kept = await cookie("https://heritage.test/owner/commerce/retour?session_id=cs_test_Abc");
+    expect(kept).toMatch(/^heritage_commerce_return=cs_test_Abc; Path=\/;.*Max-Age=3600;.*Secure; HttpOnly; SameSite=lax$/);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    "/owner/commerce/retour",
+    "/owner/commerce/retour?session_id=forged%3B%20Path%3D/",
+    "/owner?session_id=cs_test_Abc",
+    "/hommage/x?session_id=cs_test_Abc",
+  ])("nothing is kept for %s", async (url) => {
+    expect(await cookie(`https://heritage.test${url}`)).toBeNull();
   });
 });
 

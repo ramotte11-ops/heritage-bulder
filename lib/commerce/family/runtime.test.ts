@@ -54,6 +54,22 @@ describe("10-C.1-C — familyCommerceRuntime : fermé par défaut", () => {
     expect(providerFactory).toHaveBeenCalledTimes(1);
   });
 
+  it("R-2: Stripe sends the family back to the address it left from, where its session is", async () => {
+    const VERSION_119 = { source: "registry", version: "pv:a", amount_cents: 11_900, currency: "eur", tax_behavior: "inclusive", stripe_price_ref: "price_A", stripe_product_ref: "prod_ConfigUnit" };
+    const back = async (origin: string | null) => {
+      rpc.mockReset();
+      rpc.mockImplementation(async (name: string) => ({ data: name === "read_commerce_family_quote_v1" ? { outcome: "quote", applicable: VERSION_119, last_attempt: null } : null, error: null }));
+      providerFactory.mockReturnValue({ retrievePrice: async () => ({ id: "price_A", active: true, currency: "eur", unitAmount: 11_900, type: "one_time", billingScheme: "per_unit", taxBehavior: "inclusive",
+        product: "prod_ConfigUnit", productId: "prod_ConfigUnit", productActive: true, livemode: false, lookupKey: "sim_config_pointer", metadata: {} }) });
+      await familyCommerceRuntime(checkoutEnv, origin)?.start("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", { version: "pv:a", amountMinor: 11_900 });
+      const begun = rpc.mock.calls.find(([, args]) => args && "p_success_url" in args)?.[1];
+      return [begun?.p_success_url, begun?.p_cancel_url];
+    };
+    const from = (site: string) => [`${site}/owner/commerce/retour?session_id={CHECKOUT_SESSION_ID}`, `${site}/owner/commerce/annule?memorial=22222222-2222-4222-8222-222222222222`];
+    expect(await back("https://app.heritage.test")).toEqual(from("https://app.heritage.test"));
+    for (const unsafe of [null, "", "http://heritage.test", "javascript:alert(1)"]) expect(await back(unsafe)).toEqual(from("https://heritage.test"));
+  });
+
   it("R-2: the browser return journals a grant like the webhook does; journal unwritable: the grant is never taken for proven", async () => {
     syncDeps.mockClear();
     familyCommerceRuntime(checkoutEnv);
