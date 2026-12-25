@@ -302,3 +302,20 @@
     background: CanvasText;
   }
 }
+
+/* 12-C.4-B — technical alerts, with the colours of « Santé de HERITAGE » */
+
+.list li[data-level="incident"] h3,
+.preview li[data-level="incident"] a {
+  color: #8c2b1f;
+}
+
+.list li[data-level="vigilance"] h3,
+.preview li[data-level="vigilance"] a {
+  color: #7a4300;
+}
+
+.list li[data-level="resolved"] h3,
+.preview li[data-level="resolved"] a {
+  color: #22583a;
+}

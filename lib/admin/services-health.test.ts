@@ -56,6 +56,13 @@ describe("registerFinding", () => {
     expect(finding.explanation).toMatch(/^Le registre/);
   });
 
+  it("shows a register left off as unchecked, never as broken, and a real anomaly all the same", () => {
+    expect(registerFinding(maintenance({ register: register("unqualified", "red") }), false)).toMatchObject({ status: "grey", chosen: true });
+    expect(registerFinding(maintenance({ register: register("divergent", "red") }), false).status).toBe("red");
+    expect(registerFinding(maintenance({ register: register("frozen", "orange") }))).toMatchObject({ status: "orange", chosen: true });
+    expect(registerFinding(maintenance({ register: register("frozen", "orange"), registerQueue: { ...queue, conflicts: 1 } })).chosen).toBeUndefined();
+  });
+
   it("is not green while the queue holds an anomaly, and grey without any observation", () => {
     const green = register("head-read-verified", "green");
     expect(registerFinding(maintenance({ register: green, registerQueue: { ...queue, conflicts: 1 } })).status).toBe("red");

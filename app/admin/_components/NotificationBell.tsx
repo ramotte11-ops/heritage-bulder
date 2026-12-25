@@ -2,7 +2,7 @@ import Link from "next/link";
 import { loadNotificationPreview } from "@/lib/admin/notifications-session";
 import { unreadLabel } from "@/lib/admin/notifications";
 import { MarkRead } from "../notifications/MarkRead";
-import { NOTIFICATION_TEXTS, dossierHref } from "../notifications/labels";
+import { viewOf } from "../notifications/labels";
 import styles from "../notifications/notifications.module.css";
 import { BellDisclosure } from "./BellDisclosure";
 import { formatParisDate } from "./format-date";
@@ -59,11 +59,11 @@ export async function NotificationBell() {
         <h2>Dernières notifications</h2>
         {items.length === 0 ? <p className={styles.muted}>Aucune notification pour le moment.</p> : (
           <ul className={styles.preview}>
-            {items.map(({ id, nature, memorialId, at, read }) => (
-              <li key={id} data-read={read}>
-                <Link href={dossierHref(memorialId)} prefetch={false}>
+            {items.map(({ id, at, read, ...item }) => ({ id, at, read, ...viewOf(item) })).map(({ id, at, read, title, link, level }) => (
+              <li key={id} data-read={read} data-level={level}>
+                <Link href={link.href} prefetch={false}>
                   {read ? null : <span className={styles.srOnly}>Non lue : </span>}
-                  {NOTIFICATION_TEXTS[nature].title}
+                  {title}
                 </Link>
                 <time dateTime={at}>{formatParisDate(at)}</time>
               </li>

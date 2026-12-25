@@ -1,21 +1,11 @@
 import { loadServicesHealth } from "@/lib/admin/services-health-session";
-import type { HealthStatus, ServiceHealth, ServiceId } from "@/lib/admin/services-health";
+import { SERVICES, type HealthStatus, type ServiceHealth } from "@/lib/admin/services-health";
 import { formatParisDate } from "../_components/format-date";
 import { refreshServicesHealthAction } from "./actions";
 import { RefreshButton } from "./RefreshButton";
 import styles from "./page.module.css";
 
 /** Mission 12-C.3 — the state of each service, in plain French. */
-
-const SERVICES: Record<ServiceId, { name: string; contact: string }> = {
-  site: { name: "Site public et création d’hommages", contact: "Chef 11" },
-  database: { name: "Base de données (Supabase)", contact: "Chef 15" },
-  media: { name: "Photos des familles (Supabase)", contact: "Chef 15" },
-  video: { name: "Service vidéo (Mux)", contact: "Chef 11" },
-  payment: { name: "Service de paiement (Stripe)", contact: "Chef 10" },
-  backups: { name: "Sauvegardes", contact: "Chefs 11 et 15" },
-  register: { name: "Registre indépendant des suppressions", contact: "Chefs 11 et 15" },
-};
 
 const STATUS: Record<HealthStatus, { label: string; mark: string }> = {
   green: { label: "Opérationnel", mark: "✓" },
@@ -96,7 +86,7 @@ export async function ServicesHealth() {
           <li>Orange : le service répond, mais un point demande votre attention.</li>
           <li>Rouge : le contrôle a constaté un problème.</li>
           <li>Gris : l’état n’a pas pu être établi. Cela ne veut pas dire que tout fonctionne.</li>
-          <li>Les contrôles se font à l’ouverture de cette page et avec le bouton, au plus une fois toutes les 30 secondes. Un résultat de moins de dix minutes peut être réaffiché.</li>
+          <li>Les contrôles affichés ici se font à l’ouverture de cette page et avec le bouton, au plus une fois toutes les 30 secondes. Un résultat de moins de dix minutes peut être réaffiché.</li>
           <li>Aucun paiement, aucun envoi ni aucune modification n’est effectué pendant un contrôle.</li>
         </ul>
       </details>

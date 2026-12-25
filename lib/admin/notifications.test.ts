@@ -9,8 +9,17 @@ const page = { items: [item], unread: 1, hasMore: false, startedAt: AT, readAt: 
 describe("notifications administratives : règles", () => {
   it("lit une page et garde les microsecondes de la base", () => {
     expect(parseNotificationPage(page)).toEqual({
-      ...page, items: [{ id: item.id, nature: "created:free", memorialId: UUID, at: AT, read: false }],
+      ...page, items: [{ id: item.id, nature: "created:free", subject: { memorialId: UUID }, at: AT, read: false }],
     });
+  });
+
+  it("lit une alerte technique, et la refuse si son service est inconnu", () => {
+    const alert = { id: `incident:${UUID}`, kind: "alert", detail: "incident", memorialId: null, service: "video", explanation: "x", at: AT, read: false };
+    expect(parseNotificationPage({ ...page, items: [alert] }).items[0]).toMatchObject({ nature: "alert:incident", subject: { service: "video", explanation: "x" } });
+    expect(isNotificationId(alert.id)).toBe(true);
+    for (const wrong of [{ service: "autre" }, { service: undefined }, { explanation: null }]) {
+      expect(() => parseNotificationPage({ ...page, items: [{ ...alert, ...wrong }] })).toThrow();
+    }
   });
 
   it.each([

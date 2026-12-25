@@ -4,7 +4,7 @@ import { loadNotifications } from "@/lib/admin/notifications-session";
 import { formatParisDate } from "../_components/format-date";
 import { ReadingNotice } from "../_components/ReadingNotice";
 import { MarkRead } from "./MarkRead";
-import { NOTIFICATION_TEXTS, dossierHref } from "./labels";
+import { viewOf } from "./labels";
 import styles from "./notifications.module.css";
 
 function unreadSentence(unread: number): string {
@@ -50,18 +50,20 @@ export async function NotificationList({ criteria }: { criteria: NotificationCri
         </p>
       ) : (
         <ul className={styles.list}>
-          {items.map(({ id, nature, memorialId, at, read }) => {
-            const { title, detail } = NOTIFICATION_TEXTS[nature];
+          {items.map((item) => {
+            const { id, at, read } = item;
+            const { title, detail, link, level, contact } = viewOf(item);
             const titleId = `titre-${id}`;
             return (
-              <li key={id} data-read={read}>
+              <li key={id} data-read={read} data-level={level}>
                 <div className={styles.facts}>
                   <h3 id={titleId}>{title}{read ? null : <span className={styles.badge}>Non lue</span>}</h3>
                   <p>{detail}</p>
-                  <time dateTime={at}>{formatParisDate(at)}</time>
+                  {contact ? <p>Responsable technique : {contact}</p> : null}
+                  <time dateTime={at}>{contact ? "Détecté le " : null}{formatParisDate(at)}</time>
                 </div>
                 <div className={styles.itemActions}>
-                  <Link href={dossierHref(memorialId)} prefetch={false} aria-describedby={titleId}>Voir le dossier</Link>
+                  <Link href={link.href} prefetch={false} aria-describedby={titleId}>{link.label}</Link>
                   {read ? null : <MarkRead scope="one" fields={{ id, at }} describedBy={titleId}>Marquer comme lue</MarkRead>}
                 </div>
               </li>

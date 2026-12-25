@@ -1,3 +1,5 @@
+import { SERVICE_IDS, type ServiceId } from "./services-health";
+
 /**
  * Mission 12-C.4-A — administrative notifications, as pure functions.
  *
@@ -12,6 +14,8 @@ const DETAILS = {
   purchase: ["granted", "to_check"],
   conversion: ["admin", "payment", "test_payment"],
   key_activated: ["new_memorial", "converted", "held"],
+  // 12-C.4-B, supabase/migrations/20261225100000_chef12_technical_watch.sql
+  alert: ["vigilance", "incident", "resolved", "stopped"],
 } as const;
 
 export type NotificationKind = keyof typeof DETAILS;
@@ -20,7 +24,8 @@ export type NotificationNature = { [K in NotificationKind]: `${K}:${(typeof DETA
 export interface AdminNotification {
   id: string;
   nature: NotificationNature;
-  memorialId: string;
+  /** What it is about: a memorial, or a service for a technical alert. */
+  subject: { memorialId: string } | { service: ServiceId; explanation: string };
   /** Exactly as the database wrote it: a JavaScript date would lose its microseconds. */
   at: string;
   read: boolean;
@@ -47,7 +52,7 @@ export function unreadLabel(unread: number): string {
   return unread >= UNREAD_CAP ? `${UNREAD_CAP - 1}+` : String(unread);
 }
 
-const ID = /^(?:created|key|published|purchase|conversion):[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const ID = /^(?:created|key|published|purchase|conversion|vigilance|incident|closed):[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export const isNotificationId = (value: unknown): value is string => typeof value === "string" && ID.test(value);
@@ -59,6 +64,12 @@ function natureOf(kind: unknown, detail: unknown): NotificationNature | null {
   return details?.includes(detail) ? (`${kind}:${detail}` as NotificationNature) : null;
 }
 
+function subjectOf(item: Record<string, unknown>): AdminNotification["subject"] | null {
+  if (item.kind !== "alert") return typeof item.memorialId === "string" ? { memorialId: item.memorialId } : null;
+  const service = SERVICE_IDS.find((id) => id === item.service);
+  return service && typeof item.explanation === "string" ? { service, explanation: item.explanation } : null;
+}
+
 /** Anything unexpected is refused as a whole: never an empty list nor a wrong count. */
 export function parseNotificationPage(data: unknown): NotificationPage {
   const page = data as Record<string, unknown> | null;
@@ -68,11 +79,11 @@ export function parseNotificationPage(data: unknown): NotificationPage {
   }
   const items = page.items.map((item: Record<string, unknown> | null) => {
     const nature = natureOf(item?.kind, item?.detail);
-    if (!item || !nature || !isNotificationId(item.id) || !isTimestamp(item.at)
-      || typeof item.memorialId !== "string" || typeof item.read !== "boolean") {
+    const subject = item && subjectOf(item);
+    if (!item || !nature || !subject || !isNotificationId(item.id) || !isTimestamp(item.at) || typeof item.read !== "boolean") {
       throw new Error("Unexpected notification");
     }
-    return { id: item.id, nature, memorialId: item.memorialId, at: item.at, read: item.read };
+    return { id: item.id, nature, subject, at: item.at, read: item.read };
   });
   return { items, unread: page.unread as number, hasMore: page.hasMore, startedAt: page.startedAt, readAt: page.readAt };
 }
