@@ -6742,6 +6742,8 @@ echo "== S2-B: independent Premium journal engine and recovery =="
     fi
   done
   source "$REPO_ROOT/scripts/db/premium-journal-contract.sh"
+  echo "== 12-C.4-A: administrative notifications =="
+  source "$REPO_ROOT/scripts/db/admin-notifications-contract.sh"
 )
 PASS=$((PASS + 1))
 

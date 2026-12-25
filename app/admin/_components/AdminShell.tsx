@@ -1,6 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import styles from "../accueil/page.module.css";
+import { BellPictogram, NotificationBell, NotificationBellLoading } from "./NotificationBell";
 
 const pictograms = {
   home: <path d="M3 10.5 12 3l9 7.5M5 10v10h5v-6h4v6h5V10" />,
@@ -41,6 +42,7 @@ const links = [
       </svg>
     ),
   },
+  { href: "/admin/notifications", label: "Notifications", icon: <BellPictogram className={styles.pictogram} /> },
 ] as const;
 
 export function AdminShell({
@@ -69,6 +71,9 @@ export function AdminShell({
       <main className={styles.content} id="contenu-administratif" tabIndex={-1}>
         <header className={styles.heading}>
           <h1>{title}</h1>
+          <Suspense fallback={<NotificationBellLoading />}>
+            <NotificationBell />
+          </Suspense>
         </header>
         {children}
       </main>

@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { isNotificationId, notificationsHref, parseNotificationCriteria, parseNotificationPage, unreadLabel } from "./notifications";
+
+const UUID = "0b8f3c1e-5a4d-4c2b-9e7f-112233445566";
+const AT = "2026-12-25T10:00:00.123456+00:00";
+const item = { id: `created:${UUID}`, kind: "created", detail: "free", memorialId: UUID, at: AT, read: false };
+const page = { items: [item], unread: 1, hasMore: false, startedAt: AT, readAt: AT };
+
+describe("notifications administratives : règles", () => {
+  it("lit une page et garde les microsecondes de la base", () => {
+    expect(parseNotificationPage(page)).toEqual({
+      ...page, items: [{ id: item.id, nature: "created:free", memorialId: UUID, at: AT, read: false }],
+    });
+  });
+
+  it.each([
+    ["rien", null],
+    ["sans nombre de non lues", { ...page, unread: null }],
+    ["sans date de mise en service", { ...page, startedAt: null }],
+    ["nature inconnue", { ...page, items: [{ ...item, kind: "refund" }] }],
+    ["nature héritée d’Object", { ...page, items: [{ ...item, kind: "constructor" }] }],
+    ["détail d’une autre nature", { ...page, items: [{ ...item, detail: "granted" }] }],
+    ["état de lecture absent", { ...page, items: [{ ...item, read: undefined }] }],
+  ])("refuse en entier une réponse inattendue : %s", (_, data) => {
+    expect(() => parseNotificationPage(data)).toThrow();
+  });
+
+  it("plafonne le compteur affiché", () => {
+    expect([0, 1, 99, 100].map(unreadLabel)).toEqual(["0", "1", "99", "99+"]);
+  });
+
+  it("relit exactement l’adresse qu’il a écrite", () => {
+    for (const unreadOnly of [false, true]) {
+      for (const before of [null, { at: AT, id: item.id }]) {
+        const { searchParams } = new URL(notificationsHref({ unreadOnly, before }), "https://heritage.test");
+        expect(parseNotificationCriteria(Object.fromEntries(searchParams))).toEqual({ unreadOnly, before });
+      }
+    }
+  });
+
+  it.each([
+    { filtre: "lues" }, { avant: AT }, { ref: item.id }, { avant: "hier", ref: item.id },
+    { avant: AT, ref: "created:1" }, { avant: [AT, AT], ref: item.id },
+  ])("refuse une adresse inconnue : %j", (params) => {
+    expect(parseNotificationCriteria(params)).toBeNull();
+  });
+
+  it("ne reconnaît que ses propres identifiants", () => {
+    expect(isNotificationId(`purchase:${UUID}`)).toBe(true);
+    for (const id of [UUID, `order:${UUID}`, `created:${UUID} `, null]) expect(isNotificationId(id)).toBe(false);
+  });
+});
