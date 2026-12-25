@@ -11,6 +11,7 @@ const published = { deploy: { context: "production", published: true } };
 
 beforeEach(() => {
   vi.mocked(scheduledJournalRecovery).mockResolvedValue({ status: "disabled" });
+  vi.mocked(scheduledCommerceReconcile).mockResolvedValue({ status: "disabled" });
 });
 
 afterEach(() => {
@@ -20,13 +21,19 @@ afterEach(() => {
 });
 
 describe("commerce reconciliation Netlify entrypoint", () => {
-  it("is scheduled every five minutes and never runs in live or an unknown environment", async () => {
+  it("is scheduled every five minutes and never runs in an unknown environment", async () => {
     expect(config).toEqual({ schedule: "*/5 * * * *" });
-    for (const environment of [undefined, "live", "other"]) {
+    for (const environment of [undefined, "", "LIVE", "other"]) {
       vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", environment);
       expect((await handler(request, published)).status).toBe(204);
     }
     expect(scheduledCommerceReconcile).not.toHaveBeenCalled();
+  });
+
+  it.each(["test", "live"])("hands %s over to the runtime, whose own switch and key checks decide", async (environment) => {
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", environment);
+    expect((await handler(request, published)).status).toBe(204);
+    expect(scheduledCommerceReconcile).toHaveBeenCalledExactlyOnceWith();
   });
 
   it("never runs on a preview, a branch or an unpublished deploy", async () => {
@@ -73,7 +80,7 @@ describe("commerce reconciliation Netlify entrypoint", () => {
   });
 
   it("runs the S2 journal recovery on the published production deploy only, isolated from commerce", async () => {
-    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "live");
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "");
     expect((await handler(request, { deploy: { context: "deploy-preview", published: true } })).status).toBe(204);
     expect(scheduledJournalRecovery).not.toHaveBeenCalled();
 

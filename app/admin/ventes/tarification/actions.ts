@@ -9,6 +9,7 @@ import {
   prepareReturnToVersion, priceErrorMessage, readActivePrice, readPriceChange,
   recentSecondFactor, resumePriceActivation, verifyPriceChange,
 } from "@/lib/admin/price-access";
+import { SECOND_FACTOR_MESSAGES, verifySecondFactor } from "@/lib/admin/second-factor";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 import type { FormState } from "./action-state";
 import { allowedChangeOperations, openIntent, parseTariffAmount, sealIntent, type Intent, type Operation } from "./intent";
@@ -36,14 +37,11 @@ async function finishMfa(admin: VerifiedAdmin, intent: Extract<Intent, { type: "
 
   try {
     const { auth } = await createServerSupabaseClient();
-    const factors = await auth.mfa.listFactors();
-    if (factors.error) return retry("La vérification est momentanément indisponible.");
-    const factor = factors.data.totp.find(({ status }) => status === "verified");
-    if (!factor) return blocked("Aucune application d’authentification vérifiée n’est disponible pour ce compte.");
     const before = await verifyAdminCapability(COMMERCE_PRICE_MANAGE_CAPABILITY);
     if (before.status !== "granted" || !stillSame(admin, before.admin)) return blocked(priceErrorMessage("reauthorization_revoked"));
-    const checked = await auth.mfa.challengeAndVerify({ factorId: factor.id, code });
-    if (checked.error) return retry("Le code n’a pas été accepté. Réessayez avec le code affiché sur votre application.");
+    const checked = await verifySecondFactor(auth, code);
+    if (checked === "no_factor") return blocked("Aucune application d’authentification vérifiée n’est disponible pour ce compte.");
+    if (checked !== "verified") return retry(SECOND_FACTOR_MESSAGES[checked]);
   } catch {
     return retry("La vérification est momentanément indisponible.");
   }

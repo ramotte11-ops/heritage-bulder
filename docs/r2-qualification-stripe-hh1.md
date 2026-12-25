@@ -208,7 +208,10 @@ select state, amount_cents, stripe_price_ref from public.commerce_price_versions
 try { (Invoke-WebRequest -UseBasicParsing -Method Post -Uri "https://app.herelys.com/api/stripe/webhook").StatusCode } catch { [int]$_.Exception.Response.StatusCode }
 ```
 
-## 7. Lot à réaliser avant l'ouverture commerciale (planifié, non développé)
+## 7. Lot à réaliser avant l'ouverture commerciale
+
+Développé le 24 décembre 2026, non publié : `docs/commerce-administration-acces.md`. La colonne « Aujourd'hui » décrit
+la situation avant ce lot.
 
 | Sujet | Aujourd'hui | Correction prévue | Mécanisme réutilisé |
 | --- | --- | --- | --- |

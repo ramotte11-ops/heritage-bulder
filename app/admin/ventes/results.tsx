@@ -19,7 +19,7 @@ function incidentFlag(value: unknown) {
 
 export function Overview({ data }: { data: AdminJson }) {
   const currencies = rows(data.money);
-  if (!currencies || data.environment !== "test") return <ReadNotice status="unavailable" />;
+  if (!currencies || data.environment !== process.env.HERITAGE_COMMERCE_ENVIRONMENT) return <ReadNotice status="unavailable" />;
   const orders = record(data.orders);
   const incidents = record(data.incidents);
   return (

@@ -1,9 +1,9 @@
-import { notFound } from "next/navigation";
 import { authorizeCommerceAdmin, readCommerce } from "@/lib/admin/commerce-access";
 import type {
   AdminJson, AdminReadResult, IncidentListQuery, OrderListQuery, PaymentListQuery,
 } from "@/lib/commerce/admin/admin-reads";
-import { Notice, QueryForm, ReadNotice, SalesShell, SALES_ROOT, salesPath, type Section } from "./components";
+import { EnvironmentBadge, Notice, QueryForm, ReadNotice, SalesShell, SALES_ROOT, salesPath, type Section } from "./components";
+import { denySales } from "./denied";
 import { rows } from "./display";
 import { salesHref, salesQuery, type SalesQuery, type SearchParameters, type ListSection } from "./query";
 import { Incidents, nextCursor, Orders, OrderSheet, Overview, Payments, PriceHistory } from "./results";
@@ -72,12 +72,12 @@ function ListResult({ section, query, result }: {
 export async function renderSales(section: Exclude<Section, "tarification">, search?: Promise<SearchParameters>, orderId?: Promise<{ id: string }>) {
   const detail = orderId !== undefined;
   const gate = await authorizeCommerceAdmin();
-  if (gate.status === "denied") notFound();
+  if (gate.status === "denied") return denySales();
 
   const content = gate.status === "granted" ? await renderAuthorized(section, search, orderId) : <ReadNotice status={gate.status} />;
   return (
     <SalesShell section={section} detail={detail}>
-      {gate.status === "granted" && <p className={styles.badge}>Environnement de test</p>}
+      {gate.status === "granted" && <EnvironmentBadge />}
       {content}
     </SalesShell>
   );
@@ -87,7 +87,7 @@ async function renderAuthorized(section: Exclude<Section, "tarification">, searc
   if (orderId) {
     const { id } = await orderId;
     const result = await readCommerce((reads, ctx) => reads.orderSheet(ctx, id));
-    if (result.status === "denied") notFound();
+    if (result.status === "denied") return denySales();
     return (
       <>
         <a className={styles.back} href={SALES_ROOT + "/commandes"}>← Retour aux commandes</a>
@@ -100,7 +100,7 @@ async function renderAuthorized(section: Exclude<Section, "tarification">, searc
   const result = !query ? { status: "invalid" as const, field: "criteria" }
     : section === "overview" ? await readCommerce((reads, ctx) => reads.summary(ctx, query.period))
       : await readList(section, query);
-  if (result.status === "denied") notFound();
+  if (result.status === "denied") return denySales();
 
   return (
     <>
@@ -115,9 +115,9 @@ async function renderAuthorized(section: Exclude<Section, "tarification">, searc
 
 export async function renderOrderPriceSnapshots() {
   const grant = await authorizeCommerceAdmin();
-  if (grant.status === "denied") notFound();
+  if (grant.status === "denied") return denySales();
   const result = grant.status === "granted" ? await readCommerce((reads, ctx) => reads.priceSnapshots(ctx)) : grant;
-  if (result.status === "denied") notFound();
+  if (result.status === "denied") return denySales();
   return (
     <SalesShell section="tarification">
       <a className={styles.back} href={SALES_ROOT + "/commandes"}>← Retour aux commandes</a>

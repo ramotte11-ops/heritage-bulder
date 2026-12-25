@@ -7,6 +7,7 @@ import { BellPictogram, NotificationBell, NotificationBellLoading } from "./Noti
 const pictograms = {
   home: <path d="M3 10.5 12 3l9 7.5M5 10v10h5v-6h4v6h5V10" />,
   support: <><circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 4.5 4.5" /></>,
+  security: <><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></>,
   atelier: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9.5h17M9.5 9.5V19" /></>,
 };
 
@@ -42,6 +43,7 @@ const links = [
   },
   { href: "/admin/ventes", label: "Ventes", icon: <span className={styles.pictogram} aria-hidden="true">€</span> },
   { href: "/admin", label: "Recherche support", icon: <AdminPictogram name="support" /> },
+  { href: "/admin/securite", label: "Sécurité", icon: <AdminPictogram name="security" /> },
   { href: "/admin/atelier", label: "Atelier", icon: <AdminPictogram name="atelier" /> },
   {
     href: "/admin/sante",
