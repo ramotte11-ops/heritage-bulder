@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { activateHeritageAccessAction } from "@/app/activate/actions";
+import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import type { Language } from "@/config/languages";
 import { INITIAL_ACTIVATE_STATE } from "@/lib/entitlement/activate-form-state";
 import { activateText } from "@/lib/entitlement/activate-texts";
@@ -68,12 +69,12 @@ export function ActivateForm({
           autoCapitalize="characters"
           spellCheck={false}
           disabled={isPending}
-          placeholder="HH1-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"
+          placeholder="HH1-XXXXXXXX-XXXXXXXX-…"
         />
       </label>
 
-      <button type="submit" disabled={isPending} className={styles.submit}>
-        {isPending ? t("activate.keyPending") : t("activate.keySubmit")}
+      <button type="submit" disabled={isPending} aria-busy={isPending || undefined} className={styles.submit}>
+        <PendingActionLabel pending={isPending} pendingLabel={t("activate.keyPending")}>{t("activate.keySubmit")}</PendingActionLabel>
       </button>
 
       {state.status === "error" && (

@@ -82,6 +82,13 @@ export interface PreviewPublication {
    * unchanged. Display only: it grants no right (lib/memorial/offer/offer-choice.ts).
    */
   offerChoice?: PreviewOfferChoice;
+  /**
+   * UX-G — the account's free publication can no longer serve for this first
+   * publication: said before anything is confirmed, whatever the commercial
+   * gates. Absent when it can. Display only, from the account's official
+   * status; the database decides when publishing, as before.
+   */
+  freeUnavailable?: "used" | "expired";
 }
 
 /** The complete offer's price, from the price registry (10-C.2) — never written in a component. */

@@ -62,8 +62,9 @@ export default async function CommerceCancelPage({ searchParams = Promise.resolv
 
   const status = screen.kind === "state" ? screen.status : null;
   const language: Language = languageParam ?? status?.language ?? "fr";
+  const spaceHref = memorialId === null ? "/owner" : `/owner?hommage=${encodeURIComponent(memorialId)}`;
   return (
-    <CommercePage language={language} ambiance={status?.ambiance ?? "light"}>
+    <CommercePage language={language} ambiance={status?.ambiance ?? "light"} spaceHref={spaceHref}>
       <title>{translate(language, "commerce.pageTitle")}</title>
       <CommerceStatusPanel
         language={language}
@@ -73,7 +74,7 @@ export default async function CommerceCancelPage({ searchParams = Promise.resolv
         startCheckout={memorialId === null ? undefined : startCompleteCheckoutAction.bind(null, memorialId)}
         price={price}
         builderHref={memorialId === null ? null : `/builder/${encodeURIComponent(memorialId)}${status?.neverPublished ? "?apercu=1" : ""}`}
-        spaceHref={memorialId === null ? "/owner" : `/owner?hommage=${encodeURIComponent(memorialId)}`}
+        spaceHref={spaceHref}
       />
     </CommercePage>
   );

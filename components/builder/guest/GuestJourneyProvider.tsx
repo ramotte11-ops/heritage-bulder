@@ -57,6 +57,7 @@ export function GuestJourneyProvider({
   returnToPreview,
   position,
   moves,
+  lastStep = null,
   children,
 }: {
   language: Language;
@@ -68,6 +69,8 @@ export function GuestJourneyProvider({
   /** The position shown, in its text form: one history entry each. */
   position: string;
   moves: GuestJourneyMoves;
+  /** UX-G — on the return welcome: where the family was when it left. */
+  lastStep?: NavigationClaim | null;
   children: ReactNode;
 }) {
   const registry = useContext(PreviewFlushRegistryContext);
@@ -157,11 +160,13 @@ export function GuestJourneyProvider({
     // Instant moves: the panel closes right after them (`useGuardedNavigation`).
     resume: () => move(leave),
     finishReview: () => move(() => HOME),
+    saveBeforeLeaving: canLeaveCurrentScreen,
+    lastStep: lastStep?.screen == null ? null : { screen: lastStep.screen, open: () => move(() => lastStep) },
     startReview: () => move(openReview),
     finishStep: moves.finishStep,
     hasPendingInput: () => pendingInputs.hasPending() || hasIncompleteNativeInput(),
     };
-  }, [language, snapshot, skinVariant, collections, returnToPreview, moves, pendingInputs, canLeaveCurrentScreen, backNavigationFailed]);
+  }, [language, snapshot, skinVariant, collections, returnToPreview, moves, pendingInputs, canLeaveCurrentScreen, backNavigationFailed, lastStep]);
 
   return (
     <PendingInputRegistryContext.Provider value={pendingInputs}>

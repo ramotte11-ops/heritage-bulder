@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { translate } from "@/lib/i18n/translate";
 import type { Language } from "@/config/languages";
 import type { PreviewPublication, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
 import type { PublicationRecap } from "@/lib/memorial/publication-recap";
@@ -554,10 +555,32 @@ describe("PreviewPublicationPanel — interface A, the invitation (UX-D3)", () =
     renderPanel({ outcome: "free_quota_reached" });
     openPublication();
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
-    expect(await screen.findByRole("dialog", { name: "Votre hommage est enregistré." })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Votre publication gratuite est déjà utilisée." })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(screen.getByRole("button", { name: "Votre hommage est enregistré" })).toBeTruthy();
+  });
+
+  it.each([
+    ["used", "publish.freeUsedTitle", "publish.freeUsedText"],
+    ["expired", "publish.freeExpiredTitle", "publish.freeExpiredText"],
+  ] as const)("UX-G: free publication %s — said before any confirmation, with what can really be done", (freeUnavailable, title, text) => {
+    const { publish } = renderPanel({ publication: publication({ freeUnavailable }) });
+    expect(screen.getByRole("dialog", { name: translate("fr", title) }).textContent).toContain(translate("fr", text));
+    expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
+    expect(document.querySelector("[data-publication-confirm]")).toBeNull();
+    // No offer described by the server, no key destination: neither is promised.
+    expect(screen.queryByRole("button", { name: "Voir les possibilités" })).toBeNull();
+    expect(document.querySelector("[data-free-unavailable-key]")).toBeNull();
+    expect(document.querySelector("[data-free-unavailable-space]")!.getAttribute("href")).toBe("/owner");
+    expect(screen.getByRole("button", { name: "Poursuivre la relecture" })).toBeTruthy();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("UX-G: a Premium tribute is never told about the free publication", () => {
+    renderPanel({ publication: publication({ accessLevel: "complet", freeUnavailable: "used" }) });
+    expect(document.querySelector("[data-free-unavailable]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Publier mon hommage" })).toBeTruthy();
   });
 
   it("the page stops scrolling while the stage is open, and scrolls again once it closes", () => {
@@ -690,7 +713,7 @@ describe("PreviewPublicationPanel — 05-R2-B interface D, the complete tribute"
     renderPanel({ publication: complete("active"), recap: COMPLETE });
     openPublication();
     const dialog = screen.getByRole("dialog", { name: "Ce que vos proches découvriront" });
-    expect(dialog.textContent).toContain("Publication · Hommage complet");
+    expect(dialog.textContent).toContain("Publication · Hommage Premium");
     expect(dialog.textContent).toContain("24 photographies");
     expect(dialog.textContent).toContain("2 vidéos");
     expect(dialog.textContent).toContain("Seules les vidéos dont la préparation est terminée au moment de la publication y figureront.");
@@ -715,7 +738,7 @@ describe("PreviewPublicationPanel — 05-R2-B interface D, the complete tribute"
       expect.stringContaining("Archivage technique douze mois"),
     ]);
     expect(duration.textContent).not.toMatch(/\b(19|20)\d\d\b|\d{1,2}\/\d{1,2}/);
-    expect(dialog.textContent).toContain("Hommage complet · visible dix ans");
+    expect(dialog.textContent).toContain("Hommage Premium · visible dix ans");
   });
 
   it.each([["inactive"], [undefined]] as const)(
@@ -725,10 +748,10 @@ describe("PreviewPublicationPanel — 05-R2-B interface D, the complete tribute"
       openPublication();
       const dialog = screen.getByRole("dialog");
       expect(dialog.querySelector('[data-publication-recap-duration="pending"]')!.textContent).toContain(
-        "Votre hommage complet reste visible publiquement selon les conditions de votre offre.",
+        "Votre Hommage Premium reste visible publiquement selon les conditions de votre offre.",
       );
       expect(dialog.textContent).not.toMatch(/dix ans|trois mois|douze mois|archivage/i);
-      expect(dialog.textContent).toContain("Hommage complet — rien n'est publié avant votre confirmation.");
+      expect(dialog.textContent).toContain("Hommage Premium — rien n'est publié avant votre confirmation.");
     },
   );
 
@@ -737,7 +760,7 @@ describe("PreviewPublicationPanel — 05-R2-B interface D, the complete tribute"
     openPublication();
     const privateBlock = screen.getByRole("dialog").querySelector("[data-publication-recap-private]")!;
     expect(privateBlock.textContent).toContain("Traditions & repères");
-    expect(privateBlock.textContent).not.toContain("réservées à l'hommage complet");
+    expect(privateBlock.textContent).not.toContain("réservées à l'Hommage Premium");
   });
 
   it("« Confirmer » still sends only the revision, the fingerprint and no selection", async () => {

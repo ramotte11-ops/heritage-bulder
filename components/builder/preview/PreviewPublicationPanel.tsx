@@ -8,6 +8,7 @@ import type { PublicationRecap as PublicationRecapData } from "@/lib/memorial/pu
 import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { WaitingLink } from "../WaitingLink";
 import { PendingActionLabel } from "../PendingActionLabel";
+import { FAMILY_SPACE_PATH } from "@/lib/builder/family-space";
 import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
 import { OfferChoice } from "./publication/OfferChoice";
@@ -90,11 +91,19 @@ const ERROR_KEYS = {
 type StageMode = "offer" | "recap" | "verify" | "ready";
 
 /** The stage a first publication opens on; `null` when something must be said first. */
-function firstStage({ readiness, accessLevel, offerChoice }: PreviewPublication): StageMode | null {
-  if (readiness !== "publishable") return null;
-  if (accessLevel !== "avis" || offerChoice === undefined) return "recap";
-  const refused = offerChoice.free.eligibility !== "eligible" && offerChoice.complete.acquisition === "unavailable";
-  return refused ? null : "offer";
+function firstStage(publication: PreviewPublication): StageMode | null {
+  const { readiness, accessLevel, offerChoice } = publication;
+  if (readiness !== "publishable" || freeRefusal(publication) !== null) return null;
+  return accessLevel !== "avis" || offerChoice === undefined ? "recap" : "offer";
+}
+
+/** UX-G — the free publication cannot serve this tribute: the family is told
+ * before it confirms anything, with what it can really do. */
+function freeRefusal({ readiness, accessLevel, offerChoice, freeUnavailable }: PreviewPublication) {
+  if (readiness !== "publishable" || accessLevel !== "avis") return null;
+  const eligibility = freeUnavailable ?? offerChoice?.free.eligibility ?? "eligible";
+  if (eligibility === "eligible") return null;
+  return eligibility === "used" ? "free_quota_reached" : "free_window_closed";
 }
 
 const STAGE_TITLE_ID = "publication-stage-title";
@@ -156,13 +165,11 @@ export function PreviewPublicationPanel({
   // seulement quand le serveur l'a décrite (activée, première publication
   // d'un hommage gratuit). Sinon, A ouvre C ou D exactement comme avant.
   const offerChoice = readiness === "publishable" && publication.accessLevel === "avis" ? publication.offerChoice : undefined;
-  // Never « prêt » when neither offer can be published.
-  const refusal =
-    offerChoice !== undefined && offerChoice.free.eligibility !== "eligible" && offerChoice.complete.acquisition === "unavailable"
-      ? offerChoice.free.eligibility === "used" ? "free_quota_reached" : "free_window_closed"
-      : offerChoice === undefined && (outcome === "free_quota_reached" || outcome === "free_window_closed" || outcome === "access_refused")
-        ? outcome
-        : null;
+  // Never « prêt » when the free publication cannot serve, whether the server
+  // knew it beforehand or has just answered so.
+  const freeRefused =
+    outcome === "free_quota_reached" || outcome === "free_window_closed" ? outcome : freeRefusal(publication);
+  const refusal = freeRefused ?? (offerChoice === undefined && outcome === "access_refused" ? outcome : null);
   const proposes =
     outcome === "republished" || outcome === "republication_closed"
       ? false
@@ -305,6 +312,11 @@ export function PreviewPublicationPanel({
 
   const errorKey = outcome !== null && outcome in ERROR_KEYS ? ERROR_KEYS[outcome as keyof typeof ERROR_KEYS] : null;
 
+  const freeSaid =
+    freeRefused === "free_quota_reached" ? ({ title: "publish.freeUsedTitle", text: "publish.freeUsedText" } as const)
+    : freeRefused === "free_window_closed" ? ({ title: "publish.freeExpiredTitle", text: "publish.freeExpiredText" } as const)
+    : null;
+
   const signInHref = builderPath === null ? null : `/login?next=${encodeURIComponent(builderPath)}`;
   const firstPublication = heroMissing
     ? invitation({
@@ -326,8 +338,10 @@ export function PreviewPublicationPanel({
       })
     : invitation({
         state: refusal === null ? "publishable" : "refused",
-        title: t(refusal === null ? "publish.inviteTitle" : "publish.inviteSaved"),
-        lede: refusal === null ? t("publish.inviteLede") : undefined,
+        title: t(freeSaid !== null ? freeSaid.title : refusal === null ? "publish.inviteTitle" : "publish.inviteSaved"),
+        // UX-G — the refusal is said once, in the panel; what stays is what is true and kind.
+        pillLabel: refusal === null ? undefined : t("publish.inviteSaved"),
+        lede: freeSaid !== null ? t(freeSaid.text) : refusal === null ? t("publish.inviteLede") : undefined,
         review: true,
         children: (
           <>
@@ -341,9 +355,9 @@ export function PreviewPublicationPanel({
                 {t("verify.readyToPublish")}
               </p>
             )}
-            {refusal !== null && errorKey === null && <p className={styles.notice}>{t(ERROR_KEYS[refusal])}</p>}
             {errorKey !== null && (
-              <p role="alert" className={styles.alert}>
+              // Already the panel's own title when the free publication cannot serve.
+              <p role="alert" className={freeSaid === null ? styles.alert : styles.srOnly}>
                 {t(errorKey)}
               </p>
             )}
@@ -351,6 +365,23 @@ export function PreviewPublicationPanel({
               <WaitingLink className={styles.primary} href={signInHref} pendingLabel={t("common.pleaseWait")}>
                 {t("publish.signIn")}
               </WaitingLink>
+            ) : freeSaid !== null ? (
+              <div className={styles.freeWays} data-free-unavailable={refusal}>
+                <p className={styles.notice}>{t("publish.freeWays")}</p>
+                {offerChoice !== undefined && (
+                  <button type="button" className={styles.primary} disabled={busy} onClick={openStage} data-publication-cta="">
+                    {t("publish.seeOptions")}
+                  </button>
+                )}
+                {keyConversionHref !== undefined && (
+                  <WaitingLink className={styles.ghost} href={keyConversionHref} pendingLabel={t("common.pleaseWait")} data-free-unavailable-key="">
+                    {t("commerce.useKey")}
+                  </WaitingLink>
+                )}
+                <WaitingLink className={offerChoice === undefined && keyConversionHref === undefined ? styles.primary : styles.ghost} href={FAMILY_SPACE_PATH} pendingLabel={t("common.pleaseWait")} data-free-unavailable-space="">
+                  {t("flowPause.backToSpace")}
+                </WaitingLink>
+              </div>
             ) : refusal === null || offerChoice !== undefined ? (
               <button type="button" className={styles.primary} disabled={busy} onClick={openStage} data-publication-cta="">
                 {t(refusal === null ? "publish.inviteCta" : "publish.seeOptions")}

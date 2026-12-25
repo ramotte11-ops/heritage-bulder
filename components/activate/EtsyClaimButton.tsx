@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { startEtsyClaimAction } from "@/app/activate/actions";
+import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import type { Language } from "@/config/languages";
 import { INITIAL_ACTIVATE_STATE } from "@/lib/entitlement/activate-form-state";
 import { activateText } from "@/lib/entitlement/activate-texts";
@@ -37,8 +38,8 @@ export function EtsyClaimButton({
 
   return (
     <form action={formAction} className={styles.form}>
-      <button type="submit" disabled={isPending} className={styles.submit}>
-        {isPending ? t("activate.etsyPending") : t("activate.etsySubmit")}
+      <button type="submit" disabled={isPending} aria-busy={isPending || undefined} className={styles.submit}>
+        <PendingActionLabel pending={isPending} pendingLabel={t("activate.etsyPending")}>{t("activate.etsySubmit")}</PendingActionLabel>
       </button>
 
       {state.status === "error" && (

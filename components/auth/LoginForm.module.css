@@ -1,84 +1,12 @@
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  font-size: 0.875rem;
-}
-
-.field input {
-  font: inherit;
-  padding: 0.625rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--foreground) 25%, transparent);
-  background: var(--background);
-  color: var(--foreground);
-}
-
-.submit {
-  font: inherit;
-  font-weight: 600;
-  padding: 0.625rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--foreground);
-  background: var(--foreground);
-  color: var(--background);
-  cursor: pointer;
-}
-
-.submit:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.success {
-  font-size: 0.875rem;
-  color: color-mix(in srgb, var(--foreground) 85%, #16a34a);
-}
-
-.error {
-  font-size: 0.875rem;
-  color: color-mix(in srgb, var(--foreground) 70%, #dc2626);
-}
-
-/* QG 003 — « Créer mon compte » / « J'ai déjà un compte », secondary links. */
-.tabs {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-}
-
-.tab {
-  flex: 1;
-  font: inherit;
-  font-size: 0.875rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in srgb, var(--foreground) 25%, transparent);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.tab[aria-selected="true"] {
-  border-color: var(--foreground);
-  font-weight: 600;
-}
-
-.link {
-  font: inherit;
-  font-size: 0.875rem;
-  margin-top: 0.75rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
+/*
+ * UX-G — la connexion dans l'identité de l'atelier : les composants de
+ * « Enregistrer mon hommage », le même parcours de compte.
+ */
+.tabs { composes: tabs from "../builder/transfer/DurableSave.module.css"; }
+.tab { composes: tab from "../builder/transfer/DurableSave.module.css"; }
+.form { composes: form from "../builder/transfer/DurableSave.module.css"; }
+.field { composes: field from "../builder/transfer/DurableSave.module.css"; }
+.submit { composes: primary from "../builder/transfer/DurableSave.module.css"; }
+.link { composes: secondary from "../builder/transfer/DurableSave.module.css"; margin-top: 0.5rem; }
+.success { composes: notice from "../builder/transfer/DurableSave.module.css"; }
+.error { composes: alert from "../builder/transfer/DurableSave.module.css"; }

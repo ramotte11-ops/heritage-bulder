@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
 import type { CollectionId, SkinVariant } from "@/config/skins";
@@ -21,6 +21,8 @@ import {
   serializeNavigation,
   type NavigationClaim,
 } from "@/lib/builder/guided-flow/navigation";
+import { readLastStep, rememberLastStep, resolveLastStep } from "@/lib/builder/guided-flow/last-step";
+import { readAgainOnReturn } from "@/lib/builder/family-space";
 import type { SectionId } from "@/config/sections";
 import type { SectionVisibilityEntry } from "@/lib/memorial/visibility-entries";
 import { PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
@@ -81,6 +83,12 @@ export interface JourneyNavigation {
   startReview?: (options?: NavigationOptions) => Promise<boolean>;
   /** Called by a step once its own Continue (or skip) is saved. */
   finishStep: () => void;
+  /** UX-G — saves what is typed before the family leaves the workshop.
+   * `false`: not everything is saved, the screen must stay. */
+  saveBeforeLeaving?: () => Promise<boolean>;
+  /** UX-G — on the return welcome: the screen the family was on when it
+   * left, still accessible. « Continuer » opens it again. */
+  lastStep?: LastStep | null;
   /** The current screen holds input the autosave cannot save yet
    * (./pending-input.tsx) — « Mon parcours » asks before leaving. */
   hasPendingInput: () => boolean;
@@ -113,6 +121,11 @@ export interface OpenScreenOptions extends NavigationOptions {
   /** 13-L2-R1 — T08 opens on this collection (« Choisir cette collection »
    * from the Preview's comparison). Validated server-side; writes nothing. */
   collection?: CollectionId;
+}
+
+export interface LastStep {
+  screen: JourneyScreenId;
+  open: (options?: NavigationOptions) => Promise<boolean>;
 }
 
 /** Runs `navigate` in the caller's transition when one is given. */
@@ -200,6 +213,9 @@ function claimPath(builderPath: string, claim: NavigationClaim): string {
   return query === "" ? builderPath : `${builderPath}?${query}`;
 }
 
+/** Read when the welcome is shown; nothing else writes it meanwhile. */
+const subscribeNever = () => () => {};
+
 /** The page always gives the position; a snapshot built without it (tests,
  * isolated hosts) says as much with its own fields. */
 function currentClaim(snapshot: JourneySnapshot, returnToPreview: boolean): NavigationClaim {
@@ -228,6 +244,7 @@ export function RouteJourneyProvider({
   visibility = null,
   builderPath,
   returnToPreview = false,
+  welcome = false,
   children,
 }: {
   language: Language;
@@ -237,6 +254,8 @@ export function RouteJourneyProvider({
   collections?: readonly CollectionId[];
   /** The revised screen was opened from the Preview (validated server-side). */
   returnToPreview?: boolean;
+  /** The return welcome is shown: the last step is read, not replaced. */
+  welcome?: boolean;
   /** « Gérer les rubriques visibles »: the rows, and the bound
    * `saveSectionVisibilityAction` for the AUTHORIZED memorial. */
   visibility?: {
@@ -304,8 +323,20 @@ export function RouteJourneyProvider({
   // put back every time the route has brought a screen.
   useEffect(() => history.mark(), [history, snapshot]);
 
+  // UX-G — once the family has left, Back reads the tribute again. A layout
+  // effect: in place as soon as the screen is gone, even for a Back made at
+  // once. The guard of `useHistoryGuard` only ever releases itself.
+  useLayoutEffect(() => () => readAgainOnReturn(builderPath), [builderPath]);
+
+  const position = useMemo(() => currentClaim(snapshot, returnToPreview), [snapshot, returnToPreview]);
+  useEffect(() => {
+    if (!welcome) rememberLastStep(builderPath, position);
+  }, [builderPath, position, welcome]);
+  const storedStep = useSyncExternalStore(subscribeNever, () => (welcome ? readLastStep(builderPath) : null), () => null);
+
   const value = useMemo<JourneyNavigation>(() => {
-    const from = currentClaim(snapshot, returnToPreview);
+    const from = position;
+    const last = resolveLastStep(storedStep, snapshot);
     /** Saves, then navigates. `replace`: the position left is not worth a
      * browser « Retour » (already out of the normal progression). */
     async function move(claim: NavigationClaim, options: NavigationOptions, replace: boolean, suffix = ""): Promise<boolean> {
@@ -342,6 +373,8 @@ export function RouteJourneyProvider({
       goNext: next === null ? null : (options = {}) => move(next, options, false),
       resume: (options = {}) => move(leave(from), options, returnToPreview || reviewingSection),
       finishReview: (options = {}) => move(HOME, options, true),
+      saveBeforeLeaving: canLeaveCurrentScreen,
+      lastStep: last === null ? null : { screen: last.screen!, open: (options = {}) => move(last, options, true) },
       startReview: (options = {}) => move(openReview(from), options, false),
       finishStep() {
         // On the normal progression the route's own gates move on; anywhere
@@ -403,6 +436,8 @@ export function RouteJourneyProvider({
     backNavigationFailed,
     canLeaveCurrentScreen,
     history,
+    position,
+    storedStep,
   ]);
 
   return (

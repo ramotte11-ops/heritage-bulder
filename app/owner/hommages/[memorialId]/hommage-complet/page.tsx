@@ -11,6 +11,7 @@ import { translate } from "@/lib/i18n/translate";
 import { CommercePage } from "@/components/commerce/CommercePage";
 import { CommerceStatusPanel } from "@/components/commerce/CommerceStatusPanel";
 import { CompleteOfferPage } from "@/components/commerce/CompleteOfferPage";
+import pageStyles from "@/components/commerce/commerce-page.module.css";
 import { readCommerceStatusAction, startCompleteCheckoutAction } from "@/app/owner/commerce/actions";
 
 /**
@@ -65,7 +66,7 @@ export default async function CompleteTributeOfferPage({
   const start = startCompleteCheckoutAction.bind(null, tribute.id);
 
   return (
-    <CommercePage language={language} ambiance={ambiance}>
+    <CommercePage language={language} ambiance={ambiance} spaceHref={spaceHref}>
       <title>{translate(language, "commerce.pageTitle")}</title>
       {status !== null && status.canStart && availability.acquisition === "checkout" ? (
         <CompleteOfferPage
@@ -89,7 +90,7 @@ export default async function CompleteTributeOfferPage({
       )}
       {/* 14-T2 — même moteur de droits, autre moyen d'acquisition : la clé ou la carte cadeau. */}
       <p data-complete-offer-key="">
-        <Link href={`/owner/hommages/${encodeURIComponent(tribute.id)}/cle`}>{translate(language, "commerce.useKey")}</Link>
+        <Link className={pageStyles.keyLink} href={`/owner/hommages/${encodeURIComponent(tribute.id)}/cle`}>{translate(language, "commerce.useKey")}</Link>
       </p>
     </CommercePage>
   );

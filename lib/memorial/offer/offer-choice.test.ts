@@ -4,6 +4,7 @@ import path from "node:path";
 import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publication-status-repository";
 import {
   COMPLETE_OFFER_GALLERY_TARGET,
+  describeFreeUnavailable,
   describeOfferChoice,
   freeOfferEligibility,
   isOfferChoiceEnabled,
@@ -57,6 +58,23 @@ describe("10-B1 / 10-C.2 — tarif : aucune source dans le code", () => {
       const code = readFileSync(path.join(process.cwd(), file), "utf8");
       expect(code, file).not.toMatch(/9900|99\s*€|€\s*99/);
     }
+  });
+});
+
+describe("UX-G — publication gratuite indisponible, dite avant la confirmation", () => {
+  const used: OwnerFreePublicationStatus = { status: "used", nextOpensAt: null } as unknown as OwnerFreePublicationStatus;
+  it("suit le statut officiel, que la porte du choix d'offre soit ouverte ou non", () => {
+    expect(describeFreeUnavailable(input())).toBeUndefined();
+    expect(describeFreeUnavailable(input({ freeStatus: used }))).toBe("used");
+    expect(describeFreeUnavailable(input({ freeStatus: { ...open, windowUntil: "2026-11-30T11:59:59Z" } }))).toBe("expired");
+    // Même règle que l'interface E : aucune éligibilité nouvelle.
+    expect(describeOfferChoice(input({ freeStatus: used }))!.free.eligibility).toBe("used");
+  });
+
+  it("ne dit rien pour un hommage Premium, hors première publication, ou sans lecture sûre du statut", () => {
+    expect(describeFreeUnavailable(input({ freeStatus: used, accessLevel: "complet" }))).toBeUndefined();
+    expect(describeFreeUnavailable(input({ freeStatus: used, firstPublicationOffered: false }))).toBeUndefined();
+    expect(describeFreeUnavailable(input({ freeStatus: { status: "unknown" } as OwnerFreePublicationStatus }))).toBeUndefined();
   });
 });
 

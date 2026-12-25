@@ -37,7 +37,7 @@ function show(content: MemorialContent, stage: TributeStage, options: { ownerSpa
     <PreviewEntryContext.Provider
       value={options.preview === false ? null : { language: "fr", busy: false, unavailable: false, heroPhotoRequired: options.photoMissing, heroPhotoPath: "/builder/m-1?etape=photo", open, publication: "publication" in options ? options.publication : options.ownerSpace === false ? { signedIn: false, signInHref: "/brouillon/sauvegarder?langue=fr" } : { start }, publishedNow: options.publishedNow, registerButton: () => {} }}
     >
-      <RouteJourneyProvider language="fr" snapshot={snapshot} builderPath="/builder/m-1">
+      <RouteJourneyProvider language="fr" snapshot={snapshot} builderPath="/builder/m-1" welcome>
         <ResumeWelcome progress={0.6} name="Marie" ownerSpace={options.ownerSpace} />
       </RouteJourneyProvider>
     </PreviewEntryContext.Provider>,
@@ -50,6 +50,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   window.history.replaceState(null, "");
+  window.localStorage.clear();
 });
 
 describe("ResumeWelcome", () => {
@@ -66,6 +67,27 @@ describe("ResumeWelcome", () => {
     expect(choice("continue").textContent).toContain(translate("fr", "journey.section.deathNotice"));
     fireEvent.click(choice("continue"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/builder/m-1"));
+  });
+
+  it("UX-G — « Continuer » goes back to the last screen left, while the draft still opens it", async () => {
+    window.localStorage.setItem("heritage.builder.last-step./builder/m-1", "etape=photo");
+    show(FINISHED, "finished");
+    expect(choices()).toContain("continue");
+    expect(choice("continue").textContent).toContain(translate("fr", "journey.section.person"));
+    fireEvent.click(choice("continue"));
+    await waitFor(() => expect(replace.mock.calls.concat(push.mock.calls).flat().join()).toContain("etape=photo"));
+  });
+
+  it.each(["etape=inconnue", "n'importe quoi", ""])("UX-G — a remembered position that means nothing any more (%s) changes nothing", (stored) => {
+    window.localStorage.setItem("heritage.builder.last-step./builder/m-1", stored);
+    show(FINISHED, "finished");
+    expect(choices()).toEqual(["publish", "preview", "edit", "reread"]);
+  });
+
+  it("UX-G — another tribute's last screen is never proposed", () => {
+    window.localStorage.setItem("heritage.builder.last-step./builder/m-2", "etape=photo");
+    show(FINISHED, "finished");
+    expect(choices()).not.toContain("continue");
   });
 
   it("« Modifier » opens the summary and navigates nowhere", () => {

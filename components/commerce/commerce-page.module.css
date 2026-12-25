@@ -1,56 +1,107 @@
 /*
- * Chef 10, 10-C.1-C — le fond de page des écrans de paiement : la couleur
- * de page de « La dernière page » (publication.module.css, --page), dans
- * l'ambiance de l'hommage. Aucune nouvelle matière.
+ * UX-G — les écrans commerciaux dans l'identité de l'atelier : page
+ * anthracite, en-tête de l'atelier, une colonne de lecture. Les surfaces
+ * viennent de `publication.module.css`, qui lit les jetons de l'atelier sous
+ * `data-heritage-builder` ; aucune couleur n'est écrite ici.
  */
 .page {
   min-height: 100dvh;
-  display: grid;
-  align-content: center;
-  padding: clamp(1rem, 4vw, 3rem) clamp(0.75rem, 3vw, 2rem);
+  padding: 1.125rem clamp(1rem, 6.2vw, 1.5rem) 3rem;
+  background: var(--heritage-surface-page);
+  font-family: var(--heritage-font-family-sans);
+  color: var(--heritage-text-primary);
 }
 
-.page[data-ambiance="light"] {
-  background: #efe6d6;
-}
-
-.page[data-ambiance="dark"] {
-  background: #15110d;
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid var(--heritage-border-rule);
 }
 
 .column {
   width: 100%;
-  max-width: 64rem;
+  max-width: 40rem;
   margin: 0 auto;
+  padding-top: clamp(1.5rem, 5vh, 3.5rem);
   display: grid;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
-/*
- * Le titre d'un écran d'état reçoit le focus à l'arrivée pour être annoncé
- * aux lecteurs d'écran ; il n'est pas interactif : aucun cadre de focus.
- */
+/* La surface d'une page de l'hommage devient l'écran lui-même : ni cadre, ni
+   filet, ni marges de scène. */
+.page .column > section[data-ambiance] {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.page .column > section[data-ambiance]::before {
+  content: none;
+}
+
+.page .column > section[data-ambiance] > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  max-width: none;
+}
+
+/* Alignées comme les écrans de l'atelier, téléphone compris. */
+.page .column > section[data-ambiance] :is(h1, h2, h3, p, li, div) {
+  text-align: start;
+}
+
+.page .column > section[data-ambiance] :is(div, header):not(.actions) {
+  justify-items: stretch;
+}
+
+/* L'offre : ce qui la présente, sa carte, puis ce qui l'accompagne. */
+.page .column [data-offer="complete"] {
+  margin: 1.5rem 0 1rem;
+}
+
+/* Les titres et les textes de l'atelier. */
+.page .column > section[data-ambiance] :is(h1, h2) {
+  font-size: var(--heritage-title-size);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.page .column > section[data-ambiance] :is(h1, h2) ~ p {
+  max-width: none;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--heritage-text-secondary);
+}
+
+.page .column > section[data-ambiance] h2 ~ p {
+  margin-bottom: 0;
+}
+
+.page .column > section[data-ambiance] div:has(> h2) {
+  margin-bottom: 0;
+}
+
+/* Le titre d'un écran d'état reçoit le focus à l'arrivée pour être annoncé
+   aux lecteurs d'écran ; il n'est pas interactif : aucun cadre de focus. */
 .announced:focus {
   outline: none;
 }
 
-/*
- * 10-C.1-C-R1 — boutons des écrans de paiement (PO, R1 à R3).
- *
- * Conventions de paiement éprouvées : une action principale nettement
- * identifiable, une action secondaire plus neutre, des zones tactiles
- * confortables et bien séparées. Uniquement les matières existantes : les
- * variables de couleur de « La dernière page » (publication.module.css,
- * `.surface[data-ambiance]`), ses arrondis et ses hauteurs de contrôle.
- * L'interface des deux offres de l'aperçu (OfferChoice) n'est PAS touchée.
- */
+/* --- Actions : une principale, puis ses issues -------------------------- */
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 1rem 1.25rem;
-  margin-top: 1.75rem;
+  gap: 0.75rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* Messages d'attente ou de résultat : sous les boutons, sur toute la largeur. */
@@ -58,110 +109,107 @@
 .actions > div {
   flex-basis: 100%;
   margin: 0;
-  text-align: center;
 }
 
-/* Action principale : olive HERITAGE, relief doux. */
-.primaryAction {
-  min-width: 14rem;
-  text-decoration: none;
-  min-height: 3.5rem;
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.16) inset,
-    0 -1px 0 rgb(0 0 0 / 0.14) inset,
-    0 14px 26px -16px rgb(30 36 24 / 0.8),
-    0 2px 5px rgb(30 36 24 / 0.14);
-  transition:
-    background var(--heritage-motion-fast, 0.15s) ease,
-    box-shadow var(--heritage-motion-fast, 0.15s) ease,
-    transform var(--heritage-motion-fast, 0.15s) ease;
-}
-
-.primaryAction:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.18) inset,
-    0 -1px 0 rgb(0 0 0 / 0.14) inset,
-    0 18px 30px -16px rgb(30 36 24 / 0.85),
-    0 3px 7px rgb(30 36 24 / 0.16);
-}
-
-.primaryAction:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.22) inset,
-    0 4px 10px -8px rgb(30 36 24 / 0.7);
-}
-
-/* Action secondaire : papier et filet bronze, relief plus discret. */
+.primaryAction,
 .secondaryAction {
+  composes: raised from "../feedback/living.module.css";
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 14rem;
-  min-height: 3.25rem;
-  padding: 0 1.6rem;
-  background: var(--card);
-  color: var(--ink);
+  box-sizing: border-box;
+  min-width: 12rem;
+  text-align: center;
   text-decoration: none;
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.7) inset,
-    0 6px 14px -12px rgb(60 44 22 / 0.45);
-  transition:
-    background var(--heritage-motion-fast, 0.15s) ease,
-    box-shadow var(--heritage-motion-fast, 0.15s) ease,
-    transform var(--heritage-motion-fast, 0.15s) ease;
 }
 
-.secondaryAction:hover:not(:disabled) {
-  background: var(--paper-2);
-  border-color: var(--champagne);
+.actions .primaryAction,
+.actions .secondaryAction,
+.page .primaryAction,
+.page .secondaryAction {
+  min-height: 3.125rem;
+  padding: 0.625rem 1.25rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+  box-shadow: none;
 }
 
-.secondaryAction:active:not(:disabled) {
-  transform: translateY(1px);
-  box-shadow: 0 1px 2px rgb(60 44 22 / 0.16) inset;
+.page .primaryAction {
+  font-weight: 600;
 }
 
-[data-ambiance="dark"] .primaryAction {
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.1) inset,
-    0 -1px 0 rgb(0 0 0 / 0.3) inset,
-    0 14px 28px -14px rgb(0 0 0 / 0.85),
-    0 2px 5px rgb(0 0 0 / 0.35);
+@media (hover: hover) {
+  .page :is(.primaryAction, .secondaryAction):hover:not(:disabled) {
+    box-shadow: var(--heritage-elevation-hover);
+  }
+
+  .page .secondaryAction:hover:not(:disabled) {
+    border-color: var(--heritage-border-selected);
+    background: var(--heritage-surface-card);
+  }
 }
 
-[data-ambiance="dark"] .primaryAction:hover:not(:disabled) {
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.12) inset,
-    0 -1px 0 rgb(0 0 0 / 0.3) inset,
-    0 18px 32px -14px rgb(0 0 0 / 0.9),
-    0 3px 7px rgb(0 0 0 / 0.4);
+.page .primaryAction:disabled:not([aria-busy="true"]) {
+  opacity: 1;
+  background: var(--heritage-state-disabled-surface);
+  color: var(--heritage-state-disabled-text);
 }
 
-[data-ambiance="dark"] .secondaryAction {
-  background: var(--card);
-  box-shadow:
-    0 1px 0 rgb(255 255 255 / 0.05) inset,
-    0 8px 16px -12px rgb(0 0 0 / 0.8);
-}
-
-[data-ambiance="dark"] .secondaryAction:hover:not(:disabled) {
-  background: var(--paper);
-}
-
-/* Le choix de l'offre complète, seul dans sa carte : pleine largeur. */
-.offerCta {
+/* Le choix de l'Hommage Premium, seul dans sa carte : pleine largeur. */
+.page .offerCta {
   width: 100%;
   margin-top: 1.5rem;
 }
 
 .offerCtaNote {
   margin: 0.9rem 0 0;
-  text-align: center;
 }
 
-/* Carte de l'offre sur la page « hommage complet » : marges réduites sur très petit écran. */
+/* « J'ai une clé ou une carte cadeau », sous l'écran. */
+.keyLink {
+  composes: link from "../builder/ui.module.css";
+}
+
+/* Les hommages entre lesquels choisir : une carte par ligne. */
+.targets {
+  width: 100%;
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.target {
+  composes: raised from "../feedback/living.module.css";
+  composes: card from "../builder/ui.module.css";
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  font-family: var(--heritage-font-family-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--heritage-text-primary);
+  text-decoration: none;
+}
+
+.target:hover {
+  border-color: var(--heritage-border-selected);
+}
+
+.target:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
+.targetDetail {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--heritage-text-secondary);
+}
+
+/* Carte de l'offre : marges réduites sur très petit écran. */
 @media (max-width: 24rem) {
   .offerCardCompact.offerCardCompact {
     padding: 1.25rem 1rem 1.1rem;
@@ -173,27 +221,11 @@
   .actions {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.875rem;
   }
 
   .primaryAction,
   .secondaryAction {
     width: 100%;
     min-width: 0;
-    padding-inline: 1.25rem;
-    text-align: center;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .primaryAction,
-  .secondaryAction {
-    transition: none;
-  }
-
-  .primaryAction:hover:not(:disabled),
-  .primaryAction:active:not(:disabled),
-  .secondaryAction:active:not(:disabled) {
-    transform: none;
   }
 }

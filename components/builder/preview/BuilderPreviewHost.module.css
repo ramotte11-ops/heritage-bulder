@@ -34,6 +34,7 @@
 
 .commands {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.25rem;
@@ -79,6 +80,18 @@
 .back:disabled {
   cursor: progress;
   opacity: 0.85;
+}
+
+/* Four commands on the narrowest phones, still on one line. */
+@media (max-width: 25.99rem) {
+  .commands {
+    gap: 0;
+  }
+
+  .commands .back {
+    padding-inline: 0.4375rem;
+    font-size: 0.875rem;
+  }
 }
 
 /* « Voir l'aperçu » in the navigation row: an eye on a phone, its words

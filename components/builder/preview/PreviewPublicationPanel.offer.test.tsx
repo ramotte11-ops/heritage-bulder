@@ -34,7 +34,7 @@ vi.mock("@/components/auth/EmailVerificationStep", () => ({
   ),
 }));
 
-const PO_SENTENCE = "Vous pourrez choisir l'hommage complet ultérieurement, sans recommencer votre hommage.";
+const PO_SENTENCE = "Vous pourrez choisir l'Hommage Premium ultérieurement, sans recommencer votre hommage.";
 const LAUNCH_PRICE = { version: "pv:fictive-99", amountMinor: 9900, currency: "EUR", taxIncluded: true, payment: "one_time" } as const;
 
 function offer(overrides: { free?: PreviewOfferChoice["free"]["eligibility"]; price?: PreviewOfferChoice["complete"]["price"] } = {}): PreviewOfferChoice {
@@ -193,10 +193,10 @@ describe("10-B1 — A → E → C", () => {
     const complete = document.querySelector<HTMLButtonElement>("[data-offer-choose=complete]")!;
     fireEvent.click(complete);
     expect(complete.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText(/L'activation de l'hommage complet sera bientôt proposée ici/)).toBeTruthy();
+    expect(screen.getByText(/L'activation de l'Hommage Premium sera bientôt proposée ici/)).toBeTruthy();
     expect(stageE()).not.toBeNull();
     expect(confirmButton()).toBeNull();
-    expect(screen.queryByText("Publication · Hommage complet")).toBeNull();
+    expect(screen.queryByText("Publication · Hommage Premium")).toBeNull();
     expect(publish).not.toHaveBeenCalled();
   });
 
@@ -299,8 +299,8 @@ describe("10-B1 — OfferChoice", () => {
   it("FR, EN, ES: titles, the free sentence and the price in each language's own layout", () => {
     for (const [language, title, sentence, price] of [
       ["fr", "Comment souhaitez-vous partager cet hommage ?", PO_SENTENCE, /^99\s€$/u],
-      ["en", "How would you like to share this tribute?", "You will be able to choose the complete tribute later, without starting your tribute over.", /^€99$/],
-      ["es", "¿Cómo desea compartir este homenaje?", "Podrá elegir el homenaje completo más adelante, sin volver a empezar su homenaje.", /^99\s€$/u],
+      ["en", "How would you like to share this tribute?", "You will be able to choose the Premium tribute later, without starting your tribute over.", /^€99$/],
+      ["es", "¿Cómo desea compartir este homenaje?", "Podrá elegir el Homenaje Premium más adelante, sin volver a empezar su homenaje.", /^99\s€$/u],
     ] as const) {
       render(<OfferChoice language={language} offer={offer()} titleId={`t-${language}`} onChooseFree={vi.fn()} />);
       expect(document.getElementById(`t-${language}`)!.textContent).toBe(title);

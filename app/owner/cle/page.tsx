@@ -59,7 +59,7 @@ export default async function KeyTargetSelectionPage({
   const carry = languageParam ? `?langue=${languageParam}` : "";
 
   return (
-    <CommercePage language={language} ambiance="light">
+    <CommercePage language={language} ambiance="light" spaceHref={`/owner${carry}`}>
       <title>{t.text("keyConversion.selectPageTitle")}</title>
       <section className={surfaceClass(styles.invite)} data-ambiance="light" aria-labelledby="key-target-title" data-key-target-selection="">
         <div className={styles.inviteInner}>
@@ -74,18 +74,19 @@ export default async function KeyTargetSelectionPage({
               {t.text(living.length > 0 ? "keyConversion.selectAllPremium" : "keyConversion.selectEmpty")}
             </p>
           ) : (
-            <ul className={pageStyles.actions} data-key-target-list="">
+            <ul className={pageStyles.targets} data-key-target-list="">
               {tributes.map((tribute) => {
                 const label = stateLabel(t, tribute.state);
                 return (
                 <li key={tribute.id}>
                   <Link
                     href={`/owner/hommages/${encodeURIComponent(tribute.id)}/cle${carry}`}
-                    className={`${styles.ghost} ${pageStyles.secondaryAction}`}
+                    className={pageStyles.target}
                   >
                     {tribute.displayName ?? t.text("keyConversion.defaultName")}
-                    {tribute.years ? ` · ${tribute.years}` : ""}
-                    {label ? ` — ${label}` : ""}
+                    {tribute.years || label ? (
+                      <span className={pageStyles.targetDetail}>{[tribute.years, label].filter(Boolean).join(" · ")}</span>
+                    ) : null}
                   </Link>
                 </li>
                 );

@@ -25,6 +25,7 @@ export function FloatingInvitation({
   ambiance,
   state,
   title,
+  pillLabel = title,
   lede,
   children,
   end,
@@ -40,6 +41,8 @@ export function FloatingInvitation({
   ambiance: "light" | "dark";
   state: string;
   title: string;
+  /** What stays once it is closed, when its title should not. */
+  pillLabel?: string;
   lede?: string;
   /** Messages and the main action. */
   children?: ReactNode;
@@ -194,7 +197,7 @@ export function FloatingInvitation({
       {pill && !open && (
         <button ref={pillButton} type="button" className={styles.pill} aria-haspopup="dialog" onClick={onOpen} data-invitation-pill="">
           <span className={styles.mark} aria-hidden="true" />
-          {title.replace(/\.$/, "")}
+          {pillLabel.replace(/\.$/, "")}
           <svg className={styles.up} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M12 19V5.5M6.5 11 12 5.5l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
