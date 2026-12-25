@@ -5,8 +5,7 @@ import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 /**
  * Keeps the Supabase Auth session cookie fresh for the pages that
  * actually check it. Scoped narrowly on purpose (see `config.matcher`
- * below) — this never runs for "/", so the technical foundation page is
- * structurally unaffected by anything in Mission 004, working or not.
+ * below) — the session is never read for "/", which only leads to /owner.
  *
  * Mission 015A added "/admin": the staff console reads the session on
  * every request, so an access token that expired between two lookups

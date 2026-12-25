@@ -79,7 +79,10 @@ export async function probeSite(env: Env = process.env, doFetch: FetchLike = fet
       const response = await doFetch(`${origin}${path}`, { signal, cache: "no-store", redirect: "manual" });
       const page = response.headers.get("content-type")?.startsWith("text/html") ?? false;
       await response.body?.cancel();
-      return { status: response.status, ok: response.status === 200 && page };
+      // "/" may lead to the family space (app/page.tsx): that answer is the home page working, and nothing else is.
+      const entry = path === "/" && [307, 308].includes(response.status) && response.headers.get("location");
+      const leads = entry ? new URL(entry, origin).href === `${origin}/owner` : false;
+      return { status: response.status, ok: leads || (response.status === 200 && page) };
     }));
     if (home.ok && builder.ok) return answered("green", "Le site public et la page de création d’un hommage s’affichent normalement.");
     if ([home, builder].some(({ status }) => status === 401)) {

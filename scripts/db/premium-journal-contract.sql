@@ -83,6 +83,7 @@ begin
     raise exception 'dated consumption accepted without incident';
   exception when sqlstate '22023' then null;
   end;
+  perform s2_bench.open_recovery(incident);
   r := s2_bench.activate(op,e,h,o,m,v_at,incident);
   assert r->>'kind'='consumed' and r->>'result'='converted' and (r->>'memorial_id')::uuid=m;
   assert r->'operation'=jsonb_build_object('operation_id',op,'entitlement_id',e,'key_hash',h,
@@ -111,6 +112,7 @@ begin
   assert (select memorial_permanently_deleted_at is not null from public.read_entitlement_journal_state_v1(e));
   assert s2_bench.activate(op,e,h,o,m)=r;
   assert public.restore_premium_term_v1(m,v_at,v_at,((v_at at time zone 'UTC')+interval '10 years') at time zone 'UTC',incident)='refused';
+  assert s2_bench.close_recovery(incident);
   raise notice 'PASS activation, identité (4 divergences), rejeu daté, échéance UTC, restauration, suppression';
 end $$;
 
@@ -121,6 +123,7 @@ declare
   h text := repeat('3',64); r jsonb;
 begin
   e := s2_bench.key_id(h,true,clock_timestamp()+interval '1 day');
+  perform s2_bench.open_recovery(inc);
   r := s2_bench.convert_key(op,e,h,o,m,clock_timestamp()+interval '1 day',inc);
   assert r->>'kind'='consumed' and r->>'result'='converted' and (r->>'at')::timestamptz<=clock_timestamp();
   assert r->'operation'=jsonb_build_object('operation_id',op,'entitlement_id',e,'key_hash',h,
@@ -140,6 +143,7 @@ begin
   assert s2_bench.activate(gen_random_uuid(),e,repeat('6',64),o,gen_random_uuid())->>'reason'='activation_key_expired';
   assert (select status='available' from entitlements where id=e);
   assert s2_bench.activate(gen_random_uuid(),e,repeat('6',64),o,gen_random_uuid(),clock_timestamp()-interval '1 day',inc)->>'kind'='consumed';
+  assert s2_bench.close_recovery(inc);
   e := s2_bench.key_id(repeat('7',64));
   assert s2_bench.activate(gen_random_uuid(),e,repeat('8',64),o,gen_random_uuid())->>'reason'='activation_key_superseded';
   update public.entitlements set status='revoked' where id=e;
@@ -165,14 +169,74 @@ begin
     raise exception 'unsanctioned date accepted';
   exception when sqlstate '22023' then null;
   end;
+  perform s2_bench.open_recovery(inc);
   assert public.replay_premium_grant_v1(m,o,'admin',ref,a,inc)='applied';
   assert public.replay_premium_grant_v1(m,o,'admin',ref,null,null)='already_applied';
   assert public.replay_premium_grant_v1(m2,o,'admin',ref,a,inc)='operation_mismatch';
   assert public.replay_premium_grant_v1(m,s2_bench.owner_id(),'admin',ref,a,inc)='operation_mismatch';
   assert public.replay_premium_grant_v1(m,o,'admin','admin:new',null,null)='refused';
+  assert s2_bench.close_recovery(inc);
   assert (select at=a and memorial_id=m and owner_id=o from public.read_premium_access_event_v1('admin',ref));
   assert (select count(*)=1 from public.memorial_access_events where memorial_id=m and event='restored_from_journal' and recovery_incident=inc);
   raise notice 'PASS attribution datée, référence unique, identité, lecture, absence de double droit';
+end $$;
+
+-- Contre-épreuve : un identifiant d'incident n'autorise rien seul, pour AUCUNE des trois
+-- fonctions, même en rejeu d'une opération déjà faite ; et rien n'est écrit par un refus.
+do $$
+declare
+  o uuid := s2_bench.owner_id(); act uuid := gen_random_uuid(); conv uuid := s2_bench.free(o); grantee uuid := s2_bench.free(o);
+  h text := encode(sha256('garde'),'hex'); hc text := encode(sha256('garde-conv'),'hex'); done_h text := encode(sha256('garde-faite'),'hex');
+  e uuid := s2_bench.key_id(h); ec uuid := s2_bench.key_id(hc,true,clock_timestamp()+interval '1 day'); ed uuid := s2_bench.key_id(done_h);
+  done_op uuid := gen_random_uuid(); done_m uuid := gen_random_uuid(); done_r jsonb; ref text := 'admin:'||gen_random_uuid();
+  i uuid := gen_random_uuid(); a timestamptz := '2025-05-06 07:08:09.123456+00'; until timestamptz := '2035-05-06 07:08:09.123456+00';
+  etat text; before text; saved public.memorial_deletion_register%rowtype; q text; calls text[];
+  facts constant text := 'select md5((select string_agg(x::text,''|'' order by x.id) from public.entitlements x)||(select string_agg(x::text,''|'' order by x.id) from public.memorials x)'
+    '||(select string_agg(x::text,''|'' order by x.id) from public.memorial_access_events x)||coalesce((select string_agg(x::text,''|'' order by x.entitlement_id) from heritage_hh1.consumptions x),''''))';
+begin
+  done_r := s2_bench.activate(done_op,ed,done_h,o,done_m);
+  calls := array[
+    format('select s2_bench.activate(gen_random_uuid(),%L,%L,%L,%L,%L,%L)',e,h,o,act,a,i),
+    format('select s2_bench.activate(gen_random_uuid(),%L,%L,%L,%L,null,%L)',e,h,o,act,i),
+    format('select s2_bench.convert_key(gen_random_uuid(),%L,%L,%L,%L,%L,%L)',ec,hc,o,conv,a,i),
+    format('select s2_bench.activate(%L,%L,%L,%L,%L,%L,%L)',done_op,ed,done_h,o,done_m,a,i),
+    format('select public.replay_premium_grant_v1(%L,%L,''admin'',%L,%L,%L)',grantee,o,ref,a,i),
+    format('select public.replay_premium_grant_v1(%L,%L,''direct_payment'',''stripe:cs_test_Garde'',null,%L)',grantee,o,i),
+    format('select public.restore_premium_term_v1(%L,%L,%L,%L,%L)',done_m,a,a,until,i)];
+  execute facts into before;
+  foreach etat in array array['inconnu','gelé sans rejeu','clôturé','registre avancé','autre empreinte','autre époque'] loop
+    if etat='gelé sans rejeu' then update public.memorial_deletion_register set frozen=true;
+    elsif etat='clôturé' then perform s2_bench.open_recovery(i); assert s2_bench.close_recovery(i);
+      select * into saved from public.memorial_deletion_register;
+    elsif etat='registre avancé' then update public.memorial_deletion_register set frozen=true,last_rank=saved.last_rank+1;
+    elsif etat='autre empreinte' then update public.memorial_deletion_register set last_rank=saved.last_rank,last_digest=repeat('e',64);
+    elsif etat='autre époque' then update public.memorial_deletion_register set last_digest=saved.last_digest,epoch=gen_random_uuid(); end if;
+    foreach q in array calls loop
+      begin execute q; raise exception 'accepté (%) : %',etat,q;
+      exception when sqlstate 'HH423' then null; end;
+    end loop;
+  end loop;
+  execute facts into q;
+  assert q=before, 'un refus a écrit';
+  -- Le même incident, réellement ouvert : chaque restitution légitime passe, à sa date.
+  update public.memorial_deletion_register set epoch=saved.epoch;
+  assert s2_bench.activate(gen_random_uuid(),e,h,o,act,a,i) @> '{"kind":"consumed"}';
+  assert (s2_bench.convert_key(gen_random_uuid(),ec,hc,o,conv,a,i)->>'at')::timestamptz=a;
+  assert s2_bench.activate(done_op,ed,done_h,o,done_m,a,i)=done_r;
+  assert public.replay_premium_grant_v1(grantee,o,'admin',ref,a,i)='applied';
+  assert public.restore_premium_term_v1(done_m,a,a,until,i)='restored';
+  begin perform public.restore_premium_term_v1(done_m,a,a,until,gen_random_uuid()); raise exception 'autre incident accepté';
+  exception when sqlstate 'HH423' then null; end;
+  assert s2_bench.close_recovery(i);
+  -- Fonctionnement ordinaire : aucune preuve demandée, registre ouvert ou gelé.
+  assert s2_bench.activate(done_op,ed,done_h,o,done_m)=done_r;
+  assert public.replay_premium_grant_v1(grantee,o,'admin',ref,null,null)='already_applied';
+  -- Le serveur ne peut fabriquer ni la preuve, ni l'événement qui autorise une échéance.
+  assert not has_table_privilege('service_role','public.memorial_deletion_recovery_replays','insert,update,delete')
+    and not has_table_privilege('service_role','public.memorial_deletion_register','insert,update,delete')
+    and not has_table_privilege('service_role','public.memorial_access_events','insert,update,delete')
+    and not has_function_privilege('service_role','heritage_hh1.require_open_recovery(uuid)','execute');
+  raise notice 'PASS garde de restauration : 7 appels refusés dans 6 états, rien d''écrit ; incident ouvert accepté ; ordinaire inchangé';
 end $$;
 
 set role service_role;

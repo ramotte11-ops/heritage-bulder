@@ -344,7 +344,8 @@ describe("S2 — récupération exhaustive paginée et reprenable (§7.2)", () =
     expect(first.report.unresolved).toHaveLength(1);
     vi.mocked(t.engine.readEntitlement).mockRestore();
     const second = await recoverJournalFull(t.deps, mode, { pageSize: 2 });
-    expect(second).toMatchObject({ complete: true, pagesDone: 2 });
+    // 4 clés, relues aux deux passages tardifs (interrompues, retenues) : 12 étapes, 6 pages.
+    expect(second).toMatchObject({ complete: true, pagesDone: 6 });
     expect(second.report.restored).toHaveLength(1); // seule l'entrée incertaine restait à restituer
     for (const r of owners) expect(t.engine.state.keys.get(r.entitlementId)!.status).toBe("redeemed");
     expect(await readStrong(t.store, recoveryReportPath(mode.incident))).not.toBeNull();

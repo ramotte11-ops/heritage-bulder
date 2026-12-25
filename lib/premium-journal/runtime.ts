@@ -8,7 +8,7 @@
 // écriture, que le portail de restauration laisse passer le trafic ET que
 // `HERITAGE_PREMIUM_JOURNAL_EXPORT` désigne un export initial attesté,
 // activable et non révoqué (activation.ts ; procédure : docs §6).
-import { runtimeDeletionRegisterAccess, operatorDeletionRegisterAccess } from "@/lib/owner/netlify-deletion-register";
+import { runtimeDeletionRegisterAccess } from "@/lib/owner/netlify-deletion-register";
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { premiumJournalStore } from "./blobs-store";
@@ -16,7 +16,7 @@ import { sweepRecentJournal, type ExportReport } from "./journal-export";
 import { activationState } from "./activation";
 import type { JournalStore } from "./premium-journal";
 import type { KeyConsumptionDeps } from "./key-consumption";
-import { recentDays, recoverJournal, recoverJournalFull, routineRecovery, type FullRecoveryResult, type RecoveryReport } from "./recovery";
+import { recentDays, recoverJournal, routineRecovery, type RecoveryReport } from "./recovery";
 import { supabasePremiumEngine, type RpcClient } from "./supabase-engine";
 import { supabasePremiumReadModel } from "./supabase-read-model";
 import type { JournalGate } from "./wiring";
@@ -120,22 +120,4 @@ export async function scheduledJournalRecovery(env: Env = process.env, now: () =
   }
   const complete = Object.values(sweep.enumerations).every((state) => state !== "incomplete");
   return { status: complete ? "done" : "incomplete", report, sweep, reported };
-}
-
-function operatorDeps(env: Env): KeyConsumptionDeps {
-  const store = premiumJournalStore(operatorDeletionRegisterAccess(env));
-  if (!store) throw new Error("premium journal: operator access unavailable");
-  return { store, engine: supabasePremiumEngine(createServiceRoleSupabaseClient()), now: () => new Date() };
-}
-
-/**
- * Récupération exhaustive, étape 3 de la procédure de restauration Chef 15,
- * APRÈS `verifyDeletionRestore` : `deletedMemorials` vient de ses reçus
- * vérifiés. Accès opérateur ponctuel ; trafic encore suspendu.
- */
-export async function operatorFullRecovery(env: Env, deletedMemorials: ReadonlySet<string>, options: { pageSize?: number } = {}):
-  Promise<FullRecoveryResult> {
-  const incident = env.HERITAGE_RECOVERY_INCIDENT;
-  if (!incident || heritageTrafficAllowed(env)) throw new Error("premium journal: full recovery requires an open restore incident");
-  return recoverJournalFull(operatorDeps(env), { kind: "incident", incident, deletedMemorials }, options);
 }

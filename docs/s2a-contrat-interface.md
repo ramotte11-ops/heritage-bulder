@@ -156,6 +156,8 @@ inchangé : `entitlements` (FOR UPDATE), puis `memorials` (FOR UPDATE).
 Règles :
 
 - `p_at` non nul sans `p_recovery_incident` : exception.
+- `p_recovery_incident` non nul (migration `20261226090000`) : la base vérifie elle-même que l'incident est ouvert,
+  c'est-à-dire registre des suppressions rejoué pour lui et encore gelé. Sinon `HH423`, avant toute lecture ou écriture.
 - `p_at` est ramené à l'horloge de la base s'il la dépasse.
 - Toute réapplication datée est tracée dans `memorial_access_events` : incident et mention `restored_from_journal`.
 - Une réclamation jamais soldée n'a pas de date prouvée : même en récupération, elle est appliquée à l'horloge du
@@ -305,7 +307,7 @@ La procédure de restauration existante (Chef 15) est **réutilisée** et non du
 | Élément | Contrat |
 |---|---|
 | Suspension | Le portail existant `heritageTrafficAllowed` [EXISTE] bloque les opérations sensibles tant qu'aucune preuve de libération signée n'existe pour l'incident (`HERITAGE_RECOVERY_INCIDENT`, `HERITAGE_RECOVERY_RELEASE`). Les chemins de consommation, de remplacement, de révocation et d'attribution admin raccordés en S2 le consultent [ADAPTER] ; `commerce-reconcile` rend `recovery_locked` [EXISTE] |
-| Ordre | 1) restauration de la base ; 2) vérification du registre des suppressions (`verifyDeletionRestore`) [EXISTE] ; 3) récupération du journal ; 4) preuve de libération ; 5) reprise du trafic |
+| Ordre | 1) restauration de la base ; 2) vérification du registre des suppressions (`verifyDeletionRestore`) [EXISTE] ; 3) récupération du journal (`journal-operator.mjs recover`) : cadeaux émis, clés soldées, attributions, intentions, clés interrompues, clés retenues, échéances ; 4) preuve de libération ; 5) reprise du trafic |
 | Parcours | `recoverJournalFull` [À FAIRE] parcourt de façon **exhaustive, paginée et reprenable** les préfixes `key/`, `grant-intent/`, `grant/` et `term/`. Le curseur est stocké dans `recovery/<incident>/page/<n>`, en création seule par page traitée |
 | Dates | Dates journalisées, avec `p_recovery_incident` (§5.0). L'expiration est jugée à ces dates |
 | Verrous | Ceux du moteur, inchangés (`entitlements`, `memorials`). Aucun verrou applicatif ni en mémoire ; l'idempotence par opération et par référence rend les passes concurrentes sûres |
@@ -397,6 +399,6 @@ s'applique.
   sur clé ou administratifs postérieurs à la dernière sauvegarde perdus (résidu accepté).
 - **Accès en écriture au journal compromis** : il permet un blocage de clé (déni de service, alerte), jamais une
   attribution. Une date forgée n'est utilisable qu'en récupération, pendant un incident de restauration ouvert
-  par la procédure Chef 15, et elle est tracée.
+  par la procédure Chef 15 (vérifié en base depuis `20261226090000`), et elle est tracée.
 - **Première publication perdue avec la base** : l'échéance d'origine est restaurée par §5.5. La publication
   elle-même n'est pas refaite : la famille republie.

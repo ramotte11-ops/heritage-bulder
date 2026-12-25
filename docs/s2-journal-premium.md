@@ -322,10 +322,10 @@ dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`
   contournement du §7.5 reste exceptionnel et soumis à l'accord de la PO.
 - **R-2 — Stripe/HH1** (préparée, `docs/r2-qualification-stripe-hh1.md`) : qualification croisée en réel maintenue dans le chantier commercial (Chef 10), avant
   ouverture commerciale ; en production le webhook répond 503 (configuration commerce absente, refus voulu).
-- **R-3 — Page racine `app.herelys.com`** : page de fondation technique antérieure à S2 ; redirection confiée au
-  Chef 10, au prochain déploiement.
-- **R-4 — Diagnostic des lectures Supabase de l'outil d'export** : une erreur d'accès (401) se lit « incomplete »
-  sans motif ; amélioration éventuelle dans une mission ultérieure.
+- **R-3 — corrigée, à publier** : la page racine `app.herelys.com` mène à l'espace famille (`/owner`), qui demande la
+  connexion. La surveillance du site l'accepte ; la fermeture du portail répond toujours 503 à cette adresse.
+- **R-4 — corrigée** : `export`, `settle` et `recover` nomment chaque accès refusé par la base (« entitlements : HTTP
+  401 »), sans adresse ni secret.
 
 - **Restauration de B** : aucune restauration réelle (destructive pour la production, coût). La récupération des
   droits après restauration est qualifiée sur base jetable : `sql-integration.test.ts` (recréation de la base depuis
@@ -337,7 +337,7 @@ dans le dossier, puis relancer la dernière commande suivie de ` decisions.json`
 - **Fermeture et réouverture** : exécutées le 22 décembre par modification puis restauration de
   `HERITAGE_RECOVERY_INCIDENT` ; qualifiées par les sondes de l'étape 4 et les contrôles de l'étape 6.
 - **Activation du journal** : preuve directe obtenue à l'étape 8 (§7.7).
-- **Commande d'export** : rédigée pour macOS ou Linux ; sous Windows, utiliser WSL ou demander l'équivalent.
+- **Commandes sous Windows** : équivalents PowerShell au §8.
 
 ### 7.7 Recette réelle du 23 décembre 2026 et verdict S2
 
@@ -363,3 +363,73 @@ balayage de routine.
 arrière non rejoués en réel). Livré en production : migrations S2-B et S2-R1 (B, 92 versions, postflight 36 OK),
 code `db8650d` publié et verrouillé, export activable `f4c07835-240a-43ed-a345-1d77e1ab90f9`, journal en service
 avec preuve directe, données et hommages existants conservés. **Ouverture commerciale subordonnée à R-1 et R-2.**
+
+## 8. Finalisation du 25 décembre 2026
+
+### 8.1 Ce qui change
+
+- **Preuve d'incident en base** (`20261226090000`) : `consume_activation_key_v2`, `replay_premium_grant_v1` et
+  `restore_premium_term_v1` refusent (`HH423`) un incident inventé, jamais rejoué, clos ou périmé. Même contrôle que
+  les cadeaux. Une libération attend la restitution en cours. Le fonctionnement ordinaire ne change pas.
+- **Ordre de restitution** : les clés retenues ou interrompues passent après les paiements et attributions. Avant,
+  une clé retenue après un paiement prenait sa place à la restauration : paiement refusé, date Premium changée.
+- **Commande `recover`** : la récupération complète existait sans moyen de la lancer.
+
+### 8.2 Récupérer les droits après une restauration
+
+Place dans la procédure `docs/11e-3-b-5-restauration.md` : **après** `replay`, **avant** `release`, site fermé.
+
+1. Base restaurée : appliquer les migrations manquantes, puis `deletion-recovery.mjs replay`.
+2. Lancer `recover` (ci-dessous). Les hommages supprimés viennent de la borne signée et des reçus, jamais d'une saisie.
+3. Code 0 et `"clean": true` : poursuivre. Sinon **ne pas libérer** :
+   - `unresolved` : accès ou réponse perdue. Relancer la même commande, elle reprend où elle s'est arrêtée ;
+   - `anomalies` : décision au cas par cas. Une clé retenue dont le paiement manque au journal se traite depuis Stripe.
+     Une anomalie reste au bilan de cet incident, même une fois traitée : la décision est à consigner au dossier.
+4. Poursuivre `inventory`, `qualify`, `release`.
+
+Sous PowerShell, dans le dossier du dépôt (`npm ci` fait). Les secrets sont saisis masqués et ne vivent que dans ce
+terminal :
+
+```powershell
+function Lire($n) { [Net.NetworkCredential]::new('', (Read-Host $n -AsSecureString)).Password }
+$env:HERITAGE_RECOVERY_BLOBS_TOKEN = Lire 'Jeton Netlify'
+$env:SUPABASE_SERVICE_ROLE_KEY = Lire 'Cle sb_secret de la base'
+$env:HERITAGE_DELETION_BLOBS_SITE = '1a37a8ff-e8ca-4bf5-bb42-573319239635'
+$env:NEXT_PUBLIC_SUPABASE_URL = 'https://nudqzbdfnjzlnyffllgs.supabase.co'
+$env:NEXT_PUBLIC_SUPABASE_ANON_KEY = 'inutilise'
+$env:HERITAGE_PREMIUM_JOURNAL_PRODUCTION_URL = 'https://app.herelys.com'
+```
+
+Ces variables suffisent à `export`, `settle` et `inspect`. `recover` demande en plus :
+
+```powershell
+$env:HERITAGE_DELETION_RECEIPT_KEY = Lire 'Cle des recus de suppression'
+$env:HERITAGE_RECOVERY_INCIDENT = Read-Host 'Identifiant de l incident'
+$env:HERITAGE_RECOVERY_CUT_FILE = Read-Host 'Chemin du fichier incident.cut'
+$env:HERITAGE_RECOVERY_OPERATOR_PUBLIC_KEY = Get-Content -Raw (Read-Host 'Chemin de la cle publique operateur')
+```
+
+```powershell
+node --import ./scripts/premium-journal/register.mjs scripts/premium-journal/journal-operator.mjs recover
+```
+
+Si la base a été restaurée dans un autre projet Supabase, mettre son adresse dans `NEXT_PUBLIC_SUPABASE_URL` : la borne
+signée doit la désigner, sinon refus. Sous Windows PowerShell, `>` écrit en UTF-16, illisible
+ici : produire la borne et le permis avec `| Out-File -Encoding ascii <fichier>`. Ensuite, révoquer le jeton et fermer le terminal. Commandes PowerShell non
+exécutées sous Windows à ce jour.
+
+### 8.3 Preuves (base jetable, 97 versions)
+
+| Preuve | Commande |
+| --- | --- |
+| Sept appels refusés dans six états, rien d'écrit ; incident ouvert accepté ; libération concurrente. Le même banc **échoue** sans la migration | `scripts/db/premium-journal-integration.sh` |
+| Paiement puis clé retenue, activation interrompue puis paiement : restauration identique. **En échec** avant le correctif d'ordre | même commande, « S2 final » |
+| Installation complète 92 → 97, refus, retour arrière exact, réinstallation | `scripts/db/test-s2f-sql-editor-installation.sh` |
+
+### 8.4 Ce qui demande l'environnement officiel
+
+- Installation des cinq migrations sur B et leurs contrôles.
+- Registre des suppressions initialisé sur B (ligne INFO) : sans lui, aucune restitution n'est possible.
+- Recette administrative, puis recette Stripe TEST (R-1, R-2).
+- Restauration réelle de B et `recover` contre une vraie base Supabase : jamais rejoués. À faire sur un projet isolé,
+  décision séparée (coût).

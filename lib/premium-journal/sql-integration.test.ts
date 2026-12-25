@@ -483,6 +483,40 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
     expect(r2Failures(b.q)).toEqual(["A1", "A6"]);
   });
 
+  it("S2 final — paiement puis cadeau retenu : la restauration rend chaque preuve dans son rôle d'origine", async () => {
+    const b = bench();
+    const o = b.owner(); const paid = b.free(o); const pendingOn = b.free(o);
+    const pre = b.snapshot();
+    const after = stripeGrantJournal(b.gate, async (path) => { throw new Error(path); });
+    const pay = async (m: string, ref: string) => {
+      b.q(`select outcome from public.upgrade_memorial_access_v1('${m}', '${o}', 'direct_payment', 'stripe:cs_test_${ref}')`);
+      expect(await after(`cs_test_${ref}`)).toBe(true);
+    };
+    const facts = () => b.q(`select jsonb_agg(jsonb_build_array(memorial_id, source, created_at) order by source, memorial_id)
+      from memorial_access_events where event = 'access.upgraded' and memorial_id in ('${paid}', '${pendingOn}')`);
+    const convert = (id: string, keyHash: string, m: string): KeyRequest =>
+      ({ entitlementId: id, keyHash, ownerId: o, target: { type: "convert", memorialId: m } });
+
+    await pay(paid, "Held");
+    const held = await gift(b);
+    expect((await consumeKeyWithJournal(b.deps, convert(held.id, held.keyHash, paid))).status).toBe("held");
+    // Demande interrompue avant le moteur : le cadeau reste réclamé, l'hommage est payé ensuite.
+    const interrupted = await gift(b);
+    b.intercept(async (fn, run) => fn === "consume_activation_key_v2" ? { data: null, error: { code: "08006", message: "lost" } } : run());
+    expect((await consumeKeyWithJournal(b.deps, convert(interrupted.id, interrupted.keyHash, pendingOn))).status).toBe("verifying");
+    b.intercept(null);
+    await pay(pendingOn, "Pending");
+    const before = facts();
+
+    b.restore(pre);
+    const incident = b.openRecovery(randomUUID());
+    const full = await recoverJournalFull(b.deps, { kind: "incident", incident, deletedMemorials: new Set() }, { pageSize: 2 });
+    expect(full).toMatchObject({ complete: true, report: { anomalies: [], unresolved: [] } });
+    expect(facts()).toBe(before);
+    expect(b.q(`select string_agg(outcome, ',') from heritage_hh1.consumptions where entitlement_id in ('${held.id}', '${interrupted.id}')`)).toBe("held,held");
+    expect(await b.incident()).toMatchObject({ restored: [], anomalies: [], unresolved: [] });
+  });
+
   it("R-2 — journal indisponible au retour du paiement : événement non traité, rattrapé par le balayage à la date d'origine, puis restituable", async () => {
     const b = bench();
     const o = b.owner(); const m = b.free(o);

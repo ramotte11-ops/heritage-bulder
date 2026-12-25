@@ -55,6 +55,8 @@ node scripts/db/deletion-recovery.mjs resolve
 node scripts/db/deletion-recovery.mjs cut > /chemin/prive/incident.cut
 # Cible isolée, HERITAGE_RECOVERY_CUT_FILE indique le fichier de preuve indépendant.
 node scripts/db/deletion-recovery.mjs replay
+# Droits Premium : après replay, avant release (docs/s2-journal-premium.md §8). La base refuse tout autre ordre.
+node --import ./scripts/premium-journal/register.mjs scripts/premium-journal/journal-operator.mjs recover
 # Sortie technique locale. HERITAGE_RECOVERY_INVENTORY_FILE indique une destination privée protégée.
 node scripts/db/deletion-recovery.mjs inventory
 # Après vérification réelle des accès, HERITAGE_RECOVERY_ACCESS_VERIFIED égale l’incident.
