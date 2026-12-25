@@ -184,6 +184,10 @@ select controle, attendu, constate, verdict from (
          case when to_regprocedure('heritage_hh1.writes_open(text)') is not null then 'present' else 'absent' end,
          case when (to_regprocedure('heritage_hh1.writes_open(text)') is not null) = false then 'OK' else 'ECHEC' end
   union all
+  select 'C. objet ' || 'fonction heritage_hh1.require_open_recovery(uuid)', 'absent',
+         case when to_regprocedure('heritage_hh1.require_open_recovery(uuid)') is not null then 'present' else 'absent' end,
+         case when (to_regprocedure('heritage_hh1.require_open_recovery(uuid)') is not null) = false then 'OK' else 'ECHEC' end
+  union all
   select 'C. objet ' || 'fonction public.read_gift_issue_v1(uuid)', 'absent',
          case when to_regprocedure('public.read_gift_issue_v1(uuid)') is not null then 'present' else 'absent' end,
          case when (to_regprocedure('public.read_gift_issue_v1(uuid)') is not null) = false then 'OK' else 'ECHEC' end

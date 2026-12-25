@@ -108,7 +108,7 @@ with attendu(version, nom, statut, empreinte) as (values
     ('20261225090000', 'chef12_admin_notifications', 'installee', 'd72e96a8740e515401ab8f931d22517ef6305312f8ea3fe4050f74b99514b3d1'),
     ('20261225100000', 'chef12_technical_watch', 'installee', '9fd561933eede6b5427511cc34b48b5f4981d018e5735c7c8d1d0ec28f2489f9'),
     ('20261225110000', 'chef12_premium_gifts', 'installee', '1fd20986c6a4a84efcd1ac20597e570d0412778c80ef4a7410a1b9056b347a6f'),
-    ('20261225120000', 'chef12_gifts_s2', 'installee', '52510f84bbbca05ebe5a5e89950875c14241533dea9cd9ce9a794b5ce9ff3904')
+    ('20261225120000', 'chef12_gifts_s2', 'installee', 'bb874f44a17bcfdd2cc42f4d948de297a799008b8ed28f23ee3edac4ba6083a3')
 ),
 enregistre as (select version::text as version, name::text as name, statements from supabase_migrations.schema_migrations)
 select controle, attendu, constate, verdict from (
@@ -189,6 +189,10 @@ select controle, attendu, constate, verdict from (
   select 'C. objet ' || 'fonction heritage_hh1.writes_open(text)', 'present',
          case when to_regprocedure('heritage_hh1.writes_open(text)') is not null then 'present' else 'absent' end,
          case when (to_regprocedure('heritage_hh1.writes_open(text)') is not null) = true then 'OK' else 'ECHEC' end
+  union all
+  select 'C. objet ' || 'fonction heritage_hh1.require_open_recovery(uuid)', 'present',
+         case when to_regprocedure('heritage_hh1.require_open_recovery(uuid)') is not null then 'present' else 'absent' end,
+         case when (to_regprocedure('heritage_hh1.require_open_recovery(uuid)') is not null) = true then 'OK' else 'ECHEC' end
   union all
   select 'C. objet ' || 'fonction public.read_gift_issue_v1(uuid)', 'present',
          case when to_regprocedure('public.read_gift_issue_v1(uuid)') is not null then 'present' else 'absent' end,

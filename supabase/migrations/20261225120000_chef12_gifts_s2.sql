@@ -17,6 +17,26 @@ returns boolean language sql stable set search_path = ''
 as $$ select coalesce(p_origin = 'heritage_gift', false)
   or coalesce((select g.enabled from heritage_hh1.gate g where g.singleton), false) $$;
 
+-- Un identifiant d'incident n'est qu'un nom : il n'autorise rien. L'incident est
+-- ouvert si l'opérateur a rejoué le registre des suppressions sur CETTE base
+-- (procédure Chef 11 : coupure signée, registre gelé, preuve de rejeu), que
+-- cette preuve est celle de l'état courant du registre, et que la libération
+-- ne l'a pas encore dégelé. Aucun accès serveur ne peut écrire ces deux tables.
+create function heritage_hh1.require_open_recovery(p_incident uuid)
+returns void language plpgsql stable set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from public.memorial_deletion_recovery_replays p
+      join public.memorial_deletion_register r on r.singleton and r.frozen
+        and r.epoch = p.epoch and r.last_rank = p.last_rank and r.last_digest = p.last_digest
+    where p.incident = p_incident
+  ) then
+    raise exception 'no open recovery for this incident' using errcode = 'HH423';
+  end if;
+end;
+$$;
+
 -- Réécriture ciblée : la condition d'origine doit s'y trouver exactement une
 -- fois, sinon la migration s'arrête sans rien changer.
 do $$
@@ -51,7 +71,7 @@ drop function public.admin_gift_issue_v1(uuid, uuid, text, text);
 
 -- Une demande, un cadeau. Rejouée avec les mêmes valeurs, elle rend le même
 -- cadeau ; avec d'autres valeurs, elle est refusée. Une date n'est acceptée
--- que pendant un incident de restauration (contrat S2-A §5.0).
+-- que pendant un incident de restauration réellement ouvert en base (S2-A §5.0).
 create function public.admin_gift_issue_v2(
   p_operation_id uuid, p_gift_id uuid, p_admin_auth_user_id uuid, p_offer_id text, p_key_hash text,
   p_journal_digest text, p_policy_version integer, p_at timestamptz, p_recovery_incident uuid
@@ -68,6 +88,7 @@ begin
      or (p_at is null) <> (p_recovery_incident is null) then
     raise exception 'invalid gift request' using errcode = '22023';
   end if;
+  if p_recovery_incident is not null then perform heritage_hh1.require_open_recovery(p_recovery_incident); end if;
 
   -- Même verrou que reserve : deux envois de la même demande se suivent.
   perform pg_catalog.pg_advisory_xact_lock(14101, pg_catalog.hashtext(p_operation_id::text));
@@ -127,6 +148,7 @@ begin
      or (p_revoke and coalesce(p_expected_key_hash, p_next_key_hash) is not null) then
     raise exception 'invalid key change' using errcode = '22023';
   end if;
+  if p_recovery_incident is not null then perform heritage_hh1.require_open_recovery(p_recovery_incident); end if;
   if not exists (select 1 from heritage_hh1.rights x where x.id = p_entitlement_id) then
     if p_revoke then
       return (select x.outcome from public.admin_revoke_entitlement(p_entitlement_id, p_admin_auth_user_id) x);

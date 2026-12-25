@@ -28,6 +28,11 @@ La base émet, le journal indépendant (Netlify Blobs, S2) porte la preuve. L'au
 (`docs/s2-journal-premium.md`). Elle recrée les cadeaux à leur date d'origine, puis rejoue remplacements, révocations
 et utilisations. Hors incident, un cadeau absent de la base est signalé, jamais recréé en silence.
 
+Un identifiant d'incident n'autorise rien à lui seul. La base n'accepte une date d'origine, ou un remplacement après
+échéance, que si l'opérateur y a rejoué le registre des suppressions pour cet incident (`deletion-recovery.mjs replay`)
+et ne l'a pas encore libéré (`release`). Sinon : refus `HH423`, rien n'est écrit. La récupération du journal se fait donc
+**après** `replay` et **avant** `release`, ordre déjà prévu par le contrat S2-A §7.2.
+
 ## 2. Accès
 
 Lecture : tout administrateur. Création, remplacement, révocation : session en ligne à double authentification, code
@@ -40,7 +45,7 @@ sessions que pour l'environnement local : l'ouverture à l'environnement héberg
    `supabase/installation/v1-sql-editor/00_…`, `00b_…`, puis `supabase/verifications/chef12_gifts_preflight.sql`.
 2. Migrations, une par une : `01_…` à `04_…` du même dossier, soit `20261225090000`, `20261225100000`,
    `20261225110000`, `20261225120000`. Chaque bloc est tout ou rien et vérifie l'ordre et l'empreinte du texte.
-3. Contrôles après : `99_…`, `chef12_gifts_postflight.sql` (8 OK) et `chef10_r2_qualification_croisee.sql` (10 OK).
+3. Contrôles après : `99_…`, `chef12_gifts_postflight.sql` (9 OK) et `chef10_r2_qualification_croisee.sql` (10 OK).
 4. Variable Netlify du §3.2, puis publication du code. La migration passe avant : sans elle, l'écran des cadeaux reste
    indisponible, et les actions du Support continuent avec les fonctions existantes.
 5. Accès de la PO : `docs/commerce-administration-acces.md` §2. Puis recette (§4).

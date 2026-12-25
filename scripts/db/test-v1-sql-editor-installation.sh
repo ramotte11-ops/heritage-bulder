@@ -87,7 +87,7 @@ clone ed base92; S0="$(schema ed)"
 check "historique de départ" "92|20261221120000" "$(hist ed)"
 check "00_etat_avant : aucun ECHEC" "0" "$(state ed "$(F '00_*')" | cut -d'|' -f2)"
 check "00b_test_transport : 4 OK" "4" "$(rows ed "$(F '00b_*')" | grep -c '|OK$' || true)"
-check "préflight cadeaux : 5 OK" "5|0" "$(state ed "$VER/chef12_gifts_preflight.sql")"
+check "préflight cadeaux : 6 OK" "6|0" "$(state ed "$VER/chef12_gifts_preflight.sql")"
 python3 -I - "$(F '01_*')" "$WORK/altere.sql" <<'PY'
 import re, sys
 lines = open(sys.argv[1], encoding="utf-8").read().split("\n")
@@ -104,7 +104,7 @@ for n in 1 2 3 4; do check "étape $n : verdict OK" "1" "$(run ed "$(F "0${n}_*"
 check "étape 4 relancée : STOP déjà installée" "1" "$(run ed "$(F '04_*')" | grep -c 'DÉJÀ INSTALLÉE' || true)"
 check "historique final" "96|20261225120000" "$(hist ed)"
 check "99_etat_apres : aucun ECHEC" "0" "$(state ed "$(F '99_*')" | cut -d'|' -f2)"
-check "postflight cadeaux : 8 OK" "8|0" "$(state ed "$VER/chef12_gifts_postflight.sql")"
+check "postflight cadeaux : 9 OK" "9|0" "$(state ed "$VER/chef12_gifts_postflight.sql")"
 check "qualification S2 : 5 OK" "5|0" "$(state ed "$VER/chef14_s2_qualification.sql")"
 check "qualification croisée R-2 : 10 OK" "10|0" "$(state ed "$VER/chef10_r2_qualification_croisee.sql")"
 check "données existantes intactes" "$D0" "$(data ed)"

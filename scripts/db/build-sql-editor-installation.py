@@ -217,8 +217,10 @@ V1_STEPS = [
      [("fonction S2-B", "public.read_entitlement_journal_state_v1(uuid)", "to_regprocedure('public.read_entitlement_journal_state_v1(uuid)') is not null")]),
     ("20261225120000", "chef12_gifts_s2",
      [("fonction", "heritage_hh1.writes_open(text)", "to_regprocedure('heritage_hh1.writes_open(text)') is not null"),
+      ("fonction", "heritage_hh1.require_open_recovery(uuid)", "to_regprocedure('heritage_hh1.require_open_recovery(uuid)') is not null"),
       ("fonction", "public.read_gift_issue_v1(uuid)", "to_regprocedure('public.read_gift_issue_v1(uuid)') is not null")],
-     [("fonction", "public.admin_gifts_read_v1(integer,integer)", "to_regprocedure('public.admin_gifts_read_v1(integer,integer)') is not null")]),
+     [("fonction", "public.admin_gifts_read_v1(integer,integer)", "to_regprocedure('public.admin_gifts_read_v1(integer,integer)') is not null"),
+      ("table Chef 11", "public.memorial_deletion_recovery_replays", "to_regclass('public.memorial_deletion_recovery_replays') is not null")]),
 ]
 
 LOTS = {

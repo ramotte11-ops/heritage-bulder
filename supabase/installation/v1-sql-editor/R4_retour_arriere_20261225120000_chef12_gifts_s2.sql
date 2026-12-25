@@ -2,7 +2,7 @@
 -- HERITAGE HOMMAGE — RETOUR ARRIÈRE 4/4 — 20261225120000_chef12_gifts_s2
 -- =====================================================================
 -- Source : supabase/rollbacks/20261225120000_chef12_gifts_s2.down.sql
--- SHA-256 du fichier : f05035d0309ae2155944638a193ffb60f1355d07748c008217e300d2ce9694cb
+-- SHA-256 du fichier : 97136f56a0e8edc93f0c83630ef478d5acbf9f683876f55c3d04392a4b938864
 -- Uniquement sur décision du QG. Ordre inverse : 4, 3, 2, 1.
 --
 -- Cible UNIQUE : nudqzbdfnjzlnyffllgs (HERITAGE HOMMAGE - PRODUCTION).
@@ -20,7 +20,7 @@ do $heritage_rollback$
 declare
   c_version  constant text := '20261225120000';
   c_count    constant integer := 96;
-  c_sha256   constant text := 'f05035d0309ae2155944638a193ffb60f1355d07748c008217e300d2ce9694cb';
+  c_sha256   constant text := '97136f56a0e8edc93f0c83630ef478d5acbf9f683876f55c3d04392a4b938864';
   c_txn      constant integer := 2;
   -- Texte exact de supabase/rollbacks/20261225120000_chef12_gifts_s2.down.sql, encodé en base64.
   c_payload  constant text := '
@@ -60,13 +60,14 @@ ZW5ndGgoYy5vbGRfdGV4dCkgdGhlbgogICAgICByYWlzZSBleGNlcHRpb24gJ3VuZXhwZWN0ZWQg
 ZGVmaW5pdGlvbiBvZiAlJywgYy5mbiB1c2luZyBlcnJjb2RlID0gJ0hINDA5JzsKICAgIGVuZCBp
 ZjsKICAgIGV4ZWN1dGUgcmVwbGFjZSh2X3NvdXJjZSwgYy5vbGRfdGV4dCwgYy5uZXdfdGV4dCk7
 CiAgZW5kIGxvb3A7CmVuZDsKJCQ7CmRyb3AgZnVuY3Rpb24gaGVyaXRhZ2VfaGgxLndyaXRlc19v
-cGVuKHRleHQpOwoKcmV2b2tlIGFsbCBvbiBhbGwgZnVuY3Rpb25zIGluIHNjaGVtYSBoZXJpdGFn
-ZV9oaDEgZnJvbSBwdWJsaWMsIGFub24sIGF1dGhlbnRpY2F0ZWQsIHNlcnZpY2Vfcm9sZTsKcmV2
-b2tlIGFsbCBvbiBmdW5jdGlvbiBwdWJsaWMuYWRtaW5fZ2lmdHNfcmVhZF92MShpbnRlZ2VyLCBp
-bnRlZ2VyKSBmcm9tIHB1YmxpYywgYW5vbiwgYXV0aGVudGljYXRlZCwgc2VydmljZV9yb2xlOwpn
-cmFudCBleGVjdXRlIG9uIGZ1bmN0aW9uIHB1YmxpYy5hZG1pbl9naWZ0c19yZWFkX3YxKGludGVn
-ZXIsIGludGVnZXIpIHRvIHNlcnZpY2Vfcm9sZTsKbm90aWZ5IHBncnN0LCAncmVsb2FkIHNjaGVt
-YSc7CmNvbW1pdDsK
+cGVuKHRleHQpOwpkcm9wIGZ1bmN0aW9uIGhlcml0YWdlX2hoMS5yZXF1aXJlX29wZW5fcmVjb3Zl
+cnkodXVpZCk7CgpyZXZva2UgYWxsIG9uIGFsbCBmdW5jdGlvbnMgaW4gc2NoZW1hIGhlcml0YWdl
+X2hoMSBmcm9tIHB1YmxpYywgYW5vbiwgYXV0aGVudGljYXRlZCwgc2VydmljZV9yb2xlOwpyZXZv
+a2UgYWxsIG9uIGZ1bmN0aW9uIHB1YmxpYy5hZG1pbl9naWZ0c19yZWFkX3YxKGludGVnZXIsIGlu
+dGVnZXIpIGZyb20gcHVibGljLCBhbm9uLCBhdXRoZW50aWNhdGVkLCBzZXJ2aWNlX3JvbGU7Cmdy
+YW50IGV4ZWN1dGUgb24gZnVuY3Rpb24gcHVibGljLmFkbWluX2dpZnRzX3JlYWRfdjEoaW50ZWdl
+ciwgaW50ZWdlcikgdG8gc2VydmljZV9yb2xlOwpub3RpZnkgcGdyc3QsICdyZWxvYWQgc2NoZW1h
+JzsKY29tbWl0Owo=
 ';
   c_source   text;
   v_lines    integer;

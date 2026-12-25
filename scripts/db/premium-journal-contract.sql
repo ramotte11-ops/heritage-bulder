@@ -31,6 +31,26 @@ create function s2_bench.convert_key(op uuid,e uuid,h text,o uuid,m uuid,a times
 returns jsonb language sql as $$
   select public.consume_activation_key_v2(op,e,h,o,'convert',m,null,null,null,a,i)
 $$;
+-- Incident de restauration OUVERT, par les mêmes instructions que l'outil opérateur
+-- (deletion-recovery.mjs replay) : gel, puis rejeu réel d'un reçu par suppression présente.
+create function s2_bench.open_recovery(p_incident uuid) returns void language plpgsql as $$
+declare
+  t record; receipts jsonb := '[]'; previous text := repeat('0',64); n bigint := 0; env text;
+begin
+  update public.memorial_deletion_register set frozen=true, epoch=coalesce(epoch,gen_random_uuid()) where singleton;
+  for t in select x.*, d.id as op, d.envelope as sealed from public.memorial_deletion_tombstones x
+      left join public.memorial_deletion_operations d using (memorial_id) order by d.rank nulls last, x.deleted_at, x.memorial_id loop
+    n := n+1; env := coalesce(t.sealed,'reçu fictif '||t.memorial_id);
+    receipts := receipts || jsonb_build_object('id',coalesce(t.op,md5(t.memorial_id::text)::uuid),'memorialId',t.memorial_id,
+      'slug',t.slug,'deletedAt',t.deleted_at,'rank',n,'previousDigest',previous,'envelope',env);
+    previous := encode(sha256(convert_to(env,'UTF8')),'hex');
+  end loop;
+  perform public.restore_memorial_deletion_register_v1(p_incident,(select epoch from public.memorial_deletion_register),n,previous,receipts);
+end $$;
+-- Libération réelle (deletion-recovery.mjs release).
+create function s2_bench.close_recovery(p_incident uuid) returns boolean language sql as $$
+  select public.release_memorial_deletion_register_v1(p_incident,r.epoch,r.last_rank,r.last_digest) from public.memorial_deletion_register r
+$$;
 
 do $$
 declare

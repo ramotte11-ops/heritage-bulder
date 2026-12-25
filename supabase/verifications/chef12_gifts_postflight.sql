@@ -12,6 +12,9 @@ select controle, case when ok then 'OK' else 'ECHEC' end as etat from (values
   ('Moteur HH1 toujours privé', not exists (select 1 from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r
     where p.pronamespace = 'heritage_hh1'::regnamespace and has_function_privilege(r, p.oid, 'execute'))),
   ('Porte HH1 toujours fermée', (select not enabled from heritage_hh1.gate where singleton)),
+  ('Restauration : incident vérifié en base', to_regprocedure('heritage_hh1.require_open_recovery(uuid)') is not null
+    and (select count(*) from f join pg_proc p using (oid) where p.proname in ('admin_gift_issue_v2', 'admin_premium_key_change_v1')
+      and p.prosrc like '%heritage_hh1.require_open_recovery(p_recovery_incident)%') = 2),
   ('Cadeaux ouverts', heritage_hh1.writes_open('heritage_gift')),
   ('Cartes vendues et packs professionnels fermés', not heritage_hh1.writes_open('paid_gift')
     and not heritage_hh1.writes_open('professional') and not heritage_hh1.writes_open(null)),

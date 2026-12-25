@@ -44,7 +44,7 @@ end $$;
 
 do $$
 declare
-  a uuid := gen_random_uuid(); op uuid := gen_random_uuid(); g uuid := gen_random_uuid(); r jsonb; before jsonb; o text; x uuid;
+  a uuid := gen_random_uuid(); op uuid := gen_random_uuid(); g uuid := gen_random_uuid(); r jsonb; before jsonb; o text; x uuid; i uuid;
 begin
   -- La porte HH1 reste fermée : seule l'origine cadeau est ouverte.
   assert not (select enabled from heritage_hh1.gate);
@@ -89,18 +89,59 @@ begin
   exception when invalid_parameter_value then null; end;
   assert (public.admin_gifts_read_v1(20, 0)->>'created')::integer = 1;
 
-  -- Restitution pendant un incident : dates d'origine.
-  x := gen_random_uuid();
-  r := c5_bench.issue(a, gen_random_uuid(), x, 'restitué', at => '2026-12-01T10:00:00.123456Z', incident => gen_random_uuid());
+  -- Restitution pendant un incident ouvert : dates d'origine.
+  x := gen_random_uuid(); i := gen_random_uuid(); perform s2_bench.open_recovery(i);
+  r := c5_bench.issue(a, gen_random_uuid(), x, 'restitué', at => '2026-12-01T10:00:00.123456Z', incident => i);
+  assert s2_bench.close_recovery(i);
   assert (r->>'issuedAt')::timestamptz = '2026-12-01T10:00:00.123456Z' and (r->>'expiresAt')::timestamptz = '2027-12-01T10:00:00.123456Z', r::text;
   assert c5_bench.sales() = before;
   raise notice 'PASS émission : origine cadeau, 12 mois, tracée, une seule fois, restituable à sa date, aucune vente';
 end $$;
 
+-- Un identifiant d'incident n'autorise rien seul : il faut le rejeu opérateur, sur cette base, non libéré.
+do $$
+declare
+  a uuid := gen_random_uuid(); g uuid := gen_random_uuid(); op uuid := gen_random_uuid(); i uuid := gen_random_uuid();
+  hist uuid := s2_bench.key_id(c5_bench.h('incident-historique')); etat text; facts jsonb;
+begin
+  perform c5_bench.issue(a, op, g, 'incident');
+  select to_jsonb(r) into facts from heritage_hh1.rights r where r.id = g;
+  foreach etat in array array['jamais rejoué', 'registre gelé sans rejeu', 'libéré', 'registre avancé depuis', 'autre époque'] loop
+    if etat = 'registre gelé sans rejeu' then update public.memorial_deletion_register set frozen = true;
+    elsif etat = 'libéré' then perform s2_bench.open_recovery(i); assert s2_bench.close_recovery(i);
+    elsif etat = 'registre avancé depuis' then update public.memorial_deletion_register set frozen = true, last_rank = last_rank + 1;
+    elsif etat = 'autre époque' then update public.memorial_deletion_register set last_rank = last_rank - 1, epoch = gen_random_uuid(); end if;
+    begin perform c5_bench.issue(a, gen_random_uuid(), gen_random_uuid(), 'forgée', at => now() - interval '1 year', incident => i); assert false, etat;
+    exception when sqlstate 'HH423' then null; end;
+    begin perform c5_bench.issue(a, op, g, 'incident', at => now() - interval '1 year', incident => i); assert false, etat;
+    exception when sqlstate 'HH423' then null; end;
+    begin perform public.admin_premium_key_change_v1(g, a, false, c5_bench.h('incident'), c5_bench.h('forgée'), i); assert false, etat;
+    exception when sqlstate 'HH423' then null; end;
+    begin perform public.admin_premium_key_change_v1(g, a, true, null, null, i); assert false, etat;
+    exception when sqlstate 'HH423' then null; end;
+    begin perform public.admin_premium_key_change_v1(hist, a, false, c5_bench.h('incident-historique'), c5_bench.h('forgée'), i); assert false, etat;
+    exception when sqlstate 'HH423' then null; end;
+  end loop;
+  assert (select to_jsonb(r) = facts from heritage_hh1.rights r where r.id = g);
+  assert not exists (select from public.entitlements where activation_key_hash = c5_bench.h('forgée'));
+  update public.memorial_deletion_register r set epoch = p.epoch from public.memorial_deletion_recovery_replays p where p.incident = i;
+  -- Même incident, réellement ouvert : accepté, et un autre identifiant reste refusé.
+  assert public.admin_premium_key_change_v1(g, a, false, c5_bench.h('incident'), c5_bench.h('incident-2'), i) = 'replaced';
+  begin perform public.admin_premium_key_change_v1(g, a, true, null, null, gen_random_uuid()); assert false;
+  exception when sqlstate 'HH423' then null; end;
+  assert s2_bench.close_recovery(i);
+  -- Le serveur ne peut ni fabriquer la preuve, ni geler le registre, ni appeler le contrôle.
+  assert not has_table_privilege('service_role', 'public.memorial_deletion_recovery_replays', 'insert,update,delete')
+    and not has_table_privilege('service_role', 'public.memorial_deletion_register', 'insert,update,delete')
+    and not has_function_privilege('service_role', 'public.restore_memorial_deletion_register_v1(uuid,uuid,bigint,text,jsonb)', 'execute')
+    and not has_function_privilege('service_role', 'heritage_hh1.require_open_recovery(uuid)', 'execute');
+  raise notice 'PASS incident : fictif, non rejoué, libéré ou périmé refusé ; réellement ouvert accepté ; preuve inaccessible au serveur';
+end $$;
+
 -- Clé perdue et révocation : même point d'entrée que les clés historiques.
 do $$
 declare
-  a uuid := gen_random_uuid(); g uuid := gen_random_uuid(); late uuid := gen_random_uuid(); paid uuid := gen_random_uuid(); h uuid; x timestamptz;
+  a uuid := gen_random_uuid(); g uuid := gen_random_uuid(); late uuid := gen_random_uuid(); paid uuid := gen_random_uuid(); h uuid; x timestamptz; i uuid := gen_random_uuid();
 begin
   perform c5_bench.issue(a, gen_random_uuid(), g, 'perdue');
   select expires_at into x from heritage_hh1.rights where id = g;
@@ -119,10 +160,13 @@ begin
       ('premium_gift.created', 'activation_key.replaced', 'entitlement.revoked')) = 3;
 
   -- Expiré : ni prolongé ni remplacé ; seule une restauration restitue un remplacement antérieur.
-  perform c5_bench.issue(a, gen_random_uuid(), late, 'expirée', at => now() - interval '2 years', incident => gen_random_uuid());
+  perform s2_bench.open_recovery(i);
+  perform c5_bench.issue(a, gen_random_uuid(), late, 'expirée', at => now() - interval '2 years', incident => i);
+  select expires_at into x from heritage_hh1.rights where id = late;
   assert public.admin_premium_key_change_v1(late, a, false, c5_bench.h('expirée'), c5_bench.h('expirée-2'), null) = 'not_available';
-  assert public.admin_premium_key_change_v1(late, a, false, c5_bench.h('expirée'), c5_bench.h('expirée-2'), gen_random_uuid()) = 'replaced';
-  assert (select r.expires_at < now() from heritage_hh1.rights r where r.id = late);
+  assert public.admin_premium_key_change_v1(late, a, false, c5_bench.h('expirée'), c5_bench.h('expirée-2'), i) = 'replaced';
+  assert (select r.expires_at = x and x < now() from heritage_hh1.rights r where r.id = late);
+  assert s2_bench.close_recovery(i);
 
   -- Une carte vendue reste intouchable tant que son circuit est fermé.
   update heritage_hh1.gate set enabled = true;

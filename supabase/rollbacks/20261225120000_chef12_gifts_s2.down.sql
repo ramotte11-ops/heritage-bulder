@@ -34,6 +34,7 @@ begin
 end;
 $$;
 drop function heritage_hh1.writes_open(text);
+drop function heritage_hh1.require_open_recovery(uuid);
 
 revoke all on all functions in schema heritage_hh1 from public, anon, authenticated, service_role;
 revoke all on function public.admin_gifts_read_v1(integer, integer) from public, anon, authenticated, service_role;

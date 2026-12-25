@@ -124,8 +124,14 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
       restore(snap: string) { const next = `${name}_r_${randomUUID().slice(0, 8)}`; psql("postgres", `create database ${next} template ${snap}`); current = next; },
       claim: async (eid: string) => decodeClaim((await readStrong(store, claimKeyPath(eid)))!.data),
       routine: () => recoverJournal(deps, recentDays(new Date(), 35)),
-      incident: (deleted: string[] = []) => recoverJournal(deps, recentDays(new Date(), 35),
-        { kind: "incident", incident: randomUUID(), deletedMemorials: new Set(deleted) } satisfies RecoveryMode),
+      /** Rejeu opérateur réel du registre des suppressions : la base reconnaît l'incident comme ouvert. */
+      openRecovery: (incident: string) => { q(`select s2_bench.open_recovery('${incident}')`); return incident; },
+      closeRecovery: (incident: string) => q(`select s2_bench.close_recovery('${incident}')`),
+      incident(deleted: string[] = []) {
+        const incident = this.openRecovery(randomUUID());
+        return recoverJournal(deps, recentDays(new Date(), 35),
+          { kind: "incident", incident, deletedMemorials: new Set(deleted) } satisfies RecoveryMode);
+      },
     };
   }
 
@@ -232,6 +238,13 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
     expect(routine.anomalies.filter((a) => a.path.startsWith("gift-intent/"))).toHaveLength(6);
 
     const mode = { kind: "incident" as const, incident: randomUUID(), deletedMemorials: new Set<string>() };
+    // Identifiant fictif, base non rejouée : aucun cadeau recréé, tout reste à reprendre, rien n'est tenu pour fait.
+    const forged = await recoverJournal(b.deps, recentDays(new Date(), 35), { ...mode, incident: randomUUID() });
+    expect(forged.restored).toEqual([]);
+    expect(forged.unresolved.filter((path) => path.startsWith("gift-intent/"))).toHaveLength(6);
+    expect(b.q(`select count(*) from entitlements where id in (${ids.map((id) => `'${id}'`).join(", ")})`)).toBe("0");
+
+    b.openRecovery(mode.incident);
     const full = await recoverJournalFull(b.deps, mode, { pageSize: 3 });
     expect(full).toMatchObject({ complete: true, report: { anomalies: [], unresolved: [] } });
     expect(giftFacts(b, ids)).toBe(facts);
@@ -248,11 +261,15 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
 
     // Clé remplacée puis expirée avant la restauration : l'état journalisé revient, sans prolongation.
     b.restore(pre);
+    b.openRecovery(mode.incident);
     expect(await b.deps.engine.issueGift(decodeGiftIntent((await readStrong(b.store, giftIntentPath(late.operationId)))!.data), 1,
       { at: "2024-01-01T10:00:00.000000Z", incident: mode.incident })).toMatchObject({ expiresAt: "2025-01-01T10:00:00.000000Z" });
     expect(await b.deps.engine.mutateKey(late.id, randomUUID(), late.keyHash, k3)).toBe("not_available");
     expect(await b.deps.engine.mutateKey(late.id, randomUUID(), late.keyHash, k3, mode.incident)).toBe("replaced");
     expect(b.q(`select current_hash || ' ' || (expires_at at time zone 'UTC')::date from heritage_hh1.rights where id = '${late.id}'`)).toBe(`${k3} 2025-01-01`);
+    // Incident libéré : le même identifiant ne permet plus rien.
+    expect(b.closeRecovery(mode.incident)).toBe("t");
+    await expect(b.deps.engine.mutateKey(late.id, randomUUID(), k3, hex(), mode.incident)).rejects.toThrow();
   }, 20_000); // deux restaurations réelles de la base
 
   it("cadeau : réponses perdues et demandes simultanées — un seul cadeau, une seule clé valable", async () => {
