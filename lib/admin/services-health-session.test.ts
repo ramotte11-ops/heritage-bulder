@@ -79,6 +79,13 @@ describe("loadServicesHealth", () => {
     expect(readAdminMaintenanceStatus).not.toHaveBeenCalled();
   });
 
+  it("does not wait for a register that never answers", async () => {
+    readAdminMaintenanceStatus.mockReturnValue(new Promise(() => {}));
+    const result = statuses();
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(await result).toMatchObject({ database: "green", backups: "grey", register: "red" });
+  });
+
   it("leaves a check that broke unverified, without hiding the others nor logging its message", async () => {
     probes.probeVideo.mockRejectedValue(new Error("secret"));
     readAdminMaintenanceStatus.mockRejectedValue(new Error("secret"));

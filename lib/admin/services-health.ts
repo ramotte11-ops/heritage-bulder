@@ -16,7 +16,24 @@ export type ServiceId = "site" | "database" | "media" | "video" | "payment" | "b
 export interface Finding {
   status: HealthStatus;
   explanation: string;
+  /**
+   * Mission 12-C.4-B — `chosen`: this state is a decision (a service left
+   * off, a test mode), so it is shown but never an anomaly. `certain`: one
+   * observation is proof enough, no confirmation is awaited.
+   */
+  chosen?: boolean;
+  certain?: boolean;
 }
+
+export const SERVICES: Record<ServiceId, { name: string; contact: string }> = {
+  site: { name: "Site public et création d’hommages", contact: "Chef 11" },
+  database: { name: "Base de données (Supabase)", contact: "Chef 15" },
+  media: { name: "Photos des familles (Supabase)", contact: "Chef 15" },
+  video: { name: "Service vidéo (Mux)", contact: "Chef 11" },
+  payment: { name: "Service de paiement (Stripe)", contact: "Chef 10" },
+  backups: { name: "Sauvegardes", contact: "Chefs 11 et 15" },
+  register: { name: "Registre indépendant des suppressions", contact: "Chefs 11 et 15" },
+};
 
 export interface ServiceHealth extends Finding {
   id: ServiceId;
@@ -79,9 +96,14 @@ const REGISTER_TEXTS: Record<NonNullable<MaintenanceStatus["register"]["value"]>
 };
 
 /** The register's own diagnosis (Chefs 11 and 15), reworded and never softened. */
-export function registerFinding({ register, registerQueue }: Pick<MaintenanceStatus, "register" | "registerQueue">): Finding {
+export function registerFinding(
+  { register, registerQueue }: Pick<MaintenanceStatus, "register" | "registerQueue">, inService = true,
+): Finding {
   if (register.status === "grey" || !register.value) {
     return { status: "grey", explanation: "L’état du registre indépendant n’a pas pu être établi." };
+  }
+  if (!inService && register.value.state === "unqualified") {
+    return { status: "grey", chosen: true, explanation: "Le registre n’est pas activé dans cette version de HERITAGE : son état n’est pas contrôlé." };
   }
   const queue = registerQueue.status === "orange" || registerQueue.status === "red" ? registerQueue : null;
   const texts = [REGISTER_TEXTS[register.value.state]];
@@ -90,5 +112,6 @@ export function registerFinding({ register, registerQueue }: Pick<MaintenanceSta
   } else if (queue?.value && queue.value.ordinaryCleanupRunning > 0) {
     texts.push("Un nettoyage de fichiers est en cours.");
   }
-  return { status: worst([register.status, ...(queue ? [queue.status] : [])]), explanation: texts.join(" ") };
+  const status = worst([register.status, ...(queue ? [queue.status] : [])]);
+  return { status, explanation: texts.join(" "), ...(register.value.state === "frozen" && status === "orange" ? { chosen: true } : {}) };
 }

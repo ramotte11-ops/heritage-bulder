@@ -20,7 +20,7 @@ const { markAllNotificationsReadAction, markNotificationReadAction } = await imp
 const AT = "2026-07-14T22:30:00.123456+00:00";
 const uuid = (n: number) => `0b8f3c1e-5a4d-4c2b-9e7f-${String(n).padStart(12, "0")}`;
 const item = (n: number, nature: NotificationNature = "created:free", read = false): AdminNotification =>
-  ({ id: `created:${uuid(n)}`, nature, memorialId: uuid(n), at: AT, read });
+  ({ id: `created:${uuid(n)}`, nature, subject: { memorialId: uuid(n) }, at: AT, read });
 const ready = (value: Partial<NotificationPage>) =>
   ({ status: "ready", value: { items: [], unread: 0, hasMore: false, startedAt: AT, readAt: AT, ...value } });
 const ALL = { unreadOnly: false, before: null };
@@ -71,6 +71,25 @@ describe("Notifications administratives", () => {
       expect(/est encaissé/.test(detail) && !/Aucune vente/.test(detail), nature).toBe(purchase);
       if (nature.startsWith("key_activated:") && nature !== "key_activated:held") expect(detail).toContain("Ce n’est pas une vente encaissée.");
     }
+  });
+
+  it("présente une alerte technique avec son service, son responsable et la page Santé", async () => {
+    const alert = (nature: NotificationNature, id: string): AdminNotification =>
+      ({ id, nature, subject: { service: "video", explanation: "Le service vidéo ne répond pas." }, at: AT, read: false });
+    const items = [alert("alert:resolved", `closed:${uuid(1)}`), alert("alert:incident", `incident:${uuid(1)}`)];
+    mocks.loadNotifications.mockResolvedValue(ready({ items, unread: 2 }));
+    mocks.loadNotificationPreview.mockResolvedValue(ready({ items, unread: 2 }));
+    const markup = renderToStaticMarkup(await NotificationList({ criteria: ALL }));
+
+    expect(markup).toContain("Incident : Service vidéo (Mux)");
+    expect(markup).toContain("Le service vidéo ne répond pas.");
+    expect(markup).toContain("Détecté le 15 juillet 2026 à 00:30, heure de Paris");
+    expect(markup.match(/Responsable technique : Chef 11/g)).toHaveLength(1);
+    expect(markup).toContain("Incident résolu : Service vidéo (Mux)");
+    expect(markup).toContain("Le service fonctionne de nouveau normalement.");
+    expect(markup.match(/href="\/admin\/sante"/g)).toHaveLength(2);
+    expect(markup).not.toContain("Voir le dossier");
+    expect(renderToStaticMarkup(await NotificationBell())).toContain("Incident : Service vidéo (Mux)");
   });
 
   it("ne présente jamais une panne comme une absence de notification", async () => {

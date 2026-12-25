@@ -1,8 +1,7 @@
-import { unstable_rethrow } from "next/navigation";
 import { requireAdminForRequest } from "./admin-session";
 import { readAdminMaintenanceStatus } from "./maintenance-status";
-import { backupsFinding, registerFinding, snapshotOf, type Finding, type HealthSnapshot } from "./services-health";
-import { isOfficialSupabase, probeDatabase, probeMedia, probePayment, probeSite, probeVideo } from "./services-probes";
+import { snapshotOf, type HealthSnapshot } from "./services-health";
+import { observeServices } from "./services-observation";
 
 /**
  * SERVER ONLY. Mission 12-C.3 — the only way into the probes. The gate is
@@ -22,40 +21,8 @@ let running: Promise<HealthSnapshot> | null = null;
 
 export type HealthOutcome = { status: "denied" } | { status: "completed"; snapshot: HealthSnapshot };
 
-const UNDETERMINED: Finding = { status: "grey", explanation: "Ce contrôle n’a pas pu être effectué." };
-const OTHER_DATABASE: Finding = {
-  status: "grey",
-  explanation: "Cette version n’est pas reliée à la base officielle de HERITAGE : aucun contrôle n’a été effectué.",
-};
-
-async function finding(name: string, probe: () => Promise<Finding>): Promise<Finding> {
-  try {
-    return await probe();
-  } catch (error) {
-    unstable_rethrow(error);
-    console.error("Health check failed:", name);
-    return UNDETERMINED;
-  }
-}
-
 async function check(): Promise<HealthSnapshot> {
-  const official = isOfficialSupabase();
-  const onOfficial = (name: string, probe: () => Promise<Finding>) => (official ? finding(name, probe) : OTHER_DATABASE);
-  const maintenance = official ? readAdminMaintenanceStatus() : null;
-  const fromMaintenance = (read: (status: NonNullable<Awaited<typeof maintenance>>) => Finding) => async () => {
-    const status = await maintenance;
-    return status ? read(status) : UNDETERMINED;
-  };
-  const [site, database, media, video, payment, backups, register] = await Promise.all([
-    finding("site", () => probeSite()),
-    onOfficial("database", probeDatabase),
-    onOfficial("media", probeMedia),
-    finding("video", () => probeVideo()),
-    finding("payment", () => probePayment()),
-    onOfficial("backups", fromMaintenance((status) => backupsFinding(status.backups))),
-    onOfficial("register", fromMaintenance(registerFinding)),
-  ]);
-  last = snapshotOf({ site, database, media, video, payment, backups, register }, new Date().toISOString(), last);
+  last = snapshotOf(await observeServices(readAdminMaintenanceStatus), new Date().toISOString(), last);
   return last;
 }
 

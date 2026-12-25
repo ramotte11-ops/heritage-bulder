@@ -35,7 +35,8 @@ export function isOfficialSupabase(env: Env = process.env): boolean {
 type Attempt = { result: "silent" } | { result: "answered"; finding: Finding };
 
 const silent: Attempt = { result: "silent" };
-const answered = (status: Finding["status"], explanation: string): Attempt => ({ result: "answered", finding: { status, explanation } });
+const answered = (status: Finding["status"], explanation: string, more: Pick<Finding, "chosen" | "certain"> = {}): Attempt =>
+  ({ result: "answered", finding: { status, explanation, ...more } });
 
 async function bounded(attempt: (signal: AbortSignal) => Promise<Attempt>, timeoutMs: number): Promise<Attempt> {
   const signal = AbortSignal.timeout(timeoutMs);
@@ -103,7 +104,7 @@ export function probeMedia(): Promise<Finding> {
     const { data, error } = await createServiceRoleSupabaseClient().storage.getBucket(MEDIA_BUCKET);
     if (error || !data) return silent;
     return data.public
-      ? answered("red", "L’espace des photos répond, mais il est devenu public : les photos des familles ne sont plus protégées.")
+      ? answered("red", "L’espace des photos répond, mais il est devenu public : les photos des familles ne sont plus protégées.", { certain: true })
       : answered("green", "L’espace des photos répond et reste privé.");
   }, "L’espace des photos ne répond pas normalement, après deux tentatives.");
 }
@@ -115,7 +116,7 @@ const BUSY = "répond, mais limite temporairement les demandes de HERITAGE.";
 
 export async function probeVideo(env: Env = process.env, doFetch: FetchLike = fetch): Promise<Finding> {
   const read = readMuxHostingConfig(env);
-  if (read.status === "disabled") return { status: "grey", explanation: `Le service vidéo ${NOT_ENABLED}` };
+  if (read.status === "disabled") return { status: "grey", chosen: true, explanation: `Le service vidéo ${NOT_ENABLED}` };
   if (read.status === "incomplete") return { status: "red", explanation: `Le service vidéo ${INCOMPLETE}` };
   const { apiTokenId: tokenId, apiTokenSecret: tokenSecret } = read.config;
 
@@ -145,7 +146,7 @@ export async function probePayment(
   const all = [checkout, pricing, webhook, readCommerceReconcileConfig(env)];
   if (all.some(({ status }) => status === "incomplete")) return { status: "red", explanation: `Le service de paiement ${INCOMPLETE}` };
   const base = all.find((read) => read.status === "configured");
-  if (!base) return { status: "grey", explanation: `Le service de paiement ${NOT_ENABLED}` };
+  if (!base) return { status: "grey", chosen: true, explanation: `Le service de paiement ${NOT_ENABLED}` };
   const priced = checkout.status === "configured" ? checkout : pricing.status === "configured" ? pricing : null;
 
   return observe(async () => {
@@ -168,9 +169,9 @@ export async function probePayment(
       return silent;
     }
     if (base.config.environment === "test") {
-      return answered("orange", "Le service de paiement répond, mais HERITAGE est relié à son mode de test : aucun paiement réel n’est possible.");
+      return answered("orange", "Le service de paiement répond, mais HERITAGE est relié à son mode de test : aucun paiement réel n’est possible.", { chosen: true });
     }
-    if (checkout.status !== "configured") return answered("orange", "Le service de paiement répond, mais les achats sont fermés dans HERITAGE.");
+    if (checkout.status !== "configured") return answered("orange", "Le service de paiement répond, mais les achats sont fermés dans HERITAGE.", { chosen: true });
     if (webhook.status !== "configured") {
       return answered("orange", "Le service de paiement répond, mais HERITAGE ne reçoit pas ses confirmations de paiement.");
     }

@@ -114,6 +114,60 @@
   border-block-start: 1px solid var(--admin-border);
 }
 
+.watch {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 2.5rem;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--admin-border);
+}
+
+.watch h2 {
+  font-size: 1.25rem;
+}
+
+.warning {
+  color: #7a4300;
+  font-weight: 600;
+}
+
+.incidents {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+}
+
+.incidents li {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--admin-border);
+  border-inline-start: 4px solid #3b8a5c;
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+}
+
+.incidents li[data-level="incident"] {
+  border-inline-start-color: #a63d2f;
+}
+
+.incidents li[data-level="vigilance"] {
+  border-inline-start-color: #d07a12;
+}
+
+.incidents li[data-level="stopped"] {
+  border-inline-start-color: #6b7480;
+}
+
+.incidents h3 {
+  font-size: 1.0625rem;
+}
+
+.details .incidents {
+  max-inline-size: none;
+  padding: 0;
+}
+
 .details {
   font-size: 0.9375rem;
 }

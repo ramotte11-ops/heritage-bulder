@@ -105,6 +105,12 @@ const SERVER_ONLY_MODULES = [
   // Mission 12-C.4-A: the notifications, across every family's records.
   "lib/adapters/supabase/admin-notification-repository.ts",
   "lib/admin/notifications-session.ts",
+  // Mission 12-C.4-B: the watch, with every provider credential.
+  "lib/admin/services-observation.ts",
+  "lib/admin/technical-alert-mail.ts",
+  "lib/admin/technical-watch-stores.ts",
+  "lib/admin/technical-watch-runtime.ts",
+  "lib/admin/technical-watch-session.ts",
   // Mission 015B: the audited Admin mutations. The adapter constructs
   // the service-role client's RPC calls; the pure module generates a
   // fresh activation key via node:crypto (lib/entitlement/activation-key.ts)
