@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const { requireAdminForRequest } = vi.hoisted(() => ({ requireAdminForRequest: vi.fn() }));
 const { authorizeCommerceAdmin, verifyAdminCapability, readCommerce, runtime } = vi.hoisted(() => ({
   authorizeCommerceAdmin: vi.fn(), verifyAdminCapability: vi.fn(), readCommerce: vi.fn(),
   runtime: {
@@ -12,12 +13,16 @@ const pricing = vi.hoisted(() => ({
   readActivePrice: vi.fn(), listPriceVersions: vi.fn(), readPriceChange: vi.fn(),
   inspectPricePointer: vi.fn(), preparePriceChange: vi.fn(), priceErrorMessage: vi.fn(),
 }));
+vi.mock("@/lib/admin/admin-session", () => ({ requireAdminForRequest }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/admin/commerce-access", () => ({ authorizeCommerceAdmin, verifyAdminCapability, readCommerce }));
 vi.mock("@/lib/admin/price-access", () => ({ ...pricing, COMMERCE_PRICE_MANAGE_CAPABILITY: "commerce.price.manage" }));
 vi.mock("./tarification/actions", () => ({ submitTariff: vi.fn() }));
 vi.mock("@/lib/supabase/env", () => ({ getSupabaseServiceRoleEnv: () => ({ serviceRoleKey: "fixture-local" }) }));
-vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
+vi.mock("next/navigation", () => ({
+  notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
+  redirect: (url: string) => { throw new Error("REDIRECT " + url); },
+}));
 
 import AdminSalesPage, { dynamic } from "./page";
 import OrderList from "./commandes/page";
@@ -37,12 +42,36 @@ const context = { adminAuthUserId: id, capabilities: ["commerce.read"] };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "test");
+  requireAdminForRequest.mockResolvedValue({ status: "denied" });
   authorizeCommerceAdmin.mockResolvedValue({ status: "granted" });
   verifyAdminCapability.mockResolvedValue({ status: "granted", admin: { userId: id, sessionId: id } });
   readCommerce.mockImplementation((read) => read(runtime, context));
 });
 
+afterEach(() => { vi.unstubAllEnvs(); });
+
 describe("consultations Ventes", () => {
+  it("conduit l’équipe refusée à la page Sécurité, sans aucune lecture", async () => {
+    requireAdminForRequest.mockResolvedValue({ status: "granted" });
+    authorizeCommerceAdmin.mockResolvedValue({ status: "denied" });
+    await expect(AdminSalesPage({ searchParams })).rejects.toThrow("REDIRECT /admin/securite");
+    pricing.readActivePrice.mockResolvedValue({ status: "denied" });
+    await expect(PricingPage()).rejects.toThrow("REDIRECT /admin/securite");
+    expect(readCommerce).not.toHaveBeenCalled();
+  });
+
+  it("nomme les paiements réels et refuse des données d’un autre environnement", async () => {
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "live");
+    const data = (environment: string) => ({ status: "ok", data: { outcome: "ok", environment, orders: {}, incidents: {}, money: [] } });
+    runtime.summary.mockResolvedValue(data("live"));
+    const live = renderToStaticMarkup(await AdminSalesPage({ searchParams }));
+    expect(live).toContain("Paiements réels");
+    expect(live).not.toMatch(/Environnement de test|Consultation indisponible/);
+    runtime.summary.mockResolvedValue(data("test"));
+    expect(renderToStaticMarkup(await AdminSalesPage({ searchParams }))).toContain("Consultation indisponible");
+  });
+
   it.each([
     ["vue", () => AdminSalesPage({ searchParams })],
     ["commandes", () => OrderList({ searchParams })],

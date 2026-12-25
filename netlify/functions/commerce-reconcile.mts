@@ -33,8 +33,10 @@ export default async function handler(_request: Request, context: ReconcileConte
   const journal = await journalRecovery();
   const journalStatus = journal === "failed" ? 500 : journal === "locked" ? 503 : 204;
 
-  // 10-C : qualification exclusivement en mode test.
-  if (process.env.HERITAGE_COMMERCE_ENVIRONMENT !== "test") {
+  // Test et live. L'ouverture reste celle de HERITAGE_COMMERCE_RECONCILE, avec
+  // l'accord exigé entre environnement, clé Stripe et base (config.ts, HC403).
+  const environment = process.env.HERITAGE_COMMERCE_ENVIRONMENT;
+  if (environment !== "test" && environment !== "live") {
     return new Response(null, { status: journalStatus });
   }
 
