@@ -5,7 +5,7 @@ import { MarkRead } from "../notifications/MarkRead";
 import { viewOf } from "../notifications/labels";
 import styles from "../notifications/notifications.module.css";
 import { BellDisclosure } from "./BellDisclosure";
-import { formatParisDate } from "./format-date";
+import { formatDate } from "./format-date";
 
 /**
  * Mission 12-C.4-A — the bell of the common header: one read of the database
@@ -65,7 +65,7 @@ export async function NotificationBell() {
                   {read ? null : <span className={styles.srOnly}>Non lue : </span>}
                   {title}
                 </Link>
-                <time dateTime={at}>{formatParisDate(at)}</time>
+                <time dateTime={at}>{formatDate(at)}</time>
               </li>
             ))}
           </ul>

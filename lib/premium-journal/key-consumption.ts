@@ -18,7 +18,7 @@
 import {
   activationMemorialId, assertKeyRequest, canonicalJson, claimKeyPath, createOnce, dayIndexPath, decodeClaim, encodeEntry,
   keyOperationId, neutralizedPath, readStrong, replaceIfMatch, sameTerm, termPath, utcDay, decodeTerm,
-  type GrantSource, type JournalStore, type KeyClaim, type KeyGuard, type KeyOutcome, type KeyRequest, type PremiumTerm,
+  type GiftEntry, type GiftIntent, type GrantSource, type JournalStore, type KeyClaim, type KeyGuard, type KeyOutcome, type KeyRequest, type PremiumTerm,
 } from "./premium-journal";
 
 /** Codes de refus FERMÉS : ils garantissent que la clé n'est pas consommée (§4). Seuls à libérer une réclamation. */
@@ -58,6 +58,10 @@ export type EntitlementState = {
 /** Lecture seule §5.3. null : aucune attribution sous cette référence. */
 export type AccessEvent = { memorialId: string; ownerId: string; at: string; term: PremiumTerm | null };
 
+/** Cadeau tel que le moteur l'a émis : identité de la demande, dates et politique. */
+export type IssuedGift = Pick<GiftIntent, "operationId" | "giftId" | "adminUserId" | "offerId" | "keyHash"> &
+  Pick<GiftEntry, "policyVersion" | "at" | "expiresAt">;
+
 export type GrantReplay = { source: GrantSource; externalReference: string; memorialId: string; ownerId: string };
 
 /**
@@ -71,10 +75,18 @@ export interface PremiumEngine {
   readAccessEvent(source: GrantSource | "activation_key", externalReference: string): Promise<AccessEvent | null>;
   replayGrant(grant: GrantReplay, date: EngineDate): Promise<"applied" | "already_applied" | "refused" | "operation_mismatch">;
   restoreTerm(memorialId: string, term: PremiumTerm, incident: string): Promise<"restored" | "already_equal" | "refused" | "divergent">;
-  /** `admin_mutate_activation_key` existante ; expectedKeyHash null : droit sans clé ; nextKeyHash null : invalidation. */
-  mutateKey(entitlementId: string, adminUserId: string, expectedKeyHash: string | null, nextKeyHash: string | null): Promise<string>;
-  /** `admin_revoke_entitlement` existante. */
+  /**
+   * Remplacement ou invalidation audités ; expectedKeyHash null : droit sans clé ; nextKeyHash null : invalidation.
+   * `incident` : restitution d'un remplacement journalisé, recevable même si la clé a expiré depuis.
+   */
+  mutateKey(entitlementId: string, adminUserId: string, expectedKeyHash: string | null, nextKeyHash: string | null,
+    incident?: string): Promise<string>;
+  /** Révocation auditée. */
   revokeEntitlement(entitlementId: string, adminUserId: string): Promise<string>;
+  /** Émission d'un cadeau, idempotente par demande ; `policyVersion` null : politique en vigueur. */
+  issueGift(gift: GiftIntent, policyVersion: number | null, date: EngineDate): Promise<IssuedGift | "conflict">;
+  /** Lecture seule. null : ce droit n'est pas un cadeau émis. */
+  readGift(giftId: string): Promise<IssuedGift | null>;
   /** `upgrade_memorial_access_v1` existante, source admin, idempotente par référence. */
   upgradeAdmin(memorialId: string, ownerId: string, externalReference: string): Promise<"upgraded" | "already_complete" | "refused">;
 }

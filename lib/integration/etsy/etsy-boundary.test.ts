@@ -112,7 +112,7 @@ describe("Etsy boundary — the domain never depends on the sales channel", () =
       "ReceiveEtsyPurchaseResult",
       "ReceiveEtsyPurchaseDeps",
       // Mission 019B — the OAuth claim, the receipt adapter, the seller
-      // credential and the support recovery. The claim is the most
+      // credential. The claim is the most
       // tempting of all to import from the outside: it is the one
       // function that takes somebody from "I bought this" to "here is my
       // memorial". It is also the one that must stay hardest out of the
@@ -129,10 +129,8 @@ describe("Etsy boundary — the domain never depends on the sales channel", () =
       "buildEtsyAuthorizationUrl",
       "createEtsyOAuthHandshake",
       "getSellerAccessToken",
-      "provisionEtsyOrderForSupport",
       "startEtsyClaim",
       "completeEtsyClaim",
-      "runAdminEtsyOrderProvision",
       "getEtsyApiConfig",
       "isEtsyChannelConfigured",
     ];
@@ -194,7 +192,6 @@ describe("Etsy boundary — the domain never depends on the sales channel", () =
       "lib/integration/etsy/api-client.ts",
       "lib/integration/etsy/seller-credential.ts",
       "lib/integration/etsy/claim-by-etsy-identity.ts",
-      "lib/integration/etsy/provision-order-for-support.ts",
     ]) {
       expect(existsSync(path.join(REPO_ROOT, file))).toBe(true);
     }
@@ -211,10 +208,8 @@ describe("Etsy boundary — the domain never depends on the sales channel", () =
       const source = readFileSync(path.join(REPO_ROOT, file), "utf8");
       for (const forbidden of [
         "claim-by-etsy-identity",
-        "provision-order-for-support",
         "seller-credential",
         "etsy-session",
-        "support-session",
         "oauth-cookies",
         "api-client",
       ]) {
@@ -251,26 +246,10 @@ describe("Etsy boundary — the domain never depends on the sales channel", () =
     }
   });
 
-  it("Mission 019B: the guest recovery uses the SAME provisioning path, not a second one", () => {
-    const support = readFileSync(
-      path.join(REPO_ROOT, "lib/integration/etsy/provision-order-for-support.ts"),
-      "utf8",
-    );
-
-    expect(support).toContain("receiveEtsyPurchase(");
-    // No parallel issuing path that could diverge from the nominal one.
-    expect(support).not.toContain("issueEntitlementWithActivationKey");
-    expect(support).not.toContain("generateActivationKey");
-  });
-
-  it("Mission 019B: nothing under lib/admin names Etsy — the support edge is one-way too", () => {
-    // The Etsy layer imports the Admin gate (support-session.ts), never
-    // the reverse. lib/admin stays a channel-agnostic staff surface.
+  it("Mission 019B: nothing under lib/admin imports the Etsy layer", () => {
+    // lib/admin stays a channel-agnostic staff surface.
     for (const file of listSourceFiles("lib/admin")) {
       const source = stripComments(readFileSync(path.join(REPO_ROOT, file), "utf8"));
-      // An import edge, not a mention: admin-session.ts documents in
-      // prose that the Etsy layer imports ITS gate, which is the rule
-      // being asserted rather than a breach of it.
       expect(source).not.toMatch(/from\s+["'](@\/)?lib\/integration\/etsy/);
     }
   });

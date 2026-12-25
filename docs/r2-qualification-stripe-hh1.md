@@ -2,6 +2,10 @@
 
 Réserves d'origine : `docs/s2-journal-premium.md` §7.6. Rien de ce document n'a été exécuté à distance.
 
+**Actualisé le 25 décembre 2026** : les cadeaux administratifs émettent désormais de vraies clés gérées HH1
+(`docs/administration-v1.md`). La recette du §6 se tient après la mise en service commune, sur une base à 96 versions
+au moins, au code définitif de `main`.
+
 ## 1. Correctifs (code seulement, aucune migration)
 
 **R-1 — clé d'un droit qui n'en a pas.** Le chemin admin journalisé accepte désormais le remplacement quand
@@ -38,12 +42,12 @@ qu'en OK.
 
 ## 3. Deux qualifications distinctes
 
-| | Clés **historiques** | Clés **gérées HH1** (futures cartes cadeaux) |
+| | Clés **historiques** | Clés **gérées HH1** (cadeaux ; plus tard cartes vendues) |
 | --- | --- | --- |
-| Origine | Administration, seules clés existantes aujourd'hui | Émission non raccordée au site, porte HH1 fermée |
+| Origine | Administration (Support) | Cadeaux administratifs : émission ouverte. Cartes vendues et packs : porte HH1 fermée |
 | Croisement avec un paiement | Clé refusée et **toujours disponible** | Clé **retenue** (`held`), à traiter |
-| Preuve | Base jetable, puis recette réelle du §6 | Base jetable **seulement** |
-| Conclusion possible après la recette | R-2 levée pour ces clés | **Aucune** : recette propre avant toute vente de cartes cadeaux |
+| Preuve | Base jetable, puis recette réelle du §6 | Base jetable, puis étape 7 bis du §6 |
+| Conclusion possible après la recette | R-2 levée pour ces clés | R-2 levée pour les **cadeaux** ; recette propre avant toute vente de cartes cadeaux |
 
 ## 4. Environnement `test`, puis `live` : conséquences exactes
 
@@ -123,7 +127,8 @@ l'application (webhook éteint), donc la route est joignable.
 
 ### Avant la session
 
-- **PO** : fusion et publication acceptées (la production est à `c4225a4`, la publication emporte aussi UX-F).
+- **PO** : fusion et publication acceptées au SHA définitif du socle, avec les
+  accès de la PO ouverts et la recette administrative faite.
 - **Stripe, mode test** : un produit ; un prix unique en EUR, TTC, avec une clé de recherche ; K1 `rk_test_…` selon
   `docs/commerce-stripe-configuration.md` ; K2, mêmes ressources en lecture seule ; un point de terminaison
   `https://app.herelys.com/api/stripe/webhook` (version d'API et événements : `docs/commerce-stripe-architecture.md`).
@@ -133,20 +138,21 @@ l'application (webhook éteint), donc la route est joignable.
 
 | # | Opération | Attendu |
 | --- | --- | --- |
-| 1 | SQL Editor B : `chef10_r2_qualification_croisee.sql` | Bloc A : 10 OK, sinon arrêt |
+| 1 | SQL Editor B : `chef10_r2_qualification_croisee.sql` | Bloc A : 10 OK, sinon arrêt. Bloc B : « fermée / *n* », *n* étant le nombre de clés gérées (cadeaux) : normal, à noter |
 | 2 | Netlify : production **privée**. Vérifier en navigation privée | Connexion Netlify exigée. **Sinon arrêt** : ne pas poser la suite |
 | 3 | Variables (c), puis publication n° 1 | Site utilisable, toujours privé |
 | 4 | SQL (a), (b), (d) | Droit de recette, `test`, un tarif `active` |
-| 5 | Administration → « Remplacer la clé » sur le droit, sans empreinte provisoire | Clé affichée : **R-1 levée en réel** |
+| 5 | Administration → « Remplacer la clé » sur le droit (a), sans empreinte provisoire. Jamais un cadeau : il serait retenu à l'étape 7 | Clé affichée : **R-1 levée en réel** |
 | 6 | Compte famille de recette, trois hommages gratuits **A**, **B**, **C**. Payer A (`4242 4242 4242 4242`) | A Premium **par le retour du navigateur** : le webhook est bloqué |
 | 7 | Saisir la clé sur A | Refus, clé toujours disponible |
+| 7 bis | Créer un cadeau de recette (« Cadeaux Premium »), saisir sa clé sur A | Clé **retenue** (`held`), aucune seconde attribution, date Premium de A inchangée. Ce cadeau est sacrifié |
 | 8 | Ouvrir les pages de paiement Stripe de B et C **sans payer**. Dans un autre onglet, convertir B avec la clé | B Premium par la clé. **Finir l'étape 12 sous 2 heures** (durée des pages) |
-| 9 | Retirer `HERITAGE_CHECKOUT`, remplacer K1 par K2, publication n° 2. **Révoquer K1** chez Stripe, effet immédiat, sans délai de grâce. Relancer la requête de l'étape 1 | Bloc C : **exactement trois commandes**, A `paid`, B et C `open`. Sinon rester privé |
+| 9 | Retirer `HERITAGE_CHECKOUT`, remplacer K1 par K2, publication n° 2. **Révoquer K1** chez Stripe, effet immédiat, sans délai de grâce. Relancer la requête de l'étape 1 | Bloc C : **exactement trois commandes**, A `paid`, B et C `open` (un cadeau n'en crée jamais). Sinon rester privé |
 | 10 | Production **publique** à nouveau, puis (e) | Aucun achat proposé ; webhook : **401** |
 | 11 | Stripe : renvoyer l'événement `checkout.session.completed` de A | **200**, rien de nouveau. Sinon ne pas payer B ni C |
 | 12 | Payer C, puis B, dans les onglets restés ouverts | C Premium **par le webhook seul**. B : `refused_duplicate`, date inchangée. L'écran de retour indique « indisponible » : normal |
-| 13 | Relancer l'étape 1, puis Netlify → Blobs → `heritage-premium-journal-v1` | Bloc A : 10 OK. Journal : clé `consumed`, **deux** entrées `grant/direct_payment/…` (A et C), dates identiques à la base |
-| 14 | Désactiver le point de terminaison Stripe | Fin. `HERITAGE_STRIPE_WEBHOOK` sera retiré à la prochaine publication ordinaire |
+| 13 | Relancer l'étape 1, puis Netlify → Blobs → `heritage-premium-journal-v1` | Bloc A : 10 OK. Journal : clé `consumed`, **deux** entrées `grant/direct_payment/…` (A et C), dates identiques à la base ; une entrée `gift/…` par cadeau émis. « Ventes » ne compte aucun cadeau |
+| 14 | Désactiver le point de terminaison Stripe | Fin. `HERITAGE_STRIPE_WEBHOOK` sera retiré à la prochaine publication ordinaire. **Garder** `HERITAGE_COMMERCE_ENVIRONMENT=test` : la retirer refermerait Ventes et Cadeaux |
 
 **Arrêt** : un ECHEC au bloc A, deux attributions sur un hommage, une date Premium modifiée, une session
 `cs_live_…`, ou un doute sur la protection. Dans ce cas, garder le site privé, révoquer K1, puis étape 9.
@@ -168,11 +174,11 @@ returning id, status, access_level;
 insert into public.commerce_settings (environment) values ('test') returning environment;
 ```
 
-(c) `HERITAGE_COMMERCE_ENVIRONMENT=test`, `STRIPE_RESTRICTED_KEY` (K1), `STRIPE_WEBHOOK_SECRET`,
+(c) `HERITAGE_COMMERCE_ENVIRONMENT=test` (en principe déjà posée), `STRIPE_RESTRICTED_KEY` (K1), `STRIPE_WEBHOOK_SECRET`,
 `HERITAGE_CHECKOUT_PRICE_LOOKUP_KEY`, `HERITAGE_CHECKOUT_PRODUCT_ID`, `NEXT_PUBLIC_SITE_URL=https://app.herelys.com`
 (si absente), puis `HERITAGE_CHECKOUT` et `HERITAGE_STRIPE_WEBHOOK` à `enabled`.
 
-(d) Tarif de test. La page Tarification étant fermée sur le site hébergé (§4), on passe par les fonctions du
+(d) Tarif de test. La tarification restant fermée (`HERITAGE_COMMERCE_PRICING`), on passe par les fonctions du
 registre. Recopier **exactement** l'identifiant du prix, celui du produit et le montant en centimes affichés par
 Stripe : la base ne les relit pas chez Stripe ; un écart rend l'achat indisponible, sans risque d'encaissement.
 
@@ -227,6 +233,6 @@ Source : `docs/s2-journal-premium.md` §7.6. Aucune n'est levée par cette missi
 - **R-3** : redirection de la page racine, non traitée.
 - **R-4** : diagnostic d'accès de l'outil d'export, non traité.
 - Restauration réelle de B et retour arrière jamais rejoués en production.
-- Clés gérées HH1 : base jetable seulement.
+- Clés gérées HH1 : base jetable seulement jusqu'à l'étape 7 bis ; cartes vendues et packs non qualifiés.
 - Commande d'export rédigée pour macOS ou Linux.
 - Journal en retard au moment d'une restauration : reprise manuelle depuis Stripe (§5).

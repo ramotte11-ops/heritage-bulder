@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import styles from "../accueil/page.module.css";
+import { LinkPending } from "./LinkPending";
 import { BellPictogram, NotificationBell, NotificationBellLoading } from "./NotificationBell";
 
 const pictograms = {
@@ -31,6 +32,15 @@ export function AdminPictogram({ name }: { name: keyof typeof pictograms }) {
 const links = [
   { href: "/admin/accueil", label: "Accueil", icon: <AdminPictogram name="home" /> },
   { href: "/admin/hommages", label: "Hommages", icon: <span className={styles.pictogram} aria-hidden="true">≡</span> },
+  {
+    href: "/admin/cadeaux",
+    label: "Cadeaux Premium",
+    icon: (
+      <svg className={styles.pictogram} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M4 11.5h16V20H4zM3 7.5h18v4H3zM12 7.5V20M12 7.5C9 7.5 7 6 7.5 4.5S11 4 12 7.5c1-3.5 4-4.5 4.5-3S15 7.5 12 7.5" />
+      </svg>
+    ),
+  },
   { href: "/admin/ventes", label: "Ventes", icon: <span className={styles.pictogram} aria-hidden="true">€</span> },
   { href: "/admin", label: "Recherche support", icon: <AdminPictogram name="support" /> },
   { href: "/admin/securite", label: "Sécurité", icon: <AdminPictogram name="security" /> },
@@ -66,6 +76,7 @@ export function AdminShell({
             <Link key={href} href={href} aria-current={current === href ? "page" : undefined} prefetch={false}>
               {icon}
               <span>{label}</span>
+              <LinkPending />
             </Link>
           ))}
         </nav>

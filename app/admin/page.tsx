@@ -13,7 +13,6 @@ import {
 import { effectiveVariant, isCollectionId } from "@/config/skins";
 import type { MemorialSupportSummary, OwnerSupportSummary } from "@/types/admin-support";
 import { EntitlementActions } from "@/components/admin/EntitlementActions";
-import { EtsyOrderProvision } from "@/components/admin/EtsyOrderProvision";
 import { AdminShell } from "./_components/AdminShell";
 import { formatDate } from "./_components/format-date";
 import {
@@ -359,12 +358,6 @@ export default async function AdminSupportPage({
             <Results outcome={outcome} />
           </section>
         ) : null}
-
-        {/* Mission 019B — the guest recovery. Rendered inside the same
-            Admin gate as everything else on this page: this component is
-            never reachable by a non-admin, and the Server Action behind it
-            re-checks that on its own account anyway. */}
-        <EtsyOrderProvision />
       </div>
     </AdminShell>
   );

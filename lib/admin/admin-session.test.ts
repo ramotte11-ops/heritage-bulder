@@ -49,6 +49,12 @@ vi.mock("@/lib/adapters/supabase/admin-support-repository", () => ({
     findMemorialSummaryByEntitlementId = vi.fn();
   },
 }));
+const isManagedRight = vi.hoisted(() => vi.fn(async () => false));
+vi.mock("@/lib/adapters/supabase/admin-gift-repository", () => ({
+  SupabaseAdminGiftRepository: class {
+    isManagedRight = isManagedRight;
+  },
+}));
 vi.mock("@/lib/adapters/supabase/admin-entitlement-repository", () => ({
   SupabaseAdminEntitlementRepository: class {
     constructor() {
@@ -271,6 +277,15 @@ describe("the three Mission 015B mutation entry points", () => {
       expect(getAuthenticatedUser).toHaveBeenCalledTimes(2);
     });
   }
+
+  it.each(ENTRY_POINTS)("$name refuses a right managed by HH1 before the journal and the repository (12-C.5)", async ({ run }) => {
+    signedIn({ admin: true, owner: false });
+    isManagedRight.mockResolvedValueOnce(true);
+
+    expect(await run(ENTITLEMENT_ID)).toEqual({ status: "managedRight" });
+    expect(isManagedRight).toHaveBeenLastCalledWith(ENTITLEMENT_ID);
+    expect(entitlementRepositoryConstructed).not.toHaveBeenCalled();
+  });
 
   it("runAdminActivationKeyReplace passes the admin's own auth user id, never anything else", async () => {
     signedIn({ admin: true, owner: false });

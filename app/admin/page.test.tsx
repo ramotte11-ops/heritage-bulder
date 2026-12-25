@@ -240,13 +240,13 @@ describe("AdminSupportPage — every submitted search gets an answer", () => {
     expect(await render({ kind: "externalOrderId", q: "abc" })).toContain("uniquement des chiffres");
   });
 
-  it("answers an unmatched search above the Etsy panel", async () => {
+  it("answers an unmatched search, and no longer offers the abandoned Etsy recovery", async () => {
     runAdminSupportSearch.mockResolvedValue({ status: "completed", result: { status: "notFound" } });
     const markup = await render({ kind: "ownerEmail", q: "a@example.test" });
 
     expect(markup).toContain('role="status"');
-    expect(markup.indexOf("Aucun résultat pour cette recherche.")).toBeGreaterThan(-1);
-    expect(markup.indexOf("Aucun résultat")).toBeLessThan(markup.indexOf("Achat Etsy sans compte"));
+    expect(markup).toContain("Aucun résultat pour cette recherche.");
+    expect(markup).not.toContain("Etsy sans compte");
   });
 
   it("reports a failure as such, and never logs the searched value", async () => {

@@ -17,6 +17,7 @@ const RACCORDEMENTS: Record<string, readonly string[]> = {
   "lib/entitlement/activation-session.ts": ["runtime", "wiring"],
   "app/owner/hommages/[memorialId]/cle/actions.ts": ["runtime", "wiring"],
   "lib/admin/admin-session.ts": ["runtime", "wiring"],
+  "lib/admin/premium-gifts-session.ts": ["runtime", "wiring"],
   "lib/commerce/stripe/runtime.ts": ["runtime", "wiring"],
   "lib/memorial/server-publication.ts": ["runtime", "wiring", "supabase-read-model"],
   "netlify/functions/commerce-reconcile.mts": ["runtime"],
@@ -42,7 +43,7 @@ function walk(path: string): string[] {
 const importSpecifiers = (source: string) =>
   [...source.matchAll(/(?:from\s+|import\s*\(\s*|require\s*\(\s*)["']([^"']+)["']/g)].map((m) => m[1]);
 const targetsJournal = (specifier: string) => /(^|\/)premium-journal(\/|$)/.test(specifier) ||
-  /^\.\.?\/(premium-journal|key-consumption|recovery|admin-actions|blobs-store|supabase-engine|runtime|testing\/fake-engine)$/.test(specifier);
+  /^\.\.?\/(premium-journal|key-consumption|recovery|admin-actions|blobs-store|gift-issue|supabase-engine|runtime|testing\/fake-engine)$/.test(specifier);
 const targetsBlobs = (specifier: string) => /(^@\/lib\/blobs|(^|\/)lib\/blobs|^(\.\.\/)+blobs)(\/|$)/.test(specifier);
 const targetsTesting = (specifier: string) => /(blobs|premium-journal)\/testing\/|^\.\/testing\//.test(specifier);
 

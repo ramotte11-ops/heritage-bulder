@@ -5,9 +5,9 @@
 // référence, règle des dates (§5.0), échéance de dix ans, restauration de la
 // base (retour à un instantané), hommages supprimés définitivement, pannes
 // avant et après validation de la transaction.
-import { activationMemorialId, canonicalJson, canonicalTimestamp, sameTerm, timestampMicros, type KeyRequest, type PremiumTerm } from "../premium-journal";
+import { activationMemorialId, canonicalJson, canonicalTimestamp, sameTerm, timestampMicros, type GiftIntent, type KeyRequest, type PremiumTerm } from "../premium-journal";
 import type {
-  AccessEvent, EngineDate, EngineKeyResult, EntitlementState, GrantReplay, PremiumEngine,
+  AccessEvent, EngineDate, EngineKeyResult, EntitlementState, GrantReplay, IssuedGift, PremiumEngine,
 } from "../key-consumption";
 
 type KeyRow = {
@@ -22,7 +22,7 @@ type KeyRow = {
 type MemorialRow = { ownerId: string; level: "avis" | "complet"; term: PremiumTerm | null; publishedAt: string | null;
   deletedAt: string | null };
 type GrantRow = { memorialId: string; ownerId: string; at: string };
-type State = { keys: Map<string, KeyRow>; memorials: Map<string, MemorialRow>; grants: Map<string, GrantRow> };
+type State = { keys: Map<string, KeyRow>; memorials: Map<string, MemorialRow>; grants: Map<string, GrantRow>; gifts: Map<string, IssuedGift> };
 
 export type EngineFault = "before-commit" | "after-commit";
 
@@ -30,6 +30,7 @@ const clone = (state: State): State => ({
   keys: new Map([...state.keys].map(([k, v]) => [k, { ...v }])),
   memorials: new Map([...state.memorials].map(([k, v]) => [k, { ...v }])),
   grants: new Map([...state.grants].map(([k, v]) => [k, { ...v }])),
+  gifts: new Map(state.gifts),
 });
 
 /** Dix années calendaires UTC, microsecondes conservées (comme timestamptz). */
@@ -41,7 +42,7 @@ const tenYears = (iso: string) => {
 };
 
 export class FakePremiumEngine implements PremiumEngine {
-  state: State = { keys: new Map(), memorials: new Map(), grants: new Map() };
+  state: State = { keys: new Map(), memorials: new Map(), grants: new Map(), gifts: new Map() };
   readonly faults: EngineFault[] = [];
   consumptions = 0;
   /** Dates imposées reçues, pour vérifier la règle §5.0. */
@@ -209,4 +210,19 @@ export class FakePremiumEngine implements PremiumEngine {
     this.fault("after-commit");
     return "revoked";
   }
+
+  async issueGift({ operationId, giftId, adminUserId, offerId, keyHash }: GiftIntent, policyVersion: number | null, date: EngineDate) {
+    this.fault("before-commit");
+    const known = this.state.gifts.get(giftId);
+    if (known) return known.keyHash === keyHash && known.adminUserId === adminUserId ? known : "conflict" as const;
+    const at = this.date(date);
+    const expiresAt = canonicalTimestamp(`${Number(at.slice(0, 4)) + 1}${at.slice(4)}`);
+    const gift: IssuedGift = { operationId, giftId, adminUserId, offerId, keyHash, policyVersion: policyVersion ?? 1, at, expiresAt };
+    this.state.gifts.set(giftId, gift);
+    this.addKey(giftId, keyHash);
+    this.fault("after-commit");
+    return gift;
+  }
+
+  async readGift(giftId: string) { return this.state.gifts.get(giftId) ?? null; }
 }

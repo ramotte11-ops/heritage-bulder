@@ -177,9 +177,7 @@ const SERVER_ONLY_MODULES = [
   "lib/adapters/supabase/admin-audit-repository.ts",
   "lib/integration/etsy/oauth-cookies.ts",
   "lib/integration/etsy/claim-by-etsy-identity.ts",
-  "lib/integration/etsy/provision-order-for-support.ts",
   "lib/integration/etsy/etsy-session.ts",
-  "lib/integration/etsy/support-session.ts",
   // Mission 033: wires Mission 030's media primitives to the
   // service-role client (see its own docstring) — the same shape as
   // etsy-session.ts/admin-session.ts above. A client can only ever
@@ -238,6 +236,9 @@ const SERVER_ONLY_MODULES = [
   "lib/commerce/admin/admin-reads.ts",
   "lib/commerce/admin/runtime.ts",
   "lib/admin/commerce-access.ts",
+  // 12-C.5: Premium gifts. Generates the raw key and holds the service-role client.
+  "lib/admin/premium-gifts-session.ts",
+  "lib/adapters/supabase/admin-gift-repository.ts",
 ];
 
 const SOURCE_DIRECTORIES = ["app", "components", "lib", "types", "config"];

@@ -5,14 +5,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { startBlobsEmulator, type BlobsEmulator } from "@/lib/blobs/testing/blobs-emulator";
 import type { AdminEntitlementRepository } from "@/lib/adapters/admin-entitlement-repository";
+import { SupabaseAdminGiftRepository } from "@/lib/adapters/supabase/admin-gift-repository";
 import { replaceEntitlementActivationKeyAsAdmin } from "@/lib/admin/admin-mutations";
 import { hashActivationKey, parseActivationKey } from "@/lib/entitlement/activation-key";
 import { consumeKeyWithJournal, journalTerm, type KeyConsumptionDeps } from "./key-consumption";
 import {
-  activationMemorialId, canonicalTimestamp, claimKeyPath, decodeClaim, decodeGrant, grantPath, keyOperationId, readStrong,
+  activationMemorialId, canonicalTimestamp, claimKeyPath, decodeClaim, decodeGiftIntent, decodeGrant, giftIntentPath, grantPath, keyOperationId, readStrong,
   termPath, type JournalStore, type KeyRequest,
 } from "./premium-journal";
-import { recentDays, recoverJournal, type RecoveryMode } from "./recovery";
+import { recentDays, recoverJournal, recoverJournalFull, type RecoveryMode } from "./recovery";
+import { changeGift, issueGift } from "./gift-issue";
 import { exportInitialJournal, sweepRecentJournal } from "./journal-export";
 import { anomalyReporter } from "./runtime";
 import { supabasePremiumEngine, type RpcClient } from "./supabase-engine";
@@ -122,8 +124,14 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
       restore(snap: string) { const next = `${name}_r_${randomUUID().slice(0, 8)}`; psql("postgres", `create database ${next} template ${snap}`); current = next; },
       claim: async (eid: string) => decodeClaim((await readStrong(store, claimKeyPath(eid)))!.data),
       routine: () => recoverJournal(deps, recentDays(new Date(), 35)),
-      incident: (deleted: string[] = []) => recoverJournal(deps, recentDays(new Date(), 35),
-        { kind: "incident", incident: randomUUID(), deletedMemorials: new Set(deleted) } satisfies RecoveryMode),
+      /** Rejeu opérateur réel du registre des suppressions : la base reconnaît l'incident comme ouvert. */
+      openRecovery: (incident: string) => { q(`select s2_bench.open_recovery('${incident}')`); return incident; },
+      closeRecovery: (incident: string) => q(`select s2_bench.close_recovery('${incident}')`),
+      incident(deleted: string[] = []) {
+        const incident = this.openRecovery(randomUUID());
+        return recoverJournal(deps, recentDays(new Date(), 35),
+          { kind: "incident", incident, deletedMemorials: new Set(deleted) } satisfies RecoveryMode);
+      },
     };
   }
 
@@ -149,6 +157,144 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
     expect(b.q(`select status || ':' || access_level from memorials where id = '${activationMemorialId(op)}'`)).toBe("draft:complet");
     expect(await consumeKeyWithJournal(b.deps, request)).toEqual(status);
     expect(b.q(`select count(*) from memorials where entitlement_id = '${e}'`)).toBe("1");
+    expect((await b.routine()).anomalies).toEqual([]);
+  });
+
+  /** Un cadeau émis comme en production : porte HH1 fermée, journal d'abord. */
+  async function gift(b: ReturnType<typeof bench>) {
+    const keyHash = hex();
+    const operationId = randomUUID();
+    const status = await issueGift(b.deps, { operationId, adminUserId: randomUUID(), offerId: "intemporel", keyHash });
+    if (status.status !== "issued") throw new Error(status.status);
+    const use = (hash = keyHash, ownerId = b.owner()): KeyRequest => ({ entitlementId: status.giftId, keyHash: hash, ownerId,
+      target: { type: "activate", memorialType: "person", skinId: "intemporel", skinVariant: "light" } });
+    return { id: status.giftId, operationId, keyHash, expiresAt: status.expiresAt, use };
+  }
+  const change = (b: ReturnType<typeof bench>, giftId: string, nextKeyHash: string | null) =>
+    changeGift(b.deps, { giftId, adminOp: randomUUID(), adminUserId: randomUUID(), nextKeyHash });
+  const SALES = "select coalesce((select jsonb_agg(o order by id) from commerce_orders o)::text, '') || coalesce((select jsonb_agg(p order by id) from commerce_payments p)::text, '')";
+  const giftFacts = (b: ReturnType<typeof bench>, ids: string[]) => b.q(`select jsonb_agg(jsonb_build_object('id', r.id, 'issued', r.issued_at,
+    'expires', r.expires_at, 'hash', r.current_hash, 'state', r.state, 'status', e.status, 'key', e.activation_key_hash, 'used', e.redeemed_at) order by r.id)
+    from heritage_hh1.rights r join entitlements e on e.id = r.id where r.id in (${ids.map((id) => `'${id}'`).join(", ")})`);
+
+  it("cadeau : porte HH1 fermée, émis, utilisé et journalisé, sans vente ; clé perdue remplacée, cadeau révoqué", async () => {
+    const b = bench();
+    expect(b.q("select enabled from heritage_hh1.gate")).toBe("f");
+    const before = b.q(SALES);
+    expect(before).toContain("amount_cents");
+    const gifts = new SupabaseAdminGiftRepository(b.client as SupabaseClient);
+
+    const used = await gift(b);
+    const status = await consumeKeyWithJournal(b.deps, used.use());
+    expect(status.status).toBe("confirmed");
+    expect((await consumeKeyWithJournal(b.deps, used.use())).status).toBe("blocked");
+    expect(await change(b, used.id, hex())).toEqual({ status: "refused", reason: "not_available" });
+    expect(await change(b, used.id, null)).toEqual({ status: "refused", reason: "not_available" });
+
+    const lost = await gift(b);
+    const next = hex();
+    expect(await change(b, lost.id, next)).toEqual({ status: "applied" });
+    expect(await consumeKeyWithJournal(b.deps, lost.use())).toEqual({ status: "refused", reason: "activation_key_superseded" });
+    expect((await consumeKeyWithJournal(b.deps, lost.use(next))).status).toBe("confirmed");
+
+    const revoked = await gift(b);
+    expect(await change(b, revoked.id, null)).toEqual({ status: "applied" });
+    expect(await change(b, revoked.id, null)).toEqual({ status: "applied" });
+    expect(await consumeKeyWithJournal(b.deps, revoked.use())).toEqual({ status: "refused", reason: "entitlement_not_available:revoked" });
+    expect(b.q(`select string_agg(action, ',' order by created_at) from admin_audit_events where target_id = '${revoked.id}'`))
+      .toBe("premium_gift.created,entitlement.revoked");
+
+    const kept = await gift(b);
+    expect(await gifts.isManagedRight(kept.id)).toBe(true);
+    expect(await gifts.findPage(1)).toMatchObject({ open: true, created: 4, used: 2, available: 1, revoked: 1 });
+    expect((await b.routine()).anomalies).toEqual([]);
+    expect(b.q(SALES)).toBe(before);
+    // Une clé qui n'est pas un cadeau ne passe jamais par ce chemin.
+    expect(await change(b, b.key(hex()), hex())).toEqual({ status: "refused", reason: "not_found" });
+  });
+
+  it("cadeau : restauration d'une base antérieure — émissions, remplacements, révocations et utilisations restitués à l'identique", async () => {
+    const b = bench();
+    const families = [b.owner(), b.owner()]; // présentes dans la base restaurée
+    const pre = b.snapshot();
+    const sales = b.q(SALES);
+    const [untouched, used, rekeyed, rekeyedUsed, revoked, late] = [await gift(b), await gift(b), await gift(b), await gift(b), await gift(b), await gift(b)];
+    const [k1, k2, k3] = [hex(), hex(), hex()];
+    await change(b, rekeyed.id, k1);
+    await change(b, rekeyedUsed.id, k2);
+    await change(b, revoked.id, null);
+    await change(b, late.id, k3);
+    const outcomes = [await consumeKeyWithJournal(b.deps, used.use(used.keyHash, families[0])),
+      await consumeKeyWithJournal(b.deps, rekeyedUsed.use(k2, families[1]))];
+    expect(outcomes.map((o) => o.status)).toEqual(["confirmed", "confirmed"]);
+    const ids = [untouched, used, rekeyed, rekeyedUsed, revoked, late].map((g) => g.id);
+    const facts = giftFacts(b, ids);
+
+    b.restore(pre);
+    expect(b.q(`select count(*) from entitlements where id in (${ids.map((id) => `'${id}'`).join(", ")})`)).toBe("0");
+    // En fonctionnement normal : signalé, jamais recréé en silence.
+    const routine = await b.routine();
+    expect(routine.restored).toEqual([]);
+    expect(routine.anomalies.filter((a) => a.path.startsWith("gift-intent/"))).toHaveLength(6);
+
+    const mode = { kind: "incident" as const, incident: randomUUID(), deletedMemorials: new Set<string>() };
+    // Identifiant fictif, base non rejouée : aucun cadeau recréé, tout reste à reprendre, rien n'est tenu pour fait.
+    const forged = await recoverJournal(b.deps, recentDays(new Date(), 35), { ...mode, incident: randomUUID() });
+    expect(forged.restored).toEqual([]);
+    expect(forged.unresolved.filter((path) => path.startsWith("gift-intent/"))).toHaveLength(6);
+    expect(b.q(`select count(*) from entitlements where id in (${ids.map((id) => `'${id}'`).join(", ")})`)).toBe("0");
+
+    b.openRecovery(mode.incident);
+    const full = await recoverJournalFull(b.deps, mode, { pageSize: 3 });
+    expect(full).toMatchObject({ complete: true, report: { anomalies: [], unresolved: [] } });
+    expect(giftFacts(b, ids)).toBe(facts);
+    expect(b.q(`select count(*) from admin_audit_events where action = 'premium_gift.created' and context->>'recovery_incident' = '${mode.incident}'`)).toBe("6");
+    // Les anciennes clés restent refusées, la clé remplaçante fonctionne, le cadeau révoqué reste révoqué.
+    expect((await consumeKeyWithJournal(b.deps, rekeyed.use())).status).toBe("refused");
+    expect((await consumeKeyWithJournal(b.deps, rekeyed.use(k1))).status).toBe("confirmed");
+    expect((await consumeKeyWithJournal(b.deps, untouched.use())).status).toBe("confirmed");
+    expect((await consumeKeyWithJournal(b.deps, revoked.use())).status).toBe("refused");
+    expect((await consumeKeyWithJournal(b.deps, used.use())).status).toBe("blocked");
+    const again = await b.incident();
+    expect(again).toMatchObject({ restored: [], anomalies: [] });
+    expect(b.q(SALES)).toBe(sales);
+
+    // Clé remplacée puis expirée avant la restauration : l'état journalisé revient, sans prolongation.
+    b.restore(pre);
+    b.openRecovery(mode.incident);
+    expect(await b.deps.engine.issueGift(decodeGiftIntent((await readStrong(b.store, giftIntentPath(late.operationId)))!.data), 1,
+      { at: "2024-01-01T10:00:00.000000Z", incident: mode.incident })).toMatchObject({ expiresAt: "2025-01-01T10:00:00.000000Z" });
+    expect(await b.deps.engine.mutateKey(late.id, randomUUID(), late.keyHash, k3)).toBe("not_available");
+    expect(await b.deps.engine.mutateKey(late.id, randomUUID(), late.keyHash, k3, mode.incident)).toBe("replaced");
+    expect(b.q(`select current_hash || ' ' || (expires_at at time zone 'UTC')::date from heritage_hh1.rights where id = '${late.id}'`)).toBe(`${k3} 2025-01-01`);
+    // Incident libéré : le même identifiant ne permet plus rien.
+    expect(b.closeRecovery(mode.incident)).toBe("t");
+    await expect(b.deps.engine.mutateKey(late.id, randomUUID(), k3, hex(), mode.incident)).rejects.toThrow();
+  }, 20_000); // deux restaurations réelles de la base
+
+  it("cadeau : réponses perdues et demandes simultanées — un seul cadeau, une seule clé valable", async () => {
+    const b = bench();
+    let lose = "admin_gift_issue_v2";
+    b.intercept(async (fn, run) => {
+      const result = await run();
+      if (fn !== lose) return result;
+      lose = "";
+      return { data: null, error: { code: "08006", message: "lost" } };
+    });
+    const request = { operationId: randomUUID(), adminUserId: randomUUID(), offerId: "intemporel" };
+    expect(await issueGift(b.deps, { ...request, keyHash: hex() })).toEqual({ status: "verifying" });
+    const [first, second] = await Promise.all([issueGift(b.deps, { ...request, keyHash: hex() }), issueGift(b.deps, { ...request, keyHash: hex() })]);
+    expect(first).toEqual(second);
+    expect(b.q("select count(*) from heritage_hh1.rights where origin = 'heritage_gift'")).toBe("1");
+    const { giftId } = first as { giftId: string };
+
+    // Remplacement appliqué, réponse perdue : l'action suivante termine la première.
+    lose = "admin_premium_key_change_v1";
+    expect(await change(b, giftId, hex())).toEqual({ status: "verifying" });
+    expect(await b.claim(giftId)).toMatchObject({ state: "maintenance" });
+    const last = hex();
+    expect(await change(b, giftId, last)).toEqual({ status: "applied" });
+    expect(b.q(`select activation_key_hash from entitlements where id = '${giftId}'`)).toBe(last);
     expect((await b.routine()).anomalies).toEqual([]);
   });
 

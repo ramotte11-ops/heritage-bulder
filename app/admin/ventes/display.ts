@@ -3,7 +3,7 @@ import type { AdminJson } from "@/lib/commerce/admin/admin-reads";
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const unavailable = "Indisponible";
 const dates = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+  dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris",
 });
 const numbers = new Intl.NumberFormat("fr-FR");
 const centsPerUnit = BigInt(100);

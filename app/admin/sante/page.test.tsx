@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_
 
 const { default: Page, dynamic } = await import("./page");
 const { ServicesHealth, summaryOf } = await import("./ServicesHealth");
-const { formatParisDate } = await import("../_components/format-date");
+const { formatDate } = await import("../_components/format-date");
 const { refreshServicesHealthAction } = await import("./actions");
 
 const AT = "2026-12-24T12:00:00.000Z";
@@ -60,9 +60,9 @@ describe("Santé de HERITAGE", () => {
   });
 
   it("suit l’heure d’été et l’heure d’hiver", () => {
-    expect(formatParisDate("2026-07-14T22:30:00Z")).toBe("15 juillet 2026 à 00:30, heure de Paris");
-    expect(formatParisDate("2026-10-25T00:30:00Z")).toBe("25 octobre 2026 à 02:30, heure de Paris");
-    expect(formatParisDate("2026-10-25T02:30:00Z")).toBe("25 octobre 2026 à 03:30, heure de Paris");
+    expect(formatDate("2026-07-14T22:30:00Z")).toBe("15 juillet 2026 à 00:30, heure de Paris");
+    expect(formatDate("2026-10-25T00:30:00Z")).toBe("25 octobre 2026 à 02:30, heure de Paris");
+    expect(formatDate("2026-10-25T02:30:00Z")).toBe("25 octobre 2026 à 03:30, heure de Paris");
   });
 
   it("désigne le responsable de chaque service", async () => {

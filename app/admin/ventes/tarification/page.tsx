@@ -126,8 +126,8 @@ function Change({ detail, admin, activeId }: { detail: AdminPriceChangeView; adm
         ["État", states[change.state]],
         ["Nature de la décision", sources[change.source]],
         ["Tarif précédent", change.previousAmountMinor === null ? "Aucun précédent" : money(change.previousAmountMinor, change.currency) + " TTC"],
-        ["Création (UTC)", date(change.createdAt)],
-        ["Activation (UTC)", change.activatedAt ? date(change.activatedAt) : "Pas encore activé"],
+        ["Création (heure de Paris)", date(change.createdAt)],
+        ["Activation (heure de Paris)", change.activatedAt ? date(change.activatedAt) : "Pas encore activé"],
       ]} />
       {isOpen(change) && <p>{nextSteps[nextStep]}. Le nouveau montant s’applique aux nouvelles commandes après activation.</p>}
       {change.failureCode && <p>{priceErrorMessage(change.failureCode)}</p>}
@@ -144,7 +144,7 @@ function History({ items, next }: {
   return (
     <>
       <SalesTable title="Historique des tarifs" headings={[
-        "Tarif TTC", "État", "Création (UTC)", "Activation (UTC)", "Tarif précédent", "Auteur",
+        "Tarif TTC", "État", "Création (heure de Paris)", "Activation (heure de Paris)", "Tarif précédent", "Auteur",
       ]} lines={items.map((item) => [
         <a key={item.versionId} href={versionPath(item.versionId)} style={{ whiteSpace: "nowrap" }}>{money(item.amountMinor, item.currency)} TTC</a>,
         states[item.state],

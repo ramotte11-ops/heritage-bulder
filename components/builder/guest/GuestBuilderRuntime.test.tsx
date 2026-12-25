@@ -2,7 +2,7 @@
 
 import { onScreen } from "@/lib/i18n/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   createGuestDraftV3,
   updateGuestDraftV3,
@@ -1714,6 +1714,9 @@ describe("GuestBuilderRuntime", () => {
         openJourneyRubrique(translate("fr", "journey.section.person"));
         review(translate("fr", `journey.screen.${id}`));
         await screen.findByText(onScreen(translate("fr", "journey.revising")));
+        // The screen is there before the move that brought it has released its lock:
+        // let that move end, then click ONCE (a lost click must still fail here).
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
         expect(view.container.querySelector('[aria-hidden="true"] > div')?.getAttribute("style"))
           .toContain(`${guestHeroStepProgress(fixture.draft) * 100}%`);
         fireEvent.click(screen.getByRole("button", { name: translate("fr", "journey.resume") }));

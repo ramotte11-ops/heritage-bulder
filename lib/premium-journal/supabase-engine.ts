@@ -2,7 +2,10 @@
 // SERVEUR SEULEMENT (client service_role injecté par runtime.ts).
 //
 // Fonctions EXISTANTES (inchangées) : admin_mutate_activation_key,
-// admin_revoke_entitlement, upgrade_memorial_access_v1.
+// admin_revoke_entitlement, upgrade_memorial_access_v1. Les deux premières
+// passent par admin_premium_key_change_v1, qui conduit une clé de cadeau au
+// moteur HH1 (20261225120000) ; sur une base qui n'a pas encore cette
+// fonction, aucun cadeau n'existe et l'appel direct reste exact.
 // Fonctions du contrat S2-A §5.1 à §5.5, à livrer par la migration additive
 // Codex (Chef 10) : consume_activation_key_v2, read_entitlement_journal_state_v1,
 // read_premium_access_event_v1, replay_premium_grant_v1, restore_premium_term_v1.
@@ -11,9 +14,10 @@
 //
 // Toute réponse hors du contrat lève aussi : une forme inattendue n'est
 // jamais interprétée comme un refus ou un succès.
-import { activationMemorialId, canonicalTimestamp, isJournalUuid, timestampMicros, type KeyRequest, type KeyTarget, type PremiumTerm } from "./premium-journal";
+import { createHash } from "node:crypto";
+import { activationMemorialId, canonicalTimestamp, encodeEntry, isJournalUuid, timestampMicros, type KeyRequest, type KeyTarget, type PremiumTerm } from "./premium-journal";
 import type {
-  AccessEvent, EngineDate, EngineKeyResult, EntitlementState, GrantReplay, PremiumEngine,
+  AccessEvent, EngineDate, EngineKeyResult, EntitlementState, GrantReplay, IssuedGift, PremiumEngine,
 } from "./key-consumption";
 
 /** Sous-ensemble du client Supabase utilisé : un seul appel `.rpc`, jamais d'écriture directe. */
@@ -30,9 +34,11 @@ export class EngineContractError extends Error {
 
 async function call(client: RpcClient, fn: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await client.rpc(fn, args);
-  if (error) throw new Error(`premium engine: ${fn} failed`);
+  if (error) throw new Error(`premium engine: ${fn} failed`, { cause: error });
   return data;
 }
+
+const missing = (error: unknown) => ((error as { cause?: { code?: unknown } } | null)?.cause?.code) === "PGRST202";
 
 /** Date du moteur conservée à la microseconde (forme canonique), jamais via `Date`. */
 const iso = (value: unknown): string | null => {
@@ -119,6 +125,20 @@ export function parseConsumeResult(data: unknown): EngineKeyResult {
   }
 }
 
+const KEY_CHANGE = "admin_premium_key_change_v1";
+
+function issuedGift(fn: string, giftId: string, data: unknown): IssuedGift {
+  const g = (data ?? {}) as Record<string, unknown>;
+  try {
+    if (!isJournalUuid(g.operationId) || !isJournalUuid(g.adminUserId) || typeof g.offerId !== "string"
+      || typeof g.keyHash !== "string" || !Number.isSafeInteger(g.policyVersion)) throw new TypeError("gift");
+    return { giftId, operationId: g.operationId, adminUserId: g.adminUserId, offerId: g.offerId, keyHash: g.keyHash,
+      policyVersion: g.policyVersion as number, at: canonicalTimestamp(g.issuedAt), expiresAt: canonicalTimestamp(g.expiresAt) };
+  } catch (error) {
+    throw new EngineContractError(fn, error instanceof Error ? error.message : "gift");
+  }
+}
+
 export function supabasePremiumEngine(client: RpcClient): PremiumEngine {
   return {
     async consumeKey(operationId, request, date) {
@@ -166,17 +186,44 @@ export function supabasePremiumEngine(client: RpcClient): PremiumEngine {
       ["restored", "already_equal", "refused", "divergent"] as const);
     },
 
-    async mutateKey(entitlementId, adminUserId, expectedKeyHash, nextKeyHash) {
+    async mutateKey(entitlementId, adminUserId, expectedKeyHash, nextKeyHash, incident) {
+      const outcomes = ["replaced", "invalidated", "not_found", "not_available", "key_mismatch", "no_activation_key", "same_activation_key"] as const;
+      try {
+        return outcome(KEY_CHANGE, await call(client, KEY_CHANGE, { p_entitlement_id: entitlementId, p_admin_auth_user_id: adminUserId,
+          p_revoke: false, p_expected_key_hash: expectedKeyHash, p_next_key_hash: nextKeyHash, p_recovery_incident: incident ?? null }), outcomes);
+      } catch (error) {
+        if (!missing(error)) throw error;
+      }
       const fn = "admin_mutate_activation_key";
       return outcome(fn, await call(client, fn, { p_entitlement_id: entitlementId, p_admin_auth_user_id: adminUserId,
-        p_expected_activation_key_hash: expectedKeyHash, p_next_activation_key_hash: nextKeyHash }),
-      ["replaced", "invalidated", "not_found", "not_available", "key_mismatch", "no_activation_key", "same_activation_key"] as const);
+        p_expected_activation_key_hash: expectedKeyHash, p_next_activation_key_hash: nextKeyHash }), outcomes);
     },
 
     async revokeEntitlement(entitlementId, adminUserId) {
+      const outcomes = ["revoked", "not_found", "not_available"] as const;
+      try {
+        return outcome(KEY_CHANGE, await call(client, KEY_CHANGE, { p_entitlement_id: entitlementId, p_admin_auth_user_id: adminUserId,
+          p_revoke: true, p_expected_key_hash: null, p_next_key_hash: null, p_recovery_incident: null }), outcomes);
+      } catch (error) {
+        if (!missing(error)) throw error;
+      }
       const fn = "admin_revoke_entitlement";
-      return outcome(fn, await call(client, fn, { p_entitlement_id: entitlementId, p_admin_auth_user_id: adminUserId }),
-        ["revoked", "not_found", "not_available"] as const);
+      return outcome(fn, await call(client, fn, { p_entitlement_id: entitlementId, p_admin_auth_user_id: adminUserId }), outcomes);
+    },
+
+    async issueGift(gift, policyVersion, date) {
+      const fn = "admin_gift_issue_v2";
+      const answer = await call(client, fn, { p_operation_id: gift.operationId, p_gift_id: gift.giftId,
+        p_admin_auth_user_id: gift.adminUserId, p_offer_id: gift.offerId, p_key_hash: gift.keyHash,
+        p_journal_digest: createHash("sha256").update(encodeEntry(gift), "utf8").digest("hex"), p_policy_version: policyVersion,
+        p_at: date.at, p_recovery_incident: date.incident });
+      return outcome(fn, answer, ["issued", "conflict"] as const) === "conflict" ? "conflict" : issuedGift(fn, gift.giftId, answer);
+    },
+
+    async readGift(giftId) {
+      const fn = "read_gift_issue_v1";
+      const answer = await call(client, fn, { p_gift_id: giftId });
+      return answer === null ? null : issuedGift(fn, giftId, answer);
     },
 
     async upgradeAdmin(memorialId, ownerId, externalReference) {

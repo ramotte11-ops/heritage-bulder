@@ -1,6 +1,6 @@
 import { loadServicesHealth } from "@/lib/admin/services-health-session";
 import { SERVICES, type HealthStatus, type ServiceHealth } from "@/lib/admin/services-health";
-import { formatParisDate } from "../_components/format-date";
+import { formatDate } from "../_components/format-date";
 import { refreshServicesHealthAction } from "./actions";
 import { RefreshButton } from "./RefreshButton";
 import styles from "./page.module.css";
@@ -46,7 +46,7 @@ function Service({ service: { id, status, explanation, lastReliableAt } }: { ser
       <dl className={styles.facts}>
         <div>
           <dt>Dernier contrôle fiable</dt>
-          <dd>{lastReliableAt ? <time dateTime={lastReliableAt}>{formatParisDate(lastReliableAt)}</time> : "Aucun à ce jour"}</dd>
+          <dd>{lastReliableAt ? <time dateTime={lastReliableAt}>{formatDate(lastReliableAt)}</time> : "Aucun à ce jour"}</dd>
         </div>
         {status === "green" ? null : (
           <div>
@@ -70,7 +70,7 @@ export async function ServicesHealth() {
       <div className={styles.overview}>
         <div role="status">
           <p className={styles.summary}>{summaryOf(services)}</p>
-          <p className={styles.muted}>Contrôle du <time dateTime={checkedAt}>{formatParisDate(checkedAt)}</time></p>
+          <p className={styles.muted}>Contrôle du <time dateTime={checkedAt}>{formatDate(checkedAt)}</time></p>
         </div>
         <form action={refreshServicesHealthAction}>
           <RefreshButton />
