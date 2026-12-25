@@ -3,6 +3,7 @@ import { premiumJournalGate } from "@/lib/premium-journal/runtime";
 import { journaledAdminEntitlementRepository } from "@/lib/premium-journal/wiring";
 import { requireHeritageAdmin } from "@/lib/auth/heritage-actor";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
+import { SupabaseAdminGiftRepository } from "@/lib/adapters/supabase/admin-gift-repository";
 import { SupabaseAdminSupportRepository } from "@/lib/adapters/supabase/admin-support-repository";
 import { SupabaseAdminEntitlementRepository } from "@/lib/adapters/supabase/admin-entitlement-repository";
 import type { AdminRevokeEntitlementOutcome } from "@/lib/adapters/admin-entitlement-repository";
@@ -142,16 +143,29 @@ function adminEntitlementRepository() {
   return journal ? journaledAdminEntitlementRepository(base, journal) : base;
 }
 
+/**
+ * 12-C.5 — a right managed by HH1, such as a Premium gift, refuses these three
+ * actions in the database. It is asked BEFORE the journal: a refusal coming
+ * after would leave the key in maintenance, and the family unable to use it.
+ */
+type ManagedRight = { status: "managedRight" };
+
+const isManagedRight = (entitlementId: string) =>
+  new SupabaseAdminGiftRepository(createServiceRoleSupabaseClient()).isManagedRight(entitlementId);
+
 export type AdminActivationKeyReplaceOutcome =
   | { status: "denied" }
+  | ManagedRight
   | { status: "completed"; result: AdminReplaceActivationKeyResult };
 
 export type AdminActivationKeyInvalidateOutcome =
   | { status: "denied" }
+  | ManagedRight
   | { status: "completed"; result: AdminInvalidateActivationKeyResult };
 
 export type AdminEntitlementRevokeOutcome =
   | { status: "denied" }
+  | ManagedRight
   | { status: "completed"; result: AdminRevokeEntitlementOutcome };
 
 /**
@@ -166,6 +180,7 @@ export async function runAdminActivationKeyReplace(
 ): Promise<AdminActivationKeyReplaceOutcome> {
   const gate = await requireAdminIdentityForRequest();
   if (gate.status !== "granted") return { status: "denied" };
+  if (await isManagedRight(entitlementId)) return { status: "managedRight" };
 
   return {
     status: "completed",
@@ -183,6 +198,7 @@ export async function runAdminActivationKeyInvalidate(
 ): Promise<AdminActivationKeyInvalidateOutcome> {
   const gate = await requireAdminIdentityForRequest();
   if (gate.status !== "granted") return { status: "denied" };
+  if (await isManagedRight(entitlementId)) return { status: "managedRight" };
 
   return {
     status: "completed",
@@ -200,6 +216,7 @@ export async function runAdminEntitlementRevoke(
 ): Promise<AdminEntitlementRevokeOutcome> {
   const gate = await requireAdminIdentityForRequest();
   if (gate.status !== "granted") return { status: "denied" };
+  if (await isManagedRight(entitlementId)) return { status: "managedRight" };
 
   return {
     status: "completed",

@@ -41,6 +41,10 @@ const MISSING_ENTITLEMENT_ID: AdminMutationFormState = {
 };
 
 const ACCESS_DENIED: AdminMutationFormState = { status: "refused", message: "Accès refusé." };
+const MANAGED_RIGHT: AdminMutationFormState = {
+  status: "refused",
+  message: "Ce droit est un cadeau ou une clé à durée limitée : cette action n’est pas possible. La clé reste utilisable.",
+};
 const NOT_FOUND: AdminMutationFormState = { status: "refused", message: "Ce droit n'existe pas." };
 const CONCURRENT_MODIFICATION: AdminMutationFormState = {
   status: "refused",
@@ -61,6 +65,7 @@ export async function replaceActivationKeyAction(
 
   const outcome = await runAdminActivationKeyReplace(entitlementId);
   if (outcome.status === "denied") return ACCESS_DENIED;
+  if (outcome.status === "managedRight") return MANAGED_RIGHT;
 
   switch (outcome.result.status) {
     case "replaced":
@@ -93,6 +98,7 @@ export async function invalidateActivationKeyAction(
 
   const outcome = await runAdminActivationKeyInvalidate(entitlementId);
   if (outcome.status === "denied") return ACCESS_DENIED;
+  if (outcome.status === "managedRight") return MANAGED_RIGHT;
 
   switch (outcome.result.status) {
     case "invalidated":
@@ -120,6 +126,7 @@ export async function revokeEntitlementAction(
 
   const outcome = await runAdminEntitlementRevoke(entitlementId);
   if (outcome.status === "denied") return ACCESS_DENIED;
+  if (outcome.status === "managedRight") return MANAGED_RIGHT;
 
   switch (outcome.result.status) {
     case "revoked":

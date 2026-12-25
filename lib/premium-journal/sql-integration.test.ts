@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { startBlobsEmulator, type BlobsEmulator } from "@/lib/blobs/testing/blobs-emulator";
 import type { AdminEntitlementRepository } from "@/lib/adapters/admin-entitlement-repository";
+import { SupabaseAdminGiftRepository } from "@/lib/adapters/supabase/admin-gift-repository";
 import { replaceEntitlementActivationKeyAsAdmin } from "@/lib/admin/admin-mutations";
 import { hashActivationKey, parseActivationKey } from "@/lib/entitlement/activation-key";
 import { consumeKeyWithJournal, journalTerm, type KeyConsumptionDeps } from "./key-consumption";
@@ -150,6 +151,42 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
     expect(await consumeKeyWithJournal(b.deps, request)).toEqual(status);
     expect(b.q(`select count(*) from memorials where entitlement_id = '${e}'`)).toBe("1");
     expect((await b.routine()).anomalies).toEqual([]);
+  });
+
+  it("12-C.5 — cadeau Premium : utilisé par le moteur commun et journalisé, sans paiement ; une action du Support bloquerait sa clé", async () => {
+    const b = bench();
+    b.q("update heritage_hh1.gate set enabled = true");
+    const sales = "select (select jsonb_agg(o order by id) from commerce_orders o)::text || (select jsonb_agg(p order by id) from commerce_payments p)::text";
+    const before = b.q(sales);
+    expect(before).toContain("amount_cents");
+    const gifts = new SupabaseAdminGiftRepository(b.client as SupabaseClient);
+    const issue = async () => {
+      const keyHash = hex();
+      const gift = { adminAuthUserId: randomUUID(), operationId: randomUUID(), offerId: "intemporel", keyHash };
+      expect((await gifts.issue(gift)).outcome).toBe("created");
+      expect(await gifts.issue({ ...gift, keyHash: hex() })).toEqual({ outcome: "already_created" });
+      const entitlementId = b.q(`select id from entitlements where activation_key_hash = '${keyHash}'`);
+      const request: KeyRequest = { entitlementId, keyHash, ownerId: b.owner(),
+        target: { type: "activate", memorialType: "person", skinId: "intemporel", skinVariant: "light" } };
+      return request;
+    };
+    const used = await issue();
+    const status = await consumeKeyWithJournal(b.deps, used);
+    expect(status.status).toBe("confirmed");
+    expect(await b.claim(used.entitlementId)).toMatchObject({ state: "consumed" });
+    expect((await b.routine()).anomalies).toEqual([]);
+    expect((await consumeKeyWithJournal(b.deps, { ...used, ownerId: b.owner() })).status).toBe("blocked");
+    expect(await gifts.findPage(1)).toMatchObject({ created: 1, used: 1, available: 0,
+      items: [{ status: "redeemed", memorial: { id: (status as { memorialId: string }).memorialId, deleted: false } }] });
+    expect(b.q(sales)).toBe(before);
+
+    // Pourquoi admin-session.ts interroge isManagedRight avant le journal.
+    const kept = await issue();
+    expect(await gifts.isManagedRight(kept.entitlementId)).toBe(true);
+    await expect(journaledAdminEntitlementRepository({} as AdminEntitlementRepository, b.gate)
+      .revokeEntitlement({ entitlementId: kept.entitlementId, adminAuthUserId: randomUUID() })).rejects.toThrow();
+    expect(await b.claim(kept.entitlementId)).toMatchObject({ state: "maintenance" });
+    expect((await consumeKeyWithJournal(b.deps, kept)).status).not.toBe("confirmed");
   });
 
   it("conversion : réponse perdue après validation SQL, reprise confirmée, un seul événement d'accès", async () => {

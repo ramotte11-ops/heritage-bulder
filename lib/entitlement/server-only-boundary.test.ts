@@ -238,6 +238,9 @@ const SERVER_ONLY_MODULES = [
   "lib/commerce/admin/admin-reads.ts",
   "lib/commerce/admin/runtime.ts",
   "lib/admin/commerce-access.ts",
+  // 12-C.5: Premium gifts. Generates the raw key and holds the service-role client.
+  "lib/admin/premium-gifts-session.ts",
+  "lib/adapters/supabase/admin-gift-repository.ts",
 ];
 
 const SOURCE_DIRECTORIES = ["app", "components", "lib", "types", "config"];
