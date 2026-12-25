@@ -141,7 +141,7 @@ export function OrderSheet({ data }: { data: AdminJson }) {
       <section className={styles.notice}>
         <h2>{name}</h2>
         <Facts items={[
-          ["Enregistrée le (UTC)", date(order.created_at)],
+          ["Enregistrée le (heure de Paris)", date(order.created_at)],
           ["Paiement", label(order.payment_state, paymentState)],
           ["Activation Premium", label(order.grant_state, grantState)],
           ["État financier", label(order.financial_state, financialState)],
@@ -161,7 +161,7 @@ export function OrderSheet({ data }: { data: AdminJson }) {
       {incidents.length > 0 && <Incidents items={incidents} detail />}
       {transitionItems.length > 0 && (
         <SalesTable title={`Historique des états · ${transitionItems.length} affichés sur ${count(transitions.total)}`}
-          headings={["Date (UTC)", "Axe", "État précédent", "Nouvel état"]}
+          headings={["Date (heure de Paris)", "Axe", "État précédent", "Nouvel état"]}
           lines={transitionItems.map((item) => {
             const labels = item.axis === "grant" ? grantState : item.axis === "financial" ? financialState : paymentState;
             return [date(item.at), label(item.axis, { grant: "Activation Premium", payment: "Paiement", financial: "Financier" }),
@@ -170,7 +170,7 @@ export function OrderSheet({ data }: { data: AdminJson }) {
       )}
       {ledgerItems.length > 0 && (
         <SalesTable title={`Journal financier · ${ledgerItems.length} affichés sur ${count(ledger.total)}`}
-          headings={["Date (UTC)", "Écriture", "État", "Montant"]}
+          headings={["Date (heure de Paris)", "Écriture", "État", "Montant"]}
           lines={ledgerItems.map((item) => [
             date(item.at), label(item.type, {
               payment: "Encaissement", refund: "Remboursement", dispute: "Contestation",

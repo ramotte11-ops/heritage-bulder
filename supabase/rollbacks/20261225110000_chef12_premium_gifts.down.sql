@@ -4,7 +4,8 @@
 -- admin_right_is_managed_v1, une action du Support laisserait leur clé en
 -- maintenance dans le journal Premium.
 begin;
-drop function public.admin_gift_issue_v1(uuid, uuid, text, text);
+-- admin_gift_issue_v1 a déjà disparu si 20261225120000 a été appliquée.
+drop function if exists public.admin_gift_issue_v1(uuid, uuid, text, text);
 drop function public.admin_gifts_read_v1(integer, integer);
 drop function public.admin_right_is_managed_v1(uuid);
 notify pgrst, 'reload schema';

@@ -16,7 +16,7 @@ export interface PremiumGift {
 }
 
 export interface PremiumGiftPage {
-  /** The HH1 issuing gate (Chefs 10 and 14). Closed: nothing can be created. */
+  /** False while the database or the independent journal cannot prove a gift: nothing is then created. */
   open: boolean;
   /** Validity of a new gift, read from the HH1 policy. */
   months: number;
@@ -69,11 +69,17 @@ export function parseGiftPage(value: unknown, page: number): PremiumGiftPage {
 }
 
 /**
+ * Why nothing was handed over.
  * - `code_required`, `code_refused`: a recent second factor is needed;
- * - `already_created`: this very request already created a gift, whose key is
- *   gone for good;
- * - `unconfirmed`: no answer. Sending the SAME request again is safe.
+ * - `unavailable`: no independent journal here, so nothing was attempted;
+ * - `already_created`: this very request already created a gift, whose first
+ *   key was never seen: it can be replaced;
+ * - `not_available`: the gift was used, revoked or has expired;
+ * - `unconfirmed`: no answer. Trying again is safe.
  */
-export type CreateGiftOutcome =
-  | { status: "created"; rawKey: string; expiresAt: string }
-  | { status: "code_required" | "code_refused" | "too_many_codes" | "denied" | "locked" | "closed" | "already_created" | "failed" | "unconfirmed" };
+export type GiftRefusal =
+  | "code_required" | "code_refused" | "too_many_codes" | "denied" | "locked" | "unavailable"
+  | "already_created" | "not_available" | "failed" | "unconfirmed";
+
+export type CreateGiftOutcome = { status: "created"; rawKey: string; expiresAt: string } | { status: GiftRefusal };
+export type ChangeGiftOutcome = { status: "replaced"; rawKey: string } | { status: "revoked" } | { status: GiftRefusal };

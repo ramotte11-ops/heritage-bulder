@@ -55,18 +55,31 @@ describe("S2 — adaptateur moteur Supabase (contrat §5)", () => {
       const bad = rpc({ consume_activation_key_v2: { data, error: null } });
       await expect(supabasePremiumEngine(bad.client).consumeKey(op, request, { at: null, incident: null })).rejects.toThrow(EngineContractError);
     }
-    const admin = rpc({ admin_mutate_activation_key: { data: [{ outcome: "replaced" }], error: null },
-      admin_revoke_entitlement: { data: [{ outcome: "not_available", blocking_status: "redeemed" }], error: null },
+    const admin = rpc({ admin_premium_key_change_v1: { data: "not_available", error: null },
       upgrade_memorial_access_v1: { data: [{ outcome: "already_complete" }], error: null },
       read_entitlement_journal_state_v1: { data: [], error: null } });
     const engine = supabasePremiumEngine(admin.client);
-    expect(await engine.mutateKey(request.entitlementId, request.ownerId, hex, null)).toBe("replaced");
+    expect(await engine.mutateKey(request.entitlementId, request.ownerId, hex, null)).toBe("not_available");
     expect(await engine.revokeEntitlement(request.entitlementId, request.ownerId)).toBe("not_available");
     expect(await engine.upgradeAdmin(memorialId, request.ownerId, `admin:${op}`)).toBe("already_complete");
     expect(await engine.readEntitlement(request.entitlementId)).toBeNull();
-    expect(admin.calls[0]).toEqual(["admin_mutate_activation_key", { p_entitlement_id: request.entitlementId,
-      p_admin_auth_user_id: request.ownerId, p_expected_activation_key_hash: hex, p_next_activation_key_hash: null }]);
+    expect(admin.calls[0]).toEqual(["admin_premium_key_change_v1", { p_entitlement_id: request.entitlementId, p_admin_auth_user_id: request.ownerId,
+      p_revoke: false, p_expected_key_hash: hex, p_next_key_hash: null, p_recovery_incident: null }]);
     expect(admin.calls[2][1]).toMatchObject({ p_source: "admin", p_external_reference: `admin:${op}` });
+  });
+
+  it("base sans la migration des cadeaux : les fonctions d'administration existantes sont appelées ; toute autre erreur lève", async () => {
+    const missing = { data: null, error: { code: "PGRST202" } };
+    const old = rpc({ admin_premium_key_change_v1: missing, admin_mutate_activation_key: { data: [{ outcome: "replaced" }], error: null },
+      admin_revoke_entitlement: { data: [{ outcome: "revoked", blocking_status: null }], error: null } });
+    const engine = supabasePremiumEngine(old.client);
+    expect(await engine.mutateKey(request.entitlementId, request.ownerId, hex, null)).toBe("replaced");
+    expect(old.calls[1]).toEqual(["admin_mutate_activation_key", { p_entitlement_id: request.entitlementId,
+      p_admin_auth_user_id: request.ownerId, p_expected_activation_key_hash: hex, p_next_activation_key_hash: null }]);
+    expect(await engine.revokeEntitlement(request.entitlementId, request.ownerId)).toBe("revoked");
+    const broken = rpc({ admin_premium_key_change_v1: { data: null, error: { code: "08006" } } });
+    await expect(supabasePremiumEngine(broken.client).revokeEntitlement(request.entitlementId, request.ownerId)).rejects.toThrow();
+    expect(broken.calls).toHaveLength(1);
   });
 
   describe("fonctions Codex encore absentes en base", () => {

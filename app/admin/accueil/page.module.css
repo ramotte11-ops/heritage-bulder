@@ -57,6 +57,7 @@
 }
 
 .navigation a {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.65rem;
@@ -77,6 +78,50 @@
   color: var(--admin-accent);
   box-shadow: inset 3px 0 var(--admin-accent);
   font-weight: 700;
+}
+
+.linkPending {
+  position: absolute;
+  inset: auto 0.75rem 0.2rem;
+  block-size: 3px;
+  border-radius: 3px;
+  background: var(--admin-accent);
+  opacity: 0;
+}
+
+.linkPending[data-pending] {
+  animation: link-pending 900ms ease-in-out 150ms infinite alternate;
+}
+
+@keyframes link-pending {
+  from { opacity: 0.2; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linkPending[data-pending] {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.failure {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-inline-size: 40rem;
+  margin: 15vh auto 0;
+  padding: 1.5rem;
+}
+
+.failure button {
+  min-block-size: 2.75rem;
+  padding: 0.5rem 1.35rem;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 
 .pictogram {

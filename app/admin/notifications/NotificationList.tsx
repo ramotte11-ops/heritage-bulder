@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notificationsHref, unreadLabel, type NotificationCriteria } from "@/lib/admin/notifications";
 import { loadNotifications } from "@/lib/admin/notifications-session";
-import { formatParisDate } from "../_components/format-date";
+import { formatDate } from "../_components/format-date";
 import { ReadingNotice } from "../_components/ReadingNotice";
 import { MarkRead } from "./MarkRead";
 import { viewOf } from "./labels";
@@ -60,7 +60,7 @@ export async function NotificationList({ criteria }: { criteria: NotificationCri
                   <h3 id={titleId}>{title}{read ? null : <span className={styles.badge}>Non lue</span>}</h3>
                   <p>{detail}</p>
                   {contact ? <p>Responsable technique : {contact}</p> : null}
-                  <time dateTime={at}>{contact ? "Détecté le " : null}{formatParisDate(at)}</time>
+                  <time dateTime={at}>{contact ? "Détecté le " : null}{formatDate(at)}</time>
                 </div>
                 <div className={styles.itemActions}>
                   <Link href={link.href} prefetch={false} aria-describedby={titleId}>{link.label}</Link>
@@ -80,7 +80,7 @@ export async function NotificationList({ criteria }: { criteria: NotificationCri
           ) : null}
         </nav>
       ) : null}
-      <p className={styles.muted}>Notifications en service depuis le {formatParisDate(startedAt)}. L’activité antérieure n’y figure pas.</p>
+      <p className={styles.muted}>Notifications en service depuis le {formatDate(startedAt)}. L’activité antérieure n’y figure pas.</p>
     </>
   );
 }

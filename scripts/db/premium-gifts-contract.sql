@@ -1,4 +1,4 @@
--- 12-C.5 — recette locale, données fictives. Exécutée par
+-- 12-C.5 et raccordement S2 — recette locale, données fictives. Exécutée par
 -- premium-gifts-contract.sh sur une copie de la base S2-B.
 \set ON_ERROR_STOP on
 create schema c5_bench;
@@ -18,39 +18,51 @@ begin
   assert (c5_bench.sales()->'summary'->'money'->0->>'collected_gross_cents')::integer >= 11900;
 end $$;
 
+-- L'émission telle que le journal l'appelle : identifiants dérivés, empreinte de l'intention.
+create function c5_bench.issue(a uuid, op uuid, g uuid, k text, offer text default 'intemporel', at timestamptz default null, incident uuid default null)
+returns jsonb language sql as $$
+  select public.admin_gift_issue_v2(op, g, a, offer, c5_bench.h(k), c5_bench.h('preuve' || op), null, at, incident) $$;
+
 do $$
-declare f record;
+declare
+  f record;
+  names text[] := array['admin_gift_issue_v2', 'read_gift_issue_v1', 'admin_premium_key_change_v1', 'admin_gifts_read_v1', 'admin_right_is_managed_v1'];
 begin
-  assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-    and proname in ('admin_gift_issue_v1', 'admin_gifts_read_v1', 'admin_right_is_managed_v1')) = 3;
-  for f in select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'public'::regnamespace
-    and p.proname in ('admin_gift_issue_v1', 'admin_gifts_read_v1', 'admin_right_is_managed_v1') loop
+  assert (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = any(names)) = 5;
+  assert not exists (select from pg_proc where proname = 'admin_gift_issue_v1'), 'émission sans preuve encore possible';
+  for f in select p.oid, p.proname, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(names) loop
     assert f.prosecdef and f.proconfig = array['search_path=""'], f.proname;
     assert has_function_privilege('service_role', f.oid, 'execute')
       and not has_function_privilege('anon', f.oid, 'execute')
       and not has_function_privilege('authenticated', f.oid, 'execute'), f.proname;
   end loop;
   assert not has_schema_privilege('service_role', 'heritage_hh1', 'usage');
-  raise notice 'PASS droits : service_role seulement, schéma HH1 toujours privé';
+  assert not exists (select from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) r
+    where p.pronamespace = 'heritage_hh1'::regnamespace and has_function_privilege(r, p.oid, 'execute'));
+  raise notice 'PASS droits : service_role seulement, moteur HH1 toujours privé';
 end $$;
 
 do $$
 declare
-  a uuid := gen_random_uuid(); op uuid := gen_random_uuid(); r jsonb; before jsonb; g uuid; n integer;
+  a uuid := gen_random_uuid(); op uuid := gen_random_uuid(); g uuid := gen_random_uuid(); r jsonb; before jsonb; o text; x uuid;
 begin
-  -- Porte fermée : état livré. Rien n'est écrit.
+  -- La porte HH1 reste fermée : seule l'origine cadeau est ouverte.
   assert not (select enabled from heritage_hh1.gate);
-  select count(*) into n from public.entitlements;
-  assert public.admin_gift_issue_v1(a, op, 'intemporel', c5_bench.h('ferme')) = '{"outcome":"closed"}';
-  assert (select count(*) from public.entitlements) = n and not exists (select from heritage_hh1.operations o where o.id = op);
-  assert public.admin_gifts_read_v1(20, 0) @> '{"open":false,"months":12,"created":0,"used":0,"available":0,"items":[]}';
-  raise notice 'PASS porte HH1 fermée : aucune émission';
+  assert public.admin_gifts_read_v1(20, 0) @> '{"open":true,"months":12,"created":0,"used":0,"available":0,"items":[]}';
+  foreach o in array array['paid_gift', 'professional', 'stripe_direct', 'administrative'] loop
+    x := gen_random_uuid();
+    begin
+      perform heritage_hh1.reserve(x, x, x, 'issue', jsonb_build_object('operationId', x, 'rightId', x, 'authorizationId', x,
+        'actorId', a, 'kind', 'issue', 'origin', o, 'provenanceRef', x, 'offerId', 'intemporel',
+        'policyVersion', case when o in ('paid_gift', 'professional') then 1 end), c5_bench.h(o));
+      assert false, o;
+    exception when insufficient_privilege then null; end;
+  end loop;
+  raise notice 'PASS cartes vendues, packs professionnels, achats et droits directs : émission HH1 toujours fermée';
 
-  update heritage_hh1.gate set enabled = true;
   before := c5_bench.sales();
-  r := public.admin_gift_issue_v1(a, op, 'intemporel', c5_bench.h('g1'));
-  g := (r->>'giftId')::uuid;
-  assert r->>'outcome' = 'created';
+  r := c5_bench.issue(a, op, g, 'g1');
+  assert r->>'outcome' = 'issued' and r->>'keyHash' = c5_bench.h('g1') and r->>'policyVersion' = '1', r::text;
   assert (select row(x.origin, x.policy_version, x.state, x.provenance_ref, x.expires_at = ((x.issued_at at time zone 'UTC') + interval '12 months') at time zone 'UTC')
     is not distinct from row('heritage_gift', 1, 'available', null::uuid, true) from heritage_hh1.rights x where x.id = g);
   assert (select row(e.source, e.status, e.access_level, e.external_order_id, e.activation_key_hash)
@@ -58,33 +70,90 @@ begin
   assert (select count(*) from public.admin_audit_events x where x.target_id = g and x.action = 'premium_gift.created'
     and x.admin_auth_user_id = a and x.context = '{"origin":"heritage_gift","offer_id":"intemporel","policy_version":1}') = 1;
   assert public.admin_right_is_managed_v1(g) and not public.admin_right_is_managed_v1(gen_random_uuid());
+  assert public.read_gift_issue_v1(g) = r - 'outcome' and public.read_gift_issue_v1(gen_random_uuid()) is null;
 
-  -- Même demande renvoyée : ni second cadeau, ni nouvelle clé.
-  assert public.admin_gift_issue_v1(a, op, 'intemporel', c5_bench.h('g1-bis')) = jsonb_build_object('outcome', 'already_created', 'giftId', g);
-  assert public.admin_gift_issue_v1(gen_random_uuid(), op, 'intemporel', c5_bench.h('x')) = '{"outcome":"conflict"}';
-  assert public.admin_gift_issue_v1(a, op, 'juif', c5_bench.h('x')) = '{"outcome":"conflict"}';
-  assert (select activation_key_hash from public.entitlements where id = g) = c5_bench.h('g1');
-  -- Une empreinte ne sert jamais deux fois ; une offre inconnue est refusée.
-  begin perform public.admin_gift_issue_v1(a, gen_random_uuid(), 'intemporel', c5_bench.h('g1')); assert false;
+  -- Même demande renvoyée : même réponse, mêmes dates. Autres valeurs : refus.
+  assert c5_bench.issue(a, op, g, 'g1') = r;
+  assert c5_bench.issue(a, op, g, 'g1-bis') = '{"outcome":"conflict"}';
+  assert c5_bench.issue(gen_random_uuid(), op, g, 'g1') = '{"outcome":"conflict"}';
+  assert c5_bench.issue(a, op, gen_random_uuid(), 'g1') = '{"outcome":"conflict"}';
+  assert c5_bench.issue(a, op, g, 'g1', 'juif') = '{"outcome":"conflict"}';
+  -- Une empreinte ne sert jamais deux fois ; offre inconnue, preuve absente ou date sans incident : refusées.
+  begin perform c5_bench.issue(a, gen_random_uuid(), gen_random_uuid(), 'g1'); assert false;
   exception when unique_violation then null; end;
-  begin perform public.admin_gift_issue_v1(a, gen_random_uuid(), 'epure', c5_bench.h('g2')); assert false;
+  begin perform c5_bench.issue(a, gen_random_uuid(), gen_random_uuid(), 'g2', 'epure'); assert false;
   exception when invalid_parameter_value then null; end;
-  begin perform public.admin_gift_issue_v1(null, gen_random_uuid(), 'juif', c5_bench.h('g2')); assert false;
+  begin perform public.admin_gift_issue_v2(gen_random_uuid(), gen_random_uuid(), a, 'intemporel', c5_bench.h('g2'), null, null, null, null); assert false;
+  exception when invalid_parameter_value then null; end;
+  begin perform c5_bench.issue(a, gen_random_uuid(), gen_random_uuid(), 'g2', at => now() - interval '1 day'); assert false;
   exception when invalid_parameter_value then null; end;
   assert (public.admin_gifts_read_v1(20, 0)->>'created')::integer = 1;
+
+  -- Restitution pendant un incident : dates d'origine.
+  x := gen_random_uuid();
+  r := c5_bench.issue(a, gen_random_uuid(), x, 'restitué', at => '2026-12-01T10:00:00.123456Z', incident => gen_random_uuid());
+  assert (r->>'issuedAt')::timestamptz = '2026-12-01T10:00:00.123456Z' and (r->>'expiresAt')::timestamptz = '2027-12-01T10:00:00.123456Z', r::text;
   assert c5_bench.sales() = before;
-  raise notice 'PASS émission : origine cadeau, 12 mois, tracée, une seule fois, aucune vente';
+  raise notice 'PASS émission : origine cadeau, 12 mois, tracée, une seule fois, restituable à sa date, aucune vente';
+end $$;
+
+-- Clé perdue et révocation : même point d'entrée que les clés historiques.
+do $$
+declare
+  a uuid := gen_random_uuid(); g uuid := gen_random_uuid(); late uuid := gen_random_uuid(); paid uuid := gen_random_uuid(); h uuid; x timestamptz;
+begin
+  perform c5_bench.issue(a, gen_random_uuid(), g, 'perdue');
+  select expires_at into x from heritage_hh1.rights where id = g;
+  assert public.admin_premium_key_change_v1(g, a, false, c5_bench.h('autre'), c5_bench.h('neuve'), null) = 'key_mismatch';
+  assert public.admin_premium_key_change_v1(g, a, false, c5_bench.h('perdue'), c5_bench.h('perdue'), null) = 'same_activation_key';
+  assert public.admin_premium_key_change_v1(g, a, false, c5_bench.h('perdue'), null, null) = 'not_available';
+  assert public.admin_premium_key_change_v1(g, a, false, c5_bench.h('perdue'), c5_bench.h('neuve'), null) = 'replaced';
+  assert (select row(r.current_hash, r.revision, r.expires_at) = row(c5_bench.h('neuve'), 2, x) from heritage_hh1.rights r where r.id = g);
+  begin perform public.admin_premium_key_change_v1(g, a, false, c5_bench.h('neuve'), c5_bench.h('perdue'), null); assert false, 'ancienne clé réutilisée';
+  exception when unique_violation then null; end;
+  assert public.admin_premium_key_change_v1(g, a, true, null, null, null) = 'revoked';
+  assert public.admin_premium_key_change_v1(g, a, true, null, null, null) = 'not_available';
+  assert (select row(e.status, e.activation_key_hash) is not distinct from row('revoked', null::text) from public.entitlements e where e.id = g);
+  assert (select string_agg(e.action, ',' order by e.created_at, e.action) from public.admin_audit_events e where e.target_id = g and e.admin_auth_user_id = a)
+    is not null and (select count(*) from public.admin_audit_events e where e.target_id = g and e.action in
+      ('premium_gift.created', 'activation_key.replaced', 'entitlement.revoked')) = 3;
+
+  -- Expiré : ni prolongé ni remplacé ; seule une restauration restitue un remplacement antérieur.
+  perform c5_bench.issue(a, gen_random_uuid(), late, 'expirée', at => now() - interval '2 years', incident => gen_random_uuid());
+  assert public.admin_premium_key_change_v1(late, a, false, c5_bench.h('expirée'), c5_bench.h('expirée-2'), null) = 'not_available';
+  assert public.admin_premium_key_change_v1(late, a, false, c5_bench.h('expirée'), c5_bench.h('expirée-2'), gen_random_uuid()) = 'replaced';
+  assert (select r.expires_at < now() from heritage_hh1.rights r where r.id = late);
+
+  -- Une carte vendue reste intouchable tant que son circuit est fermé.
+  update heritage_hh1.gate set enabled = true;
+  perform heritage_hh1.reserve(paid, paid, paid, 'issue', jsonb_build_object('operationId', paid, 'rightId', paid, 'authorizationId', paid,
+    'actorId', a, 'kind', 'issue', 'origin', 'paid_gift', 'provenanceRef', paid, 'offerId', 'intemporel', 'policyVersion', 1), c5_bench.h('vendue'));
+  perform heritage_hh1.project(paid, 1, c5_bench.h('preuve vendue'), true, x - interval '1 year', ((x - interval '1 year') at time zone 'UTC' + interval '24 months') at time zone 'UTC');
+  update heritage_hh1.gate set enabled = false;
+  assert public.admin_premium_key_change_v1(paid, a, true, null, null, null) = 'not_available';
+  assert public.admin_premium_key_change_v1(paid, a, false, c5_bench.h('vendue'), c5_bench.h('vendue-2'), null) = 'not_available';
+  assert public.read_gift_issue_v1(paid) is null;
+
+  -- Clé historique : mêmes fonctions, mêmes réponses qu'avant.
+  h := s2_bench.key_id(c5_bench.h('historique'));
+  assert public.admin_premium_key_change_v1(h, a, false, c5_bench.h('x'), c5_bench.h('y'), null) = 'key_mismatch';
+  assert public.admin_premium_key_change_v1(h, a, false, c5_bench.h('historique'), c5_bench.h('historique-2'), null) = 'replaced';
+  assert public.admin_premium_key_change_v1(h, a, false, c5_bench.h('historique-2'), null, null) = 'invalidated';
+  assert public.admin_premium_key_change_v1(h, a, true, null, null, null) = 'revoked';
+  assert public.admin_premium_key_change_v1(gen_random_uuid(), a, true, null, null, null) = 'not_found';
+  raise notice 'PASS clé perdue remplacée, cadeau révoqué, échéance inchangée, clés vendues intouchables, clés historiques inchangées';
 end $$;
 
 -- Utilisation par le moteur existant : nouvel hommage, conversion, retenue, expiration.
 do $$
 declare
   a uuid := gen_random_uuid(); o uuid := s2_bench.owner_id(); o2 uuid := s2_bench.owner_id(); m uuid := gen_random_uuid(); f uuid;
-  before jsonb := c5_bench.sales(); ids uuid[]; r jsonb; p jsonb; k text; n jsonb; i integer;
+  before jsonb := c5_bench.sales(); ids uuid[]; r jsonb; p jsonb; p0 jsonb := public.admin_gifts_read_v1(1, 0); k text; n jsonb; i integer;
 begin
   update public.admin_notification_settings set started_at = clock_timestamp() - interval '1 hour';
   foreach k in array array['new', 'conv', 'held', 'late', 'free'] loop
-    ids := ids || (public.admin_gift_issue_v1(a, gen_random_uuid(), 'intemporel', c5_bench.h(k))->>'giftId')::uuid;
+    ids := ids || gen_random_uuid();
+    perform c5_bench.issue(a, gen_random_uuid(), ids[array_length(ids, 1)], k);
   end loop;
   r := s2_bench.activate(gen_random_uuid(), ids[1], c5_bench.h('new'), o, m);
   assert r->>'kind' = 'consumed' and (r->>'memorial_id')::uuid = m, r::text;
@@ -98,12 +167,13 @@ begin
   assert s2_bench.activate(gen_random_uuid(), ids[4], c5_bench.h('late'), o, gen_random_uuid())->>'reason' = 'activation_key_expired';
 
   p := public.admin_gifts_read_v1(50, 0);
-  assert p @> '{"open":true,"created":6,"used":3,"available":2,"expired":1,"revoked":0}', p::text;
+  assert (select jsonb_object_agg(c, (p->>c)::integer - (p0->>c)::integer) from unnest(array['created', 'used', 'available', 'expired', 'revoked']) c)
+    = '{"created":5,"used":3,"available":1,"expired":1,"revoked":0}', p::text;
   assert (select string_agg((x->>'status') || ':' || coalesce(x->'memorial'->>'id', '-'), ',' order by array_position(ids, (x->>'id')::uuid))
     from jsonb_array_elements(p->'items') x where (x->>'id')::uuid = any(ids))
     = format('redeemed:%s,redeemed:%s,held:%s,expired:-,available:-', m, f, f);
   assert p::text !~ '[0-9a-f]{64}' and p::text !~ '@' and p::text !~ 'HH1-';
-  assert (select array_agg(x.v->>'id' order by i.n, x.pos) from (values (0), (2), (4)) i(n),
+  assert (select array_agg(x.v->>'id' order by i.n, x.pos) from generate_series(0, 48, 2) i(n),
     jsonb_array_elements(public.admin_gifts_read_v1(2, i.n)->'items') with ordinality x(v, pos))
     = (select array_agg(x.v->>'id' order by x.pos) from jsonb_array_elements(p->'items') with ordinality x(v, pos));
 
@@ -115,7 +185,8 @@ begin
   assert not exists (select from jsonb_array_elements(n) x where x->>'kind' = 'purchase' or x::text ~ '[0-9a-f]{64}');
   assert not exists (select from public.memorial_access_events e where e.source = 'direct_payment' and e.memorial_id in (m, f));
 
-  -- Les protections HH1 restent entières.
+  -- Un cadeau utilisé n'est plus administrable ; les anciens accès directs restent refusés.
+  assert public.admin_premium_key_change_v1(ids[1], a, true, null, null, null) = 'not_available';
   begin perform public.admin_revoke_entitlement(ids[5], a); assert false;
   exception when sqlstate 'HH409' then null; end;
   begin perform public.admin_mutate_activation_key(ids[5], a, c5_bench.h('free'), c5_bench.h('autre')); assert false;

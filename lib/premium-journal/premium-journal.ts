@@ -156,6 +156,21 @@ export type GrantIntent = {
   requestedAt: string;
 };
 
+/** Intention d'offrir un cadeau Premium (clé HH1), écrite AVANT l'appel au moteur. Immuable ; empreinte seule, jamais la clé. */
+export type GiftIntent = {
+  version: 1;
+  kind: "gift-intent";
+  operationId: string;
+  giftId: string;
+  adminUserId: string;
+  offerId: string;
+  keyHash: string;
+  requestedAt: string;
+};
+
+/** Cadeau émis par le moteur : dates et version de politique d'origine, à restituer telles quelles. Immuable. */
+export type GiftEntry = { version: 1; kind: "gift"; giftId: string; policyVersion: number; at: string; expiresAt: string };
+
 /** Échéance d'origine d'un hommage complet, écrite quand elle commence. Immuable. */
 export type TermEntry = { version: 1; kind: "term"; memorialId: string; term: PremiumTerm };
 
@@ -214,17 +229,25 @@ export function activationMemorialId(operationId: string): string {
   return asUuid(sha256(`heritage-premium-journal-v1:activation-memorial:${operationId}`));
 }
 
+/** Droit créé par un cadeau : dérivé de la demande, deux envois de la même demande désignent le même cadeau. */
+export function giftRightId(operationId: string): string {
+  if (!uuid.test(operationId)) throw new JournalArgumentError("operation");
+  return asUuid(sha256(`heritage-premium-journal-v1:gift:${operationId}`));
+}
+
 export const claimKeyPath = (entitlementId: string) => `key/${entitlementId}`;
 export const neutralizedPath = (operationId: string) => `neutralized/${operationId}`;
 export const grantPath = (source: GrantSource, externalReference: string) =>
   `grant/${source}/${sha256(externalReference)}`;
 export const grantIntentPath = (adminOp: string) => `grant-intent/admin/${adminOp}`;
+export const giftIntentPath = (operationId: string) => `gift-intent/${operationId}`;
+export const giftPath = (giftId: string) => `gift/${giftId}`;
 export const termPath = (memorialId: string) => `term/${memorialId}`;
 export const adminGrantReference = (adminOp: string) => `admin:${adminOp}`;
 /** Index par jour : retrouve le travail récent à reprendre ou à vérifier. */
-export const dayIndexPath = (day: string, kind: "key" | "grant" | "intent" | "term", id: string) => `day/${day}/${kind}/${id}`;
+export const dayIndexPath = (day: string, kind: "key" | "grant" | "intent" | "gift" | "term", id: string) => `day/${day}/${kind}/${id}`;
 
-export const encodeEntry = (value: KeyClaim | GrantEntry | GrantIntent | TermEntry) => canonicalJson(value);
+export const encodeEntry = (value: KeyClaim | GrantEntry | GrantIntent | GiftIntent | GiftEntry | TermEntry) => canonicalJson(value);
 
 export function assertTerm(term: unknown): asserts term is PremiumTerm | null {
   if (term === null) return;
@@ -309,6 +332,22 @@ export function decodeIntent(text: string): GrantIntent {
       !uuid.test(value.memorialId) || !uuid.test(value.ownerId) || !label.test(value.reason) || !isIso(value.requestedAt)) {
     throw new Error("premium journal: unreadable grant intent");
   }
+  return value;
+}
+
+export function decodeGiftIntent(text: string): GiftIntent {
+  const value = JSON.parse(text) as GiftIntent;
+  if (value?.version !== 1 || value.kind !== "gift-intent" || !uuid.test(value.operationId) || !uuid.test(value.adminUserId) ||
+      value.giftId !== giftRightId(value.operationId) || !label.test(value.offerId) || !hex64.test(value.keyHash) || !isIso(value.requestedAt)) {
+    throw new Error("premium journal: unreadable gift intent");
+  }
+  return value;
+}
+
+export function decodeGift(text: string): GiftEntry {
+  const value = JSON.parse(text) as GiftEntry;
+  if (value?.version !== 1 || value.kind !== "gift" || !uuid.test(value.giftId) || !Number.isSafeInteger(value.policyVersion) ||
+      !isIso(value.at) || !isIso(value.expiresAt)) throw new Error("premium journal: unreadable gift entry");
   return value;
 }
 

@@ -6,7 +6,6 @@
 .message { composes: message from "../page.module.css"; }
 .table { composes: table from "../hommages/page.module.css"; }
 .badge { composes: badge from "../hommages/page.module.css"; }
-.cardOnly { composes: cardOnly from "../hommages/page.module.css"; }
 .pagination { composes: pagination from "../hommages/page.module.css"; }
 
 .flow h2 {
@@ -107,6 +106,38 @@
 .actions button.secondary {
   background: var(--admin-surface);
   color: var(--admin-accent);
+}
+
+.actions button.danger {
+  border-color: #8c2b1f;
+  background: var(--admin-surface);
+  color: #8c2b1f;
+}
+
+.manage {
+  min-block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--admin-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dialog {
+  inline-size: min(36rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+  color: inherit;
+}
+
+.dialog::backdrop {
+  background: rgb(20 28 38 / 55%);
 }
 
 .actions button:disabled {

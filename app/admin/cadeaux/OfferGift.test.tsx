@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateGiftOutcome } from "@/lib/admin/premium-gifts";
 
 const mocks = vi.hoisted(() => ({ offerPremiumGiftAction: vi.fn(), refresh: vi.fn() }));
-vi.mock("./actions", () => ({ offerPremiumGiftAction: mocks.offerPremiumGiftAction }));
+vi.mock("./actions", () => ({ offerPremiumGiftAction: mocks.offerPremiumGiftAction, changePremiumGiftAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 
 const { OfferGift } = await import("./OfferGift");

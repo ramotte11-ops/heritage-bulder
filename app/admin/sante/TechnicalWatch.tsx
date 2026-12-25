@@ -1,7 +1,7 @@
 import { SERVICES } from "@/lib/admin/services-health";
 import { isOpen, pulseOf, WATCH_INTERVAL_MINUTES, type MailStatus, type TechnicalIncident, type WatchState } from "@/lib/admin/technical-watch";
 import { loadTechnicalWatch } from "@/lib/admin/technical-watch-session";
-import { formatParisDate } from "../_components/format-date";
+import { formatDate } from "../_components/format-date";
 import styles from "./page.module.css";
 
 /** Mission 12-C.4-B — what the scheduled watch last recorded, and whether it is still alive. */
@@ -29,9 +29,9 @@ function Incident({ incident: { service, vigilanceAt, incidentAt, closedAt, outc
       <h3>{LEVELS[level]} : {SERVICES[service].name}</h3>
       <p>{explanation}</p>
       <p className={styles.muted}>
-        Détecté le <time dateTime={detectedAt}>{formatParisDate(detectedAt)}</time>.{" "}
+        Détecté le <time dateTime={detectedAt}>{formatDate(detectedAt)}</time>.{" "}
         {closedAt
-          ? <>{outcome === "resolved" ? "Résolu le" : "Service désactivé le"} <time dateTime={closedAt}>{formatParisDate(closedAt)}</time>.</>
+          ? <>{outcome === "resolved" ? "Résolu le" : "Service désactivé le"} <time dateTime={closedAt}>{formatDate(closedAt)}</time>.</>
           : <>À contacter : {SERVICES[service].contact}.</>}
       </p>
     </li>
@@ -50,7 +50,7 @@ function Running({ state, now }: { state: WatchState; now: Date }) {
         {silent
           ? "La surveillance automatique ne fonctionne plus : aucune alerte ne peut vous parvenir. Contactez le Chef 12."
           : `HERITAGE se contrôle toutes les ${WATCH_INTERVAL_MINUTES} minutes.`}{" "}
-        Dernier passage le <time dateTime={checkedAt}>{formatParisDate(checkedAt)}</time>.
+        Dernier passage le <time dateTime={checkedAt}>{formatDate(checkedAt)}</time>.
       </p>
       {silent ? null : <p className={mail === "incomplete" || mail === "failing" ? styles.warning : undefined}>{MAIL[mail]}</p>}
       {open.length === 0

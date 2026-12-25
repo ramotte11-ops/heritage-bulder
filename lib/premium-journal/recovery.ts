@@ -17,8 +17,9 @@ import { adminGrant, advanceMaintenance, journalGrant } from "./admin-actions";
 import {
   advanceClaim, expectedMemorial, identityMatches, load, neutralization, type EngineDate, type EntitlementState, type KeyConsumptionDeps,
 } from "./key-consumption";
+import { completeGift, giftEntry, sameGift } from "./gift-issue";
 import {
-  adminGrantReference, canonicalJson, createOnce, decodeGrant, decodeIntent, decodeTerm, grantPath, isJournalUuid,
+  adminGrantReference, canonicalJson, createOnce, decodeGift, decodeGiftIntent, decodeGrant, decodeIntent, decodeTerm, encodeEntry, giftPath, grantPath, isJournalUuid,
   readStrong, sameInstant, sameTerm, utcDay, type PremiumTerm,
 } from "./premium-journal";
 
@@ -69,9 +70,9 @@ async function restoreTerm(deps: KeyConsumptionDeps, mode: RecoveryMode, path: s
 }
 
 /** Réapplique un remplacement ou une invalidation effacé, par la fonction admin existante (incident seulement). */
-async function reapplyRekey(deps: KeyConsumptionDeps, entitlementId: string, adminUserId: string, state: EntitlementState,
-  keyHash: string | null): Promise<string> {
-  return deps.engine.mutateKey(entitlementId, adminUserId, state.activationKeyHash, keyHash);
+async function reapplyRekey(deps: KeyConsumptionDeps, mode: IncidentMode, entitlementId: string, adminUserId: string,
+  state: EntitlementState, keyHash: string | null): Promise<string> {
+  return deps.engine.mutateKey(entitlementId, adminUserId, state.activationKeyHash, keyHash, mode.incident);
 }
 
 async function recoverKey(deps: KeyConsumptionDeps, mode: RecoveryMode, path: string, report: RecoveryReport): Promise<void> {
@@ -98,7 +99,7 @@ async function recoverKey(deps: KeyConsumptionDeps, mode: RecoveryMode, path: st
       report.anomalies.push({ path, reason: "journaled key replacement absent in the engine" });
       return;
     }
-    const outcome = await reapplyRekey(deps, entitlementId, guard.adminUserId, state, guard.keyHash);
+    const outcome = await reapplyRekey(deps, mode, entitlementId, guard.adminUserId, state, guard.keyHash);
     if (outcome === "replaced" || outcome === "invalidated") report.restored.push(`${path}#guard`);
     else report.anomalies.push({ path, reason: `journaled key replacement not restored (${outcome})` });
     return;
@@ -120,7 +121,7 @@ async function recoverKey(deps: KeyConsumptionDeps, mode: RecoveryMode, path: st
       // Une consommation faite avec une clé remplaçante exige d'abord le remplacement effacé.
       const guard = claim.guard;
       if (guard !== undefined && state?.status === "available" && state.activationKeyHash !== guard.keyHash) {
-        const rekeyed = await reapplyRekey(deps, entitlementId, guard.adminUserId, state, guard.keyHash);
+        const rekeyed = await reapplyRekey(deps, mode, entitlementId, guard.adminUserId, state, guard.keyHash);
         if (rekeyed !== "replaced" && rekeyed !== "invalidated") {
           report.anomalies.push({ path, reason: `journaled key replacement not restored (${rekeyed})` });
           return;
@@ -147,9 +148,39 @@ async function recoverKey(deps: KeyConsumptionDeps, mode: RecoveryMode, path: st
   }
   const outcome = claim.state === "revoked"
     ? await deps.engine.revokeEntitlement(entitlementId, claim.adminUserId)
-    : await reapplyRekey(deps, entitlementId, claim.adminUserId, state, claim.keyHash);
+    : await reapplyRekey(deps, mode, entitlementId, claim.adminUserId, state, claim.keyHash);
   if (["revoked", "replaced", "invalidated"].includes(outcome)) report.restored.push(path);
   else report.anomalies.push({ path, reason: `journaled admin action not restored (${outcome})` });
+}
+
+/**
+ * Cadeau Premium. Sans preuve d'émission : la demande est menée à son terme à
+ * l'horloge du moteur (sa clé n'a jamais été remise ; elle se remplace). Avec
+ * preuve : le cadeau doit exister à l'identique ; une restauration le recrée
+ * avec ses dates d'origine, AVANT les actions et l'utilisation de sa clé.
+ */
+async function recoverGift(deps: KeyConsumptionDeps, mode: RecoveryMode, path: string, report: RecoveryReport): Promise<void> {
+  const stored = await readStrong(deps.store, path);
+  if (stored === null) return;
+  const intent = decodeGiftIntent(stored.data);
+  const proof = await readStrong(deps.store, giftPath(intent.giftId));
+  if (proof === null) {
+    const { status, ...rest } = await completeGift(deps, intent);
+    resumedWith(report, path, { status, ...rest });
+    return;
+  }
+  const entry = decodeGift(proof.data);
+  let issued = await deps.engine.readGift(intent.giftId);
+  if (issued === null && mode.kind === "incident") {
+    const result = await deps.engine.issueGift(intent, entry.policyVersion, datedAt(mode, entry.at));
+    if (result !== "conflict") {
+      issued = result;
+      report.restored.push(path);
+    }
+  }
+  if (issued === null || !sameGift(intent, issued) || encodeEntry(giftEntry(issued)) !== encodeEntry(entry)) {
+    report.anomalies.push({ path, reason: "journaled gift absent or different in the engine" });
+  }
 }
 
 async function recoverGrant(deps: KeyConsumptionDeps, mode: RecoveryMode, path: string, report: RecoveryReport): Promise<void> {
@@ -201,7 +232,8 @@ async function recoverTermEntry(deps: KeyConsumptionDeps, mode: RecoveryMode, pa
 /** Traite une entrée du journal ; une erreur de lecture ou du moteur la laisse à reprendre. */
 export async function recoverEntry(deps: KeyConsumptionDeps, mode: RecoveryMode, path: string, report: RecoveryReport): Promise<void> {
   try {
-    if (path.startsWith("key/")) await recoverKey(deps, mode, path, report);
+    if (path.startsWith("gift-intent/")) await recoverGift(deps, mode, path, report);
+    else if (path.startsWith("key/")) await recoverKey(deps, mode, path, report);
     else if (path.startsWith("grant-intent/")) await recoverIntent(deps, mode, path, report);
     else if (path.startsWith("grant/")) await recoverGrant(deps, mode, path, report);
     else if (path.startsWith("term/")) await recoverTermEntry(deps, mode, path, report);
@@ -216,8 +248,8 @@ function dedupe(report: RecoveryReport): RecoveryReport {
     anomalies: unique(report.anomalies), unresolved: unique(report.unresolved) };
 }
 
-/** Ordre de restitution : consommations et actions de clé, intentions, attributions, puis échéances. */
-export const fullRecoveryPrefixes = ["key/", "grant-intent/", "grant/", "term/"] as const;
+/** Ordre de restitution : cadeaux émis, consommations et actions de clé, intentions, attributions, puis échéances. */
+export const fullRecoveryPrefixes = ["gift-intent/", "key/", "grant-intent/", "grant/", "term/"] as const;
 const rank = (path: string) => fullRecoveryPrefixes.findIndex((p) => path.startsWith(p));
 const byPrefixOrder = (a: string, b: string) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
 

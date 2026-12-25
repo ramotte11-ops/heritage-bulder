@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import styles from "../accueil/page.module.css";
+import { LinkPending } from "./LinkPending";
 import { BellPictogram, NotificationBell, NotificationBellLoading } from "./NotificationBell";
 
 const pictograms = {
@@ -73,6 +74,7 @@ export function AdminShell({
             <Link key={href} href={href} aria-current={current === href ? "page" : undefined} prefetch={false}>
               {icon}
               <span>{label}</span>
+              <LinkPending />
             </Link>
           ))}
         </nav>

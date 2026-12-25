@@ -177,9 +177,7 @@ const SERVER_ONLY_MODULES = [
   "lib/adapters/supabase/admin-audit-repository.ts",
   "lib/integration/etsy/oauth-cookies.ts",
   "lib/integration/etsy/claim-by-etsy-identity.ts",
-  "lib/integration/etsy/provision-order-for-support.ts",
   "lib/integration/etsy/etsy-session.ts",
-  "lib/integration/etsy/support-session.ts",
   // Mission 033: wires Mission 030's media primitives to the
   // service-role client (see its own docstring) — the same shape as
   // etsy-session.ts/admin-session.ts above. A client can only ever

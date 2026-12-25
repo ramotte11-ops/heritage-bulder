@@ -205,6 +205,13 @@ export function journaledAdminEntitlementRepository(base: AdminEntitlementReposi
 }
 
 // ---------------------------------------------------------------------------
+// Cadeaux Premium
+
+/** Sans journal en service, aucun cadeau n'est créé, remplacé ni révoqué. */
+export const giftJournal = async (gate: JournalGate | null): Promise<KeyConsumptionDeps | null> => (gate ? usable(gate) : null);
+export { changeGift, issueGift } from "./gift-issue";
+
+// ---------------------------------------------------------------------------
 // Stripe et première publication
 
 /**

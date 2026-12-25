@@ -11,19 +11,6 @@ export class SupabaseAdminGiftRepository {
     return parseGiftPage(data, page);
   }
 
-  async issue(gift: { adminAuthUserId: string; operationId: string; offerId: string; keyHash: string }): Promise<
-    { outcome: "created"; expiresAt: string } | { outcome: "already_created" | "closed" | "conflict" }
-  > {
-    const { data, error } = await this.client.rpc("admin_gift_issue_v1", {
-      p_admin_auth_user_id: gift.adminAuthUserId, p_operation_id: gift.operationId, p_offer_id: gift.offerId, p_key_hash: gift.keyHash,
-    });
-    if (error) throw error;
-    const { outcome, expiresAt } = (data ?? {}) as { outcome?: unknown; expiresAt?: unknown };
-    if (outcome === "created" && typeof expiresAt === "string") return { outcome, expiresAt };
-    if (outcome === "already_created" || outcome === "closed" || outcome === "conflict") return { outcome };
-    throw new Error("unexpected premium gift answer");
-  }
-
   /** `false` on a database without this function: it cannot have issued any gift. */
   async isManagedRight(entitlementId: string): Promise<boolean> {
     const { data, error } = await this.client.rpc("admin_right_is_managed_v1", { p_entitlement_id: entitlementId });

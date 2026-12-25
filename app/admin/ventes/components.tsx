@@ -84,7 +84,7 @@ export function QueryForm({ section, query }: { section: "overview" | ListSectio
         <button type="submit">{section === "overview" ? "Afficher la période" : "Appliquer les filtres"}</button>
         <a href={salesPath(section)}>Réinitialiser</a>
       </div>
-      <p className={styles.note}>Les dates du filtre sont en UTC.</p>
+      <p className={styles.note}>Les jours sont comptés à l’heure de Paris.</p>
     </form>
   );
 }

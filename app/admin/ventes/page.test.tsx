@@ -88,7 +88,7 @@ describe("consultations Ventes", () => {
     } });
     const markup = renderToStaticMarkup(await AdminSalesPage({ searchParams }));
     expect(runtime.summary).toHaveBeenCalledWith(context, {
-      from: "2026-10-25T00:00:00.000Z", to: "2026-10-27T00:00:00.000Z",
+      from: "2026-10-24T22:00:00.000Z", to: "2026-10-26T23:00:00.000Z",
     });
     expect(markup).toContain("Flux en EUR");
     expect(markup).toContain("Flux en USD");
@@ -121,6 +121,9 @@ describe("consultations Ventes", () => {
   it("refuse les dates normalisées à tort, les périodes excessives et les filtres répétés", async () => {
     expect(salesQuery({ du: "2026-02-31", au: "2026-03-05" })).toBeNull();
     expect(salesQuery({ du: "2026-01-01", au: "2027-01-02" })).toBeNull();
+    // Jours de Paris : 23 h ou 25 h aux changements d'heure, et « aujourd'hui » dès minuit à Paris.
+    expect(salesQuery({ du: "2026-03-29", au: "2026-03-29" })?.period).toEqual({ from: "2026-03-28T23:00:00.000Z", to: "2026-03-29T22:00:00.000Z" });
+    expect(salesQuery({}, undefined, new Date("2026-06-30T22:30:00Z"))?.values).toMatchObject({ du: "2026-06-02", au: "2026-07-01" });
     expect(salesQuery({ ...period, apres: after }, "commandes")).toBeNull();
     const markup = renderToStaticMarkup(await OrderList({ searchParams: Promise.resolve({
       ...period, paiement: ["paid", "processing"],

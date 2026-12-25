@@ -6735,7 +6735,9 @@ echo "== S2-B: independent Premium journal engine and recovery =="
   S2B_DB_NAME="heritage_s2b_test"
   $PSQL -d postgres -c "create database $S2B_DB_NAME template $STANDINS_DB;"
   DB="$PSQL -d $S2B_DB_NAME"
+  C5_ENGINE="select md5(string_agg(pg_get_functiondef(oid) || coalesce(proacl::text, ''), '' order by proname, oid)) from pg_proc where (pronamespace = 'heritage_hh1'::regnamespace and proname <> 'writes_open') or proname in ('consume_activation_key_v2', 'admin_revoke_entitlement', 'admin_mutate_activation_key');"
   for f in "$MIGRATIONS_DIR"/*.sql; do
+    case "$f" in *_chef12_gifts_s2.sql) C5_BEFORE="$($DB -Atc "$C5_ENGINE")";; esac
     if ! $DB -f "$f" >"$PGDATA_DIR/s2b-migration.log" 2>&1; then
       cat "$PGDATA_DIR/s2b-migration.log"
       exit 1
