@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** UX-H — the trial's reading and its one confirmation, on the server. */
 const m = vi.hoisted(() => ({
-  authorizeMemorialForRequest: vi.fn(), load: vi.fn(), commitDraft: vi.fn(), commitArtisticIdentity: vi.fn(), resolvePhoto: vi.fn(),
+  authorizeMemorialForRequest: vi.fn(), load: vi.fn(), commitDraft: vi.fn(), commitArtisticIdentity: vi.fn(), commitConfirmation: vi.fn(), resolvePhoto: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/heritage-session", () => ({
@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase/server-client", () => ({ createServerSupabaseClient: vi.
 vi.mock("@/lib/media/server-media-engine", () => ({ createServerMediaEngineDeps: () => ({}) }));
 vi.mock("@/lib/builder/guided-flow/resolve-hero-crop-step", () => ({ resolveHeroCropStepData: m.resolvePhoto }));
 vi.mock("@/lib/adapters/supabase/memorial-edit-repository", () => ({
-  createSupabaseMemorialEditRepository: () => ({ load: m.load, commitDraft: m.commitDraft, commitArtisticIdentity: m.commitArtisticIdentity }),
+  createSupabaseMemorialEditRepository: () => ({ load: m.load, commitDraft: m.commitDraft, commitArtisticIdentity: m.commitArtisticIdentity, commitArtisticConfirmation: m.commitConfirmation }),
 }));
 
 const { confirmArtisticTrialAction, loadArtisticTrialAction } = await import("./artistic-trial-actions");
@@ -33,15 +33,18 @@ const CONTENT = {
   guidedFlow: { T04: { status: "skipped" }, T05: { status: "completed" }, T06: { status: "completed" }, T07: { status: "completed" } },
 };
 let stored: Record<string, unknown>;
+let draftRevision: number;
 const request = (over = {}) => ({ expected: STORED, choice: EPURE, crops: {}, completesReveal: false, ...over }) as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
   stored = { ...STORED };
+  draftRevision = 4;
   m.authorizeMemorialForRequest.mockResolvedValue({ status: "granted", ownerId: "owner-a", memorialId: "memorial-a" });
-  m.load.mockImplementation(async () => ({ status: "draft", firstPublishedAt: null, language: "fr", ...stored, draft: { content: CONTENT, updatedAt: "t", revision: 4 } }));
+  m.load.mockImplementation(async () => ({ status: "draft", firstPublishedAt: null, language: "fr", ...stored, draft: { content: CONTENT, updatedAt: "t", revision: draftRevision } }));
   m.commitArtisticIdentity.mockImplementation(async ({ value }) => { stored = { ...value }; });
-  m.commitDraft.mockResolvedValue({ updatedAt: "t2", revision: 5 });
+  // The database's one transaction: both, or neither.
+  m.commitConfirmation.mockImplementation(async ({ value }) => { stored = { ...value }; draftRevision += 1; return { updatedAt: "t2", revision: draftRevision }; });
   m.resolvePhoto.mockResolvedValue({ media: { id: MEDIA_ID, purpose: "hero", status: "ready" }, readUrl: "https://storage.test/signed" });
 });
 
@@ -84,8 +87,8 @@ describe("confirmArtisticTrialAction", () => {
 
   it("from the reveal: identity, T08 and Épure's prepositioning, the other framing and the photo kept", async () => {
     await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).resolves.toEqual({ status: "saved", updatedAt: "t2", revision: 5 });
-    const [write] = m.commitDraft.mock.calls[0];
-    expect(write).toMatchObject({ expectedRevision: 4 });
+    const [write] = m.commitConfirmation.mock.calls[0];
+    expect(write).toMatchObject({ expectedRevision: 4, expected: STORED, value: EPURE, memorialId: "memorial-a", ownerId: "owner-a" });
     expect(write.content).toMatchObject({
       hero: { photo: { mediaId: MEDIA_ID, crop: NEUTRAL, cropsBySkin: { epure: EPURE_DEFAULT_HERO_CROP } } },
       guidedFlow: { T08: { status: "completed" } },
@@ -95,15 +98,18 @@ describe("confirmArtisticTrialAction", () => {
   it("does not complete the reveal when the photo is no longer usable", async () => {
     m.resolvePhoto.mockResolvedValue(null);
     await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).rejects.toThrow("reveal");
+    expect(m.commitConfirmation).not.toHaveBeenCalled();
     expect(m.commitArtisticIdentity).not.toHaveBeenCalled();
   });
 
   it("records an adjusted framing alone, and refuses an invalid one", async () => {
     await expect(confirmArtisticTrialAction("m", request({ choice: STORED, crops: { intemporel: CROP } }), 4)).resolves.toMatchObject({ revision: 5 });
-    expect(m.commitDraft.mock.calls[0][0].content).toMatchObject({ hero: { photo: { crop: CROP } } });
-    m.commitDraft.mockClear();
-    await expect(confirmArtisticTrialAction("m", request({ crops: { intemporel: { focalX: 9, focalY: 0, zoom: -1 } } }), 4)).rejects.toThrow();
-    expect(m.commitDraft).not.toHaveBeenCalled();
+    expect(m.commitConfirmation.mock.calls[0][0]).toMatchObject({
+      expected: STORED, value: STORED, content: { hero: { photo: { crop: CROP } } }, mutationTargets: ["content.hero.photo.crop"],
+    });
+    m.commitConfirmation.mockClear();
+    await expect(confirmArtisticTrialAction("m", request({ crops: { intemporel: { focalX: 9, focalY: 0, zoom: -1 } } }), 5)).rejects.toThrow();
+    expect(m.commitConfirmation).not.toHaveBeenCalled();
     expect(stored).toEqual(STORED);
   });
 
@@ -114,30 +120,32 @@ describe("confirmArtisticTrialAction", () => {
     for (const over of [{}, { completesReveal: true }]) {
       await expect(confirmArtisticTrialAction("m", request(over), 4)).resolves.toEqual({ status: "conflict", on: "identity" });
     }
+    expect(m.commitConfirmation).not.toHaveBeenCalled();
+  });
+
+  it("one transaction: no second write, nothing to undo, and the same request can be repeated", async () => {
+    m.commitConfirmation.mockRejectedValueOnce(new Error("network"));
+    await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).rejects.toThrow("network");
+    expect(stored).toEqual(STORED);
+    await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).resolves.toMatchObject({ status: "saved", revision: 5 });
+    expect(stored).toEqual(EPURE);
+    expect(m.commitConfirmation).toHaveBeenCalledTimes(2);
+    expect(m.commitArtisticIdentity).not.toHaveBeenCalled();
     expect(m.commitDraft).not.toHaveBeenCalled();
   });
 
-  it("puts the identity back when the content does not go through; the same request can then be repeated", async () => {
-    m.commitDraft.mockRejectedValueOnce(new Error("network"));
-    await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).rejects.toThrow("network");
-    expect(stored).toEqual(STORED);
-    m.commitDraft.mockRejectedValueOnce(new MemorialEditConflictError());
+  it("a conflict found by the transaction names what moved", async () => {
+    m.commitConfirmation.mockImplementationOnce(async () => { draftRevision = 5; throw new MemorialEditConflictError(); });
     await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).resolves.toEqual({ status: "conflict", on: "draft" });
-    expect(stored).toEqual(STORED);
-    await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).resolves.toMatchObject({ status: "saved" });
-    expect(stored).toEqual(EPURE);
+    draftRevision = 4;
+    m.commitConfirmation.mockImplementationOnce(async () => { stored = { ...STORED, artisticUniverse: "juif" }; throw new MemorialEditConflictError(); });
+    await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).resolves.toEqual({ status: "conflict", on: "identity" });
   });
 
-  it("double failure: neither « saved » nor a plain conflict, so the screen reads what is stored", async () => {
-    for (const refusal of [new Error("network"), new MemorialEditConflictError()]) {
-      stored = { ...STORED };
-      m.commitDraft.mockRejectedValueOnce(refusal);
-      m.commitArtisticIdentity
-        .mockImplementationOnce(async ({ value }) => { stored = { ...value }; })
-        .mockRejectedValueOnce(new Error("network"));
-      await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).rejects.toThrow("unverified");
-      await expect(loadArtisticTrialAction("m")).resolves.toMatchObject({ stored: EPURE, revision: 4 });
-    }
+  it("an answer lost after the write: repeating it never writes twice", async () => {
+    await confirmArtisticTrialAction("m", request({ completesReveal: true }), 4);
+    await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).resolves.toEqual({ status: "conflict", on: "draft" });
+    expect(m.commitConfirmation).toHaveBeenCalledOnce();
   });
 
   it("refuses another family and a malformed revision", async () => {

@@ -46,7 +46,8 @@ export function StyleDialog({
     document.body.style.overflow = "hidden";
     if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // A dialog of its own above (the enlarged Hero) answers first.
+      if (event.key !== "Escape" || dialog.current?.querySelector("dialog[open]")) return;
       event.stopPropagation();
       back();
     };

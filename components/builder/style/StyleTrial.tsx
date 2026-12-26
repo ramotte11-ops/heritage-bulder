@@ -14,6 +14,7 @@ import type { HeroCropImageSize } from "@/lib/memorial/hero-crop-geometry";
 import type { HeroCrop } from "@/types/hero";
 import { DEFAULT_CROP, HeroCropTool } from "../HeroCropStep";
 import cropStyles from "../HeroCropStep.module.css";
+import { HeroEnlarge, HeroGlance } from "../HeroGlance";
 import { DraftConflictNotice } from "../DraftConflictNotice";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { TributeScope } from "../TributeScope";
@@ -96,6 +97,22 @@ export function StyleTrial({
     );
   }
 
+  const hero = (
+    <TributeScope>
+      <ArtisticHero
+        identity={shown.id}
+        skinVariant={variant}
+        hero={data.hero}
+        photo={{
+          readUrl: data.photoUrl,
+          crop: crops.intemporel,
+          ...(crops.epure === null ? {} : { cropsBySkin: { epure: crops.epure } }),
+        }}
+        language={language}
+      />
+    </TributeScope>
+  );
+
   return (
     <>
       {shown.ambiances.length > 1 && (
@@ -104,19 +121,7 @@ export function StyleTrial({
         </div>
       )}
       <div className={styles.stage} data-style-stage={shown.id} data-style-variant={variant}>
-        <TributeScope>
-          <ArtisticHero
-            identity={shown.id}
-            skinVariant={variant}
-            hero={data.hero}
-            photo={{
-              readUrl: data.photoUrl,
-              crop: crops.intemporel,
-              ...(crops.epure === null ? {} : { cropsBySkin: { epure: crops.epure } }),
-            }}
-            language={language}
-          />
-        </TributeScope>
+        <HeroGlance>{hero}</HeroGlance>
       </div>
       <div className={styles.actions}>
         {problem === "draft" && <DraftConflictNotice language={language} />}
@@ -149,20 +154,21 @@ export function StyleTrial({
             </button>
           )}
         </div>
-        {!unsure && (onAdjust !== undefined || onBrowse !== undefined) && (
-          <div className={styles.quietActions}>
-            {onAdjust !== undefined && (
-              <button type="button" className={styles.quiet} disabled={busy} onClick={onAdjust} data-style-adjust="">
-                {translate(language, "hero.revealAdjustPhoto")}
-              </button>
-            )}
-            {onBrowse !== undefined && (
-              <button type="button" className={styles.quiet} disabled={busy} onClick={onBrowse} data-style-browse="">
-                {translate(language, "style.allUniverses")}
-              </button>
-            )}
-          </div>
-        )}
+        <div className={styles.quietActions}>
+          <HeroEnlarge language={language} className={styles.quiet}>
+            {hero}
+          </HeroEnlarge>
+          {!unsure && onAdjust !== undefined && (
+            <button type="button" className={styles.quiet} disabled={busy} onClick={onAdjust} data-style-adjust="">
+              {translate(language, "hero.revealAdjustPhoto")}
+            </button>
+          )}
+          {!unsure && onBrowse !== undefined && (
+            <button type="button" className={styles.quiet} disabled={busy} onClick={onBrowse} data-style-browse="">
+              {translate(language, "style.allUniverses")}
+            </button>
+          )}
+        </div>
       </div>
     </>
   );

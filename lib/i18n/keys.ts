@@ -435,6 +435,10 @@ export const TRANSLATION_KEYS = [
   "hero.revealOtherCollection",
   "hero.revealNamedCollection",
   "hero.revealAdjustPhoto",
+  // UX-H — the whole Hero at a glance, and the same one at full width.
+  "hero.enlarge",
+  "hero.enlargedLabel",
+  "hero.wholeView",
   "hero.changeStyle",
   "hero.changeStyleCancel",
   "hero.changeStyleConfirm",

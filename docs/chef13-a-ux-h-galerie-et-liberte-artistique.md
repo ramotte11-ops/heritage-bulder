@@ -2,8 +2,8 @@
 
 « Choisir librement, essayer sans risque, changer sans rien perdre. »
 
-Socle : Phase 1.5 et contrat de persistance 13-B.02 (`b0befad`). Aucune migration, aucun asset, aucune
-dépendance ajoutés. Ce document décrit ce que le code fait et ce qui reste à recetter ; il n'ouvre aucun univers.
+Socle : Phase 1.5 et contrat de persistance 13-B.02 (`b0befad`). Une migration additive
+(`chef13-a-ux-h-confirmation-atomique.md`), aucun asset, aucune dépendance ajoutés. Ce document décrit ce que le code fait et ce qui reste à recetter ; il n'ouvre aucun univers.
 
 ## 1. Architecture : un seul studio
 
@@ -16,6 +16,7 @@ components/builder/style/
   StyleTrial.tsx             essai personnalisé, « Ajuster la photo »
   StyleMenu.tsx, StyleEntry.tsx, StyleOptions.tsx    « Mon style »
   use-reveal-invitation.ts   le moment de l'invitation
+components/builder/HeroGlance.tsx   le HERO entier d'un regard, et « Agrandir »
 ```
 
 `BuilderPreviewHost` rend le studio **autour** de l'écran courant, qui n'est jamais démonté : il devient seulement
@@ -35,10 +36,8 @@ Les deux hôtes ne diffèrent que par leur port (`lib/memorial/artistic-trial-po
 `confirm()` est la seule écriture.
 
 - **Connecté** : `artistic-trial-actions.ts`. Un style seul n'écrit que l'identité. Un cadrage ajusté ou la fin de
-  « Son portrait » sont du contenu : préparés et contrôlés avant, écrits sous la révision du brouillon juste après
-  l'identité. Si cette seconde écriture échoue, l'identité précédente est remise. **Ce sont deux
-  transactions : le double échec reste ouvert**, voir `chef13-a-ux-h-confirmation-atomique.md`. L'écran relit l'état
-  enregistré avant d'affirmer un échec.
+  « Son portrait » sont du contenu : les deux sont écrits ensemble, dans une seule transaction, ou pas du tout
+  (`chef13-a-ux-h-confirmation-atomique.md`).
 - **Invité** : `confirmGuestArtisticTrial`, une seule écriture locale.
 
 ## 2. Décisions
@@ -61,6 +60,8 @@ Les deux hôtes ne diffèrent que par leur port (`lib/memorial/artistic-trial-po
    conservée (règle 13-B).
 10. **« Changer de style » (Sommaire) et la comparaison de l'aperçu** sont conservés (validé par la PO).
 
+11. **Le HERO entier d'emblée** (option A, décision PO), agrandissement facultatif : voir § 7.
+
 ## 3. Qualifier les six univers sur un poste
 
 ```bash
@@ -80,13 +81,13 @@ Un build n'a jamais cet alias, même si la variable est posée ; `config/artisti
 
 - Validation qualifiée de la calligraphie arabe.
 - Recette Safari et appareils réels (iOS, Android, lecteur d'écran).
-- Migration 13-B.02 impérativement appliquée avant la mise en ligne du code. UX-H n'en ajoute aucune.
+- Migrations 13-B.02 puis UX-H impérativement appliquées, dans cet ordre, avant la mise en ligne du code.
+- PostgREST antérieur à 16 : les refus `40001` des fonctions existantes y sont rejoués sans fin. Antérieur à UX-H ; version
+  à vérifier en réception (`chef13-a-ux-h-confirmation-atomique.md`, § 2).
+- Recette intégrée dans l'environnement de réception.
 - Réception d'UX-G en production avant la fusion des HEROES culturels.
 - REST-ART-01 : identité artistique après restauration (Chefs 10 et 14).
-- Confirmation atomique : décision 13-A / 13-B attendue avant toute mise en service.
 - Miniatures des univers : leur conception définitive revient au Chef 13-B (décision PO). L'organisation est validée.
-- Téléphone : un HERO est aussi haut que l'écran. Il se voit en entier en faisant défiler, les actions restant
-  visibles ; jamais entièrement d'un seul regard, comme sur la page publique.
 - Les directives V9.0-A06, A07 et A08 citées par l'ordre de mission ne sont pas dans le dépôt : seul l'ordre a fait foi.
 
 ## 5. Qualification locale du 26 décembre 2026
@@ -115,7 +116,7 @@ complet en 2,7 s à 1,6 Mbit/s). Mesures faites sur poste, à refaire sur appare
 La cible tactile du curseur de zoom (17 px de haut) est celle de l'outil T07 existant, laissé inchangé ; les flèches et
 le geste sur la photo restent disponibles.
 
-## 6. Complément de qualification
+## 6. Complément de qualification (`30210b6`)
 
 | Contrôle | Résultat |
 |---|---|
@@ -127,3 +128,34 @@ le geste sur la photo restent disponibles.
 
 Les suites complètes rejouées sur le SHA définitif figurent dans le rapport de livraison, jamais ici : un résultat ne
 peut pas être inscrit dans le commit qu'il qualifie.
+
+## 7. Le HERO entier d'un regard
+
+« Son portrait » et l'essai, d'où qu'il vienne, montrent le HERO complet dès l'ouverture, sans défiler, avec les
+commandes principales. `HeroGlance` lui donne toute la place que l'écran laisse. Les moteurs publics ne sont pas
+modifiés :
+
+- **Mobile** : toutes les mesures d'un HERO suivent sa largeur ; un HERO plus étroit est le même HERO.
+- **Desktop** : certains textes ont une taille fixe ; la mise en page pleine largeur est réduite d'un bloc.
+- **Téléphone couché** : le HERO à gauche sur toute la hauteur, titre et commandes à droite.
+
+« Agrandir » ouvre le même HERO à la pleine largeur de l'écran, avec défilement. « Voir en entier », Échap ou le Retour du
+navigateur ramènent à l'essai intact. Rien n'est écrit.
+
+Sur « Son portrait », titre et ambiance partagent une ligne, « Continuer » suit le HERO, et l'écran s'ouvre en haut.
+L'invitation reste seconde : elle attend que le HERO soit arrivé, puis contemplé.
+
+| Écran | HERO, Son portrait | HERO, essai |
+|---|---|---|
+| 320 × 568 | 165 × 293 | 205 × 365 |
+| 360 × 640 | 205 × 365 | 246 × 437 |
+| 375 × 667 | 221 × 392 | 261 × 464 |
+| 390 × 844 | 320 × 569 | 350 × 622 |
+| 568 × 320 | 180 × 320 | 180 × 320 |
+| 667 × 375 | 211 × 375 | 211 × 375 |
+| 844 × 390 | 219 × 390 | 219 × 390 |
+| 1280 × 720 | 914 × 514 | 988 × 556 |
+| 1440 × 900 | 1234 × 694 | 1308 × 736 |
+
+Le ratio est identique à celui du HERO en grand. La place de chaque élément s'écarte d'au plus 1,5 % de la largeur du HERO,
+sur les plus petits téléphones : le moteur du nom arrondit sa taille au pixel.

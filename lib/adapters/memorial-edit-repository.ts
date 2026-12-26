@@ -56,12 +56,21 @@ export interface ArtisticIdentityCommit {
   value: ArtisticIdentityValues;
 }
 
+/** UX-H — an identity and the draft that goes with it: both, or neither. */
+export interface ArtisticConfirmationCommit extends ArtisticIdentityCommit {
+  expectedRevision: number;
+  content: MemorialContent;
+  mutationTargets: readonly string[];
+}
+
 export interface MemorialEditRepository {
   load(memorialId: string): Promise<MemorialEditSnapshot | null>;
   isCeremonyAnnounced?(memorialId: string, ownerId: string): Promise<boolean>;
   commitDraft(input: DraftEditCommit): Promise<{ updatedAt: string; revision: number }>;
   commitConfiguration(input: ConfigurationEditCommit): Promise<void>;
   commitArtisticIdentity(input: ArtisticIdentityCommit): Promise<void>;
+  /** One transaction: a refusal of either write leaves both as they were. */
+  commitArtisticConfirmation(input: ArtisticConfirmationCommit): Promise<{ updatedAt: string; revision: number }>;
 }
 
 export class MemorialEditConflictError extends Error {

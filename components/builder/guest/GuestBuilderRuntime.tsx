@@ -518,6 +518,7 @@ export function GuestBuilderRuntime({
     offered: offeredArtisticIdentities(guestDraftSkin(draft), { ownerId: null }).map(({ id }) => id),
     stored: guestArtisticValues(draft),
     menu: isGuestHeroRevealComplete(draft) && shown !== "reveal",
+    onDevice: true,
     async load() {
       const current = draftRef.current;
       const photo = current === null ? null : await loadGuestHeroPhoto(runtime.store, current);

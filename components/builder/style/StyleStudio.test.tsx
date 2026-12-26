@@ -73,7 +73,12 @@ function show(over: Partial<Port> = {}, screenId = "phrase") {
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const stage = () => document.querySelector("[data-style-stage]");
 const tried = async (id: string) => waitFor(() => expect(stage()?.getAttribute("data-style-stage")).toBe(id));
+/** What Next gives the browser for a Server Action that threw. */
+const refusal = () => Object.assign(new Error("refused"), { digest: "1" });
 const confirmed = () => vi.mocked(port.confirm).mock.calls.map(([request]) => request);
+
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.open = false; this.dispatchEvent(new Event("close")); };
 
 beforeEach(() => { flushAll.mockReset().mockResolvedValue(undefined); onChosen.mockReset(); });
 afterEach(cleanup);
@@ -187,10 +192,43 @@ describe("« Mon style »", () => {
   });
 });
 
+describe("the whole Hero, and « Agrandir »", () => {
+  it("enlarges the tried creation in one touch and comes back to it, by the command, Escape or Back", async () => {
+    show();
+    fireEvent.change(screen.getByLabelText("saisie"), { target: { value: "en cours" } });
+    click("Univers"); click("Juif"); click("Épure");
+    await tried("epure-juif");
+    expect(stage()?.querySelector("[data-hero-glance]")).not.toBeNull();
+    const enlarged = () => document.querySelector<HTMLDialogElement>("[data-hero-enlarged]");
+    const backToTrial = overlay.close;
+    const ways = [
+      () => fireEvent.click(within(enlarged()!).getByRole("button", { name: "Voir en entier" })),
+      () => {
+        // The studio leaves Escape to the browser, which closes the dialog above.
+        fireEvent.keyDown(document, { key: "Escape" });
+        expect(enlarged()).not.toBeNull();
+        enlarged()!.close();
+      },
+      () => { expect(overlay.close).not.toBe(backToTrial); overlay.close!(); },
+    ];
+    for (const leave of ways) {
+      click("Agrandir");
+      expect(enlarged()!.open).toBe(true);
+      expect(within(enlarged()!).getAllByText(/Jeanne Morel/).length).toBeGreaterThan(0);
+      leave();
+      await waitFor(() => expect(enlarged()).toBeNull());
+      expect(stage()?.getAttribute("data-style-stage")).toBe("epure-juif");
+    }
+    expect(port.confirm).not.toHaveBeenCalled();
+    expect(port.load).toHaveBeenCalledOnce();
+    expect((screen.getByLabelText("saisie") as HTMLInputElement).value).toBe("en cours");
+  });
+});
+
 describe("failures", () => {
   it("never presents a failed save as done, and the same choice can be tried again", async () => {
     show();
-    vi.mocked(port.confirm).mockRejectedValueOnce(new Error("network"));
+    vi.mocked(port.confirm).mockRejectedValueOnce(refusal());
     click("Mon style"); fireEvent.click(screen.getByRole("radio", { name: "Épure" })); click("Voir l'aperçu personnalisé");
     await tried("epure-universel");
     click("Choisir cette création");
@@ -200,14 +238,25 @@ describe("failures", () => {
     expect(confirmed()).toHaveLength(2);
   });
 
+  it("without an answer, « not saved » is not said, even when nothing is stored yet; on this device it always is", async () => {
+    for (const onDevice of [false, true]) {
+      show({ onDevice, confirm: vi.fn().mockRejectedValueOnce(new Error("answer lost")) });
+      click("Mon style"); fireEvent.click(screen.getByRole("radio", { name: "Épure" })); click("Voir l'aperçu personnalisé");
+      await tried("epure-universel");
+      click("Choisir cette création");
+      expect((await screen.findByRole("alert")).getAttribute("data-style-problem")).toBe(onDevice ? "save" : "unsure");
+      cleanup();
+    }
+  });
+
   it("an unanswered confirmation is never called a failure while something may be stored", async () => {
     show();
-    vi.mocked(port.confirm).mockRejectedValueOnce(new Error("answer lost"));
+    vi.mocked(port.confirm).mockRejectedValueOnce(refusal());
     click("Mon style"); fireEvent.click(screen.getByRole("radio", { name: "Épure" })); click("Voir l'aperçu personnalisé");
     await tried("epure-universel");
     const asStored = { hero: HERO as never, photoUrl: "blob:photo", crops: { intemporel: NEUTRAL, epure: null }, release: vi.fn() };
-    // The style is stored, its content is not: the double failure.
-    vi.mocked(port.load).mockResolvedValueOnce({ ...asStored, stored: { ...STORED, skin: "epure" }, revision: 3 });
+    // The server failed on its way back: it was written.
+    vi.mocked(port.load).mockResolvedValueOnce({ ...asStored, stored: { ...STORED, skin: "epure" }, revision: 4 });
     click("Choisir cette création");
     expect((await screen.findByRole("alert")).textContent).toContain("pas pu confirmer");
     expect(asStored.release).toHaveBeenCalled();
@@ -229,7 +278,7 @@ describe("failures", () => {
 
   it("a content written without an answer is not called a failure either", async () => {
     show();
-    vi.mocked(port.confirm).mockRejectedValueOnce(new Error("answer lost"));
+    vi.mocked(port.confirm).mockRejectedValueOnce(refusal());
     click("Mon style"); fireEvent.click(screen.getByRole("radio", { name: "Épure" })); click("Voir l'aperçu personnalisé");
     await tried("epure-universel");
     vi.mocked(port.load).mockResolvedValueOnce({ stored: STORED, revision: 4, hero: HERO as never, photoUrl: "b", crops: { intemporel: NEUTRAL, epure: null } });

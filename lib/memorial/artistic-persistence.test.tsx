@@ -28,7 +28,7 @@ vi.mock("next/font/google", () => {
   return { Allura: font, Playfair_Display: font, Inter: font, Cormorant_Garamond: font, La_Belle_Aurore: font, EB_Garamond: font };
 });
 
-const { commitAuthorizedArtisticIdentity, commitAuthorizedConfigurationEdit } = await import("./persist-edit");
+const { commitAuthorizedArtisticConfirmation, commitAuthorizedArtisticIdentity, commitAuthorizedConfigurationEdit } = await import("./persist-edit");
 const { collectionChoicesKeepingUniverse, canPublishArtisticUniverse } = await import("./artistic-choices");
 const { assembleMemorial } = await import("./assembly/assemble-memorial");
 const { fullAnnouncement, recordingResolver, FIXTURE_HERO_MEDIA_ID } = await import("./assembly/test-fixtures");
@@ -55,7 +55,7 @@ function edit(over: Partial<MemorialEditSnapshot> = {}): MemorialEditSnapshot {
   };
 }
 function repository() {
-  return { load: vi.fn(), commitDraft: vi.fn(), commitConfiguration: vi.fn(), commitArtisticIdentity: vi.fn() };
+  return { load: vi.fn(), commitDraft: vi.fn(), commitConfiguration: vi.fn(), commitArtisticIdentity: vi.fn(), commitArtisticConfirmation: vi.fn() };
 }
 
 describe("confirmation: the server decides", () => {
@@ -99,6 +99,43 @@ describe("confirmation: the server decides", () => {
     expect(repo.commitArtisticIdentity).toHaveBeenCalledOnce();
     await expect(commitAuthorizedArtisticIdentity({ repository: repo, access, snapshot: edit(), expected: UNIVERSAL, value: { ...MUSLIM, skinVariant: "dark" } }))
       .rejects.toThrow("ambiance_unavailable");
+  });
+
+  it("UX-H: identity and content in one commit, after the controls of both", async () => {
+    opened.ids = PILOTS;
+    const content = { hero: { photo: { mediaId: "x", crop: { focalX: 0.5, focalY: 0.5, zoom: 1.2 } } } } as MemorialContent;
+    const crop = [{ kind: "content" as const, target: "hero.photo.crop" }];
+    const run = (repo: ReturnType<typeof repository>, over: Partial<Parameters<typeof commitAuthorizedArtisticConfirmation>[0]> = {}) =>
+      commitAuthorizedArtisticConfirmation({
+        repository: repo, access, snapshot: edit(), expected: UNIVERSAL, value: MUSLIM, expectedRevision: 1, content, mutations: crop, ...over,
+      } as Parameters<typeof commitAuthorizedArtisticConfirmation>[0]);
+
+    const repo = repository();
+    repo.commitArtisticConfirmation.mockResolvedValue({ updatedAt: "t2", revision: 2 });
+    await expect(run(repo)).resolves.toEqual({ updatedAt: "t2", revision: 2 });
+    expect(repo.commitArtisticConfirmation).toHaveBeenCalledExactlyOnceWith({
+      ...access, expectedStatus: "draft", expectedFirstPublishedAt: null, expected: UNIVERSAL, value: MUSLIM,
+      expectedRevision: 1, content, mutationTargets: ["content.hero.photo.crop"],
+    });
+    expect(repo.commitArtisticIdentity).not.toHaveBeenCalled();
+    expect(repo.commitDraft).not.toHaveBeenCalled();
+
+    // Already this identity (kept even once closed): only the content is new.
+    opened.ids = [];
+    await run(repo, { snapshot: edit(MUSLIM) });
+    expect(repo.commitArtisticConfirmation).toHaveBeenLastCalledWith(expect.objectContaining({ expected: MUSLIM, value: MUSLIM }));
+
+    // Any refusal of either control: nothing at all is sent.
+    const refused = repository();
+    await expect(run(refused)).rejects.toThrow("artistic_identity_unavailable");
+    opened.ids = PILOTS;
+    await expect(run(refused, { snapshot: edit({ skinVariant: "dark" }) })).rejects.toMatchObject({ code: "MEMORIAL_EDIT_CONFLICT" });
+    await expect(run(refused, { value: { ...MUSLIM, skinVariant: "dark" } })).rejects.toThrow("ambiance_unavailable");
+    const published = edit({ status: "published", firstPublishedAt: "2026-11-01" });
+    await expect(run(refused, { snapshot: published, mutations: [{ kind: "content", target: "hero.displayName" }] })).rejects.toThrow("Memorial edit refused");
+    const tooClose = { hero: { photo: { mediaId: "x", crop: { focalX: 0.5, focalY: 0.5, zoom: 0.01 } } } } as MemorialContent;
+    await expect(run(refused, { content: tooClose })).rejects.toThrow();
+    expect(refused.commitArtisticConfirmation).not.toHaveBeenCalled();
   });
 
   it("a historical cultural tribute never enters the catalogue", async () => {

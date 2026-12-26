@@ -265,8 +265,10 @@ export function StyleStudio({
       const problem: TrialProblem =
         error instanceof IdentityConflict ? "conflict"
         : isDraftRevisionConflict(error) ? "draft"
-        // Nothing was sent, or nothing arrived: only then is it « not saved ».
-        : attempted === null || (await isUntouched(port, trial.stored, attempted)) ? "save"
+        // « Not saved » is said only once certain: nothing was sent, or the
+        // server refused and nothing is stored. Without an answer, the write
+        // may still be on its way: the family checks, a moment later.
+        : attempted === null || (wasAnswered(port, error) && (await isUntouched(port, trial.stored, attempted))) ? "save"
         : "unsure";
       sent.current = attempted;
       inFlight.current = false;
@@ -304,7 +306,7 @@ export function StyleStudio({
     setWriting(false);
     if (now === null) return;
     if (now.revision === sent.current && storedKey(now.stored) === storedKey(session.trial.stored)) return update(() => ({ problem: "save" }));
-    // Written, wholly or in part: the Builder opens again on what is stored.
+    // Written after all, here or elsewhere: the Builder opens again on what is stored.
     window.location.reload();
   }
 
@@ -416,6 +418,12 @@ async function readStored(port: StyleStudioPort) {
   } catch {
     return null;
   }
+}
+
+/** A Server Action's own failure carries a digest; a lost connection, a
+ * gateway that gave up, do not. */
+function wasAnswered(port: StyleStudioPort, error: unknown): boolean {
+  return port.onDevice === true || (typeof error === "object" && error !== null && "digest" in error);
 }
 
 /** Style and draft exactly as before the confirmation was sent. */

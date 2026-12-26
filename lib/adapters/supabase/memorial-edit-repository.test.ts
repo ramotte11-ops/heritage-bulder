@@ -157,4 +157,28 @@ describe("SupabaseMemorialEditRepository atomic commits", () => {
       p_expected_first_published_at: null,
     }));
   });
+
+  it("UX-H: identity and draft go through one RPC, conflicts and refusals told apart", async () => {
+    const single = vi.fn()
+      .mockResolvedValueOnce({ data: { updated_at: "t2", revision: 5 }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: "HA409", message: "memorial draft changed" } })
+      .mockResolvedValueOnce({ data: null, error: { code: "23514", message: "artistic identity not allowed" } });
+    const rpc = vi.fn().mockReturnValue({ single });
+    const repository = new SupabaseMemorialEditRepository({} as SupabaseClient, { rpc } as unknown as SupabaseClient);
+    const commit = () => repository.commitArtisticConfirmation({
+      memorialId: "memorial-a", ownerId: "owner-a", expectedStatus: "draft", expectedFirstPublishedAt: null,
+      expected: { skin: "intemporel", artisticUniverse: null, skinVariant: "dark" },
+      value: { skin: "epure", artisticUniverse: "musulman", skinVariant: "dark" },
+      expectedRevision: 4, content: {}, mutationTargets: ["content.hero.photo.crop"],
+    });
+    await expect(commit()).resolves.toEqual({ updatedAt: "t2", revision: 5 });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("commit_memorial_artistic_confirmation_v1", {
+      p_memorial_id: "memorial-a", p_owner_id: "owner-a", p_expected_status: "draft", p_expected_first_published_at: null,
+      p_expected_skin: "intemporel", p_expected_artistic_universe: null, p_expected_skin_variant: "dark",
+      p_skin: "epure", p_artistic_universe: "musulman", p_skin_variant: "dark",
+      p_expected_revision: 4, p_content: {}, p_mutation_targets: ["content.hero.photo.crop"],
+    });
+    await expect(commit()).rejects.toBeInstanceOf(MemorialEditConflictError);
+    await expect(commit()).rejects.toMatchObject({ code: "23514" });
+  });
 });

@@ -38,7 +38,7 @@ commercial ne le lit (vérifié par test).
 | 2 colonnes facultatives, 2 contraintes | valeurs permises, collections seulement |
 | `seed_published_artistic_universe_v1` (déclencheur) | la première publication copie l'univers |
 | `forget_artistic_universe_v1` (déclencheur) | la suppression définitive l'efface : il peut révéler une conviction religieuse |
-| `commit_memorial_artistic_identity_v1` | seule écriture du choix |
+| `commit_memorial_artistic_identity_v1` | seule écriture du choix (UX-H l'appelle aussi avec le contenu : `chef13-a-ux-h-confirmation-atomique.md`) |
 | `begin_guest_draft_transfer_v3` | v2 inchangée, puis l'univers |
 | `commit_memorial_publication_v5` | contrôle de l'univers, puis v4 inchangée |
 | `read_public_memorial_v1`, `read_memorial_republication_v1`, `commit_memorial_republication_v1` | redéfinies : seules les lignes de l'univers changent |

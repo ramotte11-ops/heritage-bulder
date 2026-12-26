@@ -8,11 +8,12 @@ import { COLLECTIONS, isCollectionId } from "@/config/skins";
 import { commitPageE, readHeroForEditing, writeHeroCollectionCrop } from "@/lib/builder/guided-flow/hero-step";
 import { resolveHeroCropStepData } from "@/lib/builder/guided-flow/resolve-hero-crop-step";
 import { createServerMediaEngineDeps } from "@/lib/media/server-media-engine";
+import { artisticIdentityValues } from "@/lib/memorial/artistic-identity-values";
 import type { ArtisticConfirmRequest, ArtisticConfirmResult, ArtisticTrialData } from "@/lib/memorial/artistic-trial-port";
 import { changedMemorialContentMutations } from "@/lib/memorial/edit-mutations";
 import { readHeroCollectionCrop } from "@/lib/memorial/hero";
 import { EPURE_DEFAULT_HERO_CROP } from "@/lib/memorial/hero-crop-geometry";
-import { commitAuthorizedDraftEdit } from "@/lib/memorial/persist-edit";
+import { commitAuthorizedArtisticConfirmation } from "@/lib/memorial/persist-edit";
 import { resolveSkinVariantRuntime } from "@/lib/memorial/skin-runtime";
 import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 import type { MemorialContent } from "@/types/memorial";
@@ -56,12 +57,9 @@ export async function loadArtisticTrialAction(memorialId: string): Promise<Artis
 /**
  * UX-H — « Choisir cette création », the one write of a trial.
  *
- * The identity goes through 13-B.02's own confirmation, unchanged. Framings
+ * A style alone goes through 13-B.02's own confirmation, unchanged. Framings
  * adjusted during the trial and, from the first reveal, T08 are content: they
- * are prepared and checked BEFORE the identity is written, and committed under
- * the draft's revision right after it. If that second write does not go
- * through, the identity is put back. These are two transactions: only one SQL
- * function could make them one (docs/chef13-a-ux-h-confirmation-atomique.md).
+ * are stored together with the style, in one transaction, or not at all.
  */
 export async function confirmArtisticTrialAction(
   memorialId: string,
@@ -103,28 +101,29 @@ export async function confirmArtisticTrialAction(
   if (completesReveal) content = await completeReveal(actor, access.memorialId, content);
 
   const mutations = changedMemorialContentMutations(snapshot.draft.content, content);
-  const saved = await saveArtisticIdentityAction(memorialId, expected, choice);
-  if (saved.status === "conflict") return { status: "conflict", on: "identity" };
-  if (mutations.length === 0) return nothingMore;
+  if (mutations.length === 0) {
+    const saved = await saveArtisticIdentityAction(memorialId, expected, choice);
+    return saved.status === "saved" ? nothingMore : { status: "conflict", on: "identity" };
+  }
 
   try {
-    const written = await commitAuthorizedDraftEdit({
+    const written = await commitAuthorizedArtisticConfirmation({
       repository,
       access,
       snapshot,
+      expected: artisticIdentityValues(expected),
+      value: artisticIdentityValues(choice),
       expectedRevision,
       content,
-      operation: "content.saved",
       mutations,
     });
     return { status: "saved", ...written };
   } catch (error) {
-    // Never « nothing is saved » when the style could not be put back: the
-    // refusal alone makes the screen read what is stored before saying so.
-    const restored = await saveArtisticIdentityAction(memorialId, choice, expected).catch(() => null);
-    if (restored?.status !== "saved") throw new Error("Artistic trial interrupted: stored style unverified.");
-    if (error instanceof MemorialEditConflictError) return { status: "conflict", on: "draft" };
-    throw error;
+    if (!(error instanceof MemorialEditConflictError)) throw error;
+    // Nothing was written. Which of the two moved decides what the family reads.
+    const now = await repository.load(access.memorialId);
+    if (now === null) throw error;
+    return { status: "conflict", on: now.draft.revision === expectedRevision ? "identity" : "draft" };
   }
 }
 

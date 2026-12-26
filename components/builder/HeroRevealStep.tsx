@@ -34,6 +34,7 @@ import { COLLECTION_CARDS } from "./collection-cards";
 import { BuilderScreen } from "./BuilderScreen";
 import { BuilderChrome } from "./BuilderChrome";
 import { PrimaryButton } from "./PrimaryButton";
+import { HeroEnlarge, HeroGlance } from "./HeroGlance";
 import { TributeScope } from "./TributeScope";
 import { FloatingInvitation } from "./preview/publication/FloatingInvitation";
 import { PaletteIcon } from "./style/StyleEntry";
@@ -142,7 +143,7 @@ export type HeroRevealStepProps = AuthenticatedHeroRevealStepProps | LocalHeroRe
  * chosen from the Hero masters themselves per this mini-mission's brief
  * — never A03's 841px/1672px, which belong to a differently-sized
  * Studio pack). Below that cap the Hero renders at a genuinely
- * generous, near-viewport width on both desktop and mobile (no more
+ * generous size on both desktop and mobile (no more
  * 335px mobile ceiling); above it, the desktop master is capped at its
  * own native resolution rather than upscaled.
  *
@@ -222,6 +223,12 @@ export type HeroRevealStepProps = AuthenticatedHeroRevealStepProps | LocalHeroRe
  * « Continuer mon hommage » only closes it: the screen's own « Continuer »
  * stays the confirmation. A creation chosen in the gallery is confirmed there
  * and completes T08 in the same write (StyleStudio.tsx).
+ *
+ * ## UX-H — the whole Hero at a glance
+ *
+ * The reveal opens on one screen: the Hero entire, as large as that screen
+ * leaves it (HeroGlance), « Agrandir » and « Continuer » under it. The other
+ * commands follow below.
  *
  * Never uses `useAutosave`: unlike PAGE D's crop, there is no
  * continuously-edited field here that needs debouncing — only one
@@ -438,7 +445,10 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
           className={styles.selection}
           onSubmit={(event) => {
             event.preventDefault();
-            if (choice !== null) setPhase("reveal");
+            if (choice === null) return;
+            setPhase("reveal");
+            // The Hero is met from its top, wherever the cards were left.
+            document.documentElement.scrollTop = 0;
           }}
         >
           <div role="radiogroup" aria-labelledby="hero-selection-title" className={styles.collectionCards}>
@@ -492,113 +502,130 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   const styleRevision = isDouble && journey !== null && journey.snapshot.revising === "reveal";
   const confirmKey = styleRevision ? "hero.changeStyleConfirm" : "common.continue";
 
+  const hero = (
+    <TributeScope>
+      {resolveSectionRenderer("hero", shownSkin) === "HeroEpure" ? (
+        <HeroEpure
+          hero={read.hero}
+          photo={
+            props.mode === "local"
+              ? { readUrl: props.localMedia.photo.readUrl, crop: props.localMedia.photo.cropsBySkin?.epure ?? null }
+              : { readUrl: props.photo.readUrl }
+          }
+          language={language}
+          composition={composition?.collection === "epure" ? composition : null}
+        />
+      ) : (
+        <HeroIntemporel
+          hero={read.hero}
+          photo={props.mode === "local" ? props.localMedia.photo : props.photo}
+          skinVariant={shownVariant}
+          language={language}
+          composition={composition?.collection === "intemporel" ? composition : null}
+        />
+      )}
+    </TributeScope>
+  );
+
   return (
     <main className={styles.page}>
-      <div className={styles.builderBar}>
-        <BuilderChrome progress={progress} />
-        <div className={styles.column}>
-          <h1 className={styles.title}>{translate(language, "hero.revealTitle")}</h1>
-          {ambianceChoice && (
-          <fieldset className={styles.ambiance} disabled={isSubmitting}>
-            <legend className={styles.ambianceLegend}>{translate(language, "hero.ambianceLabel")}</legend>
-            <div className={styles.ambianceOptions}>
-              {COLLECTIONS[shownSkin].variants.map((variant) => (
-                <label key={variant} className={styles.ambianceOption}>
-                  <input
-                    type="radio"
-                    name="hero-ambiance"
-                    value={variant}
-                    className={styles.ambianceInput}
-                    checked={previewVariant === variant}
-                    onChange={() => setPreviewVariant(variant)}
-                  />
-                  <span className={styles.ambianceText}>
-                    {translate(language, variant === "light" ? "hero.ambianceLight" : "hero.ambianceDark")}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          )}
+      {/* One screen: the whole Hero, and what goes on from it. */}
+      <div className={styles.opening}>
+        <div className={styles.builderBar}>
+          <BuilderChrome progress={progress} />
+          <div className={styles.head}>
+            <h1 className={styles.title}>{translate(language, "hero.revealTitle")}</h1>
+            {ambianceChoice && (
+            <fieldset className={styles.ambiance} disabled={isSubmitting}>
+              <legend className={styles.ambianceLegend}>{translate(language, "hero.ambianceLabel")}</legend>
+              <div className={styles.ambianceOptions}>
+                {COLLECTIONS[shownSkin].variants.map((variant) => (
+                  <label key={variant} className={styles.ambianceOption}>
+                    <input
+                      type="radio"
+                      name="hero-ambiance"
+                      value={variant}
+                      className={styles.ambianceInput}
+                      checked={previewVariant === variant}
+                      onChange={() => setPreviewVariant(variant)}
+                    />
+                    <span className={styles.ambianceText}>
+                      {translate(language, variant === "light" ? "hero.ambianceLight" : "hero.ambianceDark")}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            )}
+          </div>
         </div>
-      </div>
 
-      <div
-        ref={stage}
-        className={styles.stage}
-        data-hero-skin-variant={effectiveVariant(shownSkin, shownVariant)}
-        data-hero-collection={shownSkin}
-      >
-        <TributeScope>
-          {resolveSectionRenderer("hero", shownSkin) === "HeroEpure" ? (
-            <HeroEpure
-              hero={read.hero}
-              photo={
-                props.mode === "local"
-                  ? { readUrl: props.localMedia.photo.readUrl, crop: props.localMedia.photo.cropsBySkin?.epure ?? null }
-                  : { readUrl: props.photo.readUrl }
-              }
-              language={language}
-              composition={composition?.collection === "epure" ? composition : null}
-            />
-          ) : (
-            <HeroIntemporel
-              hero={read.hero}
-              photo={props.mode === "local" ? props.localMedia.photo : props.photo}
-              skinVariant={shownVariant}
-              language={language}
-              composition={composition?.collection === "intemporel" ? composition : null}
-            />
-          )}
-        </TributeScope>
-      </div>
-
-      {invites && (
-        <FloatingInvitation
-          language={language}
-          ambiance="dark"
-          state="universes"
-          title={translate(language, "style.inviteTitle")}
-          lede={translate(language, "style.inviteText")}
-          end={invitation.end}
-          arrival={isSubmitting ? null : invitation.arrival}
-          pill={false}
-          flat
-          proposes={false}
-          review
-          reviewLabel={translate(language, "style.inviteContinue")}
-          onOpen={invitation.show}
-          onClose={invitation.dismiss}
+        <div
+          ref={stage}
+          className={styles.stage}
+          data-hero-skin-variant={effectiveVariant(shownSkin, shownVariant)}
+          data-hero-collection={shownSkin}
         >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              invitation.dismiss();
-              studio.openGallery({
-                shown: `${shownSkin}-${identity?.universe ?? "universel"}`,
-                skinVariant: previewVariant,
-                onChosen: stepDone,
-              });
-            }}
-          >
-            <PrimaryButton type="submit">{translate(language, "style.inviteDiscover")}</PrimaryButton>
-          </form>
-        </FloatingInvitation>
-      )}
-
-      <form className={styles.builderControls} onSubmit={handleSubmit}>
-        <div className={styles.ctaWrap}>
-          <PrimaryButton
-            type="submit"
-            disabled={isSubmitting}
-            pending={isSubmitting}
-            pendingLabel={translate(language, "autosave.saving")}
-          >
-            {translate(language, confirmKey)}
-          </PrimaryButton>
+          <HeroGlance>{hero}</HeroGlance>
         </div>
 
-        {isDouble && (
+        {invites && (
+          <FloatingInvitation
+            language={language}
+            ambiance="dark"
+            state="universes"
+            title={translate(language, "style.inviteTitle")}
+            lede={translate(language, "style.inviteText")}
+            end={invitation.end}
+            arrival={isSubmitting ? null : invitation.arrival}
+            pill={false}
+            flat
+            proposes={false}
+            review
+            reviewLabel={translate(language, "style.inviteContinue")}
+            onOpen={invitation.show}
+            onClose={invitation.dismiss}
+          >
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                invitation.dismiss();
+                studio.openGallery({
+                  shown: `${shownSkin}-${identity?.universe ?? "universel"}`,
+                  skinVariant: previewVariant,
+                  onChosen: stepDone,
+                });
+              }}
+            >
+              <PrimaryButton type="submit">{translate(language, "style.inviteDiscover")}</PrimaryButton>
+            </form>
+          </FloatingInvitation>
+        )}
+
+        <div className={styles.next}>
+          {submitError && (
+            <p role="alert" className={styles.error}>
+              {translate(language, "errors.generic")}
+            </p>
+          )}
+          <HeroEnlarge language={language} disabled={isSubmitting} className={styles.collectionAction}>
+            {hero}
+          </HeroEnlarge>
+          <form className={styles.confirm} onSubmit={handleSubmit}>
+            <PrimaryButton
+              type="submit"
+              disabled={isSubmitting}
+              pending={isSubmitting}
+              pendingLabel={translate(language, "autosave.saving")}
+            >
+              {translate(language, confirmKey)}
+            </PrimaryButton>
+          </form>
+        </div>
+      </div>
+
+      {isDouble && (
+        <div className={styles.builderControls}>
           <div className={styles.collectionActions}>
             {otherSkins.map((id) => (
               <button
@@ -645,14 +672,8 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
               </button>
             )}
           </div>
-        )}
-
-        {submitError && (
-          <p role="alert" className={styles.error}>
-            {translate(language, "errors.generic")}
-          </p>
-        )}
-      </form>
+        </div>
+      )}
     </main>
   );
 }

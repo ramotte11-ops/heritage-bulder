@@ -18,6 +18,8 @@ export interface StyleStudioPort {
   /** `release`: what the reading holds on this device, once it is closed. */
   load(): Promise<(ArtisticTrialData & { release?: () => void }) | null>;
   confirm(request: ArtisticConfirmRequest, expectedRevision: number): Promise<ArtisticConfirmResult>;
+  /** Kept on this device: a refusal is always an answer, never a lost one. */
+  onDevice?: boolean;
 }
 
 /** The gallery opened from the reveal: it starts on what that screen shows. */

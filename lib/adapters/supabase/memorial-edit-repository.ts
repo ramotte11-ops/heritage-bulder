@@ -1,6 +1,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import {
   MemorialEditConflictError,
+  type ArtisticConfirmationCommit,
   type ArtisticIdentityCommit,
   type ConfigurationEditCommit,
   type DraftEditCommit,
@@ -33,9 +34,11 @@ interface DraftCommitRow {
 }
 
 const SERIALIZATION_FAILURE = "40001";
+/** The atomic confirmation's own conflict: PostgREST replays a 40001 by itself. */
+const ARTISTIC_CONFLICT = "HA409";
 
 function throwPersistenceError(error: PostgrestError): never {
-  if (error.code === SERIALIZATION_FAILURE) throw new MemorialEditConflictError();
+  if (error.code === SERIALIZATION_FAILURE || error.code === ARTISTIC_CONFLICT) throw new MemorialEditConflictError();
   throw error;
 }
 
@@ -125,22 +128,40 @@ export class SupabaseMemorialEditRepository implements MemorialEditRepository {
     if (error) throwPersistenceError(error);
   }
 
-  async commitArtisticIdentity({ expected, value, ...input }: ArtisticIdentityCommit): Promise<void> {
-    const { error } = await this.writeClient.rpc("commit_memorial_artistic_identity_v1", {
-      p_memorial_id: input.memorialId,
-      p_owner_id: input.ownerId,
-      p_expected_status: input.expectedStatus,
-      p_expected_first_published_at: input.expectedFirstPublishedAt,
-      p_expected_skin: expected.skin,
-      p_expected_artistic_universe: expected.artisticUniverse,
-      p_expected_skin_variant: expected.skinVariant,
-      p_skin: value.skin,
-      p_artistic_universe: value.artisticUniverse,
-      p_skin_variant: value.skinVariant,
-    });
+  async commitArtisticIdentity(input: ArtisticIdentityCommit): Promise<void> {
+    const { error } = await this.writeClient.rpc("commit_memorial_artistic_identity_v1", identityParameters(input));
 
     if (error) throwPersistenceError(error);
   }
+
+  async commitArtisticConfirmation(input: ArtisticConfirmationCommit): Promise<{ updatedAt: string; revision: number }> {
+    const { data, error } = await this.writeClient
+      .rpc("commit_memorial_artistic_confirmation_v1", {
+        ...identityParameters(input),
+        p_expected_revision: input.expectedRevision,
+        p_content: input.content,
+        p_mutation_targets: [...input.mutationTargets],
+      })
+      .single<DraftCommitRow>();
+
+    if (error) throwPersistenceError(error);
+    return { updatedAt: data.updated_at, revision: data.revision };
+  }
+}
+
+function identityParameters({ expected, value, ...input }: ArtisticIdentityCommit) {
+  return {
+    p_memorial_id: input.memorialId,
+    p_owner_id: input.ownerId,
+    p_expected_status: input.expectedStatus,
+    p_expected_first_published_at: input.expectedFirstPublishedAt,
+    p_expected_skin: expected.skin,
+    p_expected_artistic_universe: expected.artisticUniverse,
+    p_expected_skin_variant: expected.skinVariant,
+    p_skin: value.skin,
+    p_artistic_universe: value.artisticUniverse,
+    p_skin_variant: value.skinVariant,
+  };
 }
 
 export function createSupabaseMemorialEditRepository(

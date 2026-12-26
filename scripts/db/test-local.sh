@@ -6730,6 +6730,9 @@ source "$REPO_ROOT/scripts/db/hero-crops-contract.sh"
 echo "== 13-B.02: artistic identity (collection × universe): choice, publication, republication, history, rollback =="
 source "$REPO_ROOT/scripts/db/artistic-identity-contract.sh"
 
+echo "== UX-H: atomic artistic confirmation (identity + draft): both or neither, races, snapshot, rollback =="
+source "$REPO_ROOT/scripts/db/artistic-confirmation-contract.sh"
+
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"
 
