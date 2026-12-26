@@ -480,6 +480,9 @@ export const en: Record<TranslationKey, string> = {
   "personSheet.a12Question": "What do they leave behind?",
   "personSheet.a12Helper":
     "A value, a saying, a gesture, something they taught or passed on to you, or simply what you'll always remember about them…",
+  "personSheet.longTexts": "Write freely: in the tribute, a long text is introduced by its first lines, and “Continue reading” opens it in full.",
+  "personSheet.count": "{count} / {max} characters",
+  "personSheet.tooLong": "This text is longer than {max} characters. Shorten it by {extra} so that it can be saved.",
   "personSheet.skip": "Skip this step",
   "recit.title": "THE STORY OF A LIFE",
   "recit.v2.surtitle": "A LIFE STORY",
@@ -489,7 +492,8 @@ export const en: Record<TranslationKey, string> = {
   "recit.v2.a10": "Their story, their personality",
   "recit.v2.a11": "Their little joys",
   "recit.v2.a12": "Their mark on our lives",
-  "recit.readMore": "Read more",
+  "recit.readMore": "Continue reading",
+  "recit.closeReading": "Close",
   "traditions.v2.surtitle": "To accompany us",
   "traditions.v2.title": "Traditions & personal notes",
   "traditions.v2.intro":
@@ -768,6 +772,8 @@ export const en: Record<TranslationKey, string> = {
   "durableSave.activeDraftCount": "Free tributes in preparation: {count} of {max}",
   "durableSave.limitReached":
     "Your account already has {max} free tributes being prepared. The current tribute is kept only in this browser: do not close this page or clear the site data. Publish or complete a tribute from your family space.",
+  "durableSave.lifeStoryTooLong":
+    "One of the life story texts is longer than {max} characters. Shorten it, then save your tribute: nothing has been changed.",
   "durableSave.previewRefused":
     "This tribute cannot be saved with this account. It is kept only in this browser; you can change account or try again.",
   "durableSave.changeAccount": "Change account",

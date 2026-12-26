@@ -299,3 +299,28 @@ describe("13-B.02 — the artistic universe of a guest draft", () => {
     expect(repo.begin).not.toHaveBeenCalled();
   });
 });
+
+describe("13-B.06 — a browser draft whose life story is too long", () => {
+  const long = (length: number) => transferableDraft({ content: { ...structuredClone(REAL_GUEST_BUILDER_CONTENT), legacy: { text: "é".repeat(length) } } as never });
+
+  it("is announced before anything is created; 3 000 characters pass", async () => {
+    const transfers = transferRepository();
+    const deps = { ownerRepository: ownerRepository(), transferRepository: transfers };
+    await expect(previewGuestDraftSave(deps, VERIFIED, long(3001))).resolves.toEqual({ status: "life_story_too_long" });
+    await expect(startGuestDraftTransfer(deps, VERIFIED, long(3001))).resolves.toEqual({ status: "life_story_too_long" });
+    expect(transfers.begin).not.toHaveBeenCalled();
+    await expect(previewGuestDraftSave(deps, VERIFIED, long(3000))).resolves.toMatchObject({ status: "preview" });
+    await expect(startGuestDraftTransfer(deps, VERIFIED, long(3000))).resolves.toMatchObject({ status: "ready" });
+  });
+
+  it("a save already begun resumes; its text is refused until shortened, unless already written", async () => {
+    const saveContent = vi.fn().mockResolvedValue("saved");
+    const transfers = transferRepository({ find: vi.fn().mockResolvedValue(state()) });
+    const deps = { ownerRepository: ownerRepository(), transferRepository: transfers, saveContent };
+    await expect(startGuestDraftTransfer(deps, VERIFIED, long(3001))).resolves.toMatchObject({ status: "ready" });
+    await expect(commitGuestDraftTransfer(deps, VERIFIED, long(3001))).resolves.toEqual({ status: "life_story_too_long" });
+    expect(saveContent).not.toHaveBeenCalled();
+    const done = { ...deps, transferRepository: transferRepository({ find: vi.fn().mockResolvedValue(state({ status: "completed" })) }) };
+    await expect(commitGuestDraftTransfer(done, VERIFIED, long(3001))).resolves.toMatchObject({ status: "completed" });
+  });
+});

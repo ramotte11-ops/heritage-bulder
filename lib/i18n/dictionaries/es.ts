@@ -481,6 +481,9 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "personSheet.a12Question": "¿Qué deja detrás de sí?",
   "personSheet.a12Helper":
     "Un valor, una expresión, un gesto, algo que les enseñó o transmitió, o simplemente lo que siempre recordarán de ella…",
+  "personSheet.longTexts": "Escriba con libertad: en el homenaje, un texto largo se presenta con sus primeras líneas y «Seguir leyendo» lo abre completo.",
+  "personSheet.count": "{count} / {max} caracteres",
+  "personSheet.tooLong": "Este texto supera los {max} caracteres. Acórtelo en {extra} para que se guarde.",
   "personSheet.skip": "Omitir este paso",
   "recit.title": "EL RELATO DE UNA VIDA",
   "recit.v2.surtitle": "EL RELATO DE UNA VIDA",
@@ -490,7 +493,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "recit.v2.a10": "Su historia, su personalidad",
   "recit.v2.a11": "Sus pequeñas alegrías",
   "recit.v2.a12": "Su huella en nuestras vidas",
-  "recit.readMore": "Ver más",
+  "recit.readMore": "Seguir leyendo",
+  "recit.closeReading": "Cerrar",
   "traditions.v2.surtitle": "Para acompañarnos",
   "traditions.v2.title": "Tradiciones y detalles",
   "traditions.v2.intro":
@@ -759,6 +763,8 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "durableSave.activeDraftCount": "Homenajes gratuitos en preparación: {count} de {max}",
   "durableSave.limitReached":
     "Su cuenta ya tiene {max} homenajes gratuitos en preparación. El homenaje actual se conserva únicamente en este navegador: no cierre esta página ni borre los datos del sitio. Publique o termine un homenaje desde su espacio familiar.",
+  "durableSave.lifeStoryTooLong":
+    "Un texto del relato de vida supera los {max} caracteres. Acórtelo y guarde su homenaje: no se ha modificado nada.",
   "durableSave.previewRefused":
     "Este homenaje no puede guardarse con esta cuenta. Se conserva únicamente en este navegador; puede cambiar de cuenta o volver a intentarlo.",
   "durableSave.changeAccount": "Cambiar de cuenta",

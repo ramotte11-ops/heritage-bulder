@@ -1,0 +1,333 @@
+/*
+ * 13-B.06 — Récit de vie of the cultural universes, both collections. Every
+ * length is in canvas px through `--u` (EpurePaper); the numbers come from
+ * config/life-story-compositions/layout.ts (`--m-*` / `--d-*`), mapped once
+ * per format below. Text sizes keep a floor in readable CSS px; a chapter
+ * then simply grows, and the paper with it.
+ */
+
+.content {
+  --serif: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  --italic: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  --medium: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+}
+
+.geometry {
+  --titleSize: var(--m-titleSize);
+  --introSize: var(--m-introSize);
+  --numberSize: var(--m-numberSize);
+  --chapterSize: var(--m-chapterSize);
+  --bodySize: var(--m-bodySize);
+  --introLeading: var(--m-introLeading);
+  --chapterLeading: var(--m-chapterLeading);
+  --bodyLeading: var(--m-bodyLeading);
+  --titleTracking: var(--m-titleTracking);
+  --introTracking: var(--m-introTracking);
+  --bodyTracking: var(--m-bodyTracking);
+  --top: var(--m-top);
+  --titleRuleWidth: var(--m-titleRuleWidth);
+  --titleRuleGap: var(--m-titleRuleGap);
+  --titleRuleTop: var(--m-titleRuleTop);
+  --introTop: var(--m-introTop);
+  --introMax: var(--m-introMax);
+  --separatorTop: var(--m-separatorTop);
+  --separatorRule: var(--m-separatorRule);
+  --separatorGap: var(--m-separatorGap);
+  --chaptersTop: var(--m-chaptersTop);
+  --left: var(--m-left);
+  --column1: var(--m-column1);
+  --column2: var(--m-column2);
+  --column3: var(--m-column3);
+  --numberX: var(--m-numberX);
+  --numberTop: var(--m-numberTop);
+  --rule: var(--m-rule);
+  --text: var(--m-text);
+  --textMax: var(--m-textMax);
+  --lastMax: var(--m-lastMax);
+  --chapterTop: var(--m-chapterTop);
+  --accentTop: var(--m-accentTop);
+  --accentWidth: var(--m-accentWidth);
+  --bodyTop: var(--m-bodyTop);
+  --ruleBottom: var(--m-ruleBottom);
+  --dividerTop: var(--m-dividerTop);
+  --dividerBottom: var(--m-dividerBottom);
+  --swashX: var(--m-swashX);
+  --swashY: var(--m-swashY);
+  --foot: var(--m-foot);
+  --cellWidth: var(--m-cellWidth);
+  --cellHeight: var(--m-cellHeight);
+  --sprite: var(--m-sprite);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(var(--u) * var(--top));
+  padding-bottom: calc(var(--u) * var(--foot));
+  color: var(--ink-text);
+}
+
+/* The relief of the Épure mock-ups, on their dark papers. */
+[data-collection="epure"] .geometry {
+  text-shadow: 0 calc(var(--u) * 1.5) calc(var(--u) * 4) rgba(0, 0, 0, 0.45);
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.title {
+  position: relative;
+  margin: 0;
+  color: var(--ink-title);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(30px, calc(var(--u) * var(--titleSize)));
+  line-height: 1;
+  letter-spacing: calc(var(--titleTracking) * 1em);
+  overflow-wrap: anywhere;
+}
+
+[data-collection="epure"] .title {
+  margin-right: calc(var(--titleTracking) * -1em);
+  text-transform: uppercase;
+}
+
+.title::before,
+.title::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--u) * var(--titleRuleTop));
+  right: calc(100% + var(--u) * var(--titleRuleGap));
+  width: calc(var(--u) * var(--titleRuleWidth));
+  height: max(1px, calc(var(--u) * 2.5));
+  background: var(--ink-accent);
+}
+
+.title::after {
+  right: auto;
+  left: calc(100% + var(--u) * var(--titleRuleGap) - var(--titleTracking) * 1em);
+}
+
+.intro {
+  margin: calc(var(--u) * var(--introTop)) 0 0;
+  max-width: calc(var(--u) * var(--introMax));
+  font-family: var(--italic);
+  font-style: italic;
+  font-weight: 400;
+  font-size: max(15px, calc(var(--u) * var(--introSize)));
+  line-height: var(--introLeading);
+  letter-spacing: calc(var(--introTracking) * 1em);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.separator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--u) * var(--cellHeight));
+  margin-top: calc(var(--u) * var(--separatorTop));
+}
+
+.separator::before,
+.separator::after {
+  content: "";
+  width: calc(var(--u) * var(--separatorRule));
+  height: max(1px, calc(var(--u) * 2.5));
+  background: linear-gradient(to left, var(--ink-accent) 82%, transparent);
+}
+
+.separator::after {
+  background: linear-gradient(to right, var(--ink-accent) 82%, transparent);
+}
+
+/* A window on one cell of the sprite. */
+.ornament {
+  display: block;
+  flex: none;
+  width: calc(var(--u) * var(--cellWidth));
+  height: calc(var(--u) * var(--cellHeight));
+  background-image: var(--sprite);
+  background-size: 100% calc(100% * var(--cells));
+  background-position: 0 calc(var(--u) * var(--cellHeight) * var(--cell) * -1);
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.symbol {
+  margin-inline: calc(var(--u) * (var(--separatorGap) - var(--cellWidth)) / 2);
+}
+
+/* --- Chapters: Mobile, stacked --------------------------------------------- */
+
+.chapters {
+  align-self: flex-start;
+  width: calc(var(--u) * var(--column1));
+  margin: calc(var(--u) * var(--chaptersTop)) 0 0 calc(var(--u) * var(--left));
+}
+
+.divider {
+  height: max(1px, calc(var(--u) * 2));
+  margin: calc(var(--u) * var(--dividerTop)) 0 calc(var(--u) * var(--dividerBottom));
+  border: 0;
+  background: linear-gradient(to right, transparent, var(--ink-accent) 4%, var(--ink-accent) 96%, transparent);
+}
+
+.chapter {
+  position: relative;
+}
+
+.swash {
+  position: absolute;
+  top: calc(var(--u) * (var(--swashY) - var(--cellHeight) / 2));
+  left: calc(var(--u) * (var(--swashX) - var(--cellWidth) / 2));
+}
+
+.number {
+  position: absolute;
+  top: calc(var(--u) * var(--numberTop));
+  left: calc(var(--u) * var(--numberX));
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--ink-number);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: calc(var(--u) * var(--numberSize));
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+}
+
+.rule {
+  position: absolute;
+  top: 0;
+  bottom: calc(var(--u) * var(--ruleBottom));
+  left: calc(var(--u) * (var(--rule) - 1));
+  width: max(1px, calc(var(--u) * 2));
+  background: var(--ink-accent);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: calc(var(--u) * var(--chapterTop)) 0 0 calc(var(--u) * var(--text));
+}
+
+.chapterTitle {
+  margin: 0;
+  max-width: calc(var(--u) * var(--textMax));
+  color: var(--ink-title);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(19px, calc(var(--u) * var(--chapterSize)));
+  line-height: var(--chapterLeading);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.accent {
+  display: block;
+  width: calc(var(--u) * var(--accentWidth));
+  height: max(1px, calc(var(--u) * 4));
+  margin-top: calc(var(--u) * var(--accentTop));
+  background: var(--ink-accent);
+}
+
+.body {
+  margin: calc(var(--u) * var(--bodyTop)) 0 0;
+  max-width: calc(var(--u) * var(--textMax));
+  font-family: var(--italic);
+  font-style: italic;
+  font-size: max(15px, calc(var(--u) * var(--bodySize)));
+  line-height: var(--bodyLeading);
+  letter-spacing: calc(var(--bodyTracking) * 1em);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+/* The last chapter keeps clear of the flowers of the bottom corner. */
+.slot:last-child .chapterTitle,
+.slot:last-child .body {
+  max-width: calc(var(--u) * var(--lastMax));
+}
+
+/* --- Desktop: three columns ------------------------------------------------ */
+
+@container (min-width: 1024px) {
+  .geometry {
+    --titleSize: var(--d-titleSize);
+    --introSize: var(--d-introSize);
+    --numberSize: var(--d-numberSize);
+    --chapterSize: var(--d-chapterSize);
+    --bodySize: var(--d-bodySize);
+    --introLeading: var(--d-introLeading);
+    --chapterLeading: var(--d-chapterLeading);
+    --bodyLeading: var(--d-bodyLeading);
+    --titleTracking: var(--d-titleTracking);
+    --introTracking: var(--d-introTracking);
+    --bodyTracking: var(--d-bodyTracking);
+    --top: var(--d-top);
+    --titleRuleWidth: var(--d-titleRuleWidth);
+    --titleRuleGap: var(--d-titleRuleGap);
+    --titleRuleTop: var(--d-titleRuleTop);
+    --introTop: var(--d-introTop);
+    --introMax: var(--d-introMax);
+    --separatorTop: var(--d-separatorTop);
+    --separatorRule: var(--d-separatorRule);
+    --separatorGap: var(--d-separatorGap);
+    --chaptersTop: var(--d-chaptersTop);
+    --left: var(--d-left);
+    --column1: var(--d-column1);
+    --column2: var(--d-column2);
+    --column3: var(--d-column3);
+    --numberX: var(--d-numberX);
+    --numberTop: var(--d-numberTop);
+    --rule: var(--d-rule);
+    --text: var(--d-text);
+    --textMax: var(--d-textMax);
+    --lastMax: var(--d-lastMax);
+    --chapterTop: var(--d-chapterTop);
+    --accentTop: var(--d-accentTop);
+    --accentWidth: var(--d-accentWidth);
+    --bodyTop: var(--d-bodyTop);
+    --ruleBottom: var(--d-ruleBottom);
+    --dividerTop: var(--d-dividerTop);
+    --dividerBottom: var(--d-dividerBottom);
+    --swashX: var(--d-swashX);
+    --swashY: var(--d-swashY);
+    --foot: var(--d-foot);
+    --cellWidth: var(--d-cellWidth);
+    --cellHeight: var(--d-cellHeight);
+    --sprite: var(--d-sprite);
+  }
+
+  .title {
+    font-size: max(44px, calc(var(--u) * var(--titleSize)));
+  }
+
+  .intro {
+    font-size: max(16px, calc(var(--u) * var(--introSize)));
+    text-wrap: balance;
+  }
+
+  /* Each column's rule stops under its own text. */
+  .chapters {
+    display: grid;
+    grid-template-columns: calc(var(--u) * var(--column1)) calc(var(--u) * var(--column2)) calc(var(--u) * var(--column3));
+    align-items: start;
+    width: auto;
+  }
+
+  .divider {
+    display: none;
+  }
+
+  .accent {
+    height: max(1px, calc(var(--u) * 3.5));
+  }
+}

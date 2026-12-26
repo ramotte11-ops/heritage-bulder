@@ -11,6 +11,7 @@ import {
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import { resolveSectionRenderer, type RendererKey } from "@/config/memorial-section-renderers";
 import { CEREMONY_COMPOSITIONS, type CeremonyComposition } from "@/config/ceremony-compositions";
+import { LIFE_STORY_COMPOSITIONS, type LifeStoryComposition } from "@/config/life-story-compositions";
 import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from "@/config/hero-compositions";
 import {
   DEATH_NOTICE_COMPOSITIONS,
@@ -303,6 +304,15 @@ export function deathNoticeCompositionOf(identity: ArtisticIdentity): DeathNotic
 /** 13-B.05 — the Cérémonie the same identity brings, on the same terms. */
 export function ceremonyCompositionOf(identity: ArtisticIdentity): CeremonyComposition | null {
   return identity.heroComposition === null ? null : CEREMONY_COMPOSITIONS[identity.heroComposition];
+}
+
+/** 13-B.06 — the Récit de vie the same identity brings, on the same terms.
+ * A composition awaiting one of its two formats is not served: the family
+ * sees the collection's universal Récit on both, never half a universe. */
+export function lifeStoryCompositionOf(identity: ArtisticIdentity): LifeStoryComposition | null {
+  if (identity.heroComposition === null) return null;
+  const composition: LifeStoryComposition = LIFE_STORY_COMPOSITIONS[identity.heroComposition];
+  return composition.awaiting === undefined ? composition : null;
 }
 
 /**

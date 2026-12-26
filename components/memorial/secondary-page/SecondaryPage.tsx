@@ -56,12 +56,10 @@ export interface SecondaryPageProps {
   backData?: Record<`data-${string}`, string>;
   /** Le défileur de la page, pour l'hôte (ramener un souvenir à l'écran). */
   scrollerRef?: RefObject<HTMLDivElement | null>;
-  /** UX-F — le titre qui nomme la page : elle s'annonce alors comme une fenêtre. */
-  labelledBy?: string;
   children: ReactNode;
 }
 
-export function SecondaryPage({ tone, backLabel, onBack, backRef, anchor, data, backData, scrollerRef, labelledBy, children }: SecondaryPageProps) {
+export function SecondaryPage({ tone, backLabel, onBack, backRef, anchor, data, backData, scrollerRef, children }: SecondaryPageProps) {
   const pageRef = useRef<HTMLDivElement | null>(null);
 
   // Ouverture : polices recopiées, document verrouillé à largeur constante, arrière-plan inerte.
@@ -109,7 +107,6 @@ export function SecondaryPage({ tone, backLabel, onBack, backRef, anchor, data, 
       className={`${styles.page} ${styles[`tone-${tone}`]}`}
       style={{ ["--secondary-page-ground" as string]: GROUND[tone] }}
       data-secondary-page={tone}
-      {...(labelledBy === undefined ? {} : { role: "dialog", "aria-modal": true, "aria-labelledby": labelledBy })}
       {...data}
     >
       <div className={styles.backDock}>

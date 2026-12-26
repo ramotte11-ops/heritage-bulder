@@ -1,11 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStepDone } from "./journey/journey-context";
 import type { Language } from "@/config/languages";
 import type { MemorialContent } from "@/types/memorial";
-import { translate } from "@/lib/i18n/translate";
-import { useAutosave } from "@/lib/builder/use-autosave";
+import { translate, translateWith } from "@/lib/i18n/translate";
+import {
+  acceptsLifeStoryChapter,
+  formatCount,
+  LIFE_STORY_CHAPTER_MAX,
+  lifeStoryChapterLength,
+  type LifeStoryChapterKey,
+} from "@/lib/memorial/life-story-limit";
+import { applyBeforeUnloadGuard, useAutosave } from "@/lib/builder/use-autosave";
 import { useRevisionedDraftPersist, type DraftSaveTransport } from "@/lib/builder/draft-revision";
 import {
   commitPersonSheet,
@@ -55,16 +62,31 @@ interface PersonSheetStepProps {
  */
 interface LifeStoryFieldProps {
   id: string;
+  language: Language;
   label: string;
   helper: string;
   initialValue: string;
   disabled: boolean;
+  /** The text on screen is too long to be saved. */
+  tooLong: boolean;
   onChange: (value: string) => void;
 }
 
-/** One chapter (A10/A11/A12). UX-F — no length limit: the tribute shows an
- * excerpt and opens the whole text (`LifeStoryChapterText`). */
-function LifeStoryField({ id, label, helper, initialValue, disabled, onChange }: LifeStoryFieldProps) {
+/** One chapter (A10/A11/A12), 3 000 characters at most (13-B.06). Nothing
+ * typed or pasted is ever cut: a longer text stays in the field, unsaved,
+ * and the family is told by how much to shorten it. */
+function LifeStoryField({
+  id,
+  language,
+  label,
+  helper,
+  initialValue,
+  disabled,
+  tooLong,
+  onChange,
+}: LifeStoryFieldProps) {
+  const [length, setLength] = useState(() => lifeStoryChapterLength(initialValue));
+  const max = formatCount(LIFE_STORY_CHAPTER_MAX, language);
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.fieldLabel}>
@@ -78,12 +100,33 @@ function LifeStoryField({ id, label, helper, initialValue, disabled, onChange }:
         className={styles.textarea}
         defaultValue={initialValue}
         disabled={disabled}
-        aria-describedby={`${id}-helper`}
-        onChange={(event) => onChange(event.target.value)}
+        aria-describedby={`${id}-helper ${id}-count`}
+        aria-invalid={tooLong || undefined}
+        onChange={(event) => {
+          setLength(lifeStoryChapterLength(event.target.value.trim()));
+          onChange(event.target.value);
+        }}
       />
+      <p id={`${id}-count`} className={styles.count}>
+        {translateWith(language, "personSheet.count", { count: formatCount(length, language), max })}
+      </p>
+      {tooLong && (
+        <p role="alert" className={styles.error}>
+          {translateWith(language, "personSheet.tooLong", {
+            max,
+            extra: formatCount(length - LIFE_STORY_CHAPTER_MAX, language),
+          })}
+        </p>
+      )}
     </div>
   );
 }
+
+const WRITE_CHAPTER = {
+  personWords: writePersonWordsFieldText,
+  lovedThings: writeLovedThingsFieldText,
+  legacy: writeLegacyFieldText,
+} as const satisfies Record<LifeStoryChapterKey, unknown>;
 
 export function PersonSheetStep({
   language,
@@ -96,6 +139,7 @@ export function PersonSheetStep({
   const [content, setContent] = useState(initialContent);
   // The fields are uncontrolled: an erasure mounts them again, empty.
   const [erasures, setErasures] = useState(0);
+  const [tooLong, setTooLong] = useState<readonly LifeStoryChapterKey[]>([]);
   const [submitError, setSubmitError] = useState(false);
   const [pendingAction, setPendingAction] = useState<"continue" | "skip" | null>(null);
 
@@ -103,19 +147,21 @@ export function PersonSheetStep({
 
   const read = readPersonSheetForEditing(content);
   const controlsDisabled = pendingAction !== null;
+  const anyTooLong = tooLong.length > 0;
 
-  function handlePersonWordsChange(value: string) {
-    const result = writePersonWordsFieldText(content, value);
-    if (result.ok) setContent(result.content);
-  }
+  // A text too long to be saved lives on this screen only.
+  useEffect(() => {
+    if (!anyTooLong) return;
+    window.addEventListener("beforeunload", applyBeforeUnloadGuard);
+    return () => window.removeEventListener("beforeunload", applyBeforeUnloadGuard);
+  }, [anyTooLong]);
 
-  function handleLovedThingsChange(value: string) {
-    const result = writeLovedThingsFieldText(content, value);
-    if (result.ok) setContent(result.content);
-  }
-
-  function handleLegacyChange(value: string) {
-    const result = writeLegacyFieldText(content, value);
+  function handleChange(key: LifeStoryChapterKey, value: string) {
+    if (read.status !== "ready") return;
+    const accepted = acceptsLifeStoryChapter(read[key].text, value.trim());
+    setTooLong((keys) => [...keys.filter((other) => other !== key), ...(accepted ? [] : [key])]);
+    if (!accepted) return;
+    const result = WRITE_CHAPTER[key](content, value);
     if (result.ok) setContent(result.content);
   }
 
@@ -132,7 +178,7 @@ export function PersonSheetStep({
 
   async function handleContinue(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (read.status !== "ready") return;
+    if (read.status !== "ready" || anyTooLong) return;
 
     setSubmitError(false);
     setPendingAction("continue");
@@ -160,12 +206,13 @@ export function PersonSheetStep({
    * the autosave stores it. */
   function handleErase() {
     let next = content;
-    for (const write of [writePersonWordsFieldText, writeLovedThingsFieldText, writeLegacyFieldText]) {
+    for (const write of Object.values(WRITE_CHAPTER)) {
       const result = write(next, null);
       if (!result.ok) return;
       next = result.content;
     }
     setContent(next);
+    setTooLong([]);
     setErasures((count) => count + 1);
   }
 
@@ -210,48 +257,59 @@ export function PersonSheetStep({
   return (
     <BuilderScreen
       progress={progress}
-      status={<AutosaveIndicator language={language} state={autosaveState} onRetry={retryAutosave} />}
+      status={
+        anyTooLong ? undefined : (
+          <AutosaveIndicator language={language} state={autosaveState} onRetry={retryAutosave} />
+        )
+      }
     >
       <div className={styles.copy}>
         <h1 className={styles.title}>{translate(language, "personSheet.title")}</h1>
+        <p className={styles.helper}>{translate(language, "personSheet.longTexts")}</p>
       </div>
 
       <form className={styles.form} onSubmit={handleContinue}>
         <LifeStoryField
           key={`a10-${erasures}`}
           id="person-sheet-a10"
+          language={language}
           label={translate(language, "personSheet.a10Question")}
           helper={translate(language, "personSheet.a10Helper")}
           initialValue={read.personWords.text ?? ""}
           disabled={controlsDisabled}
-          onChange={handlePersonWordsChange}
+          tooLong={tooLong.includes("personWords")}
+          onChange={(value) => handleChange("personWords", value)}
         />
 
         <LifeStoryField
           key={`a11-${erasures}`}
           id="person-sheet-a11"
+          language={language}
           label={translate(language, "personSheet.a11Question")}
           helper={translate(language, "personSheet.a11Helper")}
           initialValue={read.lovedThings.text ?? ""}
           disabled={controlsDisabled}
-          onChange={handleLovedThingsChange}
+          tooLong={tooLong.includes("lovedThings")}
+          onChange={(value) => handleChange("lovedThings", value)}
         />
 
         <LifeStoryField
           key={`a12-${erasures}`}
           id="person-sheet-a12"
+          language={language}
           label={translate(language, "personSheet.a12Question")}
           helper={translate(language, "personSheet.a12Helper")}
           initialValue={read.legacy.text ?? ""}
           disabled={controlsDisabled}
-          onChange={handleLegacyChange}
+          tooLong={tooLong.includes("legacy")}
+          onChange={(value) => handleChange("legacy", value)}
         />
 
         <div className={styles.actions}>
           <div className={screenStyles.ctaWrap}>
             <PrimaryButton
               type="submit"
-              disabled={controlsDisabled || nothingEntered}
+              disabled={controlsDisabled || nothingEntered || anyTooLong}
               pending={pendingAction === "continue"}
               pendingLabel={translate(language, "autosave.saving")}
             >
@@ -261,7 +319,7 @@ export function PersonSheetStep({
 
           <SkipOrErase
             language={language}
-            filled={!nothingEntered}
+            filled={!nothingEntered || anyTooLong}
             disabled={controlsDisabled}
             pending={pendingAction === "skip"}
             skipKey="personSheet.skip"

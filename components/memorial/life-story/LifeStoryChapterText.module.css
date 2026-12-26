@@ -1,7 +1,8 @@
 /*
- * UX-F — l'extrait d'un chapitre du Récit et sa page de lecture. L'extrait
- * garde l'écriture du Master qui le porte ; la page prend le fond et l'encre
- * de la page secondaire de chaque habillage (SecondaryPage).
+ * 13-B.06 — l'extrait d'un chapitre du Récit et son feuillet de lecture.
+ * L'extrait garde l'écriture du Master qui le porte ; le feuillet prend le
+ * papier, l'encre et le filet de la composition affichée
+ * (life-story-sheet-dress.ts), dans la fenêtre des contributions.
  */
 
 .excerpt {
@@ -37,42 +38,194 @@
 }
 
 .reading {
-  --reading-ink: #2f2924;
+  --images: var(--m-images);
+  --sizes: var(--m-sizes);
+  --repeat: var(--m-repeat);
+  --blend: var(--m-blend);
+  --symbol: var(--m-symbol);
+  --ratio: var(--m-ratio);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(42rem, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.reading:not([open]) {
+  display: none;
+}
+
+.reading::backdrop {
+  background: rgba(16, 11, 7, 0.68);
+}
+
+@media (min-width: 1024px) {
+  .reading {
+    --images: var(--d-images);
+    --sizes: var(--d-sizes);
+    --repeat: var(--d-repeat);
+    --blend: var(--d-blend);
+    --symbol: var(--d-symbol);
+    --ratio: var(--d-ratio);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reading[open] {
+    animation: sheetIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sheet {
+  position: relative;
   box-sizing: border-box;
-  max-width: 42rem;
-  margin: 0 auto;
-  padding: calc(max(12px, env(safe-area-inset-top)) + 84px) 24px calc(env(safe-area-inset-bottom) + 72px);
-  color: var(--reading-ink);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 2rem 0 1.5rem;
+  background-color: var(--ground);
+  background-image: var(--images);
+  background-size: var(--sizes);
+  background-repeat: var(--repeat);
+  background-blend-mode: var(--blend);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  border-radius: 4px;
+  color: var(--text);
 }
 
-.reading[data-tone="dark"] {
-  --reading-ink: #f1e5cc;
+/* Le liseré de la composition, à l'intérieur du bord. */
+.sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0.55rem;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  opacity: 0.55;
+  pointer-events: none;
 }
 
-.reading[data-tone="epure"] {
-  --reading-ink: #12394a;
+.reading[data-collection="epure"] .sheet,
+.reading[data-collection="epure"] .sheet::after {
+  border-radius: 8px;
+}
+
+.heading {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 1.9rem 1.1rem;
+  text-align: center;
+}
+
+.symbol {
+  --w: 6.5rem;
+  --h: calc(var(--w) * var(--ratio));
+  display: block;
+  width: var(--w);
+  height: var(--h);
+  margin: calc(var(--h) * -0.16) 0 calc(var(--h) * -0.1);
+  background-image: var(--symbol);
+  background-size: var(--w) calc(var(--h) * var(--cells));
+  background-repeat: no-repeat;
 }
 
 .title {
-  margin: 0 0 1.25rem;
-  font-family: var(--font-heritage-serif), "Playfair Display", Georgia, serif;
+  margin: 0;
+  color: var(--title);
+  font-family: var(--font-heritage-offerings-medium, var(--font-heritage-serif, "EB Garamond")), Georgia, serif;
   font-weight: 500;
   font-size: clamp(1.625rem, 5vw, 2.125rem);
-  line-height: 1.2;
+  line-height: 1.15;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
-.reading[data-tone="epure"] .title {
-  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+.accent {
+  display: block;
+  width: 3.5rem;
+  height: 2px;
+  margin-top: 0.9rem;
+  background: var(--accent);
+}
+
+/* Un texte long défile DANS le feuillet, jamais l'hommage dessous. */
+.scroller {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 0.8rem;
+  padding: 0.5rem 1.1rem 1.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+  mask-image: linear-gradient(to bottom, transparent, #000 0.6rem, #000 calc(100% - 1.75rem), transparent);
+}
+
+.scroller:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* Les alinéas de la famille sont rendus tels qu'elle les a écrits. */
 .whole {
-  margin: 0;
+  max-width: 34rem;
+  margin: 0 auto;
   font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
   font-size: 1.1875rem;
-  line-height: 1.65;
+  line-height: 1.6;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.close {
+  position: relative;
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.55rem 1.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--ground);
+  color: var(--title);
+  font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.close span:first-child {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+/* Un double trait : visible sur tous les papiers. */
+.close:focus-visible {
+  outline: 2px solid var(--title);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 6px var(--ground);
 }

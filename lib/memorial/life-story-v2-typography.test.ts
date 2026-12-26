@@ -43,4 +43,9 @@ describe("bindSpaceBeforePunctuation", () => {
     bindSpaceBeforePunctuation(original);
     expect(original).toBe("Bonjour !");
   });
+
+  it("binds a word to its French quotation marks", () => {
+    expect(bindSpaceBeforePunctuation("Il disait « Va, vis », puis riait")).toBe(`Il disait «${NBSP}Va, vis${NBSP}», puis riait`);
+    expect(bindSpaceBeforePunctuation("«Hola» “hello”")).toBe("«Hola» “hello”");
+  });
 });

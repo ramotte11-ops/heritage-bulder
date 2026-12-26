@@ -4,14 +4,15 @@ import type { CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import type { MemorialContent } from "@/types/memorial";
-import type { TranslationKey } from "@/lib/i18n/keys";
-import { translate, translateWith } from "@/lib/i18n/translate";
-import { readHero } from "@/lib/memorial/hero";
-import { resolveLifeStoryContent } from "@/lib/memorial/life-story-content";
+import { translate } from "@/lib/i18n/translate";
+import { LIFE_STORY_CHAPTER_TITLE_KEY, lifeStoryIntroduction, resolveLifeStoryContent } from "@/lib/memorial/life-story-content";
 import { RECIT_EPURE_GEOMETRY as G, RECIT_EPURE_PAPER } from "@/config/recit-de-vie-epure-tokens";
 import { EpurePaper } from "@/components/memorial/epure/EpurePaper";
 import { EPURE_FONT_CLASSES } from "@/components/memorial/epure/epure-text";
+import type { LifeStoryComposition } from "@/config/life-story-compositions";
+import { RecitDeVieCultural } from "../cultural/RecitDeVieCultural";
 import { LifeStoryChapterText } from "../LifeStoryChapterText";
+import { RECIT_EPURE_SHEET_DRESS } from "../life-story-sheet-dress";
 import styles from "./RecitDeVieEpure.module.css";
 
 /**
@@ -32,13 +33,9 @@ export interface RecitDeVieEpureProps {
   content: MemorialContent;
   language: Language;
   skinVariant: SkinVariant;
+  /** 13-B.06 — a cultural Récit; without one, the universal rendering. */
+  composition?: LifeStoryComposition | null;
 }
-
-const CHAPTER_TITLE_KEY: Record<"a10" | "a11" | "a12", TranslationKey> = {
-  a10: "recit.v2.a10",
-  a11: "recit.v2.a11",
-  a12: "recit.v2.a12",
-};
 
 function geometryVars(): CSSProperties {
   const vars: Record<string, number> = {};
@@ -55,10 +52,14 @@ function geometryVars(): CSSProperties {
 
 const GEOMETRY_VARS = geometryVars();
 
-export function RecitDeVieEpure({ content, language }: RecitDeVieEpureProps) {
+export function RecitDeVieEpure({ composition, ...props }: RecitDeVieEpureProps) {
+  if (composition) return <RecitDeVieCultural content={props.content} language={props.language} composition={composition} />;
+  return <RecitDeVieEpureUniversal {...props} />;
+}
+
+function RecitDeVieEpureUniversal({ content, language }: Omit<RecitDeVieEpureProps, "composition">) {
   const matters = resolveLifeStoryContent(content, language);
-  const name = readHero(content).displayName?.trim() ?? "";
-  const intro = name !== "" ? translateWith(language, "recit.v2.intro", { name }) : translate(language, "recit.v2.introNoName");
+  const intro = lifeStoryIntroduction(content, language);
 
   return (
     <EpurePaper
@@ -85,13 +86,13 @@ export function RecitDeVieEpure({ content, language }: RecitDeVieEpureProps) {
                 </p>
                 <span className={styles.rule} aria-hidden="true" />
                 <div className={styles.text}>
-                  <h3 className={styles.chapterTitle}>{translate(language, CHAPTER_TITLE_KEY[matter.id])}</h3>
+                  <h3 className={styles.chapterTitle}>{translate(language, LIFE_STORY_CHAPTER_TITLE_KEY[matter.id])}</h3>
                   <span className={styles.accent} aria-hidden="true" />
                   <LifeStoryChapterText
                     matter={matter}
-                    title={translate(language, CHAPTER_TITLE_KEY[matter.id])}
+                    title={translate(language, LIFE_STORY_CHAPTER_TITLE_KEY[matter.id])}
                     language={language}
-                    tone="epure"
+                    dress={RECIT_EPURE_SHEET_DRESS}
                     className={styles.body}
                   />
                 </div>

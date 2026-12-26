@@ -254,3 +254,38 @@ describe("13-L2 — planchers de dézoom revérifiés côté serveur", () => {
     expect(repo.commitDraft).toHaveBeenCalledOnce();
   });
 });
+
+describe("13-B.06 — three life story chapters of 3 000 characters", () => {
+  const save = (stored: object, next: object, repo = repository()) => ({
+    repo,
+    result: commitAuthorizedDraftEdit({
+      repository: repo.value,
+      access: ACCESS,
+      snapshot: snapshot({ draft: { content: stored as never, updatedAt: "2026-10-18T10:00:00Z", revision: 4 } }),
+      content: next as never,
+      operation: "content.saved",
+      mutations: [{ kind: "content", target: "personWords.text" }],
+    }),
+  });
+  // One code point each, two UTF-16 units: counted as PostgreSQL counts them.
+  const of = (length: number) => ({ text: "🌿".repeat(length) });
+
+  it("9 000 characters are sent whole", async () => {
+    const next = { personWords: of(3000), lovedThings: of(3000), legacy: of(3000) };
+    const { repo, result } = save({}, next);
+    await expect(result).resolves.toMatchObject({ revision: 5 });
+    expect(repo.commitDraft).toHaveBeenCalledWith(expect.objectContaining({ content: next }));
+  });
+
+  it.each(["personWords", "lovedThings", "legacy"])("3 001 in %s: refused, nothing written", async (key) => {
+    const { repo, result } = save({}, { [key]: of(3001) });
+    await expect(result).rejects.toThrow("life_story_too_long");
+    expect(repo.commitDraft).not.toHaveBeenCalled();
+  });
+
+  it("a longer text written before the limit: kept or shortened, never lengthened", async () => {
+    await expect(save({ legacy: of(4000) }, { legacy: of(4000), personWords: of(1) }).result).resolves.toBeTruthy();
+    await expect(save({ legacy: of(4000) }, { legacy: of(3500) }).result).resolves.toBeTruthy();
+    await expect(save({ legacy: of(4000) }, { legacy: of(4001) }).result).rejects.toThrow("life_story_too_long");
+  });
+});

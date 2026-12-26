@@ -483,16 +483,20 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "personSheet.a12Question": "Qu'est-ce qu'elle laisse derrière elle ?",
   "personSheet.a12Helper":
     "Une valeur, une expression, un geste, quelque chose qu'elle vous a appris ou transmis, ou simplement ce que vous garderez d'elle…",
+  "personSheet.longTexts": "Écrivez librement : dans l’hommage, un texte long est présenté par ses premières lignes, et « Lire la suite » l’ouvre en entier.",
+  "personSheet.count": "{count} / {max} caractères",
+  "personSheet.tooLong": "Ce texte dépasse {max} caractères. Raccourcissez-le de {extra} pour qu’il soit enregistré.",
   "personSheet.skip": "Passer cette étape",
   "recit.title": "LE RÉCIT D’UNE VIE",
   "recit.v2.surtitle": "LE RÉCIT D’UNE VIE",
   "recit.v2.title": "Récit de vie",
-  "recit.v2.intro": "À travers ces quelques chapitres, nous partageons le parcours de {name}, fait de rencontres, de passions et de petits bonheurs qui ont illuminé celles et ceux qui ont eu la chance de croiser son chemin.",
+  "recit.v2.intro": "À travers ces quelques chapitres, nous partageons le parcours {ofName}, fait de rencontres, de passions et de petits bonheurs qui ont illuminé celles et ceux qui ont eu la chance de croiser son chemin.",
   "recit.v2.introNoName": "À travers ces quelques chapitres, nous partageons un parcours fait de rencontres, de passions et de petits bonheurs qui ont illuminé celles et ceux qui ont eu la chance de le croiser.",
   "recit.v2.a10": "Son histoire, sa personnalité",
   "recit.v2.a11": "Ses petits bonheurs",
   "recit.v2.a12": "Son empreinte dans nos vies",
-  "recit.readMore": "Voir plus",
+  "recit.readMore": "Lire la suite",
+  "recit.closeReading": "Fermer",
   "traditions.v2.surtitle": "Pour nous accompagner",
   "traditions.v2.title": "Traditions & repères",
   "traditions.v2.intro":
@@ -755,6 +759,8 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "durableSave.activeDraftCount": "Hommages gratuits en préparation : {count} sur {max}",
   "durableSave.limitReached":
     "Votre compte a déjà {max} hommages gratuits en préparation. L'hommage en cours est conservé uniquement dans ce navigateur : ne fermez pas cette page et n'effacez pas les données du site. Publiez ou terminez un hommage depuis votre espace famille.",
+  "durableSave.lifeStoryTooLong":
+    "Un texte du récit de vie dépasse {max} caractères. Raccourcissez-le, puis enregistrez votre hommage : rien n’a été modifié.",
   "durableSave.previewRefused":
     "Cet hommage ne peut pas être enregistré avec ce compte. Il est conservé uniquement dans ce navigateur ; vous pouvez changer de compte ou réessayer.",
   "durableSave.changeAccount": "Changer de compte",

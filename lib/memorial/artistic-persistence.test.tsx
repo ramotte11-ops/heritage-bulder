@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HERO_COMPOSITIONS } from "@/config/hero-compositions";
 import { CEREMONY_COMPOSITIONS } from "@/config/ceremony-compositions";
+import { LIFE_STORY_COMPOSITIONS } from "@/config/life-story-compositions";
 import { DEATH_NOTICE_COMPOSITIONS } from "@/config/death-notice-compositions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -221,6 +222,9 @@ describe("rendering: preview = public, and never another Hero", () => {
       expect(html(preview)).toContain(`data-composition="${DEATH_NOTICE_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].id}"`);
       // 13-B.05 — and its Cérémonie, with its own ornaments.
       expect(html(preview)).toContain(CEREMONY_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].sprites.mobile);
+      // 13-B.06 — and its Récit de vie; the universal one while a composition awaits its Mobile Master.
+      const story = LIFE_STORY_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`];
+      expect(html(preview).includes(story.sprites.desktop)).toBe(story.awaiting === undefined);
     }
   });
 

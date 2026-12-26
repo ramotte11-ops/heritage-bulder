@@ -1,7 +1,9 @@
 import type { Language } from "@/config/languages";
 import type { MemorialContent } from "@/types/memorial";
 import type { TranslationKey } from "@/lib/i18n/keys";
-import { translate } from "@/lib/i18n/translate";
+import { translate, translateWith } from "@/lib/i18n/translate";
+import { frenchOfName } from "@/lib/memorial/contributions/contributions-labels";
+import { readHero } from "@/lib/memorial/hero";
 import { readPersonWords } from "./person-words";
 import { readLovedThings } from "./loved-things";
 import { readLegacy } from "./legacy";
@@ -42,9 +44,9 @@ import { readLegacy } from "./legacy";
  *
  * ## Never truncates
  *
- * UX-F — the family's text has no length limit (PO decision). `displayText`
- * is always whole; the Master shows an excerpt of it beyond 140 characters
- * (`life-story-excerpt.ts`) and « Voir plus » opens `fullText`, which also
+ * `displayText`
+ * is always whole; the Master shows an excerpt of it beyond 240 characters
+ * (`life-story-excerpt.ts`) and « Lire la suite » opens `fullText`, which also
  * keeps the family's own line breaks.
  *
  * ## Fallback text lives in i18n, never here, never in the data
@@ -158,3 +160,19 @@ export function resolveLifeStoryContent(
 ): LifeStoryMatterContent[] {
   return LIFE_STORY_MATTER_ORDER.map((id) => resolveLifeStoryMatter(id, content, language));
 }
+
+/** The introduction, with the Hero's name or its nameless variant; French
+ * elides (« d’Ahmed ») like the contributions of the same tribute. */
+export function lifeStoryIntroduction(content: MemorialContent, language: Language): string {
+  const name = readHero(content).displayName?.trim() ?? "";
+  return name === ""
+    ? translate(language, "recit.v2.introNoName")
+    : translateWith(language, "recit.v2.intro", { name, ofName: frenchOfName(name) });
+}
+
+/** The three validated titles of the chapters. */
+export const LIFE_STORY_CHAPTER_TITLE_KEY: Readonly<Record<LifeStoryMatterId, TranslationKey>> = {
+  a10: "recit.v2.a10",
+  a11: "recit.v2.a11",
+  a12: "recit.v2.a12",
+};

@@ -3,10 +3,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import type { MemorialContent } from "@/types/memorial";
-import type { TranslationKey } from "@/lib/i18n/keys";
-import { translate, translateWith } from "@/lib/i18n/translate";
-import { readHero } from "@/lib/memorial/hero";
-import { resolveLifeStoryContent } from "@/lib/memorial/life-story-content";
+import { translate } from "@/lib/i18n/translate";
+import { LIFE_STORY_CHAPTER_TITLE_KEY, lifeStoryIntroduction, resolveLifeStoryContent } from "@/lib/memorial/life-story-content";
 import { ebGaramond, playfairDisplay } from "@/components/builder/fonts";
 import type { SkinVariant } from "@/config/skins";
 import {
@@ -16,7 +14,10 @@ import {
   type RecitV2MobileArtworkTokens,
 } from "@/config/recit-de-vie-v2-tokens";
 import { SkinScope } from "@/components/memorial/SkinScope";
+import type { LifeStoryComposition } from "@/config/life-story-compositions";
+import { RecitDeVieCultural } from "../cultural/RecitDeVieCultural";
 import { LifeStoryChapterText } from "../LifeStoryChapterText";
+import { RECIT_V2_SHEET_DRESS } from "../life-story-sheet-dress";
 import styles from "./RecitDeVieV2.module.css";
 
 /**
@@ -36,12 +37,6 @@ import styles from "./RecitDeVieV2.module.css";
  * de coupe, de la hauteur exacte de l'excédent (mesurée par un
  * ResizeObserver — la seule mesure JavaScript, purement décorative).
  */
-
-const CHAPTER_TITLE_KEY: Record<"a10" | "a11" | "a12", TranslationKey> = {
-  a10: "recit.v2.a10",
-  a11: "recit.v2.a11",
-  a12: "recit.v2.a12",
-};
 
 const COARSE_NOISE =
   "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='n' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.006' numOctaves='3' stitchTiles='stitch' seed='7'/><feColorMatrix type='saturate' values='0'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='.30'/></feComponentTransfer></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")";
@@ -105,13 +100,20 @@ export interface RecitDeVieV2Props {
   content: MemorialContent;
   language: Language;
   skinVariant: SkinVariant;
+  /** 13-B.06 — a cultural Récit; without one, the universal rendering. */
+  composition?: LifeStoryComposition | null;
 }
 
-export function RecitDeVieV2({ skinVariant, ...props }: RecitDeVieV2Props) {
+export function RecitDeVieV2({ skinVariant, composition, ...props }: RecitDeVieV2Props) {
+  if (composition) return <RecitDeVieCultural {...props} composition={composition} />;
+  return <RecitDeVieV2Universal {...props} skinVariant={skinVariant} />;
+}
+
+function RecitDeVieV2Universal({ skinVariant, ...props }: Omit<RecitDeVieV2Props, "composition">) {
   const { artwork, tokens } = resolveRecitV2MobileArtwork(skinVariant);
   return (
     <SkinScope skin="intemporel" skinVariant={skinVariant}>
-      <RecitDeVieV2Layout {...props} skinVariant={skinVariant} artwork={artwork} tokens={tokens} />
+      <RecitDeVieV2Layout {...props} artwork={artwork} tokens={tokens} />
     </SkinScope>
   );
 }
@@ -119,13 +121,11 @@ export function RecitDeVieV2({ skinVariant, ...props }: RecitDeVieV2Props) {
 function RecitDeVieV2Layout({
   content,
   language,
-  skinVariant,
   artwork,
   tokens: T,
-}: RecitDeVieV2Props & { artwork: RecitV2Artwork; tokens: RecitV2MobileArtworkTokens }) {
+}: Omit<RecitDeVieV2Props, "composition" | "skinVariant"> & { artwork: RecitV2Artwork; tokens: RecitV2MobileArtworkTokens }) {
   const matters = resolveLifeStoryContent(content, language);
-  const name = readHero(content).displayName?.trim() ?? "";
-  const intro = name !== "" ? translateWith(language, "recit.v2.intro", { name }) : translate(language, "recit.v2.introNoName");
+  const intro = lifeStoryIntroduction(content, language);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const [extension, setExtension] = useState(0);
@@ -183,13 +183,13 @@ function RecitDeVieV2Layout({
                     {String(index + 1).padStart(2, "0")}
                   </p>
                   <div className={styles.text}>
-                    <h3 className={styles.chapterTitle}>{translate(language, CHAPTER_TITLE_KEY[matter.id])}</h3>
+                    <h3 className={styles.chapterTitle}>{translate(language, LIFE_STORY_CHAPTER_TITLE_KEY[matter.id])}</h3>
                     <span className={styles.rule} aria-hidden="true" />
                     <LifeStoryChapterText
                       matter={matter}
-                      title={translate(language, CHAPTER_TITLE_KEY[matter.id])}
+                      title={translate(language, LIFE_STORY_CHAPTER_TITLE_KEY[matter.id])}
                       language={language}
-                      tone={skinVariant}
+                      dress={RECIT_V2_SHEET_DRESS[artwork]}
                       className={styles.body}
                     />
                   </div>

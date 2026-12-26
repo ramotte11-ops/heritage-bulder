@@ -64,7 +64,7 @@ describe("RecitDeVieV2", () => {
   it("affiche l'en-tête, l'introduction nominative et les trois chapitres dans l'ordre", () => {
     render(<RecitDeVieV2 content={content} language="fr" skinVariant="dark" />);
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Récit de vie");
-    expect(screen.getByText(/le parcours de Élise/)).toBeTruthy();
+    expect(screen.getByText(/le parcours d’Élise/)).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "Son histoire, sa personnalité",
       "Ses petits bonheurs",

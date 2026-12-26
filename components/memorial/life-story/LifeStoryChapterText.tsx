@@ -1,48 +1,68 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
 import type { LifeStoryMatterContent } from "@/lib/memorial/life-story-content";
 import { lifeStoryExcerpt } from "@/lib/memorial/life-story-excerpt";
 import { bindSpaceBeforePunctuation } from "@/lib/memorial/life-story-v2-typography";
-import { SecondaryPage, type SecondaryPageTone } from "@/components/memorial/secondary-page/SecondaryPage";
+import { ReadingDialog } from "@/components/memorial/reading-dialog/ReadingDialog";
+import type { LifeStorySheetDress } from "./life-story-sheet-dress";
 import styles from "./LifeStoryChapterText.module.css";
 
 /**
- * UX-F — le texte d'un chapitre du Récit, commun à toutes les collections.
+ * 13-B.06 — le texte d'un chapitre du Récit, commun à toutes les collections
+ * et à tous les univers.
  *
- * Court, il est dans le Master. Plus long que l'extrait
- * (`lifeStoryExcerpt`), le Master en montre le début et « Voir plus » ouvre
- * le chapitre entier, avec son titre, dans la page secondaire des Albums
- * (`SecondaryPage`) : l'hommage dessous ne défile pas, il est retrouvé
- * exactement où il était.
+ * Jusqu'à 240 caractères, il est entier dans le Master. Au-delà
+ * (`lifeStoryExcerpt`), le Master en montre le début et « Lire la suite »
+ * ouvre le chapitre complet, du premier au dernier mot, dans un feuillet : la
+ * fenêtre de lecture des contributions (`ReadingDialog`), habillée du papier
+ * de la composition affichée (`dress`). L'hommage dessous ne défile pas, il
+ * est retrouvé exactement où il était.
  */
-export function LifeStoryChapterText({ matter, title, language, tone, className }: {
+
+const INHERITED_VARS = [
+  "--font-heritage-ceremony-serif",
+  "--font-heritage-offerings-medium",
+  "--font-heritage-serif",
+] as const;
+
+function dressVars({ ground, title, text, accent, paper, symbol }: LifeStorySheetDress): CSSProperties {
+  const vars: Record<string, string | number> = { "--ground": ground, "--title": title, "--text": text, "--accent": accent };
+  for (const [prefix, format] of [["m", "mobile"], ["d", "desktop"]] as const) {
+    const { images, sizes, repeat, blend } = paper[format];
+    Object.assign(vars, { [`--${prefix}-images`]: images, [`--${prefix}-sizes`]: sizes, [`--${prefix}-repeat`]: repeat, [`--${prefix}-blend`]: blend });
+    if (symbol) Object.assign(vars, { [`--${prefix}-symbol`]: `url(${symbol[format]})`, [`--${prefix}-ratio`]: symbol.ratio[format], "--cells": symbol.cells });
+  }
+  return vars as CSSProperties;
+}
+
+export function LifeStoryChapterText({ matter, title, language, dress, className }: {
   matter: LifeStoryMatterContent;
   title: string;
   language: Language;
-  tone: SecondaryPageTone;
+  dress: LifeStorySheetDress;
   /** The Master's own body text. */
   className: string;
 }) {
-  const [reading, setReading] = useState(false);
+  const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const more = useRef<HTMLButtonElement>(null);
-  const back = useRef<HTMLButtonElement>(null);
   const wasReading = useRef(false);
+  const reading = trigger !== null;
   const excerpt = lifeStoryExcerpt(matter.displayText);
   const titleId = `life-story-${matter.id}-reading`;
 
   useEffect(() => {
-    if (reading) back.current?.focus({ preventScroll: true });
-    else if (wasReading.current) more.current?.focus({ preventScroll: true });
+    if (!reading && wasReading.current) more.current?.focus({ preventScroll: true });
     wasReading.current = reading;
     if (!reading) return;
     // Escape closes the reading, never the Preview underneath.
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();
-      setReading(false);
+      event.preventDefault();
+      setTrigger(null);
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
@@ -60,28 +80,38 @@ export function LifeStoryChapterText({ matter, title, language, tone, className 
         className={styles.more}
         aria-label={`${readMore} — ${title}`}
         aria-haspopup="dialog"
-        onClick={() => setReading(true)}
+        onClick={(event) => setTrigger(event.currentTarget)}
         data-life-story-more={matter.id}
       >
         {readMore}
       </button>
-      {reading && (
-        <SecondaryPage
-          tone={tone}
-          backLabel={translate(language, "memorial.backToMemorial")}
-          onBack={() => setReading(false)}
-          backRef={back}
-          anchor={more}
+      {trigger && (
+        <ReadingDialog
+          trigger={trigger}
+          inherited={INHERITED_VARS}
           labelledBy={titleId}
-          data={{ "data-life-story-reading": matter.id }}
+          closeLabel={translate(language, "recit.closeReading")}
+          onClose={() => setTrigger(null)}
+          className={styles.reading}
+          closeClassName={styles.close}
+          style={dressVars(dress)}
+          data={{ "data-life-story-reading": matter.id, "data-dress": dress.id, "data-collection": dress.collection }}
+          lockPage
         >
-          <article className={styles.reading} data-tone={tone} lang={language}>
-            <h2 id={titleId} className={styles.title}>
-              {title}
-            </h2>
-            <p className={styles.whole}>{bindSpaceBeforePunctuation(matter.fullText)}</p>
+          <article className={styles.sheet} lang={language}>
+            <header className={styles.heading}>
+              {dress.symbol && <span className={styles.symbol} aria-hidden="true" />}
+              <h2 id={titleId} className={styles.title}>
+                {title}
+              </h2>
+              <span className={styles.accent} aria-hidden="true" />
+            </header>
+            {/* Le texte défile dans le feuillet ; il se parcourt aussi au clavier. */}
+            <div className={styles.scroller} role="region" aria-labelledby={titleId} tabIndex={0} data-life-story-scroller="">
+              <p className={styles.whole}>{bindSpaceBeforePunctuation(matter.fullText)}</p>
+            </div>
           </article>
-        </SecondaryPage>
+        </ReadingDialog>
       )}
     </div>
   );

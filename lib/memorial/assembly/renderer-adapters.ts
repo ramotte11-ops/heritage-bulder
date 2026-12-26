@@ -1,5 +1,6 @@
 import type { Language } from "@/config/languages";
 import type { CeremonyComposition } from "@/config/ceremony-compositions";
+import type { LifeStoryComposition } from "@/config/life-story-compositions";
 import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
@@ -117,6 +118,8 @@ export interface AdapterContext {
   deathNoticeComposition?: DeathNoticeComposition | null;
   /** 13-B.05 — the Cérémonie of the same identity, same terms. */
   ceremonyComposition?: CeremonyComposition | null;
+  /** 13-B.06 — the Récit de vie of the same identity, same terms. */
+  lifeStoryComposition?: LifeStoryComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -334,9 +337,17 @@ function adaptLifeStory(
     return refuse("contentUnreadable");
   }
 
+  const collection = key === "RecitDeVieEpure" ? "epure" : key === "RecitDeVieV2" ? "intemporel" : null;
+  const composition = context.lifeStoryComposition?.collection === collection ? context.lifeStoryComposition : null;
+
   return {
     ok: true,
-    props: { content: lifeStoryRendererContent(context.content), language: context.language, skinVariant: context.skinVariant },
+    props: {
+      content: lifeStoryRendererContent(context.content),
+      language: context.language,
+      skinVariant: context.skinVariant,
+      ...(composition ? { composition } : {}),
+    },
   };
 }
 

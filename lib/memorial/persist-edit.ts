@@ -16,6 +16,7 @@ import { isCollectionId } from "@/config/skins";
 import { canUseArtisticIdentity } from "./artistic-choices";
 import { canUseCollection } from "./collection-access";
 import { heroCropsRespectFloors, inspectHero } from "./hero";
+import { acceptsLifeStoryChapters } from "./life-story-limit";
 
 const HERO_CROP_TARGETS = new Set(["hero.photo.crop", "hero.photo.cropsBySkin"]);
 
@@ -100,6 +101,10 @@ async function authorizeDraftContent(input: {
     : undefined;
   authorize(input.snapshot, input.mutations, announced === true ? "open" : announced === false ? "closed" : "unknown");
   assertHeroCropFloors(input.content, input.mutations);
+  // 13-B.06 — also guarded in the database (HD418).
+  if (!acceptsLifeStoryChapters(input.snapshot.draft.content, input.content)) {
+    throw new Error("Memorial edit refused: life_story_too_long.");
+  }
 }
 
 export async function commitAuthorizedConfigurationEdit(input: {
