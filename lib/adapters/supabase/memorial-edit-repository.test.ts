@@ -41,6 +41,7 @@ describe("SupabaseMemorialEditRepository.load", () => {
       language: "fr",
       skin: "intemporel",
       skinVariant: "light",
+      artisticUniverse: null,
       draft: { content: DRAFT_ROW.content, updatedAt: DRAFT_ROW.updated_at, revision: 11 },
     });
     expect(read.from).toHaveBeenCalledWith("memorials");

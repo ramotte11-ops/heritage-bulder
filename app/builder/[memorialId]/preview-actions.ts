@@ -112,7 +112,8 @@ export async function loadMemorialPreviewAction(
     try {
       const basis = await readRepublicationBasis(createServiceRoleSupabaseClient(), access.memorialId, access.ownerId);
       if (basis && basis.revision === snapshot.draft.revision && basis.accessLevel === snapshot.accessLevel &&
-          basis.skin === snapshot.skin && basis.skinVariant === snapshot.skinVariant && basis.language === snapshot.language) {
+          basis.skin === snapshot.skin &&
+          (basis.artisticUniverse ?? null) === (snapshot.artisticUniverse ?? null) && basis.skinVariant === snapshot.skinVariant && basis.language === snapshot.language) {
         const videoPlaybackAvailable = readMuxHostingConfig().status === "configured";
         republication = planRepublication(basis, requestedSelection, videoPlaybackAvailable) ??
           (requestedSelection === undefined ? null : planRepublication(basis, undefined, videoPlaybackAvailable));
@@ -125,10 +126,11 @@ export async function loadMemorialPreviewAction(
     draft: content,
     accessLevel: snapshot.accessLevel,
     skin: snapshot.skin,
+    artisticUniverse: snapshot.artisticUniverse,
     requestedSelection,
   });
   if (!preview.ok && requestedSelection !== undefined) {
-    preview = computePublicationPreview({ draft: content, accessLevel: snapshot.accessLevel, skin: snapshot.skin });
+    preview = computePublicationPreview({ draft: content, accessLevel: snapshot.accessLevel, skin: snapshot.skin, artisticUniverse: snapshot.artisticUniverse });
   }
   if (!preview.ok) return { status: "unavailable" };
 
@@ -148,6 +150,7 @@ export async function loadMemorialPreviewAction(
   const assembledForPreview = await assembleMemorial(
     {
       skin: snapshot.skin,
+      artisticUniverse: snapshot.artisticUniverse,
       skinVariant: variant.variant,
       language: snapshot.language,
       content: shown.content,

@@ -44,7 +44,7 @@ describe("13-B.01 — trial", () => {
     let trial = start();
     for (const id of ["epure-universel", "intemporel-musulman", "epure-musulman", "epure-juif"] as const) {
       trial = tryArtisticIdentity(trial, id);
-      expect(trial.stored).toEqual(stored);
+      expect(trial.stored).toEqual({ ...stored, artisticUniverse: null });
     }
     expect(trial.shownIdentity).toBe("epure-musulman"); // a planned identity is not shown
     expect(cancelArtisticTrial(trial)).toEqual(start());
@@ -58,16 +58,27 @@ describe("13-B.01 — trial", () => {
     expect(shownVariant(tryArtisticIdentity(trial, "intemporel-universel"))).toBe("dark");
   });
 
-  it("answers a confirmation with the two existing stored values only", () => {
+  it("answers a confirmation with the values to store, together", () => {
     expect(resolveArtisticConfirmation(start())).toEqual({ status: "unchanged" });
-    expect(resolveArtisticConfirmation(tryArtisticAmbiance(start(), "dark"))).toEqual({ status: "confirmable", skin: "intemporel", skinVariant: "dark" });
-    expect(resolveArtisticConfirmation(tryArtisticIdentity(start(), "epure-universel"))).toEqual({ status: "confirmable", skin: "epure", skinVariant: "light" });
+    expect(resolveArtisticConfirmation(tryArtisticAmbiance(start(), "dark"))).toEqual({ status: "confirmable", skin: "intemporel", artisticUniverse: null, skinVariant: "dark" });
+    expect(resolveArtisticConfirmation(tryArtisticIdentity(start(), "epure-universel"))).toEqual({ status: "confirmable", skin: "epure", artisticUniverse: null, skinVariant: "light" });
     expect(resolveArtisticConfirmation(tryArtisticIdentity(start(), "epure-musulman"))).toEqual({ status: "unavailable" });
   });
 
   it("never overwrites the stored Intemporel ambiance when confirming Épure", () => {
     const trial = startArtisticTrial({ skin: "intemporel", skinVariant: "dark" })!;
     expect(resolveArtisticConfirmation(tryArtisticIdentity(trial, "epure-universel"))).toMatchObject({ skinVariant: "dark" });
+  });
+
+  it("resumes on a stored cultural identity, cancels back to it, and can leave it for a universal one", () => {
+    const saved = startArtisticTrial({ skin: "epure", artisticUniverse: "musulman", skinVariant: "dark" })!;
+    expect(saved.shownIdentity).toBe("epure-musulman");
+    expect(shownVariant(saved)).toBe("light");
+    expect(resolveArtisticConfirmation(saved)).toEqual({ status: "unchanged" });
+    const away = tryArtisticIdentity(saved, "epure-universel");
+    expect(cancelArtisticTrial(away)).toEqual(saved);
+    expect(resolveArtisticConfirmation(away)).toEqual({ status: "confirmable", skin: "epure", artisticUniverse: null, skinVariant: "dark" });
+    expect(startArtisticTrial({ skin: "epure", artisticUniverse: "juif", skinVariant: "light" })).toBeNull();
   });
 
   it("does not start on a historical cultural memorial", () => {

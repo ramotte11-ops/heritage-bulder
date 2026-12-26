@@ -6,7 +6,10 @@ import {
   UNIVERSE_IDS,
   artisticAmbiance,
   artisticIdentity,
-  artisticIdentityOfSkin,
+  artisticIdentityOf,
+  offersStoredAmbianceChoice,
+  shownAmbiance,
+  storedArtisticIdentity,
   heroCompositionOf,
   isArtisticIdentityId,
   isOpenToFamilies,
@@ -34,7 +37,7 @@ describe("13-B.01 — artistic catalogue", () => {
 
   it("a planned identity exposes nothing to render or show", () => {
     for (const entry of ARTISTIC_CATALOGUE.filter((e) => e.stage === "planned")) {
-      expect(entry).toMatchObject({ ambiances: [], persistedSkin: null, thumbnail: null, heroRenderer: null, heroComposition: null });
+      expect(entry).toMatchObject({ ambiances: [], thumbnail: null, heroRenderer: null, heroComposition: null });
     }
   });
 
@@ -74,7 +77,7 @@ describe("13-B.01 — artistic catalogue", () => {
     expect(new Set(inscriptions).size).toBe(1);
     expect(inscriptions[0].validated).toBe(false);
     const pilot = artisticIdentity("epure-musulman");
-    expect(isOpenToFamilies({ ...pilot, stage: "qualified", persistedSkin: "epure" })).toBe(false);
+    expect(isOpenToFamilies({ ...pilot, stage: "qualified" })).toBe(false);
   });
 
   it("the calligraphy file is a recolourable drawing: one path, no font, no text, the announced size", () => {
@@ -101,10 +104,30 @@ describe("13-B.01 — artistic catalogue", () => {
     for (const font of Object.values(HERO_COLLECTION_FONTS.intemporel)) expect(intemporel).toContain(`font-family: ${font};`);
   });
 
-  it("resolves a stored skin, and never a default for a historical cultural one", () => {
-    expect(artisticIdentityOfSkin("intemporel")?.id).toBe("intemporel-universel");
-    expect(artisticIdentityOfSkin("epure")?.id).toBe("epure-universel");
-    for (const skin of ["musulman", "juif", "hindou", "inconnu", null, undefined]) expect(artisticIdentityOfSkin(skin)).toBeNull();
+  it("stores and finds back each of the twelve identities, the universal ones without a universe", () => {
+    for (const identity of ARTISTIC_CATALOGUE) {
+      const stored = storedArtisticIdentity(identity);
+      expect(stored).toEqual({ skin: identity.collection, artisticUniverse: identity.universe === "universel" ? null : identity.universe });
+      expect(artisticIdentityOf(stored.skin, stored.artisticUniverse)).toBe(identity);
+    }
+    expect(artisticIdentityOf("epure", undefined)?.id).toBe("epure-universel");
+  });
+
+  it("never a default for a historical cultural skin or an unknown universe", () => {
+    for (const skin of ["musulman", "juif", "hindou", "inconnu", null, undefined]) {
+      expect(artisticIdentityOf(skin, null)).toBeNull();
+      expect(artisticIdentityOf(skin, "musulman")).toBeNull();
+    }
+    for (const universe of ["universel", "hindou", "", 1, {}]) expect(artisticIdentityOf("epure", universe)).toBeNull();
+  });
+
+  it("shows a cultural identity's own ambiance and leaves the universal rules alone", () => {
+    expect(shownAmbiance("intemporel", "musulman", "light")).toBe("dark");
+    expect(shownAmbiance("epure", "musulman", "dark")).toBe("light");
+    expect(shownAmbiance("epure", null, "dark")).toBe("dark");
+    expect(offersStoredAmbianceChoice("intemporel", null)).toBe(true);
+    expect(offersStoredAmbianceChoice("intemporel", "musulman")).toBe(false);
+    expect(offersStoredAmbianceChoice("epure", null)).toBe(false);
   });
 
   it("guards ids and ambiances", () => {

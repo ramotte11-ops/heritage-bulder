@@ -3955,18 +3955,21 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
    */
   it("the legitimate `memorial.skin` reads (A03's and A09's skin guards, Étape 3's Hero-renderer check) are never used to deduce editorialContext", () => {
     const skinMatches = CODE.match(/\.skin\b/g) ?? [];
-    expect(skinMatches).toHaveLength(9); // exactly these nine occurrences
+    expect(skinMatches).toHaveLength(8); // exactly these eight occurrences
     // 13-L2 — T07's double crop and T08's selection: the collections
     // offered, decided server-side.
-    expect(CODE.match(/builderCollectionChoices\(resumed\.memorial\.skin, \{ ownerId: access\.ownerId \}\)/g) ?? []).toHaveLength(2);
+    expect(CODE.match(/builderCollectionChoices\(resumed\.memorial\.skin, \{ ownerId: access\.ownerId \}\)/g) ?? []).toHaveLength(1);
+    // 13-B.02 — T08's collections keep the stored universe.
+    expect(CODE.match(/collections=\{offeredCollections\}/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/initialUniverse=\{memorialUniverse\}/g) ?? []).toHaveLength(1);
     // 13-L2 — T08: the stored collection, the revision's starting point,
     // and the expected value of the one collection write.
     expect(CODE.match(/initialSkin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(1);
     expect(CODE.match(/saveSkinAction\.bind\(null, access\.memorialId, resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/const memorialSkinId = resumed\.memorial\.skin;/g) ?? []).toHaveLength(1);
-    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(5);
+    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(6);
     // UX-B — does the selected collection offer several ambiances?
-    expect(CODE.match(/offersAmbianceChoice\(memorialSkinId\)/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/offersStoredAmbianceChoice\(memorialSkinId, memorialUniverse\)/g) ?? []).toHaveLength(1);
     // 13-L2-E — the comparison only ever targets the OTHER offered collections.
     expect(CODE.match(/offeredCollections\.filter\(\(id\) => id !== memorialSkinId\)/g) ?? []).toHaveLength(1);
     // 13-L2-R1 — « Choisir cette collection »: T08 opens on the compared
@@ -3982,7 +3985,7 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
     // 13-L2-D — « Changer de style »: the same server-side decision,
     // for the AUTHORIZED owner.
     expect(CODE.match(/const collectionActor = \{ ownerId: access\.ownerId \};/g) ?? []).toHaveLength(1);
-    expect(CODE.match(/const offeredCollections = builderCollectionChoices\(memorialSkinId, collectionActor\);/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/const offeredCollections = collectionChoicesKeepingUniverse\(memorialSkinId, memorialUniverse, collectionActor\);/g) ?? []).toHaveLength(1);
     expect(CODE.match(/skin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(2);
     expect(CODE.match(/resolveSkinRuntime\(resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(

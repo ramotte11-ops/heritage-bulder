@@ -1,12 +1,13 @@
 import {
   ARTISTIC_CATALOGUE,
   UNIVERSE_IDS,
+  artisticIdentityOf,
   isOpenToFamilies,
   type ArtisticIdentity,
   type UniverseId,
 } from "@/config/artistic-catalogue";
 import { isCollectionId, type CollectionId } from "@/config/skins";
-import { builderCollectionChoices, type CollectionActor } from "@/lib/memorial/collection-access";
+import { builderCollectionChoices, canUseCollection, type CollectionActor } from "@/lib/memorial/collection-access";
 
 /**
  * 13-B.01 — discovery for UX-H: what a gallery may show, for whom.
@@ -44,4 +45,45 @@ export function availableUniverses(
   return UNIVERSE_IDS.filter((universe) =>
     identities.some((entry) => entry.universe === universe && (collection === undefined || entry.collection === collection)),
   );
+}
+
+/**
+ * 13-B.02 — the ONE server-side control of a NEW identity choice, called
+ * before every write (Builder, guest transfer, publication). It adds to
+ * `canUseCollection`; it reads no offer and grants no right.
+ */
+export function canUseArtisticIdentity(skin: unknown, artisticUniverse: unknown, actor: CollectionActor): boolean {
+  const identity = artisticIdentityOf(skin, artisticUniverse);
+  return identity !== null && isOpenToFamilies(identity) && canUseCollection(identity.collection, actor);
+}
+
+/**
+ * Publication-time recheck of the universe (the collection keeps its own,
+ * `canPublishCollection`). `published` is null for a first publication.
+ * Maintaining the published identity is never refused, even once closed.
+ */
+export function canPublishArtisticUniverse(
+  chosen: { skin: unknown; artisticUniverse: unknown },
+  published: { skin: unknown; artisticUniverse: unknown } | null,
+  actor: CollectionActor,
+): boolean {
+  const universe = chosen.artisticUniverse ?? null;
+  if (universe === null) return true;
+  if (published !== null && published.skin === chosen.skin && published.artisticUniverse === universe) return true;
+  return canUseArtisticIdentity(chosen.skin, universe, actor);
+}
+
+/**
+ * The collections the current Builder offers a memorial. Changing collection
+ * keeps the universe, so a collection where that universe is not open is left
+ * out. Without a universe: exactly `builderCollectionChoices`.
+ */
+export function collectionChoicesKeepingUniverse(
+  skin: string | null | undefined,
+  artisticUniverse: unknown,
+  actor: CollectionActor,
+): readonly CollectionId[] {
+  const choices = builderCollectionChoices(skin, actor);
+  if (artisticUniverse === null || artisticUniverse === undefined) return choices;
+  return choices.filter((id) => id === skin || canUseArtisticIdentity(id, artisticUniverse, actor));
 }

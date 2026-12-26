@@ -56,6 +56,10 @@ s5_fi_c3() {
 # --- Base: all migrations (13-L1 included), one published Intemporel tribute ---
 $PSQL -d postgres -c "create database $S5_BASE template $STANDINS_DB;" >/dev/null
 for f in "$MIGRATIONS_DIR"/*.sql; do $PSQL -d $S5_BASE -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1; done
+# 13-B.02 redefines two of these functions on top of 13-L1: rollbacks run last
+# in, first out. Skipping it is refused and changes nothing (13-B.02.5).
+check "S5 base: 13-B.02 rolled back first, no universe stored" "0" \
+  "$($PSQL -d $S5_BASE -v ON_ERROR_STOP=1 -f "$REPO_ROOT/supabase/rollbacks/20261226120000_chef13_b02_artistic_identity.down.sql" >/dev/null 2>&1; echo $?)"
 DB="$PSQL -d $S5_BASE"
 S5_T=$(l1_published_tribute l1-s5 e0e000000d01 intemporel light complet)
 S5_OWNER=$(echo "$S5_T" | cut -d'|' -f1); S5_MEM=$(echo "$S5_T" | cut -d'|' -f3); S5_CONTENT=$(echo "$S5_T" | cut -d'|' -f4)

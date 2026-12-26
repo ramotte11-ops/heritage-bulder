@@ -1,9 +1,12 @@
 import {
   artisticAmbiance,
   artisticIdentity,
-  artisticIdentityOfSkin,
+  artisticIdentityOf,
   isOpenToFamilies,
+  storedArtisticIdentity,
   type ArtisticIdentityId,
+  type StoredArtisticIdentity,
+  type StoredUniverse,
 } from "@/config/artistic-catalogue";
 import type { Skin, SkinVariant } from "@/config/skins";
 
@@ -14,12 +17,19 @@ import type { Skin, SkinVariant } from "@/config/skins";
  * and texts are untouched by construction, and cancelling loses nothing.
  *
  * Only `resolveArtisticConfirmation` answers what an explicit confirmation
- * would write; the screen then uses the EXISTING writes (`saveSkinAction`,
- * `saveSkinVariantAction`, or the guest draft), which re-check rights.
+ * would write; the screen then hands it to `saveArtisticIdentityAction` (or to
+ * the guest draft), which re-checks rights and refuses a stale choice.
  */
+export interface ArtisticStoredValues {
+  readonly skin: Skin;
+  /** 13-B.02 — null or absent: the universal Hero. */
+  readonly artisticUniverse?: StoredUniverse | null;
+  readonly skinVariant: SkinVariant;
+}
+
 export interface ArtisticTrial {
   /** What the memorial stores; never changed by a trial. */
-  readonly stored: { readonly skin: Skin; readonly skinVariant: SkinVariant };
+  readonly stored: Required<ArtisticStoredValues>;
   readonly storedIdentity: ArtisticIdentityId;
   /** What is on screen. */
   readonly shownIdentity: ArtisticIdentityId;
@@ -29,11 +39,11 @@ export interface ArtisticTrial {
 }
 
 /** Null for a memorial outside this catalogue (historical cultural offer). */
-export function startArtisticTrial(stored: { skin: Skin; skinVariant: SkinVariant }): ArtisticTrial | null {
-  const identity = artisticIdentityOfSkin(stored.skin);
-  if (identity === null) return null;
+export function startArtisticTrial(stored: ArtisticStoredValues): ArtisticTrial | null {
+  const identity = artisticIdentityOf(stored.skin, stored.artisticUniverse);
+  if (identity === null || identity.ambiances.length === 0) return null;
   return {
-    stored: { skin: stored.skin, skinVariant: stored.skinVariant },
+    stored: { skin: stored.skin, artisticUniverse: stored.artisticUniverse ?? null, skinVariant: stored.skinVariant },
     storedIdentity: identity.id,
     shownIdentity: identity.id,
     wishedVariant: stored.skinVariant,
@@ -62,17 +72,18 @@ export function shownVariant(trial: ArtisticTrial): SkinVariant {
 
 export type ArtisticConfirmation =
   | { status: "unchanged" }
-  /** The two values to hand to the existing writes. */
-  | { status: "confirmable"; skin: Skin; skinVariant: SkinVariant }
-  /** A pilot, or an identity the database cannot store yet: nothing to write. */
+  /** The three values to hand to the write, together. */
+  | ({ status: "confirmable"; skinVariant: SkinVariant } & StoredArtisticIdentity)
+  /** A pilot, or any identity not open to families: nothing to write. */
   | { status: "unavailable" };
 
 export function resolveArtisticConfirmation(trial: ArtisticTrial): ArtisticConfirmation {
   const identity = artisticIdentity(trial.shownIdentity);
-  if (!isOpenToFamilies(identity) || identity.persistedSkin === null) return { status: "unavailable" };
+  if (identity.id === trial.storedIdentity && identity.ambiances.length === 1) return { status: "unchanged" };
+  if (!isOpenToFamilies(identity)) return { status: "unavailable" };
   // An identity with a single ambiance keeps the family's stored one (13-L2:
   // Épure never overwrites the Intemporel ambiance).
   const skinVariant = identity.ambiances.length > 1 ? trial.wishedVariant : trial.stored.skinVariant;
-  if (identity.persistedSkin === trial.stored.skin && skinVariant === trial.stored.skinVariant) return { status: "unchanged" };
-  return { status: "confirmable", skin: identity.persistedSkin, skinVariant };
+  if (identity.id === trial.storedIdentity && skinVariant === trial.stored.skinVariant) return { status: "unchanged" };
+  return { status: "confirmable", ...storedArtisticIdentity(identity), skinVariant };
 }

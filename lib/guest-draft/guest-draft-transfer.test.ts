@@ -134,6 +134,7 @@ describe("QG 008 Lot 2 — startGuestDraftTransfer", () => {
       language: "fr",
       // 13-L1: a V3 draft carries no collection; the server keeps Intemporel.
       skinId: null,
+      artisticUniverse: null,
     });
   });
 
@@ -281,5 +282,20 @@ describe("QG 008 Lot 2 — commitGuestDraftTransfer", () => {
       .resolves.toEqual({ status: "refused" });
     expect(transfers.begin).not.toHaveBeenCalled();
     expect(saveContent).not.toHaveBeenCalled();
+  });
+});
+
+describe("13-B.02 — the artistic universe of a guest draft", () => {
+  it("a draft without one is transferred as universal", async () => {
+    const repo = transferRepository();
+    await startGuestDraftTransfer({ ownerRepository: ownerRepository(), transferRepository: repo }, VERIFIED, realGuestBuilderDraft());
+    expect(repo.begin).toHaveBeenCalledWith(expect.objectContaining({ artisticUniverse: null }));
+  });
+
+  it.each(["musulman", "juif", "inconnu"])("%s is not open to families: refused before any write", async (artisticUniverse) => {
+    const repo = transferRepository();
+    const result = await startGuestDraftTransfer({ ownerRepository: ownerRepository(), transferRepository: repo }, VERIFIED, { ...realGuestBuilderDraft(), skinId: "epure", artisticUniverse });
+    expect(["refused", "invalid_draft"]).toContain(result.status);
+    expect(repo.begin).not.toHaveBeenCalled();
   });
 });

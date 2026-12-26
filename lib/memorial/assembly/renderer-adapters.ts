@@ -1,4 +1,5 @@
 import type { Language } from "@/config/languages";
+import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
 import type { Skin, SkinVariant } from "@/config/skins";
 import { rendererServesSkin, type RendererKey } from "@/config/memorial-section-renderers";
@@ -107,6 +108,9 @@ export interface AdapterContext {
   skinVariant: SkinVariant;
   language: Language;
   resolveMedia: MediaResolver;
+  /** 13-B.02 — the Hero composition of a cultural identity; absent or null
+   * for a universal Hero, whose props stay exactly the same. */
+  heroComposition?: HeroComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -145,6 +149,7 @@ export const adaptHeroIntemporel: RendererAdapter<"HeroIntemporel"> = async (con
       photo: { readUrl: resolved.readUrl },
       skinVariant: context.skinVariant,
       language: context.language,
+      ...(context.heroComposition?.collection === "intemporel" ? { composition: context.heroComposition } : {}),
     },
   };
 };
@@ -173,7 +178,15 @@ export const adaptHeroEpure: RendererAdapter<"HeroEpure"> = async (context) => {
   if (resolved === null || resolved.mediaId !== mediaId) return refuse("mediaUnavailable");
   if (typeof resolved.readUrl !== "string" || resolved.readUrl === "") return refuse("mediaUnavailable");
 
-  return { ok: true, props: { hero, photo: { readUrl: resolved.readUrl }, language: context.language } };
+  return {
+    ok: true,
+    props: {
+      hero,
+      photo: { readUrl: resolved.readUrl },
+      language: context.language,
+      ...(context.heroComposition?.collection === "epure" ? { composition: context.heroComposition } : {}),
+    },
+  };
 };
 
 /**

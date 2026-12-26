@@ -36,6 +36,7 @@ import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewH
 import { FirstSaveNotice } from "@/components/builder/FirstSaveNotice";
 import { isPreviewUnlocked } from "@/lib/builder/guided-flow/preview-lock";
 import { resolveSkinRuntime } from "@/lib/memorial/skin-runtime";
+import { collectionChoicesKeepingUniverse } from "@/lib/memorial/artistic-choices";
 import { builderCollectionChoices } from "@/lib/memorial/collection-access";
 import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
 import {
@@ -90,7 +91,7 @@ import { saveSkinAction, saveSkinVariantAction } from "./hero-reveal-actions";
 import { loadMemorialComparisonAction } from "./comparison-actions";
 import { saveSectionVisibilityAction } from "./visibility-actions";
 import { composeMemorial } from "@/lib/memorial/composition/compose-memorial";
-import { offersAmbianceChoice } from "@/config/skins";
+import { offersStoredAmbianceChoice, shownAmbiance } from "@/config/artistic-catalogue";
 import { hasUnpublishedChanges } from "@/lib/memorial/unpublished-changes";
 import { resolveStepStates } from "@/lib/builder/guided-flow/step-states";
 import { resolveTributeStage } from "@/lib/builder/guided-flow/tribute-stage";
@@ -445,8 +446,10 @@ export default async function BuilderMemorialPage({
   // welcome and the end of the path, which propose to publish them (UX-F).
   const readUnpublishedChanges = async () =>
     status === "published" && (await hasUnpublishedChanges(access.memorialId, access.ownerId)) === true;
-  const memorialSkinVariant = resumed.memorial.skinVariant;
   const memorialSkinId = resumed.memorial.skin;
+  // 13-B.02 — the ambiance shown: a cultural identity's own, else the stored one.
+  const memorialUniverse = resumed.memorial.artisticUniverse ?? null;
+  const memorialSkinVariant = shownAmbiance(memorialSkinId, memorialUniverse, resumed.memorial.skinVariant);
   const saveVisibility = saveSectionVisibilityAction.bind(null, access.memorialId);
   const memorialSkin = resolveSkinRuntime(resumed.memorial.skin);
   const heroRendererExists =
@@ -469,7 +472,7 @@ export default async function BuilderMemorialPage({
   const builderPath = `/builder/${access.memorialId}`;
   // 13-L2-D — the actor whose collections are offered (server-side decision).
   const collectionActor = { ownerId: access.ownerId };
-  const offeredCollections = builderCollectionChoices(memorialSkinId, collectionActor);
+  const offeredCollections = collectionChoicesKeepingUniverse(memorialSkinId, memorialUniverse, collectionActor);
   // 13-L2-E — the private Preview's comparisons: one per OTHER collection
   // offered, read-only, bound to the AUTHORIZED id and that collection.
   const otherCollections = offeredCollections.length > 1 ? offeredCollections.filter((id) => id !== memorialSkinId) : [];
@@ -534,7 +537,7 @@ export default async function BuilderMemorialPage({
                 snapshot: {
                   ...journeySnapshot,
                   states: resolveStepStates(journeyContent, { locks: journeyLocks }),
-                  ambianceChoice: offersAmbianceChoice(memorialSkinId),
+                  ambianceChoice: offersStoredAmbianceChoice(memorialSkinId, memorialUniverse),
                   // Elsewhere, the changes to publish are not read.
                   ...(unpublishedChanges === null
                     ? {}
@@ -688,8 +691,9 @@ export default async function BuilderMemorialPage({
               content={content}
               photo={revealStepData}
               initialSkinVariant={resumed.memorial.skinVariant}
-              collections={builderCollectionChoices(resumed.memorial.skin, { ownerId: access.ownerId })}
+              collections={offeredCollections}
               initialSkin={resumed.memorial.skin}
+              initialUniverse={memorialUniverse}
               initialChoice={adoptedCollection}
               persist={saveDraftAction.bind(null, access.memorialId)}
               saveSkinVariant={saveSkinVariantAction.bind(
@@ -730,7 +734,7 @@ export default async function BuilderMemorialPage({
               language={language}
               content={content}
               skin={resumed.memorial.skin}
-              skinVariant={resumed.memorial.skinVariant}
+              skinVariant={memorialSkinVariant}
               persist={saveDraftAction.bind(null, access.memorialId)}
             />
           ),
@@ -846,7 +850,7 @@ export default async function BuilderMemorialPage({
               key={key}
               language={language}
               content={content}
-              skinVariant={resumed.memorial.skinVariant ?? "light"}
+              skinVariant={memorialSkinVariant ?? "light"}
               persist={saveDraftAction.bind(null, access.memorialId)}
               applyCategoriesNow={updateContributionCategories.bind(null, access.memorialId)}
             />

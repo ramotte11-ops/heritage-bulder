@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useJourney, useStepDetour, useStepDone } from "./journey/journey-context";
+import { artisticAmbiance, artisticIdentityOf, heroCompositionOf } from "@/config/artistic-catalogue";
 import type { Language } from "@/config/languages";
 import {
   COLLECTIONS,
@@ -60,6 +61,9 @@ interface HeroRevealStepCommonProps {
    * the collection a revision of an already confirmed T08 starts on. A
    * cultural skin, or none, starts on Intemporel (the historical screen). */
   initialSkin?: string;
+  /** 13-B.02 — the stored artistic universe. The Hero is drawn with it, never
+   * changed here: choosing a universe belongs to the UX-H gallery. */
+  initialUniverse?: string | null;
   /** 13-L2-R1 — « Choisir cette collection » from the Preview's comparison:
    * an already confirmed T08 opens directly on this collection. Ignored
    * unless both collections are offered and T08 is confirmed; it writes
@@ -236,13 +240,20 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
 
   // Single collection: the historical screen, whatever is stored.
   const shownSkin: CollectionId = isDouble ? (choice ?? storedSkin) : collections[0] ?? DEFAULT_COLLECTION;
-  const ambianceChoice = offersAmbianceChoice(shownSkin);
+  // 13-B.02 — a stored cultural identity: its composition, its one ambiance.
+  const universe = props.initialUniverse ?? null;
+  const identity = universe === null ? null : artisticIdentityOf(shownSkin, universe);
+  const composition = identity === null ? null : heroCompositionOf(identity);
+  const identityAmbiance = identity === null ? null : artisticAmbiance(identity, previewVariant);
+  const ambianceChoice = identity === null ? offersAmbianceChoice(shownSkin) : identity.ambiances.length > 1;
+  const shownVariant = identityAmbiance ?? previewVariant;
   // Épure's window has a crop of its own, prepositioned when never set.
   const ownFraming = COLLECTIONS[shownSkin].family === "epure";
 
   const read = readHeroForEditing(content);
 
-  if (read.status !== "ready" || (localMedia === null && read.hero.photo === null)) {
+  // An identity that cannot be drawn is never replaced by another Hero.
+  if (read.status !== "ready" || (universe !== null && identityAmbiance === null) || (localMedia === null && read.hero.photo === null)) {
     return (
       <BuilderScreen progress={0}>
         <p role="alert" className={styles.error}>
@@ -489,7 +500,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
 
       <div
         className={styles.stage}
-        data-hero-skin-variant={effectiveVariant(shownSkin, previewVariant)}
+        data-hero-skin-variant={effectiveVariant(shownSkin, shownVariant)}
         data-hero-collection={shownSkin}
       >
         <TributeScope>
@@ -502,13 +513,15 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
                   : { readUrl: props.photo.readUrl }
               }
               language={language}
+              composition={composition?.collection === "epure" ? composition : null}
             />
           ) : (
             <HeroIntemporel
               hero={read.hero}
               photo={props.mode === "local" ? props.localMedia.photo : props.photo}
-              skinVariant={previewVariant}
+              skinVariant={shownVariant}
               language={language}
+              composition={composition?.collection === "intemporel" ? composition : null}
             />
           )}
         </TributeScope>

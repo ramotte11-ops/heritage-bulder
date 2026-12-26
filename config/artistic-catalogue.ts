@@ -2,6 +2,8 @@ import {
   COLLECTION_IDS,
   COLLECTIONS,
   type ArtisticFamily,
+  isCollectionId,
+  offersAmbianceChoice,
   type CollectionId,
   type Skin,
   type SkinVariant,
@@ -20,9 +22,12 @@ import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from 
  * Hero composition, a thumbnail, a qualification stage.
  *
  * It grants no right. Whether a family may choose a collection stays decided
- * by `lib/memorial/collection-access.ts`, server-side; whether an identity can
- * be stored at all is `persistedSkin` (null until a migration, not authorised
- * by this mission, gives it a `memorials.skin_id` value).
+ * by `lib/memorial/collection-access.ts`, server-side.
+ *
+ * 13-B.02 — an identity is stored as TWO values (`storedArtisticIdentity`):
+ * the collection in `memorials.skin_id`, unchanged, and the universe in
+ * `memorials.artistic_universe`, null for the universal Hero. No offer, right
+ * or duration ever reads the second one.
  *
  * Pure data: importing it downloads no image and loads no renderer.
  */
@@ -30,6 +35,9 @@ import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from 
 /** V1 target. The labels are working names for the teams, never family copy. */
 export const UNIVERSE_IDS = ["universel", "musulman", "juif", "chretien", "indien", "africain"] as const;
 export type UniverseId = (typeof UNIVERSE_IDS)[number];
+
+/** What `artistic_universe` can hold; the universal Hero is stored as null. */
+export type StoredUniverse = Exclude<UniverseId, "universel">;
 
 export interface UniverseDefinition {
   workingName: string;
@@ -74,8 +82,6 @@ export interface ArtisticIdentity {
   stage: ArtisticStage;
   /** Ambiances actually renderable today; empty while `planned`. */
   ambiances: readonly SkinVariant[];
-  /** The `memorials.skin_id` value that stores this identity, or null. */
-  persistedSkin: Skin | null;
   thumbnail: ArtisticThumbnail | null;
   heroRenderer: RendererKey | null;
   /** Null for a universal Hero (the renderer's own look) and while planned. */
@@ -89,13 +95,12 @@ const RESOURCES: Readonly<
   Partial<
     Record<
       ArtisticIdentityId,
-      Pick<ArtisticIdentity, "stage" | "persistedSkin" | "thumbnail" | "heroComposition">
+      Pick<ArtisticIdentity, "stage" | "thumbnail" | "heroComposition">
     >
   >
 > = {
   "intemporel-universel": {
     stage: "qualified",
-    persistedSkin: "intemporel",
     heroComposition: null,
     thumbnail: {
       avif: DECOR_FINGERPRINTS.collectionCardIntemporelAvif.src,
@@ -105,7 +110,6 @@ const RESOURCES: Readonly<
   },
   "epure-universel": {
     stage: "qualified",
-    persistedSkin: "epure",
     heroComposition: null,
     thumbnail: {
       avif: DECOR_FINGERPRINTS.collectionCardEpureAvif.src,
@@ -115,7 +119,6 @@ const RESOURCES: Readonly<
   },
   "intemporel-musulman": {
     stage: "pilot",
-    persistedSkin: null,
     heroComposition: "intemporel-musulman",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.musulmanIntemporelCardAvif.src,
@@ -125,7 +128,6 @@ const RESOURCES: Readonly<
   },
   "epure-musulman": {
     stage: "pilot",
-    persistedSkin: null,
     heroComposition: "epure-musulman",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.musulmanEpureCardAvif.src,
@@ -145,7 +147,6 @@ function buildIdentity(collection: CollectionId, universe: UniverseId): Artistic
       ...base,
       stage: "planned",
       ambiances: [],
-      persistedSkin: null,
       thumbnail: null,
       heroRenderer: null,
       heroComposition: null,
@@ -177,11 +178,30 @@ export function artisticIdentity(id: ArtisticIdentityId): ArtisticIdentity {
   return BY_ID.get(id)!;
 }
 
-/** The identity a stored skin displays, or null for a skin outside this
- * catalogue (the historical cultural offers): never a default. */
-export function artisticIdentityOfSkin(skin: string | null | undefined): ArtisticIdentity | null {
-  if (skin === null || skin === undefined) return null;
-  return ARTISTIC_CATALOGUE.find((entry) => entry.persistedSkin === skin) ?? null;
+/** The two stored values of an identity. */
+export interface StoredArtisticIdentity {
+  skin: CollectionId;
+  artisticUniverse: StoredUniverse | null;
+}
+
+export function storedArtisticIdentity({ collection, universe }: ArtisticIdentity): StoredArtisticIdentity {
+  return { skin: collection, artisticUniverse: universe === "universel" ? null : universe };
+}
+
+export function isStoredUniverse(value: unknown): value is StoredUniverse {
+  return typeof value === "string" && value !== "universel" && (UNIVERSE_IDS as readonly string[]).includes(value);
+}
+
+/**
+ * The identity two stored values display. An absent universe is the universal
+ * Hero (every tribute stored before 13-B.02). Null for a skin outside this
+ * catalogue (the historical cultural offers) or an unknown universe: never a
+ * default. Rendering never asks whether the identity is still offered.
+ */
+export function artisticIdentityOf(skin: unknown, artisticUniverse: unknown): ArtisticIdentity | null {
+  if (!isCollectionId(skin)) return null;
+  if (artisticUniverse === null || artisticUniverse === undefined) return artisticIdentity(`${skin}-universel`);
+  return isStoredUniverse(artisticUniverse) ? artisticIdentity(`${skin}-${artisticUniverse}`) : null;
 }
 
 /** The ambiance shown for a wished one: the wish when shipped, otherwise the
@@ -195,7 +215,7 @@ export function heroCompositionOf(identity: ArtisticIdentity): HeroComposition |
 }
 
 /**
- * May this identity be offered to a family at all? Qualified, storable, its
+ * May this identity be offered to a family at all? Qualified, its
  * collection open, and no provisional inscription. Rights come on top
  * (`offeredArtisticIdentities`).
  */
@@ -203,8 +223,21 @@ export function isOpenToFamilies(identity: ArtisticIdentity): boolean {
   const inscription = heroCompositionOf(identity)?.inscription ?? null;
   return (
     identity.stage === "qualified" &&
-    identity.persistedSkin !== null &&
     COLLECTIONS[identity.collection].openToFamilies &&
     (inscription === null || inscription.validated)
   );
+}
+
+/** 13-B.02 — the ambiance a memorial's stored values show. A universal
+ * memorial keeps its own rules (`effectiveVariant`), exactly as before. */
+export function shownAmbiance(skin: unknown, artisticUniverse: unknown, stored: SkinVariant): SkinVariant {
+  if (artisticUniverse === null || artisticUniverse === undefined) return stored;
+  const identity = artisticIdentityOf(skin, artisticUniverse);
+  return (identity && artisticAmbiance(identity, stored)) ?? stored;
+}
+
+/** Is there an ambiance to choose for these stored values? */
+export function offersStoredAmbianceChoice(skin: string, artisticUniverse: unknown): boolean {
+  if (artisticUniverse === null || artisticUniverse === undefined) return offersAmbianceChoice(skin);
+  return (artisticIdentityOf(skin, artisticUniverse)?.ambiances.length ?? 0) > 1;
 }

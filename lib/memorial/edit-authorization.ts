@@ -88,7 +88,7 @@ export type MemorialMediaEditTarget = (typeof MEMORIAL_MEDIA_EDIT_TARGETS)[numbe
 
 // 13-L1 / D-B4: `skin` (the artistic collection) is a private configuration
 // value like `skinVariant`; it becomes public only through republication.
-export const MEMORIAL_CONFIGURATION_EDIT_TARGETS = ["language", "skinVariant", "skin"] as const;
+export const MEMORIAL_CONFIGURATION_EDIT_TARGETS = ["language", "skinVariant", "skin", "artisticIdentity"] as const;
 export type MemorialConfigurationEditTarget = (typeof MEMORIAL_CONFIGURATION_EDIT_TARGETS)[number];
 
 /** Hero is mandatory and Footer is not a section id. Every other current
@@ -270,7 +270,7 @@ function decideKnownMutation(
   if (mutation.kind === "configuration") {
     if (!configurationTargets.has(mutation.target)) return deny("unknown_mutation_target");
     if (phase === "before") return allow("pre_publication_edit");
-    return mutation.target === "skinVariant" || mutation.target === "skin"
+    return mutation.target === "skinVariant" || mutation.target === "skin" || mutation.target === "artisticIdentity"
       ? allow("post_publication_content_edit")
       : deny("language_after_publication_unresolved");
   }

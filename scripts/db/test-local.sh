@@ -4613,7 +4613,8 @@ for fn in \
   reserve_pending_media_cleanup_v1 finish_pending_media_cleanup_v1 \
   begin_guest_draft_transfer_v1 find_guest_draft_transfer_v1 \
   record_guest_draft_transfer_media_v1 complete_guest_draft_transfer_v1 \
-  commit_memorial_publication_v2 commit_memorial_publication_v4 \
+  begin_guest_draft_transfer_v2 begin_guest_draft_transfer_v3 commit_memorial_artistic_identity_v1 \
+  commit_memorial_publication_v2 commit_memorial_publication_v4 commit_memorial_publication_v5 \
   read_public_memorial_v1 record_symbolic_offering_v1; do
   check "C3 parcours: $fn callable by service_role only (anon|authenticated|service_role)" "false|false|true" \
     "$($DB -t -A -c "select string_agg(has_function_privilege('anon', p.oid, 'EXECUTE') || '|' || has_function_privilege('authenticated', p.oid, 'EXECUTE') || '|' || has_function_privilege('service_role', p.oid, 'EXECUTE'), ' / ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = '$fn';")"
@@ -6725,6 +6726,9 @@ source "$REPO_ROOT/scripts/db/epure-rollback-s5-contract.sh"
 
 echo "== 13-L2: Épure crop storage (hero.photo.cropsBySkin), zoom floors after publication, republication, rollback =="
 source "$REPO_ROOT/scripts/db/hero-crops-contract.sh"
+
+echo "== 13-B.02: artistic identity (collection × universe): choice, publication, republication, history, rollback =="
+source "$REPO_ROOT/scripts/db/artistic-identity-contract.sh"
 
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"

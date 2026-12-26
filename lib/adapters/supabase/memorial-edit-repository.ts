@@ -1,6 +1,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import {
   MemorialEditConflictError,
+  type ArtisticIdentityCommit,
   type ConfigurationEditCommit,
   type DraftEditCommit,
   type MemorialEditRepository,
@@ -17,6 +18,7 @@ interface MemorialEditRow {
   language: Language | null;
   skin_id: Skin;
   skin_variant: SkinVariant;
+  artistic_universe: string | null;
 }
 
 interface DraftEditRow {
@@ -61,7 +63,7 @@ export class SupabaseMemorialEditRepository implements MemorialEditRepository {
     const [memorialResult, draftResult] = await Promise.all([
       this.readClient
         .from("memorials")
-        .select("status, first_published_at, language, skin_id, skin_variant")
+        .select("status, first_published_at, language, skin_id, skin_variant, artistic_universe")
         .eq("id", memorialId)
         .maybeSingle<MemorialEditRow>(),
       this.readClient
@@ -81,6 +83,7 @@ export class SupabaseMemorialEditRepository implements MemorialEditRepository {
       language: memorialResult.data.language,
       skin: memorialResult.data.skin_id,
       skinVariant: memorialResult.data.skin_variant,
+      artisticUniverse: memorialResult.data.artistic_universe ?? null,
       draft: {
         content: draftResult.data.content,
         updatedAt: draftResult.data.updated_at,
@@ -117,6 +120,23 @@ export class SupabaseMemorialEditRepository implements MemorialEditRepository {
       p_expected_value: input.expectedValue,
       p_value: input.value,
       p_mutation_targets: [...input.mutationTargets],
+    });
+
+    if (error) throwPersistenceError(error);
+  }
+
+  async commitArtisticIdentity({ expected, value, ...input }: ArtisticIdentityCommit): Promise<void> {
+    const { error } = await this.writeClient.rpc("commit_memorial_artistic_identity_v1", {
+      p_memorial_id: input.memorialId,
+      p_owner_id: input.ownerId,
+      p_expected_status: input.expectedStatus,
+      p_expected_first_published_at: input.expectedFirstPublishedAt,
+      p_expected_skin: expected.skin,
+      p_expected_artistic_universe: expected.artisticUniverse,
+      p_expected_skin_variant: expected.skinVariant,
+      p_skin: value.skin,
+      p_artistic_universe: value.artisticUniverse,
+      p_skin_variant: value.skinVariant,
     });
 
     if (error) throwPersistenceError(error);

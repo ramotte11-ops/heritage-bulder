@@ -73,6 +73,9 @@ export interface Memorial {
    * missing one.
    */
   skinVariant: SkinVariant;
+  /** 13-B.02 — the artistic universe chosen by the family; null or absent is
+   * the universal Hero. Never read by an offer, a right or a duration. */
+  artisticUniverse?: string | null;
   language: Language;
   /**
    * Client-toggleable optional sections only. The Footer is never part of

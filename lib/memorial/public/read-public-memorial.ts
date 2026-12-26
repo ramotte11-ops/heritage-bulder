@@ -59,6 +59,8 @@ export interface PublicMemorialRecord {
   /** Raw stored values, re-validated by the caller / the composition. */
   skin: unknown;
   skinVariant: unknown;
+  /** 13-B.02 — the published universe; null for a universal Hero. */
+  artisticUniverse: unknown;
   language: unknown;
   accessLevel: unknown;
   firstPublishedAt: string;
@@ -116,6 +118,7 @@ function parseRow(row: unknown, slug: string): PublicMemorialRecord | null {
     slug,
     skin: row.skin,
     skinVariant: row.skin_variant,
+    artisticUniverse: row.artistic_universe ?? null,
     language: row.language,
     accessLevel: row.access_level,
     firstPublishedAt: row.first_published_at,

@@ -1,6 +1,7 @@
 import type { OwnerRepository } from "@/lib/adapters/owner-repository";
 import type { Language } from "@/config/languages";
-import { isCollectionId, type Skin, type SkinVariant } from "@/config/skins";
+import { DEFAULT_COLLECTION, isCollectionId, type Skin, type SkinVariant } from "@/config/skins";
+import { canUseArtisticIdentity } from "@/lib/memorial/artistic-choices";
 import { canUseCollection } from "@/lib/memorial/collection-access";
 import { resolveOwnerForIdentity, type AuthenticatedIdentity } from "@/lib/entitlement/resolve-owner";
 import type { MemorialContent } from "@/types/memorial";
@@ -87,6 +88,8 @@ export interface GuestDraftTransferRepository {
     /** 13-L1 — the collection chosen in the guest draft, or null when none
      * was chosen (V3 drafts: Intemporel, the offer's technical default). */
     skinId: Skin | null;
+    /** 13-B.02 — the universe chosen in the guest draft; null: universal. */
+    artisticUniverse: string | null;
   }): Promise<BeginGuestTransferRow>;
   find(input: { ownerId: string; transferKey: string }): Promise<GuestTransferState | null>;
   recordMedia(input: {
@@ -202,6 +205,12 @@ export async function startGuestDraftTransfer(
   if (skinId !== null && (!isCollectionId(skinId) || !canUseCollection(skinId, { ownerId: owner.ownerId }))) {
     return { status: "refused" };
   }
+  // 13-B.02 — same rule for the universe: checked by the server, refused
+  // before any write, never replaced by the universal Hero.
+  const artisticUniverse = draft.artisticUniverse ?? null;
+  if (artisticUniverse !== null && !canUseArtisticIdentity(skinId ?? DEFAULT_COLLECTION, artisticUniverse, { ownerId: owner.ownerId })) {
+    return { status: "refused" };
+  }
 
   const begun = await deps.transferRepository.begin({
     ownerId: owner.ownerId,
@@ -210,6 +219,7 @@ export async function startGuestDraftTransfer(
     skinVariant: initialSkinVariant(draft),
     language: draft.language,
     skinId,
+    artisticUniverse,
   });
   if (begun.outcome === "refused") return { status: "refused" };
   if (begun.outcome === "active_draft_exists") return { status: "active_draft_exists", memorialId: begun.memorialId };

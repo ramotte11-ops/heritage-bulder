@@ -152,6 +152,7 @@ describe("SupabaseMemorialPublicationRepository — QG 008 Lot 3 v4 (commit_memo
     expectedAccessLevel: "avis" as const,
     expectedContent: { hero: { displayName: "Jeanne" } },
     publishedContent: { hero: { displayName: "Jeanne" } },
+    expectedArtisticUniverse: "musulman",
   };
   function writeClient(answer: unknown) {
     const single = vi.fn().mockResolvedValue(answer);
@@ -159,11 +160,11 @@ describe("SupabaseMemorialPublicationRepository — QG 008 Lot 3 v4 (commit_memo
     return { client: { rpc } as unknown as SupabaseClient, rpc };
   }
 
-  it("calls v4 (draft → published in one transaction) with exactly the expected values — no status parameter", async () => {
+  it("calls v5 (draft → published in one transaction) with exactly the expected values — no status parameter", async () => {
     const write = writeClient({ data: { published_at: "p", first_published_at: "f", revision: 7, outcome: "published", slug: "jeanne-martin" }, error: null });
     const repository = new SupabaseMemorialPublicationRepository({} as SupabaseClient, write.client);
     await expect(repository.commitFirstPublication(commit)).resolves.toEqual({ outcome: "published", publishedAt: "p", firstPublishedAt: "f", revision: 7, slug: "jeanne-martin" });
-    expect(write.rpc).toHaveBeenCalledExactlyOnceWith("commit_memorial_publication_v4", {
+    expect(write.rpc).toHaveBeenCalledExactlyOnceWith("commit_memorial_publication_v5", {
       p_memorial_id: "memorial-a",
       p_owner_id: "owner-a",
       p_expected_revision: 7,
@@ -174,6 +175,7 @@ describe("SupabaseMemorialPublicationRepository — QG 008 Lot 3 v4 (commit_memo
       p_expected_access_level: "avis",
       p_expected_content: { hero: { displayName: "Jeanne" } },
       p_published_content: { hero: { displayName: "Jeanne" } },
+      p_expected_artistic_universe: "musulman",
     });
   });
 
@@ -181,7 +183,7 @@ describe("SupabaseMemorialPublicationRepository — QG 008 Lot 3 v4 (commit_memo
     const write = writeClient({ data: { published_at: "p", first_published_at: "f", revision: 7, outcome: "published", slug: "10d63bbb38ba" }, error: null });
     const repository = new SupabaseMemorialPublicationRepository({} as SupabaseClient, write.client);
     await expect(repository.commitFirstPublication({ ...commit, expectedSlug: null })).resolves.toMatchObject({ outcome: "published", slug: "10d63bbb38ba" });
-    expect(write.rpc).toHaveBeenCalledExactlyOnceWith("commit_memorial_publication_v4", expect.objectContaining({ p_expected_slug: null }));
+    expect(write.rpc).toHaveBeenCalledExactlyOnceWith("commit_memorial_publication_v5", expect.objectContaining({ p_expected_slug: null }));
   });
 
   it.each([[undefined], [""], ["  "], [42]])("refuses a missing or blank returned slug (%s) instead of guessing", async (slug) => {

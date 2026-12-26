@@ -1,5 +1,6 @@
 "use client";
 
+import { collectionChoicesKeepingUniverse } from "@/lib/memorial/artistic-choices";
 import { builderCollectionChoices } from "@/lib/memorial/collection-access";
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DraftRevisionProvider } from "@/lib/builder/draft-revision";
@@ -74,7 +75,7 @@ import { readGuestArrival, type GuestArrival } from "@/lib/guest-draft/guest-arr
 import { asksForNewTribute, settleNewTribute } from "@/lib/guest-draft/guest-entry";
 import { readEntry } from "@/lib/builder/use-history-guard";
 import { isJourneyStarted } from "@/lib/builder/guided-flow/resume-welcome";
-import { offersAmbianceChoice } from "@/config/skins";
+import { offersStoredAmbianceChoice, shownAmbiance } from "@/config/artistic-catalogue";
 import { readHero } from "@/lib/memorial/hero";
 import { ResumeWelcome } from "@/components/builder/journey/ResumeWelcome";
 import { readGuestPosition, saveGuestPosition } from "@/lib/guest-draft/guest-position";
@@ -618,8 +619,9 @@ export function GuestBuilderRuntime({
             language={draft.language!}
             content={draft.content}
             initialSkinVariant={draft.skinVariant ?? "light"}
-            collections={builderCollectionChoices(guestDraftSkin(draft), { ownerId: null })}
+            collections={collectionChoicesKeepingUniverse(guestDraftSkin(draft), draft.artisticUniverse, { ownerId: null })}
             initialSkin={guestDraftSkin(draft)}
+            initialUniverse={draft.artisticUniverse}
             localMedia={{
               photo: { ...runtime.heroPhoto, crop: runtime.heroPhoto.crop, readUrl: runtime.heroReadUrl },
               progress: guestHeroStepProgress(draft),
@@ -660,7 +662,7 @@ export function GuestBuilderRuntime({
             language={draft.language!}
             content={draft.content}
             skin={guestDraftSkin(draft)}
-            skinVariant={draft.skinVariant}
+            skinVariant={shownAmbiance(guestDraftSkin(draft), draft.artisticUniverse, draft.skinVariant)}
             persist={persist}
             progress={guestHeroStepProgress(draft)}
           />
@@ -757,7 +759,7 @@ export function GuestBuilderRuntime({
           <ContributionsStep
             language={draft.language!}
             content={draft.content}
-            skinVariant={draft.skinVariant ?? "light"}
+            skinVariant={shownAmbiance(guestDraftSkin(draft), draft.artisticUniverse, draft.skinVariant ?? "light")}
             persist={persist}
             progress={guestHeroStepProgress(draft)}
           />
@@ -812,13 +814,13 @@ export function GuestBuilderRuntime({
                   snapshot={{
                     ...journey,
                     states: resolveGuestStepStates(draft),
-                    ambianceChoice: offersAmbianceChoice(guestDraftSkin(draft)),
+                    ambianceChoice: offersStoredAmbianceChoice(guestDraftSkin(draft), draft.artisticUniverse),
                     stage: journey.current === null ? "finished" : "preparing",
                     review: view.claim.intent === "review",
                     navigation: { claim: view.claim, previous: view.previous, next: view.next },
                   }}
-                  skinVariant={draft.skinVariant}
-                  collections={builderCollectionChoices(guestDraftSkin(draft), { ownerId: null })}
+                  skinVariant={draft.skinVariant === null ? null : shownAmbiance(guestDraftSkin(draft), draft.artisticUniverse, draft.skinVariant)}
+                  collections={collectionChoicesKeepingUniverse(guestDraftSkin(draft), draft.artisticUniverse, { ownerId: null })}
                   returnToPreview={view.claim.preview && view.revising === "reveal"}
                   position={welcome ? WELCOME_POSITION : serializeNavigation(pinNavigation(view.claim, journey.current))}
                   moves={journeyMoves}

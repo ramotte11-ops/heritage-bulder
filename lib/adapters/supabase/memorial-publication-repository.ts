@@ -24,6 +24,7 @@ interface MemorialRow {
   language: Language | null;
   skin_id: Skin;
   skin_variant: SkinVariant;
+  artistic_universe: string | null;
   slug: string | null;
   access_level: string | null;
 }
@@ -107,7 +108,7 @@ export class SupabaseMemorialPublicationRepository
     const [memorialResult, draftResult] = await Promise.all([
       this.readClient
         .from("memorials")
-        .select("status, first_published_at, language, skin_id, skin_variant, slug, access_level")
+        .select("status, first_published_at, language, skin_id, artistic_universe, skin_variant, slug, access_level")
         .eq("id", memorialId)
         .maybeSingle<MemorialRow>(),
       this.readClient
@@ -127,6 +128,7 @@ export class SupabaseMemorialPublicationRepository
       language: memorialResult.data.language,
       skin: memorialResult.data.skin_id,
       skinVariant: memorialResult.data.skin_variant,
+      artisticUniverse: memorialResult.data.artistic_universe ?? null,
       slug: memorialResult.data.slug,
       accessLevel: memorialResult.data.access_level,
       draft: {
@@ -171,7 +173,7 @@ export class SupabaseMemorialPublicationRepository
    */
   async commitFirstPublication(input: FirstPublicationCommit): Promise<FirstPublicationResult> {
     const { data, error } = await this.writeClient
-      .rpc("commit_memorial_publication_v4", {
+      .rpc("commit_memorial_publication_v5", {
         p_memorial_id: input.memorialId,
         p_owner_id: input.ownerId,
         p_expected_revision: input.expectedRevision,
@@ -182,6 +184,7 @@ export class SupabaseMemorialPublicationRepository
         p_expected_access_level: input.expectedAccessLevel,
         p_expected_content: input.expectedContent,
         p_published_content: input.publishedContent,
+        p_expected_artistic_universe: input.expectedArtisticUniverse,
       })
       .single<FirstPublicationRow>();
 

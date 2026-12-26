@@ -1,5 +1,7 @@
 # Mission 13-B.01 — socle artistique commun et Hero culturel pilote
 
+> Persistance du choix et contrat définitif pour UX-H : `chef13-b02-persistance-artistique.md`.
+
 Document de réception pour les Chefs 13-A (UX-H) et 13-B (déclinaisons).
 
 - Branche : `claude/wonderful-mayer-4odc35`
@@ -66,13 +68,12 @@ l'accord de la PO.
 | `universe` | universel, musulman, juif, chretien, indien, africain | catalogue |
 | `UNIVERSES[u].historicalSkin` | identifiant culturel historique (`musulman`, `juif`, `hindou`) ou `null` | `config/offers.ts`, pour information |
 | `stage` | `qualified`, `pilot` ou `planned` | catalogue |
-| `persistedSkin` | valeur de `memorials.skin_id` qui enregistre l'identité, ou `null` | catalogue |
 | `thumbnail` | carte légère 941 × 420, AVIF et JPEG, moins de 100 Ko | `config/decor-fingerprints.ts` |
 | `heroRenderer` | composant qui dessine | `config/memorial-section-renderers.ts` |
 | `heroComposition` | composition culturelle, `null` pour un universel | `config/hero-compositions/` |
 
 Une identité s'ouvre aux familles (`isOpenToFamilies`) si elle est `qualified`,
-enregistrable, de collection ouverte, **et** si son inscription est validée.
+de collection ouverte, **et** si son inscription est validée.
 Aujourd'hui seules les deux universelles le sont. Une identité `planned`
 n'expose ni vignette, ni rendu.
 
@@ -105,10 +106,8 @@ ambiance : Dark en Intemporel, Light en Épure.
 
 - `offeredArtisticIdentities` s'appelle côté serveur.
   `reviewableArtisticIdentities` inclut les pilotes : jamais sur un écran famille.
-- `resolveArtisticConfirmation` rend `unchanged`, `confirmable { skin, skinVariant }`
-  ou `unavailable`. Il n'écrit rien : l'écran passe ces deux valeurs aux écritures
-  existantes (`saveSkinAction`, `saveSkinVariantAction`, brouillon invité), qui
-  revérifient les droits.
+- `resolveArtisticConfirmation` rend `unchanged`, `confirmable` ou `unavailable`.
+  Il n'écrit rien. L'écriture est décrite dans le contrat 13-B.02.
 - Aucun contenu du mémorial n'entre dans un essai : photo, cadrages et textes ne
   peuvent pas être modifiés.
 - Un mémorial d'une offre culturelle historique est hors catalogue :
@@ -201,9 +200,8 @@ Nouveaux : `config/artistic-catalogue.ts`, `config/hero-compositions/`,
 feuilles `*.composition.module.css`, le banc `app/pilote/heroes/`, trois fichiers
 de tests, les assets `cultures/musulman/` et deux vignettes.
 
-Le mémorial assemblé (page publique) ne sait pas encore afficher une composition :
-aucun mémorial ne peut en enregistrer une. Il faudra la transmettre par
-l'adaptateur du Hero lorsque la persistance sera décidée.
+Le mémorial assemblé (aperçu et page publique) affiche la composition enregistrée
+depuis 13-B.02.
 
 ## 8. Réserves
 

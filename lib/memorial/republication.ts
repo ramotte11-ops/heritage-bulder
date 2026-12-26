@@ -26,6 +26,9 @@ export interface RepublicationBasis {
    * basis read before the L1 migration; treated as the private one. */
   publishedSkin?: Skin;
   publishedSkinVariant?: SkinVariant;
+  /** 13-B.02 — the private and the published universe; null or absent: universal. */
+  artisticUniverse?: string | null;
+  publishedArtisticUniverse?: string | null;
   slug: string;
   firstPublishedAt: string;
   publishedAt: string;
@@ -143,6 +146,7 @@ export function planRepublication(
     draft: withPublishedLocks(basis.draft, basis.published),
     accessLevel: basis.accessLevel,
     skin: basis.skin,
+    artisticUniverse: basis.artisticUniverse,
     requestedSelection: requestedSelection ?? defaultGallerySelection(basis),
   });
   if (!preview.ok) return null;
@@ -173,7 +177,9 @@ export function planRepublication(
   // 13-L1 / D-B4 (Chef 11 § 3): a collection change is a publishable change
   // even when no editorial content changed.
   const publishedSkin = basis.publishedSkin ?? basis.skin;
-  const changed = basis.skin !== publishedSkin || basis.skinVariant !== publishedVariant ||
+  const universe = basis.artisticUniverse ?? null;
+  const publishedUniverse = basis.publishedArtisticUniverse ?? null;
+  const changed = basis.skin !== publishedSkin || universe !== publishedUniverse || basis.skinVariant !== publishedVariant ||
     canonicalJson(effectiveContent(basis, content, versions)) !==
     canonicalJson(effectiveContent(basis, basis.published, videoPlaybackAvailable ? basis.publicVideos : {}, publishedVariant, publishedSkin));
   let state: RepublicationState = changed ? "ready" : "unchanged";
@@ -190,6 +196,7 @@ export function planRepublication(
       accessLevel: basis.accessLevel, language: basis.language, skin: basis.skin, skinVariant: basis.skinVariant, publishedVariant,
       // 13-L1: a confirmation shown for another published collection is stale.
       ...(basis.publishedSkin === undefined ? {} : { publishedSkin: basis.publishedSkin }),
+      ...(universe === null && publishedUniverse === null ? {} : { universe, publishedUniverse }),
       slug: basis.slug, firstPublishedAt: basis.firstPublishedAt,
     })).digest("hex"),
   };

@@ -1,3 +1,4 @@
+import type { StoredUniverse } from "@/config/artistic-catalogue";
 import type { AllowedImageMimeType } from "@/config/media";
 import type { CollectionId, SkinVariant } from "@/config/skins";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
@@ -244,7 +245,7 @@ export function completeGuestHeroReveal(
   options: GuestHeroMediaOptions,
   skinVariant: SkinVariant,
   expectedRevision: number,
-  choice: { skinId?: CollectionId; cropsBySkin?: HeroCropsBySkin } = {},
+  choice: { skinId?: CollectionId; artisticUniverse?: StoredUniverse | null; cropsBySkin?: HeroCropsBySkin } = {},
 ) {
   return saveDraftUpdate(options, expectedRevision, (draft) => {
     if (!isGuestHeroCropComplete(draft)) return null;
@@ -259,6 +260,7 @@ export function completeGuestHeroReveal(
       now: options.now(),
       skinVariant,
       ...(choice.skinId === undefined ? {} : { skinId: choice.skinId }),
+      ...(choice.artisticUniverse === undefined ? {} : { artisticUniverse: choice.artisticUniverse }),
       content,
       ...(choice.cropsBySkin === undefined ? {} : {
         photos: draft.photos.map((photo) => photo.localId === hero.localId

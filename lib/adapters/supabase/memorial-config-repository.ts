@@ -24,6 +24,7 @@ interface MemorialRow {
   editorial_context: EditorialContext | null;
   skin_id: Skin;
   skin_variant: SkinVariant;
+  artistic_universe: string | null;
   language: Language | null;
   enabled_sections: SectionId[];
   status: MemorialStatus;
@@ -66,7 +67,7 @@ export class SupabaseMemorialConfigRepository implements MemorialConfigRepositor
     const { data, error } = await this.client
       .from("memorials")
       .select(
-        "id, owner_id, entitlement_id, memorial_type, editorial_context, skin_id, skin_variant, language, enabled_sections, status, slug, created_at, updated_at",
+        "id, owner_id, entitlement_id, memorial_type, editorial_context, skin_id, skin_variant, artistic_universe, language, enabled_sections, status, slug, created_at, updated_at",
       )
       .eq("id", memorialId)
       .maybeSingle<MemorialRow>();
@@ -82,6 +83,7 @@ export class SupabaseMemorialConfigRepository implements MemorialConfigRepositor
       editorialContext: data.editorial_context,
       skin: data.skin_id,
       skinVariant: data.skin_variant,
+      artisticUniverse: data.artistic_universe ?? null,
       language: data.language,
       enabledSections: data.enabled_sections,
       status: data.status,

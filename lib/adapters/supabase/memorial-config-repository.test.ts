@@ -66,6 +66,7 @@ describe("SupabaseMemorialConfigRepository.findConfigById", () => {
       editorialContext: "announcement",
       skin: "intemporel",
       skinVariant: "light",
+      artisticUniverse: null,
       language: "fr",
       enabledSections: ["story"],
       status: "draft",

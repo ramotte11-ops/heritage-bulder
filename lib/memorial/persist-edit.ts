@@ -1,6 +1,8 @@
-import type {
-  MemorialEditRepository,
-  MemorialEditSnapshot,
+import {
+  MemorialEditConflictError,
+  type ArtisticIdentityValues,
+  type MemorialEditRepository,
+  type MemorialEditSnapshot,
 } from "@/lib/adapters/memorial-edit-repository";
 import {
   authorizeMemorialEdit,
@@ -9,7 +11,9 @@ import {
   type MemorialMutationClaim,
 } from "./edit-authorization";
 import type { MemorialContent } from "@/types/memorial";
+import { artisticIdentityOf } from "@/config/artistic-catalogue";
 import { isCollectionId } from "@/config/skins";
+import { canUseArtisticIdentity } from "./artistic-choices";
 import { canUseCollection } from "./collection-access";
 import { heroCropsRespectFloors, inspectHero } from "./hero";
 
@@ -114,7 +118,11 @@ export async function commitAuthorizedConfigurationEdit(input: {
     if (
       !isCollectionId(from) ||
       !isCollectionId(input.value) ||
-      !canUseCollection(input.value, { ownerId: input.access.ownerId })
+      !canUseCollection(input.value, { ownerId: input.access.ownerId }) ||
+      // 13-B.02 — a change of collection keeps the universe: the identity it
+      // leads to must be open too.
+      ((input.snapshot.artisticUniverse ?? null) !== null &&
+        !canUseArtisticIdentity(input.value, input.snapshot.artisticUniverse, { ownerId: input.access.ownerId }))
     ) {
       throw new Error("Memorial edit refused: collection_unavailable.");
     }
@@ -137,4 +145,55 @@ export async function commitAuthorizedConfigurationEdit(input: {
     value: input.value,
     mutationTargets: auditTargets(input.mutations),
   });
+}
+
+/**
+ * 13-B.02 — the ONE write of an artistic identity: collection, universe and
+ * ambiance together, or nothing. Only an explicit confirmation calls it (a
+ * trial lives in the browser). The identity must be open to families, decided
+ * here and never by the client; the SQL function re-checks owner, lifecycle,
+ * offer and expected values under the memorial lock. Content, photos and
+ * crops are not part of it, and the published copy waits for a republication.
+ */
+export async function commitAuthorizedArtisticIdentity(input: {
+  repository: MemorialEditRepository;
+  access: VerifiedMemorialOwner;
+  snapshot: MemorialEditSnapshot;
+  /** What the family's screen showed as stored. */
+  expected: ArtisticIdentityValues;
+  value: ArtisticIdentityValues;
+}): Promise<void> {
+  const { access, snapshot, expected, value } = input;
+  const stored = { skin: snapshot.skin, artisticUniverse: snapshot.artisticUniverse ?? null, skinVariant: snapshot.skinVariant };
+  // Already stored: a repeated confirmation succeeds and writes nothing.
+  if (sameIdentityValues(stored, value)) return;
+  if (!sameIdentityValues(stored, expected)) throw new MemorialEditConflictError();
+
+  authorize(snapshot, [{ kind: "configuration", target: "artisticIdentity" }]);
+  const identity = artisticIdentityOf(value.skin, value.artisticUniverse);
+  if (
+    identity === null ||
+    // A historical cultural offer never enters the catalogue.
+    artisticIdentityOf(stored.skin, null) === null ||
+    !canUseArtisticIdentity(value.skin, value.artisticUniverse, { ownerId: access.ownerId })
+  ) {
+    throw new Error("Memorial edit refused: artistic_identity_unavailable.");
+  }
+  // The ambiance is one the identity ships, or the stored one kept as it is.
+  if (!identity.ambiances.includes(value.skinVariant) && value.skinVariant !== stored.skinVariant) {
+    throw new Error("Memorial edit refused: ambiance_unavailable.");
+  }
+
+  await input.repository.commitArtisticIdentity({
+    memorialId: access.memorialId,
+    ownerId: access.ownerId,
+    expectedStatus: snapshot.status,
+    expectedFirstPublishedAt: snapshot.firstPublishedAt,
+    expected,
+    value,
+  });
+}
+
+function sameIdentityValues(a: ArtisticIdentityValues, b: ArtisticIdentityValues): boolean {
+  return a.skin === b.skin && a.artisticUniverse === b.artisticUniverse && a.skinVariant === b.skinVariant;
 }

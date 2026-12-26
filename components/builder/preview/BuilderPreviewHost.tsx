@@ -15,6 +15,7 @@ import {
 } from "react";
 import type { Language } from "@/config/languages";
 import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
+import { artisticIdentity } from "@/config/artistic-catalogue";
 import { isCollectionId, offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
 import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
@@ -537,7 +538,9 @@ export function BuilderPreviewHost({
                 <ChangeAmbianceLink className={styles.back} kind="collection" />
               )}
               {/* UX-B — only when the family's own collection, shown, ships several. */}
-              {compared === null && offersAmbianceChoice(assembled.skin) && (
+              {compared === null && (assembled.artisticIdentity === undefined
+                ? offersAmbianceChoice(assembled.skin)
+                : artisticIdentity(assembled.artisticIdentity).ambiances.length > 1) && (
                 <ChangeAmbianceLink className={styles.back} kind="ambiance" />
               )}
               <SpaceEntry place="bar" />

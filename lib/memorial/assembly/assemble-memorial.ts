@@ -1,3 +1,9 @@
+import {
+  artisticAmbiance,
+  artisticIdentityOf,
+  heroCompositionOf,
+  type ArtisticIdentityId,
+} from "@/config/artistic-catalogue";
 import type { Language } from "@/config/languages";
 import type { SectionId } from "@/config/sections";
 import type { Skin, SkinVariant } from "@/config/skins";
@@ -55,6 +61,10 @@ import {
  */
 
 export interface AssembleMemorialInput extends MemorialCompositionInput {
+  /** 13-B.02 — `artistic_universe` as stored (draft or published copy); null
+   * or absent is the universal Hero. An identity that cannot be drawn fails
+   * closed, like an unknown skin: never another culture, never the universal. */
+  artisticUniverse?: unknown;
   /** The memorial's language — narrowed non-null by the caller. */
   language: Language;
 }
@@ -76,6 +86,8 @@ export interface AssembledMemorial {
   composition: MemorialComposition;
   skin: Skin | null;
   skinVariant: SkinVariant;
+  /** 13-B.02 — present only for a cultural identity. */
+  artisticIdentity?: ArtisticIdentityId;
   language: Language;
   /** In composition order. Always empty when `unavailable`. */
   sections: AssembledSection[];
@@ -107,8 +119,20 @@ export async function assembleMemorial(
   input: AssembleMemorialInput,
   deps: AssembleMemorialDeps,
 ): Promise<AssembledMemorial> {
-  const { language, ...compositionInput } = input;
-  const composition = composeMemorial(compositionInput);
+  const { language, artisticUniverse, ...compositionInput } = input;
+  // 13-B.02 — a cultural identity brings its Hero composition and its one
+  // ambiance; the stored ambiance is kept, and found again on a return.
+  const cultural = artisticUniverse === null || artisticUniverse === undefined
+    ? null
+    : { identity: artisticIdentityOf(input.skin, artisticUniverse) };
+  const ambiance = cultural?.identity ? artisticAmbiance(cultural.identity, input.skinVariant) : null;
+  const composition = composeMemorial(
+    cultural === null
+      ? compositionInput
+      : ambiance === null
+        ? { ...compositionInput, skin: null }
+        : { ...compositionInput, skinVariant: ambiance },
+  );
 
   const context: AdapterContext = {
     content: input.content,
@@ -116,6 +140,7 @@ export async function assembleMemorial(
     skinVariant: composition.skinVariant,
     language,
     resolveMedia: deps.resolveMedia,
+    heroComposition: cultural?.identity ? heroCompositionOf(cultural.identity) : null,
   };
 
   const sections: AssembledSection[] = [];
@@ -149,6 +174,7 @@ export async function assembleMemorial(
     composition,
     skin: composition.skin,
     skinVariant: composition.skinVariant,
+    ...(cultural?.identity ? { artisticIdentity: cultural.identity.id } : {}),
     language,
     sections: heroAssembled ? sections : [],
     archivedSections: heroAssembled ? archivedSections : [],

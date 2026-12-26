@@ -16,6 +16,8 @@ export interface MemorialPublicationSnapshot {
   language: Language | null;
   skin: Skin;
   skinVariant: SkinVariant;
+  /** 13-B.02 — null or absent: the universal Hero. */
+  artisticUniverse?: string | null;
   slug: string | null;
   /**
    * QG 008 — `memorials.access_level` as stored. Typed loosely on purpose:
@@ -144,6 +146,7 @@ export async function publishMemorial(
       content: projected.projection.content,
       language: snapshot.language,
       skin: snapshot.skin,
+      artisticUniverse: snapshot.artisticUniverse,
       skinVariant: snapshot.skinVariant,
     },
     { resolveMedia: deps.resolveMedia },
