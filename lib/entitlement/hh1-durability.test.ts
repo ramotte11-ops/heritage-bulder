@@ -98,8 +98,9 @@ describe.runIf(enabled)("HH1 PostgreSQL disposable database", () => {
     port = await localPort();
     const data = join(directory, "data");
     await exec(pathFor("initdb"), ["-D", data, "-U", "postgres", "-A", "trust", "--locale=C", "-E", "UTF8"], { timeout: 150_000 });
+    // TCP only: the default socket directory is not writable by an ordinary user (GitHub runner).
     await exec(pathFor("pg_ctl"), [
-      "-D", data, "-l", join(directory, "postgres.log"), "-o", `-h 127.0.0.1 -p ${port}`, "-w", "start",
+      "-D", data, "-l", join(directory, "postgres.log"), "-o", `-h 127.0.0.1 -p ${port} -c unix_socket_directories=`, "-w", "start",
     ], { timeout: 90_000 });
     started = true;
     await sql(`create database ${template}`, "postgres");
