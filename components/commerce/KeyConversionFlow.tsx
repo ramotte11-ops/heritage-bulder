@@ -271,7 +271,7 @@ export function KeyConversionFlow({
               value={key}
               onChange={(event) => setKey(event.target.value)}
               readOnly={pending}
-              placeholder="HH1-XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"
+              placeholder="HH1-XXXXXXXX-XXXXXXXX-…"
             />
           </label>
         )}

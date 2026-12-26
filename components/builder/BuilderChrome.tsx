@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { WaitingLine } from "@/components/feedback/WaitingLine";
 import { ProgressBar } from "./ProgressBar";
+import { SpaceEntry } from "./SpaceEntry";
 import { BuilderScreenNav } from "./journey/BuilderScreenNav";
 import { inter, playfairDisplay } from "./fonts";
 import styles from "./BuilderScreen.module.css";
@@ -39,6 +40,8 @@ export function BuilderChrome({ progress, waiting = false, status, nav = true }:
       {/* B03 — « Sommaire » and Étape 3's "Voir l'aperçu": render nothing
           unless this screen sits in a host that provides them. */}
       {nav && <BuilderScreenNav />}
+      {/* UX-G — « Mon espace », on every screen of a signed-in family. */}
+      <SpaceEntry />
     </header>
   );
 }

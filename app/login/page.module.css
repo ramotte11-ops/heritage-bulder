@@ -1,23 +1,17 @@
+/* UX-G — la connexion, dans l'identité de l'atelier de création. */
 .main {
-  max-width: 24rem;
-  margin: 0 auto;
-  padding: 3rem 1rem;
+  composes: main from "../../components/builder/transfer/DurableSave.module.css";
+  min-height: 100dvh;
 }
 
 .title {
-  font-size: 1.5rem;
+  composes: title from "../../components/builder/transfer/DurableSave.module.css";
 }
 
 .subtitle {
-  margin-top: 0.5rem;
-  opacity: 0.75;
-  font-size: 0.9375rem;
+  composes: text from "../../components/builder/transfer/DurableSave.module.css";
 }
 
 .callbackError {
-  margin-top: 1rem;
-  font-size: 0.875rem;
-  color: color-mix(in srgb, var(--foreground) 70%, #dc2626);
-  border-left: 3px solid color-mix(in srgb, var(--foreground) 30%, transparent);
-  padding-left: 0.625rem;
+  composes: alert from "../../components/builder/transfer/DurableSave.module.css";
 }

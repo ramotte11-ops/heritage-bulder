@@ -151,9 +151,9 @@ describe("VID-08 — aperçu du Builder", () => {
 
 describe("VID-15 — aperçu d'un hommage gratuit : rubrique montrée, « aperçu seulement »", () => {
   it.each([
-    ["fr", "Aperçu : cette rubrique sera publiée avec l'hommage complet."],
-    ["en", "Preview: this section is published with the full tribute."],
-    ["es", "Vista previa: esta sección se publica con el homenaje completo."],
+    ["fr", "Aperçu : cette rubrique sera publiée avec l'Hommage Premium."],
+    ["en", "Preview: this section is published with the Premium tribute."],
+    ["es", "Vista previa: esta sección se publica con el Homenaje Premium."],
   ] as const)("%s : mention discrète HORS du Master, puis la rubrique ; la vidéo locale est lue", (language, note) => {
     const registry = createLocalVideoRegistry();
     registry.set("v-a", { url: "blob:local/a", metadata: { durationSeconds: 40, width: 1, height: 1, playable: true }, release: vi.fn() });

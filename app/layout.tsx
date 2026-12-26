@@ -3,7 +3,7 @@ import "@/styles/globals.css";
 
 export const metadata: Metadata = {
   title: "Heritage Hommage",
-  description: "Technical foundation for the Heritage Hommage memorial builder.",
+  description: "Heritage Hommage",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

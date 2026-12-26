@@ -88,11 +88,13 @@ import {
   type NavigationClaim,
   type NavigationState,
 } from "@/lib/builder/guided-flow/navigation";
+import { readLastStep, rememberLastStep, resolveLastStep } from "@/lib/builder/guided-flow/last-step";
 import type { LocalPhotoSnapshot } from "@/lib/media/local-photo";
 import { createUuidV4 } from "@/lib/browser/uuid-v4";
 import { durableSaveHref, GuestDurableSaveEntry } from "./GuestDurableSaveEntry";
 import { GuestRecoveryScreen, reportGuestRecovery } from "./GuestRecoveryScreen";
 import { isLanguage, type Language } from "@/config/languages";
+import { OwnerSpaceProvider } from "../owner-space";
 
 type GuestBuilderStore = GuestBuilderDraftStore & Pick<
   GuestDraftV3Store,
@@ -111,6 +113,8 @@ type RuntimeState =
       view: NavigationState;
       /** UX-B — the return welcome is shown over that position. */
       welcome: boolean;
+      /** UX-G — on the welcome: the screen the family was on when it left. */
+      lastStep?: NavigationClaim | null;
     }
   | { status: "error"; reason: string };
 
@@ -245,6 +249,7 @@ export function GuestBuilderRuntime({
         const returning = readArrival() === "return"
           || readEntry(window.history.state).heritagePosition === WELCOME_POSITION;
         const welcome = returning && hasGuestJourney(draft) && isJourneyStarted(resolveGuestJourney(draft));
+        const lastStep = welcome ? resolveLastStep(readLastStep(draft.draftId), resolveGuestJourney(draft)) : null;
         if (welcome) saveGuestPosition(draft.draftId, HOME);
         const view = resolveGuestNavigation(draft, welcome ? HOME : readGuestPosition(draft.draftId));
         // QG 003 — an unreadable Hero photo (seen on Chrome mobile) no longer
@@ -270,7 +275,7 @@ export function GuestBuilderRuntime({
         heroPhotoRef.current = heroPhoto;
         heroReadUrlRef.current = heroReadUrl;
         claimRef.current = view.claim;
-        setRuntime({ status: "ready", store, draft, heroPhoto, heroReadUrl, view, welcome });
+        setRuntime({ status: "ready", store, draft, heroPhoto, heroReadUrl, view, welcome, lastStep });
       } catch (error: unknown) {
         if (!active) return;
         setRuntime({
@@ -315,6 +320,7 @@ export function GuestBuilderRuntime({
     const view = resolveGuestNavigation(draft, next(claimRef.current));
     claimRef.current = view.claim;
     saveGuestPosition(draft.draftId, view.claim);
+    rememberLastStep(draft.draftId, view.claim);
     const heroPhoto = heroPhotoRef.current;
     const onReveal = showsReveal(draft, view);
     let heroReadUrl = heroReadUrlRef.current;
@@ -775,7 +781,7 @@ export function GuestBuilderRuntime({
   if (stage === "language") {
     return (
       <BuilderStepCompletionProvider finishStep={finishStep}>
-        {screen}
+        {fromSpace ? <OwnerSpaceProvider language={fallbackLanguage()}>{screen}</OwnerSpaceProvider> : screen}
       </BuilderStepCompletionProvider>
     );
   }
@@ -797,6 +803,7 @@ export function GuestBuilderRuntime({
           onClosed={previewClosed}
           signInHref={draft.language !== null ? durableSaveHref(draft.language, fromSpace) : undefined}
           signedInFamily={fromSpace}
+          ownerSpace={fromSpace}
           openOnArrival={view.claim.preview && view.revising !== "reveal" && previewAvailable}
           localJourney={journey !== null && draft.language !== null
             ? (content) => (
@@ -815,6 +822,7 @@ export function GuestBuilderRuntime({
                   returnToPreview={view.claim.preview && view.revising === "reveal"}
                   position={welcome ? WELCOME_POSITION : serializeNavigation(pinNavigation(view.claim, journey.current))}
                   moves={journeyMoves}
+                  lastStep={welcome ? runtime.lastStep : null}
                 >
                   {content}
                 </GuestJourneyProvider>

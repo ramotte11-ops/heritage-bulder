@@ -103,6 +103,20 @@ export function describeOfferChoice(input: OfferChoiceInput): PreviewOfferChoice
 }
 
 /**
+ * UX-G — le droit de publication gratuite ne peut plus servir à cette première
+ * publication : l'aperçu le dit AVANT la confirmation. Indépendant des portes
+ * commerciales, et sans effet sur l'éligibilité : même lecture du statut
+ * officiel que l'interface E, la base décide toujours au moment de publier.
+ */
+export function describeFreeUnavailable(
+  input: Pick<OfferChoiceInput, "accessLevel" | "firstPublicationOffered" | "freeStatus" | "now">,
+): "used" | "expired" | undefined {
+  if (input.accessLevel !== "avis" || !input.firstPublicationOffered || input.freeStatus.status === "unknown") return undefined;
+  const eligibility = freeOfferEligibility(input.freeStatus, input.now);
+  return eligibility === "eligible" ? undefined : eligibility;
+}
+
+/**
  * 10-C.1-C — ce que l'interface dit de l'hommage complet, partout où il est
  * présenté (E, et la page « hommage complet » de l'espace familial) : une
  * seule description. Tant qu'un tarif n'est pas connu, aucun achat.

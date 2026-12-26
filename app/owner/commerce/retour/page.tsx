@@ -69,7 +69,7 @@ export default async function CommerceReturnPage({ searchParams = Promise.resolv
   const language: Language = languageParam ?? status?.language ?? "fr";
   const spaceHref = memorialId === null ? "/owner" : `/owner?hommage=${encodeURIComponent(memorialId)}`;
   return (
-    <CommercePage language={language} ambiance={status?.ambiance ?? "light"}>
+    <CommercePage language={language} ambiance={status?.ambiance ?? "light"} spaceHref={spaceHref}>
       <title>{translate(language, "commerce.pageTitle")}</title>
       <CommerceStatusPanel
         language={language}

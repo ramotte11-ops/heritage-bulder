@@ -70,8 +70,8 @@ export default async function CommercePilotPage({
   };
 
   return (
-    <CommercePage language={language} ambiance={ambiance}>
-      <p data-pilot-banner style={{ margin: 0, padding: "8px 16px", font: "600 13px system-ui, sans-serif", textAlign: "center", color: ambiance === "dark" ? "#efe6d6" : "#2b2118" }}>
+    <CommercePage language={language} ambiance={ambiance} spaceHref={spaceHref}>
+      <p data-pilot-banner style={{ margin: 0, padding: "8px 16px", font: "600 13px system-ui, sans-serif", textAlign: "center", color: "#f4f1eb" }}>
         Pilote 10-C.1-C — données fictives, aucune session, aucun paiement.
       </p>
       {screen === "key" ? (

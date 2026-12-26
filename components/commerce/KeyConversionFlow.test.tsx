@@ -58,7 +58,7 @@ describe("KeyConversionFlow", () => {
   it("UX14: leaving the key form from E returns to the same preview without consumption", () => {
     const action = vi.fn(async (): Promise<KeyConversionView> => ({ step: "enter", notice: null }));
     render(<KeyConversionFlow action={action} target={target} builderHref="/builder/m-1?apercu=1" spaceHref="/owner" language="fr" returnToPreview />);
-    expect(screen.getByRole("link", { name: "Retour au Builder" }).getAttribute("href")).toBe("/builder/m-1?apercu=1");
+    expect(screen.getByRole("link", { name: "Retour à l'atelier" }).getAttribute("href")).toBe("/builder/m-1?apercu=1");
     expect(action).not.toHaveBeenCalled();
     expect(screen.queryByText("Reste à payer")).toBeNull();
   });
@@ -120,7 +120,7 @@ describe("KeyConversionFlow", () => {
     const text = document.body.textContent ?? "";
     expect(text.match(/dix années/gi)?.length).toBe(1);
     expect(screen.queryByRole("link", { name: /Voir mon hommage/ })).toBeNull();
-    expect(screen.getByRole("link", { name: "Retour au Builder" }).getAttribute("href")).toBe("/builder/m-1");
+    expect(screen.getByRole("link", { name: "Retour à l'atelier" }).getAttribute("href")).toBe("/builder/m-1");
   });
 
   it("masks keys without ever revealing more than the last four characters", () => {

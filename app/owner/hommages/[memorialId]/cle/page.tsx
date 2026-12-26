@@ -53,6 +53,7 @@ export default async function KeyConversionPage({
   const language: Language = explicitLanguage ?? tribute.language ?? "fr";
   const returnToPreview = query.apercu === "1" && tribute.state === "in_preparation";
   const builderHref = `/builder/${encodeURIComponent(tribute.id)}${returnToPreview ? "?apercu=1" : ""}`;
+  const spaceHref = `/owner?hommage=${encodeURIComponent(tribute.id)}`;
   const t = keyConversionTexts(language);
 
   let photo: FamilyTributePhoto | null = null;
@@ -64,7 +65,7 @@ export default async function KeyConversionPage({
 
   const attemptId = randomUUID();
   return (
-    <CommercePage language={language} ambiance="light">
+    <CommercePage language={language} ambiance="light" spaceHref={spaceHref}>
       <title>{t.text("keyConversion.pageTitle")}</title>
       <KeyConversionFlow
         action={keyConversionAction.bind(null, tribute.id, attemptId)}
@@ -77,7 +78,7 @@ export default async function KeyConversionPage({
         }}
         builderHref={builderHref}
         returnToPreview={returnToPreview}
-        spaceHref={`/owner?hommage=${encodeURIComponent(tribute.id)}`}
+        spaceHref={spaceHref}
         publicHref={tribute.publicSlug ? `/hommage/${encodeURIComponent(tribute.publicSlug)}` : null}
         language={language}
       />

@@ -153,6 +153,13 @@
   }
 }
 
+/* UX-G — « Mon espace » shares the last cell (../BuilderScreen.module.css). */
+@media (min-width: 90rem) {
+  .navRow > .navEnd {
+    margin-right: var(--space-entry-room, -0.5rem);
+  }
+}
+
 .revising {
   display: flex;
   flex-wrap: wrap;

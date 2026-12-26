@@ -1,5 +1,7 @@
 "use client";
 
+import { OwnerSpaceProvider } from "../owner-space";
+import { SpaceEntry } from "../SpaceEntry";
 import {
   createContext,
   isValidElement,
@@ -141,6 +143,9 @@ export interface BuilderPreviewHostProps {
   signInHref?: string;
   /** UX-F — that family comes from its own space: it saves, it does not sign in. */
   signedInFamily?: boolean;
+  /** UX-G — a signed-in family: « Mon espace » in the header and in the
+   * Preview's bar. Absent for the guest, who has no family space. */
+  ownerSpace?: boolean;
   /** Revision read with the draft rendered by this route. Required by the
    * real Builder; omitted only by isolated host tests. */
   draftRevision?: number;
@@ -164,6 +169,8 @@ export interface BuilderPreviewHostProps {
     } | null;
     /** The revised screen was opened from the Preview: it leads back to it. */
     returnToPreview?: boolean;
+    /** UX-G — the return welcome is shown: « Continuer » reads the last step. */
+    welcome?: boolean;
   } | null;
   /** Recette Builder V1 — the route was reached from T08 opened from the
    * Preview (`?apercu=1`, validated by the page): the Preview opens again
@@ -237,6 +244,7 @@ export function BuilderPreviewHost({
   keyConversionHref,
   signInHref,
   signedInFamily = false,
+  ownerSpace = false,
   draftRevision,
   draftContent,
   journey = null,
@@ -532,6 +540,7 @@ export function BuilderPreviewHost({
               {compared === null && offersAmbianceChoice(assembled.skin) && (
                 <ChangeAmbianceLink className={styles.back} kind="ambiance" />
               )}
+              <SpaceEntry place="bar" />
             </div>
             {comparisons.length > 0 && collectionsShown && (
               <div
@@ -641,6 +650,7 @@ export function BuilderPreviewHost({
             visibility={journey.visibility ?? null}
             builderPath={journey.builderPath}
             returnToPreview={journey.returnToPreview ?? false}
+            welcome={journey.welcome ?? false}
           >
             {content}
           </RouteJourneyProvider>
@@ -654,11 +664,13 @@ export function BuilderPreviewHost({
     </PreviewOverlayContext.Provider>
   );
 
+  const housed = ownerSpace ? <OwnerSpaceProvider language={language ?? "fr"}>{hosted}</OwnerSpaceProvider> : hosted;
+
   return draftRevision === undefined || draftContent === undefined ? (
-    hosted
+    housed
   ) : (
     <DraftRevisionProvider initialRevision={draftRevision} initialContent={draftContent}>
-      {hosted}
+      {housed}
     </DraftRevisionProvider>
   );
 }

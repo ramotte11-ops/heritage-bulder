@@ -39,7 +39,7 @@ import { planRepublication, type RepublicationPlan } from "@/lib/memorial/republ
 import { readRepublicationBasis } from "@/lib/memorial/server-republication";
 import { readMuxHostingConfig } from "@/lib/memorial/video/hosting/mux-config";
 import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publication-status-repository";
-import { describeOfferChoice, isOfferChoiceEnabled } from "@/lib/memorial/offer/offer-choice";
+import { describeFreeUnavailable, describeOfferChoice, isOfferChoiceEnabled } from "@/lib/memorial/offer/offer-choice";
 import { completeOfferAvailability } from "@/lib/commerce/family/runtime";
 
 /**
@@ -211,6 +211,14 @@ export async function loadMemorialPreviewAction(
     now: Date.now(),
   });
 
+  // UX-G — la famille en est informée avant de confirmer, portes ouvertes ou non.
+  const freeUnavailable = describeFreeUnavailable({
+    accessLevel: snapshot.accessLevel,
+    firstPublicationOffered: described.readiness === "publishable",
+    freeStatus,
+    now: Date.now(),
+  });
+
   const contributions = await contributionsRead.settle(assembled);
   return {
     status: "ready",
@@ -222,6 +230,7 @@ export async function loadMemorialPreviewAction(
       ...(republication === null ? {} : { republication: republication.state, digest: republication.digest }),
       ...(premiumTerm === undefined ? {} : { premiumTerm }),
       ...(offerChoice === undefined ? {} : { offerChoice }),
+      ...(freeUnavailable === undefined ? {} : { freeUnavailable }),
     },
   };
 }

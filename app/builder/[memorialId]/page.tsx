@@ -500,6 +500,8 @@ export default async function BuilderMemorialPage({
     shown: NavigationState = resolveNavigation({ content: initialDraft.content, locks: journeyLocks }, HOME),
     /** Only the return welcome and the end of the path show the tribute's stage. */
     unpublishedChanges: boolean | null = null,
+    /** UX-G — the return welcome itself. */
+    welcome = false,
   ) {
     const { revising } = shown;
     const progressOf = (content: MemorialContent) => heroStepProgress(content, readHero(content));
@@ -509,6 +511,7 @@ export default async function BuilderMemorialPage({
     return (
       <BuilderPreviewHost
         available={available}
+        ownerSpace
         // Back from T08 opened from the Preview: the normal route reopens it.
         openOnArrival={shown.claim.preview && revising !== "reveal" && available}
         comparisons={comparisons}
@@ -543,6 +546,7 @@ export default async function BuilderMemorialPage({
                   navigation: { claim: shown.claim, previous: shown.previous, next: shown.next },
                 },
                 builderPath,
+                welcome,
                 skinVariant: memorialSkinVariant,
                 // 13-L2-D — « Changer de style »: the collections offered.
                 collections: offeredCollections,
@@ -945,6 +949,7 @@ export default async function BuilderMemorialPage({
         content,
         undefined,
         await readUnpublishedChanges(),
+        true,
       );
     }
     // UX-F — nothing answered yet: this is a creation, not a return. The

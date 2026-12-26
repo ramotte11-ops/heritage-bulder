@@ -51,7 +51,7 @@ function familyStatus(overrides: Partial<FamilyCommerceStatus> = {}): FamilyComm
 
 function button(start: () => Promise<FamilyStartResult>, navigate = vi.fn()) {
   render(
-    <CompleteCheckoutButton language="fr" start={start} label="Choisir l'hommage complet" className="c" noticeClassName="n" alertClassName="a" navigate={navigate} />,
+    <CompleteCheckoutButton language="fr" start={start} label="Choisir l'Hommage Premium" className="c" noticeClassName="n" alertClassName="a" navigate={navigate} />,
   );
   return { navigate, element: screen.getByRole("button") };
 }
@@ -121,7 +121,7 @@ describe("CommerceStatusPanel", () => {
     render(
       <CommerceStatusPanel language="fr" ambiance="dark" initial={{ kind: "state", status: familyStatus({ view: "confirmed", canStart: false }) }} builderHref="/builder/m" spaceHref="/owner" />,
     );
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Votre hommage complet est activé.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Votre Hommage Premium est activé.");
     expect(screen.getByText(translate("fr", "commerce.notPublishedYet"))).toBeTruthy();
     expect(document.querySelector("[data-ambiance='dark']")).not.toBeNull();
     expect(screen.getByRole("link", { name: "Poursuivre mon hommage" }).getAttribute("href")).toBe("/builder/m");
@@ -168,7 +168,7 @@ describe("CommerceStatusPanel", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_000);
     });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your complete tribute is active.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Your Premium tribute is active.");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
@@ -214,7 +214,7 @@ describe("OfferChoice — 10-C.1-C", () => {
   it("checkout open and the bound action given: the same button leaves for the payment", async () => {
     const start = vi.fn(async (): Promise<FamilyStartResult> => ({ kind: "unavailable" }));
     render(<OfferChoice language="fr" offer={offer("checkout")} titleId="t" onChooseFree={vi.fn()} startCheckout={start} />);
-    const choose = screen.getByRole("button", { name: "Choisir l'hommage complet" });
+    const choose = screen.getByRole("button", { name: "Choisir l'Hommage Premium" });
     expect(choose.hasAttribute("data-complete-checkout")).toBe(true);
     expect(document.querySelector("[data-offer-complete-soon]")).toBeNull();
     fireEvent.click(choose);
@@ -231,12 +231,12 @@ describe("OfferChoice — 10-C.1-C", () => {
     unmount();
     render(<OfferChoice language="fr" offer={offer("unavailable")} titleId="t" onChooseFree={vi.fn()} startCheckout={vi.fn()} />);
     expect(document.querySelector("[data-complete-checkout]")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Choisir l'hommage complet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choisir l'Hommage Premium" }));
     expect(screen.getByText(translate("fr", "offer.completeSoon"))).toBeTruthy();
   });
 
   it("keeps the validated sentence exactly, and only when the free offer is accessible", () => {
-    const sentence = "Vous pourrez choisir l'hommage complet ultérieurement, sans recommencer votre hommage.";
+    const sentence = "Vous pourrez choisir l'Hommage Premium ultérieurement, sans recommencer votre hommage.";
     const { unmount } = render(<OfferChoice language="fr" offer={offer("checkout")} titleId="t" onChooseFree={vi.fn()} startCheckout={vi.fn()} />);
     expect(screen.getByText(sentence)).toBeTruthy();
     unmount();
@@ -283,8 +283,9 @@ describe("OfferChoice — 10-C.1-C", () => {
     );
     // UX-D3 — the panel is opened from its pill.
     fireEvent.click(document.querySelector<HTMLButtonElement>("[data-invitation-pill]")!);
-    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
-    const choose = await screen.findByRole("button", { name: "Choisir l'hommage complet" });
+    // UX-G — the free publication is used: said first, then the possibilities.
+    fireEvent.click(screen.getByRole("button", { name: "Voir les possibilités" }));
+    const choose = await screen.findByRole("button", { name: "Choisir l'Hommage Premium" });
     await waitFor(() => expect(document.activeElement).toBe(choose));
     fireEvent.click(choose);
     await screen.findByText(translate("fr", "commerce.reviewTitle"));

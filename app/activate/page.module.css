@@ -9,7 +9,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.25rem 1rem;
-  margin: 0 0 -0.5rem;
+  margin: 0;
   font-family: var(--f-sans);
   font-size: 0.8125rem;
 }
@@ -78,7 +78,7 @@
 }
 
 .access {
-  max-width: 28rem;
+  width: 100%;
 }
 
 @media (max-width: 760px) {

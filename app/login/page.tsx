@@ -4,6 +4,8 @@ import { sanitizeReturnPath } from "@/lib/auth/return-path";
 import { isLanguage } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { BuilderBrand } from "@/components/builder/BuilderChrome";
+import { inter } from "@/components/builder/fonts";
 import styles from "./page.module.css";
 
 export default async function LoginPage({
@@ -25,7 +27,8 @@ export default async function LoginPage({
   }
 
   return (
-    <main className={styles.main} lang={language}>
+    <main data-heritage-builder="" className={`${styles.main} ${inter.variable}`} lang={language}>
+      <BuilderBrand />
       <h1 className={styles.title}>{translate(language, "account.loginTitle")}</h1>
       <p className={styles.subtitle}>
         {translate(language, "account.loginLede")}

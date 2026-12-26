@@ -95,7 +95,7 @@ export function BuilderShell({
       <header className={styles.header}>
         <div className={styles.identity}>
           <p className={styles.eyebrow}>
-            {persist ? "Builder HERITAGE" : "Builder HERITAGE — démonstration locale"}
+            {persist ? "Atelier HERITAGE" : "Atelier HERITAGE — démonstration locale"}
           </p>
           <h1 className={styles.title}>{memorial.slug}</h1>
           <p className={styles.context}>{EDITORIAL_CONTEXT_LABELS[state.editorialContext]}</p>

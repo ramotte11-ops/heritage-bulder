@@ -3,7 +3,7 @@
 import { useContext, useState } from "react";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
-import { journeySectionForScreen } from "@/lib/builder/guided-flow/journey";
+import { journeySectionForScreen, type JourneyScreenId } from "@/lib/builder/guided-flow/journey";
 import { BackToSpaceLink } from "../BackToSpaceLink";
 import { BuilderScreen } from "../BuilderScreen";
 import { PendingActionLabel } from "../PendingActionLabel";
@@ -57,7 +57,7 @@ function Welcome({
   name: string | null;
   ownerSpace: boolean;
 }) {
-  const { language, snapshot, startReview } = journey;
+  const { language, snapshot, startReview, lastStep = null } = journey;
   const guard = useGuardedNavigation(journey);
   const preview = useContext(PreviewEntryContext);
   const [summary, setSummary] = useState(false);
@@ -65,29 +65,28 @@ function Welcome({
   const stage = snapshot.stage != null && preview?.publishedNow === true ? "published" : (snapshot.stage ?? null);
   const published = stage === "published" || stage === "publishedWithChanges";
   const next = snapshot.current;
-  const canContinue = next !== null;
+  const canContinue = next !== null || lastStep !== null;
+  const sectionName = (screen: JourneyScreenId) => translate(language, `journey.section.${journeySectionForScreen(screen)}` as TranslationKey);
 
   const hints: Record<ChoiceId, string> = {
     continue:
-      next === null
-        ? ""
-        : translateWith(language, "resume.continueNext", {
-            section: translate(language, `journey.section.${journeySectionForScreen(next)}` as TranslationKey),
-          }),
+      lastStep !== null
+        ? translateWith(language, "resume.continueLast", { section: sectionName(lastStep.screen) })
+        : next === null ? "" : translateWith(language, "resume.continueNext", { section: sectionName(next) }),
     edit: translate(language, "resume.editHint"),
     reread: translate(language, "resume.rereadHint"),
     publish: publish?.changes ? translate(language, "resume.previewChangesHint") : "",
     preview: "",
   };
   const labels: Record<ChoiceId, TranslationKey> = {
-    continue: published ? "resume.continuePublished" : "resume.continue",
+    continue: published && lastStep === null ? "resume.continuePublished" : "resume.continue",
     edit: "resume.edit",
     reread: "journey.fullReviewStart",
     publish: publish?.label ?? "publish.inviteCta",
     preview: ownerSpace || canContinue ? "resume.previewPublished" : "resume.previewFinishedGuest",
   };
   const run: Record<ChoiceId, () => void> = {
-    continue: () => guard.run("continue", (startTransition) => journey.finishReview({ startTransition })),
+    continue: () => guard.run("continue", (startTransition) => (lastStep === null ? journey.finishReview : lastStep.open)({ startTransition })),
     edit: () => setSummary(true),
     reread: () => guard.run("reread", (startTransition) => startReview!({ startTransition })),
     publish: () => publish?.kind === "publish" && publish.start(),
@@ -98,7 +97,10 @@ function Welcome({
   // missing; from then on, it is always one gesture away.
   const canPreview = preview !== null;
   const canReread = startReview !== undefined;
-  const order: readonly ChoiceId[] = published
+  // UX-G — left in the middle of a rereading or of a change: that screen first.
+  const order: readonly ChoiceId[] = lastStep !== null && (published || next === null)
+    ? stage === "published" ? ["continue", "edit", "reread", "preview"] : ["publish", "continue", "edit", "reread", "preview"]
+    : published
     ? stage === "publishedWithChanges" ? ["publish", "preview", "edit", "reread", "continue"] : ["edit", "reread", "preview", "continue"]
     : canContinue ? ["continue", "edit", "reread", "publish", "preview"] : ["publish", "preview", "edit", "reread"];
   const available: Record<ChoiceId, boolean> = { continue: canContinue, edit: true, reread: canReread, publish: publish !== null, preview: canPreview };

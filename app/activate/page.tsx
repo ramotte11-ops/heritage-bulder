@@ -92,11 +92,13 @@ function ActivateFrame({
   language,
   lede,
   claim,
+  signedIn = false,
   children,
 }: {
   language: Language;
   lede: string;
   claim: ClaimNotice | null;
+  signedIn?: boolean;
   children: ReactNode;
 }) {
   const t = (key: ActivateTextKey) => activateText(language, key);
@@ -105,7 +107,7 @@ function ActivateFrame({
     return `/activate?${query.toString()}`;
   };
   return (
-    <CommercePage language={language} ambiance="light">
+    <CommercePage language={language} ambiance="light" spaceHref={signedIn ? "/owner" : undefined}>
       <title>{t("activate.pageTitle")}</title>
       <section
         className={`${surfaceClass(surface.invite)} ${keyStyles.flow}`}
@@ -175,7 +177,7 @@ export default async function ActivatePage({
   const carry = language === "fr" ? "" : `?langue=${language}`;
 
   return (
-    <ActivateFrame language={language} lede={t(etsyAvailable ? "activate.etsyLede" : "activate.keyLede")} claim={notice}>
+    <ActivateFrame language={language} lede={t(etsyAvailable ? "activate.etsyLede" : "activate.keyLede")} claim={notice} signedIn>
       {notice && (
         <p role="status" className={styles.claimNotice}>
           {t(CLAIM_NOTICES[notice])}

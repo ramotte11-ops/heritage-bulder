@@ -151,7 +151,7 @@ describe("/owner/commerce/retour", () => {
     render(await ReturnPage({ searchParams: Promise.resolve({ session_id: "cs_test_Abc" }) }));
     expect(engine.returnFromCheckout).toHaveBeenCalledWith(OWNER, "cs_test_Abc");
     // The tribute's own language and ambiance.
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Su homenaje completo está activado.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Su Homenaje Premium está activado.");
     expect(document.querySelector("main[data-ambiance='dark']")).not.toBeNull();
     expect(document.body.textContent).not.toContain("cs_test_Abc");
   });
@@ -234,7 +234,7 @@ describe("TributeCard — 10-C.1-C", () => {
 
   it.each([
     ["free", true, "Hommage gratuit", true],
-    ["confirmed", false, "Hommage complet", false],
+    ["confirmed", false, "Hommage Premium", false],
     ["verifying", false, "Paiement en cours de confirmation", false],
     ["review", false, "Paiement en vérification complémentaire", false],
   ] as const)("%s: a discreet line, and the complete offer only when the server allows it", (view, canStart, label, link) => {
