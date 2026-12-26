@@ -187,7 +187,7 @@ describe("rendering: preview = public, and never another Hero", () => {
   });
 
   it("an identity that cannot be drawn is unavailable, never replaced", async () => {
-    for (const artisticUniverse of ["juif", "africain", "inconnu", 3]) {
+    for (const artisticUniverse of ["hindou", "inconnu", 3]) {
       expect(await assemble({ artisticUniverse })).toMatchObject({ status: "unavailable", sections: [] });
     }
     expect(await assemble({ skin: "musulman", artisticUniverse: "musulman" })).toMatchObject({ status: "unavailable" });
@@ -198,9 +198,9 @@ describe("rendering: preview = public, and never another Hero", () => {
     const HERO = "cc775d61-4412-4e24-a9c3-726fec0995c6";
     const asPublished = JSON.parse(JSON.stringify(content).replaceAll(FIXTURE_HERO_MEDIA_ID, HERO));
     const url = "https://storage.test/hero";
-    for (const skin of ["epure", "intemporel"]) {
+    for (const universe of ["chretien", "musulman", "juif", "indien", "africain"] as const) for (const skin of ["epure", "intemporel"]) {
       const row = {
-        memorial_id: access.memorialId, slug: "95bd2601eac8", skin, artistic_universe: "musulman", skin_variant: "light", language: "fr",
+        memorial_id: access.memorialId, slug: "95bd2601eac8", skin, artistic_universe: universe, skin_variant: "light", language: "fr",
         access_level: "avis", first_published_at: "2026-11-04T16:55:22+00:00", published_at: "2026-11-04T16:55:22+00:00", content: asPublished,
         media: [{ media_id: HERO, purpose: "hero", storage_path: `${access.memorialId}/${HERO}/original.webp`, width: 1600, height: 2000 }],
       };
@@ -208,13 +208,13 @@ describe("rendering: preview = public, and never another Hero", () => {
       const view = await loadPublicMemorial(row.slug, { client: { rpc } as never, sign: async () => url });
       if (view.status !== "ready") throw new Error("public page unavailable");
       const preview = await assembleMemorial(
-        { skin, artisticUniverse: "musulman", skinVariant: "light", language: "fr", content: asPublished },
+        { skin, artisticUniverse: universe, skinVariant: "light", language: "fr", content: asPublished },
         { resolveMedia: async ({ mediaId }) => ({ mediaId, readUrl: url, width: 1600, height: 2000 }) },
       );
       const html = (memorial: typeof preview) => renderToStaticMarkup(<MemorialAssembly assembled={memorial} />);
       expect(view.assembled.sections).toEqual(preview.sections);
       expect(html(view.assembled)).toBe(html(preview));
-      expect(html(preview)).toContain(HERO_COMPOSITIONS[`${skin as "epure" | "intemporel"}-musulman`].inscription!.src);
+      expect(html(preview)).toContain(HERO_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].inscription!.src);
     }
   });
 
@@ -234,8 +234,9 @@ describe("rendering: preview = public, and never another Hero", () => {
     expect(html(null)).toContain('data-hero-skin-variant="light"');
     expect(html(null)).not.toContain("musulman");
     expect(html(null)).toContain("<fieldset");
-    expect(html("juif")).toContain('role="alert"');
-    expect(html("juif")).not.toContain("data-hero-skin-variant");
+    expect(html("juif")).toContain("intemporel-juif-dark"); // resumes on it, though no family may choose it yet
+    expect(html("inconnu")).toContain('role="alert"');
+    expect(html("inconnu")).not.toContain("data-hero-skin-variant");
     for (const write of [persist, saveSkin, saveSkinVariant]) expect(write).not.toHaveBeenCalled();
   });
 });

@@ -33,7 +33,7 @@ describe("UX-H — the local qualification never reaches a build", () => {
   });
 
   it("without it, only the universal creations are open", () => {
-    expect(LOCAL_QUALIFICATION).toBeNull();
+    expect(LOCAL_QUALIFICATION).toBe(false);
     expect(ARTISTIC_CATALOGUE.filter(isOpenToFamilies).map(({ id }) => id)).toEqual(["intemporel-universel", "epure-universel"]);
   });
 
@@ -44,8 +44,8 @@ describe("UX-H — the local qualification never reaches a build", () => {
     const open = local.ARTISTIC_CATALOGUE.filter(local.isOpenToFamilies);
     expect(open).toHaveLength(12);
     expect([...new Set(open.map(({ universe }) => universe))].sort()).toEqual([...UNIVERSE_IDS].sort());
-    for (const { universe, thumbnail, ambiances } of open) {
-      expect(thumbnail).not.toBeNull();
+    expect(new Set(open.map(({ thumbnail }) => thumbnail!.avif)).size).toBe(12); // no stand-in
+    for (const { universe, ambiances } of open) {
       if (universe !== "universel") expect(ambiances).toHaveLength(1);
     }
     vi.doUnmock("@/config/artistic-qualification");

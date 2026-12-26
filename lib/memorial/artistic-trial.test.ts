@@ -31,7 +31,7 @@ describe("13-B.01 — discovery", () => {
 
   it("lists the pilots for review only", () => {
     const all = reviewableArtisticIdentities();
-    expect(availableUniverses(all, "epure")).toEqual(["universel", "musulman"]);
+    expect(availableUniverses(all, "epure")).toEqual(["universel", "chretien", "musulman", "juif", "indien", "africain"]);
     expect(universalIdentities(all).map((entry) => entry.id)).toEqual(["intemporel-universel", "epure-universel"]);
   });
 });
@@ -46,7 +46,7 @@ describe("13-B.01 — trial", () => {
       trial = tryArtisticIdentity(trial, id);
       expect(trial.stored).toEqual({ ...stored, artisticUniverse: null });
     }
-    expect(trial.shownIdentity).toBe("epure-musulman"); // a planned identity is not shown
+    expect(trial.shownIdentity).toBe("epure-juif");
     expect(cancelArtisticTrial(trial)).toEqual(start());
   });
 
@@ -78,7 +78,7 @@ describe("13-B.01 — trial", () => {
     const away = tryArtisticIdentity(saved, "epure-universel");
     expect(cancelArtisticTrial(away)).toEqual(saved);
     expect(resolveArtisticConfirmation(away)).toEqual({ status: "confirmable", skin: "epure", artisticUniverse: null, skinVariant: "dark" });
-    expect(startArtisticTrial({ skin: "epure", artisticUniverse: "juif", skinVariant: "light" })).toBeNull();
+    expect(startArtisticTrial({ skin: "epure", artisticUniverse: "inconnu" as never, skinVariant: "light" })).toBeNull();
   });
 
   it("does not start on a historical cultural memorial", () => {

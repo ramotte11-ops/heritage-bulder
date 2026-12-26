@@ -28,17 +28,27 @@ describe("13-B.01 — artistic catalogue", () => {
     expect(ARTISTIC_CATALOGUE).toHaveLength(12);
   });
 
-  it("opens only the two universal identities; the two Muslim ones are pilots, the rest planned", () => {
+  it("opens only the two universal identities; the ten cultural ones are pilots, none is left planned", () => {
     const ids = (stage: string) => ARTISTIC_CATALOGUE.filter((entry) => entry.stage === stage).map((entry) => entry.id);
     expect(ARTISTIC_CATALOGUE.filter(isOpenToFamilies).map((entry) => entry.id)).toEqual(["intemporel-universel", "epure-universel"]);
-    expect(ids("pilot")).toEqual(["intemporel-musulman", "epure-musulman"]);
-    expect(ids("planned")).toHaveLength(8);
+    expect(ids("pilot")).toEqual(ARTISTIC_CATALOGUE.filter((entry) => entry.universe !== "universel").map((entry) => entry.id));
+    expect(ids("pilot")).toHaveLength(10);
+    expect(ids("planned")).toEqual([]);
   });
 
-  it("a planned identity exposes nothing to render or show", () => {
-    for (const entry of ARTISTIC_CATALOGUE.filter((e) => e.stage === "planned")) {
-      expect(entry).toMatchObject({ ambiances: [], thumbnail: null, heroRenderer: null, heroComposition: null });
+  it("each of the twelve identities has its own composition and thumbnail; a cultural one a single ambiance", () => {
+    for (const entry of ARTISTIC_CATALOGUE) {
+      const universal = entry.universe === "universel";
+      expect(entry.heroComposition).toBe(universal ? null : entry.id);
+      expect(entry.heroRenderer).not.toBeNull();
+      if (universal) continue;
+      expect(entry.ambiances).toEqual([entry.collection === "intemporel" ? "dark" : "light"]);
+      expect(entry.thumbnail!.avif).toContain(`collection-card-${entry.id}.avif`);
+      expect(JSON.stringify(heroCompositionOf(entry))).not.toMatch(
+        new RegExp(UNIVERSE_IDS.filter((other) => other !== entry.universe && other !== "universel").map((other) => `/[^"]*-${other}-`).join("|")),
+      );
     }
+    expect(new Set(ARTISTIC_CATALOGUE.map((entry) => entry.thumbnail!.avif)).size).toBe(12);
   });
 
   it("reads family and ambiances from COLLECTIONS, never a copy", () => {
@@ -69,26 +79,35 @@ describe("13-B.01 — artistic catalogue", () => {
       expect(existsSync(file(src)), src).toBe(true);
       expect(src).not.toMatch(/demo/);
     }
-    expect(JSON.stringify(HERO_COMPOSITIONS)).not.toMatch(/Ahmed|Benali|1948|2023/);
+    expect(JSON.stringify(HERO_COMPOSITIONS)).not.toMatch(/Ahmed|Benali|David Cohen|Pierre Martin|Rajesh|Sharma|Amadou|Diallo|1948|2023/);
   });
 
-  it("one calligraphy for the culture, not yet accepted by the PO: enough to keep an identity closed", () => {
-    const inscriptions = Object.values(HERO_COMPOSITIONS).map((composition) => composition.inscription!);
-    expect(new Set(inscriptions).size).toBe(1);
-    expect(inscriptions[0].validated).toBe(false);
-    const pilot = artisticIdentity("epure-musulman");
-    expect(isOpenToFamilies({ ...pilot, stage: "qualified" })).toBe(false);
+  it("one inscription per culture, none accepted yet: enough to keep every cultural identity closed", () => {
+    for (const universe of UNIVERSE_IDS.filter((id) => id !== "universel")) {
+      const [intemporel, epure] = COLLECTION_IDS.map((collection) => artisticIdentity(`${collection}-${universe}`));
+      expect(heroCompositionOf(intemporel)!.inscription).toBe(heroCompositionOf(epure)!.inscription);
+      expect(heroCompositionOf(epure)!.inscription!.validated).toBe(false);
+      for (const pilot of [intemporel, epure]) expect(isOpenToFamilies({ ...pilot, stage: "qualified" })).toBe(false);
+    }
   });
 
-  it("the calligraphy file is a recolourable drawing: one path, no font, no text, the announced size", () => {
-    const { src, size, text } = HERO_COMPOSITIONS["epure-musulman"].inscription!;
+  it.each([
+    ["musulman", "ar", "سلام قولا من رب رحيم"],
+    ["chretien", "la", "Pax tecum"],
+    ["juif", "he", "לזכר עולם"],
+    ["indien", "sa", "ॐ शान्तिः"],
+    ["africain", "zu", "Ubuntu"],
+  ] as const)("the « %s » inscription is a recolourable drawing: one path, no font, no text, the announced size", (universe, lang, letters) => {
+    const { src, size, text, lang: announced } = HERO_COMPOSITIONS[`epure-${universe}`].inscription!;
+    expect(announced).toBe(lang);
     const svg = readFileSync(file(src), "utf8");
     expect(svg).toContain(`viewBox="0 0 ${size.width} ${size.height}"`);
     expect(svg).toContain(`<title>${text}</title>`);
     expect(svg.match(/<path /g)).toHaveLength(1);
     expect(svg).toContain('id="inscription" fill="currentColor"');
     expect(svg).not.toMatch(/<text|font|<image|<script|href/);
-    expect([...text.replace(/[\u064b-\u0652]/g, "")].join("")).toBe("سلام قولا من رب رحيم");
+    // Arabic and Hebrew: compared without their vowel points.
+    expect(text.replace(/[\u064b-\u0652\u05b0-\u05bc]/g, "")).toBe(letters);
   });
 
   it("a culture brings no typeface: each collection keeps its own three", () => {
@@ -135,7 +154,8 @@ describe("13-B.01 — artistic catalogue", () => {
     for (const value of ["epure", "epure-x", "constructor", 3, null]) expect(isArtisticIdentityId(value)).toBe(false);
     expect(artisticAmbiance(artisticIdentity("intemporel-musulman"), "light")).toBe("dark");
     expect(artisticAmbiance(artisticIdentity("intemporel-universel"), "dark")).toBe("dark");
-    expect(artisticAmbiance(artisticIdentity("epure-juif"), "light")).toBeNull();
+    expect(artisticAmbiance(artisticIdentity("epure-juif"), "dark")).toBe("light");
+    expect(artisticAmbiance({ ...artisticIdentity("epure-juif"), ambiances: [] }, "light")).toBeNull();
     expect(heroCompositionOf(artisticIdentity("epure-universel"))).toBeNull();
   });
 });

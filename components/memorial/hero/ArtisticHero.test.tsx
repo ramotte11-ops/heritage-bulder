@@ -7,7 +7,6 @@ import type { HeroContent, HeroCrop } from "@/types/hero";
 import type { MemorialContent } from "@/types/memorial";
 import { ACCESS_LEVELS } from "@/config/access-levels";
 import type { ArtisticIdentityId } from "@/config/artistic-catalogue";
-import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import { HERO_COMPOSITIONS } from "@/config/hero-compositions";
 import { HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME } from "@/config/hero-intemporel-tokens";
 import { assembleMemorial } from "@/lib/memorial/assembly/assemble-memorial";
@@ -97,17 +96,16 @@ describe("13-B.01 — the preview is the public rendering", () => {
 
   it("a universal Hero carries no trace of a composition", () => {
     for (const identity of ["intemporel-universel", "epure-universel"] as const) {
-      expect(show(identity).container.innerHTML).not.toMatch(/data-hero-composition|data-hero-inscription|--hc-|musulman/);
+      expect(show(identity).container.innerHTML).not.toMatch(/data-hero-composition|data-hero-inscription|--hc-|musulman|chretien|juif|indien|africain/);
       cleanup();
     }
   });
 });
 
 describe("13-B.01 — pilot compositions", () => {
-  it.each([
-    ["intemporel-musulman", "dark"],
-    ["epure-musulman", "light"],
-  ] as const)("%s shows the family's data on its own decor, whatever the wished ambiance", (identity, ambiance) => {
+  it.each(
+    Object.values(HERO_COMPOSITIONS).map(({ id, variant }) => [id as ArtisticIdentityId, variant] as const),
+  )("%s shows the family's data on its own decor, whatever the wished ambiance", (identity, ambiance) => {
     const { container } = show(identity, ambiance === "dark" ? "light" : "dark");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
     expect(container.textContent).toContain("Élise Martin");
@@ -118,39 +116,40 @@ describe("13-B.01 — pilot compositions", () => {
     expect(container.querySelector("[data-hero-composition]")?.getAttribute("data-hero-composition")).toBe(identity);
     // No universal decor is even requested.
     const sources = [...container.querySelectorAll("img,source")].map((el) => el.getAttribute("src") ?? el.getAttribute("srcset") ?? "");
-    for (const src of sources.filter((value) => value.startsWith("/assets/"))) expect(src).toContain("musulman");
+    for (const src of sources.filter((value) => value.startsWith("/assets/"))) expect(src).toContain(identity.split("-")[1]);
   });
 
-  it("the calligraphy is one shared vector layer, recoloured by each composition", () => {
+  it("each culture has one inscription, a shared vector layer recoloured by each composition", () => {
     const inks = Object.values(HERO_COMPOSITIONS).map((composition) => {
       const { container } = show(composition.id as ArtisticIdentityId);
       const layers = [...container.querySelectorAll<SVGElement>("svg[data-hero-inscription='provisional']")];
       expect(layers).toHaveLength(2); // one per format, one displayed at a time
       for (const layer of layers) {
         expect(layer.getAttribute("role")).toBe("img");
-        expect(layer.getAttribute("aria-label")).toBe("سَلَامٌ قَوْلًا مِنْ رَبٍّ رَحِيمٍ");
-        expect(layer.getAttribute("lang")).toBe("ar");
-        expect(layer.querySelector("use")?.getAttribute("href")).toBe(`${DECOR_FINGERPRINTS.musulmanInscription.src}#inscription`);
+        expect(layer.getAttribute("aria-label")).toBe(composition.inscription!.text);
+        expect(layer.getAttribute("lang")).toBe(composition.inscription!.lang);
+        expect(layer.querySelector("use")?.getAttribute("href")).toBe(`${composition.inscription!.src}#inscription`);
       }
       const ink = layers[0].style.color;
       cleanup();
       return ink;
     });
-    expect(new Set(inks).size).toBe(2);
+    expect(new Set(inks).size).toBe(10);
+    expect(new Set(Object.values(HERO_COMPOSITIONS).map(({ inscription }) => inscription!.src)).size).toBe(5);
     const bare = { ...HERO_COMPOSITIONS["epure-musulman"], inscription: null };
     const { container } = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" composition={bare} />);
     expect(container.querySelector("[data-hero-inscription]")).toBeNull();
   });
 
-  it("renders without photo, dates or phrase, and nothing for a planned identity", () => {
+  it("every cultural identity renders without photo, dates or phrase", () => {
     const empty: HeroContent = { ...HERO, birth: null, death: null, shortPhrase: null };
-    for (const identity of ["intemporel-musulman", "epure-musulman"] as const) {
+    for (const identity of Object.keys(HERO_COMPOSITIONS) as (keyof typeof HERO_COMPOSITIONS)[]) {
       const { container } = render(<ArtisticHero identity={identity} skinVariant="light" hero={empty} photo={null} language="fr" />);
       expect(container.textContent).toContain("Élise Martin");
       expect(photosOf(container)).toHaveLength(0);
+      expect(container.querySelectorAll("[data-hero-inscription]").length).toBeGreaterThan(0);
       cleanup();
     }
-    expect(show("epure-indien").container.innerHTML).toBe("");
   });
 });
 

@@ -138,12 +138,84 @@ const RESOURCES: Readonly<
       ...CARD_SIZE,
     },
   },
+  "intemporel-chretien": {
+    stage: "pilot",
+    heroComposition: "intemporel-chretien",
+    thumbnail: {
+      avif: DECOR_FINGERPRINTS.chretienIntemporelCardAvif.src,
+      fallback: DECOR_FINGERPRINTS.chretienIntemporelCard.src,
+      ...CARD_SIZE,
+    },
+  },
+  "epure-chretien": {
+    stage: "pilot",
+    heroComposition: "epure-chretien",
+    thumbnail: {
+      avif: DECOR_FINGERPRINTS.chretienEpureCardAvif.src,
+      fallback: DECOR_FINGERPRINTS.chretienEpureCard.src,
+      ...CARD_SIZE,
+    },
+  },
+  "intemporel-juif": {
+    stage: "pilot",
+    heroComposition: "intemporel-juif",
+    thumbnail: {
+      avif: DECOR_FINGERPRINTS.juifIntemporelCardAvif.src,
+      fallback: DECOR_FINGERPRINTS.juifIntemporelCard.src,
+      ...CARD_SIZE,
+    },
+  },
+  "epure-juif": {
+    stage: "pilot",
+    heroComposition: "epure-juif",
+    thumbnail: {
+      avif: DECOR_FINGERPRINTS.juifEpureCardAvif.src,
+      fallback: DECOR_FINGERPRINTS.juifEpureCard.src,
+      ...CARD_SIZE,
+    },
+  },
+  "intemporel-indien": {
+    stage: "pilot",
+    heroComposition: "intemporel-indien",
+    thumbnail: {
+      avif: DECOR_FINGERPRINTS.indienIntemporelCardAvif.src,
+      fallback: DECOR_FINGERPRINTS.indienIntemporelCard.src,
+      ...CARD_SIZE,
+    },
+  },
+  "epure-indien": {
+    stage: "pilot",
+    heroComposition: "epure-indien",
+    thumbnail: {
+      avif: DECOR_FINGERPRINTS.indienEpureCardAvif.src,
+      fallback: DECOR_FINGERPRINTS.indienEpureCard.src,
+      ...CARD_SIZE,
+    },
+  },
+  "intemporel-africain": {
+    stage: "pilot",
+    heroComposition: "intemporel-africain",
+    thumbnail: {
+      avif: DECOR_FINGERPRINTS.africainIntemporelCardAvif.src,
+      fallback: DECOR_FINGERPRINTS.africainIntemporelCard.src,
+      ...CARD_SIZE,
+    },
+  },
+  "epure-africain": {
+    stage: "pilot",
+    heroComposition: "epure-africain",
+    thumbnail: {
+      avif: DECOR_FINGERPRINTS.africainEpureCardAvif.src,
+      fallback: DECOR_FINGERPRINTS.africainEpureCard.src,
+      ...CARD_SIZE,
+    },
+  },
 };
 
 function buildIdentity(collection: CollectionId, universe: UniverseId): ArtisticIdentity {
   const id: ArtisticIdentityId = `${collection}-${universe}`;
   const definition = COLLECTIONS[collection];
-  const resources = RESOURCES[id] ?? LOCAL_QUALIFICATION?.standIn(collection);
+  const resources = RESOURCES[id];
   const base = { id, collection, universe, family: definition.family };
   if (resources === undefined) {
     return {
@@ -160,7 +232,7 @@ function buildIdentity(collection: CollectionId, universe: UniverseId): Artistic
     ...resources,
     ambiances:
       resources.heroComposition === null
-        ? universe === "universel" ? definition.variants : definition.variants.slice(0, 1)
+        ? definition.variants
         : [HERO_COMPOSITIONS[resources.heroComposition].variant],
     heroRenderer: resolveSectionRenderer("hero", collection),
   };
@@ -220,11 +292,11 @@ export function heroCompositionOf(identity: ArtisticIdentity): HeroComposition |
 /**
  * May this identity be offered to a family at all? Qualified, its
  * collection open, and no provisional inscription. Rights come on top
- * (`offeredArtisticIdentities`). UX-H — `LOCAL_QUALIFICATION` is null in every
+ * (`offeredArtisticIdentities`). UX-H — `LOCAL_QUALIFICATION` is false in every
  * build: only `next dev`, asked explicitly, replaces it on a workstation.
  */
 export function isOpenToFamilies(identity: ArtisticIdentity): boolean {
-  if (LOCAL_QUALIFICATION !== null) return identity.stage !== "planned" && COLLECTIONS[identity.collection].openToFamilies;
+  if (LOCAL_QUALIFICATION) return identity.stage !== "planned" && COLLECTIONS[identity.collection].openToFamilies;
   const inscription = heroCompositionOf(identity)?.inscription ?? null;
   return (
     identity.stage === "qualified" &&

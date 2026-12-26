@@ -68,9 +68,9 @@ Les deux hôtes ne diffèrent que par leur port (`lib/memorial/artistic-trial-po
 HERITAGE_LOCAL_UNIVERSES=1 npx next dev
 ```
 
-`next dev` seul remplace alors `config/artistic-qualification.ts` (toujours `null`) par
-`artistic-qualification.local.ts`, qui ouvre les pilotes et donne aux huit identités non réalisées le HERO et la
-vignette **universels** de leur collection, comme simple emplacement. Ce ne sont pas des créations culturelles.
+`next dev` seul remplace alors `config/artistic-qualification.ts` (toujours `false`) par
+`artistic-qualification.local.ts`, qui ouvre les pilotes. Depuis 13-B.03, les douze identités ont leur propre HERO et
+leur propre vignette (`chef13-b03-generalisation-heros-culturels.md`).
 
 Un build n'a jamais cet alias, même si la variable est posée ; `config/artistic-qualification.test.ts` le verrouille.
 `isOpenToFamilies` reste la seule porte, relue par le serveur à chaque écriture.
