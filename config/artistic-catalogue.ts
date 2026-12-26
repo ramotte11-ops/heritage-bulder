@@ -11,6 +11,7 @@ import {
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import { resolveSectionRenderer, type RendererKey } from "@/config/memorial-section-renderers";
 import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from "@/config/hero-compositions";
+import { LOCAL_QUALIFICATION } from "@/config/artistic-qualification";
 
 /**
  * 13-B.01 — the ONE artistic catalogue: collections × universes.
@@ -32,8 +33,10 @@ import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from 
  * Pure data: importing it downloads no image and loads no renderer.
  */
 
-/** V1 target. The labels are working names for the teams, never family copy. */
-export const UNIVERSE_IDS = ["universel", "musulman", "juif", "chretien", "indien", "africain"] as const;
+/** V1 target, in the PO's reference order (UX-H02), which every screen
+ * follows. The labels below are working names for the teams, never family
+ * copy (families read `style.universe.*`). */
+export const UNIVERSE_IDS = ["universel", "chretien", "musulman", "juif", "indien", "africain"] as const;
 export type UniverseId = (typeof UNIVERSE_IDS)[number];
 
 /** What `artistic_universe` can hold; the universal Hero is stored as null. */
@@ -140,7 +143,7 @@ const RESOURCES: Readonly<
 function buildIdentity(collection: CollectionId, universe: UniverseId): ArtisticIdentity {
   const id: ArtisticIdentityId = `${collection}-${universe}`;
   const definition = COLLECTIONS[collection];
-  const resources = RESOURCES[id];
+  const resources = RESOURCES[id] ?? LOCAL_QUALIFICATION?.standIn(collection);
   const base = { id, collection, universe, family: definition.family };
   if (resources === undefined) {
     return {
@@ -157,7 +160,7 @@ function buildIdentity(collection: CollectionId, universe: UniverseId): Artistic
     ...resources,
     ambiances:
       resources.heroComposition === null
-        ? definition.variants
+        ? universe === "universel" ? definition.variants : definition.variants.slice(0, 1)
         : [HERO_COMPOSITIONS[resources.heroComposition].variant],
     heroRenderer: resolveSectionRenderer("hero", collection),
   };
@@ -217,9 +220,11 @@ export function heroCompositionOf(identity: ArtisticIdentity): HeroComposition |
 /**
  * May this identity be offered to a family at all? Qualified, its
  * collection open, and no provisional inscription. Rights come on top
- * (`offeredArtisticIdentities`).
+ * (`offeredArtisticIdentities`). UX-H — `LOCAL_QUALIFICATION` is null in every
+ * build: only `next dev`, asked explicitly, replaces it on a workstation.
  */
 export function isOpenToFamilies(identity: ArtisticIdentity): boolean {
+  if (LOCAL_QUALIFICATION !== null) return identity.stage !== "planned" && COLLECTIONS[identity.collection].openToFamilies;
   const inscription = heroCompositionOf(identity)?.inscription ?? null;
   return (
     identity.stage === "qualified" &&

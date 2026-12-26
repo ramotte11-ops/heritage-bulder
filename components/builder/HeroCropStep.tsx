@@ -92,7 +92,7 @@ type CropAutosaveValue =
 
 /** 13-L2 — each collection's automatic prepositioning (dossier 13-L2 § 3.6):
  * Intemporel centred, Épure the top of the photo kept. */
-const DEFAULT_CROP: Readonly<Record<HeroCropCollection, HeroCrop>> = {
+export const DEFAULT_CROP: Readonly<Record<HeroCropCollection, HeroCrop>> = {
   intemporel: NEUTRAL_HERO_CROP,
   epure: EPURE_DEFAULT_HERO_CROP,
 };
@@ -621,7 +621,7 @@ interface HeroCropToolProps {
  * cropping). Below the cover zoom, Épure's free bottom edge fades out as it
  * will on the Hero; Intemporel's leaves the card's own surface.
  */
-function HeroCropTool({ language, collection, crop, imageSize, disabled, double, renderImage, onChange, onReset }: HeroCropToolProps) {
+export function HeroCropTool({ language, collection, crop, imageSize, disabled, double, renderImage, onChange, onReset }: HeroCropToolProps) {
   const profile = TOOL_PROFILES[collection];
   const windowRef = useRef<HTMLDivElement | null>(null);
   const dragState = useRef<{ pointerId: number; lastX: number; lastY: number } | null>(null);

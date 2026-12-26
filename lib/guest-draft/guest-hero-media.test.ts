@@ -5,7 +5,9 @@ import {
   completeGuestHeroCrop,
   completeGuestHeroPhoto,
   completeGuestHeroReveal,
+  confirmGuestArtisticTrial,
   findGuestHeroReference,
+  guestArtisticValues,
   guestHeroStepProgress,
   isGuestHeroRevealComplete,
   loadGuestHeroPhoto,
@@ -350,5 +352,59 @@ describe("13-L2 — double cadrage invité (port local)", () => {
     await completeGuestHeroCrop(h.options(), crop, 3);
     await completeGuestHeroReveal(h.options(), "dark", 4);
     expect(h.draft()).not.toHaveProperty("skinId");
+  });
+});
+
+describe("UX-H — confirmGuestArtisticTrial", () => {
+  const CROP = { focalX: 0.35, focalY: 0.7, zoom: 1.4 };
+  const NEW = { focalX: 0.5, focalY: 0.4, zoom: 2 };
+  const EPURE = { skin: "epure", artisticUniverse: null, skinVariant: "light" } as const;
+
+  async function framed() {
+    const h = harness();
+    await savePreparedGuestHeroPhoto(h.options(), prepared(), 0);
+    await completeGuestHeroPhoto(h.options(), 1);
+    await completeGuestHeroCrop(h.options(), CROP, 2);
+    const request = (over = {}) => ({ expected: guestArtisticValues(h.draft()), choice: EPURE, crops: {}, completesReveal: true, ...over }) as Parameters<typeof confirmGuestArtisticTrial>[1];
+    return { h, request };
+  }
+  const placement = (draft: GuestDraftV3) => findGuestHeroReference(draft)?.placement;
+
+  it("writes the style, both framings and T08 in one revision", async () => {
+    const { h, request } = await framed();
+    await expect(confirmGuestArtisticTrial(h.options(), request({ crops: { epure: NEW } }), 3)).resolves.toMatchObject({ status: "saved", revision: 4 });
+    expect(guestArtisticValues(h.draft())).toEqual(EPURE);
+    expect(placement(h.draft())).toMatchObject({ crop: CROP, cropsBySkin: { epure: NEW } });
+    expect(isGuestHeroRevealComplete(h.draft())).toBe(true);
+    expect(h.store.assets.size).toBe(1);
+  });
+
+  it("records Épure's prepositioning when it has no framing yet, and an Intemporel framing alone", async () => {
+    const { h, request } = await framed();
+    await confirmGuestArtisticTrial(h.options(), request(), 3);
+    expect(placement(h.draft())).toMatchObject({ crop: CROP, cropsBySkin: { epure: expect.objectContaining({ zoom: expect.any(Number) }) } });
+    const epure = (placement(h.draft()) as { cropsBySkin?: object }).cropsBySkin;
+    const intemporel = { ...EPURE, skin: "intemporel" } as const;
+    await confirmGuestArtisticTrial(h.options(), request({ expected: EPURE, choice: intemporel, crops: { intemporel: NEW }, completesReveal: false }), 4);
+    expect(placement(h.draft())).toMatchObject({ crop: NEW, cropsBySkin: epure });
+  });
+
+  it("changes nothing on a failed write, and the same confirmation can be repeated", async () => {
+    const { h, request } = await framed();
+    const before = structuredClone(h.draft());
+    h.store.failSaveNext = "quota_exceeded";
+    await expect(confirmGuestArtisticTrial(h.options(), request(), 3)).rejects.toMatchObject({ reason: "quota_exceeded" });
+    expect(h.draft()).toEqual(before);
+    await expect(confirmGuestArtisticTrial(h.options(), request(), 3)).resolves.toMatchObject({ status: "saved" });
+  });
+
+  it("tells a stale tab and a style changed meanwhile apart, and refuses every closed universe", async () => {
+    const { h, request } = await framed();
+    await expect(confirmGuestArtisticTrial(h.options(), request(), 1)).resolves.toEqual({ status: "conflict", on: "draft" });
+    await expect(confirmGuestArtisticTrial(h.options(), request({ expected: { ...EPURE, skin: "intemporel", skinVariant: "dark" } }), 3)).resolves.toEqual({ status: "conflict", on: "identity" });
+    for (const artisticUniverse of ["musulman", "juif", "chretien", "indien", "africain"]) {
+      await expect(confirmGuestArtisticTrial(h.options(), request({ choice: { ...EPURE, artisticUniverse } }), 3)).rejects.toMatchObject({ reason: "artistic_identity_unavailable" });
+    }
+    expect(h.draft().revision).toBe(3);
   });
 });

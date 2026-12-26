@@ -9,6 +9,41 @@
   height: calc(4.5rem + env(safe-area-inset-bottom));
 }
 
+/* UX-H01 — sous « Son portrait » : rien n'est réservé, le rappel est dans l'écran. */
+.flat {
+  position: relative;
+}
+
+/* Un téléphone couché : tout tient sans défiler, les deux issues côte à côte. */
+@media (max-height: 26rem) and (min-width: 30rem) {
+  .flat .panel {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem 0.75rem;
+    max-width: 34rem;
+    padding: 1.25rem 1.5rem;
+  }
+
+  .flat .panel > :is(.mark, .title, .body) {
+    grid-column: 1 / -1;
+  }
+
+  .flat .mark {
+    display: none;
+  }
+
+  .flat .body {
+    display: contents;
+  }
+
+  .flat .lede {
+    grid-column: 1 / -1;
+  }
+
+  .flat .body > :is(a, button) {
+    margin-top: 0;
+  }
+}
+
 /* La fin effective, à un rien près : un défilement s'arrête rarement au pixel. */
 .end {
   position: absolute;

@@ -33,6 +33,8 @@ export function FloatingInvitation({
   pill,
   proposes,
   review,
+  reviewLabel,
+  flat = false,
   locked = false,
   onOpen,
   onClose,
@@ -56,6 +58,10 @@ export function FloatingInvitation({
   proposes: boolean;
   /** « Poursuivre la relecture ». */
   review: boolean;
+  /** Its words, where the panel is not about a publication (UX-H01). */
+  reviewLabel?: string;
+  /** The way back to it is the screen's own: no pill, no ground kept for one. */
+  flat?: boolean;
   /** An answer is awaited: the panel stays until it comes. */
   locked?: boolean;
   onOpen: () => void;
@@ -138,7 +144,7 @@ export function FloatingInvitation({
   }
 
   return (
-    <div className={surfaceClass(styles.ground)} data-ambiance={ambiance}>
+    <div className={surfaceClass(flat ? styles.flat : styles.ground)} data-ambiance={ambiance}>
       <div ref={end} className={styles.end} data-preview-end="" />
       {(open || leaving) && (
         <div
@@ -181,7 +187,7 @@ export function FloatingInvitation({
               <div className={styles.quiet}>
                 {review && (
                   <button type="button" className={styles.review} disabled={locked} onClick={onClose} data-invitation-review="">
-                    {t("publish.continueReview")}
+                    {reviewLabel ?? t("publish.continueReview")}
                   </button>
                 )}
                 {proposes && (

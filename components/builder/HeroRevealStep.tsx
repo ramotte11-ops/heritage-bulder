@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useJourney, useStepDetour, useStepDone } from "./journey/journey-context";
 import { artisticAmbiance, artisticIdentityOf, heroCompositionOf } from "@/config/artistic-catalogue";
 import type { Language } from "@/config/languages";
@@ -35,6 +35,10 @@ import { BuilderScreen } from "./BuilderScreen";
 import { BuilderChrome } from "./BuilderChrome";
 import { PrimaryButton } from "./PrimaryButton";
 import { TributeScope } from "./TributeScope";
+import { FloatingInvitation } from "./preview/publication/FloatingInvitation";
+import { PaletteIcon } from "./style/StyleEntry";
+import { useStyleStudio } from "./style/style-studio-context";
+import { useRevealInvitation } from "./style/use-reveal-invitation";
 import { ArrivingImage } from "@/components/feedback/ArrivingImage";
 import styles from "./HeroRevealStep.module.css";
 import {
@@ -209,6 +213,16 @@ export type HeroRevealStepProps = AuthenticatedHeroRevealStepProps | LocalHeroRe
  * revision of an already confirmed T08 opens straight on the reveal of the
  * stored collection.
  *
+ * ## UX-H01 — « Un hommage qui lui ressemble »
+ *
+ * Once the Hero has been contemplated, a floating invitation proposes the
+ * gallery of universes — only where several universes are open to this family.
+ * It comes by itself once, at the first reveal, never again once closed; a
+ * discreet command under the Hero opens it whenever the family wishes.
+ * « Continuer mon hommage » only closes it: the screen's own « Continuer »
+ * stays the confirmation. A creation chosen in the gallery is confirmed there
+ * and completes T08 in the same write (StyleStudio.tsx).
+ *
  * Never uses `useAutosave`: unlike PAGE D's crop, there is no
  * continuously-edited field here that needs debouncing — only one
  * discrete, all-or-nothing action.
@@ -251,6 +265,17 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
   const ownFraming = COLLECTIONS[shownSkin].family === "epure";
 
   const read = readHeroForEditing(content);
+
+  // UX-H01 — the invitation to the universes, where there are any to discover.
+  const studio = useStyleStudio();
+  const stage = useRef<HTMLDivElement | null>(null);
+  const invites = studio !== null && studio.offersUniverses;
+  const invitation = useRevealInvitation({
+    stage,
+    hero: `${phase}/${shownSkin}/${shownVariant}`,
+    tributeKey: invites ? studio.tributeKey : null,
+    active: phase === "reveal" && !isSubmitting && readGuidedFlowState(content).T08?.status !== "completed",
+  });
 
   // An identity that cannot be drawn is never replaced by another Hero.
   if (read.status !== "ready" || (universe !== null && identityAmbiance === null) || (localMedia === null && read.hero.photo === null)) {
@@ -499,6 +524,7 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
       </div>
 
       <div
+        ref={stage}
         className={styles.stage}
         data-hero-skin-variant={effectiveVariant(shownSkin, shownVariant)}
         data-hero-collection={shownSkin}
@@ -526,6 +552,39 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
           )}
         </TributeScope>
       </div>
+
+      {invites && (
+        <FloatingInvitation
+          language={language}
+          ambiance="dark"
+          state="universes"
+          title={translate(language, "style.inviteTitle")}
+          lede={translate(language, "style.inviteText")}
+          end={invitation.end}
+          arrival={isSubmitting ? null : invitation.arrival}
+          pill={false}
+          flat
+          proposes={false}
+          review
+          reviewLabel={translate(language, "style.inviteContinue")}
+          onOpen={invitation.show}
+          onClose={invitation.dismiss}
+        >
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              invitation.dismiss();
+              studio.openGallery({
+                shown: `${shownSkin}-${identity?.universe ?? "universel"}`,
+                skinVariant: previewVariant,
+                onChosen: stepDone,
+              });
+            }}
+          >
+            <PrimaryButton type="submit">{translate(language, "style.inviteDiscover")}</PrimaryButton>
+          </form>
+        </FloatingInvitation>
+      )}
 
       <form className={styles.builderControls} onSubmit={handleSubmit}>
         <div className={styles.ctaWrap}>
@@ -562,6 +621,19 @@ export function HeroRevealStep(props: HeroRevealStepProps) {
             >
               {translate(language, "hero.revealAdjustPhoto")}
             </button>
+            {invites && (
+              <button
+                type="button"
+                className={styles.collectionAction}
+                aria-haspopup="dialog"
+                disabled={isSubmitting}
+                onClick={invitation.show}
+                data-universes-entry=""
+              >
+                <PaletteIcon />
+                {translate(language, "style.inviteTitle")}
+              </button>
+            )}
             {styleRevision && (
               <button
                 type="button"

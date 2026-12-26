@@ -60,9 +60,24 @@ export function allowedDevOriginsFor(nodeEnv: string | undefined, lanOrigin: str
   return origins;
 }
 
+/**
+ * UX-H — qualification locale des six univers. Seul `next dev`, lancé avec
+ * `HERITAGE_LOCAL_UNIVERSES=1`, lit `config/artistic-qualification.local.ts` à
+ * la place du module neutre. Un build de production n'a jamais cet alias :
+ * le fichier n'y est pas compilé, quelle que soit la variable.
+ */
+export function localUniversesAlias(nodeEnv: string | undefined, asked: string | undefined): Record<string, string> {
+  return nodeEnv !== "development" || asked !== "1"
+    ? {}
+    : { "@/config/artistic-qualification": "./config/artistic-qualification.local.ts" };
+}
+
 const nextConfig: NextConfig = {
   pageExtensions: pageExtensionsFor(process.env.NODE_ENV),
   allowedDevOrigins: allowedDevOriginsFor(process.env.NODE_ENV, process.env.HERITAGE_LAN_DEV_ORIGIN),
+  turbopack: {
+    resolveAlias: localUniversesAlias(process.env.NODE_ENV, process.env.HERITAGE_LOCAL_UNIVERSES),
+  },
 };
 
 export default nextConfig;

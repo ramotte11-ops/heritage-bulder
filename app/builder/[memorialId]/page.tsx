@@ -33,10 +33,11 @@ import { VideoStep } from "@/components/builder/VideoStep";
 import { updateContributionCategories } from "@/lib/memorial/contributions/family-contribution-actions";
 import { GuidedFlowPause } from "@/components/builder/GuidedFlowPause";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
+import type { StyleStudioPort } from "@/components/builder/style/style-studio-context";
 import { FirstSaveNotice } from "@/components/builder/FirstSaveNotice";
 import { isPreviewUnlocked } from "@/lib/builder/guided-flow/preview-lock";
 import { resolveSkinRuntime } from "@/lib/memorial/skin-runtime";
-import { collectionChoicesKeepingUniverse } from "@/lib/memorial/artistic-choices";
+import { collectionChoicesKeepingUniverse, offeredArtisticIdentities } from "@/lib/memorial/artistic-choices";
 import { builderCollectionChoices } from "@/lib/memorial/collection-access";
 import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
 import {
@@ -87,11 +88,12 @@ import {
   retireGalleryPhotoAction,
   declareGalleryReplacementAction,
 } from "./gallery-media-actions";
+import { confirmArtisticTrialAction, loadArtisticTrialAction } from "./artistic-trial-actions";
 import { saveSkinAction, saveSkinVariantAction } from "./hero-reveal-actions";
 import { loadMemorialComparisonAction } from "./comparison-actions";
 import { saveSectionVisibilityAction } from "./visibility-actions";
 import { composeMemorial } from "@/lib/memorial/composition/compose-memorial";
-import { offersStoredAmbianceChoice, shownAmbiance } from "@/config/artistic-catalogue";
+import { isStoredUniverse, offersStoredAmbianceChoice, shownAmbiance } from "@/config/artistic-catalogue";
 import { hasUnpublishedChanges } from "@/lib/memorial/unpublished-changes";
 import { resolveStepStates } from "@/lib/builder/guided-flow/step-states";
 import { resolveTributeStage } from "@/lib/builder/guided-flow/tribute-stage";
@@ -488,6 +490,19 @@ export default async function BuilderMemorialPage({
   const adoptedCollection =
     fromPreview && query.etape === "reveal" ? otherCollections.find((id) => id === query.collection) : undefined;
 
+  // UX-H — the universes and creations open to this family, decided here.
+  const styleStudio: Omit<StyleStudioPort, "menu"> = {
+    tributeKey: access.memorialId,
+    offered: offeredArtisticIdentities(memorialSkinId, collectionActor).map(({ id }) => id),
+    stored: {
+      skin: memorialSkinId,
+      artisticUniverse: isStoredUniverse(memorialUniverse) ? memorialUniverse : null,
+      skinVariant: resumed.memorial.skinVariant,
+    },
+    load: loadArtisticTrialAction.bind(null, access.memorialId),
+    confirm: confirmArtisticTrialAction.bind(null, access.memorialId),
+  };
+
   function previewAvailable(content: MemorialContent): boolean {
     if (memorialLanguage === null || !heroRendererExists) return false;
     return isPreviewUnlocked(resolveHeroFlowState(content, readHero(content)));
@@ -528,6 +543,15 @@ export default async function BuilderMemorialPage({
         videoHosting={loadVideoHosting}
         albumLots={loadAlbumLots}
         footer={firstSaveNotice}
+        style={
+          journeyContent === null
+            ? null
+            : {
+                ...styleStudio,
+                // T08 itself offers the gallery, under its own Hero.
+                menu: previewAvailable(journeyContent) && journeySnapshot?.revising !== "reveal",
+              }
+        }
         draftRevision={initialDraft.revision ?? 0}
         draftContent={journeyContent ?? initialDraft.content}
         journey={

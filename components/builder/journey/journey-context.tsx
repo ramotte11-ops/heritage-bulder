@@ -83,6 +83,9 @@ export interface JourneyNavigation {
   startReview?: (options?: NavigationOptions) => Promise<boolean>;
   /** Called by a step once its own Continue (or skip) is saved. */
   finishStep: () => void;
+  /** UX-H — reads the route again under the screen, which stays mounted.
+   * Absent where the host already holds what has just been saved. */
+  refresh?: () => void;
   /** UX-G — saves what is typed before the family leaves the workshop.
    * `false`: not everything is saved, the screen must stay. */
   saveBeforeLeaving?: () => Promise<boolean>;
@@ -398,6 +401,7 @@ export function RouteJourneyProvider({
         history.willPush();
         router.push(path);
       },
+      refresh: () => router.refresh(),
       hasPendingInput: () => pendingInputs.hasPending() || hasIncompleteNativeInput(),
       visibility:
         visibility === null

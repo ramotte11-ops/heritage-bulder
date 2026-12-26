@@ -132,7 +132,7 @@ export function useCombinedStepSave(
         const write = async () => {
           try {
             return await coordinator.commit(rescue, async (expectedRevision) => {
-              const response = await combined(opText, opFinal, expectedRevision, kind);
+              const response = await combined(coordinator.current(opText), coordinator.current(opFinal), expectedRevision, kind);
               if (response.status === "unsupported") throw new UnsupportedSignal();
               if (response.text.status === "conflict") return { status: "conflict" as const };
               outcome.step = response.step;

@@ -3967,7 +3967,10 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
     expect(CODE.match(/initialSkin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(1);
     expect(CODE.match(/saveSkinAction\.bind\(null, access\.memorialId, resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/const memorialSkinId = resumed\.memorial\.skin;/g) ?? []).toHaveLength(1);
-    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(6);
+    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(8);
+    // UX-H — the style studio: what is stored, and what the server offers for it.
+    expect(CODE.match(/offeredArtisticIdentities\(memorialSkinId, collectionActor\)/g) ?? []).toHaveLength(1);
+    expect(CODE.match(/stored: \{\s+skin: memorialSkinId,/g) ?? []).toHaveLength(1);
     // UX-B — does the selected collection offer several ambiances?
     expect(CODE.match(/offersStoredAmbianceChoice\(memorialSkinId, memorialUniverse\)/g) ?? []).toHaveLength(1);
     // 13-L2-E — the comparison only ever targets the OTHER offered collections.

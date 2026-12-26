@@ -1,12 +1,16 @@
 import type { StoredUniverse } from "@/config/artistic-catalogue";
 import type { AllowedImageMimeType } from "@/config/media";
-import type { CollectionId, SkinVariant } from "@/config/skins";
+import { COLLECTIONS, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
 import { readGuidedFlowState, resolveHeroFlowState } from "@/lib/builder/guided-flow/hero-step";
 import { builderProgress } from "@/lib/builder/guided-flow/human-steps";
 import { writeGuidedFlowState } from "@/lib/builder/guided-flow/flow-state";
 import type { LocalPhotoSnapshot, PreparedLocalPhoto } from "@/lib/media/local-photo";
+import { GUEST_BUILDER_V1_SKIN } from "@/config/guest-builder";
+import { canUseArtisticIdentity } from "@/lib/memorial/artistic-choices";
+import type { ArtisticConfirmRequest, ArtisticConfirmResult } from "@/lib/memorial/artistic-trial-port";
 import { readHero } from "@/lib/memorial/hero";
+import { EPURE_DEFAULT_HERO_CROP } from "@/lib/memorial/hero-crop-geometry";
 import type { HeroCrop, HeroCropsBySkin } from "@/types/hero";
 import {
   updateGuestDraftV3,
@@ -270,6 +274,60 @@ export function completeGuestHeroReveal(
     });
     return updated.ok ? updated.draft : null;
   });
+}
+
+/** The artistic identity a guest draft stores, with the V1 defaults of one
+ * that never chose. */
+export function guestArtisticValues(draft: GuestDraftV3): ArtisticConfirmRequest["expected"] {
+  return {
+    skin: draft.skinId ?? GUEST_BUILDER_V1_SKIN,
+    artisticUniverse: draft.artisticUniverse ?? null,
+    skinVariant: draft.skinVariant ?? "light",
+  };
+}
+
+/**
+ * UX-H — the confirmation of a trial in the guest draft: style, ambiance,
+ * framings adjusted meanwhile and, from the first reveal, T08 — in ONE local
+ * write, or nothing. The identity must be open to an anonymous family.
+ */
+export async function confirmGuestArtisticTrial(
+  options: GuestHeroMediaOptions,
+  { expected, choice, crops, completesReveal }: ArtisticConfirmRequest,
+  expectedRevision: number,
+): Promise<ArtisticConfirmResult> {
+  const stored = guestArtisticValues(options.getDraft());
+  const unchanged = (Object.keys(stored) as (keyof typeof stored)[]).every((key) => stored[key] === choice[key]);
+  if (!unchanged) {
+    if ((Object.keys(stored) as (keyof typeof stored)[]).some((key) => stored[key] !== expected[key])) {
+      return { status: "conflict", on: "identity" };
+    }
+    if (!canUseArtisticIdentity(choice.skin, choice.artisticUniverse, { ownerId: null })) {
+      throw new GuestHeroMediaError("artistic_identity_unavailable");
+    }
+  }
+
+  const result = await saveDraftUpdate(options, expectedRevision, (draft) => {
+    const hero = findGuestHeroReference(draft);
+    if (!isGuestHeroCropComplete(draft) || hero === null || hero.placement.purpose !== "hero" || hero.placement.crop === null) return null;
+    // Épure chosen without a framing of its own: its prepositioning is recorded.
+    const epure = crops.epure ?? hero.placement.cropsBySkin?.epure
+      ?? (COLLECTIONS[choice.skin as CollectionId].family === "epure" ? EPURE_DEFAULT_HERO_CROP : null);
+    const placement = heroPlacement(hero.placement, crops.intemporel ?? hero.placement.crop, epure === null ? undefined : { epure });
+    const updated = updateGuestDraftV3(draft, {
+      now: options.now(),
+      skinId: choice.skin as CollectionId,
+      artisticUniverse: choice.artisticUniverse,
+      skinVariant: choice.skinVariant,
+      ...(completesReveal
+        ? { content: writeGuidedFlowState(draft.content, { ...readGuidedFlowState(draft.content), T08: { status: "completed" } }) }
+        : {}),
+      photos: draft.photos.map((photo) => (photo.localId === hero.localId ? { localId: photo.localId, placement } : photo)),
+    });
+    return updated.ok ? updated.draft : null;
+  });
+  if (result.status === "conflict") return { status: "conflict", on: "draft" };
+  return result;
 }
 
 export function reopenGuestHeroPhoto(options: GuestHeroMediaOptions, expectedRevision: number) {
