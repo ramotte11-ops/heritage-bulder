@@ -43,6 +43,7 @@ export async function loadArtisticTrialAction(memorialId: string): Promise<Artis
   if (photo === null) return null;
   return {
     stored: { ...storedArtisticIdentity(identity), skinVariant: variant.variant },
+    revision: snapshot.draft.revision,
     hero: read.hero,
     photoUrl: photo.readUrl,
     crops: {
@@ -59,8 +60,8 @@ export async function loadArtisticTrialAction(memorialId: string): Promise<Artis
  * adjusted during the trial and, from the first reveal, T08 are content: they
  * are prepared and checked BEFORE the identity is written, and committed under
  * the draft's revision right after it. If that second write does not go
- * through, the identity is put back: the family is told that nothing is saved,
- * and it is true. A repeated confirmation writes only what is missing.
+ * through, the identity is put back. These are two transactions: only one SQL
+ * function could make them one (docs/chef13-a-ux-h-confirmation-atomique.md).
  */
 export async function confirmArtisticTrialAction(
   memorialId: string,
@@ -118,9 +119,10 @@ export async function confirmArtisticTrialAction(
     });
     return { status: "saved", ...written };
   } catch (error) {
-    await saveArtisticIdentityAction(memorialId, choice, expected).catch(() => {
-      // The screen says that nothing is confirmed, and reads the stored state again.
-    });
+    // Never « nothing is saved » when the style could not be put back: the
+    // refusal alone makes the screen read what is stored before saying so.
+    const restored = await saveArtisticIdentityAction(memorialId, choice, expected).catch(() => null);
+    if (restored?.status !== "saved") throw new Error("Artistic trial interrupted: stored style unverified.");
     if (error instanceof MemorialEditConflictError) return { status: "conflict", on: "draft" };
     throw error;
   }

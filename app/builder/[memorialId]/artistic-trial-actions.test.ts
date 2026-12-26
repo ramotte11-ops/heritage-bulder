@@ -128,6 +128,18 @@ describe("confirmArtisticTrialAction", () => {
     expect(stored).toEqual(EPURE);
   });
 
+  it("double failure: neither « saved » nor a plain conflict, so the screen reads what is stored", async () => {
+    for (const refusal of [new Error("network"), new MemorialEditConflictError()]) {
+      stored = { ...STORED };
+      m.commitDraft.mockRejectedValueOnce(refusal);
+      m.commitArtisticIdentity
+        .mockImplementationOnce(async ({ value }) => { stored = { ...value }; })
+        .mockRejectedValueOnce(new Error("network"));
+      await expect(confirmArtisticTrialAction("m", request({ completesReveal: true }), 4)).rejects.toThrow("unverified");
+      await expect(loadArtisticTrialAction("m")).resolves.toMatchObject({ stored: EPURE, revision: 4 });
+    }
+  });
+
   it("refuses another family and a malformed revision", async () => {
     await expect(confirmArtisticTrialAction("m", request(), -1)).rejects.toThrow("revision");
     m.authorizeMemorialForRequest.mockResolvedValue({ status: "denied" });

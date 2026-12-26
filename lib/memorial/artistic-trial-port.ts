@@ -18,6 +18,8 @@ export interface HeroCrops {
 /** The tribute as stored now. Reading it writes nothing. */
 export interface ArtisticTrialData {
   stored: Required<ArtisticStoredValues>;
+  /** Of the draft, read with the rest: it tells whether a write went through. */
+  revision: number;
   hero: HeroContent;
   photoUrl: string;
   crops: HeroCrops;

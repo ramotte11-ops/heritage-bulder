@@ -526,6 +526,7 @@ export function GuestBuilderRuntime({
       const photoUrl = createObjectUrl(photo.blob);
       return {
         stored: guestArtisticValues(current),
+        revision: current.revision,
         // The guest photo lives beside the content: its id stands for the crops' photo.
         hero: read.hero,
         photoUrl,

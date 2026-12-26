@@ -87,6 +87,8 @@ export function StyleStudio({
   const opener = useRef<HTMLElement | null>(null);
   const held = useRef<Reading>(null);
   const readings = useRef(0);
+  /** The revision the last unanswered confirmation was sent with. */
+  const sent = useRef<number | null>(null);
 
   // Just confirmed here: shown as stored until the host has read it again.
   const [confirmed, setConfirmed] = useState<{ over: string; values: Required<ArtisticStoredValues> } | null>(null);
@@ -112,11 +114,15 @@ export function StyleStudio({
   }
   useEffect(() => release, [release, screenId]);
 
+  const unsure = session?.problem === "unsure";
+  const refresh = journey?.refresh;
   const close = useCallback(() => {
     if (inFlight.current) return;
     release();
     setSession(null);
-  }, [release]);
+    // What is stored was never known: the screen reads it again.
+    if (unsure) refresh?.();
+  }, [refresh, release, unsure]);
 
   const back = useCallback(() => {
     if (inFlight.current) return;
@@ -243,9 +249,11 @@ export function StyleStudio({
     inFlight.current = true;
     setWriting(true);
     update(() => ({ problem: null }));
+    let attempted: number | null = null;
     try {
       await registry?.flushAll();
       const operation = async (expectedRevision: number) => {
+        attempted = expectedRevision;
         const result = await port.confirm(request, expectedRevision);
         // The style alone changed elsewhere: what is typed here is not concerned.
         if (result.status === "conflict" && result.on === "identity") throw new IdentityConflict();
@@ -254,9 +262,16 @@ export function StyleStudio({
       if (revision === null) await operation(0);
       else await revision.commit(null, operation);
     } catch (error) {
+      const problem: TrialProblem =
+        error instanceof IdentityConflict ? "conflict"
+        : isDraftRevisionConflict(error) ? "draft"
+        // Nothing was sent, or nothing arrived: only then is it « not saved ».
+        : attempted === null || (await isUntouched(port, trial.stored, attempted)) ? "save"
+        : "unsure";
+      sent.current = attempted;
       inFlight.current = false;
       setWriting(false);
-      update(() => ({ problem: error instanceof IdentityConflict ? "conflict" : isDraftRevisionConflict(error) ? "draft" : "save" }));
+      update(() => ({ problem }));
       return;
     }
 
@@ -277,6 +292,20 @@ export function StyleStudio({
       release();
       setSession(null);
     });
+  }
+
+  /** An answer that never came: what is stored decides, never a guess. */
+  async function verify() {
+    if (port === null || session === null || sent.current === null || inFlight.current) return;
+    inFlight.current = true;
+    setWriting(true);
+    const now = await readStored(port);
+    inFlight.current = false;
+    setWriting(false);
+    if (now === null) return;
+    if (now.revision === sent.current && storedKey(now.stored) === storedKey(session.trial.stored)) return update(() => ({ problem: "save" }));
+    // Written, wholly or in part: the Builder opens again on what is stored.
+    window.location.reload();
   }
 
   /** After a conflict: what is stored now, in place of what was shown. */
@@ -357,6 +386,7 @@ export function StyleStudio({
               onBrowse={universes.length > 1 ? browse : undefined}
               onChoose={() => void choose()}
               onReload={reload}
+              onVerify={() => void verify()}
             />
           )}
           {view === "crop" && session.reading !== null && (
@@ -376,6 +406,22 @@ export function StyleStudio({
       )}
     </StyleStudioContext.Provider>
   );
+}
+
+async function readStored(port: StyleStudioPort) {
+  try {
+    const now = await port.load();
+    now?.release?.();
+    return now;
+  } catch {
+    return null;
+  }
+}
+
+/** Style and draft exactly as before the confirmation was sent. */
+async function isUntouched(port: StyleStudioPort, stored: Required<ArtisticStoredValues>, revision: number): Promise<boolean> {
+  const now = await readStored(port);
+  return now !== null && now.revision === revision && storedKey(now.stored) === storedKey(stored);
 }
 
 function sameCrop(a: HeroCrop, b: HeroCrop | null): boolean {

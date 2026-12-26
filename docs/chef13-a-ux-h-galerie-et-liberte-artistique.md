@@ -36,8 +36,9 @@ Les deux hôtes ne diffèrent que par leur port (`lib/memorial/artistic-trial-po
 
 - **Connecté** : `artistic-trial-actions.ts`. Un style seul n'écrit que l'identité. Un cadrage ajusté ou la fin de
   « Son portrait » sont du contenu : préparés et contrôlés avant, écrits sous la révision du brouillon juste après
-  l'identité. Si cette seconde écriture échoue, l'identité précédente est remise, l'échec est dit, et la même
-  confirmation peut être répétée.
+  l'identité. Si cette seconde écriture échoue, l'identité précédente est remise. **Ce sont deux
+  transactions : le double échec reste ouvert**, voir `chef13-a-ux-h-confirmation-atomique.md`. L'écran relit l'état
+  enregistré avant d'affirmer un échec.
 - **Invité** : `confirmGuestArtisticTrial`, une seule écriture locale.
 
 ## 2. Décisions
@@ -58,8 +59,7 @@ Les deux hôtes ne diffèrent que par leur port (`lib/memorial/artistic-trial-po
 8. **« Ajuster la photo » absent** au-dessus des écrans « photo » et « cadrage », qui font déjà ce travail.
 9. **Ambiance** : proposée seulement si le catalogue en offre plusieurs. Sous Épure, l'ambiance Intemporel enregistrée est
    conservée (règle 13-B).
-10. **« Changer de style » (Sommaire) et la comparaison de l'aperçu** sont laissés intacts : leur éventuelle fusion avec
-    « Mon style » est un arbitrage PO.
+10. **« Changer de style » (Sommaire) et la comparaison de l'aperçu** sont conservés (validé par la PO).
 
 ## 3. Qualifier les six univers sur un poste
 
@@ -83,10 +83,15 @@ Un build n'a jamais cet alias, même si la variable est posée ; `config/artisti
 - Migration 13-B.02 impérativement appliquée avant la mise en ligne du code. UX-H n'en ajoute aucune.
 - Réception d'UX-G en production avant la fusion des HEROES culturels.
 - REST-ART-01 : identité artistique après restauration (Chefs 10 et 14).
-- Téléphone couché : le HERO dépasse la hauteur de l'écran, les actions de l'essai le suivent au lieu de le couvrir.
+- Confirmation atomique : décision 13-A / 13-B attendue avant toute mise en service.
+- Miniatures des univers : leur conception définitive revient au Chef 13-B (décision PO). L'organisation est validée.
+- Téléphone : un HERO est aussi haut que l'écran. Il se voit en entier en faisant défiler, les actions restant
+  visibles ; jamais entièrement d'un seul regard, comme sur la page publique.
 - Les directives V9.0-A06, A07 et A08 citées par l'ordre de mission ne sont pas dans le dépôt : seul l'ordre a fait foi.
 
 ## 5. Qualification locale du 26 décembre 2026
+
+Première livraison (`d652925`). Le complément, mesuré sur le SHA définitif, est au § 6.
 
 Chromium, Next.js réel, Supabase local complet (PostgreSQL 17, Auth, PostgREST, Storage, toutes les migrations du
 dépôt). Aucun service distant.
@@ -109,3 +114,16 @@ complet en 2,7 s à 1,6 Mbit/s). Mesures faites sur poste, à refaire sur appare
 
 La cible tactile du curseur de zoom (17 px de haut) est celle de l'outil T07 existant, laissé inchangé ; les flèches et
 le geste sur la photo restent disponibles.
+
+## 6. Complément de qualification
+
+| Contrôle | Résultat |
+|---|---|
+| Échec simple, double échec, réseau coupé, réponse perdue, reprise, sur la vraie base | 9 sur 9 |
+| « Mon style » sur toutes les rubriques, dont cérémonie (6 écrans), identité et fiche personnelle | 20 écrans, retour exact partout |
+| HERO parcouru en entier, portrait et essai, de 320 × 568 à 844 × 390 | 100 % visible par défilement |
+| Actions de l'essai pendant tout le défilement, paysage compris | toujours visibles, au moins 44 px |
+| Nom calculé par le navigateur | bouton « Mon style », ouvre un dialogue nommé |
+
+Les suites complètes rejouées sur le SHA définitif figurent dans le rapport de livraison, jamais ici : un résultat ne
+peut pas être inscrit dans le commit qu'il qualifie.

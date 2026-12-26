@@ -481,10 +481,51 @@
   }
 }
 
-/* Un téléphone couché : les commandes suivent l'hommage au lieu de le couvrir. */
-@media (max-height: 30rem) {
+/* Un petit téléphone : une seule rangée, l'hommage garde la place. */
+@media (max-height: 44rem) {
+  .mainActions {
+    grid-auto-flow: column;
+  }
+
+  .mainActions > button {
+    min-height: 2.75rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+}
+
+/* Un téléphone couché : toutes les commandes sur une ligne, jamais hors de vue. */
+@media (max-height: 30rem) and (min-width: 30rem) {
   .actions {
-    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0 0.75rem;
+    padding-block: 0.25rem;
+  }
+
+  .actions > * {
+    margin-inline: 0;
+  }
+
+  .actions > :is(section, .problem) {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .mainActions {
+    flex: 1 1 18rem;
+  }
+
+  .quietActions {
+    flex-wrap: nowrap;
+    gap: 0 0.75rem;
+  }
+
+  .quietActions > button {
+    font-size: 0.8125rem;
   }
 }
 

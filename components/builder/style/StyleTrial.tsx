@@ -20,8 +20,11 @@ import { TributeScope } from "../TributeScope";
 import { AmbianceChoice } from "./StyleOptions";
 import styles from "./style.module.css";
 
-/** `draft`: the tribute itself changed elsewhere — the Builder's own notice. */
-export type TrialProblem = "save" | "conflict" | "draft" | null;
+/** `save`: verified, nothing is stored. `unsure`: no answer came, and what is
+ * stored could not be proven unchanged. `draft`: the tribute itself changed elsewhere — the Builder's own notice. */
+export type TrialProblem = "save" | "unsure" | "conflict" | "draft" | null;
+
+const PROBLEM_TEXT = { save: "style.saveFailed", unsure: "style.saveUnsure", conflict: "style.conflict" } as const;
 
 /**
  * UX-H03 — a creation with the family's own photo, name, dates and words,
@@ -44,6 +47,7 @@ export function StyleTrial({
   onBrowse,
   onChoose,
   onReload,
+  onVerify,
 }: {
   language: Language;
   identities: readonly ArtisticIdentity[];
@@ -62,10 +66,13 @@ export function StyleTrial({
   onBrowse?: () => void;
   onChoose: () => void;
   onReload: () => void;
+  onVerify: () => void;
 }) {
   const shown = artisticIdentity(trial.shownIdentity);
   const variant = shownVariant(trial);
-  const other = identities.find((entry) => entry.universe === shown.universe && entry.id !== shown.id);
+  // Until what is stored is known, nothing else can be tried or confirmed.
+  const unsure = problem === "unsure";
+  const other = unsure ? undefined : identities.find((entry) => entry.universe === shown.universe && entry.id !== shown.id);
 
   if (data === null) {
     return (
@@ -93,7 +100,7 @@ export function StyleTrial({
     <>
       {shown.ambiances.length > 1 && (
         <div className={styles.ambiance}>
-          <AmbianceChoice language={language} identity={shown} value={variant} disabled={busy} onChange={onAmbiance} />
+          <AmbianceChoice language={language} identity={shown} value={variant} disabled={busy || unsure} onChange={onAmbiance} />
         </div>
       )}
       <div className={styles.stage} data-style-stage={shown.id} data-style-variant={variant}>
@@ -113,12 +120,17 @@ export function StyleTrial({
       </div>
       <div className={styles.actions}>
         {problem === "draft" && <DraftConflictNotice language={language} />}
-        {(problem === "save" || problem === "conflict") && (
+        {(problem === "save" || problem === "unsure" || problem === "conflict") && (
           <div role="alert" className={styles.problem} data-style-problem={problem}>
-            <p>{translate(language, problem === "conflict" ? "style.conflict" : "style.saveFailed")}</p>
+            <p>{translate(language, PROBLEM_TEXT[problem])}</p>
             {problem === "conflict" && (
               <button type="button" className={styles.quiet} disabled={busy} onClick={onReload} data-style-reload="">
                 {translate(language, "style.reload")}
+              </button>
+            )}
+            {problem === "unsure" && (
+              <button type="button" className={styles.quiet} disabled={busy} onClick={onVerify} data-style-verify="">
+                {translate(language, "style.verify")}
               </button>
             )}
           </div>
@@ -137,7 +149,7 @@ export function StyleTrial({
             </button>
           )}
         </div>
-        {(onAdjust !== undefined || onBrowse !== undefined) && (
+        {!unsure && (onAdjust !== undefined || onBrowse !== undefined) && (
           <div className={styles.quietActions}>
             {onAdjust !== undefined && (
               <button type="button" className={styles.quiet} disabled={busy} onClick={onAdjust} data-style-adjust="">

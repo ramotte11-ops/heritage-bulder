@@ -364,6 +364,8 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "style.applyCrop": "Voir le résultat",
   "style.loadFailed": "Votre hommage n'a pas pu être affiché pour le moment.",
   "style.saveFailed": "Votre choix n'a pas pu être enregistré. Vous pouvez réessayer.",
+  "style.saveUnsure": "Nous n'avons pas pu confirmer l'enregistrement de votre choix. Vérifiez l'état de votre hommage avant de continuer.",
+  "style.verify": "Vérifier l'enregistrement",
   "style.conflict": "Cet hommage a été modifié ailleurs entre-temps. Votre choix n'est pas enregistré.",
   "style.reload": "Recharger l'état enregistré",
   "hero.revealTitle": "Son portrait",

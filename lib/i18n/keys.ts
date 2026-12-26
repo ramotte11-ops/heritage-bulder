@@ -469,6 +469,8 @@ export const TRANSLATION_KEYS = [
   "style.applyCrop",
   "style.loadFailed",
   "style.saveFailed",
+  "style.saveUnsure",
+  "style.verify",
   "style.conflict",
   "style.reload",
   // Mission 035 — PAGE E (T08, Hero reveal).

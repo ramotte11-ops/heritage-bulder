@@ -362,6 +362,8 @@ export const en: Record<TranslationKey, string> = {
   "style.applyCrop": "See the result",
   "style.loadFailed": "Your tribute could not be shown for the moment.",
   "style.saveFailed": "Your choice could not be saved. You can try again.",
+  "style.saveUnsure": "We could not confirm that your choice was saved. Check your tribute before going on.",
+  "style.verify": "Check what is saved",
   "style.conflict": "This tribute was changed elsewhere in the meantime. Your choice is not saved.",
   "style.reload": "Reload the saved version",
   "hero.revealTitle": "Their portrait",

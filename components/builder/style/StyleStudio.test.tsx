@@ -54,7 +54,7 @@ function Screen() {
 function show(over: Partial<Port> = {}, screenId = "phrase") {
   port = {
     tributeKey: "t", offered: ALL, stored: STORED, menu: true,
-    load: vi.fn(async () => ({ stored: STORED, hero: HERO as never, photoUrl: "blob:photo", crops: { intemporel: NEUTRAL, epure: null } })),
+    load: vi.fn(async () => ({ stored: STORED, revision: 3, hero: HERO as never, photoUrl: "blob:photo", crops: { intemporel: NEUTRAL, epure: null } })),
     confirm: vi.fn(async (_request, revision: number) => ({ status: "saved" as const, updatedAt: "t", revision: revision + 1 })),
     ...over,
   };
@@ -200,6 +200,43 @@ describe("failures", () => {
     expect(confirmed()).toHaveLength(2);
   });
 
+  it("an unanswered confirmation is never called a failure while something may be stored", async () => {
+    show();
+    vi.mocked(port.confirm).mockRejectedValueOnce(new Error("answer lost"));
+    click("Mon style"); fireEvent.click(screen.getByRole("radio", { name: "Épure" })); click("Voir l'aperçu personnalisé");
+    await tried("epure-universel");
+    const asStored = { hero: HERO as never, photoUrl: "blob:photo", crops: { intemporel: NEUTRAL, epure: null }, release: vi.fn() };
+    // The style is stored, its content is not: the double failure.
+    vi.mocked(port.load).mockResolvedValueOnce({ ...asStored, stored: { ...STORED, skin: "epure" }, revision: 3 });
+    click("Choisir cette création");
+    expect((await screen.findByRole("alert")).textContent).toContain("pas pu confirmer");
+    expect(asStored.release).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Découvrir l'autre création" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tous les univers" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choisir cette création" })).toBeNull();
+    // Still unreadable: still unsaid.
+    vi.mocked(port.load).mockRejectedValueOnce(new Error("offline"));
+    click("Vérifier l'enregistrement");
+    await waitFor(() => expect(port.load).toHaveBeenCalledTimes(3));
+    expect((await screen.findByRole("alert")).textContent).toContain("pas pu confirmer");
+    // Read, and nothing was written: only now is it a failure, and it can be tried again.
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Vérifier l'enregistrement" }).disabled).toBe(false));
+    click("Vérifier l'enregistrement");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("n'a pas pu être enregistré"));
+    click("Choisir cette création");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("a content written without an answer is not called a failure either", async () => {
+    show();
+    vi.mocked(port.confirm).mockRejectedValueOnce(new Error("answer lost"));
+    click("Mon style"); fireEvent.click(screen.getByRole("radio", { name: "Épure" })); click("Voir l'aperçu personnalisé");
+    await tried("epure-universel");
+    vi.mocked(port.load).mockResolvedValueOnce({ stored: STORED, revision: 4, hero: HERO as never, photoUrl: "b", crops: { intemporel: NEUTRAL, epure: null } });
+    click("Choisir cette création");
+    expect((await screen.findByRole("alert")).textContent).toContain("pas pu confirmer");
+  });
+
   it("a text that cannot be saved stops the confirmation", async () => {
     show();
     click("Mon style"); fireEvent.click(screen.getByRole("radio", { name: "Épure" })); click("Voir l'aperçu personnalisé");
@@ -219,7 +256,7 @@ describe("failures", () => {
     await screen.findByRole("alert");
     expect(screen.queryByRole("button", { name: "Choisir cette création" })).toBeNull();
     vi.mocked(port.load).mockResolvedValueOnce({
-      stored: { skin: "intemporel", artisticUniverse: "juif", skinVariant: "light" }, hero: HERO as never, photoUrl: "blob:2", crops: { intemporel: NEUTRAL, epure: null },
+      stored: { skin: "intemporel", artisticUniverse: "juif", skinVariant: "light" }, revision: 3, hero: HERO as never, photoUrl: "blob:2", crops: { intemporel: NEUTRAL, epure: null },
     });
     click("Recharger l'état enregistré");
     await tried("intemporel-juif");
@@ -268,7 +305,7 @@ describe("the photo", () => {
 
   it("cancelled, it is forgotten; and what the reading held on the device is released", async () => {
     const release = vi.fn();
-    show({ load: async () => ({ stored: STORED, hero: HERO as never, photoUrl: "blob:p", crops: { intemporel: NEUTRAL, epure: null }, release }) });
+    show({ load: async () => ({ stored: STORED, revision: 3, hero: HERO as never, photoUrl: "blob:p", crops: { intemporel: NEUTRAL, epure: null }, release }) });
     click("Mon style"); click("Voir l'aperçu personnalisé");
     await tried("intemporel-universel");
     click("Ajuster la photo");
