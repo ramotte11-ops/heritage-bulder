@@ -182,8 +182,13 @@ describe.runIf(enabled)("HH1 PostgreSQL disposable database", () => {
       and (has_schema_privilege(r.oid,'heritage_hh1','USAGE') or
         exists(select from pg_proc p join pg_namespace n on n.oid=p.pronamespace
           where n.nspname='heritage_hh1' and has_function_privilege(r.oid,p.oid,'EXECUTE')))`)).toBe("0");
-    const request = issue();
-    await expect(projection.reserve(request, "e".repeat(64))).rejects.toThrow("writes closed");
+    // Gifts are deliberately open since 20261225120000 (writes_open); every other origin stays closed.
+    for (const origin of ["stripe_direct", "paid_gift", "professional", "administrative"] as const) {
+      const request: Request = { ...issue(), origin, provenanceRef: origin === "administrative" ? null : randomUUID(),
+        policyVersion: ["stripe_direct", "administrative"].includes(origin) ? null : 1 };
+      await expect(projection.reserve(request, "e".repeat(64)), origin).rejects.toThrow("writes closed");
+    }
+    expect((await projection.reserve(issue(), "e".repeat(64))).generation).toBe(1);
     const old = randomUUID();
     const owner = await verifiedOwner("fixture@example.invalid");
     await sql(`insert into public.entitlements(id,source,offer_id,access_level,activation_key_hash)

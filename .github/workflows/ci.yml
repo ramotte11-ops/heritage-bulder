@@ -22,6 +22,21 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Le commit précédent sert au contrôle append-only des migrations.
+          fetch-depth: 2
+
+      # HEAD^1 est la base de la PR (commit de fusion GitHub) ou l'état
+      # précédent de main. Une migration livrée ne disparaît ni ne change.
+      - name: Fail if an existing migration is deleted or edited
+        run: |
+          set -euo pipefail
+          CHANGED="$(git diff --no-renames --name-status --diff-filter=a HEAD^1 HEAD -- supabase/migrations)"
+          if [ -n "$CHANGED" ]; then
+            echo "::error::supabase/migrations est append-only : corriger par une nouvelle migration."
+            echo "$CHANGED"
+            exit 1
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -38,6 +53,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql postgresql-client
+
+      # Journal Premium et HH1 : tests TypeScript contre le vrai moteur SQL, sur
+      # des grappes jetables. Échoue si le moteur manque, si une migration
+      # échoue ou si un seul de ces tests est ignoré.
+      - name: Test Premium journal and HH1 against PostgreSQL
+        run: bash scripts/db/premium-journal-integration.sh
 
       # The harness creates its own temporary cluster with initdb, applies
       # repository migrations, runs the CAS/RLS/audit assertions, then removes
@@ -68,7 +89,15 @@ jobs:
         run: npm run lint
 
       - name: Test
-        run: npm test
+        run: >-
+          npm test --
+          --reporter=default --reporter=github-actions
+          --reporter=json --outputFile.json="$RUNNER_TEMP/vitest-report.json"
+
+      # Vitest reste vert quand des tests sont ignorés : seuls ceux déclarés
+      # dans scripts/ci/test-report-guard.mjs peuvent l'être.
+      - name: Fail on undeclared skipped tests
+        run: node scripts/ci/test-report-guard.mjs unit "$RUNNER_TEMP/vitest-report.json"
 
       # OBLIGATOIRE avant tsc. tsconfig.json inclut ".next/types/**/*.ts", que
       # Next.js 16 génère (LayoutProps, PageProps…) dans un répertoire gitignoré.
@@ -84,8 +113,22 @@ jobs:
     name: Build (Node 24, parité Netlify)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Ce job est un contrôle requis de main ; « PostgreSQL jetable » ne l'est pas.
+    # La dépendance rend donc bloquant tout échec PostgreSQL. `always()` est
+    # indispensable : un job requis sauté compterait comme réussi.
+    needs: postgres-contract
+    if: always()
 
     steps:
+      - name: Require PostgreSQL qualification
+        env:
+          POSTGRES_RESULT: ${{ needs.postgres-contract.result }}
+        run: |
+          if [ "$POSTGRES_RESULT" != "success" ]; then
+            echo "::error::Job PostgreSQL : $POSTGRES_RESULT. Fusion bloquée."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
