@@ -24,7 +24,8 @@ import { journaledAdminEntitlementRepository, stripeGrantJournal, type JournalGa
 // S2 raccordement — qualification croisée contre le VRAI moteur SQL
 // (toutes les migrations, dont 20261221090000_chef10_s2b_premium_journal),
 // sur une base PostgreSQL jetable préparée par
-// scripts/db/premium-journal-integration.sh. Ignoré sans cette base.
+// scripts/db/premium-journal-integration.sh. Ignoré par `npm test`, sans cette
+// base ; exécuté en totalité par le job CI « PostgreSQL jetable ».
 //
 // Les appels passent sous le rôle `service_role` (celui du serveur) ; les
 // réponses sont sérialisées par to_jsonb, comme PostgREST (timestamptz à la

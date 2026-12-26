@@ -70,6 +70,9 @@ restent interdits hors tests.
 `test-local.sh`, toutes les migrations, banc Codex (`premium-journal-contract.sql`/`.sh`), puis
 `lib/premium-journal/sql-integration.test.ts` (adaptateurs et décorateurs contre le moteur réel, appels sous
 `service_role`, restauration simulée par recréation de la base depuis une copie).
+Depuis CI-01, le job CI « PostgreSQL jetable » exécute ce script à chaque PR et sur `main`, avec les suites HH1
+(`lib/entitlement/hh1-*.test.ts`). `scripts/ci/test-report-guard.mjs` refuse tout test ignoré non déclaré, et le job
+requis « Build » échoue si le job PostgreSQL n'a pas réussi.
 
 ## 4. Anomalies et réserves du raccordement
 
