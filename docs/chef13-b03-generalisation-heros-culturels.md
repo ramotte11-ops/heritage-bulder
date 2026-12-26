@@ -99,3 +99,4 @@ Chromium seulement ; portrait et mires de démonstration, hors dépôt.
 | Universel et musulman, avant et après | 20 paires, 0 pixel d'écart |
 | Parcours invité réel, Mobile et Desktop | galerie, essai des cinq univers, fermeture sans écriture, cadrage, confirmation, reprise |
 | Aperçu = page publique | mêmes éléments pour les dix identités culturelles (test automatique) |
+| `npm run db:test` et intégration SQL du journal Premium | 2 885 vérifications, 0 échec ; intégration réussie |
