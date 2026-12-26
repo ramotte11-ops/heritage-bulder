@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useId, useLayoutEffect, useRef, type CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import type { HeroContent, HeroCrop } from "@/types/hero";
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
@@ -17,8 +17,9 @@ import {
   fitEpurePhraseScale,
   type HeroEpureFormat,
 } from "@/config/hero-epure-tokens";
+import type { HeroEpureComposition } from "@/config/hero-compositions";
 import { SkinScope } from "@/components/memorial/SkinScope";
-import { ebGaramondItalic, inter, playfairDisplay } from "@/components/builder/fonts";
+import { ebGaramondItalic, inter, offeringsMediumSerif, playfairDisplay } from "@/components/builder/fonts";
 import { formatHeroDate } from "@/lib/memorial/format-hero-date";
 import { translate } from "@/lib/i18n/translate";
 import {
@@ -26,9 +27,11 @@ import {
   HERO_CROP_PROFILES,
   isHeroCropUnderfilled,
   resolveHeroCropGeometry,
-  type HeroCropImageSize,
 } from "@/lib/memorial/hero-crop-geometry";
+import { CulturalInscriptionLayer } from "./CulturalInscriptionLayer";
+import { unresolvedPhotoStyle, useHeroImageSize } from "./use-hero-image-size";
 import styles from "./HeroEpure.module.css";
+import composed from "./HeroEpure.composition.module.css";
 
 export interface HeroEpureProps {
   hero: HeroContent;
@@ -37,6 +40,8 @@ export interface HeroEpureProps {
    * use `hero.photo.cropsBySkin.epure`. */
   photo: { readUrl: string; crop?: HeroCrop | null } | null;
   language: Language;
+  /** 13-B.01 — a cultural declination; absent = the universal Hero Épure. */
+  composition?: HeroEpureComposition | null;
 }
 
 /** 13-L3 — the hidden format's decor is never downloaded: in each
@@ -48,7 +53,6 @@ const HIDDEN_MEDIA: Record<HeroEpureFormat, string> = {
   desktop: `(max-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX - 0.02}px)`,
 };
 
-const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeight: 0 };
 const MIN_DATES_TRACKING = 0.06;
 const MIN_SINGLE_LINE_DATES_SCALE = 0.88;
 
@@ -105,6 +109,38 @@ const ASSETS = {
   },
 } as const;
 
+function datesLetterSpacing(composition: HeroEpureComposition | null, format: HeroEpureFormat): number {
+  return composition?.[format].dates.letterSpacingEm ?? HERO_EPURE_DATES_LETTER_SPACING_EM[format];
+}
+
+function verticalBudget(composition: HeroEpureComposition | null, format: HeroEpureFormat) {
+  return composition?.[format].verticalBudget ?? HERO_EPURE_VERTICAL_BUDGET[format];
+}
+
+/** A composition's lengths (canvas pixels) and type, for the one generic
+ * style sheet every Épure composition shares. */
+function compositionVars(composition: HeroEpureComposition, format: HeroEpureFormat) {
+  const f = composition[format];
+  return {
+    "--hc-ink": composition.ink,
+    "--hc-weight": composition.textWeight,
+    "--hc-name-font": composition.fonts.name,
+    "--hc-dates-font": composition.fonts.dates,
+    "--hc-phrase-font": composition.fonts.phrase,
+    "--hc-text-left": f.text.left,
+    "--hc-text-width": f.text.width,
+    "--hc-text-top": f.text.top,
+    "--hc-name-size": f.nameSize,
+    "--hc-dates-size": f.dates.size,
+    "--hc-dates-gap": f.dates.marginTop,
+    "--hc-sep-width": f.separator.width,
+    "--hc-sep-height": f.separator.height,
+    "--hc-sep-gap": f.separator.marginTop,
+    "--hc-phrase-size": f.phrase.size,
+    "--hc-phrase-gap": f.phrase.marginTop,
+  };
+}
+
 /**
  * 13-L2 — Hero Épure, Light only (Épure V1 has no Dark), from the Studio's
  * V1.1 FINAL resources (contrats géométriques et typographiques Mobile Light
@@ -122,9 +158,13 @@ const ASSETS = {
  * Text: Playfair Display 500 (name), Inter 400 (dates), EB Garamond italic
  * (phrase), ink #012126, heart #D3583B (in the separator SVG). Mobile grows
  * down from the name; Desktop grows up from the phrase's last baseline.
+ *
+ * 13-B.01 — a `composition` replaces the decor, the photo field, the text
+ * boxes, the ink and the type, and adds its inscription layer; the crop, the
+ * layer order, the fitting engines and the accessible text stay these.
  */
-export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
-  const [imageSize, setImageSize] = useState<HeroCropImageSize>(UNRESOLVED_IMAGE_SIZE);
+export function HeroEpure({ hero, photo, language, composition = null }: HeroEpureProps) {
+  const { imageSize, photoImageProps } = useHeroImageSize();
   const maskBaseId = `hero-epure-photo-mask-${useId().replace(/:/g, "")}`;
   const crop = photo?.crop ?? hero.photo?.cropsBySkin?.epure ?? EPURE_DEFAULT_HERO_CROP;
   const geometry = resolveHeroCropGeometry(imageSize, crop, HERO_CROP_PROFILES.epure);
@@ -156,11 +196,11 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
           const height = el.getBoundingClientRect().height;
           return fontPx > 0 && height > 0 ? Math.max(1, Math.round(height / (fontPx * 0.95))) : 1;
         };
-        const fitted = fitEpureNameScale(measure);
+        const fitted = fitEpureNameScale(measure, composition?.nameLimits);
         el.style.setProperty("--epure-name-scale", String(fitted.scale));
         el.parentElement?.style.removeProperty("--epure-dates-gap-scale");
         const datesEl = datesRefs.current[format];
-        const wrappedDates = datesEl !== null && fitDates(datesEl, HERO_EPURE_DATES_LETTER_SPACING_EM[format]);
+        const wrappedDates = datesEl !== null && fitDates(datesEl, datesLetterSpacing(composition, format));
         fitPhrase(format, el);
         if (wrappedDates) fitDateGaps(format, el, datesEl, fitted.scale);
       }
@@ -174,7 +214,7 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
       if (!text || !canvasEl) return;
       text.style.removeProperty("--epure-phrase-scale");
       if (text.querySelector("[data-hero-epure-phrase]") === null) return;
-      const budget = HERO_EPURE_VERTICAL_BUDGET[format];
+      const budget = verticalBudget(composition, format);
       const unit = canvasEl.getBoundingClientRect().width / HERO_EPURE_LAYOUT[format].canvasPx[0];
       if (!(unit > 0)) return;
       const overshootAt = (scale: number, limit: "budget" | "canvas") => {
@@ -200,14 +240,15 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
       const overflowNow = () => {
         const block = text.getBoundingClientRect();
         const canvas = canvasEl.getBoundingClientRect();
-        return format === "mobile" ? block.bottom - canvas.bottom : canvas.top - block.top;
+        return verticalBudget(composition, format).edge === "bottom" ? block.bottom - canvas.bottom : canvas.top - block.top;
       };
       const overflow = overflowNow();
       if (overflow <= 0) return;
       const gaps = parseFloat(getComputedStyle(datesEl).marginTop) + parseFloat(getComputedStyle(separator).marginTop);
       if (gaps > 0) text.style.setProperty("--epure-dates-gap-scale", String(Math.max(HERO_EPURE_DATES_GAP_MIN, 1 - overflow / gaps)));
-      for (let scale = nameScale; overflowNow() > 0 && scale > HERO_EPURE_NAME_SAFEGUARD_MIN; ) {
-        scale = Math.max(HERO_EPURE_NAME_SAFEGUARD_MIN, Math.round((scale - 0.01) * 100) / 100);
+      const safeguardMin = composition?.nameLimits.safeguardMin ?? HERO_EPURE_NAME_SAFEGUARD_MIN;
+      for (let scale = nameScale; overflowNow() > 0 && scale > safeguardMin; ) {
+        scale = Math.max(safeguardMin, Math.round((scale - 0.01) * 100) / 100);
         nameEl.style.setProperty("--epure-name-scale", String(scale));
       }
     };
@@ -219,13 +260,15 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
       disposed = true;
       media?.removeEventListener?.("change", fit);
     };
-  }, [name, phrase, birth, death]);
+  }, [name, phrase, birth, death, composition]);
+
+  const assets = composition === null ? ASSETS : { mobile: composition.mobile.assets, desktop: composition.desktop.assets };
 
   const photoLayer = (format: HeroEpureFormat) => {
     if (photo === null) return null;
     const layout = HERO_EPURE_LAYOUT[format];
     const [w, h] = layout.canvasPx;
-    const [fx, fy, fw, fh] = layout.photoFieldPx;
+    const [fx, fy, fw, fh] = composition?.[format].photoFieldPx ?? layout.photoFieldPx;
     const maskId = `${maskBaseId}-${format}`;
     const feather = underfilled
       ? `linear-gradient(to bottom, #000 ${geometry.heightPercent * 0.82}%, transparent ${geometry.heightPercent}%)`
@@ -234,7 +277,7 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
       <svg className={styles.layer} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" focusable="false" aria-hidden="true" data-hero-epure-layer="photo">
         <defs>
           <mask id={maskId} x="0" y="0" width={w} height={h} maskUnits="userSpaceOnUse" style={{ maskType: "luminance" }}>
-            <image href={ASSETS[format].mask} x="0" y="0" width={w} height={h} preserveAspectRatio="none" />
+            <image href={assets[format].mask} x="0" y="0" width={w} height={h} preserveAspectRatio="none" />
           </mask>
         </defs>
         <g mask={`url(#${maskId})`}>
@@ -247,15 +290,13 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
                 alt=""
                 className={styles.photoImage}
                 draggable={false}
-                onLoad={(event) => {
-                  const img = event.currentTarget;
-                  setImageSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
-                }}
+                {...photoImageProps}
                 style={{
                   left: `${geometry.leftPercent}%`,
                   top: `${geometry.topPercent}%`,
                   width: `${geometry.widthPercent}%`,
                   height: `${geometry.heightPercent}%`,
+                  ...unresolvedPhotoStyle(imageSize, crop),
                 }}
               />
             </div>
@@ -270,25 +311,29 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
     const vars = {
       "--epure-canvas-w": layout.canvasPx[0],
       "--epure-name-scale": nameScale,
-      "--epure-dates-spacing": `${HERO_EPURE_DATES_LETTER_SPACING_EM[format]}em`,
+      "--epure-dates-spacing": `${datesLetterSpacing(composition, format)}em`,
       "--epure-separator-bottom": layout.canvasPx[1] - HERO_EPURE_DESKTOP_SEPARATOR_BOTTOM_PX,
+      ...(composition === null ? {} : compositionVars(composition, format)),
     } as CSSProperties;
     return (
-      <div className={`${styles.canvas} ${format === "mobile" ? styles.canvasMobile : styles.canvasDesktop}`} style={vars} data-hero-epure-format={format}>
+      <div className={`${styles.canvas} ${format === "mobile" ? styles.canvasMobile : styles.canvasDesktop}${composition === null ? "" : ` ${composed.composed}`}`} style={vars} data-hero-epure-format={format}>
         <picture className={styles.layer}>
           <source media={HIDDEN_MEDIA[format]} srcSet={NO_DOWNLOAD_PIXEL} />
-          <source srcSet={ASSETS[format].paper[0]} type="image/avif" />
-          <img src={ASSETS[format].paper[1]} alt="" className={styles.fill} draggable={false} />
+          <source srcSet={assets[format].paper[0]} type="image/avif" />
+          <img src={assets[format].paper[1]} alt="" className={styles.fill} draggable={false} />
         </picture>
         {photoLayer(format)}
         <picture className={styles.layer}>
           <source media={HIDDEN_MEDIA[format]} srcSet={NO_DOWNLOAD_PIXEL} />
-          <source srcSet={ASSETS[format].lineart[0]} type="image/avif" />
-          <img src={ASSETS[format].lineart[1]} alt="" className={styles.fill} draggable={false} />
+          <source srcSet={assets[format].lineart[0]} type="image/avif" />
+          <img src={assets[format].lineart[1]} alt="" className={styles.fill} draggable={false} />
         </picture>
-        <div className={styles.text} data-hero-epure-phrase-present={phrase !== null ? "true" : "false"} aria-hidden="true">
+        {composition !== null && composition.inscription !== null && (
+          <CulturalInscriptionLayer inscription={composition.inscription} box={composition[format].inscriptionBox} />
+        )}
+        <div className={composition === null ? styles.text : `${styles.text} ${composed.text}`} data-hero-epure-phrase-present={phrase !== null ? "true" : "false"} aria-hidden="true">
           <p
-            className={styles.name}
+            className={composition === null ? styles.name : `${styles.name} ${composed.name}`}
             ref={(el) => {
               nameRefs.current[format] = el;
             }}
@@ -296,15 +341,15 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
             {name}
           </p>
           {dates !== null && (
-            <p className={styles.dates} ref={(el) => { datesRefs.current[format] = el; }} data-hero-epure-dates="">
+            <p className={composition === null ? styles.dates : `${styles.dates} ${composed.dates}`} ref={(el) => { datesRefs.current[format] = el; }} data-hero-epure-dates="">
               <span className={styles.datePart}>{birth && death ? `${birth} –` : dates}</span>
               {birth && death && <> <span className={styles.datePart}>{death}</span></>}
             </p>
           )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={ASSETS[format].separator} alt="" className={styles.separator} draggable={false} />
+          <img src={assets[format].separator} alt="" className={composition === null ? styles.separator : `${styles.separator} ${composed.separator}`} draggable={false} />
           {phrase !== null && (
-            <p className={styles.phrase} data-hero-epure-phrase="">
+            <p className={composition === null ? styles.phrase : `${styles.phrase} ${composed.phrase}`} data-hero-epure-phrase="">
               {phrase}
             </p>
           )}
@@ -316,9 +361,10 @@ export function HeroEpure({ hero, photo, language }: HeroEpureProps) {
   return (
     <SkinScope skin="epure" skinVariant="light">
       <section
-        className={`${styles.hero} ${playfairDisplay.variable} ${inter.variable} ${ebGaramondItalic.variable}`}
+        className={`${styles.hero} ${playfairDisplay.variable} ${inter.variable} ${ebGaramondItalic.variable}${composition === null ? "" : ` ${offeringsMediumSerif.variable}`}`}
         aria-label={name !== "" ? name : translate(language, "hero.photoAlt")}
         data-hero-renderer="epure"
+        data-hero-composition={composition?.id}
       >
         {photo !== null && <span className={styles.srOnly} role="img" aria-label={translate(language, "hero.photoAlt")} />}
         {/* 13-L3 — QG D3: the Hero's name is the Memorial's only <h1>. The

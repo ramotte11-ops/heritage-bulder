@@ -1,0 +1,109 @@
+/*
+ * 13-B.01 — Hero Intemporel, cultural compositions. ONE sheet for all of
+ * them: every length, ratio and font is a `--hc-*` value from
+ * config/hero-compositions; boxes keep the universal `--mt-*` / `--tz-*`
+ * variables. The attribute + doubled-class selectors outrank the universal
+ * sheet whatever the CSS order. Universal Heroes never carry `.composed`.
+ */
+[data-heritage-skin][data-heritage-skin-variant] .composed.composed {
+  container-type: inline-size;
+  aspect-ratio: var(--hc-ratio-m);
+}
+
+.composed.composed .name.name {
+  font-family: var(--hc-name-font);
+  font-size: var(--hc-name-m);
+}
+
+.composed.composed .dates.dates {
+  font-family: var(--hc-dates-font);
+  font-size: var(--hc-dates-m);
+  line-height: var(--hc-dates-lh-m);
+  letter-spacing: var(--hc-dates-ls-m);
+  font-variant-numeric: lining-nums;
+}
+
+.composed.composed .phrase.phrase {
+  font-family: var(--hc-phrase-font);
+  font-size: var(--hc-phrase-m);
+  line-height: var(--hc-phrase-lh-m);
+  letter-spacing: var(--hc-phrase-ls-m);
+}
+
+.separator img {
+  display: block;
+}
+
+.mobile,
+.desktop {
+  display: contents;
+}
+
+@media (max-width: 959.98px) {
+  .desktop {
+    display: none;
+  }
+
+  .composed.composed .phrase.phrase {
+    left: var(--hc-phrase-x-m);
+    top: var(--hc-phrase-y-m);
+    width: var(--hc-phrase-w-m);
+    max-width: var(--hc-phrase-w-m);
+    transform: none;
+  }
+
+  .composed .separator img {
+    position: absolute;
+    left: var(--mt-sep-x);
+    top: var(--mt-sep-y);
+    width: var(--mt-sep-w);
+    height: var(--mt-sep-h);
+  }
+}
+
+@media (min-width: 960px) {
+  [data-heritage-skin][data-heritage-skin-variant] .composed.composed {
+    aspect-ratio: var(--hc-ratio-d);
+  }
+
+  .mobile {
+    display: none;
+  }
+
+  .composed.composed .textZone.textZone {
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    text-align: center;
+  }
+
+  .composed.composed .textZone.textZone::before {
+    display: none;
+  }
+
+  .composed.composed .name.name {
+    font-size: var(--hc-name-d);
+  }
+
+  .composed.composed .dates.dates {
+    margin-top: var(--hc-dates-gap-d);
+    font-size: var(--hc-dates-d);
+    line-height: var(--hc-dates-lh-d);
+    letter-spacing: var(--hc-dates-ls-d);
+  }
+
+  .composed .separator img {
+    width: var(--hc-sep-w-d);
+    height: auto;
+    margin: var(--hc-sep-gap-d) auto 0;
+  }
+
+  .composed.composed .phrase.phrase {
+    margin-top: var(--hc-phrase-gap-d);
+    padding: 0;
+    font-size: var(--hc-phrase-d);
+    line-height: var(--hc-phrase-lh-d);
+    letter-spacing: var(--hc-phrase-ls-d);
+    text-indent: 0;
+  }
+}

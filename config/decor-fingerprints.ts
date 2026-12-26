@@ -179,6 +179,141 @@ export const DECOR_FINGERPRINTS = {
     sha256: "2d7dd8515c770cdcefbbc06b69523971985a677f6cd9578c0f8e04895f3d515b",
     bytes: 45_565,
   },
+  // 13-B.01 — déclinaison culturelle pilote « musulman » (Intemporel Dark, Épure
+  // Light) : décors sans photo ni texte ; l'inscription est un calque à part,
+  // provisoire. Cartes recadrées dans ces mêmes décors.
+  musulmanIntemporelMobileOverlay: {
+    originalSrc: "/assets/hero/intemporel/cultures/musulman/intemporel-musulman-dark-mobile-overlay.png",
+    src: "/assets/fingerprinted/040a90a8144666670608477068afdf94baec2d11f7265c47501d592657912996-intemporel-musulman-dark-mobile-overlay.png",
+    sha256: "040a90a8144666670608477068afdf94baec2d11f7265c47501d592657912996",
+    bytes: 2_215_666,
+  },
+  musulmanIntemporelDesktopOverlay: {
+    originalSrc: "/assets/hero/intemporel/cultures/musulman/intemporel-musulman-dark-desktop-overlay.png",
+    src: "/assets/fingerprinted/00c49dde7608a1b22b0ba12b3fa77085430d099221e8c53b932fdb7ee2e832ef-intemporel-musulman-dark-desktop-overlay.png",
+    sha256: "00c49dde7608a1b22b0ba12b3fa77085430d099221e8c53b932fdb7ee2e832ef",
+    bytes: 1_992_251,
+  },
+  musulmanIntemporelMobileSeparator: {
+    originalSrc: "/assets/hero/intemporel/cultures/musulman/intemporel-musulman-dark-mobile-separator.png",
+    src: "/assets/fingerprinted/db7496bac0fe7b67af8d27db09f517f5a6c2230dbe8778bc4c1e290f38a22306-intemporel-musulman-dark-mobile-separator.png",
+    sha256: "db7496bac0fe7b67af8d27db09f517f5a6c2230dbe8778bc4c1e290f38a22306",
+    bytes: 19_488,
+  },
+  musulmanIntemporelDesktopSeparator: {
+    originalSrc: "/assets/hero/intemporel/cultures/musulman/intemporel-musulman-dark-desktop-separator.png",
+    src: "/assets/fingerprinted/a5a871ba5ed9252226e140a3a471cdb396535ca8c506a5fe917ec6238f22961b-intemporel-musulman-dark-desktop-separator.png",
+    sha256: "a5a871ba5ed9252226e140a3a471cdb396535ca8c506a5fe917ec6238f22961b",
+    bytes: 22_753,
+  },
+  musulmanIntemporelInscription: {
+    originalSrc: "/assets/hero/intemporel/cultures/musulman/intemporel-musulman-inscription-provisoire.svg",
+    src: "/assets/fingerprinted/bae42819734eab51bedccf8df48bf6f9406b8cbfcaa5533486c4c7bacd6af282-intemporel-musulman-inscription-provisoire.svg",
+    sha256: "bae42819734eab51bedccf8df48bf6f9406b8cbfcaa5533486c4c7bacd6af282",
+    bytes: 11_737,
+  },
+  musulmanEpureMobilePaperAvif: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-mobile-paper.avif",
+    src: "/assets/fingerprinted/ef8ae6731333be613a585f6ac6ba594af4c09659f1fcf32d0467c274afba7829-epure-musulman-light-mobile-paper.avif",
+    sha256: "ef8ae6731333be613a585f6ac6ba594af4c09659f1fcf32d0467c274afba7829",
+    bytes: 121_786,
+  },
+  musulmanEpureMobilePaper: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-mobile-paper.png",
+    src: "/assets/fingerprinted/f732733627bc8a9c8ee6f4b4e6cf2e9df7d437316ee350586288e61595dc35fc-epure-musulman-light-mobile-paper.png",
+    sha256: "f732733627bc8a9c8ee6f4b4e6cf2e9df7d437316ee350586288e61595dc35fc",
+    bytes: 1_673_676,
+  },
+  musulmanEpureMobileLineartAvif: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-mobile-lineart.avif",
+    src: "/assets/fingerprinted/787945034e055a2e69dadc6cb973d22f8f7f8cd389e605d37acb0bda6ab5678e-epure-musulman-light-mobile-lineart.avif",
+    sha256: "787945034e055a2e69dadc6cb973d22f8f7f8cd389e605d37acb0bda6ab5678e",
+    bytes: 109_650,
+  },
+  musulmanEpureMobileLineart: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-mobile-lineart.png",
+    src: "/assets/fingerprinted/b966e74700368d62c1deee719cae42a8cc2d2c4e375af6f0de060a688dc1f63b-epure-musulman-light-mobile-lineart.png",
+    sha256: "b966e74700368d62c1deee719cae42a8cc2d2c4e375af6f0de060a688dc1f63b",
+    bytes: 366_861,
+  },
+  musulmanEpureMobilePhotoMask: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-mobile-photo-mask.png",
+    src: "/assets/fingerprinted/f2eda7afa494d07032075a57c5cdeb9956e6f5a6e6545a62733b37673c8c92b1-epure-musulman-light-mobile-photo-mask.png",
+    sha256: "f2eda7afa494d07032075a57c5cdeb9956e6f5a6e6545a62733b37673c8c92b1",
+    bytes: 126_807,
+  },
+  musulmanEpureMobileSeparator: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-mobile-separator.svg",
+    src: "/assets/fingerprinted/def466a1442b412c77644a590530aaf9c9c40212cbe755046163ba61f749547f-epure-musulman-light-mobile-separator.svg",
+    sha256: "def466a1442b412c77644a590530aaf9c9c40212cbe755046163ba61f749547f",
+    bytes: 523,
+  },
+  musulmanEpureDesktopPaperAvif: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-desktop-paper.avif",
+    src: "/assets/fingerprinted/3b92797b4746bc13a8895f954cca7641176f8ad6b4d05ebbcf06d934d0052ecd-epure-musulman-light-desktop-paper.avif",
+    sha256: "3b92797b4746bc13a8895f954cca7641176f8ad6b4d05ebbcf06d934d0052ecd",
+    bytes: 114_153,
+  },
+  musulmanEpureDesktopPaper: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-desktop-paper.png",
+    src: "/assets/fingerprinted/a271bf558f2d8b3162fdc4a5529951ee016f5dd937412e13da656b918de78efc-epure-musulman-light-desktop-paper.png",
+    sha256: "a271bf558f2d8b3162fdc4a5529951ee016f5dd937412e13da656b918de78efc",
+    bytes: 1_685_079,
+  },
+  musulmanEpureDesktopLineartAvif: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-desktop-lineart.avif",
+    src: "/assets/fingerprinted/baf7084d8447c9439b8cde32cd705a6af55f02c61705b76a18d7bad8fa7a18ac-epure-musulman-light-desktop-lineart.avif",
+    sha256: "baf7084d8447c9439b8cde32cd705a6af55f02c61705b76a18d7bad8fa7a18ac",
+    bytes: 118_827,
+  },
+  musulmanEpureDesktopLineart: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-desktop-lineart.png",
+    src: "/assets/fingerprinted/78a916c0b5b6167baed6718dc9dd7705453551c5c5967aaadd6c3034b324c1f8-epure-musulman-light-desktop-lineart.png",
+    sha256: "78a916c0b5b6167baed6718dc9dd7705453551c5c5967aaadd6c3034b324c1f8",
+    bytes: 360_705,
+  },
+  musulmanEpureDesktopPhotoMask: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-desktop-photo-mask.png",
+    src: "/assets/fingerprinted/85d662f8db38c2e1a19c4afcf8eda1a6e479e225e0d570cfa6c50a8422ca2798-epure-musulman-light-desktop-photo-mask.png",
+    sha256: "85d662f8db38c2e1a19c4afcf8eda1a6e479e225e0d570cfa6c50a8422ca2798",
+    bytes: 172_462,
+  },
+  musulmanEpureDesktopSeparator: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-desktop-separator.svg",
+    src: "/assets/fingerprinted/ae872d77e63ca3e100a0dee6d12129abec8a910a85e4928cce48aec91754bfda-epure-musulman-light-desktop-separator.svg",
+    sha256: "ae872d77e63ca3e100a0dee6d12129abec8a910a85e4928cce48aec91754bfda",
+    bytes: 521,
+  },
+  musulmanEpureInscription: {
+    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-inscription-provisoire.svg",
+    src: "/assets/fingerprinted/4ad5bd5c8423ad566a3c98676c455488582031e34a469d43e307fbcad39e3d82-epure-musulman-inscription-provisoire.svg",
+    sha256: "4ad5bd5c8423ad566a3c98676c455488582031e34a469d43e307fbcad39e3d82",
+    bytes: 11_737,
+  },
+  musulmanIntemporelCardAvif: {
+    originalSrc: "/assets/builder/collections/collection-card-intemporel-musulman.avif",
+    src: "/assets/fingerprinted/503ef8737f7d6b537b538983147faf191b18bcea40604b05663159d64e69b5a5-collection-card-intemporel-musulman.avif",
+    sha256: "503ef8737f7d6b537b538983147faf191b18bcea40604b05663159d64e69b5a5",
+    bytes: 31_393,
+  },
+  musulmanIntemporelCard: {
+    originalSrc: "/assets/builder/collections/collection-card-intemporel-musulman.jpg",
+    src: "/assets/fingerprinted/2707c657d274c51e7f9e5c3e849ba00a53f273d25fd88b715f7f579c58e2a5bb-collection-card-intemporel-musulman.jpg",
+    sha256: "2707c657d274c51e7f9e5c3e849ba00a53f273d25fd88b715f7f579c58e2a5bb",
+    bytes: 56_638,
+  },
+  musulmanEpureCardAvif: {
+    originalSrc: "/assets/builder/collections/collection-card-epure-musulman.avif",
+    src: "/assets/fingerprinted/3b9451ddcf12b15fd9d9761eb688ad8eff4b92730a5ce4243a3224d1d058bc28-collection-card-epure-musulman.avif",
+    sha256: "3b9451ddcf12b15fd9d9761eb688ad8eff4b92730a5ce4243a3224d1d058bc28",
+    bytes: 23_173,
+  },
+  musulmanEpureCard: {
+    originalSrc: "/assets/builder/collections/collection-card-epure-musulman.jpg",
+    src: "/assets/fingerprinted/1b0a55d86c5ec04e4e03d963e3199ee52c8153d1d2a987ecb255cb94c95f09df-collection-card-epure-musulman.jpg",
+    sha256: "1b0a55d86c5ec04e4e03d963e3199ee52c8153d1d2a987ecb255cb94c95f09df",
+    bytes: 45_203,
+  },
 } as const;
 
 export type DecorFingerprintKey = keyof typeof DECOR_FINGERPRINTS;

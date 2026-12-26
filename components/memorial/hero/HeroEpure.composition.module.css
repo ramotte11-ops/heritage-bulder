@@ -1,0 +1,44 @@
+/*
+ * 13-B.01 — Hero Épure, cultural compositions. ONE sheet for all of them:
+ * every length, colour and font is a `--hc-*` value from
+ * config/hero-compositions (canvas pixels, `--u` = one canvas pixel, set by
+ * HeroEpure.module.css). The block always grows down from its top. The
+ * doubled classes outrank the universal sheet whatever the CSS order.
+ */
+.composed.composed {
+  color: var(--hc-ink);
+}
+
+.composed.composed .text.text {
+  left: calc(var(--u) * var(--hc-text-left));
+  width: calc(var(--u) * var(--hc-text-width));
+  top: calc(var(--u) * var(--hc-text-top));
+  bottom: auto;
+}
+
+.composed.composed .name {
+  font-family: var(--hc-name-font);
+  font-weight: var(--hc-weight);
+  letter-spacing: 0;
+  font-size: calc(var(--u) * var(--hc-name-size) * var(--epure-name-scale));
+}
+
+.composed.composed .dates {
+  max-width: none;
+  margin-top: calc(var(--u) * var(--hc-dates-gap) * var(--epure-dates-gap-scale, 1));
+  font-family: var(--hc-dates-font);
+  font-weight: var(--hc-weight);
+  font-size: calc(var(--u) * var(--hc-dates-size) * var(--epure-dates-scale, 1));
+}
+
+.composed.composed .separator {
+  margin-top: calc(var(--u) * var(--hc-sep-gap) * var(--epure-dates-gap-scale, 1));
+  width: calc(var(--u) * var(--hc-sep-width));
+  height: calc(var(--u) * var(--hc-sep-height));
+}
+
+.composed.composed .phrase {
+  margin-top: calc(var(--u) * var(--hc-phrase-gap));
+  font-family: var(--hc-phrase-font);
+  font-size: calc(var(--u) * var(--hc-phrase-size) * var(--epure-phrase-scale, 1));
+}

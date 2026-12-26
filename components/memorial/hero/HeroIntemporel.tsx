@@ -4,6 +4,7 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type RefO
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import type { HeroContent, HeroCrop } from "@/types/hero";
+import type { HeroIntemporelComposition, HeroNameTerritory, HeroProjectedPhoto } from "@/config/hero-compositions";
 import { translate } from "@/lib/i18n/translate";
 import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
 import {
@@ -11,7 +12,6 @@ import {
   HERO_CROP_PROFILES,
   isHeroCropUnderfilled,
   resolveHeroCropGeometry,
-  type HeroCropImageSize,
 } from "@/lib/memorial/hero-crop-geometry";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import {
@@ -42,7 +42,10 @@ import {
 import { heroMobileDarkPhotoCssTransform } from "@/lib/memorial/hero-mobile-dark-photo-runtime";
 import { heroMobileLightPhotoCssTransform } from "@/lib/memorial/hero-mobile-light-photo-runtime";
 import { cormorantGaramond, laBelleAurore } from "@/components/builder/fonts";
+import { CulturalInscriptionLayer } from "./CulturalInscriptionLayer";
+import { unresolvedPhotoStyle, useHeroImageSize } from "./use-hero-image-size";
 import styles from "./HeroIntemporel.module.css";
+import composed from "./HeroIntemporel.composition.module.css";
 
 /**
  * Mission 035 v4 (Studio V3 FINAL runtime masters) — the real Hero
@@ -157,6 +160,13 @@ import styles from "./HeroIntemporel.module.css";
  * 1536px) in `HeroIntemporel.module.css`, so the Memorial assembler
  * never has to re-state it. `HeroRevealStep`'s `.stage` still caps at
  * the same value, which leaves T08 pixel-identical.
+ *
+ * ## Cultural compositions (13-B.01)
+ *
+ * A `composition` (config/hero-compositions) feeds the SAME Dark layers with
+ * its own overlay, photo plane, text boxes, name territory, ink and type, and
+ * adds its separator and inscription. Without one, nothing here changes. The
+ * crop engine, the layer order and the fitting engines are shared.
  */
 export interface HeroIntemporelProps {
   hero: HeroContent;
@@ -170,9 +180,9 @@ export interface HeroIntemporelProps {
   photo: { readUrl: string; crop?: HeroCrop | null } | null;
   skinVariant: SkinVariant;
   language: Language;
+  /** A cultural declination; it imposes its own ambiance. Absent = universal. */
+  composition?: HeroIntemporelComposition | null;
 }
-
-const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeight: 0 };
 
 interface PctBox {
   leftPct: number;
@@ -392,8 +402,9 @@ export interface MobileDarkNameFit {
 export function fitMobileDarkName(
   heroWidthPx: number,
   evaluate: (fontSizePx: number, balanceOnTwoLines: boolean) => MobileDarkNameCandidate | null,
+  nominalVw: number = HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT.typography.name.vw,
 ): MobileDarkNameFit {
-  const nominalPx = (heroWidthPx * HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT.typography.name.vw) / 100;
+  const nominalPx = (heroWidthPx * nominalVw) / 100;
   const floorPx = (heroWidthPx * MOBILE_DARK_NAME_FLOOR_VW) / 100;
   let fallback: MobileDarkNameFit | null = null;
   let fallbackIntrusion = Infinity;
@@ -418,7 +429,11 @@ export function fitMobileDarkName(
 /** Deepest intrusion (native px; <= 0 = clean) of the element's glyph ink
  * into the Mobile Dark art territory. `null` where no real text metrics
  * exist (jsdom): the caller then keeps the REV1 engine. */
-function mobileDarkNameIntrusion(el: HTMLElement, heroRect: DOMRect): number | null {
+function mobileDarkNameIntrusion(
+  el: HTMLElement,
+  heroRect: DOMRect,
+  t: HeroNameTerritory = HERO_INTEMPOREL_MOBILE_DARK_NAME_TERRITORY,
+): number | null {
   const ctx = document.createElement("canvas").getContext?.("2d");
   if (!ctx || typeof document.createRange !== "function") return null;
   const cs = getComputedStyle(el);
@@ -427,7 +442,6 @@ function mobileDarkNameIntrusion(el: HTMLElement, heroRect: DOMRect): number | n
   const probe = ctx.measureText("H");
   // Ascent of the font's content area: a glyph's client rect starts there.
   const fontAscent = Number.isFinite(probe.fontBoundingBoxAscent) ? probe.fontBoundingBoxAscent : 0.924 * sizePx;
-  const t = HERO_INTEMPOREL_MOBILE_DARK_NAME_TERRITORY;
   const k = t.canvasPx[0] / heroRect.width;
   let worst = -Infinity;
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -466,7 +480,12 @@ const NARROW_MOBILE_SAFE_AREA_RATIO = 0.88;
  * already-rare combination (Tier 4 AND narrower than 380px). */
 const NARROW_MOBILE_SAFE_AREA_MIN_FONT_PX = 32;
 
-export function useFitDisplayName(text: string, skinVariant: SkinVariant = "light", blockKey = ""): FitDisplayNameResult {
+export function useFitDisplayName(
+  text: string,
+  skinVariant: SkinVariant = "light",
+  blockKey = "",
+  composition: HeroIntemporelComposition | null = null,
+): FitDisplayNameResult {
   const ref = useRef<HTMLHeadingElement | null>(null);
   const [result, setResult] = useState<{
     fontSizePx: number | null;
@@ -498,7 +517,8 @@ export function useFitDisplayName(text: string, skinVariant: SkinVariant = "ligh
         const heroWidthPx = heroRect?.width || window.innerWidth;
 
         // Mobile Dark: the art-aware adaptive engine (see fitMobileDarkName).
-        if (skinVariant === "dark" && heroRect && mobileDarkNameIntrusion(el, heroRect) !== null) {
+        const territory = composition?.mobile.nameTerritory;
+        if (skinVariant === "dark" && heroRect && mobileDarkNameIntrusion(el, heroRect, territory) !== null) {
           const boxWidth = el.getBoundingClientRect().width;
           const fitted = fitMobileDarkName(heroWidthPx, (px, balanceOnTwoLines) => {
             el.style.fontSize = `${px}px`;
@@ -516,9 +536,9 @@ export function useFitDisplayName(text: string, skinVariant: SkinVariant = "ligh
               el.style.paddingInline = `${padding}px`;
             }
             const lines = countVisualLines(el);
-            const intrusion = mobileDarkNameIntrusion(el, heroRect) ?? 0;
+            const intrusion = mobileDarkNameIntrusion(el, heroRect, territory) ?? 0;
             return { lines, intrusionPx: intrusion, paddingInlinePx: padding };
-          });
+          }, composition?.mobile.nameNominalCqw);
           el.style.fontSize = `${fitted.fontSizePx}px`;
           el.style.paddingInline = `${fitted.paddingInlinePx}px`;
           setResult({
@@ -540,8 +560,14 @@ export function useFitDisplayName(text: string, skinVariant: SkinVariant = "ligh
       }
 
       const isDesktop = window.innerWidth >= HERO_INTEMPOREL_BREAKPOINT_DESKTOP_PX;
-      const maxPx = isDesktop ? t.desktopPx : t.mobilePx;
-      const normalMinPx = isDesktop ? t.minNormalDesktopPx : t.minNormalMobilePx;
+      // A composition sizes its Desktop name on the Hero's own (layout) width.
+      const composedPx = isDesktop && composition !== null
+        ? ((el.parentElement?.parentElement?.clientWidth ?? 0) * composition.desktop.nameNominalCqw) / 100
+        : 0;
+      const maxPx = composedPx > 0 ? composedPx : isDesktop ? t.desktopPx : t.mobilePx;
+      const normalMinPx = composedPx > 0 && composition !== null
+        ? composedPx * composition.desktop.nameNormalMinRatio
+        : isDesktop ? t.minNormalDesktopPx : t.minNormalMobilePx;
 
       const setSize = (px: number) => {
         el.style.fontSize = `${px}px`;
@@ -618,7 +644,7 @@ export function useFitDisplayName(text: string, skinVariant: SkinVariant = "ligh
     function fit() {
       if (!el) return;
       fitName();
-      const nameSizePx = fitDesktopBlock(el);
+      const nameSizePx = fitDesktopBlock(el, composition?.desktop.seal);
       if (nameSizePx !== null) {
         const lines = countVisualLines(el);
         setResult((previous) => ({ ...previous, fontSizePx: nameSizePx, lines }));
@@ -636,20 +662,22 @@ export function useFitDisplayName(text: string, skinVariant: SkinVariant = "ligh
       disposed = true;
       window.removeEventListener("resize", fit);
     };
-  }, [text, skinVariant, blockKey]);
+  }, [text, skinVariant, blockKey, composition]);
 
   return { ref, ...result };
 }
 
 /** L7-F — a phrase line prints over the wax seal of the Desktop scene. */
-function phraseHitsSeal(phraseEl: HTMLElement, hero: DOMRect): boolean {
+type DesktopSeal = { readonly left: number; readonly top: number };
+
+function phraseHitsSeal(phraseEl: HTMLElement, hero: DOMRect, seal: DesktopSeal): boolean {
   // Not laid out (hidden, or no layout engine): nothing to measure.
   if (phraseEl.getBoundingClientRect().width === 0) return false;
   const range = document.createRange();
   range.selectNodeContents(phraseEl);
   const rects = Array.from(range.getClientRects());
-  const left = hero.left + hero.width * HERO_INTEMPOREL_DESKTOP_SEAL.left;
-  const top = hero.top + hero.width * HERO_INTEMPOREL_DESKTOP_SEAL.top;
+  const left = hero.left + hero.width * seal.left;
+  const top = hero.top + hero.width * seal.top;
   // The middle of the script's tall content box is its x-height band.
   return rects.some((r) => r.width > 0 && r.right > left && (r.top + 2 * r.bottom) / 3 > top);
 }
@@ -657,7 +685,7 @@ function phraseHitsSeal(phraseEl: HTMLElement, hero: DOMRect): boolean {
 /** L7-F — Desktop: keeps the whole block (name, dates, phrase) inside the
  * clipping text zone and the phrase clear of the wax seal (see `HERO_INTEMPOREL_DESKTOP_BLOCK_STEPS`). Answers the
  * name's size when it had to yield, `null` when it keeps its own. */
-function fitDesktopBlock(nameEl: HTMLElement): number | null {
+function fitDesktopBlock(nameEl: HTMLElement, seal: DesktopSeal = HERO_INTEMPOREL_DESKTOP_SEAL): number | null {
   const zone = nameEl.parentElement;
   if (!zone) return null;
   const datesEl = zone.querySelector<HTMLElement>("[data-hero-dates]");
@@ -679,11 +707,11 @@ function fitDesktopBlock(nameEl: HTMLElement): number | null {
   };
   const hero = zone.parentElement?.getBoundingClientRect();
   const overflows = () => {
-    if (phraseEl && hero && phraseEl.style.maxWidth === "" && phraseHitsSeal(phraseEl, hero)) {
+    if (phraseEl && hero && phraseEl.style.maxWidth === "" && phraseHitsSeal(phraseEl, hero, seal)) {
       // Measured on screen, applied in layout px (the Hero may be drawn scaled).
       const box = phraseEl.getBoundingClientRect();
       const scale = phraseEl.offsetWidth > 0 ? box.width / phraseEl.offsetWidth : 1;
-      const width = hero.left + hero.width * HERO_INTEMPOREL_DESKTOP_SEAL.left - box.left;
+      const width = hero.left + hero.width * seal.left - box.left;
       phraseEl.style.maxWidth = `${Math.floor(width / (scale || 1))}px`;
     }
     return last.getBoundingClientRect().bottom > zone.getBoundingClientRect().bottom;
@@ -710,10 +738,60 @@ function contractBoxVars(prefix: string, box: readonly [number, number, number, 
   };
 }
 
+/** A composition's boxes in the shape of the universal text contract. Its
+ * phrase is placed by its own percentages (the generic composition sheet). */
+function composedTextContract({ mobile }: HeroIntemporelComposition) {
+  return {
+    canvasPx: [mobile.photo.canvasPx.width, mobile.photo.canvasPx.height],
+    axisX: mobile.axisX,
+    nameBox: mobile.nameBox,
+    datesBox: mobile.datesBox,
+    separator: { bbox: mobile.separatorBox },
+    phraseBox: mobile.separatorBox,
+  } as const;
+}
+
+/** A composition's colours, type and lengths, for the one generic style
+ * sheet every Intemporel composition shares. */
+function compositionVars({ ink, fonts, mobile, desktop }: HeroIntemporelComposition): CSSProperties {
+  const ratio = ({ canvasPx }: { canvasPx: { width: number; height: number } }) => `${canvasPx.width} / ${canvasPx.height}`;
+  return {
+    "--hero-ink-primary": ink.primary,
+    "--hero-ink-secondary": ink.secondary,
+    "--hero-ink-accent": ink.accent,
+    "--hc-ratio-m": ratio(mobile.photo),
+    "--hc-ratio-d": ratio(desktop.photo),
+    "--hc-name-font": fonts.name,
+    "--hc-dates-font": fonts.dates,
+    "--hc-phrase-font": fonts.phrase,
+    "--hc-name-m": `${mobile.nameNominalCqw}cqw`,
+    "--hc-name-d": `${desktop.nameNominalCqw}cqw`,
+    "--hc-dates-m": `${mobile.dates.sizeCqw}cqw`,
+    "--hc-dates-lh-m": mobile.dates.lineHeight,
+    "--hc-dates-ls-m": `${mobile.dates.letterSpacingEm}em`,
+    "--hc-dates-d": `${desktop.dates.sizeCqw}cqw`,
+    "--hc-dates-lh-d": desktop.dates.lineHeight,
+    "--hc-dates-ls-d": `${desktop.dates.letterSpacingEm}em`,
+    "--hc-dates-gap-d": `${desktop.dates.marginTopCqw}cqw`,
+    "--hc-sep-w-d": `${desktop.separator.widthCqw}cqw`,
+    "--hc-sep-gap-d": `${desktop.separator.marginTopCqw}cqw`,
+    "--hc-phrase-m": `${mobile.phrase.sizeCqw}cqw`,
+    "--hc-phrase-lh-m": mobile.phrase.lineHeight,
+    "--hc-phrase-ls-m": `${mobile.phrase.letterSpacingEm}em`,
+    "--hc-phrase-x-m": `${mobile.phrase.leftPct}%`,
+    "--hc-phrase-y-m": `${mobile.phrase.topPct}%`,
+    "--hc-phrase-w-m": `${mobile.phrase.widthPct}%`,
+    "--hc-phrase-d": `${desktop.phrase.sizeCqw}cqw`,
+    "--hc-phrase-lh-d": desktop.phrase.lineHeight,
+    "--hc-phrase-ls-d": `${desktop.phrase.letterSpacingEm}em`,
+    "--hc-phrase-gap-d": `${desktop.phrase.marginTopCqw}cqw`,
+  } as CSSProperties;
+}
+
 /** Mobile Text Contract REV1 — the variant's native boxes as CSS custom
  * properties, consumed only inside the sub-960px media query. */
-function mobileTextContractVars(skinVariant: SkinVariant): CSSProperties {
-  const m = HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT[skinVariant];
+function mobileTextContractVars(skinVariant: SkinVariant, composition: HeroIntemporelComposition | null): CSSProperties {
+  const m = composition === null ? HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT[skinVariant] : composedTextContract(composition);
   const [canvasW, canvasH] = m.canvasPx;
   const [sx0, sy0, sx1, sy1] = m.separator.bbox;
   return {
@@ -752,8 +830,15 @@ function MobileRuntimeSeparator() {
   );
 }
 
-export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntemporelProps) {
-  const [imageSize, setImageSize] = useState<HeroCropImageSize>(UNRESOLVED_IMAGE_SIZE);
+export function HeroIntemporel({
+  hero,
+  photo,
+  skinVariant: requestedVariant,
+  language,
+  composition = null,
+}: HeroIntemporelProps) {
+  const skinVariant: SkinVariant = composition?.variant ?? requestedVariant;
+  const { imageSize, photoImageProps } = useHeroImageSize();
   const mobileLightMaskId = `hero-mobile-light-photo-mask-${useId().replace(/:/g, "")}`;
   const desktopLightClipId = `hero-desktop-light-photo-clip-${useId().replace(/:/g, "")}`;
   const desktopDarkClipId = `hero-desktop-dark-photo-clip-${useId().replace(/:/g, "")}`;
@@ -777,25 +862,39 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
     fontSizePx: nameFontSizePx,
     paddingInlinePx: namePaddingInlinePx,
     artClean: nameArtClean,
-  } = useFitDisplayName(hero.displayName ?? "", skinVariant, `${dateRangeText ?? ""}\n${hero.shortPhrase ?? ""}`);
+  } = useFitDisplayName(hero.displayName ?? "", skinVariant, `${dateRangeText ?? ""}\n${hero.shortPhrase ?? ""}`, composition);
 
   const photoWindowVars = boxStyleVars("win", photoWindowBox(desktop), photoWindowBox(mobile));
   const textZoneVars = {
-    ...boxStyleVars("tz", textZoneBox(desktop), textZoneBox(mobile)),
-    ...mobileTextContractVars(skinVariant),
+    ...boxStyleVars(
+      "tz",
+      textZoneBox(composition === null ? desktop : { ...desktop, textZoneNormalized: composition.desktop.textZoneNormalized }),
+      textZoneBox(mobile),
+    ),
+    ...mobileTextContractVars(skinVariant, composition),
   } as CSSProperties;
   const mobileLightPhotoTransform = heroMobileLightPhotoCssTransform();
-  const mobileDarkPhotoTransform = heroMobileDarkPhotoCssTransform();
+  const mobileDarkPhoto: HeroProjectedPhoto = composition?.mobile.photo ?? HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME;
+  const desktopDarkPhoto: HeroProjectedPhoto = composition?.desktop.photo ?? HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME;
+  const { width: mobileDarkW, height: mobileDarkH } = mobileDarkPhoto.canvasPx;
+  const { width: desktopDarkW, height: desktopDarkH } = desktopDarkPhoto.canvasPx;
+  const mobileDarkPhotoTransform = heroMobileDarkPhotoCssTransform(mobileDarkPhoto);
   const desktopLightPhotoTransform = heroDesktopLightPhotoCssTransform();
   const desktopLightPhotoClipPoints = heroDesktopLightPhotoClipPoints();
-  const desktopDarkPhotoTransform = heroDesktopDarkPhotoCssTransform();
-  const desktopDarkPhotoClipPoints = heroDesktopDarkPhotoClipPoints();
+  const desktopDarkPhotoTransform = heroDesktopDarkPhotoCssTransform(desktopDarkPhoto);
+  const desktopDarkPhotoClipPoints = heroDesktopDarkPhotoClipPoints(desktopDarkPhoto);
 
   return (
     <SkinScope skin="intemporel" skinVariant={skinVariant}>
-      <div className={`${styles.hero} ${cormorantGaramond.variable} ${laBelleAurore.variable}`}>
+      <div
+        className={`${styles.hero} ${cormorantGaramond.variable} ${laBelleAurore.variable}${composition === null ? "" : ` ${composed.composed}`}`}
+        style={composition === null ? undefined : compositionVars(composition)}
+        data-hero-composition={composition?.id}
+      >
         {photo !== null && (
           <>
+            {/* The legacy axis-aligned window belongs to the universal masters. */}
+            {composition === null && (
             <div className={styles.photoWindow} style={photoWindowVars}>
               {/* Never a static asset next/image can optimize, and never
                   persisted — Mission 030's short-lived signed read URL. */}
@@ -806,18 +905,17 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                 alt={translate(language, "hero.photoAlt")}
                 className={styles.photoImage}
                 draggable={false}
-                onLoad={(event) => {
-                  const img = event.currentTarget;
-                  setImageSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
-                }}
+                {...photoImageProps}
                 style={{
                   left: `${geometry.leftPercent}%`,
                   top: `${geometry.topPercent}%`,
                   width: `${geometry.widthPercent}%`,
                   height: `${geometry.heightPercent}%`,
+                  ...unresolvedPhotoStyle(imageSize, crop),
                 }}
               />
             </div>
+            )}
 
             {skinVariant === "light" && (
               <svg
@@ -860,15 +958,13 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                         alt={translate(language, "hero.photoAlt")}
                         className={styles.photoImage}
                         draggable={false}
-                        onLoad={(event) => {
-                          const img = event.currentTarget;
-                          setImageSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
-                        }}
+                        {...photoImageProps}
                         style={{
                           left: `${geometry.leftPercent}%`,
                           top: `${geometry.topPercent}%`,
                           width: `${geometry.widthPercent}%`,
                           height: `${geometry.heightPercent}%`,
+                          ...unresolvedPhotoStyle(imageSize, crop),
                         }}
                       />
                     </div>
@@ -880,12 +976,12 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
             {skinVariant === "dark" && (
               <svg
                 className={styles.mobileDarkPhotoRuntime}
-                viewBox="0 0 982 1602"
+                viewBox={`0 0 ${mobileDarkW} ${mobileDarkH}`}
                 preserveAspectRatio="xMidYMid meet"
                 focusable="false"
                 data-hero-mobile-dark-layer="projected-photo"
               >
-                <foreignObject x="0" y="0" width="982" height="1602">
+                <foreignObject x="0" y="0" width={mobileDarkW} height={mobileDarkH}>
                   <div
                     className={styles.mobileDarkLogicalRaster}
                     style={{ transform: mobileDarkPhotoTransform }}
@@ -897,15 +993,13 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                       alt={translate(language, "hero.photoAlt")}
                       className={styles.photoImage}
                       draggable={false}
-                      onLoad={(event) => {
-                        const img = event.currentTarget;
-                        setImageSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
-                      }}
+                      {...photoImageProps}
                       style={{
                         left: `${geometry.leftPercent}%`,
                         top: `${geometry.topPercent}%`,
                         width: `${geometry.widthPercent}%`,
                         height: `${geometry.heightPercent}%`,
+                        ...unresolvedPhotoStyle(imageSize, crop),
                       }}
                     />
                   </div>
@@ -939,15 +1033,13 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                         alt={translate(language, "hero.photoAlt")}
                         className={styles.photoImage}
                         draggable={false}
-                        onLoad={(event) => {
-                          const img = event.currentTarget;
-                          setImageSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
-                        }}
+                        {...photoImageProps}
                         style={{
                           left: `${geometry.leftPercent}%`,
                           top: `${geometry.topPercent}%`,
                           width: `${geometry.widthPercent}%`,
                           height: `${geometry.heightPercent}%`,
+                          ...unresolvedPhotoStyle(imageSize, crop),
                         }}
                       />
                     </div>
@@ -959,7 +1051,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
             {skinVariant === "dark" && (
               <svg
                 className={styles.desktopDarkPhotoRuntime}
-                viewBox="0 0 1672 941"
+                viewBox={`0 0 ${desktopDarkW} ${desktopDarkH}`}
                 preserveAspectRatio="xMidYMid meet"
                 focusable="false"
                 data-hero-desktop-dark-layer="projected-clipped-photo"
@@ -970,7 +1062,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                   </clipPath>
                 </defs>
                 <g clipPath={`url(#${desktopDarkClipId})`}>
-                  <foreignObject x="0" y="0" width="1672" height="941">
+                  <foreignObject x="0" y="0" width={desktopDarkW} height={desktopDarkH}>
                     <div
                       className={styles.desktopDarkLogicalRaster}
                       style={{ transform: desktopDarkPhotoTransform }}
@@ -982,15 +1074,13 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
                         alt={translate(language, "hero.photoAlt")}
                         className={styles.photoImage}
                         draggable={false}
-                        onLoad={(event) => {
-                          const img = event.currentTarget;
-                          setImageSize({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
-                        }}
+                        {...photoImageProps}
                         style={{
                           left: `${geometry.leftPercent}%`,
                           top: `${geometry.topPercent}%`,
                           width: `${geometry.widthPercent}%`,
                           height: `${geometry.heightPercent}%`,
+                          ...unresolvedPhotoStyle(imageSize, crop),
                         }}
                       />
                     </div>
@@ -1007,10 +1097,12 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
             existing 960px breakpoint. Never `next/image`: these are
             fixed, pre-optimized static assets shipped from `public/`,
             not per-request content worth its optimization pipeline. */}
-        <picture data-hero-responsive-master="">
-          <source media={DESKTOP_MEDIA_QUERY} srcSet={masterSrc.desktop} />
-          <img src={masterSrc.mobile} alt="" aria-hidden="true" className={styles.masterResponsive} />
-        </picture>
+        {composition === null && (
+          <picture data-hero-responsive-master="">
+            <source media={DESKTOP_MEDIA_QUERY} srcSet={masterSrc.desktop} />
+            <img src={masterSrc.mobile} alt="" aria-hidden="true" className={styles.masterResponsive} />
+          </picture>
+        )}
 
         {skinVariant === "light" && (
           <picture data-hero-responsive-artwork="light">
@@ -1033,10 +1125,10 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
           <picture data-hero-responsive-artwork="dark">
             <source
               media={DESKTOP_MEDIA_QUERY}
-              srcSet={HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME.overlaySrc}
+              srcSet={desktopDarkPhoto.overlaySrc}
             />
             <img
-              src={HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME.overlaySrc}
+              src={mobileDarkPhoto.overlaySrc}
               alt=""
               aria-hidden="true"
               className={`${styles.mobileDarkRuntimeOverlay} ${styles.desktopDarkRuntimeOverlay}`}
@@ -1046,8 +1138,22 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
           </picture>
         )}
 
+        {composition !== null && composition.inscription !== null && (
+          <>
+            {(["mobile", "desktop"] as const).map((format) => (
+              <span key={format} className={composed[format]}>
+                <CulturalInscriptionLayer
+                  inscription={composition.inscription!}
+                  box={composition[format].inscriptionBox}
+                  zIndex={20}
+                />
+              </span>
+            ))}
+          </>
+        )}
+
         <div
-          className={styles.textZone}
+          className={composition === null ? styles.textZone : `${styles.textZone} ${composed.textZone}`}
           style={textZoneVars}
           data-hero-mobile-light-layer={skinVariant === "light" ? "dynamic-content" : undefined}
           data-hero-mobile-dark-layer={skinVariant === "dark" ? "dynamic-content" : undefined}
@@ -1056,7 +1162,7 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
         >
           <h1
             ref={nameRef}
-            className={styles.displayedName}
+            className={composition === null ? styles.displayedName : `${styles.displayedName} ${composed.name}`}
             style={
               nameFontSizePx !== null
                 ? {
@@ -1069,11 +1175,17 @@ export function HeroIntemporel({ hero, photo, skinVariant, language }: HeroIntem
           >
             {hero.displayName}
           </h1>
-          {dateRangeText !== null && <p className={styles.dates} data-hero-dates="">{dateRangeText}</p>}
-          {HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT[skinVariant].separator.mode === "runtime" && (
+          {dateRangeText !== null && <p className={composition === null ? styles.dates : `${styles.dates} ${composed.dates}`} data-hero-dates="">{dateRangeText}</p>}
+          {composition === null && HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT[skinVariant].separator.mode === "runtime" && (
             <MobileRuntimeSeparator />
           )}
-          {hero.shortPhrase !== null && <p className={styles.shortPhrase} data-hero-phrase="">{hero.shortPhrase}</p>}
+          {composition !== null && (
+            <picture className={composed.separator} data-hero-composed-separator="">
+              <source media={DESKTOP_MEDIA_QUERY} srcSet={composition.desktop.separator.src} />
+              <img src={composition.mobile.separatorSrc} alt="" aria-hidden="true" draggable={false} />
+            </picture>
+          )}
+          {hero.shortPhrase !== null && <p className={composition === null ? styles.shortPhrase : `${styles.shortPhrase} ${composed.phrase}`} data-hero-phrase="">{hero.shortPhrase}</p>}
         </div>
       </div>
     </SkinScope>

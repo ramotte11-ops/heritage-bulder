@@ -66,16 +66,22 @@ export function epureNameScale(name: string): number {
  * `extremeMin`. Never truncates. `measureLinesAt` lays the name out at a
  * scale and answers its line count.
  */
-export function fitEpureNameScale(measureLinesAt: (scale: number) => number): { scale: number; lines: number } {
+export function fitEpureNameScale(
+  measureLinesAt: (scale: number) => number,
+  limits: { normalMin: number; extremeMin: number } = {
+    normalMin: HERO_EPURE_NAME_NORMAL_MIN,
+    extremeMin: HERO_EPURE_NAME_EXTREME_MIN,
+  },
+): { scale: number; lines: number } {
   const step = 0.01;
   let scale = 1;
   let lines = measureLinesAt(scale);
-  while (lines > 1 && scale > HERO_EPURE_NAME_NORMAL_MIN) {
-    scale = Math.max(HERO_EPURE_NAME_NORMAL_MIN, Math.round((scale - step) * 100) / 100);
+  while (lines > 1 && scale > limits.normalMin) {
+    scale = Math.max(limits.normalMin, Math.round((scale - step) * 100) / 100);
     lines = measureLinesAt(scale);
   }
-  while (lines > 2 && scale > HERO_EPURE_NAME_EXTREME_MIN) {
-    scale = Math.max(HERO_EPURE_NAME_EXTREME_MIN, Math.round((scale - step) * 100) / 100);
+  while (lines > 2 && scale > limits.extremeMin) {
+    scale = Math.max(limits.extremeMin, Math.round((scale - step) * 100) / 100);
     lines = measureLinesAt(scale);
   }
   return { scale, lines };
