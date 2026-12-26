@@ -1,0 +1,485 @@
+/*
+ * 13-B.04 — Avis de décès of the cultural universes, both collections. Every
+ * length is in canvas px through `--u` (EpurePaper); the numbers come from
+ * config/death-notice-compositions/layout.ts (`--m-*` / `--d-*`). Text sizes
+ * keep a floor in readable CSS px; the section then simply grows (paper).
+ */
+
+.content {
+  --serif: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  --italic: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  --medium: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  --name-font: var(--serif);
+  --dates-font: var(--serif);
+}
+
+[data-collection="epure"] .content {
+  --name-font: var(--font-heritage-serif), "Playfair Display", serif;
+  --dates-font: var(--font-heritage-sans), "Inter", sans-serif;
+}
+
+.geometry {
+  display: flex;
+  flex-direction: column;
+  padding-top: calc(var(--u) * var(--m-textTop));
+  padding-bottom: calc(var(--u) * var(--m-foot));
+  color: var(--ink-text);
+  --sprite: var(--m-sprite);
+  --cells: var(--m-cells);
+  --cell-w: calc(var(--u) * var(--m-cellWidth));
+  --cell-h: calc(var(--u) * var(--m-cellHeight));
+}
+
+[data-count="0"] .geometry {
+  padding-bottom: calc(var(--u) * var(--m-footHeaderOnly));
+}
+
+/* The relief of the Intemporel mock-ups, on their dark materials. */
+[data-collection="intemporel"] .geometry {
+  text-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 4) rgba(0, 0, 0, 0.5);
+}
+
+.keepWord {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* The Desktop art direction alone carries an inscription. */
+.inscription {
+  display: none;
+}
+
+.picto,
+.ornament {
+  display: block;
+  flex: none;
+  width: var(--cell-w);
+  height: var(--cell-h);
+  background-image: var(--sprite);
+  background-size: 100% calc(var(--cell-h) * var(--cells));
+  background-position: 0 calc(var(--cell-h) * var(--cell) * -1);
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--u) * var(--m-titleRuleGap));
+  width: 100%;
+}
+
+.titleRule {
+  flex: 0 1 calc(var(--u) * var(--m-titleRuleWidth));
+  min-width: 0;
+  height: max(1px, calc(var(--u) * 2.5));
+  margin-top: calc(var(--u) * var(--m-titleRuleTop));
+  background: var(--ink-accent);
+}
+
+.title {
+  flex: none;
+  margin: 0;
+  color: var(--ink-label);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(12px, calc(var(--u) * var(--m-titleSize)));
+  line-height: 1.2;
+  letter-spacing: calc(var(--m-titleTracking) * 1em);
+  margin-right: calc(var(--m-titleTracking) * -1em);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.titleOrnament,
+.symbolSeparator {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.titleOrnament {
+  height: calc(var(--u) * var(--m-titleBox));
+  margin-top: calc(var(--u) * var(--m-titleOrnamentTop));
+}
+
+.symbolSeparator {
+  height: calc(var(--u) * var(--m-separatorBox));
+  margin-top: calc(var(--u) * var(--m-separatorTop));
+}
+
+/* A hair under the mockup size: a tall symbol never touches the announcement. */
+.symbolSeparator .ornament {
+  transform: scale(0.9);
+}
+
+/* Rule – symbol – rule: the Intemporel separator, the Épure title. */
+.symbolSeparator::before,
+.symbolSeparator::after,
+[data-collection="epure"] .titleOrnament::before,
+[data-collection="epure"] .titleOrnament::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - var(--u) * 1.25);
+  width: calc(var(--u) * var(--m-separatorWidth));
+  height: max(1px, calc(var(--u) * 2.5));
+  background: var(--ink-accent);
+}
+
+.symbolSeparator::before,
+[data-collection="epure"] .titleOrnament::before {
+  right: calc(50% + var(--u) * var(--m-separatorGap) / 2);
+}
+
+.symbolSeparator::after,
+[data-collection="epure"] .titleOrnament::after {
+  left: calc(50% + var(--u) * var(--m-separatorGap) / 2);
+}
+
+.name {
+  margin: calc(var(--u) * var(--m-nameTop)) 0 0;
+  max-width: calc(var(--u) * var(--m-nameMax));
+  color: var(--ink-name);
+  font-family: var(--name-font);
+  font-weight: 500;
+  font-size: max(32px, calc(var(--u) * var(--m-nameSize) * var(--epure-name-scale, 1)));
+  line-height: 1;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+[data-collection="intemporel"] .name {
+  font-weight: 400;
+}
+
+.dates {
+  margin: calc(var(--u) * var(--m-datesTop)) 0 0;
+  max-width: calc(var(--u) * 780);
+  color: var(--ink-name);
+  font-family: var(--dates-font);
+  font-variant-numeric: lining-nums;
+  font-weight: 400;
+  font-size: max(15px, calc(var(--u) * var(--m-datesSize)));
+  line-height: 1.35;
+  letter-spacing: calc(var(--m-datesTracking) * 1em);
+  margin-right: calc(var(--m-datesTracking) * -1em);
+}
+
+.dateUnit {
+  white-space: nowrap;
+}
+
+.separator {
+  display: block;
+  flex: none;
+}
+
+/* The heart's rule line sits 21 / 44 and 23.5 / 48.9 down its drawing. */
+.separatorMobile {
+  width: calc(var(--u) * 477);
+  height: calc(var(--u) * 44);
+  margin-top: calc(var(--u) * (var(--m-separatorTop) + 3));
+  margin-bottom: calc(var(--u) * 1);
+}
+
+.separatorDesktop {
+  display: none;
+}
+
+.announcement {
+  margin: calc(var(--u) * var(--m-announcementTop)) 0 0;
+  max-width: calc(var(--u) * var(--m-announcementMax));
+  font-family: var(--italic);
+  font-style: italic;
+  font-weight: 400;
+  font-size: max(16px, calc(var(--u) * var(--m-announcementSize)));
+  line-height: var(--m-announcementLeading);
+  overflow-wrap: anywhere;
+  /* The family's line breaks are kept, as in the universal notices. */
+  white-space: pre-wrap;
+}
+
+/* --- Precisions: Mobile, one full-width row each ------------------------ */
+
+.precisions {
+  margin: calc(var(--u) * var(--m-rowsAfterAnnouncement)) 0 0 calc(var(--u) * var(--m-rowsLeft));
+  width: calc(var(--u) * var(--m-rowsWidth));
+}
+
+[data-announcement="false"] .precisions {
+  margin-top: calc(var(--u) * var(--m-rowsAfterSeparator));
+}
+
+.precision {
+  position: relative;
+}
+
+.rowRule {
+  display: block;
+  height: max(1px, calc(var(--u) * 2));
+  margin-top: calc(var(--u) * var(--m-ruleTop));
+  background: var(--ink-rule);
+}
+
+.columnRule {
+  display: none;
+}
+
+.precisionInner {
+  position: relative;
+  padding-left: calc(var(--u) * var(--m-rowText));
+}
+
+.rowRule + .columnRule + .precisionInner {
+  margin-top: calc(var(--u) * var(--m-labelAfterRule));
+}
+
+.picto {
+  position: absolute;
+  left: calc(var(--u) * var(--m-rowPicto) - var(--cell-w) / 2);
+  top: calc(var(--u) * var(--m-pictoTop));
+}
+
+.bar {
+  position: absolute;
+  left: calc(var(--u) * var(--m-rowBar));
+  top: calc(var(--u) * var(--m-barTop));
+  bottom: calc(var(--u) * var(--m-barBottom));
+  width: max(1px, calc(var(--u) * 2));
+  background: var(--ink-rule);
+}
+
+.precisionText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.label {
+  color: var(--ink-label);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(11px, calc(var(--u) * var(--m-labelSize)));
+  line-height: 1.2;
+  letter-spacing: calc(var(--m-labelTracking) * 1em);
+  text-transform: uppercase;
+}
+
+.underline {
+  display: block;
+  width: calc(var(--u) * 72);
+  height: max(1px, calc(var(--u) * 2.5));
+  margin-top: calc(var(--u) * var(--m-underlineTop));
+  background: var(--ink-accent);
+}
+
+.value {
+  margin: calc(var(--u) * var(--m-valueTop)) 0 0;
+  max-width: calc(var(--u) * var(--m-valueMax));
+  font-family: var(--italic);
+  font-style: italic;
+  font-weight: 400;
+  font-size: max(15px, calc(var(--u) * var(--m-valueSize)));
+  line-height: var(--m-valueLeading);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* --- Desktop (≥ 1024 px of real container width) ------------------------ */
+
+@container (min-width: 1024px) {
+  .geometry {
+    padding-top: calc(var(--u) * var(--d-textTop));
+    padding-bottom: calc(var(--u) * var(--d-foot));
+    --sprite: var(--d-sprite);
+    --cells: var(--d-cells);
+    --cell-w: calc(var(--u) * var(--d-cellWidth));
+    --cell-h: calc(var(--u) * var(--d-cellHeight));
+  }
+
+  [data-count="0"] .geometry {
+    padding-bottom: calc(var(--u) * var(--d-footHeaderOnly));
+  }
+
+  .inscription {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--mh);
+    pointer-events: none;
+  }
+
+  .titleRow {
+    gap: calc(var(--u) * var(--d-titleRuleGap));
+  }
+
+  .titleRule {
+    flex-basis: calc(var(--u) * var(--d-titleRuleWidth));
+    margin-top: calc(var(--u) * var(--d-titleRuleTop));
+  }
+
+  .title {
+    font-size: max(12px, calc(var(--u) * var(--d-titleSize)));
+    letter-spacing: calc(var(--d-titleTracking) * 1em);
+    margin-right: calc(var(--d-titleTracking) * -1em);
+  }
+
+  .titleOrnament {
+    display: none;
+  }
+
+  .symbolSeparator {
+    height: calc(var(--u) * var(--d-separatorBox));
+    margin-top: calc(var(--u) * var(--d-separatorTop));
+  }
+
+  .symbolSeparator::before,
+  .symbolSeparator::after {
+    width: calc(var(--u) * var(--d-separatorWidth));
+    height: max(1px, calc(var(--u) * 3.5));
+  }
+
+  .symbolSeparator::before {
+    right: calc(50% + var(--u) * var(--d-separatorGap) / 2);
+  }
+
+  .symbolSeparator::after {
+    left: calc(50% + var(--u) * var(--d-separatorGap) / 2);
+  }
+
+  .name {
+    margin-top: calc(var(--u) * var(--d-nameTop));
+    max-width: calc(var(--u) * var(--d-nameMax));
+    font-size: max(40px, calc(var(--u) * var(--d-nameSize) * var(--epure-name-scale, 1)));
+  }
+
+  .dates {
+    margin-top: calc(var(--u) * var(--d-datesTop));
+    max-width: calc(var(--u) * 900);
+    font-size: max(16px, calc(var(--u) * var(--d-datesSize)));
+    letter-spacing: calc(var(--d-datesTracking) * 1em);
+    margin-right: calc(var(--d-datesTracking) * -1em);
+  }
+
+  .separatorMobile {
+    display: none;
+  }
+
+  .separatorDesktop {
+    display: block;
+    width: calc(var(--u) * 448);
+    height: calc(var(--u) * 48.9);
+    margin-top: calc(var(--u) * (var(--d-separatorTop) + 0.5));
+    margin-bottom: calc(var(--u) * -1.4);
+  }
+
+  .announcement {
+    margin-top: calc(var(--u) * var(--d-announcementTop));
+    max-width: calc(var(--u) * var(--d-announcementMax));
+    font-size: max(18px, calc(var(--u) * var(--d-announcementSize)));
+    line-height: var(--d-announcementLeading);
+  }
+
+  /* One row of 1 to 5 columns centred on the axis. */
+  .precisions {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin: calc(var(--u) * var(--d-columnsAfterAnnouncement)) 0 0;
+  }
+
+  [data-announcement="false"] .precisions {
+    margin-top: calc(var(--u) * var(--d-columnsAfterSeparator));
+  }
+
+  /* half = pitch / 2 − 10 (deathNoticeCulturalColumns). */
+  .precision {
+    flex: 0 0 calc(var(--u) * (var(--col-half) * 2 + 20));
+  }
+
+  .rowRule {
+    display: none;
+  }
+
+  .columnRule {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: calc(var(--u) * var(--d-ruleTop));
+    bottom: calc(var(--u) * var(--d-ruleBottom));
+    width: max(1px, calc(var(--u) * 2));
+    transform: translateX(-50%);
+    background: var(--ink-rule);
+  }
+
+  .precisionInner,
+  .rowRule + .columnRule + .precisionInner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    min-height: calc(var(--u) * var(--d-columnMinHeight));
+    box-sizing: border-box;
+    margin-top: 0;
+    padding-left: 0;
+  }
+
+  .picto {
+    position: static;
+  }
+
+  .bar {
+    display: none;
+  }
+
+  .precisionText {
+    align-items: center;
+    width: calc(var(--u) * 2 * var(--col-half));
+    text-align: center;
+  }
+
+  .label {
+    margin-top: calc(var(--u) * var(--d-labelTop));
+    max-width: 100%;
+    font-size: max(11px, calc(var(--u) * var(--d-labelSize)));
+    letter-spacing: calc(var(--d-labelTracking) * 1em);
+    padding-left: calc(var(--d-labelTracking) * 1em);
+    text-wrap: balance;
+    /* Opt-in read by useEpureLabelTracking (Desktop only). */
+    --epure-label-fit: 1;
+  }
+
+  .underline {
+    width: calc(var(--u) * 68);
+    margin-top: calc(var(--u) * var(--d-underlineTop));
+  }
+
+  .value {
+    margin-top: calc(var(--u) * var(--d-valueTop));
+    max-width: min(100%, calc(var(--u) * var(--d-valueMax)));
+    font-size: max(15px, calc(var(--u) * var(--d-valueSize)));
+    line-height: var(--d-valueLeading);
+    text-wrap: balance;
+  }
+
+  /* The mockups set the quotation, three lines long, a little smaller and
+   * closer to its underline: it stays clear of the bottom ornament. */
+  [data-field="quote"] .value {
+    margin-top: calc(var(--u) * (var(--d-valueTop) - 7));
+    font-size: max(15px, calc(var(--u) * var(--d-valueSize) * 0.92));
+  }
+}

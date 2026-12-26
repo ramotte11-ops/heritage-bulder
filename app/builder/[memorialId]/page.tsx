@@ -759,6 +759,7 @@ export default async function BuilderMemorialPage({
               content={content}
               skin={resumed.memorial.skin}
               skinVariant={memorialSkinVariant}
+              artisticUniverse={memorialUniverse}
               persist={saveDraftAction.bind(null, access.memorialId)}
             />
           ),

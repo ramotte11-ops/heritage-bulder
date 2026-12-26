@@ -1,4 +1,5 @@
 import type { Language } from "@/config/languages";
+import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
 import type { Skin, SkinVariant } from "@/config/skins";
@@ -111,6 +112,8 @@ export interface AdapterContext {
   /** 13-B.02 — the Hero composition of a cultural identity; absent or null
    * for a universal Hero, whose props stay exactly the same. */
   heroComposition?: HeroComposition | null;
+  /** 13-B.04 — the Avis de décès of the same identity, on the same terms. */
+  deathNoticeComposition?: DeathNoticeComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -210,6 +213,9 @@ function adaptDeathNotice(
     return refuse("contentUnreadable");
   }
 
+  const collection = key === "DeathNoticeEpure" ? "epure" : key === "DeathNoticeV2" ? "intemporel" : null;
+  const composition = context.deathNoticeComposition?.collection === collection ? context.deathNoticeComposition : null;
+
   return {
     ok: true,
     props: {
@@ -218,6 +224,7 @@ function adaptDeathNotice(
       language: context.language,
       skinVariant: context.skinVariant,
       headingLevel: "section",
+      ...(composition ? { composition } : {}),
     },
   };
 }

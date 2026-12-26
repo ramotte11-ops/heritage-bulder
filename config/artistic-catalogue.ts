@@ -11,6 +11,10 @@ import {
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import { resolveSectionRenderer, type RendererKey } from "@/config/memorial-section-renderers";
 import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from "@/config/hero-compositions";
+import {
+  DEATH_NOTICE_COMPOSITIONS,
+  type DeathNoticeComposition,
+} from "@/config/death-notice-compositions";
 import { LOCAL_QUALIFICATION } from "@/config/artistic-qualification";
 
 /**
@@ -287,6 +291,12 @@ export function artisticAmbiance(identity: ArtisticIdentity, wished: SkinVariant
 
 export function heroCompositionOf(identity: ArtisticIdentity): HeroComposition | null {
   return identity.heroComposition === null ? null : HERO_COMPOSITIONS[identity.heroComposition];
+}
+
+/** 13-B.04 — the Avis de décès the same identity brings: no second choice,
+ * no other registry key. Null for a universal identity. */
+export function deathNoticeCompositionOf(identity: ArtisticIdentity): DeathNoticeComposition | null {
+  return identity.heroComposition === null ? null : DEATH_NOTICE_COMPOSITIONS[identity.heroComposition];
 }
 
 /**

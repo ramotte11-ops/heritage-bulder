@@ -15,8 +15,10 @@ import {
   type DeathNoticeV2DesktopTokens,
   type DeathNoticeV2MobileTokens,
 } from "@/config/death-notice-v2-tokens";
+import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import { avisNameSerif, ebGaramond, ebGaramondItalic } from "@/components/builder/fonts";
+import { DeathNoticeCultural } from "../cultural/DeathNoticeCultural";
 import { Branch, Heart, Medallion, ORNAMENT_PALETTES } from "./DeathNoticeV2Ornaments";
 import styles from "./DeathNoticeV2.module.css";
 
@@ -62,6 +64,8 @@ export interface DeathNoticeV2Props {
   /** Comme la V1 : `"page"` → titre `<h1>`, nom `<h2>` ; `"section"` →
    * titre `<h2>`, nom `<h3>`. */
   headingLevel?: "page" | "section";
+  /** 13-B.04 — la composition culturelle ; absente pour l'Avis universel. */
+  composition?: DeathNoticeComposition | null;
 }
 
 const PRECISION_BLOCKS: readonly {
@@ -163,7 +167,11 @@ function renderDateRange(text: string) {
   );
 }
 
-export function DeathNoticeV2({ skinVariant, ...props }: DeathNoticeV2Props) {
+export function DeathNoticeV2({ composition, ...notice }: DeathNoticeV2Props) {
+  return composition ? <DeathNoticeCultural {...notice} composition={composition} /> : <UniversalNotice {...notice} />;
+}
+
+function UniversalNotice({ skinVariant, ...props }: Omit<DeathNoticeV2Props, "composition">) {
   const tokens = DEATH_NOTICE_V2_TOKENS[skinVariant];
   // Chaque variante a ses propres réglages ; aucune ne se rabat sur une
   // autre : sans réglages, rien n'est rendu.

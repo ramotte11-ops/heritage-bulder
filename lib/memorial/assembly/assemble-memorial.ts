@@ -1,6 +1,7 @@
 import {
   artisticAmbiance,
   artisticIdentityOf,
+  deathNoticeCompositionOf,
   heroCompositionOf,
   type ArtisticIdentityId,
 } from "@/config/artistic-catalogue";
@@ -141,6 +142,7 @@ export async function assembleMemorial(
     language,
     resolveMedia: deps.resolveMedia,
     heroComposition: cultural?.identity ? heroCompositionOf(cultural.identity) : null,
+    deathNoticeComposition: cultural?.identity ? deathNoticeCompositionOf(cultural.identity) : null,
   };
 
   const sections: AssembledSection[] = [];

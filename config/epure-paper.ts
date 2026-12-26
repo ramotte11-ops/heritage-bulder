@@ -48,6 +48,24 @@ export interface EpurePaperTokens {
 }
 
 /**
+ * 13-B.04 — a Master whose paper is an illustrated texture: the surface is
+ * one full-width band of that very paper, seamless vertically, in place of
+ * the tone + grain + noise recipe. Same cut line, same fades, same engine.
+ */
+export interface BandPaperFormat {
+  master: { avif: string; webp: string };
+  band: { avif: string; webp: string };
+  canvas: { width: number; height: number };
+  cutY: number;
+  fadePx: number;
+}
+
+export interface BandPaperTokens {
+  mobile: BandPaperFormat;
+  desktop: BandPaperFormat;
+}
+
+/**
  * Font metrics measured in Chromium on the exact files `next/font`
  * serves (fontBoundingBox ascent/descent, em units). They place each text
  * line on the baselines of the contracts: in a line box of height LH, the

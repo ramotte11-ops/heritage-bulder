@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HERO_COMPOSITIONS } from "@/config/hero-compositions";
+import { DEATH_NOTICE_COMPOSITIONS } from "@/config/death-notice-compositions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -182,7 +183,7 @@ describe("rendering: preview = public, and never another Hero", () => {
       const before = await assemble({ skin });
       expect(await assemble({ skin, artisticUniverse: null })).toEqual(before);
       expect(before).not.toHaveProperty("artisticIdentity");
-      expect(before.sections[0].props).not.toHaveProperty("composition");
+      for (const section of before.sections) expect(section.props).not.toHaveProperty("composition");
     }
   });
 
@@ -215,6 +216,8 @@ describe("rendering: preview = public, and never another Hero", () => {
       expect(view.assembled.sections).toEqual(preview.sections);
       expect(html(view.assembled)).toBe(html(preview));
       expect(html(preview)).toContain(HERO_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].inscription!.src);
+      // 13-B.04 — the Avis de décès of the same identity, in both.
+      expect(html(preview)).toContain(`data-composition="${DEATH_NOTICE_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].id}"`);
     }
   });
 

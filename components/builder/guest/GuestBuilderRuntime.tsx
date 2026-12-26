@@ -703,6 +703,7 @@ export function GuestBuilderRuntime({
             content={draft.content}
             skin={guestDraftSkin(draft)}
             skinVariant={shownAmbiance(guestDraftSkin(draft), draft.artisticUniverse, draft.skinVariant)}
+            artisticUniverse={draft.artisticUniverse}
             persist={persist}
             progress={guestHeroStepProgress(draft)}
           />

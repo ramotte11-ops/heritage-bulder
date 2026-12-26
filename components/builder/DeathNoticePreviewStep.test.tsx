@@ -331,3 +331,25 @@ describe("DeathNoticePreviewStep — « Mon parcours » and the way back (correc
     expect(screen.queryByRole("button", { name: "Sommaire" })).toBeNull();
   });
 });
+
+describe("DeathNoticePreviewStep — 13-B.04, the stored universe selects the notice, nothing else does", () => {
+  const show = (over: object) => render(<DeathNoticePreviewStep {...defaultProps()} {...over} />).container;
+
+  it.each(["musulman", "juif", "chretien", "indien", "africain"])("%s: the cultural notice of each collection, no selection offered", (artisticUniverse) => {
+    for (const skin of COLLECTION_IDS) {
+      const container = show({ skin, artisticUniverse });
+      const notice = container.querySelector<HTMLElement>("[data-testid='death-notice-cultural']")!;
+      expect(notice.dataset.collection).toBe(skin);
+      expect(notice.dataset.composition).toContain(artisticUniverse);
+      expect(container.querySelector("fieldset, input[type='radio'], select")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("no universe: the universal notice; an unknown one: unavailable, never replaced", () => {
+    expect(show({ artisticUniverse: null }).querySelector("[data-testid='death-notice-v2']")).not.toBeNull();
+    cleanup();
+    const unknown = show({ artisticUniverse: "inconnu" });
+    expect(unknown.querySelector("[data-testid^='death-notice-']")).toBeNull();
+  });
+});

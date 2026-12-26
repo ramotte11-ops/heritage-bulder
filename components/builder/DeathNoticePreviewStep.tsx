@@ -8,6 +8,7 @@ import type { MemorialContent } from "@/types/memorial";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { translate } from "@/lib/i18n/translate";
 import { resolveSkinRuntime } from "@/lib/memorial/skin-runtime";
+import { artisticIdentityOf, deathNoticeCompositionOf } from "@/config/artistic-catalogue";
 import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
 import { formatHeroDateRange } from "@/lib/memorial/format-hero-date";
 import { readHeroForEditing } from "@/lib/builder/guided-flow/hero-step";
@@ -65,6 +66,10 @@ interface DeathNoticePreviewStepProps {
   /** `memorials.skin_variant` — passed through to the real renderer's own
    * `SkinScope`/asset selection. */
   skinVariant: SkinVariant;
+  /** 13-B.04 — the stored universe (`memorials.artistic_universe`): with the
+   * skin, it selects the cultural notice the published page will show. Absent
+   * or null = universal. */
+  artisticUniverse?: string | null;
   /** A bound Server Action — the same seam every Guided Flow screen uses. */
   persist: DraftSaveTransport;
   /** Optional local-runtime progress. Authenticated callers keep the
@@ -149,6 +154,7 @@ export function DeathNoticePreviewStep({
   content,
   skin,
   skinVariant,
+  artisticUniverse = null,
   persist,
   progress: progressOverride,
 }: DeathNoticePreviewStepProps) {
@@ -179,7 +185,12 @@ export function DeathNoticePreviewStep({
   const progress = progressOverride ?? deathNoticeStepProgress(content);
 
   const skinResolution = resolveSkinRuntime(skin);
-  const renderer = a03Renderer(skinResolution.status === "resolved" ? skinResolution.skin : null);
+  // An unknown universe is unavailable, as on the published page: never
+  // silently the universal notice.
+  const identity = artisticUniverse === null ? null : artisticIdentityOf(skin, artisticUniverse);
+  const known = skinResolution.status === "resolved" && (artisticUniverse === null || identity !== null);
+  const renderer = a03Renderer(known ? skinResolution.skin : null);
+  const composition = identity === null ? null : deathNoticeCompositionOf(identity);
 
   async function handleEditAnnouncement() {
     if (isSubmitting) return;
@@ -363,6 +374,7 @@ export function DeathNoticePreviewStep({
             language={language}
             skinVariant={skinVariant}
             headingLevel="section"
+            composition={composition}
           />
         ) : (
           <DeathNoticeV2
@@ -371,6 +383,7 @@ export function DeathNoticePreviewStep({
             language={language}
             skinVariant={skinVariant}
             headingLevel="section"
+            composition={composition}
           />
         )}
       </TributeScope>
