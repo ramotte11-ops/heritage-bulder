@@ -38,9 +38,12 @@ function dressVars({ ground, title, text, accent, paper, symbol }: LifeStoryShee
   return vars as CSSProperties;
 }
 
-export function LifeStoryChapterText({ matter, title, language, dress, className }: {
-  matter: LifeStoryMatterContent;
+export function LifeStoryChapterText({ matter, title, about = title, language, dress, className }: {
+  matter: Pick<LifeStoryMatterContent, "displayText" | "fullText"> & { id: string };
   title: string;
+  /** What « Lire la suite » announces, when the title alone would not tell
+   * two texts apart (an untitled repère). */
+  about?: string;
   language: Language;
   dress: LifeStorySheetDress;
   /** The Master's own body text. */
@@ -78,7 +81,7 @@ export function LifeStoryChapterText({ matter, title, language, dress, className
         ref={more}
         type="button"
         className={styles.more}
-        aria-label={`${readMore} — ${title}`}
+        aria-label={`${readMore} — ${about}`}
         aria-haspopup="dialog"
         onClick={(event) => setTrigger(event.currentTarget)}
         data-life-story-more={matter.id}

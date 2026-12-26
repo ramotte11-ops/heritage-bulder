@@ -1,6 +1,7 @@
 import type { Language } from "@/config/languages";
 import type { CeremonyComposition } from "@/config/ceremony-compositions";
 import type { LifeStoryComposition } from "@/config/life-story-compositions";
+import type { TraditionsComposition } from "@/config/traditions-compositions";
 import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
@@ -120,6 +121,8 @@ export interface AdapterContext {
   ceremonyComposition?: CeremonyComposition | null;
   /** 13-B.06 — the Récit de vie of the same identity, same terms. */
   lifeStoryComposition?: LifeStoryComposition | null;
+  /** 13-B.07 — the Traditions & repères of the same identity, same terms. */
+  traditionsComposition?: TraditionsComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -389,6 +392,9 @@ function adaptTraditions(
     return refuse("contentUnreadable");
   }
 
+  const collection = key === "TraditionsEpure" ? "epure" : "intemporel";
+  const composition = context.traditionsComposition?.collection === collection ? context.traditionsComposition : null;
+
   return {
     ok: true,
     props: {
@@ -396,6 +402,7 @@ function adaptTraditions(
       language: context.language,
       skinVariant: context.skinVariant,
       headingLevel: "section",
+      ...(composition ? { composition } : {}),
     },
   };
 };

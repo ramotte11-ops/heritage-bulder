@@ -62,7 +62,12 @@ export const RECIT_EPURE_SHEET_DRESS: LifeStorySheetDress = {
   paper: { mobile: epurePaper(RECIT_EPURE_PAPER.mobile), desktop: epurePaper(RECIT_EPURE_PAPER.desktop) },
 };
 
-export function culturalSheetDress(composition: LifeStoryComposition): LifeStorySheetDress {
+/** 13-B.07 — ce qu'une composition culturelle, de quelque rubrique que ce
+ * soit, apporte à son feuillet : son papier, ses encres et son motif. */
+export function compositionSheetDress(
+  composition: Pick<LifeStoryComposition, "id" | "collection" | "paper" | "sprites" | "ground"> & { ink: { title: string; text: string; accent: string } },
+  { cells, ratio }: Pick<NonNullable<LifeStorySheetDress["symbol"]>, "cells" | "ratio">,
+): LifeStorySheetDress {
   const { collection, ink, paper, sprites } = composition;
   const band = ({ band: { avif, webp } }: LifeStoryComposition["paper"]["mobile"]): SheetPaper => ({
     images: `image-set(url(${avif}) type("image/avif"), url(${webp}) type("image/webp"))`,
@@ -70,7 +75,6 @@ export function culturalSheetDress(composition: LifeStoryComposition): LifeStory
     repeat: "repeat",
     blend: "normal",
   });
-  const { mobile, desktop } = LIFE_STORY_CULTURAL_MEASURES[collection];
   return {
     id: composition.id,
     collection,
@@ -79,10 +83,15 @@ export function culturalSheetDress(composition: LifeStoryComposition): LifeStory
     text: ink.text,
     accent: ink.accent,
     paper: { mobile: band(paper.mobile), desktop: band(paper.desktop) },
-    symbol: {
-      ...sprites,
-      cells: { mobile: LIFE_STORY_CELLS[collection].mobile.length, desktop: LIFE_STORY_CELLS[collection].desktop.length },
-      ratio: { mobile: mobile.cell.height / mobile.cell.width, desktop: desktop.cell.height / desktop.cell.width },
-    },
+    symbol: { ...sprites, cells, ratio },
   };
+}
+
+export function culturalSheetDress(composition: LifeStoryComposition): LifeStorySheetDress {
+  const { mobile, desktop } = LIFE_STORY_CULTURAL_MEASURES[composition.collection];
+  const cells = LIFE_STORY_CELLS[composition.collection];
+  return compositionSheetDress(composition, {
+    cells: { mobile: cells.mobile.length, desktop: cells.desktop.length },
+    ratio: { mobile: mobile.cell.height / mobile.cell.width, desktop: desktop.cell.height / desktop.cell.width },
+  });
 }

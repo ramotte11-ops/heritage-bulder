@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { HERO_COMPOSITIONS } from "@/config/hero-compositions";
 import { CEREMONY_COMPOSITIONS } from "@/config/ceremony-compositions";
 import { LIFE_STORY_COMPOSITIONS } from "@/config/life-story-compositions";
+import { TRADITIONS_COMPOSITIONS } from "@/config/traditions-compositions";
 import { DEATH_NOTICE_COMPOSITIONS } from "@/config/death-notice-compositions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -199,7 +200,8 @@ describe("rendering: preview = public, and never another Hero", () => {
   it("the public page draws, element for element, what the private preview showed", async () => {
     const content = fullAnnouncement();
     const HERO = "cc775d61-4412-4e24-a9c3-726fec0995c6";
-    const asPublished = JSON.parse(JSON.stringify(content).replaceAll(FIXTURE_HERO_MEDIA_ID, HERO));
+    const traditions = { entries: [{ id: "t1", origin: "custom", suggestionId: null, title: null, text: "Fleurs blanches, si possible." }] };
+    const asPublished = JSON.parse(JSON.stringify({ ...content, traditions }).replaceAll(FIXTURE_HERO_MEDIA_ID, HERO));
     const url = "https://storage.test/hero";
     for (const universe of ["chretien", "musulman", "juif", "indien", "africain"] as const) for (const skin of ["epure", "intemporel"]) {
       const row = {
@@ -226,6 +228,10 @@ describe("rendering: preview = public, and never another Hero", () => {
       const story = LIFE_STORY_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`];
       expect(html(preview)).toContain(story.sprites.mobile);
       expect(html(preview)).toContain(story.sprites.desktop);
+      // 13-B.07 — and its Traditions & repères, on both formats.
+      const practices = TRADITIONS_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`];
+      expect(html(preview)).toContain(practices.sprites.mobile);
+      expect(html(preview)).toContain(practices.sprites.desktop);
     }
   });
 

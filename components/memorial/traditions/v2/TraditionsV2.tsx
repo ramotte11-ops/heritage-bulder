@@ -10,8 +10,10 @@ import {
   type TraditionsV2DesktopTokens,
   type TraditionsV2MobileTokens,
 } from "@/config/traditions-v2-tokens";
+import type { TraditionsComposition } from "@/config/traditions-compositions";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import { avisNameSerif, ebGaramond, ebGaramondItalic, laBelleAurore, playfairDisplay } from "@/components/builder/fonts";
+import { TraditionsCultural } from "../cultural/TraditionsCultural";
 import { DeckleFilter, HandHeart, LineHeart, LineSprig, OliveSprig } from "./TraditionsV2Ornaments";
 import styles from "./TraditionsV2.module.css";
 
@@ -54,6 +56,9 @@ export interface TraditionsV2Props {
   skinVariant: SkinVariant;
   /** `"page"` → titre `<h1>`, repères `<h2>` ; `"section"` → `<h2>`, `<h3>`. */
   headingLevel?: "page" | "section";
+  /** 13-B.07 — the cultural declination of the memorial's identity; absent:
+   * the universal rubrique, exactly as before. */
+  composition?: TraditionsComposition | null;
 }
 
 const COARSE_NOISE =
@@ -149,7 +154,12 @@ function desktopVars(D: TraditionsV2DesktopTokens): CSSProperties {
   } as CSSProperties;
 }
 
-export function TraditionsV2({ skinVariant, ...props }: TraditionsV2Props) {
+export function TraditionsV2({ composition, ...props }: TraditionsV2Props) {
+  if (composition) return <TraditionsCultural {...props} composition={composition} />;
+  return <TraditionsV2Universal {...props} />;
+}
+
+function TraditionsV2Universal({ skinVariant, ...props }: Omit<TraditionsV2Props, "composition">) {
   const tokens = TRADITIONS_V2_TOKENS[skinVariant];
   // Une variante sans réglages ne se rabat jamais sur une autre.
   if (tokens === null) return null;
@@ -167,7 +177,7 @@ function TraditionsV2Layout({
   variant,
   tokens: T,
   desktop: D,
-}: Omit<TraditionsV2Props, "skinVariant"> & {
+}: Omit<TraditionsV2Props, "composition" | "skinVariant"> & {
   variant: SkinVariant;
   tokens: TraditionsV2MobileTokens;
   desktop: TraditionsV2DesktopTokens | null;

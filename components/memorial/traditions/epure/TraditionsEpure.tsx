@@ -11,8 +11,10 @@ import {
   TRADITIONS_EPURE_PICTO,
   TRADITIONS_EPURE_SPRIGS,
 } from "@/config/traditions-epure-tokens";
+import type { TraditionsComposition } from "@/config/traditions-compositions";
 import { EpurePaper } from "@/components/memorial/epure/EpurePaper";
 import { EPURE_FONT_CLASSES } from "@/components/memorial/epure/epure-text";
+import { TraditionsCultural } from "../cultural/TraditionsCultural";
 import styles from "./TraditionsEpure.module.css";
 
 /**
@@ -35,6 +37,9 @@ export interface TraditionsEpureProps {
   skinVariant: SkinVariant;
   /** `"page"` → title `<h1>`, repères `<h2>`; `"section"` → `<h2>`, `<h3>`. */
   headingLevel?: "page" | "section";
+  /** 13-B.07 — the cultural declination of the memorial's identity; absent:
+   * the universal rubrique, exactly as before. */
+  composition?: TraditionsComposition | null;
 }
 
 function geometryVars(): CSSProperties {
@@ -60,7 +65,12 @@ function Sprig({ kind, className }: { kind: keyof typeof TRADITIONS_EPURE_SPRIGS
   );
 }
 
-export function TraditionsEpure({ traditions, language, headingLevel = "page" }: TraditionsEpureProps) {
+export function TraditionsEpure({ composition, ...props }: TraditionsEpureProps) {
+  if (composition) return <TraditionsCultural {...props} composition={composition} />;
+  return <TraditionsEpureUniversal {...props} />;
+}
+
+function TraditionsEpureUniversal({ traditions, language, headingLevel = "page" }: Omit<TraditionsEpureProps, "composition">) {
   const TitleTag = headingLevel === "section" ? "h2" : "h1";
   const EntryTitleTag = headingLevel === "section" ? "h3" : "h2";
   const entries = traditions.entries;
