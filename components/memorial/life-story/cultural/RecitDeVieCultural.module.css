@@ -41,6 +41,7 @@
   --numberX: var(--m-numberX);
   --numberTop: var(--m-numberTop);
   --rule: var(--m-rule);
+  --ruleStart: var(--m-ruleStart);
   --text: var(--m-text);
   --textMax: var(--m-textMax);
   --lastMax: var(--m-lastMax);
@@ -51,12 +52,18 @@
   --ruleBottom: var(--m-ruleBottom);
   --dividerTop: var(--m-dividerTop);
   --dividerBottom: var(--m-dividerBottom);
+  --chapterMin: var(--m-chapterMin);
   --swashX: var(--m-swashX);
   --swashY: var(--m-swashY);
   --foot: var(--m-foot);
   --cellWidth: var(--m-cellWidth);
   --cellHeight: var(--m-cellHeight);
+  --cells: var(--m-cells);
   --sprite: var(--m-sprite);
+  --ink-title: var(--m-ink-title);
+  --ink-text: var(--m-ink-text);
+  --ink-number: var(--m-ink-number);
+  --ink-accent: var(--m-ink-accent);
 
   display: flex;
   flex-direction: column;
@@ -103,7 +110,9 @@
   position: absolute;
   top: calc(var(--u) * var(--titleRuleTop));
   right: calc(100% + var(--u) * var(--titleRuleGap));
-  width: calc(var(--u) * var(--titleRuleWidth));
+  /* Shorter beside a long title on a small screen, never past the paper
+   * (100%: the title; 100cqw: the paper). */
+  width: clamp(0px, (100cqw - 100%) / 2 - var(--u) * (var(--titleRuleGap) + 20), var(--u) * var(--titleRuleWidth));
   height: max(1px, calc(var(--u) * 2.5));
   background: var(--ink-accent);
 }
@@ -180,6 +189,7 @@
 
 .chapter {
   position: relative;
+  min-height: calc(var(--u) * var(--chapterMin));
 }
 
 .swash {
@@ -204,7 +214,7 @@
 
 .rule {
   position: absolute;
-  top: 0;
+  top: calc(var(--u) * var(--ruleStart));
   bottom: calc(var(--u) * var(--ruleBottom));
   left: calc(var(--u) * (var(--rule) - 1));
   width: max(1px, calc(var(--u) * 2));
@@ -288,6 +298,7 @@
     --numberX: var(--d-numberX);
     --numberTop: var(--d-numberTop);
     --rule: var(--d-rule);
+    --ruleStart: var(--d-ruleStart);
     --text: var(--d-text);
     --textMax: var(--d-textMax);
     --lastMax: var(--d-lastMax);
@@ -298,12 +309,18 @@
     --ruleBottom: var(--d-ruleBottom);
     --dividerTop: var(--d-dividerTop);
     --dividerBottom: var(--d-dividerBottom);
+    --chapterMin: var(--d-chapterMin);
     --swashX: var(--d-swashX);
     --swashY: var(--d-swashY);
     --foot: var(--d-foot);
     --cellWidth: var(--d-cellWidth);
     --cellHeight: var(--d-cellHeight);
+    --cells: var(--d-cells);
     --sprite: var(--d-sprite);
+    --ink-title: var(--d-ink-title);
+    --ink-text: var(--d-ink-text);
+    --ink-number: var(--d-ink-number);
+    --ink-accent: var(--d-ink-accent);
   }
 
   .title {
@@ -324,6 +341,11 @@
   }
 
   .divider {
+    display: none;
+  }
+
+  /* The Épure Desktop mock-ups draw their numbers bare. */
+  [data-collection="epure"] .swash {
     display: none;
   }
 

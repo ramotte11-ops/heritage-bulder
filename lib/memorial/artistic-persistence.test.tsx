@@ -222,9 +222,10 @@ describe("rendering: preview = public, and never another Hero", () => {
       expect(html(preview)).toContain(`data-composition="${DEATH_NOTICE_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].id}"`);
       // 13-B.05 — and its Cérémonie, with its own ornaments.
       expect(html(preview)).toContain(CEREMONY_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].sprites.mobile);
-      // 13-B.06 — and its Récit de vie; the universal one while a composition awaits its Mobile Master.
+      // 13-B.06 — and its Récit de vie, on both formats.
       const story = LIFE_STORY_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`];
-      expect(html(preview).includes(story.sprites.desktop)).toBe(story.awaiting === undefined);
+      expect(html(preview)).toContain(story.sprites.mobile);
+      expect(html(preview)).toContain(story.sprites.desktop);
     }
   });
 

@@ -12,7 +12,7 @@ import type { BandPaperTokens } from "@/config/epure-paper";
  */
 
 /** The separator's cultural motif, then the brushstroke under the numbers
- * (Intemporel only: Épure draws its numbers bare). */
+ * (Intemporel, and Épure on Mobile only: its Desktop numbers are bare). */
 export type LifeStoryCell = "symbol" | "swash";
 
 export interface LifeStoryInk {
@@ -32,9 +32,8 @@ interface Base {
   /** The band's mean tone: under the reading sheet before any image. */
   ground: string;
   ink: LifeStoryInk;
-  /** A format whose mock-up has not been received: the composition is not
-   * served (`lifeStoryCompositionOf`), the universal Récit stays. */
-  awaiting?: "mobile";
+  /** Where the Mobile mock-up draws with other metals than the Desktop one. */
+  mobileInk?: LifeStoryInk;
 }
 
 export interface LifeStoryIntemporelComposition extends Base {

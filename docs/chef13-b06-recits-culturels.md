@@ -6,15 +6,16 @@ au stade `pilot`.
 
 ## 1. État des compositions
 
-| Collection | Mobile | Desktop | Servie |
-|---|---|---|---|
-| Intemporel Light (5 univers) | fabriquée | fabriquée | oui, dès l'ouverture de l'identité |
-| Épure Dark (5 univers) | **maquettes non reçues** | fabriquée | **non** (`awaiting: "mobile"`) |
+| Collection | Mobile | Desktop |
+|---|---|---|
+| Intemporel Light (5 univers) | fabriquée | fabriquée |
+| Épure Dark (5 univers) | fabriquée | fabriquée |
 
-Tant que les maquettes Mobile Épure manquent, ces cinq identités montrent le
-Récit Épure universel sur les deux formats, jamais une moitié de composition. À
-leur réception : fabriquer, enregistrer les fichiers, calibrer
-`LIFE_STORY_CULTURAL_MEASURES.epure.mobile` (provisoire), retirer `awaiting`.
+Les vingt compositions sont liées à leur identité, et servies dès l'ouverture de
+celle-ci. Les maquettes Épure Mobile portent un trait sous les numéros et des
+métaux plus profonds que leurs maquettes Desktop : `LIFE_STORY_CELLS` et
+`mobileInk` gardent cette différence. Un chapitre très court laisse toujours sa
+place au trait (`minDivider`).
 
 ## 2. Règle rédactionnelle (toutes collections, tous univers, sans distinction Gratuit/Premium)
 

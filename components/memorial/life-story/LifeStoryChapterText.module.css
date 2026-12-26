@@ -44,6 +44,7 @@
   --blend: var(--m-blend);
   --symbol: var(--m-symbol);
   --ratio: var(--m-ratio);
+  --cells: var(--m-cells);
   position: fixed;
   inset: 0;
   margin: auto;
@@ -76,6 +77,7 @@
     --blend: var(--d-blend);
     --symbol: var(--d-symbol);
     --ratio: var(--d-ratio);
+    --cells: var(--d-cells);
   }
 }
 

@@ -48,6 +48,7 @@ describe("registry", () => {
       expect(composition.id).toBe(entry.id);
       expect(composition.collection).toBe(entry.collection);
       expect(composition.variant).toBe(entry.collection === "epure" ? "dark" : "light");
+      expect(new Set(resources(composition)).size).toBe(10);
       for (const src of resources(composition)) {
         expect(src).toContain(`-${entry.collection}-${entry.universe}-recit-`);
         expect(existsSync(join(process.cwd(), "public", src)), src).toBe(true);
@@ -57,10 +58,10 @@ describe("registry", () => {
       for (const [key, value] of Object.entries(lifeStoryCulturalVars(collection))) expect(Number.isFinite(value), key).toBe(true);
   });
 
-  it("never served without both formats, nor to a universal tribute", () => {
+  it("served to its own identity, never to a universal tribute", () => {
     for (const entry of ARTISTIC_CATALOGUE) {
       const composition: LifeStoryComposition | undefined = LIFE_STORY_COMPOSITIONS[entry.id as Id];
-      expect(lifeStoryCompositionOf(artisticIdentity(entry.id))).toBe(composition && !composition.awaiting ? composition : null);
+      expect(lifeStoryCompositionOf(artisticIdentity(entry.id))).toBe(composition ?? null);
     }
   });
 });

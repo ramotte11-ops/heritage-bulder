@@ -33,7 +33,7 @@ function dressVars({ ground, title, text, accent, paper, symbol }: LifeStoryShee
   for (const [prefix, format] of [["m", "mobile"], ["d", "desktop"]] as const) {
     const { images, sizes, repeat, blend } = paper[format];
     Object.assign(vars, { [`--${prefix}-images`]: images, [`--${prefix}-sizes`]: sizes, [`--${prefix}-repeat`]: repeat, [`--${prefix}-blend`]: blend });
-    if (symbol) Object.assign(vars, { [`--${prefix}-symbol`]: `url(${symbol[format]})`, [`--${prefix}-ratio`]: symbol.ratio[format], "--cells": symbol.cells });
+    if (symbol) Object.assign(vars, { [`--${prefix}-symbol`]: `url(${symbol[format]})`, [`--${prefix}-ratio`]: symbol.ratio[format], [`--${prefix}-cells`]: symbol.cells[format] });
   }
   return vars as CSSProperties;
 }

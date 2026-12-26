@@ -8,6 +8,7 @@ import {
   lifeStoryCulturalVars,
   type LifeStoryCell,
   type LifeStoryComposition,
+  type LifeStoryInk,
 } from "@/config/life-story-compositions";
 import { translate } from "@/lib/i18n/translate";
 import { LIFE_STORY_CHAPTER_TITLE_KEY, lifeStoryIntroduction, resolveLifeStoryContent } from "@/lib/memorial/life-story-content";
@@ -32,28 +33,28 @@ const GEOMETRY: Readonly<Record<Collection, Record<string, number>>> = {
   epure: lifeStoryCulturalVars("epure"),
 };
 
-/** Decoration only; nothing where the collection has no such cell. */
+/** Decoration only; a format without that cell hides it (style sheet). */
 function Ornament({ name, collection, className }: { name: LifeStoryCell; collection: Collection; className: string }) {
-  const cell = LIFE_STORY_CELLS[collection].indexOf(name);
-  if (cell < 0) return null;
+  const cell = LIFE_STORY_CELLS[collection].mobile.indexOf(name);
   return <span className={`${styles.ornament} ${className}`} style={{ "--cell": cell } as CSSProperties} data-ornament={name} aria-hidden="true" />;
 }
+
+const inkVars = (prefix: "m" | "d", ink: LifeStoryInk) =>
+  Object.fromEntries(Object.entries(ink).map(([key, value]) => [`--${prefix}-ink-${key}`, value]));
 
 export function RecitDeVieCultural({ content, language, composition }: {
   content: MemorialContent;
   language: Language;
   composition: LifeStoryComposition;
 }) {
-  const { collection, ink, sprites } = composition;
+  const { collection, ink, mobileInk = ink, sprites } = composition;
   const dress = culturalSheetDress(composition);
   const geometry = {
     ...GEOMETRY[collection],
     "--m-sprite": `url(${sprites.mobile})`,
     "--d-sprite": `url(${sprites.desktop})`,
-    "--ink-title": ink.title,
-    "--ink-text": ink.text,
-    "--ink-number": ink.number,
-    "--ink-accent": ink.accent,
+    ...inkVars("m", mobileInk),
+    ...inkVars("d", ink),
   } as CSSProperties;
 
   return (

@@ -27,7 +27,7 @@ export interface LifeStorySheetDress {
   accent: string;
   paper: { mobile: SheetPaper; desktop: SheetPaper };
   /** Le motif culturel (première cellule du sprite de la composition). */
-  symbol?: { mobile: string; desktop: string; cells: number; ratio: { mobile: number; desktop: number } };
+  symbol?: { mobile: string; desktop: string; cells: { mobile: number; desktop: number }; ratio: { mobile: number; desktop: number } };
 }
 
 const v2 = (artwork: RecitV2Artwork, T: RecitV2MobileArtworkTokens, ground: string): LifeStorySheetDress => {
@@ -81,7 +81,7 @@ export function culturalSheetDress(composition: LifeStoryComposition): LifeStory
     paper: { mobile: band(paper.mobile), desktop: band(paper.desktop) },
     symbol: {
       ...sprites,
-      cells: LIFE_STORY_CELLS[collection].length,
+      cells: { mobile: LIFE_STORY_CELLS[collection].mobile.length, desktop: LIFE_STORY_CELLS[collection].desktop.length },
       ratio: { mobile: mobile.cell.height / mobile.cell.width, desktop: desktop.cell.height / desktop.cell.width },
     },
   };

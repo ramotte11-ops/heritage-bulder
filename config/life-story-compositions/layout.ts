@@ -8,18 +8,15 @@ import type { LifeStoryCell } from "./types";
  * Desktop 1671 × 941). Baselines are given as measured and turned into box
  * margins with the fonts' own metrics, like the universal Récit. Nothing is
  * ever reduced to fit: the paper follows the text.
- *
- * Épure Mobile: its five mock-ups are still awaited; its set is provisional
- * and never served (`awaiting` in the compositions).
  */
 
 type Format = "mobile" | "desktop";
 type Collection = "intemporel" | "epure";
 type Size = "title" | "intro" | "number" | "chapter" | "body";
 
-export const LIFE_STORY_CELLS: Readonly<Record<Collection, readonly LifeStoryCell[]>> = {
-  intemporel: ["symbol", "swash"],
-  epure: ["symbol"],
+export const LIFE_STORY_CELLS: Readonly<Record<Collection, Readonly<Record<Format, readonly LifeStoryCell[]>>>> = {
+  intemporel: { mobile: ["symbol", "swash"], desktop: ["symbol", "swash"] },
+  epure: { mobile: ["symbol", "swash"], desktop: ["symbol"] },
 };
 
 interface Measures {
@@ -47,7 +44,8 @@ interface Measures {
   text: number;
   textMax: number;
   lastMax: number;
-  /** Baselines from the top of the chapter (the top of its rule). */
+  /** Top of the vertical rule, then baselines, from the top of the chapter. */
+  ruleStart?: number;
   number: number;
   chapter: number;
   /** Last title baseline → underline → first body baseline. */
@@ -59,6 +57,9 @@ interface Measures {
   ruleEnd: number;
   toDivider: number;
   fromDivider: number;
+  /** The divider never rises above this, from the top of the chapter: a
+   * one-word text leaves the brushstroke its room. */
+  minDivider?: number;
   /** Centre of the brushstroke cell, from the number's centre and baseline. */
   swash: readonly [number, number];
   /** Last body baseline → bottom of the canvas, on the mock-up. */
@@ -133,34 +134,36 @@ export const LIFE_STORY_CULTURAL_MEASURES: Readonly<Record<Collection, Readonly<
   },
   epure: {
     mobile: {
-      sizes: { title: 84, intro: 37, number: 104, chapter: 54, body: 37 },
-      leading: { intro: 46, chapter: 53, body: 45 },
-      tracking: { title: 0.05, intro: 0.02, body: 0.02 },
-      titleRule: { width: 0, gap: 0, y: 0 },
-      title: 240,
-      intro: 330,
-      introMax: 640,
-      toSeparator: 62,
-      separator: { rule: 208, gap: 92 },
-      toChapters: 60,
-      left: 110,
-      columns: [740, 0, 0],
-      numberX: 76,
-      rule: 179,
-      text: 222,
-      textMax: 480,
-      lastMax: 480,
-      number: 106,
-      chapter: 43,
-      toAccent: 30,
-      accent: 82,
-      toBody: 48,
-      ruleEnd: 6,
-      toDivider: 42,
-      fromDivider: 36,
-      swash: [0, 0],
-      foot: 280,
-      cell: { width: 170, height: 110 },
+      sizes: { title: 79.5, intro: 39, number: 124, chapter: 57, body: 39 },
+      leading: { intro: 41, chapter: 50.5, body: 43.5 },
+      tracking: { title: 0.05, intro: 0.02, body: 0.05 },
+      titleRule: { width: 78, gap: 30, y: 284 },
+      title: 310,
+      intro: 371,
+      introMax: 732,
+      toSeparator: 53,
+      separator: { rule: 217, gap: 100 },
+      toChapters: 57,
+      left: 90,
+      columns: [761, 0, 0],
+      numberX: 119,
+      rule: 231,
+      text: 280,
+      textMax: 478,
+      lastMax: 478,
+      ruleStart: 12,
+      number: 113,
+      chapter: 36,
+      toAccent: 25,
+      accent: 84,
+      toBody: 43,
+      ruleEnd: 2,
+      toDivider: 36,
+      fromDivider: 18,
+      minDivider: 199,
+      swash: [13, 29],
+      foot: 342,
+      cell: { width: 180, height: 120 },
     },
     desktop: {
       sizes: { title: 82.5, intro: 34.4, number: 104, chapter: 49, body: 35 },
@@ -198,7 +201,7 @@ export const LIFE_STORY_CULTURAL_MEASURES: Readonly<Record<Collection, Readonly<
 const r2 = (value: number) => Math.round(value * 100) / 100;
 const line = (size: number, lineHeight = size): EpureLine => ({ font: "garamond", size, lineHeight });
 
-function sheetVars(m: Measures) {
+function sheetVars(m: Measures, cells: number) {
   const { sizes: s, leading: l } = m;
   const title = line(s.title);
   const intro = line(s.intro, l.intro);
@@ -233,6 +236,7 @@ function sheetVars(m: Measures) {
     numberX: m.numberX,
     numberTop: r2(m.number - baselineFromTop(line(s.number))),
     rule: m.rule,
+    ruleStart: m.ruleStart ?? 0,
     text: m.text,
     textMax: m.textMax,
     lastMax: m.lastMax,
@@ -243,9 +247,11 @@ function sheetVars(m: Measures) {
     ruleBottom: r2(baselineToBottom(body) - m.ruleEnd),
     dividerTop: marginToEdge(body, m.toDivider),
     dividerBottom: m.fromDivider,
+    chapterMin: m.minDivider === undefined ? 0 : r2(m.minDivider - marginToEdge(body, m.toDivider)),
     swashX: m.numberX + m.swash[0],
     swashY: m.number + m.swash[1],
     foot: r2(m.foot - baselineToBottom(body)),
+    cells,
     cellWidth: m.cell.width,
     cellHeight: m.cell.height,
   };
@@ -257,5 +263,6 @@ const prefixed = (prefix: "m" | "d", vars: Record<string, number>) =>
 /** `--m-*` and `--d-*` custom properties read by the one style sheet. */
 export function lifeStoryCulturalVars(collection: Collection): Record<string, number> {
   const { mobile, desktop } = LIFE_STORY_CULTURAL_MEASURES[collection];
-  return { ...prefixed("m", sheetVars(mobile)), ...prefixed("d", sheetVars(desktop)), "--cells": LIFE_STORY_CELLS[collection].length };
+  const cells = LIFE_STORY_CELLS[collection];
+  return { ...prefixed("m", sheetVars(mobile, cells.mobile.length)), ...prefixed("d", sheetVars(desktop, cells.desktop.length)) };
 }

@@ -15,10 +15,11 @@ type Asset = { src: string };
 /** Master and band (AVIF first), then the ornament sprite. */
 type Images = readonly [masterAvif: Asset, master: Asset, bandAvif: Asset, band: Asset, pictos: Asset];
 
-interface Own<Mobile> {
-  images: readonly [mobile: Mobile, desktop: Images];
+interface Own {
+  images: readonly [mobile: Images, desktop: Images];
   ground: string;
   ink: LifeStoryInk;
+  mobileInk?: LifeStoryInk;
 }
 
 const FADE = 40;
@@ -34,7 +35,7 @@ function paper(mobile: Images, desktop: Images): BandPaperTokens {
   };
 }
 
-const intemporel = (universe: string, { images: [mobile, desktop], ground, ink }: Own<Images>): LifeStoryIntemporelComposition => ({
+const intemporel = (universe: string, { images: [mobile, desktop], ground, ink }: Own): LifeStoryIntemporelComposition => ({
   id: `intemporel-${universe}`,
   collection: "intemporel",
   variant: "light",
@@ -44,17 +45,15 @@ const intemporel = (universe: string, { images: [mobile, desktop], ground, ink }
   ink,
 });
 
-/** `null`: the Mobile mock-up is awaited. The Desktop files stand in for it
- * so that the entry is complete, and `awaiting` keeps it from being served. */
-const epure = (universe: string, { images: [mobile, desktop], ground, ink }: Own<Images | null>): LifeStoryEpureComposition => ({
+const epure = (universe: string, { images: [mobile, desktop], ground, ink, mobileInk }: Own): LifeStoryEpureComposition => ({
   id: `epure-${universe}`,
   collection: "epure",
   variant: "dark",
-  paper: paper(mobile ?? desktop, desktop),
-  sprites: { mobile: (mobile ?? desktop)[4].src, desktop: desktop[4].src },
+  paper: paper(mobile, desktop),
+  sprites: { mobile: mobile[4].src, desktop: desktop[4].src },
   ground,
   ink,
-  ...(mobile === null ? { awaiting: "mobile" as const } : {}),
+  mobileInk,
 });
 
 export const LIFE_STORY_COMPOSITIONS = {
@@ -68,11 +67,12 @@ export const LIFE_STORY_COMPOSITIONS = {
   }),
   "epure-musulman": epure("musulman", {
     images: [
-      null,
+      [F.musulmanRecitEpureMobileMasterAvif, F.musulmanRecitEpureMobileMaster, F.musulmanRecitEpureMobileBandAvif, F.musulmanRecitEpureMobileBand, F.musulmanRecitEpureMobilePictos],
       [F.musulmanRecitEpureDesktopMasterAvif, F.musulmanRecitEpureDesktopMaster, F.musulmanRecitEpureDesktopBandAvif, F.musulmanRecitEpureDesktopBand, F.musulmanRecitEpureDesktopPictos],
     ],
     ground: "#022315",
     ink: { title: "#F7F4E5", text: "#E5ECE1", number: "#E8BF80", accent: "#E3B670" },
+    mobileInk: { title: "#FDFDF2", text: "#FAFFFA", number: "#F7D98F", accent: "#FBD98A" },
   }),
   "intemporel-chretien": intemporel("chretien", {
     images: [
@@ -84,11 +84,12 @@ export const LIFE_STORY_COMPOSITIONS = {
   }),
   "epure-chretien": epure("chretien", {
     images: [
-      null,
+      [F.chretienRecitEpureMobileMasterAvif, F.chretienRecitEpureMobileMaster, F.chretienRecitEpureMobileBandAvif, F.chretienRecitEpureMobileBand, F.chretienRecitEpureMobilePictos],
       [F.chretienRecitEpureDesktopMasterAvif, F.chretienRecitEpureDesktopMaster, F.chretienRecitEpureDesktopBandAvif, F.chretienRecitEpureDesktopBand, F.chretienRecitEpureDesktopPictos],
     ],
     ground: "#3B194D",
     ink: { title: "#EFD8CB", text: "#E9D5D8", number: "#B9897A", accent: "#B08474" },
+    mobileInk: { title: "#EFDBCD", text: "#ECDAD3", number: "#936C60", accent: "#936D60" },
   }),
   "intemporel-juif": intemporel("juif", {
     images: [
@@ -100,11 +101,12 @@ export const LIFE_STORY_COMPOSITIONS = {
   }),
   "epure-juif": epure("juif", {
     images: [
-      null,
+      [F.juifRecitEpureMobileMasterAvif, F.juifRecitEpureMobileMaster, F.juifRecitEpureMobileBandAvif, F.juifRecitEpureMobileBand, F.juifRecitEpureMobilePictos],
       [F.juifRecitEpureDesktopMasterAvif, F.juifRecitEpureDesktopMaster, F.juifRecitEpureDesktopBandAvif, F.juifRecitEpureDesktopBand, F.juifRecitEpureDesktopPictos],
     ],
     ground: "#012049",
     ink: { title: "#E8DCCD", text: "#DAD7D6", number: "#B8937C", accent: "#A98A7A" },
+    mobileInk: { title: "#ECDAC1", text: "#E5D6C6", number: "#A97C56", accent: "#A47C5B" },
   }),
   "intemporel-indien": intemporel("indien", {
     images: [
@@ -116,11 +118,12 @@ export const LIFE_STORY_COMPOSITIONS = {
   }),
   "epure-indien": epure("indien", {
     images: [
-      null,
+      [F.indienRecitEpureMobileMasterAvif, F.indienRecitEpureMobileMaster, F.indienRecitEpureMobileBandAvif, F.indienRecitEpureMobileBand, F.indienRecitEpureMobilePictos],
       [F.indienRecitEpureDesktopMasterAvif, F.indienRecitEpureDesktopMaster, F.indienRecitEpureDesktopBandAvif, F.indienRecitEpureDesktopBand, F.indienRecitEpureDesktopPictos],
     ],
     ground: "#3A0C19",
     ink: { title: "#F8E3CF", text: "#EED5CB", number: "#CF8A6A", accent: "#BF7A62" },
+    mobileInk: { title: "#F6E1D0", text: "#F4DBD0", number: "#A46C4E", accent: "#A96C57" },
   }),
   "intemporel-africain": intemporel("africain", {
     images: [
@@ -132,10 +135,11 @@ export const LIFE_STORY_COMPOSITIONS = {
   }),
   "epure-africain": epure("africain", {
     images: [
-      null,
+      [F.africainRecitEpureMobileMasterAvif, F.africainRecitEpureMobileMaster, F.africainRecitEpureMobileBandAvif, F.africainRecitEpureMobileBand, F.africainRecitEpureMobilePictos],
       [F.africainRecitEpureDesktopMasterAvif, F.africainRecitEpureDesktopMaster, F.africainRecitEpureDesktopBandAvif, F.africainRecitEpureDesktopBand, F.africainRecitEpureDesktopPictos],
     ],
     ground: "#792304",
     ink: { title: "#FCE1BE", text: "#FAD8BA", number: "#F0955A", accent: "#E58548" },
+    mobileInk: { title: "#FBE5C3", text: "#FBE1C3", number: "#E17A3F", accent: "#E27A42" },
   }),
 } as const;

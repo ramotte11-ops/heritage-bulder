@@ -9,7 +9,6 @@ import { RecitDeVieV2 } from "@/components/memorial/life-story/v2/RecitDeVieV2";
 /**
  * 13-B.06 — bench of the Récits de vie (development only: `page.dev.tsx` is
  * not a page in a build). Texts come from the address, nothing is stored.
- * Compositions awaiting a format are shown here, and nowhere else.
  */
 export default async function PiloteRecits({
   searchParams,
