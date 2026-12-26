@@ -11,7 +11,13 @@
 #      microsecondes, restauration, suppression, C4, courses Stripe/HH1.
 #   4. Suite TypeScript lib/premium-journal/sql-integration.test.ts : les
 #      adaptateurs et décorateurs du raccordement contre ce moteur, avec le
-#      vrai client @netlify/blobs sur le banc local.
+#      vrai client @netlify/blobs sur le banc local. Dans la même exécution,
+#      les suites HH1 (lib/entitlement/hh1-*.test.ts), qui créent chacune leur
+#      propre grappe jetable à partir des mêmes binaires.
+#   5. Contrôle du rapport : aucun test ignoré, effectif minimal par suite.
+#
+# Exécuté par la CI (job « PostgreSQL jetable »). Toute indisponibilité du
+# moteur, migration en échec ou test ignoré sort en erreur.
 #
 # Usage : scripts/db/premium-journal-integration.sh   (en root ou en utilisateur courant)
 set -euo pipefail
@@ -72,5 +78,12 @@ $PSQL -d postgres -c "create database heritage_s2_pristine template $DB_NAME;"
 cd "$REPO_ROOT"
 export HERITAGE_S2_PG_SOCKET="$SOCKET_DIR" HERITAGE_S2_PG_DB="$DB_NAME"
 if [ "$#" -gt 0 ]; then "$@"; exit $?; fi   # diagnostic local : commande à la place de la suite
-npx vitest run lib/premium-journal/sql-integration.test.ts
+mkdir -p "$WORK/tests"
+if [ "$(id -u)" -eq 0 ]; then chown postgres "$WORK/tests"; fi
+# initdb refuse root : les suites HH1 tournent sous le même utilisateur que la grappe
+# (configLoader=native : aucun fichier temporaire écrit dans node_modules).
+as_pg "HH1_TEST_PG_BIN='$PG_BINDIR' PATH='$PATH' \
+  npx vitest run --configLoader=native --allowOnly=false --testTimeout=60000 --reporter=default --reporter=json --outputFile.json='$WORK/tests/report.json' \
+  lib/premium-journal/sql-integration.test.ts lib/entitlement/hh1-durability.test.ts lib/entitlement/hh1-redeem.test.ts"
+node scripts/ci/test-report-guard.mjs sql "$WORK/tests/report.json"
 echo "S2 RACCORDEMENT — QUALIFICATION SQL PASSED"
