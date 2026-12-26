@@ -19,7 +19,7 @@ import {
 } from "@/config/hero-epure-tokens";
 import type { HeroEpureComposition } from "@/config/hero-compositions";
 import { SkinScope } from "@/components/memorial/SkinScope";
-import { ebGaramondItalic, inter, offeringsMediumSerif, playfairDisplay } from "@/components/builder/fonts";
+import { ebGaramondItalic, inter, playfairDisplay } from "@/components/builder/fonts";
 import { formatHeroDate } from "@/lib/memorial/format-hero-date";
 import { translate } from "@/lib/i18n/translate";
 import {
@@ -123,7 +123,6 @@ function compositionVars(composition: HeroEpureComposition, format: HeroEpureFor
   const f = composition[format];
   return {
     "--hc-ink": composition.ink,
-    "--hc-weight": composition.textWeight,
     "--hc-name-font": composition.fonts.name,
     "--hc-dates-font": composition.fonts.dates,
     "--hc-phrase-font": composition.fonts.phrase,
@@ -329,7 +328,7 @@ export function HeroEpure({ hero, photo, language, composition = null }: HeroEpu
           <img src={assets[format].lineart[1]} alt="" className={styles.fill} draggable={false} />
         </picture>
         {composition !== null && composition.inscription !== null && (
-          <CulturalInscriptionLayer inscription={composition.inscription} box={composition[format].inscriptionBox} />
+          <CulturalInscriptionLayer inscription={composition.inscription} ink={composition.inscriptionInk} box={composition[format].inscriptionBox} />
         )}
         <div className={composition === null ? styles.text : `${styles.text} ${composed.text}`} data-hero-epure-phrase-present={phrase !== null ? "true" : "false"} aria-hidden="true">
           <p
@@ -361,7 +360,7 @@ export function HeroEpure({ hero, photo, language, composition = null }: HeroEpu
   return (
     <SkinScope skin="epure" skinVariant="light">
       <section
-        className={`${styles.hero} ${playfairDisplay.variable} ${inter.variable} ${ebGaramondItalic.variable}${composition === null ? "" : ` ${offeringsMediumSerif.variable}`}`}
+        className={`${styles.hero} ${playfairDisplay.variable} ${inter.variable} ${ebGaramondItalic.variable}`}
         aria-label={name !== "" ? name : translate(language, "hero.photoAlt")}
         data-hero-renderer="epure"
         data-hero-composition={composition?.id}

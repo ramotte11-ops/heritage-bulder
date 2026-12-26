@@ -7,10 +7,19 @@ import type { HeroContent, HeroCrop } from "@/types/hero";
 import type { MemorialContent } from "@/types/memorial";
 import { ACCESS_LEVELS } from "@/config/access-levels";
 import type { ArtisticIdentityId } from "@/config/artistic-catalogue";
+import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import { HERO_COMPOSITIONS } from "@/config/hero-compositions";
 import { HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME } from "@/config/hero-intemporel-tokens";
 import { assembleMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import { FIXTURE_READ_URL, fullAnnouncement, recordingResolver } from "@/lib/memorial/assembly/test-fixtures";
+import {
+  cancelArtisticTrial,
+  resolveArtisticConfirmation,
+  shownVariant,
+  startArtisticTrial,
+  tryArtisticIdentity,
+  type ArtisticTrial,
+} from "@/lib/memorial/artistic-trial";
 import { computePublicationPreview } from "@/lib/memorial/publication-preview";
 import { HERO_CROP_PROFILES, resolveHeroCropGeometry } from "@/lib/memorial/hero-crop-geometry";
 
@@ -112,18 +121,22 @@ describe("13-B.01 — pilot compositions", () => {
     for (const src of sources.filter((value) => value.startsWith("/assets/"))) expect(src).toContain("musulman");
   });
 
-  it("each inscription is an independent image with its exact text, replaceable by configuration", () => {
-    for (const composition of Object.values(HERO_COMPOSITIONS)) {
+  it("the calligraphy is one shared vector layer, recoloured by each composition", () => {
+    const inks = Object.values(HERO_COMPOSITIONS).map((composition) => {
       const { container } = show(composition.id as ArtisticIdentityId);
-      const layers = container.querySelectorAll("[data-hero-inscription='provisional']");
+      const layers = [...container.querySelectorAll<SVGElement>("svg[data-hero-inscription='provisional']")];
       expect(layers).toHaveLength(2); // one per format, one displayed at a time
       for (const layer of layers) {
-        expect(layer.getAttribute("src")).toBe(composition.inscription!.src);
-        expect(layer.getAttribute("alt")).toBe(composition.inscription!.text);
+        expect(layer.getAttribute("role")).toBe("img");
+        expect(layer.getAttribute("aria-label")).toBe("سَلَامٌ قَوْلًا مِنْ رَبٍّ رَحِيمٍ");
         expect(layer.getAttribute("lang")).toBe("ar");
+        expect(layer.querySelector("use")?.getAttribute("href")).toBe(`${DECOR_FINGERPRINTS.musulmanInscription.src}#inscription`);
       }
+      const ink = layers[0].style.color;
       cleanup();
-    }
+      return ink;
+    });
+    expect(new Set(inks).size).toBe(2);
     const bare = { ...HERO_COMPOSITIONS["epure-musulman"], inscription: null };
     const { container } = render(<HeroEpure hero={HERO} photo={PHOTO} language="fr" composition={bare} />);
     expect(container.querySelector("[data-hero-inscription]")).toBeNull();
@@ -173,6 +186,35 @@ describe("13-B.01 — one crop per collection, shared by its universes", () => {
     const { logicalRasterPx } = HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME;
     expect(logicalRasterPx.width / logicalRasterPx.height).toBe(4 / 5);
     expect(HERO_COMPOSITIONS["intemporel-musulman"].mobile.photo.logicalRasterPx).toEqual(logicalRasterPx);
+  });
+
+  it("a trial, its cancellation and its confirmation send nothing and store nothing", () => {
+    const spies = [
+      vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("no network")),
+      vi.spyOn(Storage.prototype, "setItem"),
+      vi.spyOn(XMLHttpRequest.prototype, "send"),
+    ];
+    let trial = startArtisticTrial({ skin: "intemporel", skinVariant: "light" })!;
+    const view = (current: ArtisticTrial) => (
+      <ArtisticHero identity={current.shownIdentity} skinVariant={shownVariant(current)} hero={HERO} photo={PHOTO} language="fr" />
+    );
+    const { container, rerender } = render(view(trial));
+    const before = container.innerHTML;
+    for (const id of ["intemporel-musulman", "epure-musulman", "epure-universel"] as const) {
+      trial = tryArtisticIdentity(trial, id);
+      rerender(view(trial));
+      resolveArtisticConfirmation(trial);
+      expect(container.innerHTML).not.toBe(before);
+    }
+    trial = cancelArtisticTrial(trial);
+    rerender(view(trial));
+    expect(container.textContent).toBe("Élise Martin1931 – 2020Une phrase de la famille");
+    expect(container.querySelector("[data-hero-composition]")).toBeNull();
+    for (const spy of spies) {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    }
+    expect(document.cookie).toBe("");
   });
 
   it("a trial never mutates the memorial's content", () => {

@@ -181,7 +181,7 @@ export const DECOR_FINGERPRINTS = {
   },
   // 13-B.01 — déclinaison culturelle pilote « musulman » (Intemporel Dark, Épure
   // Light) : décors sans photo ni texte ; l'inscription est un calque à part,
-  // provisoire. Cartes recadrées dans ces mêmes décors.
+  // unique et recolorable. Cartes recadrées dans ces mêmes décors.
   musulmanIntemporelMobileOverlay: {
     originalSrc: "/assets/hero/intemporel/cultures/musulman/intemporel-musulman-dark-mobile-overlay.png",
     src: "/assets/fingerprinted/040a90a8144666670608477068afdf94baec2d11f7265c47501d592657912996-intemporel-musulman-dark-mobile-overlay.png",
@@ -206,11 +206,11 @@ export const DECOR_FINGERPRINTS = {
     sha256: "a5a871ba5ed9252226e140a3a471cdb396535ca8c506a5fe917ec6238f22961b",
     bytes: 22_753,
   },
-  musulmanIntemporelInscription: {
-    originalSrc: "/assets/hero/intemporel/cultures/musulman/intemporel-musulman-inscription-provisoire.svg",
-    src: "/assets/fingerprinted/bae42819734eab51bedccf8df48bf6f9406b8cbfcaa5533486c4c7bacd6af282-intemporel-musulman-inscription-provisoire.svg",
-    sha256: "bae42819734eab51bedccf8df48bf6f9406b8cbfcaa5533486c4c7bacd6af282",
-    bytes: 11_737,
+  musulmanInscription: {
+    originalSrc: "/assets/hero/cultures/musulman/yasin-36-58.svg",
+    src: "/assets/fingerprinted/c7469dd67acd5589c240716949c880b405ee4d675ec487a4c84a740ac443c061-yasin-36-58.svg",
+    sha256: "c7469dd67acd5589c240716949c880b405ee4d675ec487a4c84a740ac443c061",
+    bytes: 15_039,
   },
   musulmanEpureMobilePaperAvif: {
     originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-mobile-paper.avif",
@@ -274,21 +274,15 @@ export const DECOR_FINGERPRINTS = {
   },
   musulmanEpureDesktopPhotoMask: {
     originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-desktop-photo-mask.png",
-    src: "/assets/fingerprinted/85d662f8db38c2e1a19c4afcf8eda1a6e479e225e0d570cfa6c50a8422ca2798-epure-musulman-light-desktop-photo-mask.png",
-    sha256: "85d662f8db38c2e1a19c4afcf8eda1a6e479e225e0d570cfa6c50a8422ca2798",
-    bytes: 172_462,
+    src: "/assets/fingerprinted/10af6dd1ec47226981d305c523e120ea7f939574768a51fdb89c848e847ec907-epure-musulman-light-desktop-photo-mask.png",
+    sha256: "10af6dd1ec47226981d305c523e120ea7f939574768a51fdb89c848e847ec907",
+    bytes: 194_757,
   },
   musulmanEpureDesktopSeparator: {
     originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-light-desktop-separator.svg",
     src: "/assets/fingerprinted/ae872d77e63ca3e100a0dee6d12129abec8a910a85e4928cce48aec91754bfda-epure-musulman-light-desktop-separator.svg",
     sha256: "ae872d77e63ca3e100a0dee6d12129abec8a910a85e4928cce48aec91754bfda",
     bytes: 521,
-  },
-  musulmanEpureInscription: {
-    originalSrc: "/assets/hero/epure/cultures/musulman/epure-musulman-inscription-provisoire.svg",
-    src: "/assets/fingerprinted/4ad5bd5c8423ad566a3c98676c455488582031e34a469d43e307fbcad39e3d82-epure-musulman-inscription-provisoire.svg",
-    sha256: "4ad5bd5c8423ad566a3c98676c455488582031e34a469d43e307fbcad39e3d82",
-    bytes: 11_737,
   },
   musulmanIntemporelCardAvif: {
     originalSrc: "/assets/builder/collections/collection-card-intemporel-musulman.avif",

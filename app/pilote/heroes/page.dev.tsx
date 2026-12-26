@@ -3,7 +3,6 @@ import { isArtisticIdentityId } from "@/config/artistic-catalogue";
 import { isLanguage } from "@/config/languages";
 import { ArtisticHero } from "@/components/memorial/hero/ArtisticHero";
 import type { HeroContent } from "@/types/hero";
-import { ArtisticTrialBench } from "./ArtisticTrialBench";
 
 /**
  * 13-B.01 — banc d'essai du socle artistique. Page de DÉVELOPPEMENT
@@ -11,7 +10,6 @@ import { ArtisticTrialBench } from "./ArtisticTrialBench";
  * aucun mémorial réel : textes de l'URL, photo de l'URL ou mire neutre.
  *
  *   /pilote/heroes?identity=epure-musulman&name=…&phrase=…&photo=<url>
- *   /pilote/heroes?essai=1        contrat d'essai (découvrir, essayer, annuler, confirmer)
  *
  * `x`, `y`, `zoom` : cadrage appliqué à la famille artistique de l'identité.
  */
@@ -43,7 +41,6 @@ export default async function HeroesPilotPage({
   };
   const photo = one("photo") === "aucune" ? null : { readUrl: one("photo") ?? MIRE };
 
-  if (one("essai") === "1") return <ArtisticTrialBench hero={hero} photo={photo} language={language} />;
   return (
     <ArtisticHero
       identity={identity}

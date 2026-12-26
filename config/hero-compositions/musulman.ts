@@ -1,29 +1,24 @@
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
+import { HERO_COLLECTION_FONTS } from "./collection-fonts";
 import type { CulturalInscription, HeroEpureComposition, HeroIntemporelComposition } from "./types";
 
 /**
  * 13-B.01 — pilot « musulman »: Intemporel Dark and Épure Light, Mobile and
  * Desktop. Geometry measured on the PO's reference mock-ups (mission 13-B).
  *
- * The mock-ups' own inscriptions carry vocalisation errors and are never
- * integrated. The layer below is the correct verse in Amiri: a provisional
- * technical base, to be replaced by the calligraphy the PO will validate
- * (new SVG + `validated: true`, nothing else changes).
+ * The mock-ups' own inscriptions carry errors and are never integrated. The
+ * verse is the PO's calligraphy (`image1-4.png`), vectorised once and shared by
+ * the four Heroes. The source file is cropped at the bottom: the final
+ * kasratan (رَحِيمٍ) is cut there, and was completed with the intact kasratan of
+ * the same drawing (رَبٍّ). `validated` stays false until the PO accepts it.
  */
-const YASIN_36_58 = {
-  text: "سَلَامٌ قَوْلًا مِن رَّبٍّ رَّحِيمٍ",
+const YASIN_36_58: CulturalInscription = {
+  src: DECOR_FINGERPRINTS.musulmanInscription.src,
+  text: "سَلَامٌ قَوْلًا مِنْ رَبٍّ رَحِيمٍ",
   lang: "ar",
   source: "Coran, sourate Yâ-Sîn (36), verset 58",
+  size: { width: 2077.7, height: 375.7 },
   validated: false,
-} as const;
-
-const INTEMPOREL_INSCRIPTION: CulturalInscription = {
-  ...YASIN_36_58,
-  src: DECOR_FINGERPRINTS.musulmanIntemporelInscription.src,
-};
-const EPURE_INSCRIPTION: CulturalInscription = {
-  ...YASIN_36_58,
-  src: DECOR_FINGERPRINTS.musulmanEpureInscription.src,
 };
 
 export const HERO_INTEMPOREL_MUSULMAN: HeroIntemporelComposition = {
@@ -31,12 +26,9 @@ export const HERO_INTEMPOREL_MUSULMAN: HeroIntemporelComposition = {
   collection: "intemporel",
   variant: "dark",
   ink: { primary: "#F6E6CC", secondary: "#C8B8A4", accent: "#F6E6CC" },
-  fonts: {
-    name: 'var(--font-heritage-hero-serif, "Cormorant Garamond", Georgia, serif)',
-    dates: 'var(--font-heritage-hero-serif, "Cormorant Garamond", Georgia, serif)',
-    phrase: 'var(--font-heritage-hero-script, "Brush Script MT", cursive)',
-  },
-  inscription: INTEMPOREL_INSCRIPTION,
+  fonts: HERO_COLLECTION_FONTS.intemporel,
+  inscription: YASIN_36_58,
+  inscriptionInk: "#5BA583",
   mobile: {
     photo: {
       canvasPx: { width: 941, height: 1672 },
@@ -98,7 +90,7 @@ export const HERO_INTEMPOREL_MUSULMAN: HeroIntemporelComposition = {
     dates: { sizeCqw: 4.65, lineHeight: 1.1, letterSpacingEm: 0.11 },
     phrase: { sizeCqw: 6.1, lineHeight: 1, letterSpacingEm: 0, leftPct: 11, topPct: 78, widthPct: 78 },
     separatorSrc: DECOR_FINGERPRINTS.musulmanIntemporelMobileSeparator.src,
-    inscriptionBox: { leftPct: 8.6, topPct: 2.35, widthPct: 34.5 },
+    inscriptionBox: { leftPct: 6.6, topPct: 3.7, widthPct: 40 },
   },
   desktop: {
     photo: {
@@ -126,7 +118,7 @@ export const HERO_INTEMPOREL_MUSULMAN: HeroIntemporelComposition = {
     separator: { src: DECOR_FINGERPRINTS.musulmanIntemporelDesktopSeparator.src, widthCqw: 26.8, marginTopCqw: 0.15 },
     phrase: { sizeCqw: 3.45, lineHeight: 1.1, letterSpacingEm: 0, marginTopCqw: 0.9 },
     seal: { left: 0.8, top: 0.385 },
-    inscriptionBox: { leftPct: 52.2, topPct: 7.2, widthPct: 24 },
+    inscriptionBox: { leftPct: 50.2, topPct: 10, widthPct: 28.4 },
   },
 };
 
@@ -135,14 +127,10 @@ export const HERO_EPURE_MUSULMAN: HeroEpureComposition = {
   collection: "epure",
   variant: "light",
   ink: "#06281F",
-  fonts: {
-    name: 'var(--font-heritage-offerings-medium), "EB Garamond", serif',
-    dates: 'var(--font-heritage-offerings-medium), "EB Garamond", serif',
-    phrase: 'var(--font-heritage-recit-serif-italic), "EB Garamond", serif',
-  },
-  textWeight: 500,
+  fonts: HERO_COLLECTION_FONTS.epure,
   nameLimits: { normalMin: 0.66, extremeMin: 0.5, safeguardMin: 0.4 },
-  inscription: EPURE_INSCRIPTION,
+  inscription: YASIN_36_58,
+  inscriptionInk: "#355C42",
   mobile: {
     photoFieldPx: [0, 0, 941, 1040],
     assets: {
@@ -152,15 +140,17 @@ export const HERO_EPURE_MUSULMAN: HeroEpureComposition = {
       separator: DECOR_FINGERPRINTS.musulmanEpureMobileSeparator.src,
     },
     text: { left: 94, width: 753, top: 1165.5 },
-    nameSize: 119,
-    dates: { size: 50, marginTop: 19.4, letterSpacingEm: 0.135 },
-    separator: { width: 435, height: 48, marginTop: 23 },
+    nameSize: 106,
+    dates: { size: 40, marginTop: 34, letterSpacingEm: 0.163 },
+    separator: { width: 435, height: 48, marginTop: 28 },
     phrase: { size: 78, marginTop: 1 },
     verticalBudget: { edge: "bottom", budgetPx: 1632, canvasLimitPx: 1672 },
-    inscriptionBox: { leftPct: (262 / 941) * 100, topPct: (1015 / 1672) * 100, widthPct: (425 / 941) * 100 },
+    inscriptionBox: { leftPct: (238 / 941) * 100, topPct: (1030 / 1672) * 100, widthPct: (465 / 941) * 100 },
   },
   desktop: {
-    photoFieldPx: [-127, -21, 927, (927 * 1040) / 941],
+    /* Whole crop window on the canvas: everything a crop shows on the
+     * universal Épure Desktop stays in view here. */
+    photoFieldPx: [0, 0, 852, (852 * 1040) / 941],
     assets: {
       paper: [DECOR_FINGERPRINTS.musulmanEpureDesktopPaperAvif.src, DECOR_FINGERPRINTS.musulmanEpureDesktopPaper.src],
       lineart: [DECOR_FINGERPRINTS.musulmanEpureDesktopLineartAvif.src, DECOR_FINGERPRINTS.musulmanEpureDesktopLineart.src],
@@ -168,11 +158,11 @@ export const HERO_EPURE_MUSULMAN: HeroEpureComposition = {
       separator: DECOR_FINGERPRINTS.musulmanEpureDesktopSeparator.src,
     },
     text: { left: 800, width: 760, top: 476 },
-    nameSize: 127.5,
-    dates: { size: 52, marginTop: 11, letterSpacingEm: 0.135 },
-    separator: { width: 528, height: 48, marginTop: 24 },
+    nameSize: 114,
+    dates: { size: 42, marginTop: 26, letterSpacingEm: 0.163 },
+    separator: { width: 528, height: 48, marginTop: 28 },
     phrase: { size: 82.5, marginTop: 1 },
     verticalBudget: { edge: "bottom", budgetPx: 905, canvasLimitPx: 941 },
-    inscriptionBox: { leftPct: (972 / 1672) * 100, topPct: (341 / 941) * 100, widthPct: (432 / 1672) * 100 },
+    inscriptionBox: { leftPct: (948 / 1672) * 100, topPct: (347 / 941) * 100, widthPct: (480 / 1672) * 100 },
   },
 };

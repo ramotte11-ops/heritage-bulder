@@ -1,6 +1,7 @@
 import { HERO_EPURE_MUSULMAN, HERO_INTEMPOREL_MUSULMAN } from "./musulman";
 
 export * from "./types";
+export { HERO_COLLECTION_FONTS } from "./collection-fonts";
 
 /**
  * 13-B.01 — every cultural Hero composition, by id. A new universe adds its

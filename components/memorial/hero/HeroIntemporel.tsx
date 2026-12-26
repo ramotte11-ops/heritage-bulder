@@ -1144,6 +1144,7 @@ export function HeroIntemporel({
               <span key={format} className={composed[format]}>
                 <CulturalInscriptionLayer
                   inscription={composition.inscription!}
+                  ink={composition.inscriptionInk}
                   box={composition[format].inscriptionBox}
                   zIndex={20}
                 />

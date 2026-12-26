@@ -18,8 +18,6 @@
 
 .composed.composed .name {
   font-family: var(--hc-name-font);
-  font-weight: var(--hc-weight);
-  letter-spacing: 0;
   font-size: calc(var(--u) * var(--hc-name-size) * var(--epure-name-scale));
 }
 
@@ -27,7 +25,6 @@
   max-width: none;
   margin-top: calc(var(--u) * var(--hc-dates-gap) * var(--epure-dates-gap-scale, 1));
   font-family: var(--hc-dates-font);
-  font-weight: var(--hc-weight);
   font-size: calc(var(--u) * var(--hc-dates-size) * var(--epure-dates-scale, 1));
 }
 

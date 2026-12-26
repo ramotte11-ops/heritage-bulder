@@ -1,4 +1,5 @@
 import type { SkinVariant } from "@/config/skins";
+import type { HERO_COLLECTION_FONTS } from "./collection-fonts";
 
 /**
  * 13-B.01 — a cultural declination of one of the two universal Heroes, as
@@ -17,8 +18,10 @@ type Row = readonly [number, number, number];
 
 /**
  * The cultural inscription: one replaceable vector layer, never baked in the
- * decor. `validated: false` = technical placeholder awaiting the PO's
- * calligraphy; the catalogue refuses to open an identity that carries one.
+ * decor. The SVG holds one path, id `inscription`, painted in
+ * `currentColor`: the same file serves every composition of a culture, each
+ * with its own `inscriptionInk`. `validated: false` = not yet accepted by the
+ * PO; the catalogue refuses to open an identity that carries one.
  */
 export interface CulturalInscription {
   src: string;
@@ -26,6 +29,8 @@ export interface CulturalInscription {
   text: string;
   lang: string;
   source: string;
+  /** The drawing's own size: `viewBox="0 0 width height"`. */
+  size: { width: number; height: number };
   validated: boolean;
 }
 
@@ -70,9 +75,10 @@ export interface HeroIntemporelComposition {
   /** The one ambiance this composition ships (projected Dark layers). */
   variant: Extract<SkinVariant, "dark">;
   ink: { primary: string; secondary: string; accent: string };
-  /** CSS font families; the renderer already loads the variables they name. */
-  fonts: { name: string; dates: string; phrase: string };
+  /** The collection's own typefaces, never a culture's. */
+  fonts: (typeof HERO_COLLECTION_FONTS)["intemporel"];
   inscription: CulturalInscription | null;
+  inscriptionInk: string;
   mobile: {
     photo: HeroProjectedPhoto;
     nameTerritory: HeroNameTerritory;
@@ -128,10 +134,11 @@ export interface HeroEpureComposition {
   collection: "epure";
   variant: Extract<SkinVariant, "light">;
   ink: string;
-  fonts: { name: string; dates: string; phrase: string };
-  textWeight: number;
+  /** The collection's own typefaces, never a culture's. */
+  fonts: (typeof HERO_COLLECTION_FONTS)["epure"];
   nameLimits: { normalMin: number; extremeMin: number; safeguardMin: number };
   inscription: CulturalInscription | null;
+  inscriptionInk: string;
   mobile: HeroEpureFormatComposition;
   desktop: HeroEpureFormatComposition;
 }
