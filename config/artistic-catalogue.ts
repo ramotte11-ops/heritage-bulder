@@ -10,6 +10,7 @@ import {
 } from "@/config/skins";
 import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import { resolveSectionRenderer, type RendererKey } from "@/config/memorial-section-renderers";
+import { CEREMONY_COMPOSITIONS, type CeremonyComposition } from "@/config/ceremony-compositions";
 import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from "@/config/hero-compositions";
 import {
   DEATH_NOTICE_COMPOSITIONS,
@@ -297,6 +298,11 @@ export function heroCompositionOf(identity: ArtisticIdentity): HeroComposition |
  * no other registry key. Null for a universal identity. */
 export function deathNoticeCompositionOf(identity: ArtisticIdentity): DeathNoticeComposition | null {
   return identity.heroComposition === null ? null : DEATH_NOTICE_COMPOSITIONS[identity.heroComposition];
+}
+
+/** 13-B.05 — the Cérémonie the same identity brings, on the same terms. */
+export function ceremonyCompositionOf(identity: ArtisticIdentity): CeremonyComposition | null {
+  return identity.heroComposition === null ? null : CEREMONY_COMPOSITIONS[identity.heroComposition];
 }
 
 /**

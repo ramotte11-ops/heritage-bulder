@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HERO_COMPOSITIONS } from "@/config/hero-compositions";
+import { CEREMONY_COMPOSITIONS } from "@/config/ceremony-compositions";
 import { DEATH_NOTICE_COMPOSITIONS } from "@/config/death-notice-compositions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -218,6 +219,8 @@ describe("rendering: preview = public, and never another Hero", () => {
       expect(html(preview)).toContain(HERO_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].inscription!.src);
       // 13-B.04 — the Avis de décès of the same identity, in both.
       expect(html(preview)).toContain(`data-composition="${DEATH_NOTICE_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].id}"`);
+      // 13-B.05 — and its Cérémonie, with its own ornaments.
+      expect(html(preview)).toContain(CEREMONY_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`].sprites.mobile);
     }
   });
 

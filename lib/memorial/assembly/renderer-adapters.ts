@@ -1,4 +1,5 @@
 import type { Language } from "@/config/languages";
+import type { CeremonyComposition } from "@/config/ceremony-compositions";
 import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
@@ -114,6 +115,8 @@ export interface AdapterContext {
   heroComposition?: HeroComposition | null;
   /** 13-B.04 — the Avis de décès of the same identity, on the same terms. */
   deathNoticeComposition?: DeathNoticeComposition | null;
+  /** 13-B.05 — the Cérémonie of the same identity, same terms. */
+  ceremonyComposition?: CeremonyComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -268,6 +271,9 @@ function adaptCeremony(
   const inspected = inspectCeremony(context.content);
   if (inspected.status !== "valid") return refuse("contentUnreadable");
 
+  const collection = key === "CeremonyEpure" ? "epure" : "intemporel";
+  const composition = context.ceremonyComposition?.collection === collection ? context.ceremonyComposition : null;
+
   return {
     ok: true,
     props: {
@@ -275,6 +281,7 @@ function adaptCeremony(
       language: context.language,
       skinVariant: context.skinVariant,
       headingLevel: "section",
+      ...(composition ? { composition } : {}),
     },
   };
 };
