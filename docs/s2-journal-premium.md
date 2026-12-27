@@ -462,11 +462,48 @@ exécutées sous Windows à ce jour.
 | Sept appels refusés dans six états, rien d'écrit ; incident ouvert accepté ; libération concurrente. Le même banc **échoue** sans la migration | `scripts/db/premium-journal-integration.sh` |
 | Paiement puis clé retenue, activation interrompue puis paiement : restauration identique. **En échec** avant le correctif d'ordre | même commande, « S2 final » |
 | Installation complète 92 → 97, refus, retour arrière exact, réinstallation | `scripts/db/test-s2f-sql-editor-installation.sh` |
+| Répétition sur une copie : dates identiques, univers et cadrages conservés, production sans aucune écriture (101 versions) | `scripts/db/premium-journal-integration.sh`, « QG-QUAL-01 » |
 
-### 8.4 Ce qui demande l'environnement officiel
+### 8.4 Répéter une restauration sans toucher à la production
+
+`recover` écrit dans le journal, et `cut` gèle la base source : aucun des deux ne convient à un essai. La répétition
+(QG-QUAL-01) lit une fois le journal et le registre des suppressions de production, les garde en mémoire et les rejoue
+sur une **copie** de la base. Aucun site Netlify temporaire, aucune fermeture, aucune écriture en production. Elle
+refuse l'adresse de la production et celle de l'ancien projet.
+
+1. Supabase, projet de production, *Database > Backups > Restore to a new project* : créer la copie, noter son adresse.
+   Si la sauvegarde précède les migrations du Chef 13, coller d'abord
+   `supabase/installation/c13-sql-editor/01_installation_groupee.sql` dans la copie.
+2. Dans le terminal PowerShell du § 8.2, **avec l'adresse et la clé `sb_secret` de la copie** :
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = Read-Host 'Adresse de la COPIE'
+$env:SUPABASE_SERVICE_ROLE_KEY = Lire 'Cle sb_secret de la COPIE'
+$env:HERITAGE_DELETION_REGISTER_EPOCH = Read-Host 'Epoque du registre'
+$env:HERITAGE_DELETION_RECEIPT_KEY = Lire 'Cle des recus de suppression'
+```
+
+```powershell
+node --import ./scripts/premium-journal/register.mjs scripts/premium-journal/restore-rehearsal.mjs
+```
+
+3. La commande donne un texte à coller dans le SQL Editor de la copie. Collé dans une autre base, il s'arrête sans rien
+   modifier. Une fois la ligne `OK` affichée, taper `oui`.
+4. Attendu : `"reussie": true`, zéro anomalie, zéro entrée non résolue. Faire ensuite les contrôles qui ont besoin de la
+   copie, puis seulement la supprimer, avec le jeton Netlify.
+
+La répétition prouve aussi que la clé des reçus conservée hors de Netlify ouvre bien le registre. Elle ne prouve pas la
+connexion directe de `deletion-recovery.mjs` ni la réouverture d'un site.
+
+**Ce qui revient (REST-ART-01).** La base restaurée garde l'univers, l'ambiance, le cadrage par collection et la version
+publiée de chaque hommage qu'elle contient ; le journal rend le droit sans y toucher. Un hommage créé **après** la
+sauvegarde revient avec son droit, sa date et sa collection, mais sans contenu et en univers universel : la famille choisit
+à nouveau son univers. Le journal ne porte volontairement ni identité artistique ni contenu.
+
+### 8.5 Ce qui demande l'environnement officiel
 
 - Installation des cinq migrations sur B et leurs contrôles.
 - Registre des suppressions initialisé sur B (ligne INFO) : sans lui, aucune restitution n'est possible.
 - Recette administrative, puis recette Stripe TEST (R-1, R-2).
-- Restauration réelle de B et `recover` contre une vraie base Supabase : jamais rejoués. À faire sur un projet isolé,
-  décision séparée (coût).
+- Restauration réelle d'une sauvegarde de B : jamais rejouée. À faire sur une copie, par la répétition du § 8.4,
+  décision séparée (coût de la copie, affiché par Supabase avant confirmation).

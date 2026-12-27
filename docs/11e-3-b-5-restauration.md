@@ -27,6 +27,27 @@ Le projet Supabase restauré ne fournit aucune preuve de fraîcheur pour le regi
 4. Recenser les éventuelles ressources résiduelles. Pour les hommages présents, utiliser les réconciliations existantes. Pour les absents, `inventory` produit un fichier opérateur privé contenant les préfixes Storage et les corrélations Mux du registre. Vérifier l’appartenance et les références partagées avant toute décision. Une campagne sur des fournisseurs réels, leur inventaire tardif et le traitement des cas ambigus restent à valider. Vérifier les accès anonymes, familiaux, API et anciens liens, la préservation des autres familles, la reprise des événements et les droits commerciaux.
 5. Le responsable de reprise atteste ces contrôles et qualifie le registre sur la cible rejouée. Si la cible Supabase change, vérifier que les clients publics et les fonctions pointent vers elle. Reconstruire les ressources publiques qui incorporent l’ancienne URL. Générer le permis signé de l’incident pour la cible, puis l’installer par le canal d’exploitation et lever l’isolement en dernier. Les contrôles opérateur et le permis indépendant gouvernent la réouverture. Aucune commande de réouverture n’est exposée à l’interface administrative.
 
+## Ce que couvrent les sauvegardes (relevé du 27 décembre 2026)
+
+| Contenu | Emplacement | Sauvegarde automatique | Après une restauration |
+|---|---|---|---|
+| Textes, réglages, univers, cadrages, versions publiées, messages, gestes | Base Supabase | Quotidienne, sept jours (offre Pro) | Reviennent à l'heure de la sauvegarde. Jusqu'à 24 heures de travail perdues |
+| Comptes des familles et connexions | Base Supabase, schéma `auth` | Idem | Reviennent |
+| Droits Premium, dates, cadeaux | Base Supabase **et** journal Netlify Blobs | Idem, plus le journal en continu | Rendus à leur date d'origine, même postérieurs à la sauvegarde |
+| Suppressions définitives | Base **et** registre Netlify Blobs chiffré | Idem, plus le registre en continu | Rejouées : un hommage supprimé ne réapparaît pas |
+| **Photographies** | Supabase Storage, compartiment `memorial-media` | **Aucune.** La sauvegarde ne contient que leur liste | Toujours là si la base seule est en cause. Un fichier effacé ne revient pas |
+| **Vidéos** | Mux | **Aucune copie chez nous** | Idem |
+| Compositions calculées | Netlify Blobs | Inutile | Recalculées |
+| Code, décors, migrations | GitHub | Historique complet | Reconstruits |
+
+Restaurer une sauvegarde répare donc la base, pas un compartiment de photographies perdu. Une seconde copie des
+photographies serait un mécanisme nouveau, avec un coût et une règle de suppression à garantir : décision PO, voir
+`docs/qg-qual-01-finalisation.md`. [Sauvegardes Supabase](https://supabase.com/docs/guides/platform/backups) ·
+[Restaurer dans un nouveau projet](https://supabase.com/docs/guides/platform/clone-project)
+
+Pour répéter une restauration sans fermer le site ni geler la base source : `docs/s2-journal-premium.md` § 8.4. Ne jamais
+lancer `cut` sur la production pour un essai.
+
 ## Accès au registre
 
 Le runtime atteint le registre avec l’accès Blobs que Netlify injecte à chaque exécution de fonction, y compris le gestionnaire Next.js et `media-sweep`. Aucun identifiant n’est stocké ni renouvelé. Avant toute requête, il exige le site `HERITAGE_DELETION_BLOBS_SITE`, le contexte `production` et le point d’accès non mis en cache. Seul le déploiement de production publié ajoute un reçu. Un déploiement de production verrouillé ou ancien peut seulement relire, ce qui permet la vérification avant publication. Il ne réclame aucune opération. Les previews, branch deploys et exécutions locales n’ont aucun accès.

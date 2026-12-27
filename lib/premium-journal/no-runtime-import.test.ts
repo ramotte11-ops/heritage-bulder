@@ -23,9 +23,11 @@ const RACCORDEMENTS: Record<string, readonly string[]> = {
   "netlify/functions/commerce-reconcile.mts": ["runtime"],
   // Poste opérateur seulement (hors Netlify) : mise en service et retour arrière.
   "scripts/premium-journal/journal-operator.mjs": ["operator"],
+  // Poste opérateur seulement : répétition de restauration sur une copie de la base.
+  "scripts/premium-journal/restore-rehearsal.mjs": ["restore-rehearsal"],
 };
 const facade = (specifier: string) =>
-  /(?:^@\/lib|(?:\.\.\/)+lib)\/premium-journal\/(runtime|wiring|supabase-read-model|operator)(?:\.ts)?$/.exec(specifier)?.[1] ?? null;
+  /(?:^@\/lib|(?:\.\.\/)+lib)\/premium-journal\/(runtime|wiring|supabase-read-model|operator|restore-rehearsal)(?:\.ts)?$/.exec(specifier)?.[1] ?? null;
 
 const root = join(import.meta.dirname, "..", "..");
 const scanned = ["app", "components", "lib", "netlify", "scripts", "config", "types", "proxy.ts", "next.config.ts"];

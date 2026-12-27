@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { startBlobsEmulator, type BlobsEmulator } from "@/lib/blobs/testing/blobs-emulator";
 import type { AdminEntitlementRepository } from "@/lib/adapters/admin-entitlement-repository";
 import { SupabaseAdminGiftRepository } from "@/lib/adapters/supabase/admin-gift-repository";
+import { emptyDeletionDigest, sealDeletionReceipt } from "@/lib/owner/deletion-ledger";
 import { replaceEntitlementActivationKeyAsAdmin } from "@/lib/admin/admin-mutations";
 import { hashActivationKey, parseActivationKey } from "@/lib/entitlement/activation-key";
 import { consumeKeyWithJournal, journalTerm, type KeyConsumptionDeps } from "./key-consumption";
@@ -16,6 +17,7 @@ import {
 import { recentDays, recoverJournal, recoverJournalFull, type RecoveryMode } from "./recovery";
 import { changeGift, issueGift } from "./gift-issue";
 import { exportInitialJournal, sweepRecentJournal } from "./journal-export";
+import { prepareRehearsal, recoverCopy, rehearsalSummary, replaySql } from "./restore-rehearsal";
 import { anomalyReporter } from "./runtime";
 import { supabasePremiumEngine, type RpcClient } from "./supabase-engine";
 import { supabasePremiumReadModel } from "./supabase-read-model";
@@ -383,6 +385,67 @@ describe.skipIf(!SOCKET)("S2 — raccordement contre le moteur SQL réel (base j
     expect(report.restored).toEqual([]);
     expect(b.q(`select count(*) from memorials where id = '${m}'`)).toBe("0");
     expect(b.q(`select status from entitlements where id = '${e}'`)).toBe("available");
+  });
+
+  it("QG-QUAL-01 — répétition sur une copie : droits rendus, univers et cadrages conservés (REST-ART-01), production intacte", async () => {
+    const b = bench();
+    const epoch = randomUUID(); const receiptKey = createHash("sha256").update(epoch).digest();
+    // Le banc a déjà rejoué des fermetures : registre remis à neuf, comme une base jamais restaurée.
+    b.q(`set session_replication_role = replica; delete from memorial_deletion_operations; delete from memorial_deletion_tombstones; delete from memorial_deletion_recovery_replays;
+      update memorial_deletion_register set epoch = '${epoch}', last_rank = 0, last_digest = repeat('0', 64), frozen = false where singleton`);
+    const o = b.owner();
+    // Avant la sauvegarde : un hommage dans un univers, cadré, et un hommage qui sera supprimé.
+    const artistic = b.free(o); const removed = b.free(o); const convert = hex(); const convertKey = b.key(convert); const activate = hex(); const activateKey = b.key(activate);
+    b.q(`update memorials set skin_id = 'epure', artistic_universe = 'juif' where id = '${artistic}';
+      update memorial_drafts set content = '{"hero":{"photo":{"mediaId":"m","crops":{"epure":{"x":0.2,"y":0.3,"zoom":1.4}}}}}' where memorial_id = '${artistic}'`);
+    const art = `select m.skin_id || '|' || m.skin_variant || '|' || m.artistic_universe || '|' || (d.content #>> '{hero,photo,crops}') from memorials m join memorial_drafts d on d.memorial_id = m.id where m.id = '${artistic}'`;
+    const artBefore = b.q(art);
+    const backup = b.snapshot();
+    // Après la sauvegarde : le brouillon est publié en gratuit puis converti, un nouvel hommage reçoit
+    // un univers, un autre est supprimé définitivement.
+    const converted = await consumeKeyWithJournal(b.deps, { entitlementId: convertKey, keyHash: convert, ownerId: o, target: { type: "convert", memorialId: artistic } });
+    const created = await consumeKeyWithJournal(b.deps, { entitlementId: activateKey, keyHash: activate, ownerId: o,
+      target: { type: "activate", memorialType: "person", skinId: "intemporel", skinVariant: "light" } });
+    expect([converted.status, created.status]).toEqual(["confirmed", "confirmed"]);
+    const late = (created as { memorialId: string }).memorialId;
+    b.q(`update memorials set artistic_universe = 'africain' where id = '${late}'`);
+    const term = { firstPublishedAt: "2026-12-20T08:09:10.123456Z", completeStartedAt: "2026-12-21T09:10:11.654321Z", completeUntil: "2036-12-21T09:10:11.654321Z" };
+    expect(await journalTerm(b.store, artistic, term, new Date())).not.toBe("divergent");
+    const envelope = sealDeletionReceipt(receiptKey, epoch, { id: randomUUID(), memorialId: removed, slug: null, deletedAt: "2026-12-20T10:00:00.000Z", rank: 1,
+      previousDigest: emptyDeletionDigest, videoRefs: [] });
+    const source = { journal: b.store, epoch, receiptKey: receiptKey.toString("hex"), register: { read: async (_e: string, rank: number) => (rank === 1 ? envelope : null) } };
+    const everything = async () => { const keys = (await b.store.list({ prefix: "" })).blobs.map(({ key }) => key).sort();
+      return JSON.stringify(await Promise.all(keys.map(async (key) => [key, (await readStrong(b.store, key))!.data]))); };
+    const rows = () => b.q("select md5(string_agg(t::text, ',' order by t::text)) from (select to_jsonb(m) t from memorials m union all select to_jsonb(e) from entitlements e union all select to_jsonb(r) from memorial_deletion_register r) x");
+    const [journalBefore, rowsBefore] = [await everything(), rows()];
+
+    const rehearsal = await prepareRehearsal(source, "https://abcdefghijklmnopqrst.supabase.co");
+    // Collé par erreur en production : arrêt, aucun gel.
+    expect(() => b.q(replaySql(rehearsal))).toThrow();
+    expect(rows()).toBe(rowsBefore);
+
+    const production = b.db();
+    b.restore(backup);
+    expect(b.q(`select count(*) from memorials where id = '${late}'`)).toBe("0");
+    b.q(`insert into storage.buckets (id, name, public) values ('${rehearsal.marker}', '${rehearsal.marker}', false)`);
+    expect(b.q(replaySql(rehearsal))).toBe("OK — registre des suppressions rejoué sur la copie, 1 reçu(s)");
+    const run = await recoverCopy(rehearsal, b.deps.engine, source.receiptKey);
+    expect(run.report.anomalies).toEqual([]);
+    expect(rehearsalSummary(rehearsal, run)).toMatchObject({ reussie: true, suppressions_rejouees: 1, droits_rendus: { cles: 2 }, anomalies: 0, non_resolues: 0 });
+    // Droits : mêmes dates qu'en production. Identité, ambiance et cadrages : intacts.
+    for (const [key, status] of [[convertKey, converted], [activateKey, created]] as const) {
+      expect(canonicalTimestamp(b.q(`select to_jsonb(consumed_at) #>> '{}' from public.read_entitlement_journal_state_v1('${key}')`))).toBe((status as { at: string }).at);
+    }
+    expect(b.q(art)).toBe(artBefore);
+    const dates = JSON.parse(b.q(`select to_jsonb(t) from (select access_level, status, first_published_at, complete_started_at, complete_until from memorials where id = '${artistic}') t`));
+    expect([dates.access_level, dates.status, ...[dates.first_published_at, dates.complete_started_at, dates.complete_until].map(canonicalTimestamp)])
+      .toEqual(["complet", "draft", term.firstPublishedAt, term.completeStartedAt, term.completeUntil]);
+    expect(b.q(`select status || '|' || (permanently_deleted_at is not null) from memorials where id = '${removed}'`)).toBe("archived|true");
+    // Limite connue : l'hommage créé après la sauvegarde revient avec son droit et sa collection, sans univers ni contenu.
+    expect(b.q(`select skin_id || '|' || access_level || '|' || coalesce(artistic_universe, 'universel') || '|' || status from memorials where id = '${late}'`)).toBe("intemporel|complet|universel|draft");
+    // La production, sa base comme son journal, n'a rien reçu.
+    expect(await everything()).toBe(journalBefore);
+    expect(psql(production, "select frozen from memorial_deletion_register")).toBe("f");
   });
 
   it("attribution Stripe : relue puis journalisée à la microseconde ; après restauration, restituée datée", async () => {

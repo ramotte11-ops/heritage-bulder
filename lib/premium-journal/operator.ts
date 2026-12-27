@@ -169,14 +169,20 @@ export async function recoverAfterRestore(ctx: OperatorContext, signedCut: strin
     throw new Error("premium journal operator: recover requires an open restore incident");
   }
   await requireClosedPortal(ctx);
+  return recoverVerified(ctx.deps, register, signedCut, { incident, publicKey, url, receiptKey: env.HERITAGE_DELETION_RECEIPT_KEY });
+}
+
+/** Le même parcours, une fois le site prouvé fermé — ou sur une copie qu'aucun site n'utilise (restore-rehearsal.ts). */
+export async function recoverVerified(deps: KeyConsumptionDeps, register: DeletionRegister, signedCut: string,
+  { incident, publicKey, url, receiptKey }: { incident: string; publicKey: string; url: string; receiptKey: string | undefined }): Promise<RestoreRecovery> {
   const target = (readDeletionEvidence(publicKey, "cut", signedCut) as { target?: unknown } | null)?.target;
   if (target !== new URL(url).origin) throw new Error("premium journal operator: signed cut is for a different database");
-  const { receipts } = await verifyDeletionRestore(register, deletionKey(env.HERITAGE_DELETION_RECEIPT_KEY), publicKey, signedCut, incident);
-  const run = await recoverJournalFull(ctx.deps, { kind: "incident", incident, deletedMemorials: new Set(receipts.map((r) => r.memorialId)) });
+  const { receipts } = await verifyDeletionRestore(register, deletionKey(receiptKey), publicKey, signedCut, incident);
+  const run = await recoverJournalFull(deps, { kind: "incident", incident, deletedMemorials: new Set(receipts.map((r) => r.memorialId)) });
   // Bilan de TOUTES les passes : une anomalie d'une page déjà traitée ne disparaît pas à la relance.
   const total: RecoveryReport = { resumed: [], restored: [], deleted: [], anomalies: [], unresolved: run.report.unresolved };
   for (let page = 0; page < run.pagesDone; page += 1) {
-    const stored = await readStrong(ctx.deps.store, recoveryPagePath(incident, page));
+    const stored = await readStrong(deps.store, recoveryPagePath(incident, page));
     if (stored === null) throw new Error("premium journal operator: recovery page unavailable");
     const { report } = JSON.parse(stored.data) as { report: RecoveryReport };
     total.resumed.push(...report.resumed);
