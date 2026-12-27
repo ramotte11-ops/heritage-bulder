@@ -25,7 +25,7 @@ const SERVED_WAIT_MS = 700;
 export interface ScenePlacements {
   /**
    * `composing` : la composition arrive ; `ready` : elle est posée ;
-   * `unplaced` : aucune composition harmonieuse, ou moteur indisponible.
+   * `unplaced` : pas même une composition de secours (complément PO).
    */
   state: "composing" | "ready" | "unplaced";
   placements: readonly ContributionScenePlacement[];

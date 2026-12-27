@@ -215,7 +215,7 @@ Elle complète `docs/chef13-b13-consolidation.md`, § 3 ; les réserves non cit�
 |---|---|
 | 13-B.13 : placement des Contributions, Épure Mobile | **Levée en simulation.** Blocage supprimé, compositions identiques. À confirmer sur Netlify et sur téléphones (§ 9). |
 | Albums lourds (20 à 30 photos) | **Levée en simulation** |
-| **Nouvelle, à décider par RANI** : Intemporel Desktop, certaines suites avec des photos 9:16 n'ont aucune composition valable | Défaut antérieur : la rubrique **disparaissait entièrement**. Elle garde désormais son décor, son titre et ses boutons, et « Voir tous les messages » ouvre l'Album. Les cartes manquent toujours dans la scène. Les poser demande de changer les règles de composition. |
+| Certaines suites avec des photos très hautes n'ont aucune composition valable | **Arbitrée par la PO le 27 décembre, puis levée en simulation** : une composition de secours pose toutes les contributions des 169 suites recensées. Voir `docs/chef13-b14-complement-secours.md`. |
 | **Nouvelle** : tâches de 300 à 450 ms au chargement, processeur ×4 | Mise en route de tout l'hommage, sans lien avec les Contributions. Hors mission. |
 | Aperçus privés | Couverts par les tests des composants, pas par une session réelle dans le navigateur |
 | **Nouvelle, transférée à S2** : un test du journal Premium dépasse parfois sa limite de 5 s | `lib/premium-journal/wiring.test.ts`, « plus d'une page, instants identiques ». Voir § 11. Fichier non modifié. |
@@ -265,7 +265,7 @@ Exécutées sur le code final, Node 22.
 
 | Validation | Résultat |
 |---|---|
-| `npm ci`, `npm run lint`, `npx next typegen`, `npx tsc --noEmit`, `npm run build` | `exit 0` ; un avertissement de lint antérieur |
+| `npm ci`, `npm run lint`, `npx next typegen`, `npx tsc --noEmit`, `npm run build` | `exit 0` ; 7 avertissements de lint, tous antérieurs |
 | `npm test` | `exit 0` ; 10 047 réussis, 31 ignorés (9 993 et 31 à la base) |
 | `npm run db:test` | 2 952 réussis, 0 échec |
 | Assets, migrations, `supabase/checks` | Aucun fichier modifié |

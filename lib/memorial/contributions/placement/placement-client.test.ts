@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { contributionsAlbumSnapshot, solveContributionsAlbum, type ContributionsAlbumResult } from "@/lib/memorial/contributions/contributions-album";
+import { contributionsRescue } from "@/lib/memorial/contributions/contributions-rescue";
 import { solveContributionsScene, type ContributionSceneItem } from "@/lib/memorial/contributions/contributions-scene";
 import { createPlacements, inlinePort, SCENE_DEADLINE_MS, WORKER_READY_MS, type PlacementPort } from "./placement-client";
 import { createPlacementEngine, sceneOptions, type PlacementReply, type PlacementRequest } from "./placement-engine";
-import { bindScene, readStoredScene, sceneKey, shapesOf, type StoredScene } from "./placement-scene";
+import { anonymousItems, bindScene, readStoredScene, sceneKey, shapesOf, type StoredScene } from "./placement-scene";
 
 const photo = (id: string, width: number, height: number): ContributionSceneItem => ({ id, kind: "photo", photo: { width, height } });
 const items: ContributionSceneItem[] = [{ id: "a1-personne", kind: "condolence" }, { id: "b2-personne", kind: "story" }, photo("c3-personne", 3024, 4032)];
@@ -112,24 +113,42 @@ describe("le moteur vu de la page", () => {
     if (how === "en panne") expect(worker.closed()).toBe(1);
   });
 
-  it("délai dépassé : la scène est déclarée indisponible, puis redemandée à la prochaine occasion", () => {
+  it.each(["en erreur", "trop long"])("13-B.14, complément PO — moteur %s : la page compose la scène de secours, une seule fois", (how) => {
     vi.useFakeTimers();
     const worker = stage();
     const p = createPlacements(worker.port);
     p.request(key, "mobile", "light", items);
-    vi.advanceTimersByTime(SCENE_DEADLINE_MS);
-    expect(p.get(key)).toBe("failed");
+    if (how === "en erreur") worker.reply({ type: "error", id: worker.sent[0].id });
+    else vi.advanceTimersByTime(SCENE_DEADLINE_MS);
+    vi.advanceTimersByTime(1_000);
+    const scene = p.get(key) as StoredScene;
+    expect(scene.status).toBe("PASS");
+    expect(JSON.stringify(scene.placements)).toBe(JSON.stringify(contributionsRescue(anonymousItems(items), sceneOptions("mobile", "light"))));
     p.request(key, "mobile", "light", items);
-    expect(worker.sent.filter((r) => r.type === "scene")).toHaveLength(2);
+    expect(worker.sent.filter((r) => r.type === "scene")).toHaveLength(1);
     expect(WORKER_READY_MS).toBeLessThan(SCENE_DEADLINE_MS);
   });
 
-  it("moteur en erreur : indisponible, jamais une attente sans fin", () => {
+  it("un secours abandonné ne revient pas", () => {
+    vi.useFakeTimers();
     const worker = stage();
     const p = createPlacements(worker.port);
     p.request(key, "mobile", "light", items);
     worker.reply({ type: "error", id: worker.sent[0].id });
-    expect(p.get(key)).toBe("failed");
+    p.release(key);
+    vi.advanceTimersByTime(SCENE_DEADLINE_MS * 2);
+    expect(p.get(key)).toBeUndefined();
+  });
+
+  it("si le secours lui-même échoue : indisponible, jamais une attente sans fin", () => {
+    vi.useFakeTimers();
+    const worker = stage();
+    const p = createPlacements(worker.port);
+    p.request(key, "mobile", "light", [{ id: "x", kind: "photo", photo: null as never }]);
+    worker.reply({ type: "error", id: worker.sent[0].id });
+    vi.advanceTimersByTime(SCENE_DEADLINE_MS * 2);
+    const known = p.get(key);
+    expect(known === "failed" || (known as StoredScene).status === "STOP").toBe(true);
   });
 });
 

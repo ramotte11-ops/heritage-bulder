@@ -21,13 +21,19 @@ import type { ContributionSceneItem, ContributionScenePlacement } from "@/lib/me
  * Version du moteur. À AUGMENTER dès qu'un placement change pour une même
  * suite de formes (`placement-version.test.ts` échoue alors). Les compositions
  * gardées sous l'ancienne version ne sont plus jamais lues.
+ *
+ * 2 (complément PO) : une suite sans composition possible reçoit la composition de
+ * secours ; les autres n'ont pas changé.
  */
-export const CONTRIBUTIONS_PLACEMENT_VERSION = 1;
+export const CONTRIBUTIONS_PLACEMENT_VERSION = 2;
 
 export interface StoredScene {
-  /** `STOP` : le moteur a cherché et n'a trouvé aucune composition harmonieuse. */
+  /** `STOP` : pas même une composition de secours (jamais observé ; la rubrique garde alors l'accès à l'Album). */
   status: "PASS" | "STOP";
-  /** `itemId` = rang de la contribution dans la suite de formes (`"0"` … `"3"`). */
+  /**
+   * `itemId` = rang de la contribution dans la suite de formes (`"0"` … `"3"`).
+   * Une composition de secours peut ne poser que les premières.
+   */
   placements: ContributionScenePlacement[];
 }
 
@@ -72,8 +78,8 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 const point = (v: unknown) => typeof v === "object" && v !== null && finite((v as { x: unknown }).x) && finite((v as { y: unknown }).y);
 
 /**
- * Relit une composition gardée : la suite de formes attendue, chaque
- * contribution posée une fois et à sa nature, des nombres partout où l'écran
+ * Relit une composition gardée : la suite de formes attendue, ses premières
+ * contributions (toutes, d'ordinaire) posées une fois et à leur nature, des nombres partout où l'écran
  * en attend. Tout doute rend `null` : la composition est alors recalculée.
  */
 export function readStoredScene(value: unknown, items: readonly ContributionSceneItem[]): StoredScene | null {
@@ -81,12 +87,12 @@ export function readStoredScene(value: unknown, items: readonly ContributionScen
   const { status, placements } = value as { status?: unknown; placements?: unknown };
   if (!Array.isArray(placements)) return null;
   if (status === "STOP") return placements.length === 0 ? { status, placements: [] } : null;
-  if (status !== "PASS" || placements.length !== items.length) return null;
+  if (status !== "PASS" || placements.length === 0 || placements.length > items.length) return null;
   const seen = new Set<string>();
   for (const p of placements as Partial<ContributionScenePlacement>[]) {
     if (typeof p !== "object" || p === null || typeof p.itemId !== "string" || seen.has(p.itemId)) return null;
     seen.add(p.itemId);
-    const item = /^\d$/.test(p.itemId) ? items[Number(p.itemId)] : undefined;
+    const item = /^\d$/.test(p.itemId) && Number(p.itemId) < placements.length ? items[Number(p.itemId)] : undefined;
     if (!item || p.kind !== item.kind || typeof p.anchorId !== "string" || typeof p.format !== "string") return null;
     if (!finite(p.zIndex) || !finite(p.rotationDeg) || !finite(p.scale) || !point(p.center) || !point(p.translation)) return null;
     if (![p.outer, p.protectedRegion].every((q) => Array.isArray(q) && q.length === 4 && q.every(point))) return null;

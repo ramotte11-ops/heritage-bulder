@@ -65,7 +65,7 @@ describe("compositions gardées", () => {
     const stored = files().map((f) => `${f}\n${readFileSync(f, "utf8")}`).join("\n");
     expect(stored).toContain("C,P3:4");
     expect(stored).not.toMatch(/personne|autre|https?:|authorName|3024/);
-    expect(placementBlobKey("light", items)).toMatch(/^v1\/[0-9a-f]{64}$/);
+    expect(placementBlobKey("light", items)).toMatch(/^v2\/[0-9a-f]{64}$/);
     expect(placementBlobKey("light", items)).not.toBe(placementBlobKey("dark", items));
   });
 

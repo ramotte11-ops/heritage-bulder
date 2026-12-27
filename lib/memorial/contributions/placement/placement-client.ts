@@ -19,7 +19,7 @@ import { anonymousItems, type ServedScenes, type StoredScene } from "./placement
 
 /** Un Worker qui ne s'annonce pas dans ce délai est remplacé. */
 export const WORKER_READY_MS = 5_000;
-/** Au-delà, la scène est déclarée indisponible : la rubrique reste, sans cartes, l'Album ouvert. */
+/** Au-delà, le moteur n'est plus attendu : la page compose elle-même la scène de secours. */
 export const SCENE_DEADLINE_MS = 25_000;
 /** Dans la page, chaque tranche laisse la place à l'affichage. */
 const PAGE_SLICE_MS = 8;
@@ -118,6 +118,17 @@ export function createPlacements(first: PlacementPort | null = typeof Worker ===
     emit();
   };
 
+  /** 13-B.14, complément PO — moteur en erreur ou trop long : une scène reçoit sa composition de secours, dans la page. */
+  const giveUp = (id: number) => {
+    const key = keys.get(id);
+    const waiting = key === undefined ? undefined : pending.get(key);
+    if (key === undefined || waiting?.request.type !== "scene" || waiting.request.rescue) return finish(id, "failed");
+    clearTimeout(waiting.deadline);
+    const request = { ...waiting.request, rescue: true };
+    pending.set(key, { request, deadline: setTimeout(() => finish(id, "failed"), SCENE_DEADLINE_MS) });
+    pagePort(onReply).send(request);
+  };
+
   /** Les identités de la visite reviennent ici, par le rang : elles n'ont pas quitté la page. */
   const extend = (open: OpenAlbum, { added, ...head }: AlbumSlice): ContributionsAlbumResult => {
     const plates = added.map((plate) => ({ ...plate, placements: plate.placements.map((p) => ({ ...p, itemId: open.ids[Number(p.itemId)] })) }));
@@ -135,7 +146,7 @@ export function createPlacements(first: PlacementPort | null = typeof Worker ===
       open.album = extend(open, reply.slice);
       waiting.onAlbum(open.album);
     } else if (reply.type === "error") {
-      finish(reply.id, "failed");
+      giveUp(reply.id);
       const open = albums.get(reply.id);
       if (!open) return;
       albums.delete(reply.id);
@@ -180,7 +191,7 @@ export function createPlacements(first: PlacementPort | null = typeof Worker ===
     keys.set(id, key);
     const deadline = setTimeout(() => {
       port?.send({ type: "close", id });
-      finish(id, "failed");
+      giveUp(id);
     }, SCENE_DEADLINE_MS);
     pending.set(key, { request, deadline });
     connect().send(request);

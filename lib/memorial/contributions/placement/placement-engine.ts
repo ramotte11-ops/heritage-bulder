@@ -4,6 +4,7 @@ import type { ContributionsTheme } from "@/config/contributions-master-measureme
 import { CONTRIBUTIONS_MOBILE_LAYOUTS } from "@/config/contributions-mobile-v1";
 import { createContributionsAlbumComposer, type ContributionsAlbumComposer, type ContributionsAlbumPlate, type ContributionsAlbumResult } from "@/lib/memorial/contributions/contributions-album";
 import { contributionsSceneSteps, type ContributionSceneItem, type ContributionsSceneOptions, type ContributionsSceneResult } from "@/lib/memorial/contributions/contributions-scene";
+import { contributionsRescueSteps } from "@/lib/memorial/contributions/contributions-rescue";
 import type { StoredScene } from "./placement-scene";
 
 /**
@@ -20,14 +21,20 @@ export function sceneOptions(frame: ContributionsAlbumFrame, theme: Contribution
   return frame === "desktop" ? { frame, theme } : { frame, theme, geometry: CONTRIBUTIONS_MOBILE_LAYOUTS["grille-2x2"].geometry[theme] };
 }
 
-/** La scène principale, essai par essai. */
-export function* sceneSteps(frame: ContributionsAlbumFrame, theme: ContributionsTheme, items: readonly ContributionSceneItem[]): Generator<void, StoredScene, void> {
-  const r: ContributionsSceneResult = yield* contributionsSceneSteps(items, sceneOptions(frame, theme));
-  return r.status === "PASS" ? { status: "PASS", placements: r.placements } : { status: "STOP", placements: [] };
+/**
+ * La scène principale, essai par essai. Complément PO du 27/12 : sans composition possible,
+ * la composition de secours. `rescue` : elle seule, tout de suite.
+ */
+export function* sceneSteps(frame: ContributionsAlbumFrame, theme: ContributionsTheme, items: readonly ContributionSceneItem[], rescue = false): Generator<void, StoredScene, void> {
+  const options = sceneOptions(frame, theme);
+  const r: ContributionsSceneResult | null = rescue ? null : yield* contributionsSceneSteps(items, options);
+  const placements = r?.status === "PASS" ? r.placements : yield* contributionsRescueSteps(items, options);
+  return { status: placements.length > 0 ? "PASS" : "STOP", placements };
 }
 
 export type PlacementRequest =
-  | { type: "scene"; id: number; frame: ContributionsAlbumFrame; theme: ContributionsTheme; items: ContributionSceneItem[] }
+  /** `rescue` : le moteur n'a pas répondu, la composition de secours suffit. */
+  | { type: "scene"; id: number; frame: ContributionsAlbumFrame; theme: ContributionsTheme; items: ContributionSceneItem[]; rescue?: boolean }
   /** Ouvre un Album ; `skip` : planches déjà reçues d'un autre moteur (reprise). */
   | { type: "album"; id: number; frame: ContributionsAlbumFrame; theme: ContributionsTheme; items: ContributionSceneItem[]; skip: number }
   /** Demande au plus `count` planches de plus. */
@@ -60,7 +67,7 @@ interface AlbumJob {
 }
 
 function* sceneReply(request: Extract<PlacementRequest, { type: "scene" }>): Generator<void, PlacementReply, void> {
-  return { type: "scene", id: request.id, scene: yield* sceneSteps(request.frame, request.theme, request.items) };
+  return { type: "scene", id: request.id, scene: yield* sceneSteps(request.frame, request.theme, request.items, request.rescue) };
 }
 function* familyReply(request: Extract<PlacementRequest, { type: "family" }>): Generator<void, PlacementReply, void> {
   return { type: "family", id: request.id, album: solveFamilyAlbum(request.format, request.shapes) };

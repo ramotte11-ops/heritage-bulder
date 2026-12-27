@@ -50,7 +50,8 @@ import { cardLayout, cardPaperSize, cardShape, polaroidShape, type CardZones, ty
  *    recours pour les Polaroids, réduction considérée aussi tôt que les
  *    déplacements, budget A13 complet. Aucune composition harmonieuse → STOP
  *    explicite (`CONTRIBUTIONS_NO_HARMONIOUS_PLACEMENT`), jamais un rendu
- *    dégradé.
+ *    dégradé ; l'appelant compose alors la scène de secours, avec les mêmes
+ *    règles et des photographies plus petites (`contributions-rescue.ts`).
  *
  * M4.2 : les cartes ont les MÊMES dimensions en Light et en Dark (formats
  * communs, décision PO) ; seuls les ancrages (positions, inclinaisons,
@@ -636,6 +637,11 @@ export interface ContributionsSceneOptions {
   search?: Readonly<ContributionsSceneSearch>;
   /** M5-B : géométrie exploratoire ; absente = celle du Master (M4.2). */
   geometry?: ContributionsGeometry;
+  /**
+   * Complément PO du 27/12 : la passe A seule, dans l'ordre de l'appelant,
+   * pour le secours (`contributions-rescue.ts`). Absent : la recherche entière.
+   */
+  brief?: boolean;
 }
 
 export function solveContributionsScene(items: readonly ContributionSceneItem[], options: ContributionsSceneOptions): ContributionsSceneResult {
@@ -733,7 +739,7 @@ export function* contributionsSceneSteps(items: readonly ContributionSceneItem[]
   // dernier recours, B sur les autres répartitions. Ordre fixe : déterministe.
   const identity = (s: ContributionsSeed) => s.perm.every((j, i) => j === i);
   const formatsHavePolaroid = visible.some((it) => it.kind === "photo");
-  const plan: [ContributionsPass, ContributionsSeed][] = [
+  const plan: [ContributionsPass, ContributionsSeed][] = options.brief ? seeds.filter(identity).map((s) => ["A", s]) : [
     ...seeds.map((s): [ContributionsPass, ContributionsSeed] => ["A", s]),
     ...seeds.filter(identity).map((s): [ContributionsPass, ContributionsSeed] => ["B", s]),
     ...seeds.filter((s) => !identity(s)).map((s): [ContributionsPass, ContributionsSeed] => ["B", s]),

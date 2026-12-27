@@ -175,8 +175,53 @@ describe("la liste change pendant la visite", () => {
   });
 });
 
-describe("aucune composition possible", () => {
-  it.each(["STOP", "erreur"])("%s : le titre et les actions restent, l'Album donne accès à tout", (how) => {
+describe("13-B.14, complément PO — la composition de secours", () => {
+  const tall = [photo("a", 1080, 1920), photo("b", 1080, 1920), photo("c", 1080, 1920), photo("d", 1080, 1920)];
+
+  it("quatre photographies 9:16, sans composition possible jusqu'ici : les quatre sont là", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 1440, height: 900, x: 0, y: 0, top: 0, left: 0, right: 1440, bottom: 900 } as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1440);
+    expect(solveContributionsScene(tall, sceneOptions("desktop", "light")).status).toBe("CONTRIBUTIONS_NO_HARMONIOUS_PLACEMENT");
+    const engine = heldEngine();
+    show(engine, { items: tall });
+    engine.answer();
+    expect(document.querySelector("[data-contributions-scene]")!.getAttribute("data-contributions-scene")).toBe("desktop");
+    expect(cards()).toEqual(["a", "b", "c", "d"]);
+    expect(screen.queryByRole("button", { name: /Voir tous les messages/ })).toBeNull();
+  });
+
+  it("moins de cartes que de contributions : « Voir tous les messages » donne accès à toutes", () => {
+    const engine = heldEngine();
+    const key = sceneKey("mobile", "light", tall);
+    const placements = solveContributionsScene(anonymousItems(tall.slice(0, 3)), sceneOptions("mobile", "light")).placements;
+    engine.placements.offer({ mobile: { key, scene: { status: "PASS", placements } } });
+    show(engine, { items: tall });
+    expect(cards()).toEqual(["a", "b", "c"]);
+    fireEvent.click(screen.getByRole("button", { name: /Voir tous les messages/ }));
+    engine.answer();
+    expect(new Set([...document.querySelectorAll("[data-contributions-album] li[data-contribution]")].map((n) => /storage\.test\/(\w+)/.exec(n.innerHTML)?.[1]))).toEqual(new Set(["a", "b", "c", "d"]));
+  });
+
+  it("moteur en erreur : la page pose le secours elle-même", () => {
+    vi.useFakeTimers();
+    let reply: (r: PlacementReply) => void = () => undefined;
+    const sent: PlacementRequest[] = [];
+    const placements = createPlacements((r) => {
+      reply = r;
+      return { send: (request) => sent.push(request), close: () => undefined };
+    });
+    render(
+      <PlacementsProvider value={placements}>
+        <ContributionsSection theme="light" items={items} contents={contentsOf(items)} title="Contributions" subtitle="" closing="" />
+      </PlacementsProvider>,
+    );
+    act(() => reply({ type: "error", id: sent[0].id }));
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(host().dataset.contributionsPlacements).toBe("ready");
+    expect(cards()).toEqual(["a", "b", "c"]);
+  });
+
+  it("pas même un secours : le titre et les actions restent, l'Album donne accès à tout", () => {
     let reply: (r: PlacementReply) => void = () => undefined;
     const sent: PlacementRequest[] = [];
     const placements = createPlacements((r) => {
@@ -189,7 +234,7 @@ describe("aucune composition possible", () => {
       </PlacementsProvider>,
     );
     expect(screen.queryByRole("button", { name: /Voir tous les messages/ })).toBeNull();
-    act(() => reply(how === "STOP" ? { type: "scene", id: sent[0].id, scene: { status: "STOP", placements: [] } } : { type: "error", id: sent[0].id }));
+    act(() => reply({ type: "scene", id: sent[0].id, scene: { status: "STOP", placements: [] } }));
     expect(host().dataset.contributionsPlacements).toBe("unplaced");
     expect(host().hasAttribute("aria-busy")).toBe(false);
     expect(document.querySelector("[data-contributions-scene]")).not.toBeNull();

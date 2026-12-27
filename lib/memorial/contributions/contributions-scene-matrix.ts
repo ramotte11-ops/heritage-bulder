@@ -9,6 +9,7 @@ import {
   solveContributionsScene,
   type ContributionKind,
   type ContributionSceneItem,
+  type ContributionsGeometry,
   type ContributionsSceneResult,
 } from "@/lib/memorial/contributions/contributions-scene";
 
@@ -51,10 +52,14 @@ export const EXPECTED_STOPS: Record<ContributionsFormat, Record<ContributionsThe
   mobile: { light: MOBILE_THREE_CONDOLENCES, dark: MOBILE_THREE_CONDOLENCES, epure: [] },
 };
 
-/** Invariants artistiques et d'accessibilité d'une scène résolue. */
-export function expectSceneInvariants(r: ContributionsSceneResult, items: readonly ContributionSceneItem[]) {
+/** Invariants artistiques et d'accessibilité d'une scène résolue. Complément PO du 27/12 : `minScale`, la réduction admise au secours. */
+export function expectSceneInvariants(
+  r: Pick<ContributionsSceneResult, "frame" | "theme" | "placements">,
+  items: readonly ContributionSceneItem[],
+  { geometry, minScale = CONTRIBUTIONS_SCENE_SEARCH.polaroidScale.hard[0] }: { geometry?: ContributionsGeometry; minScale?: number } = {},
+) {
   // 13-L5 : zones, bande et formats de la géométrie du thème (identiques en Light et Dark).
-  const g = masterGeometry(r.frame, r.theme);
+  const g = geometry ?? masterGeometry(r.frame, r.theme);
   const zones = forbiddenZonesOf(g);
   const band = g.band;
   // Chaque contribution visible est posée une fois, avec SA forme.
@@ -69,7 +74,7 @@ export function expectSceneInvariants(r: ContributionsSceneResult, items: readon
       const size = g.formats[p.layout.card.format];
       expect([p.layout.card.paper.width, p.layout.card.paper.height]).toEqual([size.width, size.height]);
       expect(p.scale).toBe(1);
-    } else expect(p.scale).toBeGreaterThanOrEqual(CONTRIBUTIONS_SCENE_SEARCH.polaroidScale.hard[0] - 1e-9);
+    } else expect(p.scale).toBeGreaterThanOrEqual(minScale - 1e-9);
     const above = r.placements.filter((o) => o.zIndex > p.zIndex).map((o) => o.outer);
     // Texte, signature, en-tête (carte) ou légende (Polaroid) : intégralement visibles.
     // Tolérance du solveur A13 : fraction 1e-6 (< 0,1 px² ici).

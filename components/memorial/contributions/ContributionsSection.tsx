@@ -40,9 +40,10 @@ import { SecondaryPage } from "@/components/memorial/secondary-page/SecondaryPag
  * 13-B.14 — aucun placement n'est calculé sur le fil de la page (scène et
  * Album : `contributions-placements.tsx`). La scène garde sa hauteur : son
  * décor, son titre et ses actions sont là dès la mesure, les cartes s'y posent
- * quand la composition arrive, sans rien déplacer. Aucune composition possible
- * (STOP), ou moteur indisponible : la scène reste, et « Voir tous les
- * messages » donne accès aux contributions qu'elle ne peut pas poser.
+ * quand la composition arrive, sans rien déplacer. Complément PO du 27/12 :
+ * sans composition possible, ou moteur indisponible, une composition de
+ * secours ; « Voir tous les messages » donne accès aux contributions qu'elle
+ * ne pose pas.
  * Album : la page s'ouvre aussitôt, ses planches arrivent trois par trois.
  *
  * Aucun gestionnaire Échap global : Échap ferme la lecture agrandie (la
@@ -117,8 +118,8 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
   const scene = useScenePlacements(frame, theme, visible, servedScenes);
   // « Voir tous » suit la règle PO sur le TOTAL (dès 5 dans les deux collections, 13-L6), pas sur la
   // tranche déjà lue : l'hôte public le décide sur le total ; sinon, d'autres pages annoncées comptent.
-  // 13-B.14 : une scène sans composition possible n'a pas de cartes ; l'Album les montre toutes.
-  const viewAll = (viewAllFromHost ?? (items.length >= contributionsViewAllFrom(theme) || albumHasMore)) || (scene.state === "unplaced" && items.length > 0);
+  // Complément PO du 27/12 : une composition de secours peut montrer moins de cartes ; l'Album les montre toutes.
+  const viewAll = (viewAllFromHost ?? (items.length >= contributionsViewAllFrom(theme) || albumHasMore)) || (scene.state !== "composing" && scene.placements.length < visible.length);
 
   const closeAlbum = useCallback(() => setView("scene"), []);
   const album = useAlbumPlacements(view === "album", frame, theme, items, closeAlbum);
