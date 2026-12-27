@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { localUniversesAlias } from "../next.config";
 import nextConfig from "../next.config";
-import { ARTISTIC_CATALOGUE, UNIVERSE_IDS, isOpenToFamilies } from "./artistic-catalogue";
+import { ARTISTIC_CATALOGUE, UNIVERSE_IDS, heroCompositionOf, isOpenToFamilies } from "./artistic-catalogue";
 import { LOCAL_QUALIFICATION } from "./artistic-qualification";
 import { TRANSLATION_KEYS } from "@/lib/i18n/keys";
 
@@ -32,9 +32,13 @@ describe("UX-H — the local qualification never reaches a build", () => {
     expect(importing).toEqual([]);
   });
 
-  it("without it, only the universal creations are open", () => {
+  it("without it, an identity still at the pilot stage, or whose inscription is not accepted, stays closed", () => {
     expect(LOCAL_QUALIFICATION).toBe(false);
-    expect(ARTISTIC_CATALOGUE.filter(isOpenToFamilies).map(({ id }) => id)).toEqual(["intemporel-universel", "epure-universel"]);
+    for (const identity of ARTISTIC_CATALOGUE) {
+      expect(isOpenToFamilies({ ...identity, stage: "pilot" }), identity.id).toBe(false);
+      const accepted = heroCompositionOf(identity)?.inscription?.validated ?? true;
+      expect(isOpenToFamilies({ ...identity, stage: "qualified" }), identity.id).toBe(accepted);
+    }
   });
 
   it("with it, the six universes open in the reference order, two creations each, one ambiance for a cultural one", async () => {

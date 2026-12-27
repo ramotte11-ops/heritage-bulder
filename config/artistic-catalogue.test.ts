@@ -10,6 +10,7 @@ import {
   offersStoredAmbianceChoice,
   shownAmbiance,
   storedArtisticIdentity,
+  type UniverseId,
   heroCompositionOf,
   isArtisticIdentityId,
   isOpenToFamilies,
@@ -20,6 +21,14 @@ import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
 
 const file = (src: string) => join(process.cwd(), "public", src);
 
+/**
+ * The universes open to families. Adding one is a PO decision, taken once its
+ * inscription has been read (`docs/qg-qual-01-finalisation.md` § 3): the name
+ * goes here, `stage: "qualified"` on its two identities in the catalogue, and
+ * `validated: true` on its inscription in `config/hero-compositions/`.
+ */
+const OPEN_UNIVERSES: readonly UniverseId[] = ["universel"];
+
 describe("13-B.01 — artistic catalogue", () => {
   it("covers the V1 target once: 2 collections × 6 universes", () => {
     expect(ARTISTIC_CATALOGUE.map((entry) => entry.id)).toEqual(
@@ -28,12 +37,12 @@ describe("13-B.01 — artistic catalogue", () => {
     expect(ARTISTIC_CATALOGUE).toHaveLength(12);
   });
 
-  it("opens only the two universal identities; the ten cultural ones are pilots, none is left planned", () => {
-    const ids = (stage: string) => ARTISTIC_CATALOGUE.filter((entry) => entry.stage === stage).map((entry) => entry.id);
-    expect(ARTISTIC_CATALOGUE.filter(isOpenToFamilies).map((entry) => entry.id)).toEqual(["intemporel-universel", "epure-universel"]);
-    expect(ids("pilot")).toEqual(ARTISTIC_CATALOGUE.filter((entry) => entry.universe !== "universel").map((entry) => entry.id));
-    expect(ids("pilot")).toHaveLength(10);
-    expect(ids("planned")).toEqual([]);
+  it("opens the universes the PO accepted, with their two identities, and no other", () => {
+    for (const entry of ARTISTIC_CATALOGUE) {
+      const open = OPEN_UNIVERSES.includes(entry.universe);
+      expect(isOpenToFamilies(entry), entry.id).toBe(open);
+      expect(entry.stage, entry.id).toBe(open ? "qualified" : "pilot");
+    }
   });
 
   it("each of the twelve identities has its own composition and thumbnail; a cultural one a single ambiance", () => {
@@ -82,12 +91,13 @@ describe("13-B.01 — artistic catalogue", () => {
     expect(JSON.stringify(HERO_COMPOSITIONS)).not.toMatch(/Ahmed|Benali|David Cohen|Pierre Martin|Rajesh|Sharma|Amadou|Diallo|1948|2023/);
   });
 
-  it("one inscription per culture, none accepted yet: enough to keep every cultural identity closed", () => {
+  it("one inscription per culture; until it is accepted, its two identities stay closed whatever their stage", () => {
     for (const universe of UNIVERSE_IDS.filter((id) => id !== "universel")) {
       const [intemporel, epure] = COLLECTION_IDS.map((collection) => artisticIdentity(`${collection}-${universe}`));
       expect(heroCompositionOf(intemporel)!.inscription).toBe(heroCompositionOf(epure)!.inscription);
-      expect(heroCompositionOf(epure)!.inscription!.validated).toBe(false);
-      for (const pilot of [intemporel, epure]) expect(isOpenToFamilies({ ...pilot, stage: "qualified" })).toBe(false);
+      const accepted = OPEN_UNIVERSES.includes(universe);
+      expect(heroCompositionOf(epure)!.inscription!.validated, universe).toBe(accepted);
+      for (const identity of [intemporel, epure]) expect(isOpenToFamilies({ ...identity, stage: "qualified" })).toBe(accepted);
     }
   });
 

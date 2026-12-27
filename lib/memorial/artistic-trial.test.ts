@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { COLLECTION_IDS } from "@/config/skins";
 import { builderCollectionChoices } from "./collection-access";
 import { availableUniverses, offeredArtisticIdentities, reviewableArtisticIdentities, universalIdentities } from "./artistic-choices";
@@ -12,6 +12,17 @@ import {
   tryArtisticAmbiance,
   tryArtisticIdentity,
 } from "./artistic-trial";
+
+// The refusals are proven on closed universes, whichever ones the PO has opened
+// since (`config/artistic-catalogue.test.ts` holds that decision).
+vi.mock("@/config/artistic-catalogue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/config/artistic-catalogue")>();
+  return {
+    ...real,
+    isOpenToFamilies: (identity: import("@/config/artistic-catalogue").ArtisticIdentity) =>
+      identity.universe === "universel" && real.isOpenToFamilies(identity),
+  };
+});
 
 const ACTOR = {} as Parameters<typeof builderCollectionChoices>[1];
 

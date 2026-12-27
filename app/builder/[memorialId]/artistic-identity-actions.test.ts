@@ -4,6 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { authorizeMemorialForRequest, load, commitArtisticIdentity } = vi.hoisted(() => ({
   authorizeMemorialForRequest: vi.fn(), load: vi.fn(), commitArtisticIdentity: vi.fn(),
 }));
+// The refusals are proven on closed universes, whichever ones the PO has opened
+// since (`config/artistic-catalogue.test.ts` holds that decision).
+vi.mock("@/config/artistic-catalogue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/config/artistic-catalogue")>();
+  return {
+    ...real,
+    isOpenToFamilies: (identity: import("@/config/artistic-catalogue").ArtisticIdentity) =>
+      identity.universe === "universel" && real.isOpenToFamilies(identity),
+  };
+});
 vi.mock("@/lib/auth/heritage-session", () => ({ authorizeMemorialForRequest }));
 vi.mock("@/lib/supabase/server-client", () => ({ createServerSupabaseClient: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/lib/adapters/supabase/memorial-edit-repository", () => ({
@@ -30,7 +40,7 @@ describe("saveArtisticIdentityAction", () => {
     expect(commitArtisticIdentity).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ memorialId: "memorial-a", ownerId: "owner-a", expected: STORED, value: EPURE }));
   });
 
-  it("refuses the Muslim pilots and the planned identities: none is open to families", async () => {
+  it("refuses every closed identity, and writes nothing", async () => {
     for (const artisticUniverse of ["musulman", "juif", "chretien", "indien", "africain"]) {
       for (const skin of ["intemporel", "epure"]) await expect(saveArtisticIdentityAction("m", STORED, { ...STORED, skin, artisticUniverse })).rejects.toThrow();
     }

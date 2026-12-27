@@ -5,6 +5,16 @@ const m = vi.hoisted(() => ({
   authorizeMemorialForRequest: vi.fn(), load: vi.fn(), commitDraft: vi.fn(), commitArtisticIdentity: vi.fn(), commitConfirmation: vi.fn(), resolvePhoto: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+// The refusals are proven on closed universes, whichever ones the PO has opened
+// since (`config/artistic-catalogue.test.ts` holds that decision).
+vi.mock("@/config/artistic-catalogue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/config/artistic-catalogue")>();
+  return {
+    ...real,
+    isOpenToFamilies: (identity: import("@/config/artistic-catalogue").ArtisticIdentity) =>
+      identity.universe === "universel" && real.isOpenToFamilies(identity),
+  };
+});
 vi.mock("@/lib/auth/heritage-session", () => ({
   authorizeMemorialForRequest: m.authorizeMemorialForRequest,
   getHeritageActor: vi.fn().mockResolvedValue({ ownerId: "owner-a" }),

@@ -14,8 +14,8 @@ import type { MemorialContent } from "@/types/memorial";
 
 /**
  * 13-B.02 — a stored artistic identity, from its confirmation to the public
- * page. No cultural identity is open to families: `opened` stands for a FUTURE
- * QG opening, in this test only, so that the whole chain can be proven.
+ * page. `opened` stands for the QG opening, in this test only: every cultural
+ * identity is closed otherwise, whatever `config/artistic-catalogue.ts` opens.
  */
 const opened = vi.hoisted(() => ({ ids: [] as string[] }));
 vi.mock("server-only", () => ({}));
@@ -24,7 +24,7 @@ vi.mock("@/config/artistic-catalogue", async (importOriginal) => {
   return {
     ...real,
     isOpenToFamilies: (identity: import("@/config/artistic-catalogue").ArtisticIdentity) =>
-      opened.ids.includes(identity.id) || real.isOpenToFamilies(identity),
+      opened.ids.includes(identity.id) || (identity.universe === "universel" && real.isOpenToFamilies(identity)),
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -353,6 +353,10 @@ describe("the artistic catalogue is never a rights engine", () => {
     const roots = ["lib/commerce", "lib/entitlement", "lib/premium-journal", "lib/billing", "config/offers.ts", "lib/integration", "lib/admin"];
     const files = execFileSync("git", ["ls-files", ...roots], { encoding: "utf8" }).trim().split("\n");
     expect(files.length).toBeGreaterThan(50);
-    for (const file of files) expect(readFileSync(join(process.cwd(), file), "utf8"), file).not.toMatch(/artistic[_-]?universe|artistic-catalogue|artistic-choices/i);
+    // The one reader is a test, never a module: it proves on a real engine that
+    // giving the rights back leaves the restored universe alone (REST-ART-01).
+    const proof = "lib/premium-journal/sql-integration.test.ts";
+    expect(files).toContain(proof);
+    for (const file of files.filter((f) => f !== proof)) expect(readFileSync(join(process.cwd(), file), "utf8"), file).not.toMatch(/artistic[_-]?universe|artistic-catalogue|artistic-choices/i);
   });
 });

@@ -122,7 +122,7 @@ describe("13-B.01 — pilot compositions", () => {
   it("each culture has one inscription, a shared vector layer recoloured by each composition", () => {
     const inks = Object.values(HERO_COMPOSITIONS).map((composition) => {
       const { container } = show(composition.id as ArtisticIdentityId);
-      const layers = [...container.querySelectorAll<SVGElement>("svg[data-hero-inscription='provisional']")];
+      const layers = [...container.querySelectorAll<SVGElement>(`svg[data-hero-inscription='${composition.inscription!.validated ? "validated" : "provisional"}']`)];
       expect(layers).toHaveLength(2); // one per format, one displayed at a time
       for (const layer of layers) {
         expect(layer.getAttribute("role")).toBe("img");
