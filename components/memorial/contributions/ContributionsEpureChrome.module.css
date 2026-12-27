@@ -27,7 +27,7 @@
   font-family: var(--font-heritage-avis-name), "EB Garamond", Georgia, serif;
   font-weight: 600;
   letter-spacing: 0;
-  color: #002b37;
+  color: var(--culture-title, #002b37);
 }
 
 .subtitle {
@@ -40,7 +40,7 @@
   white-space: nowrap;
   font-family: var(--font-heritage-ceremony-serif), "EB Garamond", Georgia, serif;
   font-weight: 400;
-  color: #011b30;
+  color: var(--culture-text, #011b30);
 }
 
 .italic {
@@ -73,20 +73,20 @@
 }
 
 .primary {
-  background: #01505a;
-  color: #f8fafa;
+  background: var(--culture-fill, #01505a);
+  color: var(--culture-on-fill, #f8fafa);
   border: 0;
   box-shadow: 0 calc(var(--u) * 3) calc(var(--u) * 8) rgba(1, 40, 50, 0.18);
 }
 
 .primary:hover {
-  background: #01606b;
+  background: var(--culture-fill-hover, #01606b);
 }
 
 .secondary {
   background: transparent;
-  color: #12394a;
-  border: max(1px, calc(var(--u) * 1.6)) solid #023443;
+  color: var(--culture-outline, #12394a);
+  border: max(1px, calc(var(--u) * 1.6)) solid var(--culture-outline, #023443);
 }
 
 .secondary:hover {

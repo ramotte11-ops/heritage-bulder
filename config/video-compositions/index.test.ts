@@ -41,7 +41,15 @@ describe("13-B.11 — vingt compositions vidéo", () => {
     expect({ width: ground.width, height: ground.height }).toEqual(VIDEO_CANVASES[c.collection][format]);
     // Texte ≥ 4,5 sur le papier ; cadres et anneaux ≥ 3.
     expect(contrast(c.ink.text, ground.tone)).toBeGreaterThan(4.5);
-    expect(contrast(c.ink.line, ground.tone)).toBeGreaterThan(3);
+    expect(contrast((format === "desktop" && c.ink.lineDesktop) || c.ink.line, ground.tone)).toBeGreaterThan(3);
+  });
+
+  it("13-B.12 — le filet africain Desktop, seul éclairci, garde 3:1 sur la zone la plus claire de son panneau", () => {
+    expect(ALL.filter((c) => c.ink.lineDesktop).map((c) => c.id)).toEqual(["intemporel-africain"]);
+    // 99e centile de luminance relevé sur le fond, sous les sélecteurs ; l'ancien filet y mesurait 2,54.
+    const brightest = 0.1223;
+    expect((luminance("#E6916A") + 0.05) / (brightest + 0.05)).toBeLessThan(3);
+    expect((luminance(VIDEO_COMPOSITIONS["intemporel-africain"].ink.lineDesktop!) + 0.05) / (brightest + 0.05)).toBeGreaterThan(3);
   });
 
   it("aucune donnée vidéo, aucun texte ni marque dans les compositions", () => {

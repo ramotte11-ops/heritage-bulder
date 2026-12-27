@@ -21,6 +21,8 @@ import { ContributionsLabelsProvider } from "./contributions-labels-context";
 import { useContributionsHost, useLivePublicContributions } from "./contributions-host";
 import { ContributionsPhotoRecoveryProvider } from "./contributions-photo-recovery";
 import { PreviewLeaveNoteProvider } from "./LeaveMessageAction";
+import type { ContributionsComposition } from "@/config/contributions-compositions/types";
+import { ContributionsCompositionProvider } from "./contributions-composition";
 
 /**
  * M8-E6-F — « La lettre des proches » et son transport réel, chargés
@@ -63,6 +65,12 @@ export interface ContributionsV1SectionProps {
    * Absent : Intemporel, Light ou Dark selon `skinVariant`.
    */
   collection?: "epure";
+  /**
+   * 13-B.12 — fond, ornements périphériques, séparateurs et encres d'une
+   * identité culturelle, toujours en ambiance Light. Absente : la rubrique
+   * universelle, inchangée. Les cartes ne la lisent jamais.
+   */
+  composition?: ContributionsComposition;
 }
 
 function toScene(c: PublicContribution): { item: ContributionSceneItem; content: ContributionContent } | null {
@@ -80,8 +88,9 @@ function toScene(c: PublicContribution): { item: ContributionSceneItem; content:
   };
 }
 
-export function ContributionsV1Section({ skinVariant, language, displayName, features, collection }: ContributionsV1SectionProps) {
+export function ContributionsV1Section({ skinVariant: storedVariant, language, displayName, features, collection, composition }: ContributionsV1SectionProps) {
   const host = useContributionsHost();
+  const skinVariant = composition?.variant ?? storedVariant;
   const theme: ContributionsTheme = collection === "epure" ? "epure" : skinVariant;
   const fonts = theme === "epure" ? EPURE_FONTS : SCENE_FONTS;
   const labels = useMemo(() => contributionsLabels(language), [language]);
@@ -165,6 +174,7 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
   if (host.mode === "preview") {
     return (
       <section className={fonts} data-contributions-host="preview" aria-label={texts.title}>
+        <ContributionsCompositionProvider value={composition ?? null}>
         <ContributionsBuilderPreview
           features={features}
           skinVariant={skinVariant}
@@ -178,6 +188,7 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
             viewAllNote: translate(language, "contributionsStep.previewViewAllNote"),
           }}
         />
+        </ContributionsCompositionProvider>
       </section>
     );
   }
@@ -196,6 +207,7 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
         {/* 13-L6 — aperçu privé du propriétaire : pas de dépôt, une indication à la place du bouton. */}
         <PreviewLeaveNoteProvider value={host.mode === "public" && host.ownerPreview ? translate(language, "contributionsScene.previewLeaveNote") : null}>
         <ContributionsPhotoRecoveryProvider value={live.recoverPhoto}>
+        <ContributionsCompositionProvider value={composition ?? null}>
         <ContributionsSection
           theme={theme}
           items={publicView.items}
@@ -210,6 +222,7 @@ export function ContributionsV1Section({ skinVariant, language, displayName, fea
           onAlbumEndReached={live.loadNextPage}
           viewAll={publicView.state.kind === "contributions" && publicView.state.viewAll}
         />
+        </ContributionsCompositionProvider>
         </ContributionsPhotoRecoveryProvider>
         </PreviewLeaveNoteProvider>
       </ContributionsLabelsProvider>

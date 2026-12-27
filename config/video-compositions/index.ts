@@ -92,7 +92,7 @@ export const VIDEO_COMPOSITIONS = {
   "intemporel-africain": intemporel("africain", {
     images: [F.africainVideoIntemporelMobileFondAvif, F.africainVideoIntemporelMobileFond, F.africainVideoIntemporelDesktopFondAvif, F.africainVideoIntemporelDesktopFond],
     tones: ["#521503", "#601905"],
-    ink: { text: "#F8C896", line: "#E6916A", rule: "#C0694A", frame: "#F8A16A" },
+    ink: { text: "#F8C896", line: "#E6916A", lineDesktop: "#F2AA86", rule: "#C0694A", frame: "#F8A16A" },
   }),
   "epure-africain": epure("africain", {
     images: [F.africainVideoEpureMobileFondAvif, F.africainVideoEpureMobileFond, F.africainVideoEpureDesktopFondAvif, F.africainVideoEpureDesktopFond],

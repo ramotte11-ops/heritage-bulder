@@ -273,7 +273,7 @@
 .quill {
   width: 1.6em;
   height: 1.6em;
-  color: var(--button-border);
+  color: var(--quill, var(--button-border));
 }
 
 .closing {
@@ -334,4 +334,12 @@
   .reading {
     transition: none;
   }
+}
+
+/* ── 13-B.12 — identité culturelle : sous-titre en italique, plume dorée ── */
+
+.cultural .subtitle {
+  text-wrap: balance;
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-style: italic;
 }

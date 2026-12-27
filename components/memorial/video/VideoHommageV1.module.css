@@ -1216,7 +1216,7 @@
   box-sizing: border-box;
   height: calc(var(--r-h) * var(--u));
   padding: 0;
-  border: max(1px, calc(var(--r-b) * var(--u))) solid var(--video-c-line);
+  border: max(1px, calc(var(--r-b) * var(--u))) solid var(--video-line, var(--video-c-line));
   border-radius: calc(var(--r-r) * var(--u));
   background: transparent;
   color: var(--video-c-text);
@@ -1238,7 +1238,7 @@
 }
 
 .root[data-dress="cultural"] .selector[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 max(1px, calc(var(--r-b) * var(--u))) var(--video-c-line);
+  box-shadow: inset 0 0 0 max(1px, calc(var(--r-b) * var(--u))) var(--video-line, var(--video-c-line));
 }
 
 .root[data-dress="cultural"] .selector:focus-visible {
@@ -1333,7 +1333,7 @@
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  border: max(1px, calc(var(--r-play-b) * var(--u))) solid var(--video-c-line);
+  border: max(1px, calc(var(--r-play-b) * var(--u))) solid var(--video-line, var(--video-c-line));
   border-radius: 50%;
 }
 
@@ -1355,7 +1355,7 @@
 .root[data-dress="cultural"] :is(.moreToggle, .moreRetry) {
   min-height: 44px;
   padding: 0 1.6em;
-  border: max(1px, calc(2.4 * var(--u))) solid var(--video-c-line);
+  border: max(1px, calc(2.4 * var(--u))) solid var(--video-line, var(--video-c-line));
   border-radius: 999px;
   background: transparent;
   color: var(--video-c-text);
@@ -1435,5 +1435,12 @@
 
   .root[data-dress="cultural"] .moreStage[data-layout="player-only"] {
     grid-template-columns: calc(var(--p-w) * var(--u));
+  }
+}
+
+/* 13-B.12 — filet propre au Desktop (`lineDesktop`) ; absent : celui de l'univers. Traits seuls, jamais les voiles. */
+@container (min-width: 1024px) {
+  .root[data-dress="cultural"] :is(.selector, .epurePlay, .moreToggle, .moreRetry) {
+    --video-line: var(--video-c-line-desktop);
   }
 }

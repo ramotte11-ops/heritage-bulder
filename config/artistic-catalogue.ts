@@ -14,6 +14,7 @@ import { CEREMONY_COMPOSITIONS, type CeremonyComposition } from "@/config/ceremo
 import { LIFE_STORY_COMPOSITIONS, type LifeStoryComposition } from "@/config/life-story-compositions";
 import { GALLERY_COMPOSITIONS, type GalleryComposition } from "@/config/gallery-compositions";
 import { SYMBOLIC_OFFERINGS_COMPOSITIONS, type OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions";
+import { CONTRIBUTIONS_COMPOSITIONS, type ContributionsComposition } from "@/config/contributions-compositions";
 import { VIDEO_COMPOSITIONS, type VideoComposition } from "@/config/video-compositions";
 import { TRADITIONS_COMPOSITIONS, type TraditionsComposition } from "@/config/traditions-compositions";
 import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from "@/config/hero-compositions";
@@ -333,6 +334,11 @@ export function symbolicOfferingsCompositionOf(identity: ArtisticIdentity): Offe
 /** 13-B.11 — the video rubrique of an identity, on the same terms. */
 export function videoCompositionOf(identity: ArtisticIdentity): VideoComposition | null {
   return identity.heroComposition === null ? null : VIDEO_COMPOSITIONS[identity.heroComposition];
+}
+
+/** 13-B.12 — the Contributions rubrique of an identity, on the same terms. */
+export function contributionsCompositionOf(identity: ArtisticIdentity): ContributionsComposition | null {
+  return identity.heroComposition === null ? null : CONTRIBUTIONS_COMPOSITIONS[identity.heroComposition];
 }
 
 /**

@@ -60,6 +60,7 @@ const culturalVars = ({ ink, mobile, desktop }: VideoComposition): Record<string
   "--video-paper-desktop": desktop.tone,
   "--video-c-text": ink.text,
   "--video-c-line": ink.line,
+  ...(ink.lineDesktop ? { "--video-c-line-desktop": ink.lineDesktop } : {}),
   "--video-c-rule": ink.rule,
   "--video-c-frame": ink.frame,
 });

@@ -19,6 +19,8 @@ import { CONTRIBUTIONS_EPURE_BODY_MIN_SCALE, CONTRIBUTIONS_EPURE_CHROME, CONTRIB
 import { contributionsDress, type ContributionsDress } from "./contributions-dress";
 import { EpureCondolenceFrame } from "./ContributionCards";
 import { EpureActions, EpureHeader } from "./ContributionsEpureChrome";
+import { CulturalSeparator } from "./CulturalSeparator";
+import { culturalGround, culturalInk, useContributionsComposition } from "./contributions-composition";
 import styles from "./ContributionsSceneDesktop.module.css";
 
 /**
@@ -58,6 +60,8 @@ type SceneLabels = { leaveMessage: string; viewAll: string; readMore: string; cl
 
 const W = CONTRIBUTIONS_FRAMES.desktop.width;
 const H = CONTRIBUTIONS_FRAMES.desktop.height;
+/** 13-B.12 — sous-titre d'une ligne, comme sur les maquettes ; deux au besoin, entre les ornements. */
+const CULTURAL_SUBTITLE_X = { x0: 236, x1: 1436 };
 const TYPE = CONTRIBUTIONS_TYPOGRAPHY.sizesSourcePx.desktop;
 
 /** Longueur en px source → CSS (suit la largeur de la scène). */
@@ -73,6 +77,8 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
   const palette = CONTRIBUTIONS_PALETTE[theme];
   const dress = contributionsDress(theme, "desktop");
   const epureChrome = CONTRIBUTIONS_EPURE_CHROME.desktop;
+  // 13-B.12 — le décor et les encres d'une identité culturelle ; les cartes ne changent pas.
+  const composition = useContributionsComposition();
   const [reading, setReading] = useState<{ author: string; text: string } | null>(null);
   // A15 — photographie ouverte en grand (visionneuse commune) ; le focus revient au Polaroid à la fermeture.
   const [viewing, setViewing] = useState<{ itemId: string; trigger: HTMLElement } | null>(null);
@@ -103,6 +109,7 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
     "--outline-border": palette.outlineBorder,
     "--outline-text": palette.outlineText,
     "--card-shadow": palette.cardShadow,
+    ...(composition ? culturalInk(composition, "desktop") : {}),
   } as CSSProperties;
 
   const fromBox = (b: { x0: number; y0: number; x1: number; y1: number }): CSSProperties => box({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0 });
@@ -110,11 +117,13 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
   const dividerCenterY = (chrome.leafDivider.y0 + chrome.leafDivider.y1) / 2;
 
   return (
-    <div className={styles.frame} data-contributions-scene="desktop" data-theme-variant={theme}>
+    <div className={styles.frame} data-contributions-scene="desktop" data-theme-variant={theme} data-composition={composition?.id}>
       <section
-        className={styles.stage}
+        className={`${styles.stage}${composition ? ` ${styles.cultural} ${epure ? styles.culturalEpure : ""}` : ""}`}
         style={
-          epure
+          composition
+            ? { ...vars, ...culturalGround(composition.desktop), "--u": `calc(100cqw / ${epure ? epureChrome.width : W})`, "--scene-height": epure ? epureChrome.height : H } as CSSProperties
+            : epure
             ? { ...vars, "--u": `calc(100cqw / ${epureChrome.width})`, aspectRatio: `${epureChrome.width} / ${epureChrome.height}`, backgroundImage: `url(${CONTRIBUTIONS_EPURE_FILES.backgroundDesktop})` } as CSSProperties
             : { ...vars, aspectRatio: `${W} / ${H}`, backgroundImage: `url(${ASSETS.background[epure ? "light" : theme]})` }
         }
@@ -124,18 +133,24 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
         {/* En-tête */}
         {epure ? null : (
         <>
-        {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique de la scène, dimensionné en unités de scène */}
-        <img className={styles.ornament} src={ASSETS.emblem[epure ? "light" : theme]} alt="" style={fromBox(chrome.emblem)} />
+        {composition ? null : (
+          // eslint-disable-next-line @next/next/no-img-element -- ornement statique de la scène, dimensionné en unités de scène
+          <img className={styles.ornament} src={ASSETS.emblem[epure ? "light" : theme]} alt="" style={fromBox(chrome.emblem)} />
+        )}
         <h2 className={styles.title} style={{ ...fromBox(chrome.title), fontSize: u(TYPE.title) }}>
           {title}
         </h2>
-        <p className={styles.subtitle} style={{ ...fromBox(chrome.subtitle), fontSize: u(TYPE.subtitle) }}>
+        <p className={styles.subtitle} style={{ ...fromBox(composition ? { ...chrome.subtitle, ...CULTURAL_SUBTITLE_X } : chrome.subtitle), fontSize: u(TYPE.subtitle) }}>
           {subtitle}
         </p>
+        {composition ? <CulturalSeparator place="intemporel-desktop" sprig={composition.desktop.sprig} /> : (
+        <>
         <span className={styles.rule} style={{ left: u(dividerCenterX - 175), top: u(dividerCenterY), width: u(125) }} aria-hidden="true" />
         <span className={styles.rule} style={{ left: u(dividerCenterX + 50), top: u(dividerCenterY), width: u(125) }} aria-hidden="true" />
         {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
         <img className={styles.ornament} src={ASSETS.dividerSprig[epure ? "light" : theme]} alt="" style={fromBox(chrome.leafDivider)} />
+        </>
+        )}
         </>
         )}
 
@@ -179,7 +194,7 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
         la matière du fond, comble l'écart pour que la carte suivante de
         l'empilement ne recouvre jamais les boutons. L'Intemporel n'est pas concerné.
       */}
-      {epure ? <div className={styles.epureBand} aria-hidden="true" data-contributions-band="" /> : null}
+      {epure && !composition ? <div className={styles.epureBand} aria-hidden="true" data-contributions-band="" /> : null}
       <ReadingDialog reading={reading} onClose={() => setReading(null)} closeLabel={labels.close} messageFrom={i18n.messageFrom} epure={epure} />
       {viewerOpen && viewing && viewed?.photo ? (
         <ContributionPhotoViewer

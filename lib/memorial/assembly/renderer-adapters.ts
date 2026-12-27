@@ -5,6 +5,7 @@ import type { TraditionsComposition } from "@/config/traditions-compositions";
 import type { GalleryComposition } from "@/config/gallery-compositions";
 import type { OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions/types";
 import type { VideoComposition } from "@/config/video-compositions/types";
+import type { ContributionsComposition } from "@/config/contributions-compositions/types";
 import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
@@ -132,6 +133,8 @@ export interface AdapterContext {
   symbolicOfferingsComposition?: OfferingsCulturalComposition | null;
   /** 13-B.11 — the video rubrique of the same identity, on the same terms. */
   videoComposition?: VideoComposition | null;
+  /** 13-B.12 — the Contributions of the same identity, on the same terms. */
+  contributionsComposition?: ContributionsComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -551,7 +554,9 @@ export const adaptContributionsV1Section: RendererAdapter<"ContributionsV1Sectio
   const name = hero.status === "valid" ? (hero.hero.displayName ?? "").trim() : "";
   const displayName = name !== "" ? name : null;
   // 13-L5 — même moteur, habillage de la collection (Épure seulement : Intemporel inchangé).
-  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, displayName, features: settings.features, ...epureDress(context.skin) } };
+  // 13-B.12 — la composition culturelle de l'identité, seulement pour sa collection.
+  const composition = context.contributionsComposition?.collection === context.skin ? context.contributionsComposition : null;
+  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, displayName, features: settings.features, ...epureDress(context.skin), ...(composition ? { composition } : {}) } };
 };
 
 /**

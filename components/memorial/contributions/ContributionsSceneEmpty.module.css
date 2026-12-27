@@ -85,3 +85,14 @@
   object-fit: contain;
   pointer-events: none;
 }
+
+/* ── 13-B.12 — identité culturelle ─────────────────────────────────────── */
+
+/* Hauteur : celle du repère (posée en ligne), jamais celle des scènes à cartes. */
+.culturalStage.culturalStage {
+  height: auto;
+}
+
+.culturalCard {
+  filter: drop-shadow(0 calc(var(--u) * 6) calc(var(--u) * 9) rgba(70, 45, 20, 0.26));
+}

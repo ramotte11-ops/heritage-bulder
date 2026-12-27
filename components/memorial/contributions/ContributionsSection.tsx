@@ -12,6 +12,7 @@ import { ContributionsSceneDesktop, type ContributionContent } from "./Contribut
 import { ContributionsSceneMobileP1 } from "./ContributionsSceneMobileP1";
 import { ContributionsAlbum } from "./ContributionsAlbum";
 import { ContributionsSceneEmpty } from "./ContributionsSceneEmpty";
+import { useContributionsComposition } from "./contributions-composition";
 import { SecondaryPage } from "@/components/memorial/secondary-page/SecondaryPage";
 
 /**
@@ -91,6 +92,7 @@ const ALBUM_SLICE_BUDGET_MS = 8;
 const ALBUM_SLICE_MAX_PLATES = 3;
 
 export function ContributionsSection({ theme, items, contents, title, subtitle, closing, language = "fr", sceneItems, closingEmpty, albumHasMore = false, onAlbumEndReached, viewAll: viewAllFromHost }: ContributionsSectionProps) {
+  const composition = useContributionsComposition();
   const rootRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
@@ -226,6 +228,7 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
           {view === "album" && album ? (
             <SecondaryPage
               tone={theme}
+              dress={composition ? { ground: composition[album.frame].tone, ink: composition.ink.title } : undefined}
               backLabel={back}
               onBack={closeAlbum}
               backRef={backRef}

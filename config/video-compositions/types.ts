@@ -23,6 +23,8 @@ export interface VideoInk {
   text: string;
   /** Selector frame and its play ring. */
   line: string;
+  /** 13-B.12 — the same line on the Desktop ground, where that one needs a lighter tone to keep 3:1. */
+  lineDesktop?: string;
   /** Upright rule between the thumbnail and the title. */
   rule: string;
   /** The player's fine metallic frame. */
