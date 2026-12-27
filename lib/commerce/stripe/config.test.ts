@@ -91,8 +91,9 @@ describe("commerce configuration — closed by default", () => {
   });
   it("R2/R3: reconciliation budget 20 s by default, 5 to 25 s; absence proof untrusted unless explicitly 'trusted'", () => {
     const env = { ...base, HERITAGE_COMMERCE_RECONCILE: "enabled" };
-    expect(readCommerceReconcileConfig(env)).toEqual({ status: "configured", config: { environment: "test", restrictedKey: KEY, deadlineMs: 20_000, absenceProofTrusted: false } });
-    expect(readCommerceReconcileConfig({ ...env, HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS: "25", HERITAGE_COMMERCE_ABSENCE_PROOF: "trusted" })).toMatchObject({ config: { deadlineMs: 25_000, absenceProofTrusted: true } });
+    expect(readCommerceReconcileConfig(env)).toEqual({ status: "configured", config: { environment: "test", restrictedKey: KEY, deadlineMs: 11_000, absenceProofTrusted: false } });
+    expect(readCommerceReconcileConfig({ ...env, HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS: "25", HERITAGE_COMMERCE_ABSENCE_PROOF: "trusted" })).toMatchObject({ config: { deadlineMs: 11_000, absenceProofTrusted: true } });
+    expect(readCommerceReconcileConfig({ ...env, HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS: "8" })).toMatchObject({ config: { deadlineMs: 8_000 } });
     for (const bad of ["4", "26", "30", "20.5", "x"]) {
       expect(readCommerceReconcileConfig({ ...env, HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS: bad })).toEqual({ status: "incomplete", invalid: ["HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS"] });
     }

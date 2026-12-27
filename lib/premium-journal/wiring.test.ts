@@ -13,6 +13,7 @@ import {
 import { exportInitialJournal, sweepRecentJournal, type PremiumReadModel } from "./journal-export";
 import { anomalySubject } from "./runtime";
 import { FakePremiumEngine } from "./testing/fake-engine";
+import { memoryJournalStore } from "./testing/memory-store";
 import {
   derivedAdminOp, journaledAdminEntitlementRepository, journaledEntitlementRepository, journaledKeyConversionPort,
   journalPublicationTerm, PremiumJournalUnavailableError, stripeGrantJournal, type JournalGate,
@@ -267,6 +268,25 @@ describe("S2 — attribution Stripe et première publication", () => {
     expect(anomalies).toEqual([]);
   });
 
+  it("QG-QUAL-01 — événement relu après la première publication : même attribution, aucune fausse anomalie", async () => {
+    const t = setup();
+    const memorialId = randomUUID();
+    t.engine.addMemorial(memorialId, t.ownerId);
+    const anomalies: string[] = [];
+    const after = stripeGrantJournal(t.gate, async (path) => { anomalies.push(path); });
+    await t.engine.grant("direct_payment", "stripe:cs_test_1", memorialId);
+    expect(await after("cs_test_1")).toBe(true);
+    const path = grantPath("direct_payment", "stripe:cs_test_1");
+    const written = (await readStrong(t.store, path))!.data;
+    expect(decodeGrant(written).term).toBeNull();
+    t.engine.publish(memorialId);
+    expect(t.engine.state.memorials.get(memorialId)!.term).not.toBeNull();
+    // Un remboursement partiel ou un événement répété par Stripe relit la session.
+    expect(await after("cs_test_1")).toBe(true);
+    expect(anomalies).toEqual([]);
+    expect((await readStrong(t.store, path))!.data).toBe(written);
+  });
+
   it("échéance de la première publication journalisée ; lecture en échec : sans effet sur la publication", async () => {
     const t = setup();
     const term = { firstPublishedAt: "2026-12-21T09:00:00.123456Z", completeStartedAt: "2026-12-21T09:00:00.123456Z",
@@ -355,7 +375,9 @@ describe("S2-R1 — énumération des attributions : exhaustive, stable, jamais 
   });
 
   it("plus d'une page, instants identiques : chaque attribution journalisée une fois, date exacte conservée", async () => {
+    // L'énumération est éprouvée ici, pas le client HTTP : 2 700 requêtes au banc dépendaient de la charge de la machine.
     const t = setup();
+    t.deps.store = memoryJournalStore().store;
     const at = "2026-12-01T08:00:00.000001Z";
     const events = Array.from({ length: 450 }, (_, i) => ({ id: randomUUID(), source: "direct_payment" as const,
       externalReference: `stripe:cs_test_${i}`, memorialId: randomUUID(), ownerId: t.ownerId, at: i < 300 ? at : "2026-12-02T00:00:00.5Z" }));
@@ -369,7 +391,7 @@ describe("S2-R1 — énumération des attributions : exhaustive, stable, jamais 
     expect(pages).toEqual([200, 200, 50]);
     expect(report.written).toHaveLength(450);
     expect(report).toMatchObject({ succeeded: true, enumerations: { grants: "complete" } });
-    const grant = decodeGrant((await readStrong(t.store, grantPath("direct_payment", "stripe:cs_test_7")))!.data);
+    const grant = decodeGrant((await readStrong(t.deps.store, grantPath("direct_payment", "stripe:cs_test_7")))!.data);
     expect(grant.at).toBe(events[7].at === at ? at : "2026-12-02T00:00:00.500000Z");
   });
 

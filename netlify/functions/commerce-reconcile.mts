@@ -5,8 +5,17 @@ type ReconcileContext = { deploy: { context: string; published: boolean } };
 
 export const config = { schedule: "*/5 * * * *" };
 
+/**
+ * QG-QUAL-01 — Netlify coupe l'appel au bout de quinze secondes, sans rien
+ * journaliser, puis le rejoue jusqu'à trois fois. Les deux étapes s'arrêtent
+ * d'elles-mêmes bien avant ; ce dernier garde-fou répond si l'une se fige.
+ */
+const LIMIT_MS = 13_000;
+
+type StageResult = "ok" | "locked" | "failed";
+
 /** S2 — vérification de routine du journal Premium ; isolée du rapprochement commerce. */
-async function journalRecovery(): Promise<"ok" | "locked" | "failed"> {
+async function journalRecovery(): Promise<StageResult> {
   try {
     const result = await scheduledJournalRecovery();
     if (result.status === "incomplete") {
@@ -24,28 +33,32 @@ async function journalRecovery(): Promise<"ok" | "locked" | "failed"> {
   }
 }
 
+async function commerceReconcile(): Promise<StageResult> {
+  // Test et live. L'ouverture reste celle de HERITAGE_COMMERCE_RECONCILE, avec
+  // l'accord exigé entre environnement, clé Stripe et base (config.ts, HC403).
+  const environment = process.env.HERITAGE_COMMERCE_ENVIRONMENT;
+  if (environment !== "test" && environment !== "live") return "ok";
+  try {
+    return (await scheduledCommerceReconcile()).status === "recovery_locked" ? "locked" : "ok";
+  } catch {
+    console.error("commerce_reconcile_failed");
+    return "failed";
+  }
+}
+
 export default async function handler(_request: Request, context: ReconcileContext): Promise<Response> {
   if (context.deploy?.context !== "production" || !context.deploy.published) {
     return new Response(null, { status: 204 });
   }
   // Le journal ne dépend pas de l'environnement commercial : son propre
-  // drapeau (HERITAGE_PREMIUM_JOURNAL) décide, et il ne tourne qu'ici.
-  const journal = await journalRecovery();
-  const journalStatus = journal === "failed" ? 500 : journal === "locked" ? 503 : 204;
-
-  // Test et live. L'ouverture reste celle de HERITAGE_COMMERCE_RECONCILE, avec
-  // l'accord exigé entre environnement, clé Stripe et base (config.ts, HC403).
-  const environment = process.env.HERITAGE_COMMERCE_ENVIRONMENT;
-  if (environment !== "test" && environment !== "live") {
-    return new Response(null, { status: journalStatus });
-  }
-
-  try {
-    const result = await scheduledCommerceReconcile();
-    const commerceStatus = result.status === "recovery_locked" ? 503 : 204;
-    return new Response(null, { status: Math.max(journalStatus, commerceStatus) });
-  } catch {
-    console.error("commerce_reconcile_failed");
-    return new Response(null, { status: 500 });
-  }
+  // drapeau (HERITAGE_PREMIUM_JOURNAL) décide, et il ne tourne qu'ici. Les
+  // deux étapes sont indépendantes : menées ensemble, aucune ne prend le
+  // temps de l'autre (le moteur sérialise déjà un paiement et sa reprise).
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<StageResult[]>((resolve) => {
+    timer = setTimeout(() => { console.error("commerce_reconcile_time_limit"); resolve(["failed"]); }, LIMIT_MS);
+  });
+  const results = await Promise.race([Promise.all([journalRecovery(), commerceReconcile()]), limit]);
+  clearTimeout(timer);
+  return new Response(null, { status: results.includes("failed") ? 500 : results.includes("locked") ? 503 : 204 });
 }

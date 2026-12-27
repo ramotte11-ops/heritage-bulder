@@ -22,8 +22,8 @@ import { PaymentProviderError, isCoherentCreatedCheckoutSession, isProviderError
  *
  * R2 — deux budgets complémentaires :
  *  - nombre d'appels fournisseur (`providerCalls`) ;
- *  - DURÉE globale (`deadlineMs`, 20 s par défaut, réglable de 5 à 25 s :
- *    une fonction planifiée Netlify est arrêtée à 30 s). Une réserve finale
+ *  - DURÉE globale (`deadlineMs`, 11 s au plus : une fonction planifiée
+ *    Netlify est coupée à 15 s, constaté en production). Une réserve finale
  *    (`writeReserveMs`) est gardée pour terminer les écritures en cours ;
  *    aucune opération nouvelle (commande, événement, orphelin, page, appel)
  *    n'est commencée quand le temps restant ne la permet plus ; chaque appel
@@ -69,9 +69,9 @@ export const DEFAULT_RECONCILE_LIMITS: ReconcileLimits = {
   orphans: 10,
   inventoryPages: 10,
   providerCalls: 120,
-  deadlineMs: 20_000,
-  writeReserveMs: 4_000,
-  maxCallMs: 8_000,
+  deadlineMs: 11_000,
+  writeReserveMs: 2_500,
+  maxCallMs: 6_000,
   minCallMs: 1_500,
 };
 

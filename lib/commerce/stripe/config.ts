@@ -136,8 +136,13 @@ export function readCommerceCheckoutConfig(env: Env = process.env): ConfigRead<C
   return { status: "configured", config: { ...base, productId, pointerLookupKey, siteOrigin } };
 }
 
-/** R2 — durée d'une exécution du rapprochement : 20 s par défaut, de 5 à 25 s (fonction planifiée Netlify : 30 s). */
-export const DEFAULT_RECONCILE_BUDGET_SECONDS = 20;
+/**
+ * R2 — durée d'une exécution du rapprochement. QG-QUAL-01 : Netlify coupe
+ * l'appel planifié à 15 s, constaté en production (H-NETLIFY supposait 30 s).
+ * Une valeur de 5 à 25 s reste acceptée, pour qu'un réglage déjà posé
+ * n'arrête pas le rapprochement ; elle est ramenée à ce maximum.
+ */
+export const DEFAULT_RECONCILE_BUDGET_SECONDS = 11;
 
 export interface CommerceReconcileConfig extends CommerceBaseConfig {
   deadlineMs: number;
@@ -155,5 +160,5 @@ export function readCommerceReconcileConfig(env: Env = process.env): ConfigRead<
   const proof = env.HERITAGE_COMMERCE_ABSENCE_PROOF ?? "";
   if (proof !== "" && proof !== "trusted") invalid.push("HERITAGE_COMMERCE_ABSENCE_PROOF");
   if (base === null || invalid.length > 0) return { status: "incomplete", invalid };
-  return { status: "configured", config: { ...base, deadlineMs: budget * 1000, absenceProofTrusted: proof === "trusted" } };
+  return { status: "configured", config: { ...base, deadlineMs: Math.min(budget, DEFAULT_RECONCILE_BUDGET_SECONDS) * 1000, absenceProofTrusted: proof === "trusted" } };
 }

@@ -51,7 +51,7 @@ SHA-256 `cfa6497d…5f81`, non modifiée) fusionnée localement avec le journal 
 | Administration des clés | `lib/admin/admin-session.ts` → `journaledAdminEntitlementRepository` | `maintenance` → fonctions admin existantes → `rekeyed`/`revoked` ; opération admin dérivée (`derivedAdminOp`) ; une maintenance journalisée de la même action est reprise avant toute relecture (sinon une réponse perdue se lirait « même clé ») |
 | Stripe | `payment-sync.syncSession` (`afterGrant`), câblé par `stripe/runtime.ts` pour le webhook, le paiement et le rapprochement | Session décidée `granted` : lecture `read_premium_access_event_v1` puis entrée `grant/direct_payment/<sha256(stripe:cs_…)>` ; non confirmée : `retry journal_unconfirmed`, l'événement est repris |
 | Première publication | `lib/memorial/server-publication.ts` → `journalPublicationTerm` | Échéance d'origine journalisée au mieux après `published` ; rattrapée par le balayage sinon |
-| `commerce-reconcile` | `netlify/functions/commerce-reconcile.mts` → `scheduledJournalRecovery` | Production publiée seulement, indépendamment de l'environnement commercial, isolée (try/catch) : reprise de routine + balayage 35 jours (`sweepRecentJournal`) + anomalies vers `open_premium_journal_anomaly_v1` ; portail fermé : 503 |
+| `commerce-reconcile` | `netlify/functions/commerce-reconcile.mts` → `scheduledJournalRecovery` | Production publiée seulement, indépendamment de l'environnement commercial, isolée (try/catch) : reprise de routine + balayage 35 jours (`runJournalPass`) + anomalies vers `open_premium_journal_anomaly_v1` ; portail fermé : 503 ; durée bornée et ligne `premium_journal` à chaque passage (§4.1) |
 | Export initial | `scripts/premium-journal/journal-operator.mjs export` → `operator.ts` (`journal-export.ts`, `supabase-read-model.ts`, attestation `activation.ts`, §6) | Création seule : consommations antérieures (`legacy`, jamais par-dessus un enregistrement ; une conversion n'est journalisée que prouvée par son événement `activation_key`), attributions Stripe et admin historiques à leur date exacte (RPC S2-R1), échéances des hommages non supprimés ; droits sans clé (Etsy historique) et conversions non prouvables signalés `unrecoverable`, jamais inventés. `succeeded` seulement si toutes les énumérations sont complètes, sans anomalie ni entrée incertaine |
 
 **Drapeau et attestation.** Tout le raccordement est inerte tant que `HERITAGE_PREMIUM_JOURNAL` ≠ `enabled`
@@ -89,6 +89,40 @@ requis « Build » échoue si le job PostgreSQL n'a pas réussi.
   aucune récupération commerciale historique n'est développée. Toute exception de l'export se décide explicitement (§6).
 - Aucune interface d'attribution admin (`adminGrant` prêt, non appelé).
 - Consommation `legacy` : non rejouable (anomalie en mode incident, restitution manuelle).
+
+### 4.1 Durée d'un passage et fausse anomalie (QG-QUAL-01, 27 décembre 2026)
+
+**Cause des interruptions de `commerce-reconcile`.** La reprise lisait les 35 index quotidiens un par un, puis chaque
+entrée l'une après l'autre : 10,7 s le 22 décembre avec un journal presque vide (§7.3, étape 6), 14,4 s le 27. De plus,
+chaque échéance déjà journalisée était réinscrite chaque jour dans l'index du jour : le passage s'allongeait tout seul.
+Netlify coupe l'appel planifié à 15 s, sans ligne de journal, puis le rejoue jusqu'à trois fois.
+
+**Correction**, sans changement du moteur, des entrées ni de leur format :
+
+- douze entrées traitées à la fois en routine (`bounded-work.ts`) ; une restauration garde son ordre strict ;
+- une échéance déjà journalisée est comparée, jamais réécrite ;
+- arrêt à 9,5 s, deux secondes pour remonter les anomalies, réponse 500 à 13 s si une étape se fige ;
+- jours récents d'abord, puis un tour de trois jours, puis le reste (contrat §7.1) ;
+- le rapprochement commercial tourne en même temps que le journal et s'arrête à 11 s au plus.
+
+Mesure sur horloge simulée, aux délais relevés en production (liste 300 ms, lecture 120 ms, écriture 160 ms, base 80 ms) :
+
+| Ventes par jour | Avant | Après |
+| --- | --- | --- |
+| 0 | 10,7 s | 2,1 s, 35 jours |
+| 1 | 54 s | 4,7 s, 35 jours |
+| 3 | 141 s | 6,9 s, 35 jours |
+| 10 à 30 | 446 s et plus | 9,5 s ; 35 jours couverts en 55 minutes |
+| 40 et plus | — | 500 et `premium_journal_sweep_incomplete` : le volume dépasse un passage |
+
+Chaque passage écrit une ligne `{"event":"premium_journal","status":"done","days":36,"window":36,…,"ms":…}` : des
+nombres seulement. C'est elle qui donne la durée réelle après publication.
+
+**Fausse anomalie P1 corrigée.** Un hommage payé avant sa première publication est journalisé sans échéance. Un
+événement Stripe relu après la publication (remboursement, répétition) présentait la même attribution avec son
+échéance : le journal concluait à une « référence journalisée avec d'autres valeurs » et ouvrait un incident bloquant.
+Seules les valeurs de l'attribution (hommage, propriétaire, date) sont désormais comparées, comme le fait déjà le
+balayage.
 
 ## 5. Dépendances restantes
 
