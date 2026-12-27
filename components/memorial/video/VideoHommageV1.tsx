@@ -3,8 +3,9 @@
 import { useId, useMemo, useState, type CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
+import type { VideoComposition, VideoGround } from "@/config/video-compositions";
 import { SkinScope } from "@/components/memorial/SkinScope";
-import { ebGaramond, ebGaramondItalic } from "@/components/builder/fonts";
+import { ebGaramond, ebGaramondItalic, epureMediumItalic, offeringsMediumSerif } from "@/components/builder/fonts";
 import { videoDisplayTitle, type VideoHommageItem } from "@/lib/memorial/video/video-hommage";
 import { VIDEO_HOMMAGE_TEXTS } from "./texts";
 import {
@@ -19,6 +20,7 @@ import { VIDEO_SCENE_SIZE } from "@/lib/memorial/video/video-capacity";
 import { VideoHommageMore, type VideoHommageMoreSource } from "./VideoHommageMore";
 import { VideoHommagePlayer } from "./VideoHommagePlayer";
 import { VideoHommageSelectors } from "./VideoHommageSelectors";
+import type { VideoDress } from "./video-dress";
 import {
   VIDEO_EPURE_DESKTOP_BACKGROUND,
   VIDEO_EPURE_MOBILE_BACKGROUND,
@@ -48,6 +50,19 @@ const EPURE_BACKGROUNDS = {
 
 /** Les polices des Masters, posées par la rubrique elle-même (convention des rubriques V2). */
 const SCENE_FONTS = [ebGaramond, ebGaramondItalic].map((font) => font.variable).join(" ");
+
+/** 13-B.11 — graisses des maquettes culturelles (EB Garamond Medium), déjà chargées par les autres rubriques. */
+const CULTURAL_FONTS = [epureMediumItalic, offeringsMediumSerif].map((font) => font.variable).join(" ");
+
+/** 13-B.11 — encres et papiers d'une composition, transmis à la feuille de style en variables. */
+const culturalVars = ({ ink, mobile, desktop }: VideoComposition): Record<string, string> => ({
+  "--video-paper-mobile": mobile.tone,
+  "--video-paper-desktop": desktop.tone,
+  "--video-c-text": ink.text,
+  "--video-c-line": ink.line,
+  "--video-c-rule": ink.rule,
+  "--video-c-frame": ink.frame,
+});
 
 export interface VideoHommageV1Props {
   /**
@@ -80,6 +95,11 @@ export interface VideoHommageV1Props {
    * lecteur, mêmes sélecteurs, mêmes règles : seul l'habillage change.
    */
   dress?: "epure";
+  /**
+   * 13-B.11 — composition culturelle : ses fonds, ses encres, la géométrie de
+   * sa collection. Elle remplace l'habillage universel, jamais le moteur.
+   */
+  composition?: VideoComposition;
 }
 
 /**
@@ -108,7 +128,7 @@ export interface VideoHommageV1Props {
  * Présentation (VID-05B, décision PO) : Master Light, textes et commandes
  * Light dans les deux ambiances du mémorial (`VIDEO_HOMMAGE_PRESENTATION_VARIANT`).
  */
-export function VideoHommageV1({ items, more, skinVariant, language, headingLevel = "section", onSourcesExpired, dress }: VideoHommageV1Props) {
+export function VideoHommageV1({ items, more, skinVariant, language, headingLevel = "section", onSourcesExpired, dress: collectionDress, composition }: VideoHommageV1Props) {
   const texts = VIDEO_HOMMAGE_TEXTS[language];
   const shown = useMemo(() => items.slice(0, VIDEO_SCENE_SIZE), [items]);
   const known = useMemo(() => items.slice(VIDEO_SCENE_SIZE), [items]);
@@ -135,9 +155,13 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
   const Heading = headingLevel === "page" ? "h1" : "h2";
   const currentTitle = current === null ? null : videoDisplayTitle(current, selectedIndex, texts.defaultTitle);
   // Master Light universel : la présentation ne suit pas l'ambiance du mémorial.
-  const presentation = VIDEO_HOMMAGE_PRESENTATION_VARIANT;
+  // Une composition culturelle porte sa propre ambiance (Intemporel Dark, Épure Light).
+  const presentation = composition?.variant ?? VIDEO_HOMMAGE_PRESENTATION_VARIANT;
+  const dress: VideoDress | undefined = composition ? "cultural" : collectionDress;
   const epure = dress === "epure";
-  const paperVars: Record<string, string> = epure
+  const paperVars: Record<string, string> = composition
+    ? culturalVars(composition)
+    : epure
     ? EPURE_BACKGROUNDS
     : {
         "--video-paper-mobile": VIDEO_MASTERS.mobile[presentation].paper,
@@ -146,13 +170,15 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
   const paper = paperVars as CSSProperties;
 
   return (
-    <SkinScope skin={epure ? "epure" : "intemporel"} skinVariant={presentation}>
+    <SkinScope skin={composition?.collection ?? (epure ? "epure" : "intemporel")} skinVariant={presentation}>
       <section
-        className={`${styles.root} ${SCENE_FONTS}`}
+        className={`${styles.root} ${SCENE_FONTS}${composition ? ` ${CULTURAL_FONTS}` : ""}`}
         aria-labelledby={headingId}
-        style={extra === null ? undefined : paper}
+        style={extra === null && !composition ? undefined : paper}
         data-video-hommage=""
-        data-dress={epure ? "epure" : undefined}
+        data-dress={dress}
+        data-collection={composition?.collection}
+        data-composition={composition?.id}
         data-variant={presentation}
         data-memorial-variant={skinVariant}
         data-count={shown.length}
@@ -160,7 +186,13 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
         data-masters={VIDEO_MASTERS_INSTALLED ? "installed" : "absent"}
       >
         <div className={styles.scene} style={paper}>
-          {!epure && VIDEO_MASTERS_INSTALLED && (
+          {composition && (
+            <>
+              <CulturalGround layout="mobile" ground={composition.mobile} />
+              <CulturalGround layout="desktop" ground={composition.desktop} />
+            </>
+          )}
+          {dress === undefined && VIDEO_MASTERS_INSTALLED && (
             <>
               <MasterPicture layout="mobile" skinVariant={presentation} />
               <MasterPicture layout="desktop" skinVariant={presentation} />
@@ -196,6 +228,20 @@ export function VideoHommageV1({ items, more, skinVariant, language, headingLeve
         {extra !== null && <VideoHommageMore source={extra} texts={texts} onSourcesExpired={onSourcesExpired} dress={dress} />}
       </section>
     </SkinScope>
+  );
+}
+
+/**
+ * 13-B.11 — le fond d'une composition culturelle : ornements seulement, ni
+ * texte, ni image de vidéo. Mêmes règles que les Masters : AVIF puis WebP, et
+ * le format non affiché n'est jamais demandé au réseau.
+ */
+function CulturalGround({ layout, ground }: { layout: VideoMasterLayout; ground: VideoGround }) {
+  return (
+    <picture className={layout === "mobile" ? styles.masterMobile : styles.masterDesktop}>
+      <source type="image/avif" srcSet={ground.avif} />
+      <img src={ground.webp} alt="" width={ground.width} height={ground.height} className={styles.masterImage} loading="lazy" decoding="async" draggable={false} data-video-ground={layout} />
+    </picture>
   );
 }
 

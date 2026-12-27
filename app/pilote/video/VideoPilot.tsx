@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
+import { VIDEO_COMPOSITIONS } from "@/config/video-compositions";
 import { VideoHommageV1 } from "@/components/memorial/video/VideoHommageV1";
 import { useLocalVideoCollection, type LocalVideoAddResult } from "@/components/memorial/video/use-local-video-collection";
 import {
@@ -49,7 +50,7 @@ function refusal(result: LocalVideoAddResult): string | null {
 export function VideoPilot({
   initial,
 }: {
-  initial: { variant: SkinVariant; language: Language; width: number | null; count: number; state: VideoHommageStatus };
+  initial: { variant: SkinVariant; language: Language; width: number | null; count: number; state: VideoHommageStatus; composition: keyof typeof VIDEO_COMPOSITIONS | null; dress?: "epure" };
 }) {
   const [variant, setVariant] = useState(initial.variant);
   const [width, setWidth] = useState<number | null>(initial.width);
@@ -139,7 +140,7 @@ export function VideoPilot({
       </ol>
 
       <div style={{ width: width !== null ? `${width}px` : "100%", marginInline: "auto" }} data-pilot-stage="">
-        <VideoHommageV1 items={collection.items} skinVariant={variant} language={initial.language} headingLevel="page" />
+        <VideoHommageV1 items={collection.items} skinVariant={variant} language={initial.language} headingLevel="page" dress={initial.dress} composition={initial.composition === null ? undefined : VIDEO_COMPOSITIONS[initial.composition]} />
       </div>
     </main>
   );

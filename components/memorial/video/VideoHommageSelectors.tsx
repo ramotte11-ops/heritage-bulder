@@ -2,6 +2,7 @@
 
 import { formatVideoDuration, videoDisplayTitle, type VideoHommageItem } from "@/lib/memorial/video/video-hommage";
 import type { VideoHommageTexts } from "./texts";
+import type { VideoDress } from "./video-dress";
 import styles from "./VideoHommageV1.module.css";
 
 /**
@@ -27,8 +28,8 @@ export function VideoHommageSelectors({
   onSelect(index: number): void;
   /** 10-B3-D — position de la première vidéo (3 pour les vidéos supplémentaires : « Souvenir 4 »). */
   offset?: number;
-  /** 13-L5 — habillage Épure : vignette, séparateur, titre, caméra et durée, cercle de lecture (même bouton, même nom accessible). */
-  dress?: "epure";
+  /** 13-L5 — habillage Épure (13-B.11 : et compositions culturelles) : vignette, séparateur, titre, caméra et durée, cercle de lecture (même bouton, même nom accessible). */
+  dress?: VideoDress;
 }) {
   return (
     <ul className={styles.selectors} aria-label={texts.selectorsLabel} data-video-selectors={items.length}>
@@ -46,7 +47,7 @@ export function VideoHommageSelectors({
               data-video-selector={offset + index}
               onClick={() => onSelect(index)}
             >
-              {dress === "epure" ? (
+              {dress !== undefined ? (
                 <EpureSelectorBody item={item} title={title} duration={duration} />
               ) : (
                 <>
@@ -73,7 +74,8 @@ export function VideoHommageSelectors({
 }
 
 /**
- * 13-L5 — contenu d'un sélecteur Épure (contrat 13-C09 § 2) : vignette
+ * 13-L5 — contenu d'un sélecteur Épure (contrat 13-C09 § 2), repris par les
+ * compositions culturelles (13-B.11) : vignette
  * (image `posterUrl` signée du flux ; vidéo locale : sa première image, sans
  * réseau), séparateur vertical, titre (points de suspension CSS), caméra et
  * durée, cercle de lecture. Tout est décoratif : le nom accessible reste

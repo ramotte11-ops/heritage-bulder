@@ -1074,3 +1074,366 @@
     }
   }
 }
+
+/* =====================================================================
+ * 13-B.11 — compositions culturelles. Même moteur, mêmes éléments ; les
+ * fonds et les encres viennent de `config/video-compositions`, la géométrie
+ * est celle de la collection, relevée sur les maquettes (pixels source,
+ * convertis par `--u`) :
+ *   Intemporel : Mobile 1136 × 1840, Desktop 2048 × 1118 ;
+ *   Épure      : Mobile 1156 × 2048, Desktop 2048 × 1130.
+ * Aucune règle ci-dessus n'est modifiée : l'universel n'en lit aucune ici.
+ *
+ * `--t-*` titre, `--s-*` sous-titre, `--p-*` lecteur, `--l-*` liste,
+ * `--r-*` rangée (décalages verticaux depuis son centre), `--v-*` vignette.
+ * ===================================================================== */
+
+.root[data-dress="cultural"] {
+  --video-ink: var(--video-c-text);
+  --video-ink-soft: var(--video-c-text);
+  --video-focus: var(--video-c-text);
+  --video-message: #fbf3e2;
+}
+
+.root[data-dress="cultural"] :is(.scene, .more) {
+  --w: 1136;
+  --h: 1840;
+  --u: calc(100cqw / var(--w));
+  --t-mid: 263; --t-lh: 86; --t-fs: 117; --t-w: 800;
+  --s-base: 452; --s-fs: 46.8; --s-w: 960;
+  --p-x: 75; --p-y: 515; --p-w: 991; --p-h: 506; --p-r: 34; --p-b: 3;
+  --l-x: 75; --l-y: 1070; --l-w: 991; --l-gap: 14;
+  --r-h: 146; --r-r: 34; --r-b: 2.2;
+  --v-x: 36; --v-w: 204; --v-in: 15; --v-r: 14;
+  --r-rule: 284; --r-rule-in: 25; --r-rule-w: 2;
+  --r-text: 331; --r-title: -17; --r-title-fs: 48;
+  --r-dur: 40; --r-dur-fs: 36; --r-cam: 40; --r-cam-gap: 19;
+  --r-play: 63; --r-play-x: 31; --r-play-b: 3.2;
+}
+
+.root[data-dress="cultural"] .scene {
+  aspect-ratio: var(--w) / var(--h);
+}
+
+.root[data-dress="cultural"][data-collection="epure"] :is(.scene, .more) {
+  --w: 1156;
+  --h: 2048;
+  --t-mid: 312; --t-lh: 90; --t-fs: 116; --t-w: 800;
+  --s-base: 512; --s-fs: 49.8; --s-w: 1000;
+  --p-x: 61; --p-y: 579; --p-w: 1036; --p-h: 528; --p-r: 36; --p-b: 3;
+  --l-x: 59; --l-y: 1158; --l-w: 1039; --l-gap: 24;
+  --r-h: 185.3; --r-r: 38; --r-b: 2.8;
+  --v-x: 29; --v-w: 289; --v-in: 19; --v-r: 22;
+  --r-rule: 351; --r-rule-in: 34; --r-rule-w: 4;
+  --r-text: 398; --r-title: -21; --r-title-fs: 52.5;
+  --r-dur: 50; --r-dur-fs: 47; --r-cam: 51; --r-cam-gap: 27;
+  --r-play: 88; --r-play-x: 33; --r-play-b: 5;
+}
+
+/* Mobile, une ou deux vidéos : même scène, le groupe respire au lieu de laisser une place vide. */
+.root[data-dress="cultural"][data-count="1"] .scene { --p-y: 690; }
+.root[data-dress="cultural"][data-count="2"] .scene { --p-y: 560; --l-y: 1125; }
+.root[data-dress="cultural"][data-collection="epure"][data-count="1"] .scene { --p-y: 830; }
+.root[data-dress="cultural"][data-collection="epure"][data-count="2"] .scene { --p-y: 640; --l-y: 1232; }
+
+.root[data-dress="cultural"] .heading {
+  inset: 0;
+}
+
+.root[data-dress="cultural"] .title {
+  position: absolute;
+  left: 50%;
+  /* Une ou deux lignes : le bloc reste centré entre les lignes de base des maquettes. */
+  top: calc((var(--t-mid) - 0.3545 * var(--t-fs)) * var(--u));
+  width: calc(var(--t-w) * var(--u));
+  transform: translate(-50%, -50%);
+  font-family: var(--font-heritage-epure-medium-italic), "EB Garamond", Georgia, serif;
+  font-weight: 500;
+  font-size: calc(var(--t-fs) * var(--u));
+  line-height: calc(var(--t-lh) * var(--u));
+  letter-spacing: 0;
+}
+
+.root[data-dress="cultural"] .subtitle {
+  position: absolute;
+  left: 50%;
+  top: calc((var(--s-base) - 0.3545 * var(--s-fs)) * var(--u));
+  width: calc(var(--s-w) * var(--u));
+  transform: translate(-50%, -50%);
+  margin: 0;
+  font-family: var(--font-heritage-epure-medium-italic), "EB Garamond", Georgia, serif;
+  font-weight: 500;
+  font-size: calc(var(--s-fs) * var(--u));
+  line-height: 1.1;
+}
+
+.root[data-dress="cultural"] .subtitle::before {
+  content: none;
+}
+
+.root[data-dress="cultural"][data-collection="intemporel"] :is(.title, .subtitle) {
+  text-shadow: 0 calc(3 * var(--u)) calc(5 * var(--u)) rgb(0 0 0 / 0.5);
+}
+
+/* --- Lecteur */
+.root[data-dress="cultural"] .playerSlot,
+.root[data-dress="cultural"] .stage[data-layout="player-only"] .playerSlot {
+  top: calc(var(--p-y) * var(--u));
+  left: calc(var(--p-x) * var(--u));
+  width: calc(var(--p-w) * var(--u));
+}
+
+.root[data-dress="cultural"] .playerFrame {
+  aspect-ratio: auto;
+  height: calc(var(--p-h) * var(--u));
+  border: max(1.5px, calc(var(--p-b) * var(--u))) solid var(--video-c-frame);
+  border-radius: calc(var(--p-r) * var(--u));
+  box-shadow: 0 calc(8 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 0.5);
+}
+
+.root[data-dress="cultural"][data-collection="epure"] .playerFrame {
+  box-shadow: 0 calc(5 * var(--u)) calc(16 * var(--u)) rgb(60 45 25 / 0.2);
+}
+
+.root[data-dress="cultural"] .playerMessage {
+  font-size: max(14px, calc(38 * var(--u)));
+}
+
+/* --- Sélecteurs */
+.root[data-dress="cultural"] .selectorsSlot {
+  top: calc(var(--l-y) * var(--u));
+  left: calc(var(--l-x) * var(--u));
+  width: calc(var(--l-w) * var(--u));
+}
+
+.root[data-dress="cultural"] .selectors {
+  gap: calc(var(--l-gap) * var(--u));
+}
+
+.root[data-dress="cultural"] .selector {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: calc(var(--r-h) * var(--u));
+  padding: 0;
+  border: max(1px, calc(var(--r-b) * var(--u))) solid var(--video-c-line);
+  border-radius: calc(var(--r-r) * var(--u));
+  background: transparent;
+  color: var(--video-c-text);
+  box-shadow: none;
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", Georgia, serif;
+  font-weight: 500;
+}
+
+.root[data-dress="cultural"][data-collection="intemporel"] .selector {
+  background-color: rgb(0 0 0 / 0.3);
+}
+
+/* La vidéo affichée : trait doublé et voile léger, jamais la couleur seule. */
+.root[data-dress="cultural"] .selector:hover,
+.root[data-dress="cultural"] .selector[aria-pressed="true"] {
+  /* Une couche de plus, jamais à la place du voile sombre de l'Intemporel : le contraste reste. */
+  --tint: color-mix(in srgb, var(--video-c-line) 7%, transparent);
+  background-image: linear-gradient(var(--tint), var(--tint));
+}
+
+.root[data-dress="cultural"] .selector[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 max(1px, calc(var(--r-b) * var(--u))) var(--video-c-line);
+}
+
+.root[data-dress="cultural"] .selector:focus-visible {
+  outline: max(2px, calc(4 * var(--u))) solid var(--video-focus);
+  outline-offset: max(2px, calc(3 * var(--u)));
+}
+
+.root[data-dress="cultural"] .epureThumb {
+  position: absolute;
+  left: calc(var(--v-x) * var(--u));
+  top: calc(var(--v-in) * var(--u));
+  bottom: calc(var(--v-in) * var(--u));
+  width: calc(var(--v-w) * var(--u));
+  overflow: hidden;
+  border-radius: calc(var(--v-r) * var(--u));
+  background: color-mix(in srgb, var(--video-c-line) 16%, transparent);
+}
+
+.root[data-dress="cultural"] .epureThumb > :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.root[data-dress="cultural"] .epureRule {
+  position: absolute;
+  left: calc(var(--r-rule) * var(--u));
+  top: calc(var(--r-rule-in) * var(--u));
+  bottom: calc(var(--r-rule-in) * var(--u));
+  width: max(1px, calc(var(--r-rule-w) * var(--u)));
+  background: var(--video-c-rule);
+}
+
+.root[data-dress="cultural"] .epureText {
+  position: absolute;
+  left: calc(var(--r-text) * var(--u));
+  right: calc((var(--r-play) + var(--r-play-x) + 8) * var(--u));
+  top: 50%;
+}
+
+.root[data-dress="cultural"] .epureTitle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc((var(--r-title) - 0.3545 * var(--r-title-fs)) * var(--u));
+  transform: translateY(-50%);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(var(--r-title-fs) * var(--u));
+  line-height: 1.3;
+}
+
+.root[data-dress="cultural"] .epureDuration {
+  --d-fs: max(12px, calc(var(--r-dur-fs) * var(--u)));
+  position: absolute;
+  left: calc(1 * var(--u));
+  top: calc(var(--r-dur) * var(--u) - 0.33 * var(--d-fs));
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--r-cam-gap) * var(--u));
+  font-size: var(--d-fs);
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.root[data-dress="cultural"] .epureDuration svg {
+  flex: none;
+  width: calc(var(--r-cam) * var(--u));
+  height: auto;
+  aspect-ratio: 34 / 21;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.root[data-dress="cultural"] .epureDuration > span {
+  transform: translateY(-0.03em);
+}
+
+.root[data-dress="cultural"] .epurePlay {
+  position: absolute;
+  right: calc(var(--r-play-x) * var(--u));
+  top: 50%;
+  box-sizing: border-box;
+  width: calc(var(--r-play) * var(--u));
+  height: calc(var(--r-play) * var(--u));
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  border: max(1px, calc(var(--r-play-b) * var(--u))) solid var(--video-c-line);
+  border-radius: 50%;
+}
+
+.root[data-dress="cultural"] .epurePlay svg {
+  width: 132%;
+  height: 132%;
+  fill: currentColor;
+}
+
+/* --- « Voir plus de vidéos » : sous la scène, sur la teinte du pied du papier. */
+.root[data-dress="cultural"] .more {
+  padding: 0 calc(var(--p-x) * var(--u)) calc(34 * var(--u));
+}
+
+.root[data-dress="cultural"] .moreBar {
+  padding: calc(26 * var(--u)) 0 calc(36 * var(--u));
+}
+
+.root[data-dress="cultural"] :is(.moreToggle, .moreRetry) {
+  min-height: 44px;
+  padding: 0 1.6em;
+  border: max(1px, calc(2.4 * var(--u))) solid var(--video-c-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--video-c-text);
+  font-family: var(--font-heritage-offerings-medium), "EB Garamond", Georgia, serif;
+  font-style: normal;
+  font-weight: 500;
+  font-size: max(15px, calc(38 * var(--u)));
+  text-decoration: none;
+}
+
+.root[data-dress="cultural"] :is(.moreToggle, .moreRetry):hover {
+  background: color-mix(in srgb, var(--video-c-line) 12%, transparent);
+}
+
+.root[data-dress="cultural"] :is(.moreToggle, .moreRetry):focus-visible {
+  border-radius: 999px;
+}
+
+.root[data-dress="cultural"] .moreSelectors {
+  padding: 0;
+}
+
+.root[data-dress="cultural"] .moreMessage {
+  font-size: max(14px, calc(38 * var(--u)));
+}
+
+@container (min-width: 1024px) {
+  .root[data-dress="cultural"] :is(.scene, .more) {
+    --w: 2048;
+    --h: 1118;
+    --t-mid: 190; --t-lh: 108; --t-fs: 107.5; --t-w: 1420;
+    --s-base: 337; --s-fs: 54; --s-w: 1420;
+    --p-x: 115; --p-y: 396; --p-w: 1028; --p-h: 534; --p-r: 36; --p-b: 3.6;
+    --l-x: 1178; --l-y: 400; --l-w: 789; --l-gap: 22;
+    --r-h: 155.3; --r-r: 36; --r-b: 2.8;
+    --v-x: 22; --v-w: 199; --v-in: 17; --v-r: 18;
+    --r-rule: 251; --r-rule-in: 24; --r-rule-w: 3;
+    --r-text: 288; --r-title: -19; --r-title-fs: 40.5;
+    --r-dur: 41; --r-dur-fs: 35; --r-cam: 41; --r-cam-gap: 21;
+    --r-play: 71; --r-play-x: 31; --r-play-b: 4;
+  }
+
+  .root[data-dress="cultural"][data-collection="epure"] :is(.scene, .more) {
+    --w: 2048;
+    --h: 1130;
+    --t-mid: 174; --t-lh: 102; --t-fs: 102; --t-w: 1420;
+    --s-base: 317; --s-fs: 50.5; --s-w: 1420;
+    --p-x: 119; --p-y: 392; --p-w: 997; --p-h: 508; --p-r: 34; --p-b: 4;
+    --l-x: 1155; --l-y: 399; --l-w: 804; --l-gap: 17;
+    --r-h: 152.3; --r-r: 32; --r-b: 2.4;
+    --v-x: 23; --v-w: 198; --v-in: 17; --v-r: 16;
+    --r-rule: 254; --r-rule-in: 21; --r-rule-w: 2;
+    --r-text: 293; --r-title: -19; --r-title-fs: 40.5;
+    --r-dur: 41; --r-dur-fs: 38; --r-cam: 44; --r-cam-gap: 24;
+    --r-play: 70; --r-play-x: 30; --r-play-b: 3.8;
+  }
+
+  /* Une vidéo : le lecteur, centré ; deux : la liste centrée sur le lecteur. */
+  .root[data-dress="cultural"][data-count="1"] .scene { --p-x: 510; --p-y: 396; }
+  .root[data-dress="cultural"][data-count="2"] .scene { --p-y: 396; --l-y: 496.7; }
+  .root[data-dress="cultural"][data-collection="epure"][data-count="1"] .scene { --p-x: 525.5; --p-y: 392; }
+  .root[data-dress="cultural"][data-collection="epure"][data-count="2"] .scene { --p-y: 392; --l-y: 485.2; }
+
+  .root[data-dress="cultural"][data-count="2"] .selectorsSlot {
+    top: calc(var(--l-y) * var(--u));
+    transform: none;
+  }
+
+  .root[data-dress="cultural"] .title {
+    top: calc((var(--t-mid) - 0.3545 * var(--t-fs)) * var(--u));
+  }
+
+  .root[data-dress="cultural"] .moreStage {
+    grid-template-columns: calc(var(--p-w) * var(--u)) calc(var(--l-w) * var(--u));
+    gap: 0 calc((var(--l-x) - var(--p-x) - var(--p-w)) * var(--u));
+  }
+
+  .root[data-dress="cultural"] .moreStage[data-layout="player-only"] {
+    grid-template-columns: calc(var(--p-w) * var(--u));
+  }
+}

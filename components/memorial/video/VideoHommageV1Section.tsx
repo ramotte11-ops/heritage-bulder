@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
+import type { VideoComposition } from "@/config/video-compositions";
 import type { VideoDraftItem } from "@/lib/memorial/video/video-content";
 import { publicVideoItems, type PublicVideoDeferredMap, type PublicVideoPlaybackMap } from "@/lib/memorial/video/video-section";
 import { usePublicVideoMore, type PublicVideoMoreLoader } from "./public-video-more";
@@ -39,6 +40,8 @@ export interface VideoHommageV1SectionProps {
   requiresCompleteOffer?: boolean;
   /** 13-L5 — habillage de la collection : absent = Intemporel (inchangé), `epure` = habillage Épure, même moteur. */
   collection?: "epure";
+  /** 13-B.11 — composition culturelle de l'identité artistique publiée : absente = rubrique universelle. */
+  composition?: VideoComposition;
 }
 
 /**
@@ -48,7 +51,7 @@ export interface VideoHommageV1SectionProps {
  * artistique. Rien à lire réellement : rien n'est dessiné (jamais de lecteur
  * vide ni de fausse vidéo publiée).
  */
-export function VideoHommageV1Section({ skinVariant, language, items, publicPlayback, publicDeferred, requiresCompleteOffer = false, collection }: VideoHommageV1SectionProps) {
+export function VideoHommageV1Section({ skinVariant, language, items, publicPlayback, publicDeferred, requiresCompleteOffer = false, collection, composition }: VideoHommageV1SectionProps) {
   const host = useVideoPreviewHost();
   const router = useRouter();
   const loadMore = usePublicVideoMore();
@@ -58,13 +61,13 @@ export function VideoHommageV1Section({ skinVariant, language, items, publicPlay
     if (shown.length === 0) return null;
     // Jetons expirés (visite longue) : la page publique, jamais mise en cache, signe de nouvelles adresses.
     const more = publicMore(items, publicDeferred, loadMore);
-    return <VideoHommageV1 items={shown} more={more} skinVariant={skinVariant} language={language} dress={collection} onSourcesExpired={() => router.refresh()} />;
+    return <VideoHommageV1 items={shown} more={more} skinVariant={skinVariant} language={language} dress={collection} composition={composition} onSourcesExpired={() => router.refresh()} />;
   }
 
   if (host === null) return null;
   const shown = host.resolve(items);
   if (shown.length === 0) return null;
-  const rubrique = <VideoHommageV1 items={shown} skinVariant={skinVariant} language={language} dress={collection} onSourcesExpired={host.reload} />;
+  const rubrique = <VideoHommageV1 items={shown} skinVariant={skinVariant} language={language} dress={collection} composition={composition} onSourcesExpired={host.reload} />;
   if (!requiresCompleteOffer) return rubrique;
   return (
     <>

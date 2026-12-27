@@ -4,6 +4,7 @@ import type { LifeStoryComposition } from "@/config/life-story-compositions";
 import type { TraditionsComposition } from "@/config/traditions-compositions";
 import type { GalleryComposition } from "@/config/gallery-compositions";
 import type { OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions/types";
+import type { VideoComposition } from "@/config/video-compositions/types";
 import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
@@ -129,6 +130,8 @@ export interface AdapterContext {
   galleryComposition?: GalleryComposition | null;
   /** 13-B.10 — the Symbolic gestures of the same identity, on the same terms. */
   symbolicOfferingsComposition?: OfferingsCulturalComposition | null;
+  /** 13-B.11 — the video rubrique of the same identity, on the same terms. */
+  videoComposition?: VideoComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -563,6 +566,7 @@ export const adaptVideoHommageV1Section: RendererAdapter<"VideoHommageV1Section"
   if (!isSectionAvailableInLanguage("video", context.language)) return refuse("textUnavailable");
   const video = inspectVideoContent(context.content);
   if (video.status !== "valid" || video.items.length === 0) return refuse("contentUnreadable");
+  const composition = context.videoComposition?.collection === context.skin ? context.videoComposition : null;
   return {
     ok: true,
     props: {
@@ -571,6 +575,7 @@ export const adaptVideoHommageV1Section: RendererAdapter<"VideoHommageV1Section"
       items: video.items.map((item) => ({ id: item.id, title: item.title, durationSeconds: item.durationSeconds })),
       // 13-L5 — même moteur, habillage de la collection (Épure seulement : Intemporel inchangé).
       ...epureDress(context.skin),
+      ...(composition ? { composition } : {}),
     },
   };
 };

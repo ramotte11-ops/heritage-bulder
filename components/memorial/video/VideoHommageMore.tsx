@@ -6,6 +6,7 @@ import { VIDEO_SCENE_SIZE } from "@/lib/memorial/video/video-capacity";
 import type { VideoHommageTexts } from "./texts";
 import { VideoHommagePlayer } from "./VideoHommagePlayer";
 import { VideoHommageSelectors } from "./VideoHommageSelectors";
+import type { VideoDress } from "./video-dress";
 import styles from "./VideoHommageV1.module.css";
 
 /**
@@ -40,7 +41,7 @@ type LoadState =
  * clic du visiteur, préchargement `none` pour un flux hébergé). Refermer
  * démonte le lecteur (la vidéo s'arrête).
  */
-export function VideoHommageMore({ source, texts, onSourcesExpired, dress }: { source: VideoHommageMoreSource; texts: VideoHommageTexts; onSourcesExpired?: () => void; dress?: "epure" }) {
+export function VideoHommageMore({ source, texts, onSourcesExpired, dress }: { source: VideoHommageMoreSource; texts: VideoHommageTexts; onSourcesExpired?: () => void; dress?: VideoDress }) {
   const [open, setOpen] = useState(false);
   const [loaded, setState] = useState<LoadState>({ status: "idle" });
   const request = useRef(0);
@@ -105,7 +106,7 @@ export function VideoHommageMore({ source, texts, onSourcesExpired, dress }: { s
   );
 }
 
-function MoreStage({ items, texts, onExpired, dress }: { items: readonly VideoHommageItem[]; texts: VideoHommageTexts; onExpired?: () => void; dress?: "epure" }) {
+function MoreStage({ items, texts, onExpired, dress }: { items: readonly VideoHommageItem[]; texts: VideoHommageTexts; onExpired?: () => void; dress?: VideoDress }) {
   const [selectedId, setSelectedId] = useState<string | null>(items[0]?.id ?? null);
   const [playRequest, setPlayRequest] = useState(0);
   const selectedIndex = Math.max(
