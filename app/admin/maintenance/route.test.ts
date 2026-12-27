@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const readAdminMaintenanceStatus = vi.fn();
-vi.mock("@/lib/admin/maintenance-status", () => ({ readAdminMaintenanceStatus }));
+vi.mock("@/lib/admin/maintenance-session", () => ({ readAdminMaintenanceStatus }));
 
 const { GET, dynamic } = await import("./route");
 

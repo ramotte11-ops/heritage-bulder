@@ -1,4 +1,3 @@
-import { requireAdminForRequest } from "./admin-session";
 import { createServiceRoleSupabaseClient } from "../supabase/service-role-client";
 import { heritageRecoveryRelease, heritageTrafficAllowed } from "../owner/deletion-recovery-gate";
 import { deletionDigest, emptyDeletionDigest, type DeletionRegister } from "../owner/deletion-ledger";
@@ -115,12 +114,11 @@ export async function observeDeletionRegister(
   }
 }
 
-export async function readAdminMaintenanceStatus(): Promise<MaintenanceStatus | null> {
-  if ((await requireAdminForRequest()).status !== "granted") return null;
-  return observeMaintenanceStatus();
-}
-
-/** SERVER ONLY, no session: for the scheduled watch (12-C.4-B). A request goes through the gate above. */
+/**
+ * SERVER ONLY, no session: for the scheduled watch (12-C.4-B). A request goes
+ * through the gate of maintenance-session.ts. This file must stay loadable
+ * outside Next.js, like every module the scheduled functions reach.
+ */
 export async function observeMaintenanceStatus(): Promise<MaintenanceStatus> {
   const release = heritageRecoveryRelease() ?? undefined;
   const recovery = release ? "open" : heritageTrafficAllowed() ? "unverified" : "locked";

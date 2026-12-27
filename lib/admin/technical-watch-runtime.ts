@@ -21,23 +21,31 @@ export interface WatchDeps {
 
 export type WatchResult = "done" | "superseded" | "mail_failed";
 
-/** Fails when no store can remember this pass: an alert that could not be remembered would be repeated. */
+/**
+ * Fails when no store can remember this pass: an alert that could not be remembered would be repeated.
+ * A pass is cut fifteen seconds after its start: during an outage, waiting for the
+ * silent service in the memory AND in the checks would leave no time for the alert.
+ */
 export async function runTechnicalWatch({ stores, observe, mail, send, now, newId }: WatchDeps): Promise<WatchResult> {
-  const loaded = (await Promise.all(stores.map(async (store) => {
+  const [reads, findings] = await Promise.all([Promise.all(stores.map(async (store) => {
     try {
       return [{ store, ...(await store.load()) }];
     } catch {
       console.error("technical-watch store unreadable:", store.name);
       return [];
     }
-  }))).flat();
+  })), observe()]);
+  const loaded = reads.flat();
   if (loaded.length === 0) throw new Error("No watch store available");
 
   const tags = new Map(loaded.map(({ store, tag }) => [store, tag]));
+  /** Did not answer during this pass: the next pass asks it again. */
+  const silent = new Set<WatchStore>();
   /** In a fixed order: the first store decides between two simultaneous passes. */
   async function save(state: WatchState): Promise<"saved" | "superseded"> {
     let saved = 0;
     for (const { store } of loaded) {
+      if (silent.has(store)) continue;
       try {
         const { saved: written, tag } = await store.save(state, tags.get(store));
         if (!written) return "superseded";
@@ -45,6 +53,7 @@ export async function runTechnicalWatch({ stores, observe, mail, send, now, newI
         saved += 1;
       } catch {
         console.error("technical-watch store not written:", store.name);
+        silent.add(store);
       }
     }
     if (saved === 0) throw new Error("Watch state not kept");
@@ -53,7 +62,6 @@ export async function runTechnicalWatch({ stores, observe, mail, send, now, newI
 
   const previous = loaded.map(({ state }) => state).filter((state) => state !== null)
     .reduce<WatchState | null>((a, b) => (a && a.revision >= b.revision ? a : b), null);
-  const findings = await observe();
   const at = now().toISOString();
   const state = advanceWatch(previous ?? initialWatchState(at), findings, at, { mail: mail.status, newId });
   if ((await save(state)) === "superseded") return "superseded";

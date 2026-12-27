@@ -7,7 +7,7 @@ const { requireAdminForRequest, readAdminMaintenanceStatus, probes } = vi.hoiste
   probes: { isOfficialSupabase: vi.fn(), probeSite: vi.fn(), probeDatabase: vi.fn(), probeMedia: vi.fn(), probeVideo: vi.fn(), probePayment: vi.fn() },
 }));
 vi.mock("./admin-session", () => ({ requireAdminForRequest }));
-vi.mock("./maintenance-status", async (original) => ({ ...(await original<object>()), readAdminMaintenanceStatus }));
+vi.mock("./maintenance-session", () => ({ readAdminMaintenanceStatus }));
 vi.mock("./services-probes", () => probes);
 
 const PROBES = [probes.probeSite, probes.probeDatabase, probes.probeMedia, probes.probeVideo, probes.probePayment];

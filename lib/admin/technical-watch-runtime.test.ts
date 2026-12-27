@@ -104,6 +104,30 @@ describe("un passage de surveillance", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it("lit sa mémoire pendant les contrôles, et n’attend pas deux fois une mémoire muette", async () => {
+    // Un passage est coupé après quinze secondes : les attentes ne doivent pas s’additionner.
+    vi.useFakeTimers();
+    try {
+      const { blobs, database, deps, send } = bench();
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const slow = vi.fn(async () => { await wait(2_500); throw new Error("silent"); });
+      const outage = Object.fromEntries(SERVICE_IDS.map((id): [ServiceId, Finding] => [id, { status: "red", explanation: "Panne." }]));
+      observeServices.mockImplementation(async () => { await wait(7_000); return outage; });
+      const { load } = blobs;
+      blobs.load = async () => { await wait(2_500); return load(); };
+      database.save = slow;
+      await vi.advanceTimersByTimeAsync(0);
+      const first = runTechnicalWatch(deps());
+      await vi.advanceTimersByTimeAsync(9_500);
+      expect(await first).toBe("done");
+      const second = runTechnicalWatch(deps());
+      await vi.advanceTimersByTimeAsync(9_500);
+      expect(await second).toBe("done");
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(slow).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("ne laisse qu’un seul de deux passages simultanés envoyer", async () => {
     const { run, deps, send } = bench();
     await run(["video"]);
