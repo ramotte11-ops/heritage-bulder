@@ -134,7 +134,7 @@ beforeEach(() => {
   familyCommerceRuntime.mockReturnValue(null);
   getPendingContributionCounts.mockResolvedValue({ status: "ok", counts: [] });
   listTributeDetails.mockResolvedValue(new Map());
-  countOfferings.mockResolvedValue({ coeur: 0, bougie: 0, lys: 0 });
+  countOfferings.mockResolvedValue({ coeur: 0, bougie: 0, lys: 0, douaa: 0, pierre: 0, diya: 0, graine: 0 });
   listOfferings.mockResolvedValue({ offerings: [], hasMore: false });
 });
 
@@ -425,7 +425,7 @@ describe("OwnerPage — real attentions of the selected tribute", () => {
     getHeritageActor.mockResolvedValue(OWNER);
     listOwnedMemorials.mockResolvedValue([PUBLISHED, DRAFT]);
     listTributeDetails.mockResolvedValue(details({ [ID_1]: { status: "published" } }));
-    countOfferings.mockResolvedValue({ coeur: 12, bougie: 7, lys: 9 });
+    countOfferings.mockResolvedValue({ coeur: 12, bougie: 7, lys: 9, douaa: 0, pierre: 0, diya: 0, graine: 0 });
     listOfferings.mockResolvedValue({
       offerings: [
         { id: "o1", kind: "lys", createdAt: "2026-11-15T09:00:00.000Z", signature: null },
@@ -452,7 +452,7 @@ describe("OwnerPage — real attentions of the selected tribute", () => {
     getHeritageActor.mockResolvedValue(OWNER);
     listOwnedMemorials.mockResolvedValue([PUBLISHED]);
     listTributeDetails.mockResolvedValue(details({ [ID_1]: { status: "published" } }));
-    countOfferings.mockResolvedValue({ coeur: 1, bougie: 1, lys: 0 });
+    countOfferings.mockResolvedValue({ coeur: 1, bougie: 1, lys: 0, douaa: 0, pierre: 0, diya: 0, graine: 0 });
     listOfferings.mockResolvedValue({
       offerings: [
         { id: "o1", kind: "coeur", createdAt: "2026-11-15T09:00:00.000Z", signature: "Marie <b>" },

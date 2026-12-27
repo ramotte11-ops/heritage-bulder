@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { OFFERING_KINDS, type OfferingKind } from "@/config/symbolic-offerings-v1-tokens";
+import { specificGestureOf } from "@/config/symbolic-gestures";
 import type { Language } from "@/config/languages";
 import type { FamilyOffering, FamilyOfferingCounts } from "@/lib/adapters/family-space-repository";
 import type { TranslationKey } from "@/lib/i18n/keys";
@@ -8,19 +9,35 @@ import type { FamilyTribute } from "@/lib/owner/family-space";
 import { ArrowIcon, BookIcon, GiftIcon, MessageIcon, OfferingIcon } from "./FamilyIcons";
 import styles from "./FamilySpace.module.css";
 
-/** Display order of the Studio mockup: cœur, bougie, fleur. */
-const COUNTER_ORDER: readonly OfferingKind[] = ["coeur", "bougie", "lys"];
+/**
+ * Display order of the Studio mockup: cœur, bougie, fleur — the middle one
+ * being the tribute's own gesture (13-B.10). A gesture received under an
+ * earlier universe keeps its own counter: never dropped, never converted.
+ */
+export function shownCounters(counts: FamilyOfferingCounts, artisticUniverse?: string | null): readonly OfferingKind[] {
+  const own = specificGestureOf(artisticUniverse);
+  const earlier = OFFERING_KINDS.filter((kind) => kind !== own && kind !== "coeur" && kind !== "lys" && counts[kind] > 0);
+  return ["coeur", own, "lys", ...earlier];
+}
 
 const COUNTER_LABELS: Record<OfferingKind, TranslationKey> = {
   coeur: "owner.offeringCoeur",
   bougie: "owner.offeringBougie",
   lys: "owner.offeringLys",
+  douaa: "owner.offeringDouaa",
+  pierre: "owner.offeringPierre",
+  diya: "owner.offeringDiya",
+  graine: "owner.offeringGraine",
 };
 
 const ATTENTION_LABELS: Record<OfferingKind, TranslationKey> = {
   coeur: "owner.attentionCoeur",
   bougie: "owner.attentionBougie",
   lys: "owner.attentionLys",
+  douaa: "owner.attentionDouaa",
+  pierre: "owner.attentionPierre",
+  diya: "owner.attentionDiya",
+  graine: "owner.attentionGraine",
 };
 
 /** Lot 2 — the same gestures, signed by the visitor (Carnet only, private). */
@@ -28,6 +45,10 @@ const SIGNED_ATTENTION_LABELS: Record<OfferingKind, TranslationKey> = {
   coeur: "owner.attentionCoeurSigned",
   bougie: "owner.attentionBougieSigned",
   lys: "owner.attentionLysSigned",
+  douaa: "owner.attentionDouaaSigned",
+  pierre: "owner.attentionPierreSigned",
+  diya: "owner.attentionDiyaSigned",
+  graine: "owner.attentionGraineSigned",
 };
 
 const DATE_LOCALES: Record<Language, string> = { fr: "fr-FR", en: "en-GB", es: "es-ES" };
@@ -146,10 +167,18 @@ export function ContributionsCard({
   );
 }
 
-export function OfferingCounters({ counts, language }: { counts: FamilyOfferingCounts; language: Language }) {
+export function OfferingCounters({
+  counts,
+  language,
+  artisticUniverse,
+}: {
+  counts: FamilyOfferingCounts;
+  language: Language;
+  artisticUniverse?: string | null;
+}) {
   return (
     <ul className={styles.counters}>
-      {COUNTER_ORDER.map((kind) => (
+      {shownCounters(counts, artisticUniverse).map((kind) => (
         <li key={kind} className={styles.counter} data-kind={kind}>
           <span className={styles.counterDisc}>
             <OfferingIcon kind={kind} className={styles.counterIcon} />
@@ -187,7 +216,15 @@ export function AttentionList({ offerings, language }: { offerings: readonly Fam
 }
 
 /** « Offrandes reçues » — the real totals of the selected tribute. */
-export function OfferingsCard({ attentions, language }: { attentions: FamilyAttentions; language: Language }) {
+export function OfferingsCard({
+  attentions,
+  language,
+  artisticUniverse,
+}: {
+  attentions: FamilyAttentions;
+  language: Language;
+  artisticUniverse?: string | null;
+}) {
   return (
     <section className={styles.feature} data-feature="offerings">
       <div className={styles.featureHead}>
@@ -195,7 +232,7 @@ export function OfferingsCard({ attentions, language }: { attentions: FamilyAtte
         <h2 className={styles.featureTitle}>{translate(language, "owner.offeringsTitle")}</h2>
       </div>
       {attentions.status === "ready" ? (
-        <OfferingCounters counts={attentions.counts} language={language} />
+        <OfferingCounters counts={attentions.counts} language={language} artisticUniverse={artisticUniverse} />
       ) : (
         <p className={styles.featureEmpty} role="status">
           {translate(language, "owner.attentionsUnavailable")}

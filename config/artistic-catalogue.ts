@@ -13,6 +13,7 @@ import { resolveSectionRenderer, type RendererKey } from "@/config/memorial-sect
 import { CEREMONY_COMPOSITIONS, type CeremonyComposition } from "@/config/ceremony-compositions";
 import { LIFE_STORY_COMPOSITIONS, type LifeStoryComposition } from "@/config/life-story-compositions";
 import { GALLERY_COMPOSITIONS, type GalleryComposition } from "@/config/gallery-compositions";
+import { SYMBOLIC_OFFERINGS_COMPOSITIONS, type OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions";
 import { TRADITIONS_COMPOSITIONS, type TraditionsComposition } from "@/config/traditions-compositions";
 import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from "@/config/hero-compositions";
 import {
@@ -321,6 +322,11 @@ export function traditionsCompositionOf(identity: ArtisticIdentity): TraditionsC
 /** 13-B.08 — the Gallery the same identity brings, same terms. */
 export function galleryCompositionOf(identity: ArtisticIdentity): GalleryComposition | null {
   return identity.heroComposition === null ? null : GALLERY_COMPOSITIONS[identity.heroComposition];
+}
+
+/** 13-B.10 — the Symbolic gestures the same identity brings, same terms. */
+export function symbolicOfferingsCompositionOf(identity: ArtisticIdentity): OfferingsCulturalComposition | null {
+  return identity.heroComposition === null ? null : SYMBOLIC_OFFERINGS_COMPOSITIONS[identity.heroComposition];
 }
 
 /**

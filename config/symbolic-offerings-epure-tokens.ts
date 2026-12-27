@@ -1,11 +1,11 @@
 import type {
   ImageSources,
-  OfferingKind,
   OfferingsV1Box,
   OfferingsV1Card,
   OfferingsV1Composition,
   OfferingsV1Ink,
   OfferingsV1Scene,
+  UniversalOfferingKind,
 } from "@/config/symbolic-offerings-v1-tokens";
 
 /**
@@ -47,7 +47,7 @@ const FILES = {
 } as const;
 
 /** Calques Line Art livrés (px de calque) et centre de leur encre. */
-const ILLUSTRATIONS: Readonly<Record<OfferingKind, { width: number; height: number; ink: readonly [number, number] }>> = {
+const ILLUSTRATIONS: Readonly<Record<UniversalOfferingKind, { width: number; height: number; ink: readonly [number, number] }>> = {
   lys: { width: 320, height: 242, ink: [159, 125.5] },
   bougie: { width: 308, height: 244, ink: [153.5, 122.5] },
   coeur: { width: 325, height: 195, ink: [162.5, 101] },
@@ -60,7 +60,7 @@ const CARD_RADIUS = 28;
 const CARD_INK = { title: "#012130", body: "#1E3E4A" } as const;
 const CARD_RULE = "#DF7148";
 
-function illustrationBox(kind: OfferingKind, center: readonly [number, number], scale: number): OfferingsV1Box {
+function illustrationBox(kind: UniversalOfferingKind, center: readonly [number, number], scale: number): OfferingsV1Box {
   const I = ILLUSTRATIONS[kind];
   return {
     left: center[0] - I.ink[0] * scale,
@@ -71,7 +71,7 @@ function illustrationBox(kind: OfferingKind, center: readonly [number, number], 
 }
 
 function card(
-  kind: OfferingKind,
+  kind: UniversalOfferingKind,
   box: OfferingsV1Box,
   fill: string,
   illustration: { center: readonly [number, number]; scale: number },
@@ -102,9 +102,9 @@ function scenes(
   scale: number,
   phrase: { size: number; maxWidth: number; lineHeight: number },
   buttonMaxWidth: number,
-): Record<OfferingKind, OfferingsV1Scene> {
+): Record<UniversalOfferingKind, OfferingsV1Scene> {
   const center: [number, number] = [plate.left + plate.width / 2, plate.top + plate.height / 2];
-  const base = (kind: OfferingKind): OfferingsV1Scene => ({
+  const base = (kind: UniversalOfferingKind): OfferingsV1Scene => ({
     object: FILES[kind],
     box: illustrationBox(kind, center, scale),
     plate: { box: plate, fill, radius: CARD_RADIUS },

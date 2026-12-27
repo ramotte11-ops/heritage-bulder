@@ -10,9 +10,12 @@ import {
   type ImageSources,
   type OfferingKind,
   type OfferingsV1Box,
+  type OfferingsEngineComposition,
   type OfferingsV1Composition,
+  type OfferingsV1Divider,
   type OfferingsV1Glow,
   type OfferingsV1Lines,
+  type OfferingsV1Plate,
   type OfferingsV1Shadow,
   type OfferingsV1Text,
 } from "@/config/symbolic-offerings-v1-tokens";
@@ -22,6 +25,7 @@ import {
   OFFERINGS_EPURE_SUBTITLE,
   OFFERINGS_EPURE_TOKENS,
 } from "@/config/symbolic-offerings-epure-tokens";
+import type { OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions/types";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import { avisNameSerif, ebGaramond, ebGaramondItalic, epureMediumItalic, laBelleAurore, offeringsMediumSerif } from "@/components/builder/fonts";
 import {
@@ -108,6 +112,9 @@ export interface SymbolicOfferingsV1Props {
    * Épure (`config/symbolic-offerings-epure-tokens.ts`). Sans valeur :
    * l'Intemporel de `skinVariant`, inchangé. */
   dress?: "epure";
+  /** 13-B.10 — la composition d'un univers culturel : MÊME moteur ; elle
+   * apporte ses cartes, ses objets, ses encres et sa collection. */
+  composition?: OfferingsCulturalComposition;
 }
 
 const REDUCED_QUERY = "(prefers-reduced-motion: reduce)";
@@ -145,11 +152,14 @@ export function SymbolicOfferingsV1({
   reducedMotion,
   timeScale = 1,
   onStateChange,
-  dress,
+  dress: requestedDress,
+  composition,
 }: SymbolicOfferingsV1Props) {
+  const dress = composition === undefined ? requestedDress : composition.collection === "epure" ? "epure" : undefined;
   const epure = dress === "epure";
-  const tokens = epure ? OFFERINGS_EPURE_TOKENS : OFFERINGS_V1_TOKENS[skinVariant];
-  const ink = epure ? OFFERINGS_EPURE_INK : OFFERINGS_V1_INK[skinVariant];
+  const tokens: Readonly<Record<"mobile" | "desktop", OfferingsEngineComposition>> =
+    composition ?? (epure ? OFFERINGS_EPURE_TOKENS : OFFERINGS_V1_TOKENS[skinVariant]);
+  const ink = composition?.ink ?? (epure ? OFFERINGS_EPURE_INK : OFFERINGS_V1_INK[skinVariant]);
   // Épure : papier pétrole sombre, voile de la transition A assombrissant.
   const veilVariant: SkinVariant = epure ? "dark" : skinVariant;
   const text = useMemo<OfferingsV1Texts>(
@@ -166,7 +176,20 @@ export function SymbolicOfferingsV1({
   const [signature, setSignature] = useState("");
   const [signStatus, setSignStatus] = useState<SignatureStatus>("idle");
   const [warm, setWarm] = useState<ReadonlySet<OfferingKind>>(() => new Set());
-  const warmUp = useCallback((offering: OfferingKind) => setWarm((w) => (w.has(offering) ? w : new Set([...w, offering]))), []);
+  // 13-B.10 : les objets d'une composition culturelle diffèrent d'un format à
+  // l'autre ; seul le format affiché télécharge les siens. `null` : non mesuré.
+  const [shownLayout, setShownLayout] = useState<string | null>(null);
+  const cultural = composition !== undefined;
+  const warmUp = useCallback(
+    (offering: OfferingKind) => {
+      if (cultural) {
+        const layouts = [...(rootRef.current?.querySelectorAll<HTMLElement>("[data-layout]") ?? [])];
+        setShownLayout(layouts.find((n) => n.getClientRects().length > 0)?.dataset.layout ?? null);
+      }
+      setWarm((w) => (w.has(offering) ? w : new Set([...w, offering])));
+    },
+    [cultural],
+  );
   const rootRef = useRef<HTMLDivElement | null>(null);
   const runRef = useRef(0);
   const animRequest = useRef<AnimRequest | null>(null);
@@ -333,6 +356,7 @@ export function SymbolicOfferingsV1({
         }`}
         data-variant={skinVariant}
         data-dress={dress}
+        data-composition={composition?.id}
         data-phase={state.phase}
         data-status={state.phase === "scene" ? state.status : undefined}
         data-offering={state.phase === "cards" ? undefined : state.offering}
@@ -350,11 +374,11 @@ export function SymbolicOfferingsV1({
             "--field-hint": ink.fieldHint,
             "--field-focus-fill": ink.fieldFocusFill,
             "--field-focus-line": ink.fieldFocusLine,
-            "--veil": VEIL[veilVariant].color,
+            "--veil": composition?.veil ?? VEIL[veilVariant].color,
             ...(epure && {
-              "--ornament-lockup": OFFERINGS_EPURE_ORNAMENT_INK.lockupRule,
+              "--ornament-lockup": composition?.ink.script ?? OFFERINGS_EPURE_ORNAMENT_INK.lockupRule,
               "--ornament-ivory": OFFERINGS_EPURE_ORNAMENT_INK.ivoryRule,
-              "--ornament-footer": OFFERINGS_EPURE_ORNAMENT_INK.footer,
+              "--ornament-footer": composition?.ink.body ?? OFFERINGS_EPURE_ORNAMENT_INK.footer,
             }),
           } as CSSProperties
         }
@@ -376,6 +400,7 @@ export function SymbolicOfferingsV1({
             onSignatureChange={setSignature}
             warm={warm}
             onWarm={warmUp}
+            eager={shownLayout === null || shownLayout === layout}
             reduced={reduced}
           />
         ))}
@@ -427,7 +452,14 @@ function linesVars(b: OfferingsV1Lines, x: number, floor: number, maxWidth: numb
 }
 
 function maskVars(base: ImageBase): CSSProperties {
-  return { "--mask-avif": `url("${base}.avif")`, "--mask-webp": `url("${base}.webp")` } as CSSProperties;
+  // 13-B.10 : un WebP seul (objet extrait d'une maquette) sert les deux masques.
+  const [avif, webp] = base.endsWith(".webp") ? [base, base] : [`${base}.avif`, `${base}.webp`];
+  return { "--mask-avif": `url("${avif}")`, "--mask-webp": `url("${webp}")` } as CSSProperties;
+}
+
+/** Classe de masque d'un objet. */
+function maskClass(base: ImageBase): string {
+  return base.endsWith(".webp") ? `${styles.masked} ${styles.maskedWebp}` : styles.masked;
 }
 
 /** Ombre portée : silhouette de l'objet, décalée et floutée (σ en px de canevas). */
@@ -438,7 +470,7 @@ function Shadow({ base, box, shadow, target }: { base: ImageBase; box: Offerings
       data-a={target}
       style={{ ...boxVars({ ...box, left: box.left + shadow.dx, top: box.top + shadow.dy }), "--sigma": shadow.sigma } as CSSProperties}
     >
-      <div className={`${styles.fill} ${styles.masked}`} style={{ ...maskVars(base), background: shadow.color }} />
+      <div className={`${styles.fill} ${maskClass(base)}`} style={{ ...maskVars(base), background: shadow.color }} />
     </div>
   );
 }
@@ -497,13 +529,15 @@ function Picture({
 /** Préchargement d'une offrande (survol, focus, appui sur sa carte) : la même
  * `<picture>` que la scène, cachée, pour que le navigateur télécharge le
  * format qu'il affichera (AVIF ou WebP). */
-function Warm({ composition, offering }: { composition: OfferingsV1Composition; offering: OfferingKind }) {
+function Warm({ composition, offering }: { composition: OfferingsEngineComposition; offering: OfferingKind }) {
   const scene = composition.scenes[offering];
+  if (scene === undefined) return null;
   return (
     <div hidden data-warm={offering}>
       <Picture base={scene.object} className={styles.box} eager />
       {scene.flame !== undefined && <Picture base={scene.flame.image} className={styles.box} eager />}
       {scene.rays !== undefined && <Picture base={scene.rays.image} className={styles.box} eager />}
+      {scene.deposit !== undefined && <Picture base={scene.deposit.image} className={styles.box} eager />}
     </div>
   );
 }
@@ -511,6 +545,48 @@ function Warm({ composition, offering }: { composition: OfferingsV1Composition; 
 /** Filet horizontal fixe, en px de canevas (centré sur `y`). */
 function OrnamentRule({ x1, x2, y, stroke }: { x1: number; x2: number; y: number; stroke: number }) {
   return <span className={`${styles.box} ${styles.ornRule}`} aria-hidden="true" style={boxVars({ left: x1, top: y - stroke / 2, width: x2 - x1, height: stroke })} />;
+}
+
+/** 13-B.10 — ornement d'une composition culturelle : filets, motif, losange. */
+function Divider({ divider: d }: { divider: OfferingsV1Divider }) {
+  return (
+    <span className={styles.ornament} aria-hidden="true" data-ornament="divider" style={{ "--ornament-ivory": d.color } as CSSProperties}>
+      {d.rules.map(([x1, x2]) => (
+        <OrnamentRule key={x1} x1={x1} x2={x2} y={d.y} stroke={1.5} />
+      ))}
+      {d.motif !== undefined && <Picture base={d.motif.image} className={styles.box} style={boxVars(d.motif.box)} />}
+      {d.gem !== undefined && <span className={`${styles.box} ${styles.ornGem}`} style={boxVars({ left: d.gem - 3.5, top: d.y - 3.5, width: 7, height: 7 })} />}
+    </span>
+  );
+}
+
+/** La plaque d'une carte ou d'une scène : unie, ou au cadre de métal. */
+function Plate({ box, plate, marker }: { box: OfferingsV1Box; plate: Omit<OfferingsV1Plate, "box">; marker: Record<string, string> }) {
+  const f = plate.frame;
+  if (f === undefined) {
+    return (
+      <span
+        className={`${styles.box} ${styles.face}`}
+        aria-hidden="true"
+        {...marker}
+        style={{ ...boxVars(box), "--face-fill": plate.fill, "--face-r": plate.radius } as CSSProperties}
+      />
+    );
+  }
+  return (
+    <span
+      className={`${styles.box} ${styles.frame}`}
+      aria-hidden="true"
+      {...marker}
+      style={
+        {
+          ...boxVars({ left: box.left - f.outset[0], top: box.top - f.outset[1], width: box.width + 2 * f.outset[0], height: box.height + 2 * f.outset[1] }),
+          "--frame": `url("${f.image}")`,
+          "--frame-slice": f.slice,
+        } as CSSProperties
+      }
+    />
+  );
 }
 
 /** Épure — séparateur sous le titre : filet, rameau, filet. */
@@ -551,11 +627,12 @@ function Composition({
   signStatus,
   onSignatureChange,
   warm,
+  eager,
   onWarm,
   reduced,
 }: {
   layout: "mobile" | "desktop";
-  composition: OfferingsV1Composition;
+  composition: OfferingsEngineComposition;
   text: OfferingsV1Texts;
   state: OfferingsV1State;
   headingLevel: "page" | "section";
@@ -567,12 +644,15 @@ function Composition({
   signStatus: SignatureStatus;
   onSignatureChange: (value: string) => void;
   warm: ReadonlySet<OfferingKind>;
+  /** Ce format est affiché : ses objets se téléchargent sans attendre. */
+  eager: boolean;
   onWarm: (offering: OfferingKind) => void;
   reduced: boolean;
 }) {
   const TitleTag = headingLevel === "page" ? "h1" : "h2";
   const offering = state.phase === "cards" ? null : state.offering;
-  const placed = offering !== null ? C.scenes[offering] : null;
+  const placed = (offering !== null ? C.scenes[offering] : null) ?? null;
+  const cult = C.cultural;
   // Lot 2 — l'objet et tout ce qui l'accompagne descendent ou montent
   // ensemble (`lift`), à taille inchangée ; flamme calée sur la mèche et
   // lueur de la cire sont relatives à leur boîte, donc inchangées.
@@ -603,6 +683,7 @@ function Composition({
     ...textVars("sub", C.header.subtitle),
     ...textVars("title", C.header.title),
     ...textVars("script", C.header.script),
+    ...(cult?.lockupLeft !== undefined && { "--lockup-left": cult.lockupLeft }),
     ...(orn !== undefined && {
       "--rule-dy": orn.subtitleRules.y - C.header.subtitle.baseline,
       "--rule-len": orn.subtitleRules.length,
@@ -641,10 +722,12 @@ function Composition({
         <div className={styles.offering} aria-hidden="true" data-a="offering" style={{ opacity: state.phase === "returning" ? 0 : 1 }}>
           {/* Épure : la carte choisie, agrandie ; le Line Art reste sur son ivoire. */}
           {scene.plate !== undefined && (
+            <Plate box={scene.plate.box} plate={scene.plate} marker={{ "data-plate": "" }} />
+          )}
+          {scene.disc !== undefined && (
             <span
-              className={`${styles.box} ${styles.face}`}
-              data-plate=""
-              style={{ ...boxVars(scene.plate.box), "--face-fill": scene.plate.fill, "--face-r": scene.plate.radius } as CSSProperties}
+              className={`${styles.box} ${styles.disc}`}
+              style={boxVars({ left: scene.disc.cx - scene.disc.r, top: scene.disc.cy - scene.disc.r, width: 2 * scene.disc.r, height: 2 * scene.disc.r })}
             />
           )}
           {scene.shadows !== undefined && (
@@ -653,23 +736,27 @@ function Composition({
               <Shadow base={scene.object} box={scene.box} shadow={scene.shadows[1]} target="shadowContact" />
             </>
           )}
-          <Picture base={scene.object} className={styles.box} style={boxVars(scene.box)} target="object" eager syncDecode={reduced} />
+          <Picture base={scene.object} className={styles.box} style={boxVars(scene.box)} target="object" eager={eager} syncDecode={reduced} />
+          {/* 13-B.10 — ce que le visiteur dépose dans le récipient (la graine). */}
+          {scene.deposit !== undefined && (
+            <Picture base={scene.deposit.image} className={styles.box} style={boxVars(scene.deposit.box)} target="deposit" eager={eager} syncDecode={reduced} />
+          )}
           {scene.wax !== undefined && (
-            <div className={`${styles.box} ${styles.wax} ${styles.masked}`} style={{ ...boxVars(scene.box), ...maskVars(scene.object) }} data-a="wax">
+            <div className={`${styles.box} ${styles.wax} ${maskClass(scene.object)}`} style={{ ...boxVars(scene.box), ...maskVars(scene.object) }} data-a="wax">
               <span className={`${styles.box} ${styles.glow}`} style={glowStyle(scene.wax)} />
             </div>
           )}
           {scene.halo !== undefined && <span className={`${styles.box} ${styles.glow}`} style={glowStyle(scene.halo)} data-a="halo" />}
           {/* Épure : les rayons dessinés jouent le rôle du halo (même cible). */}
           {scene.rays !== undefined && (
-            <Picture base={scene.rays.image} className={styles.box} style={boxVars(scene.rays.box)} target="halo" eager syncDecode={reduced} />
+            <Picture base={scene.rays.image} className={styles.box} style={boxVars(scene.rays.box)} target="halo" eager={eager} syncDecode={reduced} />
           )}
           {scene.flame !== undefined && (
             <Picture
               base={scene.flame.image}
               className={styles.box}
               target="flame"
-              eager
+              eager={eager}
               syncDecode={reduced}
               style={{
                 ...boxVars(scene.flame.box),
@@ -677,28 +764,44 @@ function Composition({
               }}
             />
           )}
-          {offering === "coeur" && scene.plate === undefined && (
+          {offering === "coeur" && (scene.plate === undefined || scene.plate.frame !== undefined) && (
             <div className={`${styles.box} ${styles.blur} ${styles.glow} ${styles.heartGlow}`} style={{ ...boxVars(scene.box), "--sigma": 18 } as CSSProperties} data-a="glow">
-              <div className={`${styles.fill} ${styles.masked}`} style={{ ...maskVars(scene.object), background: "var(--heart-glow)" }} />
+              <div className={`${styles.fill} ${maskClass(scene.object)}`} style={{ ...maskVars(scene.object), background: "var(--heart-glow)" }} />
             </div>
           )}
         </div>
       )}
 
-      {[...warm].map((k) => (
+      {eager && [...warm].map((k) => (
         <Warm key={k} composition={C} offering={k} />
       ))}
 
       <div className={styles.veil} data-a="veil" aria-hidden="true" />
 
-      <header className={styles.header}>
+      <header className={styles.header} data-lockup={cult?.lockupLeft !== undefined ? "left" : undefined}>
         <p className={`${styles.text} ${styles.heritage}`}>{text.heritage}</p>
         <p className={`${styles.text} ${styles.subtitle}`}>{text.subtitle}</p>
         <TitleTag className={styles.heading}>
           <span className={`${styles.text} ${styles.title}`}>{text.title}</span>{" "}
           <span className={`${styles.text} ${styles.script}`}>{text.script}</span>
         </TitleTag>
-        {orn !== undefined && <Separator ornament={orn.separator} />}
+        {orn !== undefined && cult === undefined && <Separator ornament={orn.separator} />}
+        {cult?.headerDividers.map((d) => <Divider key={d.y} divider={d} />)}
+        {cult?.tag !== undefined && (
+          <>
+            <p
+              className={styles.tag}
+              style={{ "--x": cult.tag.x, "--y": cult.tag.y, "--size": cult.tag.size, "--step": cult.tag.step, "--turn": `${cult.tag.rotate}deg` } as CSSProperties}
+            >
+              {text.cultural.tag.map((line) => (
+                <span key={line} className={styles.line}>
+                  {line}{" "}
+                </span>
+              ))}
+            </p>
+            <Picture base={cult.tag.heart.image} className={styles.box} style={boxVars(cult.tag.heart.box)} />
+          </>
+        )}
       </header>
 
       {/* État « cartes » — validé (F1). `data-provisional` n'est plus qu'un
@@ -711,7 +814,7 @@ function Composition({
         inert={!inCards}
         data-provisional="cards-state"
       >
-        <p className={`${styles.lines} ${styles.intro}`} style={linesVars(sel.intro, C.axis, 14, sel.intro.maxWidth ?? C.canvas.width * 0.62)}>
+        <p className={`${styles.lines} ${styles.intro}`} data-italic={sel.intro.italic ? "" : undefined} style={linesVars(sel.intro, C.axis, 14, sel.intro.maxWidth ?? C.canvas.width * 0.62)}>
           {single(sel.intro.singleLine, lines.intro).map((line) => (
             <span key={line} className={styles.line}>
               {line}{" "}
@@ -731,12 +834,7 @@ function Composition({
               <li key={card.kind}>
                 {face !== undefined && (
                   <>
-                    <span
-                      className={`${styles.box} ${styles.face}`}
-                      aria-hidden="true"
-                      data-face={card.kind}
-                      style={{ ...boxVars(card.box), "--face-fill": face.fill, "--face-r": face.radius } as CSSProperties}
-                    />
+                    <Plate box={card.box} plate={face} marker={{ "data-face": card.kind }} />
                     <Picture base={face.illustration.image} className={styles.box} style={boxVars(face.illustration.box)} />
                     <span
                       className={`${styles.box} ${styles.faceRule}`}
@@ -784,21 +882,35 @@ function Composition({
             );
           })}
         </ul>
-        {orn !== undefined && <FooterOrnament ornament={orn.footer} />}
+        {orn !== undefined && cult === undefined && <FooterOrnament ornament={orn.footer} />}
+        {cult?.cardDividers.map((d) => <Divider key={d.y} divider={d} />)}
         <p
           className={`${styles.lines} ${styles.intro} ${styles.footerText}`}
+          data-italic={sel.footer.italic ? "" : undefined}
           style={{
             ...linesVars(sel.footer, C.axis, 13, sel.footer.maxWidth ?? C.canvas.width * 0.62),
+            ...(cult !== undefined && { color: cult.footerColor }),
             ...(sel.footer.trackingEm !== undefined && ({ "--track": sel.footer.trackingEm } as CSSProperties)),
           }}
         >
-          {single(sel.footer.singleLine, lines.footer).map((line) => (
+          {(cult !== undefined ? [text.cultural.footer] : single(sel.footer.singleLine, lines.footer)).map((line) => (
             <span key={line} className={styles.line}>
               {line}{" "}
             </span>
           ))}
         </p>
+        {cult !== undefined && (
+          <p
+            className={`${styles.lines} ${styles.thanks}`}
+            style={{ ...linesVars({ lines: [], size: cult.thanks.size, baseline: cult.thanks.baseline, step: 0 }, C.axis, 15, C.canvas.width * 0.75), color: cult.thanks.color }}
+          >
+            {text.cultural.thanks}
+          </p>
+        )}
       </div>
+
+      {/* L'élément du décor qui passe devant une carte (13-B.10). */}
+      {cult?.front !== undefined && <Picture base={cult.front.image} className={`${styles.box} ${styles.front}`} style={boxVars(cult.front.box)} />}
 
       {scene !== null && (
         <>

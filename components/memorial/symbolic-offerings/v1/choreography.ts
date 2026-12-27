@@ -26,6 +26,7 @@ export type AnimationTarget =
   | "halo"
   | "wax"
   | "glow"
+  | "deposit"
   | "status"
   | "continue"
   | "offering";
@@ -49,7 +50,16 @@ export const VEIL = {
 } as const;
 
 /** Fin du mouvement de chaque geste : la confirmation n'apparaît pas avant. */
-export const MOTION_END: Readonly<Record<OfferingKind, number>> = { bougie: 2500, lys: 1700, coeur: 1800 };
+export const MOTION_END: Readonly<Record<OfferingKind, number>> = {
+  bougie: 2500,
+  lys: 1700,
+  coeur: 1800,
+  // 13-B.10 — la diya s'allume comme la bougie ; les autres se posent.
+  diya: 2500,
+  douaa: 2100,
+  pierre: 1900,
+  graine: 2400,
+};
 
 export function transitionSteps(variant: "light" | "dark"): AnimationStep[] {
   const veil = VEIL[variant];
@@ -67,7 +77,7 @@ export function transitionSteps(variant: "light" | "dark"): AnimationStep[] {
 }
 
 export function gestureSteps(kind: OfferingKind): AnimationStep[] {
-  if (kind === "bougie") {
+  if (kind === "bougie" || kind === "diya") {
     return [
       { target: "object", keyframes: [{ opacity: 0, transform: "translateY(calc({px} * 6)) scale(.985)" }, { opacity: 1, transform: "none" }], duration: 600, delay: 700, easing: EASE_OUT },
       { target: "shadowLarge", keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 600, delay: 700, easing: EASE_OUT },
@@ -104,6 +114,52 @@ export function gestureSteps(kind: OfferingKind): AnimationStep[] {
       // L'ombre se forme à l'approche du papier.
       { target: "shadowLarge", keyframes: [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], duration: 1000, delay: 700, easing: EASE_OUT },
       { target: "shadowContact", keyframes: [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], duration: 1000, delay: 700, easing: EASE_OUT },
+    ];
+  }
+  // 13-B.10 — la pierre descend et se pose ; son ombre se forme au contact.
+  if (kind === "pierre") {
+    return [
+      {
+        target: "object",
+        keyframes: [
+          { opacity: 0, transform: "translateY(calc({px} * -26))" },
+          { opacity: 1, offset: 0.4 },
+          { opacity: 1, transform: "translateY(calc({px} * 1.5))", offset: 0.85 },
+          { opacity: 1, transform: "none" },
+        ],
+        duration: 1200,
+        delay: 700,
+        easing: EASE,
+      },
+      { target: "shadowLarge", keyframes: [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], duration: 1200, delay: 700, easing: EASE },
+      { target: "shadowContact", keyframes: [{ opacity: 0 }, { opacity: 0, offset: 0.65 }, { opacity: 1 }], duration: 1200, delay: 700, easing: EASE },
+    ];
+  }
+  // La misbaha paraît lentement, sans éclat ni mise en scène.
+  if (kind === "douaa") {
+    return [
+      { target: "object", keyframes: [{ opacity: 0, transform: "translateY(calc({px} * -8))" }, { opacity: 1, transform: "none" }], duration: 1400, delay: 700, easing: EASE_OUT },
+      { target: "shadowLarge", keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 1400, delay: 700, easing: EASE_OUT },
+      { target: "shadowContact", keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 1400, delay: 700, easing: EASE_OUT },
+    ];
+  }
+  // Le récipient d'abord, puis la graine s'y dépose.
+  if (kind === "graine") {
+    return [
+      { target: "object", keyframes: [{ opacity: 0, transform: "translateY(calc({px} * 6))" }, { opacity: 1, transform: "none" }], duration: 600, delay: 700, easing: EASE_OUT },
+      { target: "shadowLarge", keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 600, delay: 700, easing: EASE_OUT },
+      { target: "shadowContact", keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 600, delay: 700, easing: EASE_OUT },
+      {
+        target: "deposit",
+        keyframes: [
+          { opacity: 0, transform: "translateY(calc({px} * -60)) rotate(-7deg)" },
+          { opacity: 1, offset: 0.35 },
+          { opacity: 1, transform: "none" },
+        ],
+        duration: 1150,
+        delay: 1250,
+        easing: EASE,
+      },
     ];
   }
   return [

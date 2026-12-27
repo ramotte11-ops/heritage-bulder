@@ -3,6 +3,7 @@ import type { CeremonyComposition } from "@/config/ceremony-compositions";
 import type { LifeStoryComposition } from "@/config/life-story-compositions";
 import type { TraditionsComposition } from "@/config/traditions-compositions";
 import type { GalleryComposition } from "@/config/gallery-compositions";
+import type { OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions/types";
 import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
@@ -126,6 +127,8 @@ export interface AdapterContext {
   traditionsComposition?: TraditionsComposition | null;
   /** 13-B.08 — the Gallery of the same identity, same terms. */
   galleryComposition?: GalleryComposition | null;
+  /** 13-B.10 — the Symbolic gestures of the same identity, on the same terms. */
+  symbolicOfferingsComposition?: OfferingsCulturalComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -525,7 +528,8 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
 export const adaptSymbolicOfferingsV1Section: RendererAdapter<"SymbolicOfferingsV1Section"> = async (context) => {
   if (!rendererServesSkin("SymbolicOfferingsV1Section", context.skin)) return refuse("skinMismatch");
   if (!isSectionAvailableInLanguage("symbolicOfferings", context.language)) return refuse("textUnavailable");
-  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, ...epureDress(context.skin) } };
+  const composition = context.symbolicOfferingsComposition?.collection === context.skin ? context.symbolicOfferingsComposition : null;
+  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, ...epureDress(context.skin), ...(composition ? { composition } : {}) } };
 };
 
 /**

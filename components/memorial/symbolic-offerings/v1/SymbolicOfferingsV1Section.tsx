@@ -2,6 +2,7 @@
 
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
+import type { OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions/types";
 import { SymbolicOfferingsV1 } from "./SymbolicOfferingsSceneV1";
 import { useOfferingsPreview } from "./offerings-preview";
 import { OFFERINGS_V1_TEXTS } from "./texts";
@@ -28,9 +29,11 @@ export interface SymbolicOfferingsV1SectionProps {
   /** 13-L5-B — collection Épure : même moteur, même hôte, mêmes droits ;
    * seul l'habit change (`SymbolicOfferingsV1` `dress`). */
   collection?: "epure";
+  /** 13-B.10 — composition de l'univers culturel publié. */
+  composition?: OfferingsCulturalComposition;
 }
 
-export function SymbolicOfferingsV1Section({ skinVariant, language, collection }: SymbolicOfferingsV1SectionProps) {
+export function SymbolicOfferingsV1Section({ skinVariant, language, collection, composition }: SymbolicOfferingsV1SectionProps) {
   const host = useOfferingsPreview();
   if (host === null) return null;
 
@@ -44,6 +47,7 @@ export function SymbolicOfferingsV1Section({ skinVariant, language, collection }
           continueAction={host.continueAction ?? null}
           sign={host.sign}
           dress={collection}
+          composition={composition}
         />
       </div>
     );
@@ -60,6 +64,7 @@ export function SymbolicOfferingsV1Section({ skinVariant, language, collection }
         transmit={host.transmit}
         continueAction="returnToCards"
         dress={collection}
+        composition={composition}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import type { UniversalOfferingKind } from "@/config/symbolic-offerings-v1-tokens";
 
 /**
  * Offrandes symboliques V1 — pilote statique M1 (scène de recueillement).
@@ -25,7 +26,7 @@ vi.mock("next/font/google", () => ({
 }));
 
 const { SymbolicOfferingsSceneV1 } = await import("./SymbolicOfferingsSceneV1");
-const { OFFERINGS_V1_TOKENS, OFFERING_KINDS } = await import("@/config/symbolic-offerings-v1-tokens");
+const { OFFERINGS_V1_TOKENS, UNIVERSAL_OFFERING_KINDS } = await import("@/config/symbolic-offerings-v1-tokens");
 const { RENDERER_KEYS, SECTION_RENDERERS } = await import("@/config/memorial-section-renderers");
 const { EDITORIAL_CONTEXT_SECTIONS } = await import("@/config/sections");
 const { RESERVED_MEMORIAL_SLOTS } = await import("@/config/memorial-section-order");
@@ -65,7 +66,7 @@ describe("Offrandes V1 — assets", () => {
   });
 
   it.each(COMPOSITIONS)("%s : chaque image référencée existe en AVIF et en WebP servis", (_, C) => {
-    const bases = [C.fond, ...OFFERING_KINDS.flatMap((k) => [C.scenes[k].object, C.scenes[k].flame?.image].filter((b) => b !== undefined))];
+    const bases = [C.fond, ...UNIVERSAL_OFFERING_KINDS.flatMap((k) => [C.scenes[k].object, C.scenes[k].flame?.image].filter((b) => b !== undefined))];
     for (const base of bases) {
       expect(base.startsWith("/assets/offrandes/v1/")).toBe(true);
       for (const ext of [".avif", ".webp"]) expect(existsSync(path.join(ROOT, "public", `${base}${ext}`))).toBe(true);
@@ -100,7 +101,7 @@ describe("Offrandes V1 — géométrie des maquettes validées", () => {
   });
 
   it.each(COMPOSITIONS)("%s : textes et bouton bornés au papier libre", (_, C) => {
-    for (const k of OFFERING_KINDS) {
+    for (const k of UNIVERSAL_OFFERING_KINDS) {
       const s = C.scenes[k];
       expect(s.confirmation.textMaxWidth).toBeGreaterThan(0);
       // Le bouton des maquettes (246 px de canevas) tient dans sa largeur libre.
@@ -117,7 +118,7 @@ describe("Offrandes V1 — Lot 2 : scène de confirmation recomposée (V2 valid�
     expect(L.arrangement).toBe(mobile ? "column" : "row");
     // La phrase émotionnelle sous le grand titre (« pour sa mémoire »).
     expect(L.phraseBaseline).toBeGreaterThan(C.header.script.baseline + 30);
-    for (const k of OFFERING_KINDS) {
+    for (const k of UNIVERSAL_OFFERING_KINDS) {
       const s = C.scenes[k];
       // Les images d'objet ont des marges transparentes (lueur du cœur) : on
       // borne le CENTRE de l'objet, et la flamme, entre la phrase et l'invitation.
@@ -159,7 +160,7 @@ describe("Offrandes V1 — Lot 2 : scène de confirmation recomposée (V2 valid�
 });
 
 describe("Offrandes V1 — rendu", () => {
-  it.each(OFFERING_KINDS.flatMap((g) => (["light", "dark"] as const).map((v) => [g, v] as const)))(
+  it.each(UNIVERSAL_OFFERING_KINDS.flatMap((g) => (["light", "dark"] as const).map((v) => [g, v] as const)))(
     "%s %s : une seule offrande, textes vivants validés, bouton réel",
     (offering, variant) => {
       const { container } = render(<SymbolicOfferingsSceneV1 offering={offering} skinVariant={variant} />);
@@ -226,7 +227,7 @@ describe("Offrandes V1 — état « cartes » Mobile Dark (M3.1)", () => {
     for (const card of OFFERINGS_V1_TOKENS.dark.mobile.selection.cards) {
       expect(card.description.baseline - card.title.baseline, card.kind).toBe(40);
       const last = card.description.baseline + (card.description.lines.length - 1) * card.description.step;
-      expect(last, card.kind).toBeLessThan(PAPER_BOTTOM[card.kind] - 10);
+      expect(last, card.kind).toBeLessThan(PAPER_BOTTOM[card.kind as UniversalOfferingKind] - 10);
     }
   });
 });
@@ -243,7 +244,7 @@ describe("Offrandes V1 — textes FR / EN / ES (F1)", () => {
           expect([fr.cards[card.kind].title], card.kind).toEqual(card.title.lines);
           expect(fr.cards[card.kind].description, card.kind).toEqual(card.description.lines);
         }
-        for (const kind of OFFERING_KINDS) {
+        for (const kind of UNIVERSAL_OFFERING_KINDS) {
           expect(fr.layouts[layout].confirmations[kind], `${variant} ${layout} ${kind}`).toEqual(C.scenes[kind].confirmation.lines);
         }
       }
@@ -260,11 +261,11 @@ describe("Offrandes V1 — textes FR / EN / ES (F1)", () => {
       for (const layout of ["mobile", "desktop"] as const) {
         expect(t.layouts[layout].intro.length).toBe(fr.layouts[layout].intro.length);
         expect(t.layouts[layout].footer.length).toBe(fr.layouts[layout].footer.length);
-        for (const kind of OFFERING_KINDS) {
+        for (const kind of UNIVERSAL_OFFERING_KINDS) {
           expect(t.layouts[layout].confirmations[kind].length, `${language} ${layout} ${kind}`).toBe(fr.layouts[layout].confirmations[kind].length);
         }
       }
-      for (const kind of OFFERING_KINDS) expect(t.cards[kind].description.length).toBe(fr.cards[kind].description.length);
+      for (const kind of UNIVERSAL_OFFERING_KINDS) expect(t.cards[kind].description.length).toBe(fr.cards[kind].description.length);
     }
     expect(OFFERINGS_V1_TEXTS.en.script).toBe("in remembrance");
   });

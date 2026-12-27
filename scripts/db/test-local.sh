@@ -6736,6 +6736,9 @@ source "$REPO_ROOT/scripts/db/artistic-confirmation-contract.sh"
 echo "== 13-B.06: life story chapters (3 000 characters each, saved, published and republished whole), earlier texts, rollback =="
 source "$REPO_ROOT/scripts/db/life-story-limit-contract.sh"
 
+echo "== 13-B.10: cultural symbolic gestures (published universe, own kinds, historical gestures, rollback) =="
+source "$REPO_ROOT/scripts/db/cultural-gestures-contract.sh"
+
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"
 

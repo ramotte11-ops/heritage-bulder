@@ -135,9 +135,33 @@ export function FlowerIcon({ className }: IconProps) {
   );
 }
 
-/** Le pictogramme d'un geste : cœur, bougie, fleur (lys). */
+/** 13-B.10 — les gestes propres aux univers : misbaha, pierre, diya, graine. */
+const OWN_GESTURES = {
+  douaa: (
+    <>
+      <circle cx="12" cy="9.500" r="6.250" strokeDasharray="2.300 1.300" />
+      <path d="M12 15.750v2.250M12 18l-1.750 3.250M12 18v3.250M12 18l1.750 3.250" />
+    </>
+  ),
+  pierre: <path d="M4 15.500c0-4.250 3.250-8.750 8-8.750 4.500 0 8 3.500 8 7.500 0 3-2.750 4.250-8 4.250s-8-.750-8-3zM8 13.250c.500-1.500 1.500-2.500 2.750-3" />,
+  diya: (
+    <>
+      <path d="M3.750 12.500h16.500c-.750 3.750-3.750 6-8.250 6s-7.500-2.250-8.250-6zM9 18.500l-1 2.250h8l-1-2.250" />
+      <path d="M12 3.250c1.500 1.700 2.050 2.800 2.050 3.800a2.050 2.050 0 0 1-4.100 0c0-1 .550-2.100 2.050-3.800zM12 12.500V9" />
+    </>
+  ),
+  graine: (
+    <>
+      <path d="M12 20.750c-2.900 0-4.500-1.700-4.500-3.750s2-3.500 4.500-3.500 4.500 1.450 4.500 3.500-1.600 3.750-4.500 3.750zM12 13.500V8" />
+      <path d="M12 9.250c0-3 1.900-5 5.500-5 0 3.250-2 5-5.500 5zM12 10.750c0-2.300-1.500-3.750-4.500-3.750 0 2.500 1.700 3.750 4.500 3.750z" />
+    </>
+  ),
+} as const;
+
+/** Le pictogramme d'un geste. */
 export function OfferingIcon({ kind, className }: IconProps & { kind: OfferingKind }) {
   if (kind === "coeur") return <HeartIcon className={className} />;
   if (kind === "bougie") return <CandleIcon className={className} />;
-  return <FlowerIcon className={className} />;
+  if (kind === "lys") return <FlowerIcon className={className} />;
+  return <Icon className={className}>{OWN_GESTURES[kind]}</Icon>;
 }

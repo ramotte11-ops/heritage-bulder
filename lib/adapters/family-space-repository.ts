@@ -26,6 +26,8 @@ export interface FamilyTributeDetails {
   death: HeroDate | null;
   /** The Hero's own photo reference — the one the family already chose. */
   photo: HeroPhoto | null;
+  /** 13-B.10 — the family's artistic universe; null = universal. */
+  artisticUniverse?: string | null;
 }
 
 export interface FamilyOffering {

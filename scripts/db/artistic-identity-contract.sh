@@ -72,7 +72,7 @@ check "13-B.02: ... and nothing was published" "draft|0" "$($DB -t -A -c "select
 B2_PUB=$(svc "$(b2_publish "$B2_M" "$B2_O" avis musulman)"); B2_SLUG=${B2_PUB#*|}
 check "13-B.02: free tribute published; the public page reads the identity from the snapshot" "published|epure/musulman/light" "${B2_PUB%%|*}|$(b2_public "$B2_SLUG")"
 check "13-B.02: a double click proves the same publication" "already_published|$B2_SLUG" "$(svc "$(b2_publish "$B2_M" "$B2_O" avis musulman | sed "s/,null,'avis'/,'$B2_SLUG','avis'/")")"
-check "13-B.02: offerings stay open on a cultural identity" "recorded" "$(svc "select outcome from record_symbolic_offering_v1('$B2_SLUG','bougie',gen_random_uuid());")"
+check "13-B.02: offerings stay open on a cultural identity" "recorded" "$(svc "select outcome from record_symbolic_offering_v1('$B2_SLUG','douaa',gen_random_uuid());")"
 
 echo "-- 13-B.02.3 private change, withdrawal, republication, Premium --"
 B2_SNAP=$(b2_snapshot "$B2_M"); B2_REST=$(b2_rest "$B2_M")
