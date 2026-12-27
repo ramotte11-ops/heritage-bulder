@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { CONTRIBUTIONS_FRAMES } from "@/config/contributions-master-measurements";
 import { bodyLineCapacity, CONTRIBUTIONS_RENDER_ASSETS } from "@/config/contributions-render-v1";
-import { ContributionsSceneDesktop, deckledEdge, type ContributionContent } from "@/components/memorial/contributions/ContributionsSceneDesktop";
+import { ContributionsSceneDesktop, deckledEdge, SIGNATURE_MIN_SCALE, type ContributionContent } from "@/components/memorial/contributions/ContributionsSceneDesktop";
 import { solveContributionsScene } from "@/lib/memorial/contributions/contributions-scene";
 import { DEMO_CLOSING, DEMO_SUBTITLE, DEMO_TITLE, demoContributions } from "@/lib/memorial/contributions/demo-contributions";
 
@@ -178,3 +178,46 @@ describe("A15 — Desktop : le Polaroid ouvre la photographie en grand", () => {
   });
 });
 
+
+describe("13-B.13 — bouton seul et signatures longues", () => {
+  const items = demoContributions("CRP");
+  const contents = Object.fromEntries(items.map((it) => [it.id, it.content])) as Record<string, ContributionContent>;
+  const scene = solveContributionsScene(items, { frame: "desktop", theme: "light" });
+  const draw = (over: { theme?: "light" | "dark"; viewAll?: boolean; contents?: Record<string, ContributionContent> } = {}) =>
+    render(<ContributionsSceneDesktop theme={over.theme ?? "light"} placements={scene.placements} contents={over.contents ?? contents} viewAll={over.viewAll ?? false} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />);
+  const span = (el: HTMLElement) => [el.style.left, el.style.width].map((v) => Number(/\* ([\d.]+)/.exec(v)![1]));
+
+  it.each(["light", "dark"] as const)("%s : seul, « Laisser un message » est centré ; à deux, il garde la place du Master", (theme) => {
+    draw({ theme });
+    const [x, width] = span(screen.getByRole("button", { name: "Laisser un message" }));
+    expect(x + width / 2).toBeCloseTo(CONTRIBUTIONS_FRAMES.desktop.width / 2, 1);
+    cleanup();
+    draw({ theme, viewAll: true });
+    expect(span(screen.getByRole("button", { name: "Laisser un message" }))).toEqual(theme === "light" ? [402, 430] : [399, 423]);
+  });
+
+  it("une signature trop longue se réduit, puis se coupe ; le nom entier reste accessible", () => {
+    const real = window.getComputedStyle;
+    // Le texte fait 9 px par caractère, la ligne 200 px.
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el) => {
+      const isLine = (el as HTMLElement).tagName === "SPAN" && el.parentElement?.tagName === "P";
+      const isZone = (el as HTMLElement).tagName === "P" && el.firstElementChild?.tagName === "SPAN";
+      return isLine || isZone ? ({ width: `${isLine ? (el.textContent ?? "").length * 9 : 200}px`, lineHeight: "20px" } as CSSStyleDeclaration) : real(el);
+    });
+    const [first, second] = scene.placements.filter((p) => p.layout.kind === "card");
+    const long = "Marie-Hélène de La Rochefo"; // 26 caractères : 234 px
+    const longer = "Marie-Hélène de La Rochefoucauld-Montmorency et toute la famille";
+    draw({ contents: { ...contents, [first.itemId]: { ...contents[first.itemId], author: long }, [second.itemId]: { ...contents[second.itemId], author: longer } } });
+    vi.restoreAllMocks();
+    const scaled = screen.getByText(long);
+    expect(Number(scaled.dataset.signatureScale)).toBeGreaterThan(0.8);
+    expect(scaled.title).toBe("");
+    const cut = screen.getByText(longer);
+    expect(Number(cut.dataset.signatureScale)).toBe(SIGNATURE_MIN_SCALE);
+    expect(cut.title).toBe(longer);
+    expect(document.querySelector(`article[aria-label*="${longer}"]`)).not.toBeNull();
+    cleanup();
+    draw();
+    expect(document.querySelector("[data-signature-scale]")).toBeNull();
+  });
+});

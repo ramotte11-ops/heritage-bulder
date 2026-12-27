@@ -25,9 +25,10 @@ import { BuilderScreen } from "./BuilderScreen";
 import { PrimaryButton } from "./PrimaryButton";
 import { SkipOrErase } from "./SkipOrErase";
 import screenStyles from "./BuilderScreen.module.css";
+import type { StepPreviewIdentity } from "./step-preview-identity";
 import styles from "./ContributionsStep.module.css";
 
-interface ContributionsStepProps {
+interface ContributionsStepProps extends StepPreviewIdentity {
   language: Language;
   content: MemorialContent;
   /** L'ambiance choisie en T08 : la scène de l'aperçu la suit (Light / Dark). */
@@ -55,7 +56,7 @@ interface ContributionsStepProps {
  * étape » (comme A04 : pas d'enregistrement intermédiaire), et seuls les
  * trois choix le sont — jamais un exemple.
  */
-export function ContributionsStep({ language, content, skinVariant, persist, progress, applyCategoriesNow }: ContributionsStepProps) {
+export function ContributionsStep({ language, content, skinVariant, persist, progress, applyCategoriesNow, skin, artisticUniverse }: ContributionsStepProps) {
   const saveDraft = useRevisionedDraftPersist(persist);
   const stepDone = useStepDone();
   const read = readContributionsForEditing(content);
@@ -121,7 +122,7 @@ export function ContributionsStep({ language, content, skinVariant, persist, pro
           void resolveStep((c) => commitA15(c, features), "continue");
         }}
       >
-        <ContributionsPreparation language={language} skinVariant={skinVariant} features={features} onChange={setFeatures} disabled={busy} />
+        <ContributionsPreparation language={language} skinVariant={skinVariant} skin={skin} artisticUniverse={artisticUniverse} features={features} onChange={setFeatures} disabled={busy} />
 
         <div className={styles.actions}>
           <div className={screenStyles.ctaWrap}>

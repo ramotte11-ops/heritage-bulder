@@ -801,6 +801,8 @@ export function GuestBuilderRuntime({
             language={draft.language!}
             content={draft.content}
             skinVariant={shownAmbiance(guestDraftSkin(draft), draft.artisticUniverse, draft.skinVariant ?? "light")}
+            skin={guestDraftSkin(draft)}
+            artisticUniverse={draft.artisticUniverse}
             persist={persist}
             progress={guestHeroStepProgress(draft)}
           />
@@ -808,7 +810,7 @@ export function GuestBuilderRuntime({
       case "video":
         // VID-06 — A16 : titres, durées et ordre dans le brouillon local ; les
         // fichiers restent dans la mémoire de la page, jamais envoyés.
-        return <VideoStep language={draft.language!} content={draft.content} persist={persist} progress={guestHeroStepProgress(draft)} />;
+        return <VideoStep language={draft.language!} content={draft.content} skin={guestDraftSkin(draft)} artisticUniverse={draft.artisticUniverse} persist={persist} progress={guestHeroStepProgress(draft)} />;
       default:
         // Every built step is behind the family: the existing pause, with
         // « Mon parcours » and « Voir l'aperçu » (QG 005-B). Account and

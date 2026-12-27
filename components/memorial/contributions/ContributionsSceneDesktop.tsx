@@ -113,6 +113,10 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
   } as CSSProperties;
 
   const fromBox = (b: { x0: number; y0: number; x1: number; y1: number }): CSSProperties => box({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0 });
+  // 13-B.13 — sans « Voir tous les messages », « Laisser un message » se tient seul au centre, sous la même phrase.
+  const viewAllBox = viewAll ? chrome.viewAllButton : null;
+  const leaveHalf = (chrome.leaveMessageButton.x1 - chrome.leaveMessageButton.x0) / 2;
+  const leaveBox = viewAllBox ? chrome.leaveMessageButton : { ...chrome.leaveMessageButton, x0: W / 2 - leaveHalf, x1: W / 2 + leaveHalf };
   const dividerCenterX = (chrome.leafDivider.x0 + chrome.leafDivider.x1) / 2;
   const dividerCenterY = (chrome.leafDivider.y0 + chrome.leafDivider.y1) / 2;
 
@@ -171,12 +175,12 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
         {epure ? <EpureActions chrome={epureChrome} viewAll={viewAll} labels={labels} onViewAll={onViewAll} /> : null}
         {epure ? null : (
         <>
-        <LeaveMessageAction className={styles.primaryAction} style={{ ...fromBox(chrome.leaveMessageButton), fontSize: u(TYPE.button) }}>
+        <LeaveMessageAction className={styles.primaryAction} style={{ ...fromBox(leaveBox), fontSize: u(TYPE.button) }}>
           <QuillIcon />
           <span>{labels.leaveMessage}</span>
         </LeaveMessageAction>
-        {viewAll && chrome.viewAllButton ? (
-          <button type="button" className={styles.secondaryAction} style={{ ...fromBox(chrome.viewAllButton), fontSize: u(TYPE.viewAll) }} onClick={onViewAll ? (e) => onViewAll(e.currentTarget) : undefined}>
+        {viewAllBox ? (
+          <button type="button" className={styles.secondaryAction} style={{ ...fromBox(viewAllBox), fontSize: u(TYPE.viewAll) }} onClick={onViewAll ? (e) => onViewAll(e.currentTarget) : undefined}>
             <span>{labels.viewAll}</span>
             <span aria-hidden="true">→</span>
           </button>
@@ -281,11 +285,52 @@ function TextCard({
         {rule !== null ? <span className={styles.signatureRule} style={{ left: u(w * rule.x[0]), width: u(w * (rule.x[1] - rule.x[0])), top: u(h * rule.y), background: dress.ink.storyRule }} aria-hidden="true" /> : null}
         {content ? (
           <p className={`${styles.signature} ${condolence ? styles.signatureGold : ""}`} style={{ ...box(card.signature), fontSize: u(signatureSize), color: condolence ? dress.ink.condolenceSignature : dress.ink.storySignature }}>
-            {content.author}
+            <SignatureLine name={content.author} size={signatureSize} width={card.signature.width} />
           </p>
         ) : null}
       </article>
     </div>
+  );
+}
+
+/** 13-B.13 — plancher du corps d'une signature longue, avant points de suspension. */
+export const SIGNATURE_MIN_SCALE = 0.7;
+
+/**
+ * 13-B.13 — le nom d'un proche tient dans sa ligne : au corps du Master dès
+ * qu'il suffit (rien ne change), sinon réduit jusqu'au plancher lisible, puis
+ * coupé par des points de suspension. Le nom entier reste dans le nom
+ * accessible de la carte, dans l'infobulle et dans la lecture.
+ */
+function SignatureLine({ name, size, width }: { name: string; size: number; width: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState({ scale: 1, cut: false });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      // Largeur de mise en page (ni l'inclinaison ni le recul d'une carte n'y entrent), au corps du Master.
+      el.style.fontSize = u(size);
+      el.style.maxWidth = "none";
+      const natural = parseFloat(getComputedStyle(el).width);
+      const room = el.parentElement ? parseFloat(getComputedStyle(el.parentElement).width) : NaN;
+      const wanted = natural > 0 && room > 0 ? (room / natural) * 0.995 : 1;
+      const scale = wanted >= 0.995 ? 1 : Math.max(SIGNATURE_MIN_SCALE, Math.floor(wanted * 1000) / 1000);
+      el.style.fontSize = u(size * scale);
+      el.style.maxWidth = "";
+      setFit((prev) => (prev.scale === scale && prev.cut === wanted < SIGNATURE_MIN_SCALE ? prev : { scale, cut: wanted < SIGNATURE_MIN_SCALE }));
+    };
+    measure();
+    let alive = true;
+    document.fonts?.ready.then(() => alive && measure());
+    return () => {
+      alive = false;
+    };
+  }, [name, size, width]);
+  return (
+    <span ref={ref} className={styles.signatureLine} style={{ fontSize: u(size * fit.scale) }} data-signature-scale={fit.scale === 1 ? undefined : fit.scale} title={fit.cut ? name : undefined}>
+      {name}
+    </span>
   );
 }
 

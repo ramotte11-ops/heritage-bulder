@@ -65,8 +65,28 @@ function lineIntersect(p1: Point, p2: Point, p3: Point, p4: Point): Point {
   return { x: p1.x + t * (p2.x - p1.x), y: p1.y + t * (p2.y - p1.y) };
 }
 
+/** Whether the bounding boxes of two outlines are strictly apart: nothing to clip. */
+function boxesApart(p: readonly Point[], q: readonly Point[]): boolean {
+  let px0 = Infinity, py0 = Infinity, px1 = -Infinity, py1 = -Infinity;
+  for (const { x, y } of p) {
+    if (x < px0) px0 = x;
+    if (x > px1) px1 = x;
+    if (y < py0) py0 = y;
+    if (y > py1) py1 = y;
+  }
+  let qx0 = Infinity, qy0 = Infinity, qx1 = -Infinity, qy1 = -Infinity;
+  for (const { x, y } of q) {
+    if (x < qx0) qx0 = x;
+    if (x > qx1) qx1 = x;
+    if (y < qy0) qy0 = y;
+    if (y > qy1) qy1 = y;
+  }
+  return px1 < qx0 || qx1 < px0 || py1 < qy0 || qy1 < py0;
+}
+
 /** Area of the intersection of two convex polygons (Sutherland–Hodgman). */
 export function convexIntersectionArea(subject: Point[], clip: Point[]): number {
+  if (boxesApart(subject, clip)) return 0;
   let out = subject;
   const orient = Math.sign(signedArea(clip)) || 1;
   for (let i = 0; i < clip.length && out.length; i++) {

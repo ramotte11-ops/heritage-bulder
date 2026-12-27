@@ -679,17 +679,25 @@ export function solveContributionsScene(
   let evaluated = 0;
   // Passe C : l'échelle du Polaroid n'est plus « préférée à 1 » (toute l'étendue permise l'est), budget A13.
   const searchC: ContributionsSceneSearch = { ...search, polaroidScale: { preferred: [...search.polaroidScale.hard], hard: [...search.polaroidScale.hard] } };
-  const attempt = (seed: ContributionsSeed, pass: ContributionsPass) => {
+  const searchOne = (seed: ContributionsSeed, pass: ContributionsPass) => {
     const s = pass === "C" ? searchC : search;
     const slots = seed.ids.map((id, i) => anchorSlotIn(g, id, seed.formats[i], seed.centers[i], seed.z[i], i, s, pass === "A"));
     const profile = pass === "C" ? profileIn(g, seed.formats, s) : { ...profileIn(g, seed.formats, s), ...budget };
     const session = new GroupSession<{ slots: readonly V2Slot[] }, ContributionShapeLayout>({ slots }, seed.perm.map((j) => sources[j]), false, { profile });
     const best = session.structuralStop ? null : session.candidate(0);
-    evaluated += session.evaluated + session.repairEvaluated;
     const f: GroupFailure | undefined = session.bestFailure?.[0];
     const outcome = best ? "PASS" : (session.structuralStop ?? `aucune solution locale${f ? ` — ${f.slotId} ${f.rule} ${f.value.toFixed(3)} < ${f.minimum.toFixed(3)}` : ""}`);
-    trials.push({ ids: seed.ids, offset: { x: 0, y: 0 }, outcome: `${pass} ${seed.label} : ${outcome}` });
-    return { slots, session, best };
+    return { slots, session, best, outcome };
+  };
+  // Des Polaroids seuls : la passe A ne fige que les cartes, B serait la même recherche. Son résultat est repris.
+  const photosOnly = visible.every((it) => it.kind === "photo");
+  const passA = new Map<ContributionsSeed, ReturnType<typeof searchOne>>();
+  const attempt = (seed: ContributionsSeed, pass: ContributionsPass) => {
+    const r = (photosOnly && pass === "B" ? passA.get(seed) : undefined) ?? searchOne(seed, pass);
+    if (photosOnly && pass === "A") passA.set(seed, r);
+    evaluated += r.session.evaluated + r.session.repairEvaluated;
+    trials.push({ ids: seed.ids, offset: { x: 0, y: 0 }, outcome: `${pass} ${seed.label} : ${r.outcome}` });
+    return r;
   };
 
   // Passe A sur toutes les compositions (cartes fixes, peu coûteuse) ; puis B

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 import type { Language } from "@/config/languages";
 import type { ContributionsTheme } from "@/config/contributions-master-measurements";
 import { CONTRIBUTIONS_MOBILE_LAYOUTS } from "@/config/contributions-mobile-v1";
@@ -106,7 +107,8 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const read = () => setWidth(el.getBoundingClientRect().width);
+    // 13-B.13 — largeur de mise en page : le recul d'une carte recouverte (`scale`) ne fait pas charger le Mobile sur Desktop.
+    const read = () => setWidth(layoutWidth(el));
     read();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(read) : null;
     ro?.observe(el);

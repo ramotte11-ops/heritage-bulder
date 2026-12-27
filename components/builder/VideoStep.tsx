@@ -47,6 +47,7 @@ import screenStyles from "./BuilderScreen.module.css";
 import { TributeScope } from "./TributeScope";
 import { PendingActionLabel } from "./PendingActionLabel";
 import { MoveIcon } from "./MoveIcon";
+import { stepPreviewIdentity, type StepPreviewIdentity } from "./step-preview-identity";
 import styles from "./VideoStep.module.css";
 import { useVideoHosting, type HostedItemStatus } from "./useVideoHosting";
 import { previewVideoItem } from "@/lib/memorial/video/video-section";
@@ -67,7 +68,7 @@ function capacityText(language: Language, key: TranslationKey, params: Readonly<
   return translateWith(language, key, { ...VIDEO_CAPACITY_TEXT, ...params });
 }
 
-export interface VideoStepProps {
+export interface VideoStepProps extends StepPreviewIdentity {
   language: Language;
   content: MemorialContent;
   /** La même Server Action liée que tous les écrans du parcours, ou le brouillon local de l'invité. */
@@ -113,7 +114,7 @@ export function spokenVideoDuration(seconds: number): string {
  * rubrique « Des instants pour se souvenir ».
  *
  * La famille ajoute une vidéo depuis son téléphone ou son ordinateur, la voit
- * aussitôt dans la rubrique HERITAGE (aperçu local, Master Light universel,
+ * aussitôt dans la rubrique HERITAGE (aperçu local, à l'identité choisie (13-B.13),
  * lecteur VID-05A/05B), lui donne un titre si elle le souhaite, en ajoute une
  * deuxième puis une troisième, change leur ordre, en remplace ou en retire.
  *
@@ -141,7 +142,10 @@ export function VideoStep({
   hosting,
   transfers = pageVideoTransfers(),
   hostingPollMs,
+  skin,
+  artisticUniverse,
 }: VideoStepProps) {
+  const look = stepPreviewIdentity({ skin, artisticUniverse });
   const saveDraft = useRevisionedDraftPersist(persist);
   const stepDone = useStepDone();
   const [content, setContent] = useState(initialContent);
@@ -573,7 +577,7 @@ export function VideoStep({
           <section className={styles.preview} aria-label={translate(language, "videoStep.previewLabel")} data-video-preview="">
             <p className={styles.previewNote}>{translate(language, "videoStep.previewNote")}</p>
             <TributeScope className={styles.previewBleed}>
-              <VideoHommageV1 items={previewItems} skinVariant="light" language={language} headingLevel="section" />
+              <VideoHommageV1 items={previewItems} skinVariant="light" language={language} headingLevel="section" dress={look.epure ? "epure" : undefined} composition={look.video ?? undefined} />
             </TributeScope>
           </section>
         )}

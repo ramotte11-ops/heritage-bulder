@@ -8,6 +8,7 @@ import type { A13Theme } from "@/config/gallery-a13-dark-material";
 import { translate } from "@/lib/i18n/translate";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
+import { clearPrints } from "@/lib/memorial/gallery/print-stacking";
 import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
 import { runMobileGallery, selectMobileGalleryState, type MobileGalleryRun } from "@/lib/memorial/gallery/gallery-mobile-runtime";
 import { galleryGeometryOf } from "@/config/gallery-compositions";
@@ -108,7 +109,14 @@ export function A13MobileGallery({ media, title, subtitle, language, onSeeMore, 
     smallLogged.current = smallStop;
     console.error("Gallery Small Mobile: composition unresolved (no Gallery rendered):", smallStop);
   }, [smallStop]);
-  const entries = small?.status === "PASS" ? small.entries : run?.entries;
+  const placed = small?.status === "PASS" ? small.entries : run?.entries;
+  // 13-B.13 — prints hiding words or a good part of a photograph are slid apart; any other composition is untouched.
+  const entries = useMemo(() => {
+    if (!placed || !run) return undefined;
+    // The title and the button are placed in the stage, the prints in their translated group.
+    const inGroup = (r: { x: number; y: number; width: number; height: number }) => ({ ...r, y: r.y - run.translateY });
+    return clearPrints(placed, [inGroup(run.metrics.titleBlock), ...(run.cta ? [inGroup(run.cta.safeBox)] : [])]);
+  }, [placed, run]);
   // Small Mobile: the 375 canvas, centred in the W stage, its material cropped.
   const frameSmall = (node: ReactNode) =>
     frame?.family === "small" && width !== null ? (

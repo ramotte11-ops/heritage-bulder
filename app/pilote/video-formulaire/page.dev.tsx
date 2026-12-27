@@ -12,6 +12,7 @@ import { VideoFormPilot } from "./VideoFormPilot";
  *
  *   /pilote/video-formulaire?lang=fr|en|es&etat=vide|local|premium&media=http://localhost:4400/
  *
+ *   &skin=epure&universe=juif — identité enregistrée (13-B.13)
  *   vide     aucune vidéo (invitation à ajouter)
  *   local    trois vidéos décrites dont les fichiers ne sont plus sur l'appareil
  *   premium  hébergement SIMULÉ : une vidéo conservée, une en cours d'envoi
@@ -27,5 +28,5 @@ export default async function VideoFormPilotPage({ searchParams }: { searchParam
   const state = one("etat") === "local" || one("etat") === "premium" ? (one("etat") as "local" | "premium") : "vide";
   const media = one("media");
   const mediaBase = media !== undefined && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(media) ? media : null;
-  return <VideoFormPilot language={language} state={state} mediaBase={mediaBase} />;
+  return <VideoFormPilot skin={one("skin")} artisticUniverse={one("universe")} language={language} state={state} mediaBase={mediaBase} />;
 }

@@ -876,6 +876,8 @@ export default async function BuilderMemorialPage({
               language={language}
               content={content}
               skinVariant={memorialSkinVariant ?? "light"}
+              skin={memorialSkinId}
+              artisticUniverse={memorialUniverse}
               persist={saveDraftAction.bind(null, access.memorialId)}
               applyCategoriesNow={updateContributionCategories.bind(null, access.memorialId)}
             />
@@ -894,6 +896,8 @@ export default async function BuilderMemorialPage({
               key={key}
               language={language}
               content={content}
+              skin={memorialSkinId}
+              artisticUniverse={memorialUniverse}
               persist={saveDraftAction.bind(null, access.memorialId)}
               hosting={{
                 load: loadVideoHostingAction.bind(null, access.memorialId),

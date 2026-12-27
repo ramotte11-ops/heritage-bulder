@@ -38,7 +38,7 @@ function view(index: number, patch: Partial<HostedVideoView>): HostedVideoView {
   };
 }
 
-export function VideoFormPilot({ language, state, mediaBase }: { language: Language; state: "vide" | "local" | "premium"; mediaBase: string | null }) {
+export function VideoFormPilot({ language, state, mediaBase, skin, artisticUniverse }: { skin?: string; artisticUniverse?: string; language: Language; state: "vide" | "local" | "premium"; mediaBase: string | null }) {
   const [pilot] = useState(() => {
     const registry = createLocalVideoRegistry();
     // L'envoi simulé s'arrête à 42 % et n'aboutit jamais : on voit la progression.
@@ -79,6 +79,8 @@ export function VideoFormPilot({ language, state, mediaBase }: { language: Langu
 
   return (
     <VideoStep
+      skin={skin}
+      artisticUniverse={artisticUniverse}
       language={language}
       content={content(state !== "vide")}
       persist={async () => ({ updatedAt: new Date().toISOString() })}

@@ -22,6 +22,7 @@ vi.mock("next/font/google", () => ({
   Allura: () => ({ variable: "--font-heritage-contributions-signature-mock", className: "" }),
 }));
 
+const { writeVideoItems } = await import("@/lib/memorial/video/video-content");
 const { VideoStep, VIDEO_CAPACITY_TEXT } = await import("./VideoStep");
 const { createLocalVideoRegistry } = await import("@/lib/memorial/video/local-video-registry");
 
@@ -173,6 +174,21 @@ describe("VID-06 — A16 « Vos souvenirs en vidéo »", () => {
     expect(tc("videoStep.subtitle")).toContain("6 vidéos, 20 minutes");
     // Les textes lisent le miroir des réglages SQL (video-capacity.test.ts).
     expect(VIDEO_CAPACITY_TEXT).toEqual(CAPACITY);
+  });
+
+  it("13-B.13 : l'aperçu porte l'identité déjà choisie (collection, univers)", async () => {
+    const id = (identity: { skin?: string; artisticUniverse?: string }) => {
+      const content = writeVideoItems({} as MemorialContent, [{ id: "v-a", title: null, durationSeconds: 12 }]);
+      render(<VideoStep language="fr" content={content} persist={vi.fn()} {...identity} />);
+      const root = document.querySelector<HTMLElement>("[data-video-preview] [data-video-hommage]");
+      expect(root).not.toBeNull();
+      const seen = [root?.dataset.dress, root?.dataset.composition];
+      cleanup();
+      return seen;
+    };
+    expect(id({})).toEqual([undefined, undefined]);
+    expect(id({ skin: "epure" })[0]).toBe("epure");
+    expect(id({ skin: "intemporel", artisticUniverse: "indien" })[1]).toBe("intemporel-indien");
   });
 
   it("trois vidéos : sélecteurs dans l'aperçu ; l'ajout reste possible jusqu'à six", async () => {

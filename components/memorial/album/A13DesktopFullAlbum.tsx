@@ -3,6 +3,7 @@
 import { useMemo, useRef } from "react";
 import type { AlbumTheme } from "@/config/album-a13-dark-material";
 import type { Language } from "@/config/languages";
+import { readableAlbum } from "@/lib/memorial/album/album-descents";
 import { layoutAlbum } from "@/lib/memorial/album/album-layout";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
@@ -36,7 +37,8 @@ export function A13DesktopFullAlbum({ media, theme, language, onViewerReport, on
   const rootRef = useRef<HTMLDivElement>(null);
   const font = useCaptionMeasurer(rootRef);
   const viewer = useMemoryViewer(onViewerReport);
-  const layout = useMemo(() => layoutAlbum(media.map(({ mediaId, width, height, caption }) => ({ mediaId, width, height, caption })), font?.measurer ?? null), [media, font]);
+  // 13-B.13 — captions covered by the next print: the page grows until they show.
+  const layout = useMemo(() => readableAlbum(layoutAlbum(media.map(({ mediaId, width, height, caption }) => ({ mediaId, width, height, caption })), font?.measurer ?? null)), [media, font]);
 
   return (
     <div ref={rootRef} data-testid="a13-desktop-full-album" data-album-count={media.length} data-album-status={layout.status}>

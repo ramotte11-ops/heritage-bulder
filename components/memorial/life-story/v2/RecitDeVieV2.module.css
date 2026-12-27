@@ -210,6 +210,17 @@
   overflow-wrap: break-word;
 }
 
+/* 13-B.13 — tablette : le contraste du texte courant tient sur les veines claires (4,48 → plus de 4,5 à 1023 px).
+   Le Master, les couleurs, le téléphone et le Desktop ne changent pas. */
+@container (min-width: 600px) and (max-width: 1023.98px) {
+  .surtitle,
+  .intro,
+  .chapterTitle,
+  .body {
+    text-shadow: var(--halo);
+  }
+}
+
 /*
  * Desktop : dès que la LARGEUR RÉELLE du Récit atteint 1024 px (requête de
  * conteneur sur .wrap, pas sur la fenêtre). Dans la Preview du Builder,

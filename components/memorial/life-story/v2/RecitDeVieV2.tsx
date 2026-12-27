@@ -65,6 +65,7 @@ function artworkVars(T: RecitV2MobileArtworkTokens): CSSProperties {
     "--rule-min-gap": `${T.ruleMinGap}px`,
     "--rule-guard": T.ruleMinGap > 0 ? 1 : 0,
     "--ink": T.ink,
+    "--halo": T.halo,
     "--rule": T.rule,
     "--accent-rule": T.accentRule,
     "--number-gradient": T.numberGradient,

@@ -5,6 +5,7 @@ import { a13AlbumMobileActive } from "@/config/album-a13-mobile-light";
 import { a13MobileAuthorityFrame, type A13MobileAuthorityFrame } from "@/config/a13-responsive-bridge";
 import type { Language } from "@/config/languages";
 import type { AlbumTheme } from "@/config/album-a13-dark-material";
+import { readableAlbumMobile } from "@/lib/memorial/album/album-descents";
 import { layoutAlbumMobile, solveAlbumMobileGeometry, type AlbumMobileLayout } from "@/lib/memorial/album/album-mobile-layout";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
@@ -87,7 +88,9 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
   const base = useMemo(() => (sourceWidth !== null ? layoutAlbumMobile(albumMedia, font?.fontCheck ? font.measurer : null, sourceWidth, geometry) : null), [sourceWidth, albumMedia, font, geometry]);
   // Small Mobile (320–374): the 375 layout, centres compressed, one minimal shift per group (FULL_ALBUM_CONTRACT V1.1).
   const small = useMemo(() => (frame?.family === "small" && width !== null && base?.status === "PASS" ? smallMobileAlbum(base, width) : null), [frame?.family, width, base]);
-  const layout = small ? (small.status === "PASS" ? small.layout : null) : base;
+  const solved = small ? (small.status === "PASS" ? small.layout : null) : base;
+  // 13-B.13 — captions covered by the next print: the page grows until they show.
+  const layout = useMemo(() => (solved ? readableAlbumMobile(solved) : null), [solved]);
   useEffect(() => {
     if (small && small.status !== "PASS") console.error("Album Small Mobile: composition unresolved (no Album rendered):", small.status, small.detail);
   }, [small]);

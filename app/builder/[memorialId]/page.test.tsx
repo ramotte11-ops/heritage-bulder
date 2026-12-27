@@ -3114,7 +3114,10 @@ describe("BuilderMemorialPage — granted access", () => {
             granted(afterA15(), { ...CONFIGURED_MEMORIAL, slug: null });
             const result = await callPage();
             expect(result.type).toBe(VideoStep);
-            expect(Object.keys(result.props).sort()).toEqual(["content", "hosting", "language", "persist"]);
+            // 13-B.13 — plus the stored identity, for the step's own preview.
+            expect(Object.keys(result.props).sort()).toEqual(["artisticUniverse", "content", "hosting", "language", "persist", "skin"]);
+            expect(result.props.skin).toBe(CONFIGURED_MEMORIAL.skin);
+            expect(result.props.artisticUniverse).toBeNull();
             await result.props.persist({ guidedFlow: {} }, 2);
             expect(saveDraftAction).toHaveBeenLastCalledWith(MEMORIAL_ID, { guidedFlow: {} }, 2);
           });
@@ -3967,7 +3970,9 @@ describe("BuilderMemorialPage — durable guards on the real Builder path", () =
     expect(CODE.match(/initialSkin=\{resumed\.memorial\.skin\}/g) ?? []).toHaveLength(1);
     expect(CODE.match(/saveSkinAction\.bind\(null, access\.memorialId, resumed\.memorial\.skin\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/const memorialSkinId = resumed\.memorial\.skin;/g) ?? []).toHaveLength(1);
-    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(8);
+    expect(CODE.match(/memorialSkinId/g) ?? []).toHaveLength(10);
+    // 13-B.13 — A15 and A16: the stored identity, for their own preview only.
+    expect(CODE.match(/skin=\{memorialSkinId\}\s+artisticUniverse=\{memorialUniverse\}/g) ?? []).toHaveLength(2);
     // UX-H — the style studio: what is stored, and what the server offers for it.
     expect(CODE.match(/offeredArtisticIdentities\(memorialSkinId, collectionActor\)/g) ?? []).toHaveLength(1);
     expect(CODE.match(/stored: \{\s+skin: memorialSkinId,/g) ?? []).toHaveLength(1);

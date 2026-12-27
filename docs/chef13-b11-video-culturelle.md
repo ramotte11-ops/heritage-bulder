@@ -33,8 +33,7 @@ et droits : inchangés. Les sélecteurs reprennent la structure de l'Épure.
 
 Le contrat en vigueur dans le dépôt est de **6 vidéos et 1 200 s** (10-B3,
 `lib/memorial/video/video-capacity.ts`), trois vidéos étant montrées dans la
-scène. La mission cite 3 vidéos et 600 s, le plafond antérieur. Rien n'a été
-modifié : c'est une règle commerciale, à arbitrer par le Chef.
+scène. Limite commerciale confirmée par la PO : 6 vidéos, 1 200 secondes cumulées.
 
 ## Ressources
 

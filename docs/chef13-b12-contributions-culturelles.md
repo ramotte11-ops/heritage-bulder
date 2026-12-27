@@ -40,8 +40,7 @@ Intemporel africain, Desktop : les filets délimitent les boutons de sélection 
 
 ## Réserves
 
-- Une signature de 48 caractères déborde de sa carte en Desktop, univers universels compris : les cartes étant gelées, rien n'est modifié.
-- L'aperçu de l'étape A15 du Builder reste générique ; l'aperçu complet et la page publique portent la composition.
+- Signatures longues, bouton seul et aperçu de l'étape du Builder : corrigés en 13-B.13 (`chef13-b13-consolidation.md`).
 - Safari, appareils réels, lecteurs d'écran et dépôt sur Supabase réel non testés.
 
 ## Capacité vidéo

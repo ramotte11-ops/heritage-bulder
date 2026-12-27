@@ -189,6 +189,19 @@
   color: #2b241e;
 }
 
+/* 13-B.13 — un nom trop long se réduit puis se coupe, sans sortir de la carte ; les hampes d'Allura débordent la ligne. */
+.signatureLine {
+  /* Jamais rétrécie par la ligne : sa largeur naturelle se mesure, et seul `max-width` la borne. */
+  flex: none;
+  max-width: 100%;
+}
+
+.signatureLine[title] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-block: 0.35em;
+}
+
 .signatureGold {
   color: #dcb56b;
 }

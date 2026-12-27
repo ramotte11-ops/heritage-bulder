@@ -129,6 +129,18 @@ describe("M8-E3 — page publique : contributions réelles", () => {
     }
   });
 
+  it("13-B.13 : une carte en recul (peinte à 1002 px, posée à 1024 px) reste Desktop — aucune image Mobile demandée", () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ width: 1002, height: 800, top: 0, left: 0, right: 1002, bottom: 800, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+    const real = window.getComputedStyle;
+    vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) => {
+      const style = real(el, pseudo);
+      return (el as HTMLElement).tagName === "DIV" ? new Proxy(style, { get: (s, k) => (k === "width" ? "1024px" : typeof Reflect.get(s, k) === "function" ? (Reflect.get(s, k) as (...a: unknown[]) => unknown).bind(s) : Reflect.get(s, k)) }) : style;
+    });
+    const { container } = renderPublic(initial([]), { theme: "light" });
+    expect(container.querySelector("[data-contributions-scene]")?.getAttribute("data-contributions-scene")).toBe("desktop");
+    vi.restoreAllMocks();
+  });
+
   it("les fonds de l'état vide existent (Desktop et Mobile, Light et Dark)", () => {
     for (const frame of ["desktop", "mobile"] as const)
       for (const theme of ["light", "dark"] as const) {
