@@ -4,6 +4,7 @@ import { HERO_COMPOSITIONS } from "@/config/hero-compositions";
 import { CEREMONY_COMPOSITIONS } from "@/config/ceremony-compositions";
 import { LIFE_STORY_COMPOSITIONS } from "@/config/life-story-compositions";
 import { TRADITIONS_COMPOSITIONS } from "@/config/traditions-compositions";
+import { GALLERY_COMPOSITIONS } from "@/config/gallery-compositions";
 import { DEATH_NOTICE_COMPOSITIONS } from "@/config/death-notice-compositions";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -201,13 +202,16 @@ describe("rendering: preview = public, and never another Hero", () => {
     const content = fullAnnouncement();
     const HERO = "cc775d61-4412-4e24-a9c3-726fec0995c6";
     const traditions = { entries: [{ id: "t1", origin: "custom", suggestionId: null, title: null, text: "Fleurs blanches, si possible." }] };
-    const asPublished = JSON.parse(JSON.stringify({ ...content, traditions }).replaceAll(FIXTURE_HERO_MEDIA_ID, HERO));
+    const SOUVENIRS = [3, 1, 2].map((n) => `cc775d61-4412-4e24-a9c3-726fec0995d${n}`);
+    const gallery = { items: SOUVENIRS.map((mediaId, i) => ({ mediaId, caption: i ? null : "Été 1982" })) };
+    const asPublished = JSON.parse(JSON.stringify({ ...content, traditions, gallery }).replaceAll(FIXTURE_HERO_MEDIA_ID, HERO));
     const url = "https://storage.test/hero";
     for (const universe of ["chretien", "musulman", "juif", "indien", "africain"] as const) for (const skin of ["epure", "intemporel"]) {
       const row = {
         memorial_id: access.memorialId, slug: "95bd2601eac8", skin, artistic_universe: universe, skin_variant: "light", language: "fr",
         access_level: "avis", first_published_at: "2026-11-04T16:55:22+00:00", published_at: "2026-11-04T16:55:22+00:00", content: asPublished,
-        media: [{ media_id: HERO, purpose: "hero", storage_path: `${access.memorialId}/${HERO}/original.webp`, width: 1600, height: 2000 }],
+        media: [{ media_id: HERO, purpose: "hero", storage_path: `${access.memorialId}/${HERO}/original.webp`, width: 1600, height: 2000 },
+          ...SOUVENIRS.map((id) => ({ media_id: id, purpose: "gallery", storage_path: `${access.memorialId}/${id}/original.webp`, width: 1600, height: 2000 }))],
       };
       const rpc = vi.fn(async (name: string) => ({ data: name === "read_public_media_term_v1" ? [{ complete_until: null }] : [row], error: null }));
       const view = await loadPublicMemorial(row.slug, { client: { rpc } as never, sign: async () => url });
@@ -232,6 +236,10 @@ describe("rendering: preview = public, and never another Hero", () => {
       const practices = TRADITIONS_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`];
       expect(html(preview)).toContain(practices.sprites.mobile);
       expect(html(preview)).toContain(practices.sprites.desktop);
+      // 13-B.08 — and its Galerie, with the family's photographs in their order.
+      const album = preview.sections.find((section) => section.rendererKey === "GalleryIntemporel")!.props as unknown as { composition: unknown; media: { mediaId: string; caption: string | null }[] };
+      expect(album.composition).toBe(GALLERY_COMPOSITIONS[`${skin as "epure" | "intemporel"}-${universe}`]);
+      expect(album.media.map((m) => m.mediaId)).toEqual(SOUVENIRS);
     }
   });
 

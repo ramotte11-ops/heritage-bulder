@@ -5,7 +5,9 @@ import type { CaptionLayout } from "@/lib/memorial/gallery/caption-layout";
 import { A13_CTA_7PLUS } from "@/config/gallery-a13-multi-state-manifests";
 import { A13_DARK_BACKGROUND, type A13Theme } from "@/config/gallery-a13-dark-material";
 import { GALLERY_EPURE_BACKGROUNDS } from "@/config/gallery-epure-v1";
-import { a13CollectionAttr, useA13Collection } from "./a13-collection";
+import { a13CollectionAttr, useA13Collection, useGalleryComposition } from "./a13-collection";
+import { GalleryGround } from "./cultural/GalleryGround";
+import { galleryIdentityProps, GalleryTitle } from "./cultural/GalleryTitle";
 import type { Language } from "@/config/languages";
 import { translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, ebGaramondItalic, laBelleAurore } from "@/components/builder/fonts";
@@ -121,6 +123,8 @@ export function A13GalleryScene({
   // 13-L5 — Épure : matière seulement (fond, encres, papier), géométrie Light inchangée.
   const collection = useA13Collection();
   const epure = collection === "epure" && theme !== "dark";
+  // 13-B.08 — a cultural identity: its own decor and title, the same scene.
+  const composition = useGalleryComposition();
   return (
     <div
       className={`${styles.stage} ${laBelleAurore.variable}`}
@@ -128,9 +132,12 @@ export function A13GalleryScene({
       data-state={stateId}
       {...(theme === "dark" ? { "data-a13-theme": "dark" } : {})}
       {...(epure ? a13CollectionAttr("epure") : {})}
+      {...galleryIdentityProps(composition, "desktop")}
     >
+      {composition ? <GalleryGround composition={composition} format="desktop" extended={cta !== null} /> : null}
       <div className={styles.canvas}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {composition ? null : (
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={theme === "dark" ? A13_DARK_BACKGROUND.src : epure ? GALLERY_EPURE_BACKGROUNDS.desktop.src : A13_DESKTOP_BACKGROUND_SRC}
           alt=""
@@ -139,6 +146,7 @@ export function A13GalleryScene({
           style={{ zIndex: A13_DESKTOP_LAYER_Z.background }}
           draggable={false}
         />
+        )}
         {entries.map(({ slot, layout, src, alt, caption, variant }, i) =>
           layout && src ? (
             <DynamicPolaroid
@@ -161,10 +169,12 @@ export function A13GalleryScene({
             />
           ) : null,
         )}
+        {composition ? <GalleryTitle composition={composition} format="desktop" title={title} subtitle={subtitle} zIndex={A13_DESKTOP_LAYER_Z.runtimeText} /> : (
         <header className={styles.titleBlock} style={{ zIndex: A13_DESKTOP_LAYER_Z.runtimeText }}>
           <h2 className={`${styles.title} ${ebGaramond.className}`}>{title}</h2>
           <p className={`${styles.subtitle} ${ebGaramondItalic.className}`}>{subtitle}</p>
         </header>
+        )}
         {qa && !qaProtectedZone && !qaTitleInk && !qaTitleMaskRects.length ? <div className={styles.qaTitleZone} aria-hidden="true" /> : null}
         {qa && qaProtectedZone ? (
           <div

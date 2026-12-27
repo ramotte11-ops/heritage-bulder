@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import type { Language } from "@/config/languages";
-import type { TraditionsContent, TraditionEntry } from "@/types/traditions";
+import type { TraditionsContent } from "@/types/traditions";
 import {
   TRADITIONS_CARD_SLICE,
   TRADITIONS_CELL,
@@ -13,12 +13,12 @@ import {
   type TraditionsInk,
 } from "@/config/traditions-compositions";
 import { translate } from "@/lib/i18n/translate";
-import { normalizeLifeStoryText } from "@/lib/memorial/life-story-content";
 import { lifeStoryExcerpt } from "@/lib/memorial/life-story-excerpt";
 import { EpurePaper } from "@/components/memorial/epure/EpurePaper";
 import { EPURE_FONT_CLASSES } from "@/components/memorial/epure/epure-text";
 import { LifeStoryChapterText } from "@/components/memorial/life-story/LifeStoryChapterText";
 import { compositionSheetDress } from "@/components/memorial/life-story/life-story-sheet-dress";
+import { traditionMatter } from "../TraditionText";
 import styles from "./TraditionsCultural.module.css";
 
 /**
@@ -56,13 +56,6 @@ function Ornament({ name, className }: { name: TraditionsCell; className: string
 
 const inkVars = (prefix: "m" | "d", ink: TraditionsInk) =>
   Object.fromEntries(Object.entries(ink).map(([key, value]) => [`--${prefix}-ink-${key}`, value]));
-
-/** A text that fits keeps the family's own line breaks; a longer one is
- * measured and cut as a running text, its whole kept for the sheet. */
-function matterOf({ id, text }: TraditionEntry) {
-  const running = normalizeLifeStoryText(text);
-  return { id, displayText: lifeStoryExcerpt(running) === null ? text : running, fullText: text };
-}
 
 export function TraditionsCultural({ traditions, language, headingLevel = "page", composition }: {
   traditions: TraditionsContent;
@@ -114,7 +107,7 @@ export function TraditionsCultural({ traditions, language, headingLevel = "page"
         {traditions.entries.length > 0 && (
           <ul className={styles.cards}>
             {traditions.entries.map((entry) => {
-              const matter = matterOf(entry);
+              const matter = traditionMatter(entry);
               return (
                 <li key={entry.id} className={styles.card} data-entry={entry.id} data-titled={entry.title !== null}>
                   <div className={styles.body}>

@@ -181,8 +181,10 @@ export async function measureTitleGlyphMask(scene: HTMLElement): Promise<TitleGl
 
   const raster = async (el: HTMLElement) => {
     const node = el.firstChild;
-    const text = node?.textContent ?? "";
     const cs = getComputedStyle(el);
+    // The glyphs drawn: a cultural title is capitals by its style sheet (13-B.08).
+    const written = node?.textContent ?? "";
+    const text = cs.textTransform === "uppercase" ? written.toLocaleUpperCase() : written;
     const primary = cs.fontFamily.split(",")[0].trim();
     const spec = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${primary}`;
     await document.fonts.load(spec, text);

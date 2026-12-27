@@ -44,6 +44,7 @@ export function buildG6FamilyState<M extends PhotoSource>(
   media: readonly M[],
   captionOf: (m: M) => string | null,
   measurer: CaptionMeasurer | null,
+  stateSlots: Readonly<Record<G6FamilyStateId, readonly A13Slot[]>> = A13_STATE_SLOTS,
 ): G6FamilyState<M> {
   const stateId = selectGalleryState(media.length);
   if (stateId !== "G6" && stateId !== "G6_SIGNATURE_7PLUS") {
@@ -51,7 +52,7 @@ export function buildG6FamilyState<M extends PhotoSource>(
       `buildG6FamilyState: ${media.length} media → ${stateId ?? "no gallery"}. Only G6 exact / Signature 7+ are composed here; G2–G5 belong to the V2 runtime — use runDesktopGallery.`,
     );
   }
-  const assigned = assignMediaToSlots(A13_STATE_SLOTS[stateId], media);
+  const assigned = assignMediaToSlots(stateSlots[stateId], media);
   const composed = composeSlots(assigned.map(({ slot, media: m }) => ({ slot, source: m })));
   const entries = composed.map(({ slot, layout }, i) => {
     const m = assigned[i].media as M;

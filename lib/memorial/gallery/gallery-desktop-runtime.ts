@@ -5,6 +5,7 @@ import { buildG6FamilyState } from "@/lib/memorial/gallery/gallery-state";
 import type { PhotoSource, PolaroidLayout } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
 import type { CaptionLayout, CaptionMeasurer } from "@/lib/memorial/gallery/caption-layout";
 import type { GlyphMask } from "@/lib/memorial/gallery/title-glyph-mask";
+import type { DesktopGalleryGeometry } from "@/config/gallery-geometry";
 
 /**
  * A13 Gallery Desktop — ONE entry point from a family media list to the
@@ -88,14 +89,18 @@ export function runDesktopGallery<M extends PhotoSource>(
   captionOf: (m: M, index: number) => string | null,
   measurer: CaptionMeasurer | null,
   titleMask: GlyphMask,
+  /** 13-B.08 — the witness positions of a cultural collection; default: the universal manifests. */
+  geometry?: DesktopGalleryGeometry,
 ): DesktopGalleryRun<M> {
+  // A print without caption takes the geometry's bare border (when it has one).
+  const bare = (mediaIndex: number) => geometry?.bareBandPx !== undefined && !captionOf(media[mediaIndex], mediaIndex);
   const stateId = selectGalleryState(media.length);
   if (!stateId) return { stateId: null, outcome: "absent", status: "GALLERY_ABSENT", anomaly: null, mediaCount: media.length, entries: [], hasCta: false };
   if (stateId === "G2" || stateId === "G3" || stateId === "G4" || stateId === "G5") {
     const unresolved = (anomaly: DesktopGalleryAnomaly): DesktopGalleryRun<M> => ({ stateId, outcome: "unresolved", status: anomaly.code, anomaly, mediaCount: media.length, entries: [], hasCta: false });
     let v2: ReturnType<typeof solveV2>;
     try {
-      v2 = solveV2({ state: stateId, sources: [...media], captions: media.map((m, i) => captionOf(m, i)), measurer, titleMask });
+      v2 = solveV2({ state: stateId, sources: [...media], captions: media.map((m, i) => captionOf(m, i)), measurer, titleMask, ...(geometry ? { manifest: { ...geometry.manifests[stateId], slots: geometry.manifests[stateId].slots.map((s) => (bare(s.mediaIndex) ? { ...s, bottomBandHeightPx: geometry.bareBandPx } : s)) } } : {}) });
     } catch (error) {
       return unresolved({ code: "V2_SOLVER_EXCEPTION", rule: "exception", detail: error instanceof Error ? error.message : String(error) });
     }
@@ -110,9 +115,10 @@ export function runDesktopGallery<M extends PhotoSource>(
       hasCta: false,
     };
   }
+  const slotsOf = (g: DesktopGalleryGeometry, state: "G6" | "G6_SIGNATURE_7PLUS") => g.slots[state].map((s) => (bare(s.mediaIndex) ? { ...s, bottomBandOverridePx: g.bareBandPx } : s));
   // Positional wrappers: the family index survives even if two entries share one object.
   const wrapped = media.map((m, i) => ({ width: m.width, height: m.height, focal: m.focal, i }));
-  const gs = buildG6FamilyState(wrapped, (w) => captionOf(media[w.i], w.i), measurer);
+  const gs = buildG6FamilyState(wrapped, (w) => captionOf(media[w.i], w.i), measurer, geometry && { G6: slotsOf(geometry, "G6"), G6_SIGNATURE_7PLUS: slotsOf(geometry, "G6_SIGNATURE_7PLUS") });
   const unresolved = gs.entries.filter((e) => e.caption?.status === "CAPTION_COLLISION_UNRESOLVED").map((e) => e.slot.slotId);
   return {
     stateId: gs.stateId,

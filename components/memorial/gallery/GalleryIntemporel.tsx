@@ -13,7 +13,8 @@ import { A13MobileFullAlbum } from "@/components/memorial/album/A13MobileFullAlb
 import { useMemoryViewer, type ViewerOrigin } from "@/components/memorial/viewer/MemoryViewer";
 import { AlbumDownloadsPausedContext, useAlbumLotApproach, useAlbumLots } from "./album-lots";
 import { solveAlbumMobileGeometry } from "@/lib/memorial/album/album-mobile-layout";
-import { A13CollectionProvider } from "./a13-collection";
+import type { GalleryComposition } from "@/config/gallery-compositions";
+import { A13CollectionProvider, GalleryCompositionProvider } from "./a13-collection";
 import { SecondaryPage } from "@/components/memorial/secondary-page/SecondaryPage";
 import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 
@@ -108,6 +109,9 @@ export interface GalleryIntemporelProps {
    * seule la matière change (fonds, papier, encres, Album, Visionneuse).
    */
   collection?: "epure";
+  /** 13-B.08 — the cultural declination of the same identity: decor, inks,
+   * print and shared positions. Absent for a universal Gallery. */
+  composition?: GalleryComposition;
 }
 
 type View = "gallery" | "album";
@@ -153,7 +157,7 @@ function revealAlbumMemory(album: HTMLElement, scroller: HTMLElement, mediaIndex
   target.focus({ preventScroll: true });
 }
 
-export function GalleryIntemporel({ media: received, theme: themeProp, title, subtitle, language, collection }: GalleryIntemporelProps) {
+export function GalleryIntemporel({ media: received, theme: themeProp, title, subtitle, language, collection, composition }: GalleryIntemporelProps) {
   // Épure n'a qu'une ambiance : la géométrie et le moteur Light, habillés de la matière Épure.
   const theme: SkinVariant = collection === "epure" ? "light" : themeProp;
   // 10-B3-B — the photographs signed so far; later lots on approach.
@@ -292,6 +296,7 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
               backRef={backRef}
               anchor={rootRef}
               scrollerRef={albumScrollerRef}
+              {...(composition ? { dress: { ground: composition.ground, ink: composition.ink.title } } : {})}
               data={{ "data-memorial-gallery-page": "" }}
             >
               <div data-memorial-gallery-album="">
@@ -310,7 +315,9 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
   );
   return (
     <A13CollectionProvider collection={collection === "epure" ? "epure" : "intemporel"}>
-      <AlbumDownloadsPausedContext.Provider value={viewer.isOpen && view === "album"}>{tree}</AlbumDownloadsPausedContext.Provider>
+      <AlbumDownloadsPausedContext.Provider value={viewer.isOpen && view === "album"}>
+        <GalleryCompositionProvider composition={composition ?? null}>{tree}</GalleryCompositionProvider>
+      </AlbumDownloadsPausedContext.Provider>
     </A13CollectionProvider>
   );
 }

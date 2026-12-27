@@ -100,6 +100,7 @@ describe("D7 — no fallback can be wired into the runtime (architecture)", () =
         "@/lib/memorial/gallery/gallery-state",
         "@/lib/memorial/gallery/gallery-v2",
         "type @/config/gallery-a13-desktop-manifest",
+        "type @/config/gallery-geometry",
         "type @/lib/memorial/gallery/caption-layout",
         "type @/lib/memorial/gallery/dynamic-polaroid-layout",
         "type @/lib/memorial/gallery/title-glyph-mask",

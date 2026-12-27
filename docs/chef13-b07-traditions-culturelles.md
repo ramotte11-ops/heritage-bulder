@@ -41,9 +41,9 @@ lui est réservée.
   feuillet au papier de l'univers (`compositionSheetDress`).
 - Aucun plafond de saisie n'est ajouté.
 
-Les Traditions universelles (V2 et Épure) ne changent pas : elles montrent
-toujours les textes entiers. Leur appliquer la règle des 240 caractères demande
-une décision PO.
+Depuis 13-B.08 (décision PO), les Traditions universelles (V2 et Épure) suivent
+la même règle : `TraditionText`, feuillets de `traditions-sheet-dress.ts`. Un
+texte court y est rendu exactement comme avant.
 
 ## 4. Banc local
 

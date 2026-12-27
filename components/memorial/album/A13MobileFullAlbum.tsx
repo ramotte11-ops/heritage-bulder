@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { a13AlbumMobileActive } from "@/config/album-a13-mobile-light";
 import { a13MobileAuthorityFrame, type A13MobileAuthorityFrame } from "@/config/a13-responsive-bridge";
 import type { Language } from "@/config/languages";
@@ -9,6 +9,7 @@ import { layoutAlbumMobile, solveAlbumMobileGeometry, type AlbumMobileLayout } f
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
 import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
+import { useGalleryComposition } from "@/components/memorial/gallery/a13-collection";
 import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GalleryScene";
 import { smallMobileAlbum } from "@/lib/memorial/gallery/gallery-small-mobile";
 import { AlbumMobileTable } from "@/components/memorial/album/AlbumMobileTable";
@@ -65,6 +66,7 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
   const rootRef = useRef<HTMLDivElement>(null);
   const font = useCaptionMeasurer(rootRef);
   const viewer = useMemoryViewer(onViewerReport);
+  const composition = useGalleryComposition();
   const [width, setWidth] = useState<number | null>(null);
 
   useEffect(() => {
@@ -112,7 +114,7 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
   const frameSmall = (node: ReactNode) =>
     frame?.family === "small" && width !== null ? (
       <div style={{ width: "100%", overflow: "hidden" }} data-a13-small-mobile="">
-        <div style={{ width: 375, marginLeft: (width - 375) / 2 }}>{node}</div>
+        <div style={{ width: 375, marginLeft: (width - 375) / 2, ...(composition ? ({ "--gallery-title-fit": width / 375 } as CSSProperties) : {}) }}>{node}</div>
       </div>
     ) : (
       node

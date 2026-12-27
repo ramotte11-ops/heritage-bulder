@@ -2,6 +2,7 @@ import type { Language } from "@/config/languages";
 import type { CeremonyComposition } from "@/config/ceremony-compositions";
 import type { LifeStoryComposition } from "@/config/life-story-compositions";
 import type { TraditionsComposition } from "@/config/traditions-compositions";
+import type { GalleryComposition } from "@/config/gallery-compositions";
 import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
@@ -123,6 +124,8 @@ export interface AdapterContext {
   lifeStoryComposition?: LifeStoryComposition | null;
   /** 13-B.07 — the Traditions & repères of the same identity, same terms. */
   traditionsComposition?: TraditionsComposition | null;
+  /** 13-B.08 — the Gallery of the same identity, same terms. */
+  galleryComposition?: GalleryComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -503,9 +506,11 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
     caption: item.caption,
   }));
 
+  const composition = context.galleryComposition?.collection === context.skin ? context.galleryComposition : null;
+
   return {
     ok: true,
-    props: { media, theme: context.skinVariant, title: texts.title, subtitle: texts.subtitle, language: context.language, ...epureDress(context.skin) },
+    props: { media, theme: context.skinVariant, title: texts.title, subtitle: texts.subtitle, language: context.language, ...epureDress(context.skin), ...(composition ? { composition } : {}) },
   };
 };
 

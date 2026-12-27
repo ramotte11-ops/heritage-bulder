@@ -5,12 +5,15 @@ import { A13_ALBUM_DARK_BACKGROUNDS, type AlbumTheme } from "@/config/album-a13-
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, laBelleAurore } from "@/components/builder/fonts";
-import { albumDesktopTitleBox, albumTitleOffset } from "@/lib/memorial/album/album-title";
+import { albumCulturalTitleBox, albumDesktopTitleBox, albumTitleOffset } from "@/lib/memorial/album/album-title";
 import { DynamicPolaroid } from "@/components/memorial/gallery/DynamicPolaroid";
 import type { PolaroidPhotoVariant } from "@/components/memorial/gallery/PolaroidPhoto";
 import styles from "./AlbumMemoryTable.module.css";
 import { GALLERY_EPURE_ALBUM } from "@/config/gallery-epure-v1";
-import { a13CollectionAttr, useA13Collection } from "@/components/memorial/gallery/a13-collection";
+import { a13CollectionAttr, useA13Collection, useGalleryComposition } from "@/components/memorial/gallery/a13-collection";
+import { GalleryGround } from "@/components/memorial/gallery/cultural/GalleryGround";
+import { galleryIdentityProps, GalleryTitle } from "@/components/memorial/gallery/cultural/GalleryTitle";
+import { GALLERY_ALBUM_FOOT } from "@/config/gallery-compositions";
 
 /**
  * A13 — ALBUM COMPLET DESKTOP LIGHT — the extensible memory table (pilot).
@@ -95,7 +98,11 @@ export function AlbumMemoryTable({ layout, media, onActivate, eagerGroups = 1, q
   // 13-L5 — Épure : matière seulement (fonds TOP / BODY, encres), mise en page Light inchangée.
   const epure = useA13Collection() === "epure" && theme !== "dark";
   const label = translate(language, "album.label");
-  const offset = withTitle ? albumTitleOffset(layout.prints.map((p) => p.outer), albumDesktopTitleBox()) : 0;
+  // 13-B.08 — a cultural identity: its decor and title; the Album's own composition, only lower.
+  const composition = useGalleryComposition();
+  const offset = withTitle ? albumTitleOffset(layout.prints.map((p) => p.outer), composition ? albumCulturalTitleBox(composition.collection, "desktop") : albumDesktopTitleBox()) : 0;
+  const height = composition ? Math.max(composition.paper.desktop.canvas.height, layout.height + offset + GALLERY_ALBUM_FOOT.desktop[composition.collection]) : layout.height + offset;
+  const universalMaterial = !composition;
   return (
     <section
       className={`${styles.stage} ${laBelleAurore.variable}`}
@@ -104,7 +111,9 @@ export function AlbumMemoryTable({ layout, media, onActivate, eagerGroups = 1, q
       data-album-count={layout.count}
       data-album-groups={layout.groups.length}
       data-album-status={layout.status}
-      {...(theme === "dark"
+      {...(!universalMaterial
+        ? { ...(theme === "dark" ? { "data-a13-theme": "dark" } : a13CollectionAttr("epure")), ...galleryIdentityProps(composition, "desktop") }
+        : theme === "dark"
         ? {
             "data-a13-theme": "dark",
             // Material only: the Studio backgrounds, painted by the Dark rule of `.body`.
@@ -123,9 +132,9 @@ export function AlbumMemoryTable({ layout, media, onActivate, eagerGroups = 1, q
             }
           : {})}
     >
-      <div className={styles.canvas} style={{ height: k(layout.height + offset) } as CSSProperties} data-album-height={layout.height.toFixed(2)} {...(withTitle ? { "data-album-title-offset": offset.toFixed(2) } : {})}>
-        <div className={styles.body} aria-hidden="true" />
-        {withTitle ? <h2 className={`${styles.title} ${ebGaramond.className}`}>{translate(language, "album.title")}</h2> : null}
+      <div className={styles.canvas} style={{ height: k(height) } as CSSProperties} data-album-height={layout.height.toFixed(2)} {...(withTitle ? { "data-album-title-offset": offset.toFixed(2) } : {})}>
+        {composition ? <GalleryGround composition={composition} format="desktop" extended={height > composition.paper.desktop.canvas.height + 0.5} /> : <div className={styles.body} aria-hidden="true" />}
+        {withTitle && composition ? <GalleryTitle composition={composition} format="desktop" title={translate(language, "album.title")} subtitle={null} zIndex={1} /> : withTitle ? <h2 className={`${styles.title} ${ebGaramond.className}`}>{translate(language, "album.title")}</h2> : null}
         <Shift on={withTitle} offset={offset} height={layout.height}>
         {layout.groups.map((g) => (
           <div

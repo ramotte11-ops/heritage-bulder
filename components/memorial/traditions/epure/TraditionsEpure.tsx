@@ -15,6 +15,8 @@ import type { TraditionsComposition } from "@/config/traditions-compositions";
 import { EpurePaper } from "@/components/memorial/epure/EpurePaper";
 import { EPURE_FONT_CLASSES } from "@/components/memorial/epure/epure-text";
 import { TraditionsCultural } from "../cultural/TraditionsCultural";
+import { TRADITIONS_EPURE_SHEET_DRESS } from "../traditions-sheet-dress";
+import { TraditionText } from "../TraditionText";
 import styles from "./TraditionsEpure.module.css";
 
 /**
@@ -23,7 +25,8 @@ import styles from "./TraditionsEpure.module.css";
  *
  * The functional engine is TraditionsV2's, unchanged: the family's
  * confirmed repères (`content.traditions.entries`, read by the same
- * adapter), in their order, any number, each card as tall as its text,
+ * adapter), in their order, any number, each card as tall as its text
+ * (13-B.08: beyond 240 characters its beginning and « Lire la suite »),
  * the heading optional; titles and texts are never touched (the heading
  * is drawn in capitals by the style sheet only). One generic medallion for
  * every repère. Mobile: full-width cards; Desktop: two columns of equal row
@@ -123,7 +126,7 @@ function TraditionsEpureUniversal({ traditions, language, headingLevel = "page" 
                       <span className={styles.underline} aria-hidden="true" />
                     </>
                   )}
-                  <p className={styles.entryBody}>{entry.text}</p>
+                  <TraditionText entry={entry} heading={translate(language, "traditions.v2.title")} language={language} dress={TRADITIONS_EPURE_SHEET_DRESS} className={styles.entryBody} />
                 </div>
               </li>
             ))}

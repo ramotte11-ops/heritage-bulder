@@ -1,0 +1,76 @@
+/*
+ * 13-B.08 — decor and title of a cultural Gallery (GalleryGround.tsx,
+ * GalleryTitle.tsx). `--u`: one canvas pixel at the rendered width.
+ */
+.ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--ground);
+  pointer-events: none;
+}
+
+.master,
+.foot {
+  position: absolute;
+  inset-inline: 0;
+  background-image: var(--master);
+  background-size: 100% auto;
+  background-repeat: no-repeat;
+}
+
+.master {
+  top: 0;
+  height: calc(var(--u) * var(--ch));
+  background-position: top;
+}
+
+.ground[data-extended="true"] .master {
+  height: calc(var(--u) * (var(--cut) + var(--fade)));
+}
+
+.foot {
+  bottom: 0;
+  height: calc(var(--u) * (var(--ch) - var(--cut) + var(--fade)));
+  background-position: bottom;
+}
+
+/* From the cut to the foot, whatever the height, plus a fade at each seam. */
+.band {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--u) * (var(--cut) - var(--fade)));
+  bottom: calc(var(--u) * (var(--ch) - var(--cut) - var(--fade)));
+  background-image: var(--band);
+  background-size: 100% auto;
+  background-repeat: repeat-y;
+  --seam: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 calc(var(--u) * var(--fade)),
+    #000 calc(100% - var(--u) * var(--fade)),
+    transparent 100%
+  );
+  -webkit-mask-image: var(--seam);
+  mask-image: var(--seam);
+}
+
+.header {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.title,
+.subtitle {
+  position: absolute;
+  margin: 0;
+  transform: translateX(-50%);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.title {
+  text-transform: uppercase;
+}

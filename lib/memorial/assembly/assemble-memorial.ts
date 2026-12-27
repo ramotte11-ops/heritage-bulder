@@ -3,6 +3,7 @@ import {
   artisticIdentityOf,
   ceremonyCompositionOf,
   lifeStoryCompositionOf,
+  galleryCompositionOf,
   traditionsCompositionOf,
   deathNoticeCompositionOf,
   heroCompositionOf,
@@ -149,6 +150,7 @@ export async function assembleMemorial(
     ceremonyComposition: cultural?.identity ? ceremonyCompositionOf(cultural.identity) : null,
     lifeStoryComposition: cultural?.identity ? lifeStoryCompositionOf(cultural.identity) : null,
     traditionsComposition: cultural?.identity ? traditionsCompositionOf(cultural.identity) : null,
+    galleryComposition: cultural?.identity ? galleryCompositionOf(cultural.identity) : null,
   };
 
   const sections: AssembledSection[] = [];

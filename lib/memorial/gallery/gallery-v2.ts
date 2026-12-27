@@ -73,6 +73,8 @@ export interface V2Input {
   measurer: CaptionMeasurer | null;
   /** V2.1 protected title: dilated real-glyph mask (heading + microcopy). */
   titleMask: GlyphMask;
+  /** 13-B.08 — the state's witness set; default: the universal manifest. */
+  manifest?: V2Manifest;
 }
 
 export type V2Stop =
@@ -821,7 +823,7 @@ function stopResult(input: V2Input, code: V2Stop, tested: number, stop: V2Result
 }
 
 export function solveV2(input: V2Input): V2Result {
-  const m = A13_V2_MANIFESTS[input.state];
+  const m = input.manifest ?? A13_V2_MANIFESTS[input.state];
   const base = masterBaseline(m, input.captions, input.measurer);
   const streams = m.slots.map((s, i) => new SlotStream(s, input.sources[i], input.titleMask));
 

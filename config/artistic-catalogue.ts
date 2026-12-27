@@ -12,6 +12,7 @@ import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
 import { resolveSectionRenderer, type RendererKey } from "@/config/memorial-section-renderers";
 import { CEREMONY_COMPOSITIONS, type CeremonyComposition } from "@/config/ceremony-compositions";
 import { LIFE_STORY_COMPOSITIONS, type LifeStoryComposition } from "@/config/life-story-compositions";
+import { GALLERY_COMPOSITIONS, type GalleryComposition } from "@/config/gallery-compositions";
 import { TRADITIONS_COMPOSITIONS, type TraditionsComposition } from "@/config/traditions-compositions";
 import { HERO_COMPOSITIONS, type HeroComposition, type HeroCompositionId } from "@/config/hero-compositions";
 import {
@@ -315,6 +316,11 @@ export function lifeStoryCompositionOf(identity: ArtisticIdentity): LifeStoryCom
 /** 13-B.07 — the Traditions & repères the same identity brings, same terms. */
 export function traditionsCompositionOf(identity: ArtisticIdentity): TraditionsComposition | null {
   return identity.heroComposition === null ? null : TRADITIONS_COMPOSITIONS[identity.heroComposition];
+}
+
+/** 13-B.08 — the Gallery the same identity brings, same terms. */
+export function galleryCompositionOf(identity: ArtisticIdentity): GalleryComposition | null {
+  return identity.heroComposition === null ? null : GALLERY_COMPOSITIONS[identity.heroComposition];
 }
 
 /**

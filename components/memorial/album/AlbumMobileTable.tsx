@@ -4,14 +4,17 @@ import type { AlbumTheme } from "@/config/album-a13-dark-material";
 import { A13_ALBUM_MOBILE_DARK_MATERIALS } from "@/config/album-a13-mobile-dark-material";
 import type { Language } from "@/config/languages";
 import { albumMobileMaterialPlan, type AlbumMobileLayout } from "@/lib/memorial/album/album-mobile-layout";
-import { albumMobileTitle, albumTitleOffset } from "@/lib/memorial/album/album-title";
+import { ALBUM_MOBILE_PER_CANVAS_PX, albumCulturalTitleBox, albumMobileTitle, albumTitleOffset } from "@/lib/memorial/album/album-title";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, laBelleAurore } from "@/components/builder/fonts";
 import { DynamicPolaroid } from "@/components/memorial/gallery/DynamicPolaroid";
 import type { PolaroidPhotoVariant } from "@/components/memorial/gallery/PolaroidPhoto";
 import styles from "./AlbumMobileTable.module.css";
 import { GALLERY_EPURE_ALBUM } from "@/config/gallery-epure-v1";
-import { a13CollectionAttr, useA13Collection } from "@/components/memorial/gallery/a13-collection";
+import { a13CollectionAttr, useA13Collection, useGalleryComposition } from "@/components/memorial/gallery/a13-collection";
+import { GalleryGround } from "@/components/memorial/gallery/cultural/GalleryGround";
+import { galleryIdentityProps, GalleryTitle } from "@/components/memorial/gallery/cultural/GalleryTitle";
+import { GALLERY_ALBUM_FOOT } from "@/config/gallery-compositions";
 
 /**
  * A13 Full Album MOBILE LIGHT — the rendered table (Handoff V1.1).
@@ -87,9 +90,12 @@ export function AlbumMobileTable({ layout, media, language, onActivate, eagerGro
   const materials = dark ? A13_ALBUM_MOBILE_DARK_MATERIALS : epure ? GALLERY_EPURE_ALBUM.mobile : A13_ALBUM_MOBILE_MATERIALS;
   const n = layout.prints.length;
   const g = layout.geometry;
+  // 13-B.08 — a cultural identity: its decor and title; the Album's own composition, only lower.
+  const composition = useGalleryComposition();
   const title = withTitle ? albumMobileTitle(layout.stageWidth, dark ? "dark" : "light") : null;
-  const offset = title ? albumTitleOffset(layout.prints.map((p) => p.drawnOuter), title.box) : 0;
-  const height = layout.height + offset;
+  const offset = title ? albumTitleOffset(layout.prints.map((p) => p.drawnOuter), composition ? albumCulturalTitleBox(composition.collection, "mobile") : title.box) : 0;
+  const master = composition ? composition.paper.mobile.canvas.height * ALBUM_MOBILE_PER_CANVAS_PX : 0;
+  const height = composition ? Math.max(master, layout.height + offset + GALLERY_ALBUM_FOOT.mobile[composition.collection] * ALBUM_MOBILE_PER_CANVAS_PX) : layout.height + offset;
   const layers = offset > 0 ? albumMobileMaterialPlan(height) : layout.materials;
   return (
     <section
@@ -102,8 +108,10 @@ export function AlbumMobileTable({ layout, media, language, onActivate, eagerGro
       data-album-status={layout.status}
       {...(dark ? { "data-a13-theme": "dark" } : {})}
       {...(epure ? a13CollectionAttr("epure") : {})}
+      {...galleryIdentityProps(composition, "mobile")}
     >
       <div className={styles.canvas} style={{ height: k(height) } as CSSProperties} data-album-height={layout.height.toFixed(3)} data-album-mobile-canvas="" {...(title ? { "data-album-title-offset": offset.toFixed(3) } : {})}>
+        {composition ? <GalleryGround composition={composition} format="mobile" extended={height > master + 0.5} /> : (
         <div className={styles.material} aria-hidden="true" data-testid="album-material">
           {layers.map((m, i) => {
             const asset = materials[m.asset];
@@ -128,7 +136,8 @@ export function AlbumMobileTable({ layout, media, language, onActivate, eagerGro
             );
           })}
         </div>
-        {title ? (
+        )}
+        {title && composition ? <GalleryTitle composition={composition} format="mobile" title={translate(language, "album.title")} subtitle={null} unit={`var(--k) * ${ALBUM_MOBILE_PER_CANVAS_PX}`} zIndex={1} /> : title ? (
           <h2 className={`${styles.title} ${ebGaramond.className}`} style={{ top: k(title.box.top), fontSize: k(title.fontSize), maxWidth: k(title.maxWidth) }}>
             {translate(language, "album.title")}
           </h2>
