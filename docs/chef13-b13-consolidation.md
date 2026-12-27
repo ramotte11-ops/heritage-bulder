@@ -78,8 +78,8 @@ famille voit pendant ce temps, ou de changer les placements validés. À arbitre
 
 | Destinataire | Réserve |
 |---|---|
-| Chefs 10 et 14 | **REST-ART-01** : identité artistique après une restauration |
-| Socle technique / QG | **PostgREST antérieur à 16** : les refus `40001` des fonctions historiques y sont rejoués sans fin. Lire la version réelle avant l'ouverture. UX-H (`HA409`) et la limite du Récit (`HD418`) n'y sont pas exposés. |
+| Chefs 10 et 14 | **REST-ART-01** : identité artistique après une restauration. Prouvé localement par QG-QUAL-01 (`docs/s2-journal-premium.md` § 8.4) ; reste la lecture sur une vraie copie de la base |
+| Socle technique / QG | **PostgREST antérieur à 16** : les refus `40001` des fonctions historiques y sont rejoués sans fin. Lire la version réelle avant l'ouverture. UX-H (`HA409`) et la limite du Récit (`HD418`) n'y sont pas exposés. Mesuré par QG-QUAL-01 avec les vrais serveurs : 14.18 exécute 20 141 fois en 3 s, continue après le départ du visiteur, et trois refus bloquent même une simple lecture ; 16.0, 16.8 et 18.0 exécutent une seule fois et répondent en 3 ms. **Seuil : 16.0.** En dessous, mise à niveau du projet Supabase, sans développement. |
 | Chef 13-A | UX-G à recevoir en production avant toute fusion des HERO culturels |
 | Chef 13-A | L'aperçu de l'étape Contributions n'est dessiné qu'en français, avec un message ailleurs : à arbitrer |
 | PO et relecteurs | Inscriptions du § 6 |
@@ -105,7 +105,17 @@ relever d'abord, sans les appliquer au titre de cette mission.
 
 1. **Avant.** Sauvegarde vérifiée. Version de PostgREST. Liste des migrations appliquées.
    Aucun trafic d'écriture pendant l'application.
-2. **Pour chaque migration, dans l'ordre 1 à 4** : `chef13_<nom>_preflight.sql`, zéro
+2. **Installation regroupée (voie normale).** Trois collages dans le SQL Editor, dossier
+   `supabase/installation/c13-sql-editor/` : `00_etat_avant_installation.sql` (aucun
+   `ECHEC`), `01_installation_groupee.sql` (attendu : quatre lignes `OK`),
+   `99_etat_apres_installation.sql` (aucun `ECHEC`). Le second vérifie l'empreinte des
+   douze textes, suspend les écritures, exécute contrôles et migrations, inscrit les quatre
+   versions et compare toutes les lignes existantes avant et après. Un seul refus annule
+   tout. « Un enregistrement était en cours » : relancer. Ensuite,
+   `02_lecture_recette.sql` donne en une lecture l'état de la base, de chaque hommage,
+   des paiements, des clés et du journal. Banc : `scripts/db/test-c13-sql-editor-installation.sh`.
+
+   À défaut, **pour chaque migration, dans l'ordre 1 à 4** : `chef13_<nom>_preflight.sql`, zéro
    `ECHEC` ; la migration ; `chef13_<nom>_postflight.sql`, zéro `ECHEC`. Noms : `b02`,
    `ux_h`, `b06`, `b10` (`supabase/verifications/`). Au premier `ECHEC`, arrêt.
 3. **Le code ensuite, jamais avant.** Le code antérieur fonctionne sur la base migrée ;
@@ -117,7 +127,7 @@ relever d'abord, sans les appliquer au titre de cette mission.
 ### Retour arrière
 
 D'abord le code, ensuite la base, dans l'ordre inverse : **4, 3, 2, 1**
-(`supabase/rollbacks/*.down.sql`).
+(`R4` à `R1` du dossier d'installation, qui portent `supabase/rollbacks/*.down.sql`).
 
 | Migration | Condition ou limite |
 |---|---|
