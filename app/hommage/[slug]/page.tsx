@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembly";
 import { OwnerReturnLink } from "@/components/memorial/navigation/OwnerReturnLink";
 import { PublicOfferingsProvider } from "@/components/memorial/symbolic-offerings/v1/offerings-public";
@@ -11,6 +11,9 @@ import { loadMorePublicVideosAction } from "./video-actions";
 import { PublicVideoMoreProvider } from "@/components/memorial/video/public-video-more";
 import { loadPublicContributionsInitial } from "@/lib/memorial/contributions/visitor-contributions";
 import { createVisitorContributionDeps } from "@/lib/memorial/contributions/server-contributions";
+import type { PublicContributionsInitial } from "@/lib/memorial/contributions/public-contribution-types";
+import { contributionsThemeOf, publicSceneItems } from "@/lib/memorial/contributions/public-scene";
+import { contributionPlacements } from "@/lib/memorial/contributions/placement/placement-store";
 import { loadPublicMemorial } from "@/lib/memorial/public/load-public-memorial";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { loadPublicVideoVisit } from "@/lib/memorial/video/hosting/public-video-playback";
@@ -71,6 +74,18 @@ async function loadContributionsForVisit(slug: string) {
   }
 }
 
+/** Un secours de vitesse, jamais une condition : la page se passe d'une composition gardée. */
+function placementsForVisit(section: Parameters<typeof contributionsThemeOf>[0], { items, sceneExtras, categories }: PublicContributionsInitial) {
+  try {
+    const { scenes, complete } = contributionPlacements.serve(contributionsThemeOf(section), publicSceneItems(items, sceneExtras, categories));
+    after(complete);
+    return scenes;
+  } catch {
+    console.error("Contributions: placements not prepared");
+    return undefined;
+  }
+}
+
 export default async function PublicMemorialPage({ params }: { params: Promise<{ slug: string }> }) {
   await connection();
   const { slug } = await params;
@@ -109,10 +124,13 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
   // familiale, E6), la rubrique n'est ni lue ni dessinée en public : elle
   // inviterait à « laisser un message » sans le permettre. Aucune requête
   // n'est faite. Ouvert : la lecture, puis le dépôt (Server Actions E2).
-  const contributions =
-    CONTRIBUTIONS_DEPOSIT_PUBLIC_READY && view.assembled.sections.some((s) => s.rendererKey === "ContributionsV1Section")
-      ? await loadContributionsForVisit(slug)
-      : null;
+  const contributionsSection = CONTRIBUTIONS_DEPOSIT_PUBLIC_READY && view.assembled.sections.find((s) => s.rendererKey === "ContributionsV1Section");
+  const contributions = contributionsSection ? await loadContributionsForVisit(slug) : null;
+  // 13-B.14 — où poser ces contributions : une composition déjà calculée pour
+  // les mêmes formes, lue sans retenir la page. Absente, elle est calculée une
+  // fois la réponse partie, pour les visites suivantes ; ce visiteur-ci la
+  // calcule dans son navigateur, hors du fil de la page.
+  const placements = contributions && contributionsSection ? placementsForVisit(contributionsSection.props, contributions) : undefined;
   const deposit = CONTRIBUTIONS_DEPOSIT_PUBLIC_READY
     ? { slug, actions: { openContributionWindow, depositContributionText, beginContributionPhoto, completeContributionPhoto } }
     : undefined;
@@ -133,7 +151,7 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
       <PublicOfferingsProvider slug={slug} deposit={depositSymbolicOffering} sign={signSymbolicOfferingAction}>
         {/* M8-E3 — pages suivantes de l'Album et liens photo renouvelés : Server Actions liées
             à CE slug ; le navigateur ne choisit ni l'hommage ni ce qui est lisible. */}
-        <PublicContributionsProvider initial={contributions} loadMore={loadContributions.bind(null, slug)} renewPhotos={renewContributionPhotos.bind(null, slug)} deposit={deposit}>
+        <PublicContributionsProvider initial={contributions} loadMore={loadContributions.bind(null, slug)} renewPhotos={renewContributionPhotos.bind(null, slug)} deposit={deposit} scenes={placements}>
           {/* 10-B3-B — lots suivants de la Galerie : Server Action liée à CE slug et à CETTE version
               publiée ; chaque lot revérifie visibilité, version et terme côté serveur. */}
           <AlbumLotProvider load={loadPublicAlbumLotAction.bind(null, slug, view.albumVersion)}>

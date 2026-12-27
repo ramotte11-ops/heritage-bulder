@@ -8,11 +8,11 @@ import { translate } from "@/lib/i18n/translate";
 import { contributionsLabels, contributionsTexts } from "@/lib/memorial/contributions/contributions-labels";
 import type { ContributionsFeatures } from "@/lib/memorial/contributions/contributions-settings";
 import type { ContributionSceneItem } from "@/lib/memorial/contributions/contributions-scene";
-import { albumOrder, contributionsPublicState, selectSceneContributions } from "@/lib/memorial/contributions/public-contributions";
+import { albumOrder, contributionsPublicState } from "@/lib/memorial/contributions/public-contributions";
+import { contributionsThemeOf, publicSceneItems, sceneItemOf } from "@/lib/memorial/contributions/public-scene";
 import type { PublicContribution } from "@/lib/memorial/contributions/public-contribution-types";
 import { avisNameSerif, ebGaramond, ebGaramondItalic, laBelleAurore, offeringsMediumSerif } from "@/components/builder/fonts";
 import { contributionsViewAllFrom } from "@/lib/memorial/contributions/contributions-scene";
-import type { ContributionsTheme } from "@/config/contributions-master-measurements";
 import { contributionsSignatureScript } from "./contribution-fonts";
 import { ContributionsBuilderPreview } from "./ContributionsBuilderPreview";
 import { ContributionsSection } from "./ContributionsSection";
@@ -74,24 +74,16 @@ export interface ContributionsV1SectionProps {
 }
 
 function toScene(c: PublicContribution): { item: ContributionSceneItem; content: ContributionContent } | null {
-  if (c.type === "photo") {
-    if (!c.photo || !c.photo.width || !c.photo.height) return null;
-    return {
-      item: { id: c.id, kind: "photo", photo: { width: c.photo.width, height: c.photo.height } },
-      content: { author: c.authorName, text: null, caption: c.caption, photo: { src: c.photo.url, width: c.photo.width, height: c.photo.height } },
-    };
-  }
-  if (!c.text) return null;
-  return {
-    item: { id: c.id, kind: c.type === "condolence" ? "condolence" : "story" },
-    content: { author: c.authorName, text: c.text, caption: null, photo: null },
-  };
+  const item = sceneItemOf(c);
+  if (!item) return null;
+  const photo = item.photo && c.photo ? { src: c.photo.url, width: item.photo.width, height: item.photo.height } : null;
+  return { item, content: { author: c.authorName, text: photo ? null : c.text, caption: photo ? c.caption : null, photo } };
 }
 
 export function ContributionsV1Section({ skinVariant: storedVariant, language, displayName, features, collection, composition }: ContributionsV1SectionProps) {
   const host = useContributionsHost();
   const skinVariant = composition?.variant ?? storedVariant;
-  const theme: ContributionsTheme = collection === "epure" ? "epure" : skinVariant;
+  const theme = contributionsThemeOf({ skinVariant: storedVariant, collection, composition });
   const fonts = theme === "epure" ? EPURE_FONTS : SCENE_FONTS;
   const labels = useMemo(() => contributionsLabels(language), [language]);
   const texts = useMemo(() => contributionsTexts(language, displayName), [language, displayName]);
@@ -159,11 +151,7 @@ export function ContributionsV1Section({ skinVariant: storedVariant, language, d
     const mapped = album.map(toScene).filter((x): x is NonNullable<typeof x> => x !== null);
     const extras = albumOrder(live.sceneExtras, categories).map(toScene).filter((x): x is NonNullable<typeof x> => x !== null);
     const contents = Object.fromEntries([...mapped, ...extras].map((m) => [m.item.id, m.content]));
-    const byId = new Map([...mapped, ...extras].map((m) => [m.item.id, m.item]));
-    const scene = selectSceneContributions(
-      [...album, ...live.sceneExtras].filter((c) => byId.has(c.id)),
-      categories,
-    ).map((c) => byId.get(c.id)!);
+    const scene = publicSceneItems(live.items, live.sceneExtras, categories);
     // « Voir tous » et l'état vide suivent le TOTAL publié (vue d'ensemble), pas les pages déjà lues.
     // Une catégorie fermée par le brouillon (aperçu) sort du total : seules les contributions lues comptent alors.
     const narrowed = categories !== live.initial.categories && (Object.keys(categories) as (keyof typeof categories)[]).some((k) => categories[k] !== live.initial!.categories[k]);
@@ -212,6 +200,7 @@ export function ContributionsV1Section({ skinVariant: storedVariant, language, d
           theme={theme}
           items={publicView.items}
           sceneItems={publicView.scene}
+          servedScenes={host.mode === "public" ? host.scenes : undefined}
           contents={publicView.contents}
           title={texts.title}
           subtitle={texts.subtitle}

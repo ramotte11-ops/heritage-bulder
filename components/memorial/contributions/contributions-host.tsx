@@ -7,6 +7,7 @@ import type {
   PublicContributionsPage,
   RenewPhotosResult,
 } from "@/lib/memorial/contributions/public-contribution-types";
+import type { ServedScenes } from "@/lib/memorial/contributions/placement/placement-scene";
 import type { ContributionDepositActions } from "./deposit-transport";
 
 /**
@@ -42,6 +43,11 @@ export type ContributionsHostValue =
       renewPhotos?: RenewContributionPhotos;
       deposit?: PublicContributionDeposit;
       /**
+       * 13-B.14 — les compositions déjà calculées pour ces formes, si le
+       * serveur en a. Une promesse : l'hommage s'affiche sans l'attendre.
+       */
+      scenes?: Promise<ServedScenes | null>;
+      /**
        * 13-L6 R11 — l'aperçu privé d'un hommage déjà publié : contributions
        * réelles (lecture publique), sans dépôt, limitées aux catégories que
        * le brouillon garde ouvertes.
@@ -56,6 +62,7 @@ export function PublicContributionsProvider({
   loadMore,
   renewPhotos,
   deposit,
+  scenes,
   ownerPreview,
   children,
 }: {
@@ -63,12 +70,13 @@ export function PublicContributionsProvider({
   loadMore?: LoadMoreContributions;
   renewPhotos?: RenewContributionPhotos;
   deposit?: PublicContributionDeposit;
+  scenes?: Promise<ServedScenes | null>;
   ownerPreview?: boolean;
   children: ReactNode;
 }) {
   const value = useMemo<ContributionsHostValue>(
-    () => ({ mode: "public", initial, loadMore, renewPhotos, deposit, ...(ownerPreview ? { ownerPreview: true } : {}) }),
-    [initial, loadMore, renewPhotos, deposit, ownerPreview],
+    () => ({ mode: "public", initial, loadMore, renewPhotos, deposit, scenes, ...(ownerPreview ? { ownerPreview: true } : {}) }),
+    [initial, loadMore, renewPhotos, deposit, scenes, ownerPreview],
   );
   return <ContributionsHostContext.Provider value={value}>{children}</ContributionsHostContext.Provider>;
 }

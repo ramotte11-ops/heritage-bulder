@@ -20,6 +20,8 @@ vi.mock("next/font/google", () => ({
 
 const { ContributionsV1Section } = await import("./ContributionsV1Section");
 const { PublicContributionsProvider } = await import("./contributions-host");
+const { PlacementsProvider } = await import("@/components/memorial/placements");
+const { createPlacements, inlinePort } = await import("@/lib/memorial/contributions/placement/placement-client");
 
 /** M8-E3 — la rubrique dans le Mémorial assemblé : données SYNTHÉTIQUES uniquement. */
 
@@ -44,10 +46,14 @@ function initial(items: PublicContribution[], categories = ALL): PublicContribut
 
 type Fns = { loadMore?: Parameters<typeof PublicContributionsProvider>[0]["loadMore"]; renewPhotos?: Parameters<typeof PublicContributionsProvider>[0]["renewPhotos"] };
 function renderPublic(init: PublicContributionsInitial | null, { language = "fr", theme = "light", loadMore, renewPhotos }: { language?: Language; theme?: SkinVariant } & Fns = {}) {
+  // 13-B.14 — le même moteur, répondant dans l'appel (en vrai : hors du fil de la page).
+  const placements = createPlacements(inlinePort);
   const wrap = ({ children }: { children: ReactNode }) => (
-    <PublicContributionsProvider initial={init} loadMore={loadMore} renewPhotos={renewPhotos}>
-      {children}
-    </PublicContributionsProvider>
+    <PlacementsProvider value={placements}>
+      <PublicContributionsProvider initial={init} loadMore={loadMore} renewPhotos={renewPhotos}>
+        {children}
+      </PublicContributionsProvider>
+    </PlacementsProvider>
   );
   return render(<ContributionsV1Section skinVariant={theme} language={language} displayName="Élise Martin" features={ALL} />, { wrapper: wrap });
 }

@@ -6,8 +6,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { CONTRIBUTIONS_ALBUM_BACKGROUND } from "@/config/contributions-album-v1";
 import { ContributionsAlbum } from "@/components/memorial/contributions/ContributionsAlbum";
 import { ContributionsSection } from "@/components/memorial/contributions/ContributionsSection";
+import { PlacementsProvider } from "@/components/memorial/placements";
 import type { ContributionContent } from "@/components/memorial/contributions/ContributionsSceneDesktop";
 import type { ContributionSceneItem } from "@/lib/memorial/contributions/contributions-scene";
+import { createPlacements, inlinePort } from "@/lib/memorial/contributions/placement/placement-client";
 import { DEMO_CLOSING, DEMO_SUBTITLE, DEMO_TITLE, demoContributions } from "@/lib/memorial/contributions/demo-contributions";
 
 /** M6 — Album complet : ordre de la source, cartes consultables, retour à l'hommage. */
@@ -22,6 +24,9 @@ beforeAll(() => {
 });
 
 afterEach(cleanup);
+
+/** 13-B.14 — le même moteur, répondant dans l'appel (en vrai : hors du fil de la page). */
+const placements = createPlacements(inlinePort);
 
 function demo(pattern: string, n: number) {
   const all = demoContributions(Array.from({ length: n }, (_, i) => pattern[i % pattern.length]).join(""));
@@ -94,7 +99,7 @@ describe("M6 Contributions — Album complet", () => {
 describe("M6 Contributions — hôte scène ↔ Album", () => {
   it("« Voir tous » ouvre l'Album (scène garée, focus sur Retour) ; Retour revient à la scène, focus sur « Voir tous »", () => {
     const { items, contents } = demo("RCRPCC", 10);
-    const view = render(<ContributionsSection theme="light" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />);
+    const view = render(<ContributionsSection theme="light" items={items} contents={contents} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />, { wrapper: ({ children }) => <PlacementsProvider value={placements}>{children}</PlacementsProvider> });
     const host = view.container.querySelector<HTMLElement>("[data-contributions-section]")!;
     expect(host.dataset.contributionsFrame).toBe("mobile");
     const viewAll = screen.getByRole("button", { name: /Voir tous les messages/ });

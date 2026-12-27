@@ -630,16 +630,29 @@ function permutations(n: number): number[][] {
   return out;
 }
 
-export function solveContributionsScene(
-  items: readonly ContributionSceneItem[],
-  options: {
-    frame: ContributionsFormat;
-    theme: ContributionsTheme;
-    search?: Readonly<ContributionsSceneSearch>;
-    /** M5-B : géométrie exploratoire ; absente = celle du Master (M4.2). */
-    geometry?: ContributionsGeometry;
-  },
-): ContributionsSceneResult {
+export interface ContributionsSceneOptions {
+  frame: ContributionsFormat;
+  theme: ContributionsTheme;
+  search?: Readonly<ContributionsSceneSearch>;
+  /** M5-B : géométrie exploratoire ; absente = celle du Master (M4.2). */
+  geometry?: ContributionsGeometry;
+}
+
+export function solveContributionsScene(items: readonly ContributionSceneItem[], options: ContributionsSceneOptions): ContributionsSceneResult {
+  const steps = contributionsSceneSteps(items, options);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/**
+ * 13-B.14 — la même recherche, essai par essai : elle rend la main avant
+ * chaque composition essayée. L'appelant peut ainsi la répartir dans le temps
+ * ou l'abandonner. Aucun calcul n'en dépend : `solveContributionsScene` la
+ * déroule d'un trait, avec le même résultat.
+ */
+export function* contributionsSceneSteps(items: readonly ContributionSceneItem[], options: ContributionsSceneOptions): Generator<void, ContributionsSceneResult, void> {
   const { frame, theme } = options;
   const search = options.search ?? CONTRIBUTIONS_SCENE_SEARCH;
   const g = options.geometry ?? masterGeometry(frame, theme);
@@ -679,22 +692,37 @@ export function solveContributionsScene(
   let evaluated = 0;
   // Passe C : l'échelle du Polaroid n'est plus « préférée à 1 » (toute l'étendue permise l'est), budget A13.
   const searchC: ContributionsSceneSearch = { ...search, polaroidScale: { preferred: [...search.polaroidScale.hard], hard: [...search.polaroidScale.hard] } };
-  const searchOne = (seed: ContributionsSeed, pass: ContributionsPass) => {
+  // 13-B.14 : ce qui a déjà été cherché dans CETTE scène n'est pas cherché de
+  // nouveau. `streams` : les positions valides d'une forme seule (ancrage,
+  // centre, forme, photographie), les mêmes quelle que soit sa profondeur.
+  // `searches` : la recherche entière, quand seuls les numéros de profondeur
+  // changent et non l'ordre des papiers, ou quand la passe B n'a aucune carte
+  // de plus à libérer que la passe A.
+  const streams = new Map<string, unknown>();
+  const searches = new Map<string, ReturnType<typeof search1>>();
+  const search1 = (seed: ContributionsSeed, pass: ContributionsPass, slots: V2Slot[], keys: string[]) => {
     const s = pass === "C" ? searchC : search;
-    const slots = seed.ids.map((id, i) => anchorSlotIn(g, id, seed.formats[i], seed.centers[i], seed.z[i], i, s, pass === "A"));
     const profile = pass === "C" ? profileIn(g, seed.formats, s) : { ...profileIn(g, seed.formats, s), ...budget };
-    const session = new GroupSession<{ slots: readonly V2Slot[] }, ContributionShapeLayout>({ slots }, seed.perm.map((j) => sources[j]), false, { profile });
+    const session = new GroupSession<{ slots: readonly V2Slot[] }, ContributionShapeLayout>({ slots }, seed.perm.map((j) => sources[j]), false, { profile, streams: { shared: streams, keys } });
     const best = session.structuralStop ? null : session.candidate(0);
     const f: GroupFailure | undefined = session.bestFailure?.[0];
     const outcome = best ? "PASS" : (session.structuralStop ?? `aucune solution locale${f ? ` — ${f.slotId} ${f.rule} ${f.value.toFixed(3)} < ${f.minimum.toFixed(3)}` : ""}`);
-    return { slots, session, best, outcome };
+    return { session, best, outcome };
   };
-  // Des Polaroids seuls : la passe A ne fige que les cartes, B serait la même recherche. Son résultat est repris.
-  const photosOnly = visible.every((it) => it.kind === "photo");
-  const passA = new Map<ContributionsSeed, ReturnType<typeof searchOne>>();
+  const searchOne = (seed: ContributionsSeed, pass: ContributionsPass) => {
+    const slots = seed.ids.map((id, i) => anchorSlotIn(g, id, seed.formats[i], seed.centers[i], seed.z[i], i, pass === "C" ? searchC : search, pass === "A"));
+    const keys = slots.map((v, i) => {
+      const { width, height } = sources[seed.perm[i]];
+      return JSON.stringify([v.slotId, v.mediaIndex, v.role, v.witness.center, v.territory, v.scaleBounds, width, height]);
+    });
+    const depth = seed.z.map((z) => seed.z.filter((o) => o < z).length);
+    const key = `${pass === "C" ? "C" : "AB"}|${depth}|${keys.join("|")}`;
+    let r = searches.get(key);
+    if (!r) searches.set(key, (r = search1(seed, pass, slots, keys)));
+    return { slots, ...r };
+  };
   const attempt = (seed: ContributionsSeed, pass: ContributionsPass) => {
-    const r = (photosOnly && pass === "B" ? passA.get(seed) : undefined) ?? searchOne(seed, pass);
-    if (photosOnly && pass === "A") passA.set(seed, r);
+    const r = searchOne(seed, pass);
     evaluated += r.session.evaluated + r.session.repairEvaluated;
     trials.push({ ids: seed.ids, offset: { x: 0, y: 0 }, outcome: `${pass} ${seed.label} : ${r.outcome}` });
     return r;
@@ -714,6 +742,7 @@ export function solveContributionsScene(
   ];
   {
     for (const [pass, seed] of plan) {
+      yield;
       const { slots, session, best } = attempt(seed, pass);
       if (!best) continue;
       const placements = best.placements.map((p, i): ContributionScenePlacement => {

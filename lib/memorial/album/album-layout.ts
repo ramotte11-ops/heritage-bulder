@@ -490,13 +490,6 @@ export function layoutAlbum(media: readonly AlbumMedia[], measurer: CaptionMeasu
         minima: session.minima[i],
       };
     });
-    // Captions last, against every tirage painted above them.
-    for (const pr of groupPrints) {
-      const text = media[pr.mediaIndex].caption;
-      if (!text || !measurer) continue;
-      const obstacles = [...prints, ...groupPrints].filter((o) => o.slot.zIndex > pr.slot.zIndex && convexIntersectionArea(pr.outer, o.outer) > 1e-6).map((o) => ({ slotId: o.slot.slotId, polygon: o.outer }));
-      pr.caption = layoutCaption(pr.slot, pr.layout, text, measurer, obstacles);
-    }
     prints.push(...groupPrints);
 
     // ALBUM_CANVAS_STOP (V1.2): local solve and closures 48…1622; a full
@@ -538,7 +531,23 @@ export function layoutAlbum(media: readonly AlbumMedia[], measurer: CaptionMeasu
   const lowest = Math.max(...prints.flatMap((p) => p.outer.map((q) => q.y)));
   const height = lowest + V.ending.functionalShadowReserveMax + V.ending.breathing;
   const stop = groups.find((g) => g.status !== "PASS");
-  return { count: media.length, groups, prints, height, status: stop ? stop.status : "PASS" };
+  return captionAlbum({ count: media.length, groups, prints, height, status: stop ? stop.status : "PASS" }, media.map((m) => m.caption), measurer);
+}
+
+/**
+ * Captions last, against every tirage painted above them in the album as it
+ * stood when their group was laid. No geometry depends on them (13-B.14: the
+ * geometry may come from the Worker, the measurer needs the page's font).
+ */
+export function captionAlbum(layout: AlbumLayout, captions: readonly (string | null)[], measurer: CaptionMeasurer | null): AlbumLayout {
+  if (!measurer) return layout;
+  const prints = layout.prints.map((pr) => {
+    const text = captions[pr.mediaIndex];
+    if (!text) return pr;
+    const obstacles = layout.prints.filter((o) => o.groupIndex <= pr.groupIndex && o.slot.zIndex > pr.slot.zIndex && convexIntersectionArea(pr.outer, o.outer) > 1e-6).map((o) => ({ slotId: o.slot.slotId, polygon: o.outer }));
+    return { ...pr, caption: layoutCaption(pr.slot, pr.layout, text, measurer, obstacles) };
+  });
+  return { ...layout, prints };
 }
 
 /** ALBUM_NONDETERMINISM_STOP check: two cold computations must be byte-identical. */
