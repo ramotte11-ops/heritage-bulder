@@ -57,7 +57,8 @@ qu'elles peuvent modifier.
 node sauvegarde-supabase.mjs creer
 ```
 
-5. Attendu : `SAUVEGARDE VALIDÉE`. Le fichier `.heritage` est dans `HERITAGE-sauvegardes`, dossier personnel. En garder une
+5. Attendu : `SAUVEGARDE VALIDÉE`, et sur la ligne `Outil` l'empreinte du fichier fourni. Le fichier `.heritage` est dans
+   `HERITAGE-sauvegardes`, dossier personnel. En garder une
    seconde copie sur un autre support. Un fichier `.non-validee` ne vaut rien : l'effacer.
 
 ## Revenir en arrière
@@ -101,5 +102,29 @@ Banc : image officielle `supabase/postgres` 17.12, rôle ordinaire `postgres`, 9
 | Phrase ou mot de passe faux, fichier altéré, Supabase A, autre projet, mauvais port, serveur non reconnu, confirmation refusée, écriture tardive | Refus, rien de modifié |
 | Programmes Windows (Node 24 et PostgreSQL 17), sous émulateur | Sauvegarde et restauration réussies |
 
-Non vérifiable depuis le banc : la connexion réelle à Supabase B et un vrai poste Windows. Dans les deux cas un échec arrête
-l'outil sans rien modifier.
+La connexion réelle à Supabase B, la lecture, le chiffrement et la relecture ont réussi sur le poste de la PO (28 décembre).
+
+### Premier essai réel : 319 écarts, corrigés
+
+La première version (empreinte `B57524DC…644B`) a refusé sa propre preuve : 319 écarts. Sous Windows, la sortie standard
+d'un programme est en mode texte : `pg_restore` y ajoutait un retour chariot à chaque ligne, donc dans le corps des
+fonctions. Une base identique à B compte 321 fonctions, dont exactement 319 sur plusieurs lignes. Au banc, la base et le
+fichier étaient intacts : seule la restauration d'essai était déformée.
+
+Le premier banc ne pouvait pas le voir : son émulateur utilisait sa propre bibliothèque C, qui n'impose pas ce mode. Avec
+celle de Microsoft, la panne se reproduit à l'identique. Correction : le SQL passe par un fichier, à l'octet près. La
+comparaison n'a pas changé ; elle dit désormais de quoi les écarts sont faits.
+
+| Épreuve de la correction, bibliothèque de Microsoft | Résultat |
+|---|---|
+| Première version | 319 écarts, comme sur le poste de la PO |
+| Nouvelle version, même base | Validée |
+| Fichier refusé par la première version, relu par la nouvelle | Validé : il était intact |
+| Fonctions en fins de ligne Windows, mêlées, retours isolés | Validée, octets identiques |
+| Cinq migrations installées ou base détruite, puis `restaurer --comptes` | Identique, contrôlé hors de l'outil |
+| Une espace, une lettre, un seul retour chariot changés dans la copie | Refus à chaque fois |
+| `restaurer` avec la première version | Refus avant toute écriture, base inchangée |
+
+**À savoir avant l'installation c13.** Son collage `01` compare l'empreinte exacte de cinq fonctions existantes. Enregistrées
+avec des fins de ligne Windows (cas déjà constaté sur B, `docs/chef14-t2-conversion-premium.md`), elles l'arrêtent, sans rien
+modifier, et `00` ne l'annonce pas. Le compte rendu de la sauvegarde dit si c'est le cas.

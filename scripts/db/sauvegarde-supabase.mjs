@@ -19,6 +19,7 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, mkdtempSync, openSync, rea
 import { createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const PROJET = "nudqzbdfnjzlnyffllgs"; // Supabase B
@@ -28,6 +29,8 @@ const PHRASE_MIN = 20;
 // Tables qui ont un double hors de la base (journal Premium, registre des suppressions, Stripe).
 const A_REJOUER = /^public\.(memorial_deletion_|memorial_access_events$|entitlements$|commerce_|stripe_)/;
 const COMPTES = ["users", "identities"];
+// Fonctions dont l'installation c13 vérifie l'empreinte exacte : des fins de ligne Windows l'arrêteraient, sans dommage.
+const VERIFIEES = ["read_public_memorial_v1", "read_memorial_republication_v1", "commit_memorial_republication_v1", "commit_memorial_draft_edit_v1", "record_symbolic_offering_v1"];
 // Autorité publique de Supabase, « Supabase Root 2021 CA » (Database Settings > SSL Configuration).
 const AUTORITE = `-----BEGIN CERTIFICATE-----
 MIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL
@@ -70,6 +73,7 @@ const arret = (message) => { throw new Arret(message); };
 const dire = (texte = "") => console.log(texte);
 const sha = (octets) => createHash("sha256").update(octets).digest("hex");
 const lit = (texte) => `'${String(texte).replaceAll("'", "''")}'`;
+const OUTIL = sha(readFileSync(fileURLToPath(import.meta.url)));
 const taille = (n) => (n < 1e6 ? `${Math.ceil(n / 1e3)} Ko` : `${(n / 1e6).toFixed(1)} Mo`);
 /** Un message d'erreur de PostgreSQL peut citer une ligne de données (CONTEXT, DETAIL) : seul le motif est gardé. */
 const CAUSES = [
@@ -148,6 +152,15 @@ function lancer(nom, args, { cible, entree } = {}) {
     p.on("close", (code) => code === 0 ? ok(Buffer.concat(sortie)) : ko(new Arret(`${nom} a échoué : ${motif(Buffer.concat(erreur).toString("utf8"))}`)));
     p.stdin.end(entree ?? "");
   });
+}
+/**
+ * Rend le SQL d'une archive, à l'octet près. Il passe par un fichier, jamais par la sortie standard : sous Windows,
+ * celle-ci est en mode texte et ajoute un retour chariot à chaque ligne, donc dans le corps des fonctions.
+ */
+async function extraire(entree, ...args) {
+  const fichier = join(travail, "extrait.sql");
+  try { await lancer("pg_restore", [`--file=${fichier}`, ...args], { entree }); return readFileSync(fichier); }
+  finally { rmSync(fichier, { force: true }); }
 }
 /** Une session psql gardée ouverte : l'instantané qu'elle exporte reste valable pendant les copies. */
 class Session {
@@ -315,6 +328,8 @@ async function inventorier(s) {
   return {
     tables: tables.length ? await s.json(`select json_object_agg(t, json_build_array(n, h)) from (${contenu(tables)}) x;`) : {},
     objets: await s.json(`select coalesce(json_object_agg(nature || ' ' || nom, md5(def)), '{}') from (${OBJETS}) o;`),
+    // Sert seulement à expliquer un écart, jamais à l'accepter.
+    sansRetours: await s.json(`select coalesce(json_object_agg(nature || ' ' || nom, md5(replace(def, chr(13), ''))), '{}') from (${OBJETS}) o where def like '%' || chr(10) || '%';`),
     sequences: await s.json(SEQUENCES),
   };
 }
@@ -328,6 +343,18 @@ function ecarts(attendu, constate) {
   }
   for (const [nom, v] of Object.entries(attendu.sequences)) if ((constate.sequences[nom] ?? -1) < v) e.push({ genre: "séquence", nom });
   return e;
+}
+/** Dit de quoi les écarts sont faits : natures, simples fins de ligne, puis les noms à regarder d'abord. */
+function expliquer(e, attendu, constate) {
+  const natures = {}, fins = [], vrais = [];
+  for (const x of e) {
+    const nature = x.genre === "objets" ? x.nom.split(" ")[0] : x.genre.replace(/s$/, "");
+    natures[nature] = (natures[nature] ?? 0) + 1;
+    const a = attendu.sansRetours?.[x.nom];
+    (x.genre === "objets" && a && a === constate.sansRetours[x.nom] ? fins : vrais).push(x.nom);
+  }
+  return `${e.length} écart(s) : ${Object.entries(natures).map(([n, c]) => `${c} ${n}`).join(", ")}. Fins de ligne seulement : ${fins.length}. Autre différence : ${vrais.length}.
+${[...vrais, ...fins].slice(0, 12).join("\n")}`;
 }
 const total = (inventaire) => Object.values(inventaire.tables).reduce((n, [lignes]) => n + lignes, 0);
 
@@ -378,7 +405,7 @@ async function scriptApplication(archive, enPlace) {
   const garder = liste.filter((l) => !/ (SCHEMA - public |COMMENT - SCHEMA public |ACL - SCHEMA public )/.test(l) && !(enPlace && / DEFAULT ACL .* supabase_admin$/.test(l)));
   const fichier = join(travail, "liste.txt");
   writeFileSync(fichier, garder.join("\n"));
-  const sql = await lancer("pg_restore", ["--file=-", `--use-list=${fichier}`], { entree: archive.application });
+  const sql = await extraire(archive.application, `--use-list=${fichier}`);
   const { evenements } = archive.inventaire;
   const suite = evenements.map((e) => `create event trigger ${e.nom} on ${e.quand}${e.tags?.length ? ` when tag in (${e.tags.map(lit)})` : ""} execute function ${e.fonction}();
 alter event trigger ${e.nom} ${{ O: "enable", D: "disable", R: "enable replica", A: "enable always" }[e.etat]};`).join("\n");
@@ -452,13 +479,13 @@ async function prouver(archive) {
 create function auth.uid() returns uuid language sql stable as 'select null::uuid'; create function auth.role() returns text language sql stable as 'select null::text';
 create function auth.email() returns text language sql stable as 'select null::text'; create function auth.jwt() returns jsonb language sql stable as 'select null::jsonb';`,
     await scriptApplication(archive, false), "commit;"]);
-  await executer(cible, [await lancer("pg_restore", ["--file=-"], { entree: archive.comptes })]);
+  await executer(cible, [await extraire(archive.comptes)]);
   const s = new Session(cible);
   try {
-    const e = ecarts(inventaire, await inventorier(s));
+    const obtenu = await inventorier(s), e = ecarts(inventaire, obtenu);
     const comptes = await s.json(`select json_object_agg(t, json_build_array(n, h)) from (${contenu(Object.keys(inventaire.comptes))}) x;`);
     for (const [t, v] of Object.entries(inventaire.comptes)) if (JSON.stringify(v) !== JSON.stringify(comptes[t])) e.push({ genre: "comptes", nom: t });
-    if (e.length) arret(`La restauration d'essai diffère de la base : ${e.slice(0, 8).map((x) => x.nom).join(", ")} (${e.length} écart(s)). Sauvegarde NON VALIDÉE.`);
+    if (e.length) arret(`Sauvegarde NON VALIDÉE. La restauration d'essai diffère de la base.\n${expliquer(e, inventaire, obtenu)}`);
   } finally { await s.fermer(); arreterGrappe(); }
 }
 
@@ -484,6 +511,7 @@ async function creer({ connecte, secret, prefixe = "sauvegarde" } = {}) {
 }
 function compteRendu(i, fichier) {
   const octets = readFileSync(fichier);
+  const windows = Object.entries(i.sansRetours ?? {}).filter(([nom, h]) => nom.startsWith("fonction ") && i.objets[nom] !== h).map(([nom]) => nom.replace(/^fonction (public\.)?/, "").replace(/\(.*/, ""));
   return [
     "SAUVEGARDE VALIDÉE : restaurée dans une base locale, identique à l'origine",
     `Projet        ${i.projet}${i.projet === PROJET ? " (Supabase B)" : ""}, PostgreSQL ${i.serveur}`,
@@ -492,9 +520,12 @@ function compteRendu(i, fichier) {
     `Contenu       ${Object.keys(i.tables).length} tables, ${total(i)} lignes, ${Object.keys(i.objets).length} objets (colonnes, règles, fonctions, droits)`,
     `Comptes       ${i.comptes["auth.users"][0]} compte(s), ${i.comptes["auth.identities"][0]} moyen(s) de connexion`,
     `Photographies ${i.photos} fichier(s) listés, NON copiés`,
+    ...(i.sansRetours ? [`Fins de ligne ${windows.length} fonction(s) enregistrées avec des fins de ligne Windows, copiées telles quelles`,
+      `              dont vérifiées par l'installation c13 : ${windows.filter((f) => VERIFIEES.includes(f)).join(", ") || "aucune"}`] : []),
     ...(i.autres.length ? [`Hors périmètre ${i.autres.join(", ")}`] : []),
     `Fichier       ${basename(fichier)}, ${taille(octets.length)}`,
     `SHA-256       ${sha(octets)}`,
+    `Outil         ${OUTIL}`,
     "",
   ].join("\n");
 }
@@ -529,7 +560,7 @@ Suivre d'abord docs/11e-3-b-5-restauration.md et docs/s2-journal-premium.md § 8
   const mot = `RESTAURER ${ref.slice(0, 6)}`;
   if (await demander(`\nTout ce qui a été écrit depuis la sauvegarde sera remplacé.\nTaper ${mot} pour continuer : `) !== mot) arret("Restauration abandonnée. Rien n'a été modifié.");
   if (options.comptes) {
-    const sql = (await lancer("pg_restore", ["--file=-", "--data-only"], { entree: archive.comptes })).toString("latin1"); // octet pour octet
+    const sql = (await extraire(archive.comptes, "--data-only")).toString("latin1"); // octet pour octet
     const colonnes = Object.fromEntries([...sql.matchAll(/^COPY auth\.(\w+) \((.*)\) FROM stdin;/gm)].map((m) => [m[1], m[2]]));
     await executer(cible, ["begin;", ...COMPTES.map((t) => `create temp table heritage_${t} on commit drop as select ${colonnes[t]} from auth.${t} with no data;`),
       Buffer.from(sql.replace(/^COPY auth\.(\w+) \(/gm, "COPY pg_temp.heritage_$1 ("), "latin1"),
@@ -549,6 +580,7 @@ try {
   if (!Object.hasOwn(commandes, commande ?? "") || (commande === "creer") === Boolean(fichier)) {
     arret("Usage : node sauvegarde-supabase.mjs creer | verifier <fichier> | restaurer <fichier>");
   }
+  dire(`Outil de sauvegarde, empreinte ${OUTIL.slice(0, 12)}`);
   outils = trouverOutils();
   versionOutils();
   await (commande === "creer" ? creer() : commandes[commande](resolve(fichier)));
