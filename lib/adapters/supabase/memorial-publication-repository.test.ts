@@ -81,8 +81,8 @@ describe("SupabaseMemorialPublicationRepository", () => {
     });
   });
 
-  it("maps serialization failures to a publication conflict and never retries", async () => {
-    const single = vi.fn().mockResolvedValue({ data: null, error: { code: "40001", message: "changed" } });
+  it("maps a database conflict to a publication conflict and never retries", async () => {
+    const single = vi.fn().mockResolvedValue({ data: null, error: { code: "HA409", message: "changed" } });
     const rpc = vi.fn().mockReturnValue({ single });
     const repository = new SupabaseMemorialPublicationRepository(
       {} as SupabaseClient,
@@ -207,6 +207,7 @@ describe("SupabaseMemorialPublicationRepository — QG 008 Lot 3 v4 (commit_memo
   it.each([
     ["HD422", "hero photo required", "HERO_PHOTO_REQUIRED"],
     ["23514", "published gallery must come from the draft", "MEMORIAL_PUBLICATION_REJECTED"],
+    ["HA409", "memorial lifecycle changed", "MEMORIAL_PUBLICATION_CONFLICT"],
     ["40001", "memorial lifecycle changed", "MEMORIAL_PUBLICATION_CONFLICT"],
     // QG 004-B — require_owner_email_verified_v1.
     ["HV403", "owner email address not verified", "EMAIL_VERIFICATION_REQUIRED"],
@@ -230,7 +231,7 @@ describe("SupabaseMemorialPublicationRepository — QG 008 Lot 3 v4 (commit_memo
   });
 
   it("never retries a conflict", async () => {
-    const write = writeClient({ data: null, error: { code: "40001", message: "x", details: "", hint: "" } });
+    const write = writeClient({ data: null, error: { code: "HA409", message: "x", details: "", hint: "" } });
     const repository = new SupabaseMemorialPublicationRepository({} as SupabaseClient, write.client);
     await expect(repository.commitFirstPublication(commit)).rejects.toBeInstanceOf(MemorialPublicationConflictError);
     expect(write.rpc).toHaveBeenCalledOnce();

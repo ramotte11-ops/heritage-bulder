@@ -188,7 +188,7 @@ describe("republication service", () => {
       .mockResolvedValueOnce({ data: { ...basis, open: false }, error: null })
       .mockResolvedValueOnce({ data: { ...basis, revision: basis.revision + 1 }, error: null })
       .mockResolvedValueOnce({ data: basis, error: null })
-      .mockResolvedValueOnce({ data: null, error: { code: "40001" } })
+      .mockResolvedValueOnce({ data: null, error: { code: "HA409" } })
       .mockResolvedValueOnce({ data: basis, error: null })
       .mockResolvedValueOnce({ data: null, error: null });
     const client = { rpc } as unknown as Pick<SupabaseClient, "rpc">;

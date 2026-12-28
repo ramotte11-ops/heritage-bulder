@@ -30,7 +30,8 @@ La migration `20261018140637_memorial_edit_persistence_v1.sql` ajoute :
 Les RPC verrouillent le mémorial, revérifient propriétaire, statut et date de
 première publication, puis appliquent un compare-and-swap. Le brouillon
 compare sa révision ; la configuration compare la valeur courante. Une
-concurrence renvoie SQLSTATE `40001`, sans nouvelle tentative ni faux succès.
+concurrence renvoie SQLSTATE `HA409` (`40001` avant la migration `20261228090000`), sans nouvelle
+tentative ni faux succès.
 La mutation et son événement d'audit sont dans la même transaction.
 
 ## Données d'audit et permissions

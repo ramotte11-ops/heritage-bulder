@@ -106,6 +106,10 @@ svc "select commit_memorial_republication_v1('$UH_M','$UH_O',read_memorial_repub
 check "UX-H: the republication publishes the new identity" "intemporel/musulman/light" "$(b2_public "$UH_SLUG")"
 
 echo "-- UX-H.5 migration, rollback, verifications --"
+# Its verifications describe the base just after it: the conflict code (20261228090000), which rewrites the two
+# functions it calls, is taken off first and put back last. Last in, first out.
+check "UX-H: the conflict code is rolled back first" "0" \
+  "$($DB -v ON_ERROR_STOP=1 -f "$REPO_ROOT/supabase/rollbacks/20261228090000_chef14_conflict_code.down.sql" >/dev/null 2>&1; echo $?)"
 uh_all() { $DB -t -A -c "select md5((select jsonb_agg(to_jsonb(m) order by m.id)::text from memorials m) || (select jsonb_agg(to_jsonb(d) order by d.memorial_id)::text from memorial_drafts d) || (select jsonb_agg(to_jsonb(s) order by s.memorial_id)::text from memorial_published_snapshots s));"; }
 uh_functions() { $DB -t -A -c "select md5(string_agg(pg_get_functiondef(p.oid) || coalesce(p.proacl::text,''), '' order by p.oid::regprocedure::text)) from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.proname <> '$UH_FN';"; }
 UH_DATA="$(uh_all)|$(uh_functions)"
@@ -116,3 +120,5 @@ check "UX-H without the function: the identity alone and the content alone still
   "$(svc "$(b2_choose "$UH_M" "$UH_O" intemporel musulman light intemporel musulman light)" >/dev/null; svc "$(uh_draft "$UH_M" "$UH_O" $((UH_R + 2)) 1.35)")"
 UH_DATA="$(uh_all)|$(uh_functions)"
 check "UX-H re-applies: zero ECHEC, no data and no other function changed" "0|0|$UH_DATA" "$($DB -v ON_ERROR_STOP=1 -f "$UH_UP" >/dev/null 2>&1; echo $?)|$(uh_verdicts "$UH_POST")|$(uh_all)|$(uh_functions)"
+check "UX-H: the conflict code is put back" "0" \
+  "$($DB -v ON_ERROR_STOP=1 -f "$MIGRATIONS_DIR/20261228090000_chef14_conflict_code.sql" >/dev/null 2>&1; echo $?)"

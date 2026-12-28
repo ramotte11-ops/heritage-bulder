@@ -1,9 +1,9 @@
 -- =====================================================================
--- HERITAGE HOMMAGE — RETOUR ARRIÈRE 4/4 — 20261227090000_chef13_b10_cultural_gestures
+-- HERITAGE HOMMAGE — RETOUR ARRIÈRE 4/5 — 20261227090000_chef13_b10_cultural_gestures
 -- =====================================================================
 -- Source : supabase/rollbacks/20261227090000_chef13_b10_cultural_gestures.down.sql
 -- SHA-256 du fichier : d0138b73a044b0e1fc12e0193e6f075e52871e33045363741a14f5e5f0e0afb0
--- Uniquement sur décision du QG. Ordre inverse : 4, 3, 2, 1.
+-- Uniquement sur décision du QG. Ordre inverse : 5, 4, 3, 2, 1.
 --
 -- Cible UNIQUE : nudqzbdfnjzlnyffllgs (HERITAGE HOMMAGE - PRODUCTION).
 -- INTERDIT : pbgzyyqdbdrhgnkzmxyn (projet historique « heritage hommage »).
@@ -155,5 +155,5 @@ select '20261227090000' as version,
        (select count(*) from supabase_migrations.schema_migrations) as versions_enregistrees,
        case when not exists (select 1 from supabase_migrations.schema_migrations where version = '20261227090000')
              and (select count(*) from supabase_migrations.schema_migrations) = 100
-            then 'OK — retour arrière 4/4 effectué'
+            then 'OK — retour arrière 4/5 effectué'
             else 'ECHEC — prévenir le QG' end as verdict;

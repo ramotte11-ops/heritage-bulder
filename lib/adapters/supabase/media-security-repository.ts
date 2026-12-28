@@ -11,6 +11,7 @@ import {
   MediaSecurityRetainedError,
 } from "@/lib/adapters/media-security-repository";
 import type { MemorialStatus } from "@/types/memorial";
+import { isConflictCode } from "@/lib/adapters/supabase/conflict-code";
 
 interface MemorialRow {
   status: MemorialStatus;
@@ -31,7 +32,7 @@ interface PendingCleanupClaimRow {
 }
 
 function throwSecurityError(error: PostgrestError): never {
-  if (error.code === "40001") throw new MediaSecurityConflictError();
+  if (isConflictCode(error.code)) throw new MediaSecurityConflictError();
   if (error.code === "42501" || error.code === "23514") throw new MediaSecurityDeniedError();
   throw error;
 }

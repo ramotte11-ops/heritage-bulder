@@ -240,7 +240,7 @@ describe("publishFromPreview — second calls and database refusals", () => {
     expect(result).toMatchObject({ ok: true, outcome: "already_published" });
   });
 
-  it("when the database cannot prove the identity (40001) → publication_conflict, never a success", async () => {
+  it("when the database cannot prove the identity (HA409) → publication_conflict, never a success", async () => {
     const current = snapshot({ status: "published", firstPublishedAt: "2026-11-02T07:00:00Z" });
     const conflict = Object.assign(new Error("conflict"), { code: "MEMORIAL_PUBLICATION_CONFLICT" });
     const repo = repository(current, async () => Promise.reject(conflict));

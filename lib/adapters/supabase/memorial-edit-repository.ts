@@ -12,6 +12,7 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-cli
 import type { Language } from "@/config/languages";
 import type { Skin, SkinVariant } from "@/config/skins";
 import type { MemorialContent, MemorialStatus } from "@/types/memorial";
+import { isConflictCode } from "@/lib/adapters/supabase/conflict-code";
 
 interface MemorialEditRow {
   status: MemorialStatus;
@@ -33,12 +34,9 @@ interface DraftCommitRow {
   revision: number;
 }
 
-const SERIALIZATION_FAILURE = "40001";
-/** The atomic confirmation's own conflict: PostgREST replays a 40001 by itself. */
-const ARTISTIC_CONFLICT = "HA409";
 
 function throwPersistenceError(error: PostgrestError): never {
-  if (error.code === SERIALIZATION_FAILURE || error.code === ARTISTIC_CONFLICT) throw new MemorialEditConflictError();
+  if (isConflictCode(error.code)) throw new MemorialEditConflictError();
   throw error;
 }
 

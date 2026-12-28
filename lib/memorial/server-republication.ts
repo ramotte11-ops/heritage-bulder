@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isConflictCode } from "@/lib/adapters/supabase/conflict-code";
 import { authorizeMemorialForRequest } from "@/lib/auth/heritage-session";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { canPublishArtisticUniverse } from "./artistic-choices";
@@ -54,7 +55,7 @@ export async function republishForOwner(
     p_content: plan.content,
     p_video_versions: plan.videoVersions,
   });
-  if (error?.code === "40001") return "preview_outdated";
+  if (isConflictCode(error?.code)) return "preview_outdated";
   if (error?.code === "HV403") return "email_unverified";
   if (error?.code === "42501") return "access_refused";
   if (error?.code === "23514" && error.message === "memorial republication window closed") return "republication_closed";

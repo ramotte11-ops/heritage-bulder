@@ -113,7 +113,8 @@ with attendu(version, nom, statut, empreinte) as (values
     ('20261226120000', 'chef13_b02_artistic_identity', 'a_installer', null),
     ('20261226130000', 'chef13_ux_h_artistic_confirmation', 'a_installer', null),
     ('20261226140000', 'chef13_b06_life_story_limit', 'a_installer', null),
-    ('20261227090000', 'chef13_b10_cultural_gestures', 'a_installer', null)
+    ('20261227090000', 'chef13_b10_cultural_gestures', 'a_installer', null),
+    ('20261228090000', 'chef14_conflict_code', 'a_installer', null)
 ),
 enregistre as (select version::text as version, name::text as name, statements from supabase_migrations.schema_migrations)
 select controle, attendu, constate, verdict from (
@@ -139,6 +140,9 @@ select controle, attendu, constate, verdict from (
   union all
   select 'E. info : gestes par nature', 'information',
          (select coalesce(string_agg(k || '=' || n, ', ' order by k), 'aucun') from (select kind k, count(*) n from public.symbolic_offerings group by 1) x), 'INFO'
+  union all
+  select 'E. info : fonctions refusant en 40001 | en HA409 | empreinte des corps (dépôt, avant : 19|0|1cec1183 ; après : 0|22|ca8d35f1)', 'information',
+         (select count(*) filter (where prosrc like '%40001%') || '|' || count(*) filter (where prosrc like '%HA409%') || '|' || left(md5(string_agg(proname || md5(prosrc), ',' order by proname collate "C") filter (where proname <> 'commit_memorial_artistic_confirmation_v1')), 8) from pg_proc where pronamespace = 'public'::regnamespace and (prosrc like '%40001%' or prosrc like '%HA409%')), 'INFO'
   union all
   select 'E. info : avis_snapshot_keys (réglage de l''offre gratuite)', 'information',
          (select coalesce(array_to_string(avis_snapshot_keys, ','), '(vide)') from public.memorial_access_settings limit 1), 'INFO'
@@ -193,5 +197,9 @@ select controle, attendu, constate, verdict from (
   select 'C. objet ' || 'fonction public.symbolic_gesture_offered_v1(text,text)', 'absent',
          case when to_regprocedure('public.symbolic_gesture_offered_v1(text,text)') is not null then 'present' else 'absent' end,
          case when (to_regprocedure('public.symbolic_gesture_offered_v1(text,text)') is not null) = false then 'OK' else 'ECHEC' end
+  union all
+  select 'C. objet ' || 'conflit annoncé en HA409 public.commit_memorial_draft_edit_v1', 'absent',
+         case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_draft_edit_v1' and prosrc like '%HA409%') then 'present' else 'absent' end,
+         case when (exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_draft_edit_v1' and prosrc like '%HA409%')) = false then 'OK' else 'ECHEC' end
 ) t
 order by controle;

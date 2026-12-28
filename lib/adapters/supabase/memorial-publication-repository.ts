@@ -17,6 +17,7 @@ import {
 } from "@/lib/memorial/publish-from-preview";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import type { MemorialContent, MemorialStatus } from "@/types/memorial";
+import { isConflictCode } from "@/lib/adapters/supabase/conflict-code";
 
 interface MemorialRow {
   status: MemorialStatus;
@@ -84,7 +85,7 @@ function throwFirstPublicationError(error: PostgrestError): never {
 function throwPublicationError(error: PostgrestError): never {
   // QG 004-B — require_owner_email_verified_v1: no HERITAGE proof of the address.
   if (error.code === "HV403") throw new EmailVerificationRequiredError();
-  if (error.code === "40001") throw new MemorialPublicationConflictError();
+  if (isConflictCode(error.code)) throw new MemorialPublicationConflictError();
   if (error.code === "HD428") throw new FreePublicationRefusedError("free_requires_verified_save");
   if (error.code === "HD410") throw new FreePublicationRefusedError("free_window_closed");
   if (error.code === "HD403" && error.message.includes("quota")) {

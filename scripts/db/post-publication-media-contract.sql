@@ -118,7 +118,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(memorial,family,stale_basis,changes,'{}');
     raise exception 'stale confirmation accepted';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
 
   assert public.set_memorial_withdrawal_v1(memorial,family,auth_id,true,0)='confirmed';
@@ -161,7 +161,7 @@ begin
   begin
     perform public.reserve_pending_media_cleanup_v1(memorial,family,gallery_old,null);
     raise exception 'shared photograph was claimed';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
   update public.memorial_drafts set content='{}' where memorial_id=other_memorial;
   assert exists (select from public.list_post_publication_photos_v1(25) where id=gallery_old);
@@ -174,7 +174,7 @@ begin
   begin
     perform public.reserve_pending_media_cleanup_v1(memorial,family,hero_old,null);
     raise exception 'obsolete cleanup claimed a restored draft reference';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
   update public.memorial_drafts set content=changes where memorial_id=memorial;
   update public.post_publication_photo_cleanup set eligible_after=clock_timestamp()-interval '1 second' where media_id=hero_old;
@@ -185,7 +185,7 @@ begin
     update public.memorial_drafts set content=jsonb_set(changes,'{hero,photo}',before_edit #> '{hero,photo}')
       where memorial_id=memorial;
     raise exception 'active cleanup was bypassed';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
   perform public.finish_pending_media_cleanup_v1(memorial,family,claim);
   assert not exists (select from public.media where id=hero_old);

@@ -9,8 +9,8 @@
 -- =====================================================================
 
 select * from (
-  select '0. base' as bloc, 'versions installées' as controle, '101 | 20261227090000' as attendu, v as constate,
-         case when v = '101 | 20261227090000' then 'OK' else 'ECHEC' end as verdict
+  select '0. base' as bloc, 'versions installées' as controle, '102 | 20261228090000' as attendu, v as constate,
+         case when v = '102 | 20261228090000' then 'OK' else 'ECHEC' end as verdict
     from (select count(*) || ' | ' || max(version) as v from supabase_migrations.schema_migrations) t
   union all
   select '0. base', 'comptes | hommages | brouillons | copies publiées | droits', 'information',

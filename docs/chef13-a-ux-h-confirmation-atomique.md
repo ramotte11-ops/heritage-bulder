@@ -27,10 +27,9 @@ transaction refusée en `40001` (PostgREST #3673, corrigé le 7 août 2026). Con
 n'avait jamais de réponse, et la requête continuait après son départ en verrouillant l'hommage. Le conflit de cette
 fonction est définitif ; il sort sous un code que PostgREST transmet aussitôt.
 
-> **Réserve ouverte, antérieure à UX-H et hors de son périmètre.** Les fonctions existantes qui refusent en `40001`
-> (sauvegarde du brouillon, identité seule, publication, republication…) ont ce même comportement derrière un PostgREST
-> antérieur à 16. L'application compare presque toujours la révision avant d'écrire, ce qui le rend rare : il faut deux
-> écritures au même instant. **À vérifier dans l'environnement de réception : la version de PostgREST du projet Supabase.**
+> **Réserve levée le 28 décembre 2026.** Les fonctions antérieures (sauvegarde du brouillon, identité seule,
+> publication, republication, photographies) refusaient en `40001`, et la production utilise PostgREST 14.18. La migration
+> `20261228090000_chef14_conflict_code` les fait toutes sortir en `HA409` ; un test interdit le retour de `40001`.
 
 ## 3. Côté application
 

@@ -103,7 +103,7 @@ begin
   begin
     perform public.commit_memorial_configuration_edit_v1(memorial,family,'published',first_at,'skin','intemporel','epure',array['configuration.skin']);
     raise exception 'stale collection confirmation accepted';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
   begin
     perform public.commit_memorial_configuration_edit_v1(memorial,intruder,'published',first_at,'skin','epure','intemporel',array['configuration.skin']);
@@ -122,7 +122,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(memorial,family,stale_basis,before_edit,'{}');
     raise exception 'stale republication accepted';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
 
   -- Withdrawal: the private change never republishes itself; restore shows the snapshot.
@@ -154,7 +154,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(memorial,family,basis,before_edit,'{}');
     raise exception 'identical republication accepted';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
 
   -- Symbolic offerings live on an Épure page.
@@ -182,7 +182,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(memorial,family,stale_basis,before_edit,'{}');
     raise exception 'expired tribute republished';
-  exception when check_violation or serialization_failure then null;
+  exception when check_violation or sqlstate 'HA409' then null;
   end;
   assert (select s.skin_id from public.memorial_published_snapshots s where s.memorial_id=memorial) = 'intemporel', 'snapshot kept';
 
@@ -191,7 +191,7 @@ begin
   begin
     perform public.commit_memorial_configuration_edit_v1(memorial,family,'archived',first_at,'skin','epure','intemporel',array['configuration.skin']);
     raise exception 'archived tribute edited';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
 
   -- Cultural offers never change collection, before or after publication.

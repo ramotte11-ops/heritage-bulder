@@ -88,7 +88,7 @@ La compatibilité est vérifiée par les tests :
 |---|---|---|
 | Supprimer une photo publiée ou en cours d'examen | Seules les lignes `pending` sont lues. Une photo de proche est `ready` dès sa finalisation, avant même d'exister pour la famille | test « un média prêt n'est jamais vu » |
 | Supprimer une réservation en cours d'envoi | Plus de 3 h seulement (la permission d'envoi dure 2 h), avec une **marge d'horloge de 15 min** entre le serveur applicatif et la base | test « au-delà de 3 h + 15 min seulement » |
-| Course avec une finalisation | La réclamation et la finalisation s'excluent côté base (`40001`) : une ligne réclamée ne peut plus devenir `ready` | migrations Security V1 et M8-E1 |
+| Course avec une finalisation | La réclamation et la finalisation s'excluent côté base (`HA409`) : une ligne réclamée ne peut plus devenir `ready` | migrations Security V1 et M8-E1 |
 | Hommage archivé | **Jamais** nettoyé, même en `apply` : la ligne est comptée dans `blocked`, pour décision QG | test « hommage archivé » |
 | Hero d'un hommage publié, état incohérent | Même règle que la base (`reserve_pending_media_cleanup_v1`) : compté dans `blocked`, rien n'est soumis | test « règle du cycle de vie » |
 | Chemin corrompu, hors de son hommage | Ignoré, compté dans `skipped`, jamais supprimé | test « chemin hors de son hommage » |

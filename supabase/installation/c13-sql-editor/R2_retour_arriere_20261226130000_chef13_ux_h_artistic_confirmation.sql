@@ -1,9 +1,9 @@
 -- =====================================================================
--- HERITAGE HOMMAGE — RETOUR ARRIÈRE 2/4 — 20261226130000_chef13_ux_h_artistic_confirmation
+-- HERITAGE HOMMAGE — RETOUR ARRIÈRE 2/5 — 20261226130000_chef13_ux_h_artistic_confirmation
 -- =====================================================================
 -- Source : supabase/rollbacks/20261226130000_chef13_ux_h_artistic_confirmation.down.sql
 -- SHA-256 du fichier : 59077b905fa9983c2bd04da64a76d32586b5c219c525ad0d93802c267c6c814a
--- Uniquement sur décision du QG. Ordre inverse : 4, 3, 2, 1.
+-- Uniquement sur décision du QG. Ordre inverse : 5, 4, 3, 2, 1.
 --
 -- Cible UNIQUE : nudqzbdfnjzlnyffllgs (HERITAGE HOMMAGE - PRODUCTION).
 -- INTERDIT : pbgzyyqdbdrhgnkzmxyn (projet historique « heritage hommage »).
@@ -68,5 +68,5 @@ select '20261226130000' as version,
        (select count(*) from supabase_migrations.schema_migrations) as versions_enregistrees,
        case when not exists (select 1 from supabase_migrations.schema_migrations where version = '20261226130000')
              and (select count(*) from supabase_migrations.schema_migrations) = 98
-            then 'OK — retour arrière 2/4 effectué'
+            then 'OK — retour arrière 2/5 effectué'
             else 'ECHEC — prévenir le QG' end as verdict;

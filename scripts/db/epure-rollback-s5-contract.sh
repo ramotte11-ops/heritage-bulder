@@ -58,6 +58,8 @@ $PSQL -d postgres -c "create database $S5_BASE template $STANDINS_DB;" >/dev/nul
 for f in "$MIGRATIONS_DIR"/*.sql; do $PSQL -d $S5_BASE -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1; done
 # 13-B.02 redefines two of these functions on top of 13-L1: rollbacks run last
 # in, first out. Skipping it is refused and changes nothing (13-B.02.5).
+check "S5 base: the conflict code rolled back first, it rewrites functions of every later step" "0" \
+  "$($PSQL -d $S5_BASE -v ON_ERROR_STOP=1 -f "$REPO_ROOT/supabase/rollbacks/20261228090000_chef14_conflict_code.down.sql" >/dev/null 2>&1; echo $?)"
 check "S5 base: UX-H rolled back before 13-B.02, whose function it calls" "0" \
   "$($PSQL -d $S5_BASE -v ON_ERROR_STOP=1 -f "$REPO_ROOT/supabase/rollbacks/20261226130000_chef13_ux_h_artistic_confirmation.down.sql" >/dev/null 2>&1; echo $?)"
 check "S5 base: 13-B.02 rolled back first, no universe stored" "0" \

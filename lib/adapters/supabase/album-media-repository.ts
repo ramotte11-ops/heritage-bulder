@@ -4,6 +4,7 @@ import {
   MediaSecurityConflictError,
   MediaSecurityDeniedError,
 } from "@/lib/adapters/media-security-repository";
+import { isConflictCode } from "@/lib/adapters/supabase/conflict-code";
 
 /**
  * SERVER ONLY — service-role implementation of AlbumMediaRepository.
@@ -12,7 +13,7 @@ import {
 function rethrow(error: { code?: string; message?: string }): never {
   if (error.code === "PGRST202") throw new AlbumContractUnavailableError();
   if (error.code === "42501" || error.code === "23514") throw new MediaSecurityDeniedError();
-  if (error.code === "40001") throw new MediaSecurityConflictError();
+  if (isConflictCode(error.code)) throw new MediaSecurityConflictError();
   throw new Error(`Album media operation failed${error.code ? ` (${error.code})` : ""}.`);
 }
 

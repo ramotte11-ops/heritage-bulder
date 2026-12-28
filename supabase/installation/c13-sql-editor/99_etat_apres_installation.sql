@@ -3,7 +3,7 @@
 -- =====================================================================
 -- Ne modifie RIEN : une seule requête SELECT. Ne lit aucune donnée de
 -- famille : seulement des numéros de version, des comptages et le catalogue.
--- Attendu : uniquement des lignes OK (après les 4 étapes).
+-- Attendu : uniquement des lignes OK (après les 5 étapes).
 -- Une seule ligne ECHEC : STOP, copier le tableau et prévenir le QG.
 --
 -- Cible UNIQUE : nudqzbdfnjzlnyffllgs (HERITAGE HOMMAGE - PRODUCTION).
@@ -113,7 +113,8 @@ with attendu(version, nom, statut, empreinte) as (values
     ('20261226120000', 'chef13_b02_artistic_identity', 'installee', 'b2c5fdd5249675817274a950807a2485b6d50d882a1a14ab9a50604ff6b588b4'),
     ('20261226130000', 'chef13_ux_h_artistic_confirmation', 'installee', '5854a97c140ef6cf5ab8d8f201b31a7ea16bb6ccf69a581583c442ec385cf92e'),
     ('20261226140000', 'chef13_b06_life_story_limit', 'installee', '9cdee91bd04cdc549aa884f55530d48b2c6822e2e7961ef05a4805c941684a2d'),
-    ('20261227090000', 'chef13_b10_cultural_gestures', 'installee', '92edad7a60b38b18c4b9d616165b56b778d20674b6b068f080b53e192c18a97f')
+    ('20261227090000', 'chef13_b10_cultural_gestures', 'installee', '92edad7a60b38b18c4b9d616165b56b778d20674b6b068f080b53e192c18a97f'),
+    ('20261228090000', 'chef14_conflict_code', 'installee', 'aefb14853314705db28fd93e3a34e555f9f714ed4177252e428ae0e0ed0a7670')
 ),
 enregistre as (select version::text as version, name::text as name, statements from supabase_migrations.schema_migrations)
 select controle, attendu, constate, verdict from (
@@ -140,6 +141,9 @@ select controle, attendu, constate, verdict from (
   select 'E. info : gestes par nature', 'information',
          (select coalesce(string_agg(k || '=' || n, ', ' order by k), 'aucun') from (select kind k, count(*) n from public.symbolic_offerings group by 1) x), 'INFO'
   union all
+  select 'E. info : fonctions refusant en 40001 | en HA409 | empreinte des corps (dépôt, avant : 19|0|1cec1183 ; après : 0|22|ca8d35f1)', 'information',
+         (select count(*) filter (where prosrc like '%40001%') || '|' || count(*) filter (where prosrc like '%HA409%') || '|' || left(md5(string_agg(proname || md5(prosrc), ',' order by proname collate "C") filter (where proname <> 'commit_memorial_artistic_confirmation_v1')), 8) from pg_proc where pronamespace = 'public'::regnamespace and (prosrc like '%40001%' or prosrc like '%HA409%')), 'INFO'
+  union all
   select 'E. info : avis_snapshot_keys (réglage de l''offre gratuite)', 'information',
          (select coalesce(array_to_string(avis_snapshot_keys, ','), '(vide)') from public.memorial_access_settings limit 1), 'INFO'
   union all
@@ -157,8 +161,8 @@ select controle, attendu, constate, verdict from (
     from attendu a join supabase_migrations.schema_migrations h using (version)
    where a.empreinte is not null
   union all
-  select 'A. nombre de versions', '101', (select count(*)::text from enregistre),
-         case when (select count(*) from enregistre) = 101 then 'OK' else 'ECHEC' end
+  select 'A. nombre de versions', '102', (select count(*)::text from enregistre),
+         case when (select count(*) from enregistre) = 102 then 'OK' else 'ECHEC' end
   union all
   select 'A. colonnes de l''historique', 'version text, name text, statements text[]',
          (select string_agg(column_name || ' ' || data_type, ', ' order by column_name)
@@ -199,5 +203,9 @@ select controle, attendu, constate, verdict from (
   select 'C. objet ' || 'fonction public.symbolic_gesture_offered_v1(text,text)', 'present',
          case when to_regprocedure('public.symbolic_gesture_offered_v1(text,text)') is not null then 'present' else 'absent' end,
          case when (to_regprocedure('public.symbolic_gesture_offered_v1(text,text)') is not null) = true then 'OK' else 'ECHEC' end
+  union all
+  select 'C. objet ' || 'conflit annoncé en HA409 public.commit_memorial_draft_edit_v1', 'present',
+         case when exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_draft_edit_v1' and prosrc like '%HA409%') then 'present' else 'absent' end,
+         case when (exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_draft_edit_v1' and prosrc like '%HA409%')) = true then 'OK' else 'ECHEC' end
 ) t
 order by controle;

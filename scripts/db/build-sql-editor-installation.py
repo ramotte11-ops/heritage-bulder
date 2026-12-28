@@ -36,8 +36,8 @@ retour arrière : le retour arrière S2 garde le schéma (docs/s2-journal-premiu
 
 Administration V1 (Chef 12) : lot v1, notifications, surveillance et cadeaux.
 Finalisation S2 (Chef 10) : lot s2f, garde de restauration, après le lot v1.
-Univers artistiques (Chef 13) : lot c13, quatre migrations en UN SEUL fichier
-(tout ou rien), contrôles avant et après compris (`group_file`).
+Univers artistiques (Chef 13) et code de conflit (Chef 14) : lot c13, cinq
+migrations en UN SEUL fichier (tout ou rien), contrôles avant et après compris (`group_file`).
 
 Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f|c13]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
@@ -244,8 +244,8 @@ S2F_STEPS = [
 ]
 
 # QG-QUAL-01 (Chef 14) — univers artistiques du Chef 13 : 13-B.02, UX-H, 13-B.06,
-# 13-B.10. Point de départ attendu : 97 versions (lot s2f installé). Le nom donné
-# en quatrième position est celui des contrôles supabase/verifications/chef13_*.
+# 13-B.10, puis le code de conflit des écritures. Point de départ attendu : 97 versions (lot s2f installé). Le nom donné
+# en quatrième position est celui de ses contrôles dans supabase/verifications/.
 C13_STEPS = [
     ("20261226120000", "chef13_b02_artistic_identity",
      [("colonne", "public.memorials.artistic_universe",
@@ -269,6 +269,10 @@ C13_STEPS = [
      [("fonction", "public.symbolic_gesture_offered_v1(text,text)",
        "to_regprocedure('public.symbolic_gesture_offered_v1(text,text)') is not null")],
      [], "chef13_b10"),
+    ("20261228090000", "chef14_conflict_code",
+     [("conflit annoncé en HA409", "public.commit_memorial_draft_edit_v1",
+       "exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_draft_edit_v1' and prosrc like '%HA409%')")],
+     [], "chef14_conflits"),
 ]
 
 LOTS = {
@@ -836,7 +840,11 @@ def info_rows() -> str:
                  ("copies publiées (nombre)", "select count(*)::text from public.memorial_published_snapshots"),
                  ("gestes par nature",
                   "select coalesce(string_agg(k || '=' || n, ', ' order by k), 'aucun') from "
-                  "(select kind k, count(*) n from public.symbolic_offerings group by 1) x")]
+                  "(select kind k, count(*) n from public.symbolic_offerings group by 1) x"),
+                 ("fonctions refusant en 40001 | en HA409 | empreinte des corps (dépôt, avant : 19|0|1cec1183 ; après : 0|22|ca8d35f1)",
+                  "select count(*) filter (where prosrc like '%40001%') || '|' || count(*) filter (where prosrc like '%HA409%') || '|' || "
+                  "left(md5(string_agg(proname || md5(prosrc), ',' order by proname collate \"C\") filter (where proname <> 'commit_memorial_artistic_confirmation_v1')), 8) "
+                  "from pg_proc where pronamespace = 'public'::regnamespace and (prosrc like '%40001%' or prosrc like '%HA409%')")]
     elif LOT in ("s2", "v1"):
         items = [("hommages complets | gratuits",
                   "select count(*) filter (where access_level = 'complet') || '|' || count(*) filter (where access_level = 'avis') from public.memorials"),

@@ -82,8 +82,8 @@ Un build n'a jamais cet alias, même si la variable est posée ; `config/artisti
 - Validation qualifiée de la calligraphie arabe.
 - Recette Safari et appareils réels (iOS, Android, lecteur d'écran).
 - Migrations 13-B.02 puis UX-H impérativement appliquées, dans cet ordre, avant la mise en ligne du code.
-- PostgREST antérieur à 16 : les refus `40001` des fonctions existantes y sont rejoués sans fin. Antérieur à UX-H ; version
-  à vérifier en réception (`chef13-a-ux-h-confirmation-atomique.md`, § 2).
+- PostgREST antérieur à 16 : levée par la migration `20261228090000_chef14_conflict_code`
+  (`chef13-a-ux-h-confirmation-atomique.md`, § 2).
 - Recette intégrée dans l'environnement de réception.
 - Réception d'UX-G en production avant la fusion des HEROES culturels.
 - REST-ART-01 : identité artistique après restauration (Chefs 10 et 14).

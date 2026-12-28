@@ -79,14 +79,15 @@ famille voit pendant ce temps, ou de changer les placements validés. À arbitre
 | Destinataire | Réserve |
 |---|---|
 | Chefs 10 et 14 | **REST-ART-01** : identité artistique après une restauration. Prouvé localement par QG-QUAL-01 (`docs/s2-journal-premium.md` § 8.4) ; reste la lecture sur une vraie copie de la base |
-| Socle technique / QG | **PostgREST antérieur à 16** : les refus `40001` des fonctions historiques y sont rejoués sans fin. Lire la version réelle avant l'ouverture. UX-H (`HA409`) et la limite du Récit (`HD418`) n'y sont pas exposés. Mesuré par QG-QUAL-01 avec les vrais serveurs : 14.18 exécute 20 141 fois en 3 s, continue après le départ du visiteur, et trois refus bloquent même une simple lecture ; 16.0, 16.8 et 18.0 exécutent une seule fois et répondent en 3 ms. **Seuil : 16.0.** En dessous, mise à niveau du projet Supabase, sans développement. |
+| Socle technique / QG | **PostgREST antérieur à 16** : levée le 28 décembre 2026. Production en 14.18, qui rejoue sans fin un refus `40001`. Corrigé dans HERITAGE, sans mise à niveau de Supabase : migration n° 5, tous les conflits sortent en `HA409` (`docs/qg-qual-01-finalisation.md` § 8) |
 | Chef 13-A | UX-G à recevoir en production avant toute fusion des HERO culturels |
 | Chef 13-A | L'aperçu de l'étape Contributions n'est dessiné qu'en français, avec un message ailleurs : à arbitrer |
 | PO et relecteurs | Inscriptions du § 6 |
 
 ## 4. Migrations locales en attente
 
-Quatre migrations, absentes de `origin/main`, jamais appliquées à distance par ce chantier :
+Cinq migrations, jamais appliquées à distance par ce chantier. Les quatre premières viennent de 13-B, la cinquième de
+QG-QUAL-01 :
 
 | Ordre | Migration | Dépend de | Effet |
 |---|---|---|---|
@@ -94,6 +95,7 @@ Quatre migrations, absentes de `origin/main`, jamais appliquées à distance par
 | 2 | `20261226130000_chef13_ux_h_artistic_confirmation` | n° 1 (elle appelle sa fonction) | Identité et brouillon confirmés ensemble |
 | 3 | `20261226140000_chef13_b06_life_story_limit` | aucune des autres | 3 000 caractères par chapitre, `HD418` |
 | 4 | `20261227090000_chef13_b10_cultural_gestures` | n° 1 (elle lit l'univers publié) | Quatre gestes, catalogue par univers |
+| 5 | `20261228090000_chef14_conflict_code` | n° 1 (elle réécrit aussi ses fonctions) | Un conflit est annoncé une fois (`HA409`), jamais rejoué |
 
 `origin/main` contient aussi des migrations d'autres chefs, dont
 `20261226090000_chef10_s2_recovery_guard`. Leur état à distance n'est pas connu ici : le
@@ -107,17 +109,17 @@ relever d'abord, sans les appliquer au titre de cette mission.
    Aucun trafic d'écriture pendant l'application.
 2. **Installation regroupée (voie normale).** Trois collages dans le SQL Editor, dossier
    `supabase/installation/c13-sql-editor/` : `00_etat_avant_installation.sql` (aucun
-   `ECHEC`), `01_installation_groupee.sql` (attendu : quatre lignes `OK`),
+   `ECHEC`), `01_installation_groupee.sql` (attendu : cinq lignes `OK`),
    `99_etat_apres_installation.sql` (aucun `ECHEC`). Le second vérifie l'empreinte des
-   douze textes, suspend les écritures, exécute contrôles et migrations, inscrit les quatre
+   quinze textes, suspend les écritures, exécute contrôles et migrations, inscrit les cinq
    versions et compare toutes les lignes existantes avant et après. Un seul refus annule
    tout. « Un enregistrement était en cours » : relancer. Ensuite,
    `02_lecture_recette.sql` donne en une lecture l'état de la base, de chaque hommage,
    des paiements, des clés et du journal. Banc : `scripts/db/test-c13-sql-editor-installation.sh`.
 
-   À défaut, **pour chaque migration, dans l'ordre 1 à 4** : `chef13_<nom>_preflight.sql`, zéro
-   `ECHEC` ; la migration ; `chef13_<nom>_postflight.sql`, zéro `ECHEC`. Noms : `b02`,
-   `ux_h`, `b06`, `b10` (`supabase/verifications/`). Au premier `ECHEC`, arrêt.
+   À défaut, **pour chaque migration, dans l'ordre 1 à 5** : `<nom>_preflight.sql`, zéro
+   `ECHEC` ; la migration ; `<nom>_postflight.sql`, zéro `ECHEC`. Noms : `chef13_b02`,
+   `chef13_ux_h`, `chef13_b06`, `chef13_b10`, `chef14_conflits` (`supabase/verifications/`). Au premier `ECHEC`, arrêt.
 3. **Le code ensuite, jamais avant.** Le code antérieur fonctionne sur la base migrée ;
    le code nouveau ne fonctionne pas sur l'ancienne base.
 4. **Recette réelle** du § 7, avec les univers toujours fermés à la vente.

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 #
 # HERITAGE HOMMAGE — QG-QUAL-01 (Chef 14) : essai local de l'installation
-# groupée « SQL Editor » des quatre migrations du Chef 13 (univers artistiques).
+# groupée « SQL Editor » des quatre migrations du Chef 13 (univers artistiques)
+# et de celle du code de conflit (Chef 14).
 #
 # PostgreSQL local jetable, sans réseau ni projet Supabase. Chaque fichier est
 # envoyé en UNE requête, comme le fait l'éditeur. Prouve : fichiers à jour ;
 # refus sans aucune écriture (ordre, texte altéré, contrôle en échec au milieu,
-# enregistrement en cours) ; installation 97 -> 101 en un seul envoi ; schéma et
+# enregistrement en cours) ; installation 97 -> 102 en un seul envoi ; schéma et
 # droits identiques à psql -f ; hommages, brouillons, copies publiées, droits,
 # gestes existants intacts ; usage après installation ; retours arrière et leurs
 # refus ; réinstallation.
@@ -36,12 +37,12 @@ check() {
   else FAIL=$((FAIL + 1)); echo "  [FAIL] $1"; echo "         attendu : $2"; echo "         constaté : $3"; fi
 }
 FIRST=20261226120000
-STEPS="20261226120000 20261226130000 20261226140000 20261227090000"
+STEPS="20261226120000 20261226130000 20261226140000 20261227090000 20261228090000"
 
 echo "== 0. Fichiers générés, empreintes et base au niveau attendu (97 versions)"
 check "build-sql-editor-installation.py --check" "0" "$(python3 -I "$ROOT/scripts/db/build-sql-editor-installation.py" --check >/dev/null 2>&1; echo $?)"
-# Empreintes reçues par la PO avec les missions 13-B et UX-H.
-check "empreintes SHA-256 des quatre migrations" "b2c5fdd5249675817274a950807a2485b6d50d882a1a14ab9a50604ff6b588b4 5854a97c140ef6cf5ab8d8f201b31a7ea16bb6ccf69a581583c442ec385cf92e 9cdee91bd04cdc549aa884f55530d48b2c6822e2e7961ef05a4805c941684a2d 92edad7a60b38b18c4b9d616165b56b778d20674b6b068f080b53e192c18a97f" \
+# Empreintes reçues par la PO avec les missions 13-B, UX-H et QG-QUAL-01.
+check "empreintes SHA-256 des cinq migrations" "b2c5fdd5249675817274a950807a2485b6d50d882a1a14ab9a50604ff6b588b4 5854a97c140ef6cf5ab8d8f201b31a7ea16bb6ccf69a581583c442ec385cf92e 9cdee91bd04cdc549aa884f55530d48b2c6822e2e7961ef05a4805c941684a2d 92edad7a60b38b18c4b9d616165b56b778d20674b6b068f080b53e192c18a97f aefb14853314705db28fd93e3a34e555f9f714ed4177252e428ae0e0ed0a7670" \
   "$(for v in $STEPS; do sha256sum "$MIG"/${v}_*.sql | cut -d' ' -f1; done | xargs)"
 "$PGB/initdb" -D "$WORK/data" -U postgres --auth=trust >/dev/null
 "$PGB/pg_ctl" -D "$WORK/data" -o "-c listen_addresses='' -k $SOCK" -l "$WORK/log" -w start >/dev/null
@@ -120,10 +121,10 @@ i = [n for n, l in enumerate(lines) if re.fullmatch(r"[A-Za-z0-9+/=]{76}", l)][-
 lines[i] = lines[i][:10] + ("A" if lines[i][10] != "A" else "B") + lines[i][11:]
 open(sys.argv[2], "w", encoding="utf-8", newline="").write("\n".join(lines))
 PY
-check "dernier texte altéré : STOP avant la première migration" "1" "$(run ed "$WORK/altere.sql" | grep -c 'STOP \[texte 12\] : altéré' || true)"
+check "dernier texte altéré : STOP avant la première migration" "1" "$(run ed "$WORK/altere.sql" | grep -c 'STOP \[texte 15\] : altéré' || true)"
 sed 's/$/\r/' "$(F '01_*')" > "$WORK/crlf.sql"
 clone crlf base97
-check "fins de ligne Windows : acceptées, 4 OK" "4" "$(run crlf "$WORK/crlf.sql" | grep -c 'OK — étape' || true)"
+check "fins de ligne Windows : acceptées, 5 OK" "5" "$(run crlf "$WORK/crlf.sql" | grep -c 'OK — étape' || true)"
 $P -d ed -c "delete from supabase_migrations.schema_migrations where version = '20261226090000';"
 check "base au mauvais niveau : STOP ordre" "1" "$(run ed "$(F '01_*')" | grep -c 'ordre non respecté' || true)"
 $P -d ed -c "insert into supabase_migrations.schema_migrations (version, name) values ('20261226090000', 'chef10_s2_recovery_guard');"
@@ -141,12 +142,13 @@ wait $!
 check "rien n'a changé après les refus" "$SAME" "$(unchanged)"
 
 echo "== 2. Installation en un seul envoi"
-check "installation groupée : 4 lignes OK" "4" "$(run ed "$(F '01_*')" | grep -c 'OK — étape ./4 installée' || true)"
+check "installation groupée : 5 lignes OK" "5" "$(run ed "$(F '01_*')" | grep -c 'OK — étape ./5 installée' || true)"
 check "relancée : STOP déjà installée" "1" "$(run ed "$(F '01_*')" | grep -c 'DÉJÀ INSTALLÉE' || true)"
-check "historique final" "101|20261227090000" "$(hist ed)"
+check "historique final" "102|20261228090000" "$(hist ed)"
 check "99_etat_apres : aucun ECHEC" "0" "$(state ed "$(F '99_*')" | cut -d'|' -f2)"
 check "02_lecture_recette : aucun ECHEC, trois hommages lus, rien écrit" "0|3|$D0" "$(state ed "$(F '02_*')" | cut -d'|' -f2)|$(rows ed "$(F '02_*')" | grep -c '^1\. hommages|' || true)|$(data ed)"
-check "postflights UX-H, Récit, gestes : aucun ECHEC" "0|0|0" "$(for k in ux_h b06 b10; do state ed "$VER/chef13_${k}_postflight.sql" | cut -d'|' -f2; done | xargs | tr ' ' '|')"
+# Celui d'UX-H est joué pendant l'installation : il compare une fonction que la cinquième migration réécrit ensuite.
+check "postflights Récit, gestes, conflits : aucun ECHEC" "0|0|0" "$(for k in chef13_b06 chef13_b10 chef14_conflits; do state ed "$VER/${k}_postflight.sql" | cut -d'|' -f2; done | xargs | tr ' ' '|')"
 check "hommages, brouillons, copies publiées, droits, gestes, messages : intacts" "$D0" "$(data ed)"
 check "aucun univers attribué d'office" "0|0" "$(q ed "select (select count(*) from memorials where artistic_universe is not null) || '|' || (select count(*) from memorial_published_snapshots where artistic_universe is not null)")"
 clone ref base97
@@ -163,9 +165,15 @@ check "la page publique existante se lit, sans univers" "intemporel|dark|-" "$(q
 check "un geste du catalogue universel est reçu, un geste culturel refusé hors de son univers" "recorded|refused|0" \
   "$(q usage "$SR select outcome from record_symbolic_offering_v1('essai-intemporel', 'bougie', gen_random_uuid())")|$(q usage "$SR select outcome from record_symbolic_offering_v1('essai-intemporel', 'pierre', gen_random_uuid())")|$(q usage "select count(*) from symbolic_offerings where kind = 'pierre'")"
 
-echo "== 4. Retours arrière 4 → 1, refus et réinstallation"
+DRAFT="$SR select e.revision from b, commit_memorial_draft_edit_v1(m, o, r + %s, 'draft', null, '{\"hero\":{\"displayName\":\"Essai\"}}', 'content.saved', array['content.hero.displayName']) e;"
+q usage "create table public.b as select m.id m, m.owner_id o, d.revision r from memorials m join memorial_drafts d on d.memorial_id = m.id where m.status = 'draft' limit 1; grant select on public.b to service_role;" >/dev/null
+check "un brouillon à jour s'enregistre, un brouillon périmé est refusé en HA409" "1|HA409" \
+  "$(q usage "$(printf "$DRAFT" 0)" | grep -c '^[0-9]' || true)|$(q usage "$(printf "$DRAFT" 7)" | grep -o 'HA409' | head -1)"
+
+echo "== 4. Retours arrière 5 → 1, refus et réinstallation"
 check "R1 avant les autres : STOP" "1" "$(run ed "$(F 'R1_*')" | grep -c 'migration plus récente' || true)"
 clone univers ed
+run univers "$(F 'R5_*')" >/dev/null
 $P -d univers -c "set session_replication_role = replica; update memorials set artistic_universe = 'juif' where slug = 'essai-epure';
   insert into symbolic_offerings (memorial_id, kind, idempotency_key) select id, 'pierre', gen_random_uuid() from memorials where slug = 'essai-epure';" >/dev/null
 B4="$(run univers "$(F 'R4_*')" | grep -ci 'error' || true)"
@@ -173,12 +181,12 @@ $P -d univers -c "set session_replication_role = replica; delete from symbolic_o
 for n in 4 3 2; do run univers "$(F "R${n}_*")" >/dev/null; done
 check "geste culturel reçu : R4 refusé ; univers enregistré : R1 refusé ; rien de perdu" "1|1|98|20261226120000|juif" \
   "$B4|$(run univers "$(F 'R1_*')" | grep -ci 'error' || true)|$(hist univers)|$(q univers "select artistic_universe from memorials where slug = 'essai-epure'")"
-for n in 4 3 2 1; do check "R$n : verdict OK" "1" "$(run ed "$(F "R${n}_*")" | grep -c "OK — retour arrière $n/4" || true)"; done
+for n in 5 4 3 2 1; do check "R$n : verdict OK" "1" "$(run ed "$(F "R${n}_*")" | grep -c "OK — retour arrière $n/5" || true)"; done
 # Seule trace : le commentaire documentaire de read_public_memorial_v1, que la
 # migration remplace par sa nouvelle définition (aucun effet sur le produit).
 check "retour à 97 versions : schéma, droits et données d'origine (commentaires exclus)" "same|97|20261226090000|$D0" \
   "$(diff <(schema base97 --no-comments) <(schema ed --no-comments) >/dev/null && echo same || echo DIFF)|$(hist ed)|$(data ed)"
-check "réinstallation : 4 OK, schéma identique, données intactes" "4|101|20261227090000|identique|$D0" \
+check "réinstallation : 5 OK, schéma identique, données intactes" "5|102|20261228090000|identique|$D0" \
   "$(run ed "$(F '01_*')" | grep -c 'OK — étape' || true)|$(hist ed)|$(diff <(schema ref) <(schema ed) >/dev/null && echo identique || echo DIFFERENT)|$(data ed)"
 
 echo ""

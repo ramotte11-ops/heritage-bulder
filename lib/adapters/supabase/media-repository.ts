@@ -10,6 +10,7 @@ import {
   MediaSecurityDeniedError,
   MediaStorageBudgetReachedError,
 } from "@/lib/adapters/media-security-repository";
+import { isConflictCode } from "@/lib/adapters/supabase/conflict-code";
 
 /**
  * SERVER ONLY. Reads and writes `media` with the service-role client
@@ -68,7 +69,7 @@ function throwMutationError(error: { code?: string }): never {
   if (error.code === "HD415") throw new MediaCapacityBusyError();
   if (error.code === "HD416") throw new MediaPreparedTooLargeError();
   if (error.code === "42501" || error.code === "23514") throw new MediaSecurityDeniedError();
-  if (error.code === "40001") throw new MediaSecurityConflictError();
+  if (isConflictCode(error.code)) throw new MediaSecurityConflictError();
   throw error;
 }
 

@@ -20,7 +20,7 @@
 //
 // Mission 04-K : l'écriture (commit_memorial_draft_edit_v1) vérifie la
 // révision attendue comme la vraie fonction : une révision périmée est
-// refusée avec le code 40001.
+// refusée avec le code HA409.
 //
 // Usage : node scripts/perf/supabase-stub.mjs <fixture.json> <journal.jsonl> [port]
 
@@ -120,7 +120,7 @@ function respond(method, path, accept, body) {
         // malformed body: treated as a stale revision below
       }
       if (args.p_expected_revision !== revision) {
-        return { status: 409, payload: { code: "40001", message: "memorial draft changed" } };
+        return { status: 409, payload: { code: "HA409", message: "memorial draft changed" } };
       }
       content = args.p_content ?? content;
       revision += 1;

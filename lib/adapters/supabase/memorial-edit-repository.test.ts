@@ -91,10 +91,10 @@ describe("SupabaseMemorialEditRepository atomic commits", () => {
     });
   });
 
-  it("turns SQLSTATE 40001 into a detectable conflict without retrying", async () => {
+  it.each(["HA409", "40001"])("turns SQLSTATE %s into a detectable conflict without retrying", async (code) => {
     const single = vi.fn().mockResolvedValue({
       data: null,
-      error: { code: "40001", message: "memorial draft changed" },
+      error: { code, message: "memorial draft changed" },
     });
     const rpc = vi.fn().mockReturnValue({ single });
     const repository = new SupabaseMemorialEditRepository({} as SupabaseClient, { rpc } as unknown as SupabaseClient);
