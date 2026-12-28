@@ -10,7 +10,8 @@ import type { CulturalInscription, HeroEpureComposition, HeroIntemporelCompositi
  * verse is the PO's calligraphy (`image1-4.png`), vectorised once and shared by
  * the four Heroes. The source file is cropped at the bottom: the final
  * kasratan (رَحِيمٍ) is cut there, and was completed with the intact kasratan of
- * the same drawing (رَبٍّ). `validated` stays false until the PO accepts it.
+ * the same drawing (رَبٍّ). Accepted by the PO on 28 December 2026
+ * (docs/qg-qual-01-finalisation.md § 7).
  */
 const YASIN_36_58: CulturalInscription = {
   src: DECOR_FINGERPRINTS.musulmanInscription.src,
@@ -18,7 +19,7 @@ const YASIN_36_58: CulturalInscription = {
   lang: "ar",
   source: "Coran, sourate Yâ-Sîn (36), verset 58",
   size: { width: 2077.7, height: 375.7 },
-  validated: false,
+  validated: true,
 };
 
 export const HERO_INTEMPOREL_MUSULMAN: HeroIntemporelComposition = {

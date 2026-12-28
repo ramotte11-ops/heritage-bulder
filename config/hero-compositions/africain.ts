@@ -5,7 +5,7 @@ import type { CulturalInscription } from "./types";
 /**
  * 13-B.03 — « africain ». The PO's own lettering, vectorised.
  *
- * `validated` stays false until a qualified reader accepts the inscription.
+ * Accepted by the PO on 28 December 2026 (docs/qg-qual-01-finalisation.md § 7).
  */
 const UBUNTU: CulturalInscription = {
   src: DECOR_FINGERPRINTS.africainInscription.src,
@@ -13,7 +13,7 @@ const UBUNTU: CulturalInscription = {
   lang: "zu",
   source: "Notion des langues nguni (zoulou, xhosa) : l’humanité partagée",
   size: { width: 1245, height: 511 },
-  validated: false,
+  validated: true,
 };
 
 export const HERO_INTEMPOREL_AFRICAIN = intemporelOf("africain", {

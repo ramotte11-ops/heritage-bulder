@@ -6,7 +6,7 @@ import type { CulturalInscription } from "./types";
  * 13-B.03 — « indien ». Typeset from the exact Sanskrit text: the mock-ups
  * carry a stray mark under the letters.
  *
- * `validated` stays false until a qualified reader accepts the inscription.
+ * Accepted by the PO on 28 December 2026 (docs/qg-qual-01-finalisation.md § 7).
  */
 const OM_SHANTIH: CulturalInscription = {
   src: DECOR_FINGERPRINTS.indienInscription.src,
@@ -14,7 +14,7 @@ const OM_SHANTIH: CulturalInscription = {
   lang: "sa",
   source: "Invocation sanskrite de paix (« Om, paix »)",
   size: { width: 1055.7, height: 325 },
-  validated: false,
+  validated: true,
 };
 
 export const HERO_INTEMPOREL_INDIEN = intemporelOf("indien", {

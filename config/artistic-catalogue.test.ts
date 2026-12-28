@@ -27,7 +27,7 @@ const file = (src: string) => join(process.cwd(), "public", src);
  * goes here, `stage: "qualified"` on its two identities in the catalogue, and
  * `validated: true` on its inscription in `config/hero-compositions/`.
  */
-const OPEN_UNIVERSES: readonly UniverseId[] = ["universel"];
+const OPEN_UNIVERSES: readonly UniverseId[] = ["universel", "musulman", "chretien", "juif", "indien", "africain"];
 
 describe("13-B.01 — artistic catalogue", () => {
   it("covers the V1 target once: 2 collections × 6 universes", () => {

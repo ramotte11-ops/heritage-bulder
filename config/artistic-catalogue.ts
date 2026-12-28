@@ -132,7 +132,7 @@ const RESOURCES: Readonly<
     },
   },
   "intemporel-musulman": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "intemporel-musulman",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.musulmanIntemporelCardAvif.src,
@@ -141,7 +141,7 @@ const RESOURCES: Readonly<
     },
   },
   "epure-musulman": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "epure-musulman",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.musulmanEpureCardAvif.src,
@@ -150,7 +150,7 @@ const RESOURCES: Readonly<
     },
   },
   "intemporel-chretien": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "intemporel-chretien",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.chretienIntemporelCardAvif.src,
@@ -159,7 +159,7 @@ const RESOURCES: Readonly<
     },
   },
   "epure-chretien": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "epure-chretien",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.chretienEpureCardAvif.src,
@@ -168,7 +168,7 @@ const RESOURCES: Readonly<
     },
   },
   "intemporel-juif": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "intemporel-juif",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.juifIntemporelCardAvif.src,
@@ -177,7 +177,7 @@ const RESOURCES: Readonly<
     },
   },
   "epure-juif": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "epure-juif",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.juifEpureCardAvif.src,
@@ -186,7 +186,7 @@ const RESOURCES: Readonly<
     },
   },
   "intemporel-indien": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "intemporel-indien",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.indienIntemporelCardAvif.src,
@@ -195,7 +195,7 @@ const RESOURCES: Readonly<
     },
   },
   "epure-indien": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "epure-indien",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.indienEpureCardAvif.src,
@@ -204,7 +204,7 @@ const RESOURCES: Readonly<
     },
   },
   "intemporel-africain": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "intemporel-africain",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.africainIntemporelCardAvif.src,
@@ -213,7 +213,7 @@ const RESOURCES: Readonly<
     },
   },
   "epure-africain": {
-    stage: "pilot",
+    stage: "qualified",
     heroComposition: "epure-africain",
     thumbnail: {
       avif: DECOR_FINGERPRINTS.africainEpureCardAvif.src,

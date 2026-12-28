@@ -6,7 +6,7 @@ import type { CulturalInscription } from "./types";
  * 13-B.03 — « juif ». The mock-ups' inscription is misspelt and only suits a man;
  * this formula agrees with every tribute. Gendered variants: docs/chef13-b03.
  *
- * `validated` stays false until a qualified reader accepts the inscription.
+ * Accepted by the PO on 28 December 2026 (docs/qg-qual-01-finalisation.md § 7).
  */
 const LEZEKHER_OLAM: CulturalInscription = {
   src: DECOR_FINGERPRINTS.juifInscription.src,
@@ -14,7 +14,7 @@ const LEZEKHER_OLAM: CulturalInscription = {
   lang: "he",
   source: "Psaume 112, verset 6 : « en souvenir éternel »",
   size: { width: 1095.6, height: 372.1 },
-  validated: false,
+  validated: true,
 };
 
 export const HERO_INTEMPOREL_JUIF = intemporelOf("juif", {

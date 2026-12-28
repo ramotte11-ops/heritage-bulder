@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createGuestDraftV3, createPreparedGuestDraftPhoto, updateGuestDraftV3, type GuestDraftPhotoAsset, type GuestDraftV3 } from "./guest-draft-v3";
 import type { GuestDraftV3PhotoWriteResult, GuestDraftV3WriteResult } from "./guest-draft-v3-store";
 import {
@@ -19,6 +19,18 @@ import {
 } from "./guest-hero-media";
 import { resolveGuestBuilderStage } from "./guest-builder-runtime";
 import { readGuidedFlowState } from "@/lib/builder/guided-flow/hero-step";
+
+// The refusals are proven on closed universes, whichever ones the PO has opened
+// since (`config/artistic-catalogue.test.ts` holds that decision).
+const opened = vi.hoisted(() => ({ universes: ["universel"] as string[] }));
+vi.mock("@/config/artistic-catalogue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/config/artistic-catalogue")>();
+  return {
+    ...real,
+    isOpenToFamilies: (identity: import("@/config/artistic-catalogue").ArtisticIdentity) =>
+      opened.universes.includes(identity.universe) && identity.stage !== "planned",
+  };
+});
 
 const T0 = "2026-10-26T10:00:00.000Z";
 const T1 = "2026-10-26T10:01:00.000Z";
@@ -406,5 +418,16 @@ describe("UX-H — confirmGuestArtisticTrial", () => {
       await expect(confirmGuestArtisticTrial(h.options(), request({ choice: { ...EPURE, artisticUniverse } }), 3)).rejects.toMatchObject({ reason: "artistic_identity_unavailable" });
     }
     expect(h.draft().revision).toBe(3);
+  });
+
+  it("keeps an opened universe on the browser draft", async () => {
+    opened.universes = ["universel", "musulman"];
+    try {
+      const { h, request } = await framed();
+      await expect(confirmGuestArtisticTrial(h.options(), request({ choice: { ...EPURE, artisticUniverse: "musulman" } }), 3)).resolves.toMatchObject({ status: "saved" });
+      expect(h.draft().artisticUniverse).toBe("musulman");
+    } finally {
+      opened.universes = ["universel"];
+    }
   });
 });

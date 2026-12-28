@@ -5,7 +5,7 @@ import type { CulturalInscription } from "./types";
 /**
  * 13-B.03 — « chrétien ». The PO's own lettering, vectorised.
  *
- * `validated` stays false until a qualified reader accepts the inscription.
+ * Accepted by the PO on 28 December 2026 (docs/qg-qual-01-finalisation.md § 7).
  */
 const PAX_TECUM: CulturalInscription = {
   src: DECOR_FINGERPRINTS.chretienInscription.src,
@@ -13,7 +13,7 @@ const PAX_TECUM: CulturalInscription = {
   lang: "la",
   source: "Salutation liturgique latine : « La paix soit avec toi »",
   size: { width: 1480.5, height: 518 },
-  validated: false,
+  validated: true,
 };
 
 export const HERO_INTEMPOREL_CHRETIEN = intemporelOf("chretien", {

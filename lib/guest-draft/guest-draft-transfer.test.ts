@@ -21,6 +21,18 @@ import {
   transferableDraft,
 } from "./guest-transfer-test-fixtures";
 
+// The refusals are proven on closed universes, whichever ones the PO has opened
+// since (`config/artistic-catalogue.test.ts` holds that decision).
+const opened = vi.hoisted(() => ({ universes: ["universel"] as string[] }));
+vi.mock("@/config/artistic-catalogue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/config/artistic-catalogue")>();
+  return {
+    ...real,
+    isOpenToFamilies: (identity: import("@/config/artistic-catalogue").ArtisticIdentity) =>
+      opened.universes.includes(identity.universe) && identity.stage !== "planned",
+  };
+});
+
 const OWNER_ID = "22222222-2222-4222-8222-222222222222";
 const MEMORIAL_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -297,6 +309,18 @@ describe("13-B.02 — the artistic universe of a guest draft", () => {
     const result = await startGuestDraftTransfer({ ownerRepository: ownerRepository(), transferRepository: repo }, VERIFIED, { ...realGuestBuilderDraft(), skinId: "epure", artisticUniverse });
     expect(["refused", "invalid_draft"]).toContain(result.status);
     expect(repo.begin).not.toHaveBeenCalled();
+  });
+
+  it("an opened universe follows the draft into the account", async () => {
+    opened.universes = ["universel", "musulman"];
+    try {
+      const repo = transferRepository();
+      const result = await startGuestDraftTransfer({ ownerRepository: ownerRepository(), transferRepository: repo }, VERIFIED, { ...realGuestBuilderDraft(), skinId: "epure", artisticUniverse: "musulman" });
+      expect(result.status).toBe("ready");
+      expect(repo.begin).toHaveBeenCalledWith(expect.objectContaining({ artisticUniverse: "musulman" }));
+    } finally {
+      opened.universes = ["universel"];
+    }
   });
 });
 
