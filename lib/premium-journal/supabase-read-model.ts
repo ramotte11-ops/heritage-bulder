@@ -51,11 +51,12 @@ export function supabasePremiumReadModel(client: Pick<SupabaseClient, "from" | "
       });
     },
 
-    async completeMemorials(since, after, limit) {
+    async completeMemorials(since, after, limit, until) {
       let q = client.from("memorials").select("id, first_published_at, complete_started_at, complete_until")
         // Registre des suppressions : l'échéance d'un hommage supprimé définitivement n'est jamais journalisée.
         .not("complete_started_at", "is", null).is("permanently_deleted_at", null);
       if (since) q = q.gte("complete_started_at", since);
+      if (until) q = q.lt("complete_started_at", until);
       if (after) q = q.gt("id", after);
       return (await rows(q.order("id").limit(limit))).map((r) => ({ id: String(r.id), term: termOf(r)! }));
     },

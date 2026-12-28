@@ -33,9 +33,11 @@ import { VideoStep } from "@/components/builder/VideoStep";
 import { updateContributionCategories } from "@/lib/memorial/contributions/family-contribution-actions";
 import { GuidedFlowPause } from "@/components/builder/GuidedFlowPause";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
+import type { StyleStudioPort } from "@/components/builder/style/style-studio-context";
 import { FirstSaveNotice } from "@/components/builder/FirstSaveNotice";
 import { isPreviewUnlocked } from "@/lib/builder/guided-flow/preview-lock";
 import { resolveSkinRuntime } from "@/lib/memorial/skin-runtime";
+import { collectionChoicesKeepingUniverse, offeredArtisticIdentities } from "@/lib/memorial/artistic-choices";
 import { builderCollectionChoices } from "@/lib/memorial/collection-access";
 import { resolveSectionRenderer } from "@/config/memorial-section-renderers";
 import {
@@ -86,11 +88,12 @@ import {
   retireGalleryPhotoAction,
   declareGalleryReplacementAction,
 } from "./gallery-media-actions";
+import { confirmArtisticTrialAction, loadArtisticTrialAction } from "./artistic-trial-actions";
 import { saveSkinAction, saveSkinVariantAction } from "./hero-reveal-actions";
 import { loadMemorialComparisonAction } from "./comparison-actions";
 import { saveSectionVisibilityAction } from "./visibility-actions";
 import { composeMemorial } from "@/lib/memorial/composition/compose-memorial";
-import { offersAmbianceChoice } from "@/config/skins";
+import { isStoredUniverse, offersStoredAmbianceChoice, shownAmbiance } from "@/config/artistic-catalogue";
 import { hasUnpublishedChanges } from "@/lib/memorial/unpublished-changes";
 import { resolveStepStates } from "@/lib/builder/guided-flow/step-states";
 import { resolveTributeStage } from "@/lib/builder/guided-flow/tribute-stage";
@@ -445,8 +448,10 @@ export default async function BuilderMemorialPage({
   // welcome and the end of the path, which propose to publish them (UX-F).
   const readUnpublishedChanges = async () =>
     status === "published" && (await hasUnpublishedChanges(access.memorialId, access.ownerId)) === true;
-  const memorialSkinVariant = resumed.memorial.skinVariant;
   const memorialSkinId = resumed.memorial.skin;
+  // 13-B.02 — the ambiance shown: a cultural identity's own, else the stored one.
+  const memorialUniverse = resumed.memorial.artisticUniverse ?? null;
+  const memorialSkinVariant = shownAmbiance(memorialSkinId, memorialUniverse, resumed.memorial.skinVariant);
   const saveVisibility = saveSectionVisibilityAction.bind(null, access.memorialId);
   const memorialSkin = resolveSkinRuntime(resumed.memorial.skin);
   const heroRendererExists =
@@ -469,7 +474,7 @@ export default async function BuilderMemorialPage({
   const builderPath = `/builder/${access.memorialId}`;
   // 13-L2-D — the actor whose collections are offered (server-side decision).
   const collectionActor = { ownerId: access.ownerId };
-  const offeredCollections = builderCollectionChoices(memorialSkinId, collectionActor);
+  const offeredCollections = collectionChoicesKeepingUniverse(memorialSkinId, memorialUniverse, collectionActor);
   // 13-L2-E — the private Preview's comparisons: one per OTHER collection
   // offered, read-only, bound to the AUTHORIZED id and that collection.
   const otherCollections = offeredCollections.length > 1 ? offeredCollections.filter((id) => id !== memorialSkinId) : [];
@@ -484,6 +489,19 @@ export default async function BuilderMemorialPage({
   // (the explicit confirmation, or « Annuler », still decides).
   const adoptedCollection =
     fromPreview && query.etape === "reveal" ? otherCollections.find((id) => id === query.collection) : undefined;
+
+  // UX-H — the universes and creations open to this family, decided here.
+  const styleStudio: Omit<StyleStudioPort, "menu"> = {
+    tributeKey: access.memorialId,
+    offered: offeredArtisticIdentities(memorialSkinId, collectionActor).map(({ id }) => id),
+    stored: {
+      skin: memorialSkinId,
+      artisticUniverse: isStoredUniverse(memorialUniverse) ? memorialUniverse : null,
+      skinVariant: resumed.memorial.skinVariant,
+    },
+    load: loadArtisticTrialAction.bind(null, access.memorialId),
+    confirm: confirmArtisticTrialAction.bind(null, access.memorialId),
+  };
 
   function previewAvailable(content: MemorialContent): boolean {
     if (memorialLanguage === null || !heroRendererExists) return false;
@@ -525,6 +543,15 @@ export default async function BuilderMemorialPage({
         videoHosting={loadVideoHosting}
         albumLots={loadAlbumLots}
         footer={firstSaveNotice}
+        style={
+          journeyContent === null
+            ? null
+            : {
+                ...styleStudio,
+                // T08 itself offers the gallery, under its own Hero.
+                menu: previewAvailable(journeyContent) && journeySnapshot?.revising !== "reveal",
+              }
+        }
         draftRevision={initialDraft.revision ?? 0}
         draftContent={journeyContent ?? initialDraft.content}
         journey={
@@ -534,7 +561,7 @@ export default async function BuilderMemorialPage({
                 snapshot: {
                   ...journeySnapshot,
                   states: resolveStepStates(journeyContent, { locks: journeyLocks }),
-                  ambianceChoice: offersAmbianceChoice(memorialSkinId),
+                  ambianceChoice: offersStoredAmbianceChoice(memorialSkinId, memorialUniverse),
                   // Elsewhere, the changes to publish are not read.
                   ...(unpublishedChanges === null
                     ? {}
@@ -688,8 +715,9 @@ export default async function BuilderMemorialPage({
               content={content}
               photo={revealStepData}
               initialSkinVariant={resumed.memorial.skinVariant}
-              collections={builderCollectionChoices(resumed.memorial.skin, { ownerId: access.ownerId })}
+              collections={offeredCollections}
               initialSkin={resumed.memorial.skin}
+              initialUniverse={memorialUniverse}
               initialChoice={adoptedCollection}
               persist={saveDraftAction.bind(null, access.memorialId)}
               saveSkinVariant={saveSkinVariantAction.bind(
@@ -730,7 +758,8 @@ export default async function BuilderMemorialPage({
               language={language}
               content={content}
               skin={resumed.memorial.skin}
-              skinVariant={resumed.memorial.skinVariant}
+              skinVariant={memorialSkinVariant}
+              artisticUniverse={memorialUniverse}
               persist={saveDraftAction.bind(null, access.memorialId)}
             />
           ),
@@ -846,7 +875,9 @@ export default async function BuilderMemorialPage({
               key={key}
               language={language}
               content={content}
-              skinVariant={resumed.memorial.skinVariant ?? "light"}
+              skinVariant={memorialSkinVariant ?? "light"}
+              skin={memorialSkinId}
+              artisticUniverse={memorialUniverse}
               persist={saveDraftAction.bind(null, access.memorialId)}
               applyCategoriesNow={updateContributionCategories.bind(null, access.memorialId)}
             />
@@ -865,6 +896,8 @@ export default async function BuilderMemorialPage({
               key={key}
               language={language}
               content={content}
+              skin={memorialSkinId}
+              artisticUniverse={memorialUniverse}
               persist={saveDraftAction.bind(null, access.memorialId)}
               hosting={{
                 load: loadVideoHostingAction.bind(null, access.memorialId),

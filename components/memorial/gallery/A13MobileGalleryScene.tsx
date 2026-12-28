@@ -22,7 +22,9 @@ import { DynamicPolaroid } from "./DynamicPolaroid";
 import type { PolaroidPhotoVariant } from "./PolaroidPhoto";
 import styles from "./A13MobileGalleryScene.module.css";
 import { GALLERY_EPURE_BACKGROUNDS, GALLERY_EPURE_MOBILE_BOTTOM_CONTINUATION, GALLERY_EPURE_MOBILE_SEPARATOR_ART } from "@/config/gallery-epure-v1";
-import { a13CollectionAttr, useA13Collection } from "./a13-collection";
+import { a13CollectionAttr, useA13Collection, useGalleryComposition } from "./a13-collection";
+import { GalleryGround } from "./cultural/GalleryGround";
+import { galleryIdentityProps, GalleryTitle } from "./cultural/GalleryTitle";
 
 /**
  * A13 Gallery — MOBILE LIGHT scene (Handoff V1.7): the ONE common
@@ -179,6 +181,9 @@ export function A13MobileGalleryScene({
   const dark = theme === "dark";
   // 13-L5 — Épure : matière seulement (fond, séparateur, continuation, encres), géométrie Light inchangée.
   const epure = useA13Collection() === "epure" && !dark;
+  // 13-B.08 — a cultural identity: its own decor and title, the same scene.
+  const composition = useGalleryComposition();
+  const identity = galleryIdentityProps(composition, "mobile");
   const tb = A13_MOBILE_TITLE_BLOCK;
   /** A per-viewport CSS-px token of the `stageWidth` frame, on this stage. */
   const v = (t: Parameters<typeof resolveByViewport>[0]) => resolveByViewport(t, stageWidth) * remap;
@@ -186,9 +191,11 @@ export function A13MobileGalleryScene({
   const titleBlock: CSSProperties = { top: `${tb.topCss * remap}px`, width: `${v(tb.protectedBlockWidthCss)}px`, height: `${v(tb.protectedBlockBottomCss)}px`, zIndex: A13_MOBILE_LAYER_Z.runtimeTitle };
   const bridged = remap !== 1 ? { style: { "--a13-remap": remap } as CSSProperties, "data-a13-remap": remap } : {};
   return (
-    <div className={`${styles.stage} ${laBelleAurore.variable}`} data-testid="a13-mobile-scene" data-state={stateId} data-profile="mobile" {...(dark ? { "data-a13-theme": "dark" } : {})} {...(epure ? a13CollectionAttr("epure") : {})} {...bridged}>
+    <div className={`${styles.stage} ${laBelleAurore.variable}`} data-testid="a13-mobile-scene" data-state={stateId} data-profile="mobile" {...(dark ? { "data-a13-theme": "dark" } : {})} {...(epure ? a13CollectionAttr("epure") : {})} {...identity} {...bridged} {...(identity.style && remap !== 1 ? { style: { ...identity.style, ...bridged.style } } : {})}>
+      {composition ? <GalleryGround composition={composition} format="mobile" extended={extension > 0.5} /> : null}
       <div className={styles.canvas} style={{ aspectRatio: `${A13_MOBILE_CANVAS.width} / ${stageHeight}` }} data-a13-mobile-canvas="" data-stage-height={stageHeight}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {composition ? null : (
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={dark ? A13_MOBILE_DARK_BACKGROUND.src : epure ? GALLERY_EPURE_BACKGROUNDS.mobile.src : A13_MOBILE_BACKGROUND.src}
           alt=""
@@ -199,7 +206,8 @@ export function A13MobileGalleryScene({
           width={A13_MOBILE_BACKGROUND.width}
           height={A13_MOBILE_BACKGROUND.height}
         />
-        {extension > 0 ? (
+        )}
+        {extension > 0 && !composition ? (
           <div
             className={styles.extension}
             style={{ top: k(A13_MOBILE_BACKGROUND.height), height: k(extension), zIndex: A13_MOBILE_LAYER_Z.background }}
@@ -230,6 +238,7 @@ export function A13MobileGalleryScene({
             />
           ))}
         </div>
+        {composition ? <GalleryTitle composition={composition} format="mobile" title={title} subtitle={subtitle} zIndex={A13_MOBILE_LAYER_Z.runtimeTitle} /> : (
         <header className={styles.titleBlock} style={titleBlock} data-testid="title-block">
           <Separator width={resolveByViewport(tb.separator.widthCss, stageWidth)} height={resolveByViewport(tb.separator.heightCss, stageWidth)} remap={remap} art={dark ? A13_MOBILE_DARK_SEPARATOR_ART : epure ? GALLERY_EPURE_MOBILE_SEPARATOR_ART : A13_MOBILE_SEPARATOR_ART} />
           <h2
@@ -242,6 +251,7 @@ export function A13MobileGalleryScene({
             {subtitle}
           </p>
         </header>
+        )}
         {cta ? (
           <button
             type="button"

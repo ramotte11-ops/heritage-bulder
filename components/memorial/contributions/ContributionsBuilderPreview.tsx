@@ -15,6 +15,8 @@ import { ebGaramond, ebGaramondItalic, laBelleAurore, offeringsMediumSerif } fro
 import { contributionsSignatureScript } from "./contribution-fonts";
 import styles from "./ContributionsBuilderPreview.module.css";
 import { PreviewLeaveNoteProvider } from "./LeaveMessageAction";
+import type { ContributionsComposition } from "@/config/contributions-compositions/types";
+import { ContributionsCompositionProvider } from "./contributions-composition";
 import { translate } from "@/lib/i18n/translate";
 
 /** Les polices de la scène (Masters), posées par l'aperçu lui-même : l'écran du Builder ne les charge pas. */
@@ -43,6 +45,8 @@ export interface ContributionsBuilderPreviewProps {
   skinVariant: SkinVariant;
   /** 13-L5 — thème de la scène (Épure : habit Épure) ; absent : `skinVariant`. */
   theme?: ContributionsTheme;
+  /** 13-B.13 — décor de l'identité culturelle choisie ; absent : la scène universelle. */
+  composition?: ContributionsComposition | null;
   language: Language;
   /** Libellés de l'étape (Builder), dans la langue du mémorial. */
   /** `viewAllNote` (13-L6 R08) : ce que dit « Voir tous les messages » dans la démonstration, qui n'a pas d'Album. */
@@ -55,7 +59,7 @@ export const CONTRIBUTIONS_SCENE_LANGUAGES: readonly Language[] = ["fr"];
 /** La scène Desktop dès 64 rem (1024 px) de fenêtre : elle mesure alors de 992 à 1180 px. */
 export const CONTRIBUTIONS_BUILDER_DESKTOP_QUERY = "(min-width: 64rem)";
 
-export function ContributionsBuilderPreview({ features, skinVariant, theme: themeProp, language, labels }: ContributionsBuilderPreviewProps) {
+export function ContributionsBuilderPreview({ features, skinVariant, theme: themeProp, composition = null, language, labels }: ContributionsBuilderPreviewProps) {
   const theme: ContributionsTheme = themeProp ?? skinVariant;
   const viewAllFrom = contributionsViewAllFrom(theme);
   const ref = useRef<HTMLElement>(null);
@@ -94,6 +98,7 @@ export function ContributionsBuilderPreview({ features, skinVariant, theme: them
               {viewAllAsked ? (labels.viewAllNote ?? labels.note) : null}
             </p>
             {scene ? (
+              <ContributionsCompositionProvider value={composition}>
               <div className={styles.stage} data-demo-scene="">
                 {scene.frame === "desktop" ? (
                   <ContributionsSceneDesktop theme={theme} placements={placements} contents={scene.contents} viewAll={placements.length >= viewAllFrom} onViewAll={onViewAll} title={DEMO_TITLE} subtitle={DEMO_SUBTITLE} closing={DEMO_CLOSING} />
@@ -111,6 +116,7 @@ export function ContributionsBuilderPreview({ features, skinVariant, theme: them
                   />
                 )}
               </div>
+              </ContributionsCompositionProvider>
             ) : null}
           </>
         )}

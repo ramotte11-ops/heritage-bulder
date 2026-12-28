@@ -12,6 +12,7 @@ import base from "./ContributionsSceneMobile.module.css";
 import styles from "./ContributionsAlbum.module.css";
 import { CONTRIBUTIONS_EPURE_FILES } from "@/config/contributions-epure-v1";
 import { ContributionsDressProvider } from "./contributions-dress";
+import { culturalGround, culturalInk, useContributionsComposition } from "./contributions-composition";
 
 /**
  * M6 — ALBUM COMPLET des Contributions des proches : toutes les
@@ -56,6 +57,9 @@ export function ContributionsAlbum({ frame, theme, items, contents, title, subti
   const album = useMemo(() => given ?? solveContributionsAlbum(items, { frame, theme }), [given, items, frame, theme]);
   const palette = CONTRIBUTIONS_PALETTE[theme];
   const bg = CONTRIBUTIONS_ALBUM_BACKGROUND[frame][theme];
+  // 13-B.12 — le décor et les encres d'une identité culturelle ; les cartes ne changent pas.
+  const composition = useContributionsComposition();
+  const ground = composition?.[frame];
   const [opened, setOpened] = useState<OpenedContribution | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const open = useCallback((o: OpenedContribution) => {
@@ -82,25 +86,24 @@ export function ContributionsAlbum({ frame, theme, items, contents, title, subti
     backgroundSize: "100% auto, 100% auto, 100% auto",
     backgroundPosition: "top center, bottom center, top center",
     backgroundRepeat: "no-repeat, no-repeat, repeat-y",
+    ...(composition ? { ...culturalInk(composition, frame), ...culturalGround(composition[frame]) } : {}),
   } as CSSProperties;
 
   return (
     <ContributionsDressProvider theme={theme} frame={frame}>
-    <div className={styles.frame} data-contributions-album={frame} data-album-status={album.status} data-album-count={album.total} data-theme-variant={theme}>
-      <section className={`${styles.stage} ${styles[frame]}`} style={vars} aria-labelledby="contributions-album-title">
+    <div className={styles.frame} data-contributions-album={frame} data-album-status={album.status} data-album-count={album.total} data-theme-variant={theme} data-composition={composition?.id}>
+      <section className={`${styles.stage} ${styles[frame]}${composition ? ` ${styles.cultural}` : ""}`} style={vars} aria-labelledby="contributions-album-title">
         <header className={styles.header}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
-          <img className={styles.emblem} src={theme === "epure" ? CONTRIBUTIONS_EPURE_FILES.emblem : ASSETS.emblem[theme]} alt="" />
+          {/* Identité culturelle : aucune marque, et rien à sa place. */}
+          {ground ? null : (
+            // eslint-disable-next-line @next/next/no-img-element -- ornement statique
+            <img className={styles.emblem} src={theme === "epure" ? CONTRIBUTIONS_EPURE_FILES.emblem : ASSETS.emblem[theme]} alt="" />
+          )}
           <h2 id="contributions-album-title" className={styles.title}>
             {title}
           </h2>
           <p className={styles.subtitle}>{subtitle}</p>
-          <div className={styles.divider} aria-hidden="true">
-            <span />
-            {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
-            <img src={theme === "epure" ? CONTRIBUTIONS_EPURE_FILES.dividerSprig : ASSETS.dividerSprig[theme]} alt="" />
-            <span />
-          </div>
+          <Divider sprig={ground?.sprig ?? (theme === "epure" ? CONTRIBUTIONS_EPURE_FILES.dividerSprig : ASSETS.dividerSprig[theme])} />
         </header>
         {album.status === "PASS" ? (
           <div className={styles.plates} aria-busy={album.complete ? undefined : true} data-album-complete={album.complete ? "" : undefined}>
@@ -120,6 +123,17 @@ export function ContributionsAlbum({ frame, theme, items, contents, title, subti
       {opened ? <ReadingSheet opened={opened} onClose={close} /> : null}
     </div>
     </ContributionsDressProvider>
+  );
+}
+
+function Divider({ sprig }: { sprig: string }) {
+  return (
+    <div className={styles.divider} aria-hidden="true">
+      <span />
+      {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
+      <img src={sprig} alt="" />
+      <span />
+    </div>
   );
 }
 

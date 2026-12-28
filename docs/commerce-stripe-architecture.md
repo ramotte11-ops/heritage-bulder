@@ -168,9 +168,9 @@ Deux budgets se complètent :
 | Budget | Valeur | Rôle |
 |---|---|---|
 | Appels | 120 | Nombre total d'appels Stripe par exécution |
-| Durée globale | 20 s par défaut, 5 à 25 s (`HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS`) | Fonction planifiée Netlify : 30 s, H-NETLIFY |
-| Réserve finale | 4 s | Jamais entamée par une opération nouvelle : laisse finir les écritures en cours |
-| Délai par appel | au plus 8 s, et au plus le temps restant hors réserve | Transmis au SDK (`timeout` par requête, annulation réelle par `AbortSignal`) et imposé aussi par une course |
+| Durée globale | 11 s au plus, réglable à partir de 5 s (`HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS`) | Appel planifié coupé par Netlify à 15 s, H-NETLIFY |
+| Réserve finale | 2,5 s | Jamais entamée par une opération nouvelle : laisse finir les écritures en cours |
+| Délai par appel | au plus 6 s, et au plus le temps restant hors réserve | Transmis au SDK (`timeout` par requête, annulation réelle par `AbortSignal`) et imposé aussi par une course |
 | Plancher de départ | 1,5 s | En deçà, aucun appel ni aucune opération n'est commencé |
 
 Aucune opération nouvelle n'est commencée après l'échéance : commande, événement, orphelin, page d'inventaire, appel.

@@ -1,3 +1,4 @@
+import { isStoredUniverse, type StoredUniverse } from "@/config/artistic-catalogue";
 import { isLanguage, type Language } from "@/config/languages";
 import { ALLOWED_IMAGE_MIME_TYPES, type AllowedImageMimeType, type MediaPurpose } from "@/config/media";
 import { SKIN_VARIANTS, isCollectionId, type CollectionId, type SkinVariant } from "@/config/skins";
@@ -78,6 +79,8 @@ export interface GuestDraftV3 {
   skinVariant: SkinVariant | null;
   /** 13-L2 — the family's artistic collection; absent or `null` = Intemporel. */
   skinId?: CollectionId | null;
+  /** 13-B.02 — the artistic universe; absent or `null` = the universal Hero. */
+  artisticUniverse?: StoredUniverse | null;
   transfer: GuestDraftTransferCheckpoint;
   content: MemorialContent;
   /** Array order remains the family's Gallery order. */
@@ -98,6 +101,8 @@ export interface UpdateGuestDraftV3Input {
   language?: Language | null;
   skinVariant?: SkinVariant | null;
   skinId?: CollectionId | null;
+  /** 13-B.02 — the artistic universe; absent or `null` = the universal Hero. */
+  artisticUniverse?: StoredUniverse | null;
   transfer?: GuestDraftTransferCheckpoint;
   content?: MemorialContent;
   photos?: GuestDraftPhotoReference[];
@@ -249,6 +254,7 @@ export function validateGuestDraftV3(value: unknown): GuestDraftV3ValidationResu
   if (value.language !== null && (typeof value.language !== "string" || !isLanguage(value.language))) return { ok: false, reason: "invalid_configuration" };
   if (value.skinVariant !== null && (typeof value.skinVariant !== "string" || !ALLOWED_SKIN_VARIANTS.has(value.skinVariant))) return { ok: false, reason: "invalid_configuration" };
   if (value.skinId !== undefined && value.skinId !== null && !isCollectionId(value.skinId)) return { ok: false, reason: "invalid_configuration" };
+  if (value.artisticUniverse !== undefined && value.artisticUniverse !== null && !isStoredUniverse(value.artisticUniverse)) return { ok: false, reason: "invalid_configuration" };
   if (!isTransferCheckpoint(value.transfer, value.revision as number)) return { ok: false, reason: "invalid_transfer_checkpoint" };
   if (!Array.isArray(value.photos) || !value.photos.every(isPhotoReference)) return { ok: false, reason: "invalid_photo" };
   const photos = value.photos as GuestDraftPhotoReference[];
@@ -316,6 +322,7 @@ export function updateGuestDraftV3(current: GuestDraftV3, input: UpdateGuestDraf
     language: input.language === undefined ? current.language : input.language,
     skinVariant: input.skinVariant === undefined ? current.skinVariant : input.skinVariant,
     ...(input.skinId === undefined ? {} : { skinId: input.skinId }),
+    ...(input.artisticUniverse === undefined ? {} : { artisticUniverse: input.artisticUniverse }),
     transfer: input.transfer ?? current.transfer,
     content: input.content ?? current.content,
     photos: input.photos ?? current.photos,

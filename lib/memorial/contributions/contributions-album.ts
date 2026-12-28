@@ -8,7 +8,7 @@ import {
 import { phaseOf } from "@/lib/memorial/album/album-partition";
 import type { Point } from "@/lib/memorial/gallery/dynamic-polaroid-qa";
 import {
-  solveContributionsScene,
+  contributionsSceneSteps,
   type ContributionSceneItem,
   type ContributionScenePlacement,
   type ContributionsPass,
@@ -24,7 +24,7 @@ import {
  *    contribution quand il y en a plusieurs ; phase Thue–Morse A / B
  *    (`phaseOf`) d'une planche pleine à l'autre ;
  *  - le SOLVEUR LOCAL A13 étendu aux cartes (M4 → M5-B), au travers de
- *    `solveContributionsScene` : une planche = une scène sans en-tête, sur la
+ *    `contributionsSceneSteps` : une planche = une scène sans en-tête, sur la
  *    géométrie de planche (`contributionsAlbumPlateGeometry`). Son coût est
  *    borné par la planche seule (≤ 4 contributions), jamais par l'Album.
  *
@@ -143,7 +143,7 @@ export function plateSignature(frame: ContributionsAlbumFrame, theme: Contributi
   return `${frame}|${theme}|${phase}|${kinds.join(",")}`;
 }
 
-function solvePlate(frame: ContributionsAlbumFrame, theme: ContributionsTheme, phase: ContributionsAlbumPhase, items: readonly ContributionSceneItem[]): { plate: CachedPlate; cached: boolean } {
+function* plateSteps(frame: ContributionsAlbumFrame, theme: ContributionsTheme, phase: ContributionsAlbumPhase, items: readonly ContributionSceneItem[]): Generator<void, { plate: CachedPlate; cached: boolean }, void> {
   const key = plateSignature(frame, theme, phase, items);
   const hit = plateCache.get(key);
   if (hit) {
@@ -155,7 +155,7 @@ function solvePlate(frame: ContributionsAlbumFrame, theme: ContributionsTheme, p
   }
   const geometry = contributionsAlbumPlateGeometry(frame, theme, phase);
   const positional = items.map((it, k) => ({ ...it, id: String(k) }));
-  const scene = solveContributionsScene(positional, { frame, theme, geometry });
+  const scene = yield* contributionsSceneSteps(positional, { frame, theme, geometry });
   const order = geometry.order;
   const reading = [...scene.placements].sort((a, b) => order.indexOf(a.anchorId) - order.indexOf(b.anchorId)).map((p) => Number(p.itemId));
   const plate: CachedPlate = {
@@ -185,6 +185,8 @@ export interface ContributionsAlbumComposer {
   readonly done: boolean;
   /** Compose la planche suivante. */
   step(): void;
+  /** 13-B.14 — la même planche, essai par essai : rend la main pendant une planche longue à composer. */
+  steps(): Generator<void, void, void>;
   /** Compose des planches tant que le budget (ms) n'est pas épuisé (au moins une, au plus `maxPlates`). */
   run(budgetMs: number, now?: () => number, maxPlates?: number): void;
   /** État courant : planches déjà composées (`complete` = Album entier). */
@@ -204,11 +206,11 @@ export function createContributionsAlbumComposer(
   let top = 0;
   let stop: string | null = null;
   const done = () => stop !== null || next >= groups.length;
-  const step = () => {
+  const steps = function* (): Generator<void, void, void> {
     if (done()) return;
     const group = groups[next++];
     const slice = items.slice(group.start, group.start + group.size);
-    const { plate, cached } = solvePlate(frame, theme, group.phase, slice);
+    const { plate, cached } = yield* plateSteps(frame, theme, group.phase, slice);
     if (plate.status !== "PASS") {
       stop = `planche ${group.index + 1} (contributions ${group.start + 1}–${group.start + group.size}) : ${plate.status}${plate.detail ? ` — ${plate.detail}` : ""}`;
       return;
@@ -232,11 +234,16 @@ export function createContributionsAlbumComposer(
     plates.push({ ...group, status: plate.status, placements, top, height, readingOrderKept: plate.readingOrderKept, cached, stats: plate.stats });
     top += height;
   };
+  const step = () => {
+    const g = steps();
+    while (!g.next().done);
+  };
   return {
     get done() {
       return done();
     },
     step,
+    steps,
     run(budgetMs, now = () => performance.now(), maxPlates = Infinity) {
       const t0 = now();
       let n = 0;

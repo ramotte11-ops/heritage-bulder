@@ -148,6 +148,15 @@ describe("GuestDraftTransfer — QG 017 preflight", () => {
     expect(clear).not.toHaveBeenCalled();
   });
 
+  it("13-B.06 — a life story too long: said before anything is created, with the way back to shorten it", async () => {
+    previewGuestDraftSaveAction.mockResolvedValue({ status: "life_story_too_long" });
+    render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/dépasse 3.000 caractères/);
+    expect(screen.getByRole("link", { name: "Revenir à mon hommage" })).toBeTruthy();
+    expect(beginGuestDraftTransferAction).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+  });
+
   it("keeps a refused preview local and offers a retry", async () => {
     previewGuestDraftSaveAction.mockResolvedValue({ status: "refused" });
     render(<GuestDraftTransfer account="account-a" accountEmail="famille@example.test" />);

@@ -36,8 +36,10 @@ retour arrière : le retour arrière S2 garde le schéma (docs/s2-journal-premiu
 
 Administration V1 (Chef 12) : lot v1, notifications, surveillance et cadeaux.
 Finalisation S2 (Chef 10) : lot s2f, garde de restauration, après le lot v1.
+Univers artistiques (Chef 13) et code de conflit (Chef 14) : lot c13, cinq
+migrations en UN SEUL fichier (tout ou rien), contrôles avant et après compris (`group_file`).
 
-Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f]
+Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f|c13]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
   --lot   : un seul lot (par défaut : tous).
 """
@@ -50,6 +52,7 @@ import textwrap
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MIG = ROOT / "supabase" / "migrations"
 RB = ROOT / "supabase" / "rollbacks"
+VER = ROOT / "supabase" / "verifications"
 OUT = ROOT / "supabase" / "installation" / "m8-sql-editor"   # remplacé par select_lot()
 
 PROD = "nudqzbdfnjzlnyffllgs"
@@ -240,6 +243,38 @@ S2F_STEPS = [
        "to_regprocedure('public.restore_premium_term_v1(uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid)') is not null")]),
 ]
 
+# QG-QUAL-01 (Chef 14) — univers artistiques du Chef 13 : 13-B.02, UX-H, 13-B.06,
+# 13-B.10, puis le code de conflit des écritures. Point de départ attendu : 97 versions (lot s2f installé). Le nom donné
+# en quatrième position est celui de ses contrôles dans supabase/verifications/.
+C13_STEPS = [
+    ("20261226120000", "chef13_b02_artistic_identity",
+     [("colonne", "public.memorials.artistic_universe",
+       "exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'memorials' and column_name = 'artistic_universe')"),
+      ("colonne", "public.memorial_published_snapshots.artistic_universe",
+       "exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'memorial_published_snapshots' and column_name = 'artistic_universe')"),
+      ("fonction", "public.commit_memorial_artistic_identity_v1",
+       "exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_artistic_identity_v1')"),
+      ("fonction", "public.commit_memorial_publication_v5",
+       "exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_publication_v5')")],
+     [], "chef13_b02"),
+    ("20261226130000", "chef13_ux_h_artistic_confirmation",
+     [("fonction", "public.commit_memorial_artistic_confirmation_v1",
+       "exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_artistic_confirmation_v1')")],
+     [], "chef13_ux_h"),
+    ("20261226140000", "chef13_b06_life_story_limit",
+     [("déclencheur", "memorial_drafts_zz_guard_life_story_length",
+       "exists (select 1 from pg_trigger where tgname = 'memorial_drafts_zz_guard_life_story_length')")],
+     [], "chef13_b06"),
+    ("20261227090000", "chef13_b10_cultural_gestures",
+     [("fonction", "public.symbolic_gesture_offered_v1(text,text)",
+       "to_regprocedure('public.symbolic_gesture_offered_v1(text,text)') is not null")],
+     [], "chef13_b10"),
+    ("20261228090000", "chef14_conflict_code",
+     [("conflit annoncé en HA409", "public.commit_memorial_draft_edit_v1",
+       "exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'commit_memorial_draft_edit_v1' and prosrc like '%HA409%')")],
+     [], "chef14_conflits"),
+]
+
 LOTS = {
     "m8": {"steps": M8_STEPS, "previous": "20261116100000", "base_count": 44, "folder": "m8-sql-editor"},
     "vid": {"steps": VID_STEPS, "previous": "20261122090000", "base_count": 49, "folder": "vid-sql-editor"},
@@ -248,6 +283,8 @@ LOTS = {
            "rollback": False},
     "v1": {"steps": V1_STEPS, "previous": "20261221120000", "base_count": 92, "folder": "v1-sql-editor"},
     "s2f": {"steps": S2F_STEPS, "previous": "20261225120000", "base_count": 96, "folder": "s2-final-sql-editor"},
+    "c13": {"steps": C13_STEPS, "previous": "20261226090000", "base_count": 97, "folder": "c13-sql-editor",
+            "grouped": True},
 }
 LOT = "m8"
 STEPS = M8_STEPS
@@ -332,7 +369,7 @@ COMMON = [
 
 
 def install_file(n: int) -> str:
-    version, name, absent, present = STEPS[n - 1]
+    version, name, absent, present = STEPS[n - 1][:4]
     fname = f"{version}_{name}.sql"
     text = (MIG / fname).read_text(encoding="utf-8")
     txn_lines = sum(1 for l in text.split("\n") if l.rstrip(" \t") in ("begin;", "commit;"))
@@ -421,8 +458,200 @@ select {lit(version)} as version,
 """
 
 
+# Tables dont chaque ligne doit rester identique pendant l'installation groupée ;
+# la seule différence admise est la colonne ajoutée par 13-B.02.
+KEPT_TABLES = ["owners", "entitlements", "memorials", "memorial_drafts", "memorial_published_snapshots",
+               "media", "messages", "symbolic_offerings"]
+
+
+def group_file() -> str:
+    """Toutes les étapes du lot en UNE seule instruction DO, tout ou rien.
+
+    Avant chaque migration, son préflight ; après elle, son postflight : une seule
+    ligne qui n'est pas OK annule l'ensemble. Les lignes existantes des familles sont
+    comparées avant et après, écritures suspendues le temps de l'installation.
+    """
+    total = step_total()
+    texts = []
+    for version, name, _absent, _present, ver in STEPS:
+        migration = (MIG / f"{version}_{name}.sql").read_text(encoding="utf-8")
+        txn = sum(1 for l in migration.split("\n") if l.rstrip(" \t") in ("begin;", "commit;"))
+        texts.append((version, name, txn, migration,
+                      (VER / f"{ver}_preflight.sql").read_text(encoding="utf-8"),
+                      (VER / f"{ver}_postflight.sql").read_text(encoding="utf-8")))
+
+    def array(values: list[str]) -> str:
+        return "array[" + ", ".join(values) + "]"
+
+    versions = array([lit(t[0]) for t in texts])
+    payloads = [x for t in texts for x in t[3:6]]
+    fingerprints = "\n    union all ".join(
+        f"select {lit(t)} as t, count(*) as n, md5(coalesce(string_agg(md5((to_jsonb(x) - 'artistic_universe')::text), '' order by (to_jsonb(x) - 'artistic_universe')::text collate \"C\"), '')) as h from public.{t} x"
+        for t in KEPT_TABLES)
+    fingerprint = f"select string_agg(t || ' ' || n || ' ' || h, ', ' order by t) from (\n              {fingerprints}) k"
+    h = header(
+        f"INSTALLATION GROUPÉE DES {WORDS[total]} MIGRATIONS",
+        [*[line for t in texts for line in (f"{t[0]}_{t[1]}.sql", f"  SHA-256 : {sha(t[3])}")],
+         "",
+         *COMMON,
+         "",
+         "Un seul « Run », tout ou rien : chaque migration est précédée et suivie",
+         "de ses contrôles, et les lignes existantes (hommages, brouillons, copies",
+         "publiées, droits, médias, messages, gestes) sont comparées avant / après.",
+         "",
+         f"Résultat attendu : {total} lignes « OK ». Toute erreur commençant par « STOP » ou",
+         "toute autre erreur : RIEN n'a été modifié ; copier le message et prévenir",
+         "le QG. Seule l'erreur « un enregistrement était en cours » se relance."])
+    return f"""{h}
+do $heritage_install$
+declare
+  c_versions constant text[] := {versions};
+  c_names    constant text[] := {array([lit(t[1]) for t in texts])};
+  c_txn      constant integer[] := {array([str(t[2]) for t in texts])};
+  c_previous constant text := {lit(PREVIOUS)};
+  c_count    constant integer := {BASE_COUNT};
+  -- Pour chaque migration : le fichier, son contrôle d'avant, son contrôle d'après.
+  c_sha256   constant text[] := {array([lit(sha(x)) for x in payloads])};
+  c_payload  constant text[] := array[{", ".join(b64_literal(x) for x in payloads)}];
+  c_kept     constant text := {source_block('kept', fingerprint)};
+  v_text     text[] := '{{}}';
+  v_before   text;
+  v_after    text;
+  v_row      record;
+begin
+  -- 1. Chaque texte est exactement le fichier de GitHub (base64, empreinte SHA-256).
+  for i in 1 .. cardinality(c_payload) loop
+    begin
+      v_text := v_text || convert_from(decode(c_payload[i], 'base64'), 'UTF8');
+    exception when others then
+      raise exception 'STOP [texte %] : illisible (copier-coller incomplet ou altéré). Rien n''a été modifié.', i;
+    end;
+    if encode(sha256(convert_to(v_text[i], 'UTF8')), 'hex') <> c_sha256[i] then
+      raise exception 'STOP [texte %] : altéré au copier-coller (empreinte différente). Rien n''a été modifié.', i;
+    end if;
+  end loop;
+
+  -- 2. Historique : présent, à jour, dans l'ordre, sans double application.
+  if to_regclass('{HISTORY}') is null then
+    raise exception 'STOP : table {HISTORY} absente. Rien n''a été modifié.';
+  end if;
+  if exists (select 1 from {HISTORY} where version = any (c_versions)) then
+    raise exception 'STOP : migration DÉJÀ INSTALLÉE (version présente dans l''historique). Rien n''a été modifié.';
+  end if;
+  if (select max(version) from {HISTORY}) is distinct from c_previous
+     or (select count(*) from {HISTORY}) <> c_count then
+    raise exception 'STOP : ordre non respecté (attendu : dernière version %, % versions ; constaté : %, %). Rien n''a été modifié.',
+      c_previous, c_count,
+      (select max(version) from {HISTORY}), (select count(*) from {HISTORY});
+  end if;
+
+  -- 3. Écritures suspendues jusqu'à la fin (lectures permises jusqu'à la première
+  --    modification), puis empreinte des lignes existantes.
+  begin
+    perform set_config('lock_timeout', '5s', true);
+    lock table {", ".join("public." + t for t in KEPT_TABLES)} in share row exclusive mode;
+  exception when lock_not_available then
+    raise exception 'STOP : un enregistrement était en cours sur le site. Rien n''a été modifié ; attendre une minute et relancer.';
+  end;
+  execute c_kept into v_before;
+
+  -- 4. Chaque migration, entre ses deux contrôles, puis son inscription.
+  for i in 1 .. cardinality(c_versions) loop
+    for v_row in execute v_text[3 * i - 1] loop
+      if v_row.verdict <> 'OK' then
+        raise exception 'STOP [%] : contrôle d''avant « % » (attendu : % ; constaté : %). Rien n''a été modifié.',
+          c_versions[i], v_row.controle, v_row.attendu, v_row.constate;
+      end if;
+    end loop;
+    if (select count(*) from regexp_matches(v_text[3 * i - 2], '{TXN_LINE}', 'gn')) <> c_txn[i] then
+      raise exception 'STOP [%] : structure inattendue (lignes begin/commit). Rien n''a été modifié.', c_versions[i];
+    end if;
+    execute regexp_replace(v_text[3 * i - 2], '{TXN_LINE}', '', 'gn');
+    insert into {HISTORY} (version, name, statements)
+    values (c_versions[i], c_names[i], array[v_text[3 * i - 2]]);
+    for v_row in execute v_text[3 * i] loop
+      if v_row.verdict <> 'OK' then
+        raise exception 'STOP [%] : contrôle d''après « % » (attendu : % ; constaté : %). Rien n''a été modifié.',
+          c_versions[i], v_row.controle, v_row.attendu, v_row.constate;
+      end if;
+    end loop;
+  end loop;
+
+  -- 5. Aucune ligne existante n'a changé.
+  execute c_kept into v_after;
+  if v_after is distinct from v_before then
+    raise exception 'STOP : une donnée existante aurait changé. Rien n''a été modifié.';
+  end if;
+end
+$heritage_install$;
+
+select a.version, a.migration,
+       case when encode(sha256(convert_to(h.statements[1], 'UTF8')), 'hex') = a.empreinte
+             and (select count(*) from {HISTORY}) = {BASE_COUNT + total}
+            then 'OK — étape ' || a.n || '/{total} installée, contrôlée et enregistrée'
+            else 'ECHEC — prévenir le QG' end as verdict
+  from (values
+{("," + chr(10)).join(f"    ({i}, {lit(t[0])}, {lit(t[1])}, {lit(sha(t[3]))})" for i, t in enumerate(texts, 1))}
+  ) as a(n, version, migration, empreinte)
+  left join {HISTORY} h on h.version = a.version
+ order by a.n;
+"""
+
+
+def reading_file() -> str:
+    """Un seul collage pour tous les contrôles de recette : état de la base, chaque
+    hommage, puis les contrôles commerce et journal existants, repris tels quels."""
+    def body(name: str) -> str:
+        text = (VER / name).read_text(encoding="utf-8")
+        return "\n".join(l for l in text.split("\n") if not l.startswith("--")).strip().rstrip(";")
+
+    last, total = STEPS[-1][0], BASE_COUNT + step_total()
+    h = header("LECTURE DE RECETTE (LECTURE SEULE)", [
+        "Ne modifie RIEN : une seule requête SELECT. À coller après chaque séance, sur",
+        "la production comme sur la copie, et à transmettre en une capture ou en CSV.",
+        "Attendu : aucune ligne ECHEC. Les lignes INFO se comparent d'une lecture à",
+        "l'autre. Aucun nom, aucun texte, aucune adresse de famille : des identifiants",
+        "techniques, des dates et des empreintes."])
+    return f"""{h}
+select * from (
+  select '0. base' as bloc, 'versions installées' as controle, '{total} | {last}' as attendu, v as constate,
+         case when v = '{total} | {last}' then 'OK' else 'ECHEC' end as verdict
+    from (select count(*) || ' | ' || max(version) as v from {HISTORY}) t
+  union all
+  select '0. base', 'comptes | hommages | brouillons | copies publiées | droits', 'information',
+         (select count(*) from auth.users) || ' | ' || (select count(*) from public.memorials) || ' | ' || (select count(*) from public.memorial_drafts)
+           || ' | ' || (select count(*) from public.memorial_published_snapshots) || ' | ' || (select count(*) from public.entitlements), 'INFO'
+  union all
+  select '1. hommages', left(m.id::text, 8) || ' ' || m.status || ' ' || m.access_level, 'information',
+         concat_ws(' | ', 'publié ' || coalesce(to_char(m.first_published_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS.US'), '-'),
+           'échéance ' || coalesce(to_char(coalesce(m.complete_until, m.free_public_until) at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS.US'), '-'),
+           'atelier ' || m.skin_id || '/' || m.skin_variant || '/' || coalesce(m.artistic_universe, 'universel'),
+           'page ' || coalesce(s.skin_id || '/' || s.skin_variant || '/' || coalesce(s.artistic_universe, 'universel'), '-'),
+           'contenus ' || coalesce(left(md5(d.content::text), 8), '-') || '/' || coalesce(left(md5(s.content::text), 8), '-'),
+           'gestes ' || (select count(*) from public.symbolic_offerings o where o.memorial_id = m.id),
+           'messages ' || (select count(*) from public.messages x where x.memorial_id = m.id),
+           'photographies ' || (select count(*) from public.media y where y.memorial_id = m.id and y.status = 'ready')), 'INFO'
+    from public.memorials m
+    left join public.memorial_drafts d on d.memorial_id = m.id
+    left join public.memorial_published_snapshots s on s.memorial_id = m.id
+   where m.permanently_deleted_at is null
+  union all
+  -- supabase/verifications/chef10_r2_qualification_croisee.sql
+  select '2. paiements et clés : ' || r2.bloc, r2.controle, r2.attendu, r2.constate, r2.verdict from (
+{textwrap.indent(body("chef10_r2_qualification_croisee.sql"), "    ")}
+  ) r2
+  union all
+  -- supabase/verifications/chef14_s2_qualification.sql
+  select '3. journal : ' || s2.bloc, s2.controle, s2.attendu, s2.constate, s2.verdict from (
+{textwrap.indent(body("chef14_s2_qualification.sql"), "    ")}
+  ) s2
+) lecture
+order by bloc, controle;
+"""
+
+
 def rollback_file(n: int) -> str:
-    version, name, absent, present = STEPS[n - 1]
+    version, name = STEPS[n - 1][:2]
     fname = f"{version}_{name}.down.sql"
     text = (RB / fname).read_text(encoding="utf-8")
     txn_lines = sum(1 for l in text.split("\n") if l.rstrip(" \t") in ("begin;", "commit;"))
@@ -516,7 +745,7 @@ def state_file(after: bool) -> str:
         rows.append(f"    ({lit(v)}, {lit(f[15:-4])}, {lit(expected)}, {lit(extra) if extra else 'null'})")
     total = len(files) if after else len(files) - len(pending)
     sentinels = []
-    for version, name, absent, present in STEPS:
+    for version, name, absent, *_ in STEPS:
         for kind, label, cond in absent:
             want = "present" if after else "absent"
             sentinels.append(
@@ -604,6 +833,18 @@ def info_rows() -> str:
                   "(select count(*) from heritage_hh1.rights where state not in ('available','revoked'))"),
                  ("clés historiques disponibles (nombre)",
                   "select count(*)::text from public.entitlements where status = 'available'")]
+    elif LOT == "c13":
+        items = [("hommages par collection et statut",
+                  "select coalesce(string_agg(k || '=' || n, ', ' order by k), 'aucun') from "
+                  "(select skin_id || '/' || status k, count(*) n from public.memorials group by 1) x"),
+                 ("copies publiées (nombre)", "select count(*)::text from public.memorial_published_snapshots"),
+                 ("gestes par nature",
+                  "select coalesce(string_agg(k || '=' || n, ', ' order by k), 'aucun') from "
+                  "(select kind k, count(*) n from public.symbolic_offerings group by 1) x"),
+                 ("fonctions refusant en 40001 | en HA409 | empreinte des corps (dépôt, avant : 19|0|1cec1183 ; après : 0|22|ca8d35f1)",
+                  "select count(*) filter (where prosrc like '%40001%') || '|' || count(*) filter (where prosrc like '%HA409%') || '|' || "
+                  "left(md5(string_agg(proname || md5(prosrc), ',' order by proname collate \"C\") filter (where proname <> 'commit_memorial_artistic_confirmation_v1')), 8) "
+                  "from pg_proc where pronamespace = 'public'::regnamespace and (prosrc like '%40001%' or prosrc like '%HA409%')")]
     elif LOT in ("s2", "v1"):
         items = [("hommages complets | gratuits",
                   "select count(*) filter (where access_level = 'complet') || '|' || count(*) filter (where access_level = 'avis') from public.memorials"),
@@ -764,6 +1005,12 @@ select migration,
 
 
 def lot_files() -> dict[str, str]:
+    if LOTS[LOT].get("grouped"):
+        return {"00_etat_avant_installation.sql": state_file(False),
+                "01_installation_groupee.sql": group_file(),
+                "02_lecture_recette.sql": reading_file(),
+                "99_etat_apres_installation.sql": state_file(True),
+                **{f"R{n}_retour_arriere_{s[0]}_{s[1]}.sql": rollback_file(n) for n, s in enumerate(STEPS, 1)}}
     files = {"00_etat_avant_installation.sql": state_file(False),
              "00b_test_transport.sql": transport_file(),
              "99_etat_apres_installation.sql": state_file(True)}

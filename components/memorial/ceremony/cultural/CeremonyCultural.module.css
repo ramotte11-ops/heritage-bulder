@@ -1,0 +1,809 @@
+/*
+ * 13-B.05 — Cérémonie of the cultural universes, both collections. Every
+ * length is in canvas px through `--u` (EpurePaper); the numbers come from
+ * config/ceremony-compositions/layout.ts (`--m-*` / `--d-*`), mapped once per
+ * format below. Text sizes keep a floor in readable CSS px; a cartouche then
+ * simply grows, and the paper with it.
+ */
+
+.content {
+  --serif: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  --italic: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  --medium: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+  --strong: var(--font-heritage-avis-name), "EB Garamond", serif;
+}
+
+.geometry {
+  --kickerSize: var(--m-kickerSize);
+  --titleSize: var(--m-titleSize);
+  --introSize: var(--m-introSize);
+  --labelSize: var(--m-labelSize);
+  --dateSize: var(--m-dateSize);
+  --valueSize: var(--m-valueSize);
+  --timeSize: var(--m-timeSize);
+  --linkSize: var(--m-linkSize);
+  --entrySize: var(--m-entrySize);
+  --noteSize: var(--m-noteSize);
+  --practicalSize: var(--m-practicalSize);
+  --phraseSize: var(--m-phraseSize);
+  --introLeading: var(--m-introLeading);
+  --valueLeading: var(--m-valueLeading);
+  --entryLeading: var(--m-entryLeading);
+  --noteLeading: var(--m-noteLeading);
+  --practicalLeading: var(--m-practicalLeading);
+  --phraseLeading: var(--m-phraseLeading);
+  --kickerTracking: var(--m-kickerTracking);
+  --labelTracking: var(--m-labelTracking);
+  --top: var(--m-top);
+  --kickerRuleWidth: var(--m-kickerRuleWidth);
+  --kickerRuleGap: var(--m-kickerRuleGap);
+  --kickerRuleTop: var(--m-kickerRuleTop);
+  --titleTop: var(--m-titleTop);
+  --introTop: var(--m-introTop);
+  --introMax: var(--m-introMax);
+  --cardsTop: var(--m-cardsTop);
+  --cardsLeft: var(--m-cardsLeft);
+  --cardWidth: var(--m-cardWidth);
+  --cardGap: var(--m-cardGap);
+  --columnGap: var(--m-columnGap);
+  --radius: var(--m-radius);
+  --padRight: var(--m-padRight);
+  --dateTop: var(--m-dateTop);
+  --valueTop: var(--m-valueTop);
+  --entryTop: var(--m-entryTop);
+  --practicalTop: var(--m-practicalTop);
+  --timeTop: var(--m-timeTop);
+  --timeAlone: var(--m-timeAlone);
+  --sprigBox: var(--m-sprigBox);
+  --sprigAfterTime: var(--m-sprigAfterTime);
+  --sprigAfterDate: var(--m-sprigAfterDate);
+  --sprigBottom: var(--m-sprigBottom);
+  --linkTop: var(--m-linkTop);
+  --linkUnderline: var(--m-linkUnderline);
+  --linkIndent: var(--m-linkIndent);
+  --linkBottom: var(--m-linkBottom);
+  --placeBottom: var(--m-placeBottom);
+  --entryAfterEntry: var(--m-entryAfterEntry);
+  --entryAfterNote: var(--m-entryAfterNote);
+  --entryBottom: var(--m-entryBottom);
+  --noteTop: var(--m-noteTop);
+  --noteBottom: var(--m-noteBottom);
+  --dotX: var(--m-dotX);
+  --dotSize: var(--m-dotSize);
+  --timeX: var(--m-timeX);
+  --momentX: var(--m-momentX);
+  --practicalBottom: var(--m-practicalBottom);
+  --separatorBox: var(--m-separatorBox);
+  --separatorTop: var(--m-separatorTop);
+  --separatorWidth: var(--m-separatorWidth);
+  --separatorGap: var(--m-separatorGap);
+  --phraseTop: var(--m-phraseTop);
+  --foot: var(--m-foot);
+  --cellWidth: var(--m-cellWidth);
+  --cellHeight: var(--m-cellHeight);
+  --sprite: var(--m-sprite);
+  --cells: var(--m-cells);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(var(--u) * var(--top));
+  padding-bottom: calc(var(--u) * var(--foot));
+  color: var(--ink-text);
+}
+
+/* The relief of the Intemporel mock-ups, on their dark materials. */
+[data-collection="intemporel"] .geometry {
+  text-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 4) rgba(0, 0, 0, 0.5);
+}
+
+.card {
+  --minHeight: var(--m-minHeight);
+  --pictoX: var(--m-pictoX);
+  --pictoY: var(--m-pictoY);
+  --bar: var(--m-bar);
+  --barTop: var(--m-barTop);
+  --barBottom: var(--m-barBottom);
+  --text: var(--m-text);
+  --labelTop: var(--m-labelTop);
+  --underlineTop: var(--m-underlineTop);
+  --underlineWidth: var(--m-underlineWidth);
+  --anchor: var(--m-anchor);
+}
+
+/* A window of any size on one cell of the sprite, always centred on it. */
+.ornament {
+  --cell: var(--m-cell);
+  --cell-w: calc(var(--u) * var(--cellWidth));
+  --cell-h: calc(var(--u) * var(--cellHeight));
+  --w: var(--cell-w);
+  --h: var(--cell-h);
+  display: block;
+  flex: none;
+  width: var(--w);
+  height: var(--h);
+  background-image: var(--sprite);
+  background-size: var(--cell-w) calc(var(--cell-h) * var(--cells));
+  background-position: calc((var(--w) - var(--cell-w)) / 2) calc((var(--h) - var(--cell-h)) / 2 - var(--cell-h) * var(--cell));
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.kickerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--u) * var(--kickerRuleGap));
+  max-width: calc(var(--u) * 800);
+}
+
+.kickerRule {
+  flex: 0 1 auto;
+  width: calc(var(--u) * var(--kickerRuleWidth));
+  min-width: 0;
+  height: max(1px, calc(var(--u) * 3));
+  margin-top: calc(var(--u) * var(--kickerRuleTop));
+  background: var(--ink-accent);
+}
+
+.kicker {
+  flex: none;
+  margin: 0;
+  margin-right: calc(var(--kickerTracking) * -1em);
+  color: var(--ink-title);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(11px, calc(var(--u) * var(--kickerSize)));
+  line-height: 1.2;
+  letter-spacing: calc(var(--kickerTracking) * 1em);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.title {
+  margin: calc(var(--u) * var(--titleTop)) 0 0;
+  color: var(--ink-title);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(32px, calc(var(--u) * var(--titleSize)));
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.intro {
+  margin: calc(var(--u) * var(--introTop)) 0 0;
+  max-width: calc(var(--u) * var(--introMax));
+  font-family: var(--italic);
+  font-style: italic;
+  letter-spacing: 0.026em;
+  font-weight: 400;
+  font-size: max(15px, calc(var(--u) * var(--introSize)));
+  line-height: var(--introLeading);
+}
+
+/* « Ceremony »: its descender needs the room the French title leaves. */
+[lang="en"] .intro {
+  margin-top: calc(var(--u) * (var(--introTop) + 21));
+}
+
+/* --- Cartouches ----------------------------------------------------------- */
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: calc(var(--u) * var(--cardGap));
+  width: calc(var(--u) * var(--cardWidth));
+  margin-top: calc(var(--u) * var(--cardsTop));
+  margin-left: calc(var(--u) * var(--cardsLeft));
+}
+
+.card {
+  position: relative;
+  box-sizing: border-box;
+  min-height: calc(var(--u) * var(--minHeight));
+}
+
+/* The outline is drawn over the edge, so every offset starts from it. */
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: max(1px, calc(var(--u) * 2.3)) solid var(--ink-accent);
+  border-radius: calc(var(--u) * var(--radius));
+  background: var(--ink-card);
+  pointer-events: none;
+}
+
+[data-collection="intemporel"] .card::before {
+  border-width: max(1px, calc(var(--u) * 3));
+  box-shadow:
+    0 calc(var(--u) * 5) calc(var(--u) * 10) rgba(0, 0, 0, 0.42),
+    inset 0 calc(var(--u) * 2) calc(var(--u) * 5) rgba(0, 0, 0, 0.3);
+}
+
+.picto {
+  position: absolute;
+  left: calc(var(--u) * (var(--pictoX) - var(--cellWidth) / 2));
+  top: calc(var(--anchor) + var(--u) * (var(--pictoY) - var(--cellHeight) / 2));
+}
+
+.divider {
+  position: absolute;
+  top: calc(var(--u) * var(--barTop));
+  bottom: calc(var(--u) * var(--barBottom));
+  left: calc(var(--u) * var(--bar) - max(1px, var(--u) * 2.4) / 2);
+  width: max(1px, calc(var(--u) * 2.4));
+  background: var(--ink-accent);
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: calc(var(--u) * var(--labelTop)) calc(var(--u) * var(--padRight)) 0 calc(var(--u) * var(--text));
+}
+
+.label {
+  --epure-label-fit: 1;
+  box-sizing: border-box;
+  margin: 0;
+  max-width: 100%;
+  color: var(--ink-label);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(10.5px, calc(var(--u) * var(--labelSize)));
+  line-height: 1.2;
+  letter-spacing: calc(var(--labelTracking) * 1em);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.underline {
+  display: block;
+  flex: none;
+  width: calc(var(--u) * var(--underlineWidth));
+  height: max(1px, calc(var(--u) * 3));
+  margin-top: calc(var(--u) * var(--underlineTop));
+  background: var(--ink-accent);
+}
+
+/* The date column is as wide as its longest line: the time and the sprig
+   are centred under it, and so is a date that needs two lines. */
+[data-card="dateTime"] .body {
+  width: fit-content;
+  max-width: 100%;
+  padding-right: calc(var(--u) * 12);
+}
+
+[data-card="dateTime"] .date {
+  align-self: center;
+  text-align: center;
+}
+
+[data-card="dateTime"] .time,
+[data-card="dateTime"] .sprig {
+  align-self: center;
+}
+
+.date,
+.value {
+  margin: 0;
+  max-width: 100%;
+  font-weight: 400;
+  line-height: var(--valueLeading);
+  overflow-wrap: anywhere;
+}
+
+.date {
+  margin-top: calc(var(--u) * var(--dateTop));
+  font-family: var(--serif);
+  font-size: max(15px, calc(var(--u) * var(--dateSize)));
+  text-wrap: balance;
+}
+
+.value {
+  font-family: var(--italic);
+  font-style: italic;
+  letter-spacing: 0.026em;
+  font-size: max(15px, calc(var(--u) * var(--valueSize)));
+}
+
+.time {
+  margin: calc(var(--u) * var(--timeTop)) 0 0;
+  color: var(--ink-title);
+  font-family: var(--strong);
+  font-weight: 600;
+  font-size: max(20px, calc(var(--u) * var(--timeSize)));
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.time[data-alone] {
+  margin-top: calc(var(--u) * var(--timeAlone));
+}
+
+.sprig {
+  --w: calc(var(--u) * 96);
+  --h: calc(var(--u) * var(--sprigBox));
+  margin-top: calc(var(--u) * var(--sprigAfterTime));
+  margin-bottom: calc(var(--u) * var(--sprigBottom));
+}
+
+.sprig[data-after="date"] {
+  margin-top: calc(var(--u) * var(--sprigAfterDate));
+}
+
+.pin {
+  display: none;
+}
+
+/* The family's line breaks are kept, as in the universal ceremonies. */
+.keepLines,
+.momentNote,
+.practical {
+  white-space: pre-line;
+}
+
+.placeText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
+  margin-top: calc(var(--u) * var(--valueTop));
+  margin-bottom: calc(var(--u) * var(--placeBottom));
+}
+
+.placeText[data-link] {
+  margin-bottom: 0;
+}
+
+.mapLink {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.36em;
+  margin-top: calc(var(--u) * var(--linkTop));
+  margin-bottom: calc(var(--u) * var(--linkBottom));
+  margin-left: calc(var(--u) * var(--linkIndent));
+  color: inherit;
+  font-family: var(--italic);
+  font-style: italic;
+  letter-spacing: 0.026em;
+  letter-spacing: 0.026em;
+  font-size: max(14px, calc(var(--u) * var(--linkSize)));
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+/* Touch target: the line keeps the mock-up's height, the finger gets more. */
+.mapLink::after {
+  content: "";
+  position: absolute;
+  inset: -12px -10px;
+}
+
+.mapLinkText {
+  text-decoration-line: underline;
+  text-decoration-color: var(--ink-accent);
+  text-decoration-thickness: max(1px, calc(var(--u) * 2.4));
+  text-underline-offset: calc(var(--u) * (var(--linkUnderline) - 1.2));
+  text-decoration-skip-ink: none;
+}
+
+.mapLink:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+
+.mapLinkArrow {
+  flex: none;
+  width: 0.92em;
+  height: 0.54em;
+}
+
+/* The time column is as wide as the widest time, never before the mock-up's
+   own description column. */
+.timeline {
+  display: grid;
+  grid-template-columns: minmax(calc(var(--u) * (var(--momentX) - var(--timeX) - 18)), max-content) minmax(0, 1fr);
+  column-gap: calc(var(--u) * 18);
+  align-self: stretch;
+  margin: calc(var(--u) * var(--entryTop)) 0 0;
+  padding: 0 0 0 calc(var(--u) * var(--timeX));
+  list-style: none;
+  font-family: var(--serif);
+  font-size: max(13.5px, calc(var(--u) * var(--entrySize)));
+  line-height: var(--entryLeading);
+}
+
+.timeline[data-timed="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.moment {
+  --next: var(--entryAfterEntry);
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.moment[data-note] {
+  --next: var(--entryAfterNote);
+}
+
+.moment:not(:last-child) {
+  margin-bottom: calc(var(--u) * var(--next));
+}
+
+.moment:last-child {
+  padding-bottom: calc(var(--u) * var(--entryBottom));
+}
+
+.moment[data-note]:last-child {
+  padding-bottom: calc(var(--u) * var(--noteBottom));
+}
+
+.dot,
+.moment:not(:last-child)::after {
+  position: absolute;
+  left: calc(var(--u) * (var(--dotX) - var(--timeX)));
+  background: var(--ink-accent);
+  transform: translateX(-50%);
+}
+
+.dot {
+  top: calc(var(--entryLeading) * 0.5em - var(--u) * var(--dotSize) / 2);
+  width: calc(var(--u) * var(--dotSize));
+  height: calc(var(--u) * var(--dotSize));
+  border-radius: 50%;
+}
+
+.moment:not(:last-child)::after {
+  content: "";
+  top: calc(var(--entryLeading) * 0.5em);
+  width: max(1px, calc(var(--u) * 3));
+  height: calc(100% + var(--u) * var(--next));
+}
+
+.momentTime {
+  white-space: nowrap;
+}
+
+.momentText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.momentNote {
+  margin-top: calc(var(--u) * var(--noteTop));
+  font-family: var(--italic);
+  font-style: italic;
+  letter-spacing: 0.026em;
+  font-size: max(12.5px, calc(var(--u) * var(--noteSize)));
+  line-height: var(--noteLeading);
+}
+
+.practicalText {
+  max-width: 100%;
+  margin: calc(var(--u) * var(--practicalTop)) 0 calc(var(--u) * var(--practicalBottom));
+}
+
+.practical {
+  margin: 0;
+  font-family: var(--italic);
+  font-style: italic;
+  font-size: max(14px, calc(var(--u) * var(--practicalSize)));
+  line-height: var(--practicalLeading);
+  overflow-wrap: anywhere;
+}
+
+/* --- Footer --------------------------------------------------------------- */
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: calc(var(--u) * var(--separatorTop));
+  text-align: center;
+}
+
+.footerOrnament {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * var(--separatorGap));
+  height: calc(var(--u) * var(--separatorBox));
+}
+
+.footerRule {
+  width: calc(var(--u) * var(--separatorWidth));
+  height: max(1px, calc(var(--u) * 3));
+  background: var(--ink-accent);
+}
+
+.symbol,
+.heart {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.symbol {
+  --w: calc(var(--u) * 132);
+  --h: calc(var(--u) * 132);
+}
+
+.heart {
+  width: calc(var(--u) * 47);
+  height: calc(var(--u) * 46);
+  overflow: visible;
+  color: var(--ink-accent);
+  stroke-width: calc(4 * 122 / 47);
+}
+
+.closing {
+  margin: calc(var(--u) * var(--phraseTop)) 0 0;
+  max-width: calc(var(--u) * 800);
+  color: var(--ink-title);
+  font-family: var(--italic);
+  font-style: italic;
+  letter-spacing: 0.026em;
+  font-size: max(17px, calc(var(--u) * var(--phraseSize)));
+  line-height: var(--phraseLeading);
+}
+
+/* --- Mobile Intemporel: date centred under its picto, pin above the place -- */
+
+@container (max-width: 1023.98px) {
+  [data-collection="intemporel"] [data-card="dateTime"] .divider {
+    display: none;
+  }
+
+  [data-collection="intemporel"] [data-card="dateTime"] .body {
+    align-items: center;
+    width: auto;
+    padding-right: calc(var(--u) * var(--text));
+    text-align: center;
+  }
+
+  [data-collection="intemporel"] [data-card="place"] .body {
+    padding-left: calc(var(--u) * 40);
+  }
+
+  /* Beside the building, never over it: a wider label loses tracking, then
+     takes a second line. */
+  [data-collection="intemporel"] [data-card="place"] .label {
+    align-self: center;
+    max-width: calc(var(--u) * 470);
+    margin-left: calc(var(--u) * 68);
+    text-align: center;
+  }
+
+  [data-collection="intemporel"] [data-card="place"] .underline {
+    align-self: center;
+    margin-left: calc(var(--u) * 22);
+  }
+
+  [data-collection="intemporel"] [data-card="place"] :is(.placeText, .mapLink) {
+    margin-left: calc(var(--u) * (var(--text) - 40));
+  }
+
+  [data-collection="intemporel"] [data-card="place"] .placeText {
+    max-width: calc(100% - var(--u) * (var(--text) - 40));
+  }
+
+  [data-collection="intemporel"] [data-card="place"] .mapLink {
+    margin-left: calc(var(--u) * (var(--text) - 40 + var(--linkIndent)));
+  }
+
+  .pin {
+    --h: calc(var(--u) * 84);
+    display: block;
+    position: absolute;
+    top: 0;
+    left: calc(50% + var(--u) * 17);
+    transform: translateX(-50%);
+  }
+}
+
+/* --- Desktop (≥ 1024 px of real container width) ------------------------ */
+
+@container (min-width: 1024px) {
+  .geometry {
+    --kickerSize: var(--d-kickerSize);
+    --titleSize: var(--d-titleSize);
+    --introSize: var(--d-introSize);
+    --labelSize: var(--d-labelSize);
+    --dateSize: var(--d-dateSize);
+    --valueSize: var(--d-valueSize);
+    --timeSize: var(--d-timeSize);
+    --linkSize: var(--d-linkSize);
+    --entrySize: var(--d-entrySize);
+    --noteSize: var(--d-noteSize);
+    --practicalSize: var(--d-practicalSize);
+    --phraseSize: var(--d-phraseSize);
+    --introLeading: var(--d-introLeading);
+    --valueLeading: var(--d-valueLeading);
+    --entryLeading: var(--d-entryLeading);
+    --noteLeading: var(--d-noteLeading);
+    --practicalLeading: var(--d-practicalLeading);
+    --phraseLeading: var(--d-phraseLeading);
+    --kickerTracking: var(--d-kickerTracking);
+    --labelTracking: var(--d-labelTracking);
+    --top: var(--d-top);
+    --kickerRuleWidth: var(--d-kickerRuleWidth);
+    --kickerRuleGap: var(--d-kickerRuleGap);
+    --kickerRuleTop: var(--d-kickerRuleTop);
+    --titleTop: var(--d-titleTop);
+    --introTop: var(--d-introTop);
+    --introMax: var(--d-introMax);
+    --cardsTop: var(--d-cardsTop);
+    --cardsLeft: var(--d-cardsLeft);
+    --cardWidth: var(--d-cardWidth);
+    --cardGap: var(--d-cardGap);
+    --columnGap: var(--d-columnGap);
+    --radius: var(--d-radius);
+    --padRight: var(--d-padRight);
+    --dateTop: var(--d-dateTop);
+    --valueTop: var(--d-valueTop);
+    --entryTop: var(--d-entryTop);
+    --practicalTop: var(--d-practicalTop);
+    --timeTop: var(--d-timeTop);
+    --timeAlone: var(--d-timeAlone);
+    --sprigBox: var(--d-sprigBox);
+    --sprigAfterTime: var(--d-sprigAfterTime);
+    --sprigAfterDate: var(--d-sprigAfterDate);
+    --sprigBottom: var(--d-sprigBottom);
+    --linkTop: var(--d-linkTop);
+    --linkUnderline: var(--d-linkUnderline);
+    --linkIndent: var(--d-linkIndent);
+    --linkBottom: var(--d-linkBottom);
+    --placeBottom: var(--d-placeBottom);
+    --entryAfterEntry: var(--d-entryAfterEntry);
+    --entryAfterNote: var(--d-entryAfterNote);
+    --entryBottom: var(--d-entryBottom);
+    --noteTop: var(--d-noteTop);
+    --noteBottom: var(--d-noteBottom);
+    --dotX: var(--d-dotX);
+    --dotSize: var(--d-dotSize);
+    --timeX: var(--d-timeX);
+    --momentX: var(--d-momentX);
+    --practicalBottom: var(--d-practicalBottom);
+    --separatorBox: var(--d-separatorBox);
+    --separatorTop: var(--d-separatorTop);
+    --separatorWidth: var(--d-separatorWidth);
+    --separatorGap: var(--d-separatorGap);
+    --phraseTop: var(--d-phraseTop);
+    --foot: var(--d-foot);
+    --cellWidth: var(--d-cellWidth);
+    --cellHeight: var(--d-cellHeight);
+    --sprite: var(--d-sprite);
+    --cells: var(--d-cells);
+  }
+
+  .card {
+    --minHeight: var(--d-minHeight);
+    --pictoX: var(--d-pictoX);
+    --pictoY: var(--d-pictoY);
+    --bar: var(--d-bar);
+    --barTop: var(--d-barTop);
+    --barBottom: var(--d-barBottom);
+    --text: var(--d-text);
+    --labelTop: var(--d-labelTop);
+    --underlineTop: var(--d-underlineTop);
+    --underlineWidth: var(--d-underlineWidth);
+    --anchor: var(--d-anchor);
+  }
+
+  .ornament {
+    --cell: var(--d-cell);
+  }
+
+  .kickerRow {
+    max-width: none;
+  }
+
+  /* Two columns; a row is as tall as its tallest cartouche; the last odd
+     one is centred. */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, calc(var(--u) * var(--cardWidth)));
+    gap: calc(var(--u) * var(--cardGap)) calc(var(--u) * var(--columnGap));
+    width: auto;
+  }
+
+  .card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(var(--u) * var(--cardWidth));
+  }
+
+  /* Intemporel Desktop: the venue stands upright. */
+  [data-collection="intemporel"] .value {
+    font-family: var(--serif);
+    font-style: normal;
+    letter-spacing: normal;
+  }
+
+  /* …and the gilt outline catches the light along its lower edge. */
+  [data-collection="intemporel"] .card::after {
+    content: "";
+    position: absolute;
+    bottom: calc(var(--u) * -3);
+    left: 57%;
+    width: calc(var(--u) * 170);
+    height: calc(var(--u) * 8);
+    transform: translateX(-50%);
+    background: radial-gradient(closest-side, var(--ink-title), transparent);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .kicker {
+    font-size: max(12px, calc(var(--u) * var(--kickerSize)));
+  }
+
+  .title {
+    font-size: max(48px, calc(var(--u) * var(--titleSize)));
+  }
+
+  .intro {
+    font-size: max(17px, calc(var(--u) * var(--introSize)));
+  }
+
+  .label {
+    font-size: max(11px, calc(var(--u) * var(--labelSize)));
+  }
+
+  .date {
+    font-size: max(16px, calc(var(--u) * var(--dateSize)));
+  }
+
+  .value {
+    font-size: max(16px, calc(var(--u) * var(--valueSize)));
+  }
+
+  .time {
+    font-size: max(24px, calc(var(--u) * var(--timeSize)));
+  }
+
+  .mapLink {
+    font-size: max(15px, calc(var(--u) * var(--linkSize)));
+  }
+
+  .timeline {
+    font-size: max(14.5px, calc(var(--u) * var(--entrySize)));
+  }
+
+  .momentNote {
+    font-size: max(13px, calc(var(--u) * var(--noteSize)));
+  }
+
+  .practical {
+    font-size: max(15px, calc(var(--u) * var(--practicalSize)));
+  }
+
+  .closing {
+    font-size: max(20px, calc(var(--u) * var(--phraseSize)));
+  }
+}

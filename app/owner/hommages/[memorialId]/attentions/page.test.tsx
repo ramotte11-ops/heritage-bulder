@@ -42,7 +42,7 @@ async function render(memorialId: string, search: Record<string, string> = {}): 
 
 beforeEach(() => {
   loadFamilySpace.mockReset();
-  countOfferings.mockReset().mockResolvedValue({ coeur: 1, bougie: 1, lys: 0 });
+  countOfferings.mockReset().mockResolvedValue({ coeur: 1, bougie: 1, lys: 0, douaa: 0, pierre: 0, diya: 0, graine: 0 });
   listOfferings.mockReset().mockResolvedValue({
     offerings: [
       { id: "o2", kind: "bougie", createdAt: "2026-11-12T18:30:00.000Z" },
@@ -90,6 +90,26 @@ describe("TributeAttentionsPage — the private book of one tribute", () => {
     expect(html).not.toContain("data-attentions-older");
   });
 
+  it("13-B.10: after a change of universe, earlier gestures keep their own counter, name and icon — never converted", async () => {
+    const space = ready();
+    loadFamilySpace.mockResolvedValue({ ...space, tributes: [{ ...space.tributes[0], artisticUniverse: "africain" }] });
+    countOfferings.mockResolvedValue({ coeur: 1, bougie: 0, lys: 0, douaa: 0, pierre: 0, diya: 2, graine: 3 });
+    listOfferings.mockResolvedValue({
+      offerings: [
+        { id: "g", kind: "graine", createdAt: "2026-12-20T08:00:00.000Z", signature: "Rose" },
+        { id: "d", kind: "diya", createdAt: "2026-12-01T08:00:00.000Z", signature: null },
+      ],
+      hasMore: false,
+    });
+
+    const html = await render(OWN);
+
+    expect([...html.matchAll(/data-offering-count="(\w+)"[^>]*>(\d+)</g)].map((m) => `${m[1]}=${m[2]}`)).toEqual(["coeur=1", "graine=3", "lys=0", "diya=2"]);
+    expect(html).toContain("Une graine a été déposée par Rose.");
+    expect(html).toContain("Une diya a été allumée.");
+    expect(html).not.toContain("bougie");
+  });
+
   it("pages through older gestures and back", async () => {
     loadFamilySpace.mockResolvedValue(ready());
     listOfferings.mockResolvedValue({ offerings: [{ id: "o9", kind: "lys", createdAt: "2026-10-01T08:00:00.000Z" }], hasMore: true });
@@ -110,7 +130,7 @@ describe("TributeAttentionsPage — the private book of one tribute", () => {
 
   it("says so calmly when nothing was received, or when the read fails", async () => {
     loadFamilySpace.mockResolvedValue(ready("in_preparation"));
-    countOfferings.mockResolvedValue({ coeur: 0, bougie: 0, lys: 0 });
+    countOfferings.mockResolvedValue({ coeur: 0, bougie: 0, lys: 0, douaa: 0, pierre: 0, diya: 0, graine: 0 });
     listOfferings.mockResolvedValue({ offerings: [], hasMore: false });
     expect(await render(OWN)).toContain("dès que l’hommage sera publié");
 

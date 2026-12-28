@@ -73,6 +73,8 @@ export interface V2Input {
   measurer: CaptionMeasurer | null;
   /** V2.1 protected title: dilated real-glyph mask (heading + microcopy). */
   titleMask: GlyphMask;
+  /** 13-B.08 — the state's witness set; default: the universal manifest. */
+  manifest?: V2Manifest;
 }
 
 export type V2Stop =
@@ -311,8 +313,12 @@ export function largestVisibleSquare(poly: Point[], covers: Point[][], minSide =
   const ys = poly.map((p) => p.y);
   const y0 = Math.ceil(Math.min(...ys));
   const y1 = Math.floor(Math.max(...ys));
+  const height = Math.max(0, y1 - y0);
+  // Free spans of one pixel row, measured when first read: a caller that only
+  // asks whether `minSide` fits is usually answered by the first rows.
   const rows: [number, number][][] = [];
-  for (let y = y0; y < y1; y++) {
+  const rowAt = (r: number) => (rows[r] ??= freeSpans(y0 + r));
+  const freeSpans = (y: number) => {
     const yc = y + 0.5;
     const s = spanAt(poly, yc);
     let iv: [number, number][] = s ? [s] : [];
@@ -329,14 +335,14 @@ export function largestVisibleSquare(poly: Point[], covers: Point[][], minSide =
       }
       iv = next;
     }
-    rows.push(iv);
-  }
+    return iv;
+  };
   const fits = (L: number): Point | null => {
-    for (let r = 0; r + L <= rows.length; r++) {
-      let acc = rows[r];
+    for (let r = 0; r + L <= height; r++) {
+      let acc = rowAt(r);
       for (let k = 1; k < L && acc.length; k++) {
         const next: [number, number][] = [];
-        for (const [a, b] of acc) for (const [c, d] of rows[r + k]) {
+        for (const [a, b] of acc) for (const [c, d] of rowAt(r + k)) {
           const u = Math.max(a, c);
           const v = Math.min(b, d);
           if (v - u >= L) next.push([u, v]);
@@ -353,11 +359,11 @@ export function largestVisibleSquare(poly: Point[], covers: Point[][], minSide =
     return c ? { side: minSide, center: c } : { side: 0, center: { x: NaN, y: NaN } };
   }
   let lo = 0;
-  let hi = rows.length;
+  let hi = height;
   let best: V2HitTarget = { side: 0, center: { x: NaN, y: NaN } };
   while (lo < hi) {
     const mid = Math.ceil((lo + hi + 1) / 2);
-    const c = mid <= rows.length ? fits(mid) : null;
+    const c = mid <= height ? fits(mid) : null;
     if (c) {
       lo = mid;
       best = { side: mid, center: c };
@@ -821,7 +827,7 @@ function stopResult(input: V2Input, code: V2Stop, tested: number, stop: V2Result
 }
 
 export function solveV2(input: V2Input): V2Result {
-  const m = A13_V2_MANIFESTS[input.state];
+  const m = input.manifest ?? A13_V2_MANIFESTS[input.state];
   const base = masterBaseline(m, input.captions, input.measurer);
   const streams = m.slots.map((s, i) => new SlotStream(s, input.sources[i], input.titleMask));
 

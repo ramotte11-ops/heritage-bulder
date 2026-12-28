@@ -23,7 +23,8 @@ const { notFound } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ notFound }));
 
 const { connection } = vi.hoisted(() => ({ connection: vi.fn(async () => undefined) }));
-vi.mock("next/server", () => ({ connection }));
+const after = vi.hoisted(() => vi.fn<(task: () => unknown) => void>());
+vi.mock("next/server", () => ({ connection, after }));
 
 const { createServiceRoleSupabaseClient } = vi.hoisted(() => ({
   createServiceRoleSupabaseClient: vi.fn(() => ({ fake: "service-role-client" })),
@@ -230,6 +231,24 @@ describe("/hommage/[slug]", () => {
     host.renewPhotos(["id-1"]);
     expect(loadContributions).toHaveBeenCalledWith("95bd2601eac8", "cursor-1");
     expect(renewContributionPhotos).toHaveBeenCalledWith("95bd2601eac8", ["id-1"]);
+  });
+
+  it("13-B.14 — les placements partent en promesse, sans retenir la page ; le calcul attend la fin de la réponse", async () => {
+    after.mockClear();
+    const assembled = { ...ASSEMBLED, sections: [{ sectionId: "testimonials", rendererKey: "ContributionsV1Section", props: { skinVariant: "light" } }] };
+    loadPublicMemorial.mockResolvedValue(ready(assembled));
+    const item = { id: "7f0c", type: "condolence", authorName: "Marie", text: "Pensées", caption: null, publishedAt: "2026-12-01T00:00:00Z", photo: null };
+    loadPublicContributionsInitial.mockResolvedValueOnce({ categories: { condolences: true, stories: true, photos: true }, total: 1, items: [item], sceneExtras: [], complete: true, nextCursor: null });
+    const first = (contributionsOf((await call("95bd2601eac8")) as ReactElement).props as unknown as { scenes: Promise<unknown> }).scenes;
+    expect(first).toBeInstanceOf(Promise);
+    await expect(first).resolves.toBeNull();
+    expect(after).toHaveBeenCalledTimes(1);
+    await after.mock.calls[0][0]();
+    // La visite suivante, mêmes formes, autre proche : la composition est déjà là, sans rien de la première.
+    loadPublicContributionsInitial.mockResolvedValueOnce({ categories: { condolences: true, stories: true, photos: true }, total: 1, items: [{ ...item, id: "9d2e", authorName: "Paul", text: "Souvenir" }], sceneExtras: [], complete: true, nextCursor: null });
+    const second = await (contributionsOf((await call("95bd2601eac8")) as ReactElement).props as unknown as { scenes: Promise<Record<string, { key: string }>> }).scenes;
+    expect(Object.keys(second)).toEqual(["desktop", "mobile"]);
+    expect(JSON.stringify(second)).not.toMatch(/7f0c|Marie|Pensées|95bd2601eac8/);
   });
 
   it("M8-E6-F — verrou fermé : la rubrique n'est ni lue ni dessinée, et aucun dépôt n'est transmis", async () => {

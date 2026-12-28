@@ -107,6 +107,20 @@ describe("13-L2-B — the artistic selection", () => {
 });
 
 describe("13-L2-C — the reveal of either collection", () => {
+  it("UX-H: the whole Hero, « Agrandir » and « Continuer » are one screen; enlarging writes nothing", () => {
+    HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
+    const props = authProps();
+    const { container } = render(<HeroRevealStep {...props} />);
+    choose(/Épure/);
+    const room = container.querySelector("[data-hero-glance]")!;
+    const opening = room.closest("main")!.firstElementChild!;
+    const enlarge = screen.getByRole("button", { name: "Agrandir" });
+    for (const command of [enlarge, screen.getByRole("button", { name: "Continuer" })]) expect(opening.contains(command)).toBe(true);
+    fireEvent.click(enlarge);
+    expect(container.querySelector<HTMLDialogElement>("[data-hero-enlarged]")!.open).toBe(true);
+    for (const write of [props.persist, props.saveSkin, props.saveSkinVariant]) expect(write).not.toHaveBeenCalled();
+  });
+
   it("Épure: the Épure Hero, no ambiance control; the other collection brings Intemporel and its ambiance back", () => {
     const view = render(<HeroRevealStep {...authProps()} />);
     choose(/Épure/);

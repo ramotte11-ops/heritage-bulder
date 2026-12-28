@@ -21,6 +21,18 @@ import {
   transferableDraft,
 } from "./guest-transfer-test-fixtures";
 
+// The refusals are proven on closed universes, whichever ones the PO has opened
+// since (`config/artistic-catalogue.test.ts` holds that decision).
+const opened = vi.hoisted(() => ({ universes: ["universel"] as string[] }));
+vi.mock("@/config/artistic-catalogue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/config/artistic-catalogue")>();
+  return {
+    ...real,
+    isOpenToFamilies: (identity: import("@/config/artistic-catalogue").ArtisticIdentity) =>
+      opened.universes.includes(identity.universe) && identity.stage !== "planned",
+  };
+});
+
 const OWNER_ID = "22222222-2222-4222-8222-222222222222";
 const MEMORIAL_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -134,6 +146,7 @@ describe("QG 008 Lot 2 — startGuestDraftTransfer", () => {
       language: "fr",
       // 13-L1: a V3 draft carries no collection; the server keeps Intemporel.
       skinId: null,
+      artisticUniverse: null,
     });
   });
 
@@ -281,5 +294,57 @@ describe("QG 008 Lot 2 — commitGuestDraftTransfer", () => {
       .resolves.toEqual({ status: "refused" });
     expect(transfers.begin).not.toHaveBeenCalled();
     expect(saveContent).not.toHaveBeenCalled();
+  });
+});
+
+describe("13-B.02 — the artistic universe of a guest draft", () => {
+  it("a draft without one is transferred as universal", async () => {
+    const repo = transferRepository();
+    await startGuestDraftTransfer({ ownerRepository: ownerRepository(), transferRepository: repo }, VERIFIED, realGuestBuilderDraft());
+    expect(repo.begin).toHaveBeenCalledWith(expect.objectContaining({ artisticUniverse: null }));
+  });
+
+  it.each(["musulman", "juif", "inconnu"])("%s is not open to families: refused before any write", async (artisticUniverse) => {
+    const repo = transferRepository();
+    const result = await startGuestDraftTransfer({ ownerRepository: ownerRepository(), transferRepository: repo }, VERIFIED, { ...realGuestBuilderDraft(), skinId: "epure", artisticUniverse });
+    expect(["refused", "invalid_draft"]).toContain(result.status);
+    expect(repo.begin).not.toHaveBeenCalled();
+  });
+
+  it("an opened universe follows the draft into the account", async () => {
+    opened.universes = ["universel", "musulman"];
+    try {
+      const repo = transferRepository();
+      const result = await startGuestDraftTransfer({ ownerRepository: ownerRepository(), transferRepository: repo }, VERIFIED, { ...realGuestBuilderDraft(), skinId: "epure", artisticUniverse: "musulman" });
+      expect(result.status).toBe("ready");
+      expect(repo.begin).toHaveBeenCalledWith(expect.objectContaining({ artisticUniverse: "musulman" }));
+    } finally {
+      opened.universes = ["universel"];
+    }
+  });
+});
+
+describe("13-B.06 — a browser draft whose life story is too long", () => {
+  const long = (length: number) => transferableDraft({ content: { ...structuredClone(REAL_GUEST_BUILDER_CONTENT), legacy: { text: "é".repeat(length) } } as never });
+
+  it("is announced before anything is created; 3 000 characters pass", async () => {
+    const transfers = transferRepository();
+    const deps = { ownerRepository: ownerRepository(), transferRepository: transfers };
+    await expect(previewGuestDraftSave(deps, VERIFIED, long(3001))).resolves.toEqual({ status: "life_story_too_long" });
+    await expect(startGuestDraftTransfer(deps, VERIFIED, long(3001))).resolves.toEqual({ status: "life_story_too_long" });
+    expect(transfers.begin).not.toHaveBeenCalled();
+    await expect(previewGuestDraftSave(deps, VERIFIED, long(3000))).resolves.toMatchObject({ status: "preview" });
+    await expect(startGuestDraftTransfer(deps, VERIFIED, long(3000))).resolves.toMatchObject({ status: "ready" });
+  });
+
+  it("a save already begun resumes; its text is refused until shortened, unless already written", async () => {
+    const saveContent = vi.fn().mockResolvedValue("saved");
+    const transfers = transferRepository({ find: vi.fn().mockResolvedValue(state()) });
+    const deps = { ownerRepository: ownerRepository(), transferRepository: transfers, saveContent };
+    await expect(startGuestDraftTransfer(deps, VERIFIED, long(3001))).resolves.toMatchObject({ status: "ready" });
+    await expect(commitGuestDraftTransfer(deps, VERIFIED, long(3001))).resolves.toEqual({ status: "life_story_too_long" });
+    expect(saveContent).not.toHaveBeenCalled();
+    const done = { ...deps, transferRepository: transferRepository({ find: vi.fn().mockResolvedValue(state({ status: "completed" })) }) };
+    await expect(commitGuestDraftTransfer(done, VERIFIED, long(3001))).resolves.toMatchObject({ status: "completed" });
   });
 });

@@ -223,33 +223,84 @@ describe("PersonSheetStep — continue avec un ou plusieurs textes → completed
   });
 });
 
-describe("PersonSheetStep — aucune limite de saisie (UX-F)", () => {
+describe("PersonSheetStep — 3 000 caractères par chapitre (13-B.06)", () => {
   const field = (id: string) => document.getElementById(id) as HTMLTextAreaElement;
-  const long = `Une première phrase.\n\n${"Elle aimait la mer. ".repeat(400)}Fin 🌊`;
+  const count = (id: string) => document.getElementById(`${id}-count`)!.textContent!.replace(/\s/g, " ");
+  const type = (id: string, value: string) => fireEvent.change(field(id), { target: { value } });
+  const next = () => screen.getByRole("button", { name: /continuer/i }) as HTMLButtonElement;
+  const text = (length: number) => `L’été, à l’aube.\n\n🌿${"é".repeat(length)}`.slice(0, length + 1);
+  const saved = () => vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
 
-  it.each(["fr", "en", "es"] as const)("%s : ni compteur ni mention d'une limite", (language) => {
+  it.each([
+    ["fr", "0 / 3 000 caractères", "Lire la suite"],
+    ["en", "0 / 3,000 characters", "Continue reading"],
+    ["es", "0 / 3.000 caracteres", "Seguir leyendo"],
+  ] as const)("%s : un compteur par chapitre, et une seule phrase sur les textes longs", (language, counter, more) => {
     const { container } = render(<PersonSheetStep {...baseProps({ language })} />);
-    expect(container.textContent).not.toMatch(/240|caractères|characters|caracteres/i);
-    expect(field("person-sheet-a10").maxLength).toBe(-1);
+    for (const id of ["person-sheet-a10", "person-sheet-a11", "person-sheet-a12"]) {
+      expect(count(id)).toBe(counter);
+      expect(field(id).getAttribute("aria-describedby")).toBe(`${id}-helper ${id}-count`);
+      // Rien n'est coupé en silence par le navigateur.
+      expect(field(id).maxLength).toBe(-1);
+    }
+    expect(container.textContent!.split(more)).toHaveLength(2);
+    expect(container.textContent).not.toMatch(/240/);
   });
 
-  it("un très long texte est accepté et enregistré en entier, alinéas compris", async () => {
-    const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
+  it("trois chapitres de 3 000 caractères sont enregistrés à l'identique", async () => {
+    const persist = saved();
     render(<PersonSheetStep {...baseProps({ persist })} />);
-    fireEvent.change(field("person-sheet-a11"), { target: { value: long } });
-    expect(field("person-sheet-a11").value).toBe(long);
-    fireEvent.click(screen.getByRole("button", { name: /continuer/i }));
+    const whole = text(3000);
+    expect(Array.from(whole)).toHaveLength(3000);
+    for (const id of ["person-sheet-a10", "person-sheet-a11", "person-sheet-a12"]) type(id, whole);
+    expect(count("person-sheet-a11")).toBe("3 000 / 3 000 caractères");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(next());
     await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
-    expect(persist.mock.calls.at(-1)?.[0].lovedThings.text).toBe(long);
+    expect(persist.mock.calls.at(-1)?.[0]).toMatchObject({ personWords: { text: whole }, lovedThings: { text: whole }, legacy: { text: whole } });
   });
 
-  it("un long texte déjà enregistré s'affiche en entier, s'allonge, et n'est jamais réécrit à l'ouverture", async () => {
-    const persist = vi.fn().mockResolvedValue({ updatedAt: "2026-01-01T00:00:00.000Z" });
-    render(<PersonSheetStep {...baseProps({ content: { ...CONTENT, legacy: { text: long } } as never, persist })} />);
-    expect(field("person-sheet-a12").value).toBe(long);
+  it("3 001 : le texte reste à l'écran, l'excédent est dit, rien n'est enregistré avant qu'il soit raccourci", async () => {
+    const persist = saved();
+    render(<PersonSheetStep {...baseProps({ persist })} />);
+    const over = text(3001);
+    type("person-sheet-a10", over);
+    expect(field("person-sheet-a10").value).toBe(over);
+    expect(field("person-sheet-a10").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent!.replace(/\s/g, " ")).toBe(
+      "Ce texte dépasse 3 000 caractères. Raccourcissez-le de 1 pour qu’il soit enregistré.",
+    );
+    expect(next().disabled).toBe(true);
+    // Jamais « Passer » devant un texte qui n'est pas enregistré.
+    expect(screen.queryByRole("button", { name: /Passer cette étape/ })).toBeNull();
+    fireEvent.submit(document.querySelector("form")!);
+    expect(persist).not.toHaveBeenCalled();
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+
+    type("person-sheet-a10", text(3000));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(next());
+    await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
+    expect(persist.mock.calls.at(-1)?.[0].personWords.text).toBe(text(3000));
+  });
+
+  it("un texte plus long, écrit avant la limite, s'affiche entier et n'est jamais réécrit à l'ouverture ; il peut raccourcir", async () => {
+    const persist = saved();
+    const before = text(4000);
+    render(<PersonSheetStep {...baseProps({ content: { ...CONTENT, legacy: { text: before } } as never, persist })} />);
+    expect(field("person-sheet-a12").value).toBe(before);
+    expect(screen.queryByRole("alert")).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(persist).not.toHaveBeenCalled();
-    fireEvent.change(field("person-sheet-a12"), { target: { value: `${long} Encore.` } });
-    expect(field("person-sheet-a12").value).toBe(`${long} Encore.`);
+    type("person-sheet-a12", `${before} Encore.`);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    type("person-sheet-a12", text(3900));
+    expect(screen.queryByRole("alert")).toBeNull();
+    type("person-sheet-a10", "Un autre chapitre.");
+    fireEvent.click(next());
+    await vi.waitFor(() => expect(routerRefresh).toHaveBeenCalled());
+    expect(persist.mock.calls.at(-1)?.[0]).toMatchObject({ legacy: { text: text(3900) }, personWords: { text: "Un autre chapitre." } });
   });
 });

@@ -51,7 +51,7 @@ SHA-256 `cfa6497d…5f81`, non modifiée) fusionnée localement avec le journal 
 | Administration des clés | `lib/admin/admin-session.ts` → `journaledAdminEntitlementRepository` | `maintenance` → fonctions admin existantes → `rekeyed`/`revoked` ; opération admin dérivée (`derivedAdminOp`) ; une maintenance journalisée de la même action est reprise avant toute relecture (sinon une réponse perdue se lirait « même clé ») |
 | Stripe | `payment-sync.syncSession` (`afterGrant`), câblé par `stripe/runtime.ts` pour le webhook, le paiement et le rapprochement | Session décidée `granted` : lecture `read_premium_access_event_v1` puis entrée `grant/direct_payment/<sha256(stripe:cs_…)>` ; non confirmée : `retry journal_unconfirmed`, l'événement est repris |
 | Première publication | `lib/memorial/server-publication.ts` → `journalPublicationTerm` | Échéance d'origine journalisée au mieux après `published` ; rattrapée par le balayage sinon |
-| `commerce-reconcile` | `netlify/functions/commerce-reconcile.mts` → `scheduledJournalRecovery` | Production publiée seulement, indépendamment de l'environnement commercial, isolée (try/catch) : reprise de routine + balayage 35 jours (`sweepRecentJournal`) + anomalies vers `open_premium_journal_anomaly_v1` ; portail fermé : 503 |
+| `commerce-reconcile` | `netlify/functions/commerce-reconcile.mts` → `scheduledJournalRecovery` | Production publiée seulement, indépendamment de l'environnement commercial, isolée (try/catch) : reprise de routine + balayage 35 jours (`runJournalPass`) + anomalies vers `open_premium_journal_anomaly_v1` ; portail fermé : 503 ; durée bornée et ligne `premium_journal` à chaque passage (§4.1) |
 | Export initial | `scripts/premium-journal/journal-operator.mjs export` → `operator.ts` (`journal-export.ts`, `supabase-read-model.ts`, attestation `activation.ts`, §6) | Création seule : consommations antérieures (`legacy`, jamais par-dessus un enregistrement ; une conversion n'est journalisée que prouvée par son événement `activation_key`), attributions Stripe et admin historiques à leur date exacte (RPC S2-R1), échéances des hommages non supprimés ; droits sans clé (Etsy historique) et conversions non prouvables signalés `unrecoverable`, jamais inventés. `succeeded` seulement si toutes les énumérations sont complètes, sans anomalie ni entrée incertaine |
 
 **Drapeau et attestation.** Tout le raccordement est inerte tant que `HERITAGE_PREMIUM_JOURNAL` ≠ `enabled`
@@ -89,6 +89,40 @@ requis « Build » échoue si le job PostgreSQL n'a pas réussi.
   aucune récupération commerciale historique n'est développée. Toute exception de l'export se décide explicitement (§6).
 - Aucune interface d'attribution admin (`adminGrant` prêt, non appelé).
 - Consommation `legacy` : non rejouable (anomalie en mode incident, restitution manuelle).
+
+### 4.1 Durée d'un passage et fausse anomalie (QG-QUAL-01, 27 décembre 2026)
+
+**Cause des interruptions de `commerce-reconcile`.** La reprise lisait les 35 index quotidiens un par un, puis chaque
+entrée l'une après l'autre : 10,7 s le 22 décembre avec un journal presque vide (§7.3, étape 6), 14,4 s le 27. De plus,
+chaque échéance déjà journalisée était réinscrite chaque jour dans l'index du jour : le passage s'allongeait tout seul.
+Netlify coupe l'appel planifié à 15 s, sans ligne de journal, puis le rejoue jusqu'à trois fois.
+
+**Correction**, sans changement du moteur, des entrées ni de leur format :
+
+- douze entrées traitées à la fois en routine (`bounded-work.ts`) ; une restauration garde son ordre strict ;
+- une échéance déjà journalisée est comparée, jamais réécrite ;
+- arrêt à 9,5 s, deux secondes pour remonter les anomalies, réponse 500 à 13 s si une étape se fige ;
+- jours récents d'abord, puis un tour de trois jours, puis le reste (contrat §7.1) ;
+- le rapprochement commercial tourne en même temps que le journal et s'arrête à 11 s au plus.
+
+Mesure sur horloge simulée, aux délais relevés en production (liste 300 ms, lecture 120 ms, écriture 160 ms, base 80 ms) :
+
+| Ventes par jour | Avant | Après |
+| --- | --- | --- |
+| 0 | 10,7 s | 2,1 s, 35 jours |
+| 1 | 54 s | 4,7 s, 35 jours |
+| 3 | 141 s | 6,9 s, 35 jours |
+| 10 à 30 | 446 s et plus | 9,5 s ; 35 jours couverts en 55 minutes |
+| 40 et plus | — | 500 et `premium_journal_sweep_incomplete` : le volume dépasse un passage |
+
+Chaque passage écrit une ligne `{"event":"premium_journal","status":"done","days":36,"window":36,…,"ms":…}` : des
+nombres seulement. C'est elle qui donne la durée réelle après publication.
+
+**Fausse anomalie P1 corrigée.** Un hommage payé avant sa première publication est journalisé sans échéance. Un
+événement Stripe relu après la publication (remboursement, répétition) présentait la même attribution avec son
+échéance : le journal concluait à une « référence journalisée avec d'autres valeurs » et ouvrait un incident bloquant.
+Seules les valeurs de l'attribution (hommage, propriétaire, date) sont désormais comparées, comme le fait déjà le
+balayage.
 
 ## 5. Dépendances restantes
 
@@ -428,11 +462,48 @@ exécutées sous Windows à ce jour.
 | Sept appels refusés dans six états, rien d'écrit ; incident ouvert accepté ; libération concurrente. Le même banc **échoue** sans la migration | `scripts/db/premium-journal-integration.sh` |
 | Paiement puis clé retenue, activation interrompue puis paiement : restauration identique. **En échec** avant le correctif d'ordre | même commande, « S2 final » |
 | Installation complète 92 → 97, refus, retour arrière exact, réinstallation | `scripts/db/test-s2f-sql-editor-installation.sh` |
+| Répétition sur une copie : dates identiques, univers et cadrages conservés, production sans aucune écriture (101 versions) | `scripts/db/premium-journal-integration.sh`, « QG-QUAL-01 » |
 
-### 8.4 Ce qui demande l'environnement officiel
+### 8.4 Répéter une restauration sans toucher à la production
+
+`recover` écrit dans le journal, et `cut` gèle la base source : aucun des deux ne convient à un essai. La répétition
+(QG-QUAL-01) lit une fois le journal et le registre des suppressions de production, les garde en mémoire et les rejoue
+sur une **copie** de la base. Aucun site Netlify temporaire, aucune fermeture, aucune écriture en production. Elle
+refuse l'adresse de la production et celle de l'ancien projet.
+
+1. Supabase, projet de production, *Database > Backups > Restore to a new project* : créer la copie, noter son adresse.
+   Si la sauvegarde précède les migrations du Chef 13, coller d'abord
+   `supabase/installation/c13-sql-editor/01_installation_groupee.sql` dans la copie.
+2. Dans le terminal PowerShell du § 8.2, **avec l'adresse et la clé `sb_secret` de la copie** :
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = Read-Host 'Adresse de la COPIE'
+$env:SUPABASE_SERVICE_ROLE_KEY = Lire 'Cle sb_secret de la COPIE'
+$env:HERITAGE_DELETION_REGISTER_EPOCH = Read-Host 'Epoque du registre'
+$env:HERITAGE_DELETION_RECEIPT_KEY = Lire 'Cle des recus de suppression'
+```
+
+```powershell
+node --import ./scripts/premium-journal/register.mjs scripts/premium-journal/restore-rehearsal.mjs
+```
+
+3. La commande donne un texte à coller dans le SQL Editor de la copie. Collé dans une autre base, il s'arrête sans rien
+   modifier. Une fois la ligne `OK` affichée, taper `oui`.
+4. Attendu : `"reussie": true`, zéro anomalie, zéro entrée non résolue. Faire ensuite les contrôles qui ont besoin de la
+   copie, puis seulement la supprimer, avec le jeton Netlify.
+
+La répétition prouve aussi que la clé des reçus conservée hors de Netlify ouvre bien le registre. Elle ne prouve pas la
+connexion directe de `deletion-recovery.mjs` ni la réouverture d'un site.
+
+**Ce qui revient (REST-ART-01).** La base restaurée garde l'univers, l'ambiance, le cadrage par collection et la version
+publiée de chaque hommage qu'elle contient ; le journal rend le droit sans y toucher. Un hommage créé **après** la
+sauvegarde revient avec son droit, sa date et sa collection, mais sans contenu et en univers universel : la famille choisit
+à nouveau son univers. Le journal ne porte volontairement ni identité artistique ni contenu.
+
+### 8.5 Ce qui demande l'environnement officiel
 
 - Installation des cinq migrations sur B et leurs contrôles.
 - Registre des suppressions initialisé sur B (ligne INFO) : sans lui, aucune restitution n'est possible.
 - Recette administrative, puis recette Stripe TEST (R-1, R-2).
-- Restauration réelle de B et `recover` contre une vraie base Supabase : jamais rejoués. À faire sur un projet isolé,
-  décision séparée (coût).
+- Restauration réelle d'une sauvegarde de B : jamais rejouée. À faire sur une copie, par la répétition du § 8.4,
+  décision séparée (coût de la copie, affiché par Supabase avant confirmation).

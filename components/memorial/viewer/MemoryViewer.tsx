@@ -6,7 +6,8 @@ import { laBelleAurore } from "@/components/builder/fonts";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";
 import { A13_VIEWER_ASSETS, A13_VIEWER_CONTRACT, A13_VIEWER_MATERIAL, type ViewerTheme } from "@/config/viewer-a13-desktop-v2";
 import { GALLERY_EPURE_VIEWER } from "@/config/gallery-epure-v1";
-import { useA13Collection } from "@/components/memorial/gallery/a13-collection";
+import type { GalleryComposition } from "@/config/gallery-compositions";
+import { useA13Collection, useGalleryComposition } from "@/components/memorial/gallery/a13-collection";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { awaitViewerCaptionFont, createViewerCaptionMeasure, viewerCaptionFontStatus, type ViewerCaptionFontGate, type ViewerCaptionMeasure } from "@/lib/memorial/viewer/viewer-caption-measure";
@@ -266,8 +267,14 @@ const canAnimate = (el: Element | null): el is HTMLElement => !!el && typeof (el
  * (tuiles et encres du paquet 13-C08) sous une Galerie Épure. La géométrie
  * ne lit ni l'une ni l'autre.
  */
-function viewerMaterial(theme: ViewerTheme, epure: boolean) {
-  return epure ? GALLERY_EPURE_VIEWER.material : A13_VIEWER_MATERIAL[theme];
+function viewerMaterial(theme: ViewerTheme, epure: boolean, identity: GalleryComposition | null = null) {
+  const material = epure ? GALLERY_EPURE_VIEWER.material : A13_VIEWER_MATERIAL[theme];
+  // 13-B.08 — a cultural identity: its own ground and close ink around the collection's print.
+  return identity ? { ...material, environment: identity.ground, closeInk: identity.ink.title } : material;
+}
+/** The band of the identity, at the scale of its own decor (the format already on screen). */
+function identityEnvironment(identity: GalleryComposition | null): string | null {
+  return identity ? identity.paper[window.innerWidth < 1024 ? "mobile" : "desktop"].band.webp : null;
 }
 function viewerTiles(theme: ViewerTheme, epure: boolean): { environment: string; paper: string } {
   return epure
@@ -334,7 +341,10 @@ function Paper({ g, theme, epure }: { g: ViewerGeometry; theme: ViewerTheme; epu
 
 export function MemoryViewer({ media, theme, origin, language, trigger, container, originIdentity = null, onClosed, onReport }: MemoryViewerProps) {
   const epure = useA13Collection() === "epure" && theme !== "dark";
-  const tiles = viewerTiles(theme, epure);
+  const identity = useGalleryComposition();
+  const identityTile = identityEnvironment(identity);
+  const universalTiles = viewerTiles(theme, epure);
+  const tiles = { ...universalTiles, environment: identityTile ?? universalTiles.environment };
   const rootRef = useRef<HTMLDivElement>(null);
   const printRef = useRef<HTMLElement>(null);
   const envRef = useRef<HTMLDivElement>(null);
@@ -621,7 +631,7 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
     if (!reducedMotion() && canAnimate(img)) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" });
   }
 
-  const mat = viewerMaterial(theme, epure);
+  const mat = viewerMaterial(theme, epure, identity);
   const rootStyle = {
     "--viewer-environment": mat.environment,
     "--viewer-environment-tile": `url("${tiles.environment}")`,
@@ -650,7 +660,7 @@ export function MemoryViewer({ media, theme, origin, language, trigger, containe
         </span>
       </span>
       <div ref={measureHostRef} className={styles.measureHost} aria-hidden="true" data-viewer-caption-measure-host="" />
-      <div ref={envRef} className={styles.environment} aria-hidden="true" data-viewer-environment="" />
+      <div ref={envRef} className={styles.environment} {...(identity ? { style: { backgroundSize: "100% auto" }, "data-viewer-identity": identity.id } : {})} aria-hidden="true" data-viewer-environment="" />
       <div
         role="dialog"
         aria-modal="true"

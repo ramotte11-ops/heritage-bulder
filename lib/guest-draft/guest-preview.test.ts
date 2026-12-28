@@ -361,3 +361,15 @@ describe("10-A — parité de la galerie entre l'aperçu invité et l'aperçu co
     });
   }
 });
+
+describe("13-B.02 — the artistic universe in the local draft", () => {
+  it("survives every later save, can be removed, and refuses an unknown value", () => {
+    const draft = completeDraft().draft;
+    const chosen = updateGuestDraftV3(draft, { now: draft.updatedAt, skinId: "epure", artisticUniverse: "musulman" });
+    if (!chosen.ok) throw new Error(chosen.reason);
+    const later = updateGuestDraftV3(chosen.draft, { now: draft.updatedAt, skinVariant: "light" });
+    expect(later).toMatchObject({ ok: true, draft: { skinId: "epure", artisticUniverse: "musulman", photos: draft.photos, content: draft.content } });
+    expect(updateGuestDraftV3(chosen.draft, { now: draft.updatedAt, artisticUniverse: null })).toMatchObject({ ok: true, draft: { artisticUniverse: null } });
+    expect(validateGuestDraftV3({ ...draft, artisticUniverse: "universel" })).toEqual({ ok: false, reason: "invalid_configuration" });
+  });
+});

@@ -17,6 +17,7 @@ import { adminGrant, advanceMaintenance, journalGrant } from "./admin-actions";
 import {
   advanceClaim, expectedMemorial, identityMatches, load, neutralization, type EngineDate, type EntitlementState, type KeyConsumptionDeps,
 } from "./key-consumption";
+import { inParallel } from "./bounded-work";
 import { completeGift, giftEntry, sameGift } from "./gift-issue";
 import {
   adminGrantReference, canonicalJson, createOnce, decodeGift, decodeGiftIntent, decodeGrant, decodeIntent, decodeTerm, encodeEntry, giftPath, grantPath, isJournalUuid,
@@ -221,7 +222,7 @@ async function recoverIntent(deps: KeyConsumptionDeps, mode: RecoveryMode, path:
   resumedWith(report, path, await adminGrant(deps, { adminOp, adminUserId, memorialId, ownerId, reason }));
 }
 
-/** Échéance d'origine : aucune lecture dédiée en routine ; restituée en incident (§5.5). */
+/** Échéance d'origine : restituée en incident seulement (§5.5). */
 async function recoverTermEntry(deps: KeyConsumptionDeps, mode: RecoveryMode, path: string, report: RecoveryReport): Promise<void> {
   if (mode.kind !== "incident") return;
   const stored = await readStrong(deps.store, path);
@@ -257,7 +258,7 @@ export async function recoverEntry(deps: KeyConsumptionDeps, mode: RecoveryMode,
 }
 
 function dedupe(report: RecoveryReport): RecoveryReport {
-  const unique = <T>(items: T[]) => items.filter((a, i) => items.findIndex((b) => canonicalJson(b) === canonicalJson(a)) === i);
+  const unique = <T>(items: T[]) => [...new Map(items.map((item) => [canonicalJson(item), item])).values()];
   return { resumed: unique(report.resumed), restored: unique(report.restored), deleted: unique(report.deleted),
     anomalies: unique(report.anomalies), unresolved: unique(report.unresolved) };
 }
@@ -277,34 +278,47 @@ function incidentSteps(paths: readonly string[]): string[] {
 const byPrefixOrder = (a: string, b: string) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * Un passage sur les index des `days` (35 jours en routine, contrat §7.1).
- * L'index ne sert qu'à RETROUVER les entrées ; chacune est relue en lecture forte.
+ * Un passage sur les index des `days` (contrat §7.1). L'index ne sert qu'à
+ * RETROUVER les entrées ; chacune est relue en lecture forte.
+ *
+ * En routine, les entrées sont indépendantes (verrous et idempotence du
+ * moteur) : elles sont traitées plusieurs à la fois. Une restauration garde
+ * son ordre strict, une entrée après l'autre. Ce que `stop` interrompt est
+ * rendu `unresolved`, jamais passé sous silence.
  */
-export async function recoverJournal(deps: KeyConsumptionDeps, days: readonly string[], mode: RecoveryMode = routineRecovery):
-  Promise<RecoveryReport> {
+export async function recoverJournal(deps: KeyConsumptionDeps, days: readonly string[], mode: RecoveryMode = routineRecovery,
+  stop?: AbortSignal): Promise<RecoveryReport> {
   const report = emptyReport();
-  const paths = new Set<string>();
-  for (const day of days) {
-    let keys: string[];
+  const indexed: string[] = [];
+  const unlisted = await inParallel(days, async (day) => {
     try {
-      keys = (await deps.store.list({ prefix: `day/${day}/` })).blobs.map((b) => b.key);
+      indexed.push(...(await deps.store.list({ prefix: `day/${day}/` })).blobs.map((b) => b.key));
     } catch {
       report.unresolved.push(`day/${day}/`);
-      continue;
     }
-    for (const key of keys) {
-      const [, , kind, id] = key.split("/");
-      if (kind === "key") { paths.add(`key/${id}`); continue; }
-      try {
-        const target = (await readStrong(deps.store, key))?.data;
-        if (target && rank(target) >= 0) paths.add(target);
-      } catch {
-        report.unresolved.push(key);
-      }
+  }, stop);
+  report.unresolved.push(...unlisted.map((day) => `day/${day}/`));
+
+  const paths = new Set<string>();
+  const unread = await inParallel(indexed, async (key) => {
+    const [, , kind, id] = key.split("/");
+    if (kind === "key") { paths.add(`key/${id}`); return; }
+    // Une échéance n'a rien à reprendre en routine : c'est le balayage qui la compare à la base.
+    if (kind === "term" && mode.kind === "routine") return;
+    try {
+      const target = (await readStrong(deps.store, key))?.data;
+      if (target && rank(target) >= 0) paths.add(target);
+    } catch {
+      report.unresolved.push(key);
     }
+  }, stop);
+  report.unresolved.push(...unread);
+
+  if (mode.kind === "incident") {
+    for (const path of incidentSteps([...paths])) await recoverEntry(deps, mode, path, report);
+  } else {
+    report.unresolved.push(...await inParallel([...paths].sort(byPrefixOrder), (path) => recoverEntry(deps, mode, path, report), stop));
   }
-  const steps = mode.kind === "incident" ? incidentSteps([...paths]) : [...paths].sort(byPrefixOrder);
-  for (const path of steps) await recoverEntry(deps, mode, path, report);
   return dedupe(report);
 }
 

@@ -47,6 +47,7 @@ export type GuestTransferRunResult =
   | { status: "active_draft_exists"; memorialId: string | null; language: GuestDraftV3["language"] }
   | { status: "unauthenticated" }
   | { status: "identity_refused" }
+  | { status: "life_story_too_long" }
   | {
       status: "failed";
       language: GuestDraftV3["language"];
@@ -80,6 +81,8 @@ export async function runGuestDraftTransfer(deps: GuestTransferRunDeps): Promise
       return { status: "unauthenticated" };
     case "identity_refused":
       return { status: "identity_refused" };
+    case "life_story_too_long":
+      return { status: "life_story_too_long" };
     case "active_draft_exists":
       return { status: "active_draft_exists", memorialId: started.memorialId, language };
     default:
@@ -124,6 +127,7 @@ export async function runGuestDraftTransfer(deps: GuestTransferRunDeps): Promise
   if (committed.status !== "completed") {
     if (committed.status === "unauthenticated") return { status: "unauthenticated" };
     if (committed.status === "identity_refused") return { status: "identity_refused" };
+    if (committed.status === "life_story_too_long") return { status: "life_story_too_long" };
     return { status: "failed", language, step: "commit" };
   }
 

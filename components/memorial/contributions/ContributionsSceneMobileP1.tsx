@@ -14,6 +14,8 @@ import base from "./ContributionsSceneMobile.module.css";
 import { CONTRIBUTIONS_EPURE_CHROME } from "@/config/contributions-epure-v1";
 import { ContributionsDressProvider } from "./contributions-dress";
 import { EpureActions, EpureHeader } from "./ContributionsEpureChrome";
+import { CulturalSeparator } from "./CulturalSeparator";
+import { culturalGround, culturalInk, culturalTitleSize, useContributionsComposition } from "./contributions-composition";
 
 /**
  * M5-C — Mobile P1 : scène 2 × 2 COMPACTE à contempler, cartes que l'on
@@ -53,6 +55,10 @@ const box = (r: Rect): CSSProperties => ({ left: u(r.x), top: u(r.y), width: u(r
 const fromBox = (b: { x0: number; y0: number; x1: number; y1: number }): CSSProperties => box({ x: b.x0, y: b.y0, width: b.x1 - b.x0, height: b.y1 - b.y0 });
 const px = (v: number) => `${v}px`;
 
+/** 13-B.12 — titre d'une ligne entre les ornements, comme sur les maquettes (px source). */
+const CULTURAL_TYPE = { title: 68, subtitle: 36, subtitleFloor: 14 } as const;
+const CULTURAL_BOX = { title: { x0: 60, y0: 164, x1: 881, y1: 322 }, subtitle: { x0: 80, y0: 322, x1: 861, y1: 494 } } as const;
+
 type Opened = OpenedContribution;
 
 export function ContributionsSceneMobileP1({ theme, layout, placements, contents, viewAll, title, subtitle, closing, onViewAll }: ContributionsSceneMobileP1Props) {
@@ -63,6 +69,8 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
   // 13-L5 : Épure, même scène et mêmes cartes ; hauteur, en-tête et actions de son Master (C09).
   const epure = theme === "epure";
   const epureChrome = CONTRIBUTIONS_EPURE_CHROME.mobile;
+  // 13-B.12 — le décor et les encres d'une identité culturelle ; les cartes ne changent pas.
+  const composition = useContributionsComposition();
   const height = epure ? (viewAll ? epureChrome.heightWithViewAll : epureChrome.height) : layout.height;
   const [opened, setOpened] = useState<Opened | null>(null);
   const sorted = [...placements].sort((a, b) => a.zIndex - b.zIndex);
@@ -82,6 +90,7 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
     backgroundSize: "100% auto, 100% auto, 100% auto",
     backgroundPosition: "top center, bottom center, top center",
     backgroundRepeat: "no-repeat, no-repeat, repeat-y",
+    ...(composition ? { ...culturalInk(composition, "mobile"), ...culturalGround(composition.mobile) } : {}),
   } as CSSProperties;
   const dividerX = (chrome.leafDivider.x0 + chrome.leafDivider.x1) / 2;
   const dividerY = (chrome.leafDivider.y0 + chrome.leafDivider.y1) / 2;
@@ -101,23 +110,29 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
 
   return (
     <ContributionsDressProvider theme={theme} frame="mobile">
-    <div className={base.frame} data-contributions-scene="mobile" data-layout={epure ? "epure" : layout.id} data-interactive="" data-theme-variant={theme}>
-      <section className={base.stage} style={vars} aria-label={title}>
+    <div className={base.frame} data-contributions-scene="mobile" data-layout={epure ? "epure" : layout.id} data-interactive="" data-theme-variant={theme} data-composition={composition?.id}>
+      <section className={composition ? `${base.stage} ${base.cultural}` : base.stage} style={vars} aria-label={title}>
         {epure ? <EpureHeader chrome={epureChrome} title={title} subtitle={subtitle} /> : null}
         {epure ? null : (
         <>
-        {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
-        <img className={base.ornament} src={ASSETS.emblem[theme]} alt="" style={fromBox(chrome.emblem)} />
-        <h2 className={base.title} style={{ ...fromBox(chrome.title), fontSize: px(TYPE.title) }} data-fit-check="">
+        {composition ? <CulturalSeparator place="intemporel-mobile-top" sprig={composition.mobile.sprig} /> : (
+          // eslint-disable-next-line @next/next/no-img-element -- ornement statique
+          <img className={base.ornament} src={ASSETS.emblem[theme]} alt="" style={fromBox(chrome.emblem)} />
+        )}
+        <h2 className={base.title} style={{ ...fromBox((composition ? CULTURAL_BOX : chrome).title), fontSize: composition ? u(culturalTitleSize(title, "mobile", CULTURAL_TYPE.title)) : px(TYPE.title) }} data-fit-check="">
           {title}
         </h2>
-        <p className={base.subtitle} style={{ ...fromBox(chrome.subtitle), fontSize: px(TYPE.subtitle) }} data-fit-check="">
+        <p className={base.subtitle} style={{ ...fromBox((composition ? CULTURAL_BOX : chrome).subtitle), fontSize: composition ? `max(${px(CULTURAL_TYPE.subtitleFloor)}, ${u(CULTURAL_TYPE.subtitle)})` : px(TYPE.subtitle) }} data-fit-check="">
           {subtitle}
         </p>
+        {composition ? <CulturalSeparator place="intemporel-mobile" sprig={composition.mobile.sprig} /> : (
+        <>
         <span className={base.rule} style={{ left: u(dividerX - 230), top: u(dividerY), width: u(170) }} aria-hidden="true" />
         <span className={base.rule} style={{ left: u(dividerX + 60), top: u(dividerY), width: u(170) }} aria-hidden="true" />
         {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
         <img className={base.ornament} src={ASSETS.dividerSprig[theme]} alt="" style={fromBox(chrome.leafDivider)} />
+        </>
+        )}
         </>
         )}
 

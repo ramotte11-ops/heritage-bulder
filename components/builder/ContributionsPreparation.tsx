@@ -6,6 +6,7 @@ import { translate } from "@/lib/i18n/translate";
 import { CONTRIBUTION_FEATURES, type ContributionFeature, type ContributionsFeatures } from "@/lib/memorial/contributions/contributions-settings";
 import { ContributionsBuilderPreview } from "@/components/memorial/contributions/ContributionsBuilderPreview";
 import { TributeScope } from "./TributeScope";
+import { stepPreviewIdentity, type StepPreviewIdentity } from "./step-preview-identity";
 import styles from "./ContributionsPreparation.module.css";
 
 /**
@@ -25,7 +26,7 @@ import styles from "./ContributionsPreparation.module.css";
  * les aides restent lus par les lecteurs d'écran (masqués visuellement).
  */
 
-export interface ContributionsPreparationProps {
+export interface ContributionsPreparationProps extends StepPreviewIdentity {
   language: Language;
   skinVariant: SkinVariant;
   features: ContributionsFeatures;
@@ -46,7 +47,8 @@ const LABEL: Record<
   photos: { title: "contributionsStep.photos", short: "contributionsStep.photosShort", hint: "contributionsStep.photosHint" },
 };
 
-export function ContributionsPreparation({ language, skinVariant, features, onChange, disabled = false }: ContributionsPreparationProps) {
+export function ContributionsPreparation({ language, skinVariant, features, onChange, disabled = false, skin, artisticUniverse }: ContributionsPreparationProps) {
+  const look = stepPreviewIdentity({ skin, artisticUniverse });
   return (
     <div className={styles.workspace} data-contributions-workspace="">
       <div className={styles.barWrap} data-contributions-bar="">
@@ -86,6 +88,8 @@ export function ContributionsPreparation({ language, skinVariant, features, onCh
         <ContributionsBuilderPreview
           features={features}
           skinVariant={skinVariant}
+          theme={look.epure ? "epure" : undefined}
+          composition={look.contributions}
           language={language}
           labels={{
             region: translate(language, "contributionsStep.previewLabel"),

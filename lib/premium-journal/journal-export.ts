@@ -14,10 +14,11 @@
 //     chemin lui-même quand celui-ci a perdu sa réponse.
 import type { KeyConsumptionDeps } from "./key-consumption";
 import {
-  canonicalTimestamp, claimKeyPath, createOnce, dayIndexPath, decodeGrant, encodeEntry, grantPath, legacyOperationId,
-  readStrong, sameInstant, timestampMicros, utcDay, type GrantSource, type KeyClaim, type KeyTarget, type PremiumTerm,
+  canonicalTimestamp, claimKeyPath, createOnce, dayIndexPath, decodeGrant, decodeTerm, encodeEntry, grantPath, legacyOperationId,
+  readStrong, sameTerm, timestampMicros, utcDay, type GrantSource, type KeyClaim, type KeyTarget, type PremiumTerm,
 } from "./premium-journal";
-import { journalGrant } from "./admin-actions";
+import { journalGrant, sameGrant } from "./admin-actions";
+import { inParallel, untilStopped } from "./bounded-work";
 import { journalTerm } from "./key-consumption";
 
 export type AccessEventRow = { id: string; source: GrantSource; externalReference: string; memorialId: string; ownerId: string; at: string };
@@ -36,8 +37,8 @@ export interface PremiumReadModel {
   keylessRedeemedEntitlements(after: string | null, limit: number): Promise<{ id: string }[]>;
   /** Attributions `access.upgraded` Stripe et administratives depuis `since` (null : toutes), ordre (created_at, id). */
   accessEvents(since: string | null, after: AccessEventCursor | null, limit: number): Promise<AccessEventRow[]>;
-  /** Hommages non supprimés dont l'échéance a commencé depuis `since` (null : tous), par identifiant croissant. */
-  completeMemorials(since: string | null, after: string | null, limit: number): Promise<{ id: string; term: PremiumTerm }[]>;
+  /** Hommages non supprimés dont l'échéance a commencé depuis `since` (null : tous), avant `until`, par identifiant croissant. */
+  completeMemorials(since: string | null, after: string | null, limit: number, until?: string): Promise<{ id: string; term: PremiumTerm }[]>;
   memorials(ids: readonly string[]): Promise<Map<string, MemorialRow>>;
 }
 
@@ -72,19 +73,22 @@ function settle(report: ExportReport): ExportReport {
   return report;
 }
 
+/** Période balayée : depuis `since` (null : tout), avant `until` (absent : jusqu'à maintenant), jusqu'à l'échéance `stop`. */
+export type SweepRange = { since: string | null; until?: string; stop?: AbortSignal };
+
 /**
- * Parcours paginé défensif : une lecture en échec, une page trop longue ou
- * un curseur qui ne progresse pas strictement rend l'énumération
- * `incomplete` (jamais une fin silencieuse). Une page plus courte que la
- * limite, ou vide, est la fin.
+ * Parcours paginé défensif : une lecture en échec, une page trop longue, un
+ * curseur qui ne progresse pas strictement ou une échéance atteinte rend
+ * l'énumération `incomplete` (jamais une fin silencieuse). Une page plus
+ * courte que la limite, ou vide, est la fin ; `each` peut aussi l'annoncer.
  */
 async function paginate<R, C>(list: (after: C | null) => Promise<R[]>, cursorOf: (row: R) => C,
-  strictlyAfter: (previous: C, next: C) => boolean, each: (rows: R[]) => Promise<void>): Promise<EnumerationState> {
+  strictlyAfter: (previous: C, next: C) => boolean, each: (rows: R[]) => Promise<"end" | void>, stop?: AbortSignal): Promise<EnumerationState> {
   let cursor: C | null = null;
   for (;;) {
     let rows: R[];
     try {
-      rows = await list(cursor);
+      rows = await untilStopped(list(cursor), stop);
     } catch {
       return "incomplete";
     }
@@ -96,7 +100,9 @@ async function paginate<R, C>(list: (after: C | null) => Promise<R[]>, cursorOf:
     }
     if (rows.length > 0) {
       try {
-        await each(rows);
+        const end = await each(rows);
+        if (stop?.aborted) return "incomplete";
+        if (end === "end") return "complete";
       } catch {
         return "incomplete";
       }
@@ -117,9 +123,7 @@ async function exportGrant(deps: KeyConsumptionDeps, row: AccessEventRow, term: 
   const path = grantPath(row.source, row.externalReference);
   const stored = await readStrong(deps.store, path);
   if (stored !== null) {
-    // L'échéance a pu commencer après l'écriture de l'entrée : seules les valeurs de l'attribution comptent.
-    const g = decodeGrant(stored.data);
-    if (g.memorialId === row.memorialId && g.ownerId === row.ownerId && sameInstant(g.at, row.at)) report.existing += 1;
+    if (sameGrant(decodeGrant(stored.data), row)) report.existing += 1;
     else report.anomalies.push({ path, reason: "journaled grant differs from the engine" });
     return;
   }
@@ -132,39 +136,48 @@ async function exportGrant(deps: KeyConsumptionDeps, row: AccessEventRow, term: 
 
 async function exportTerm(deps: KeyConsumptionDeps, memorialId: string, term: PremiumTerm, report: ExportReport) {
   const path = `term/${memorialId}`;
-  const existed = await readStrong(deps.store, path);
+  const stored = await readStrong(deps.store, path);
+  if (stored !== null) {
+    // Déjà journalisée : comparée, jamais réécrite. La réécrire l'inscrivait chaque jour dans l'index du jour.
+    if (sameTerm(decodeTerm(stored.data).term, term)) report.existing += 1;
+    else report.anomalies.push({ path, reason: "journaled term differs from the engine" });
+    return;
+  }
   const status = await journalTerm(deps.store, memorialId, term, deps.now());
   if (status === "divergent") report.anomalies.push({ path, reason: "journaled term differs from the engine" });
   else if (status === "unresolved") report.unresolved.push(path);
-  else if (existed === null) report.written.push(path);
-  else report.existing += 1;
+  else report.written.push(path);
 }
 
-async function sweepGrants(deps: KeyConsumptionDeps, model: PremiumReadModel, since: string | null, report: ExportReport) {
+async function sweepGrants(deps: KeyConsumptionDeps, model: PremiumReadModel, { since, until, stop }: SweepRange, report: ExportReport) {
+  const inRange = (row: AccessEventRow) => until === undefined || timestampMicros(row.at)! < timestampMicros(until)!;
   report.enumerations.grants = await paginate((after: AccessEventCursor | null) => model.accessEvents(since, after, PAGE),
-    (row) => ({ at: row.at, id: row.id }), byInstantThenId, async (rows) => {
-      const memorials = await model.memorials(rows.map((r) => r.memorialId));
-      for (const row of rows) {
+    (row) => ({ at: row.at, id: row.id }), byInstantThenId, async (page) => {
+      const rows = page.filter(inRange);
+      const memorials = await untilStopped(model.memorials(rows.map((r) => r.memorialId)), stop);
+      await inParallel(rows, async (row) => {
         try {
           await exportGrant(deps, row, memorials.get(row.memorialId)?.term ?? null, report);
         } catch {
           report.unresolved.push(grantPath(row.source, row.externalReference));
         }
-      }
-    });
+      }, stop);
+      // Ordre chronologique : après la première attribution hors période, il n'y a plus rien à lire.
+      return rows.length < page.length ? "end" : undefined;
+    }, stop);
 }
 
-async function sweepTerms(deps: KeyConsumptionDeps, model: PremiumReadModel, since: string | null, report: ExportReport) {
-  report.enumerations.terms = await paginate((after: string | null) => model.completeMemorials(since, after, PAGE),
+async function sweepTerms(deps: KeyConsumptionDeps, model: PremiumReadModel, { since, until, stop }: SweepRange, report: ExportReport) {
+  report.enumerations.terms = await paginate((after: string | null) => model.completeMemorials(since, after, PAGE, until),
     (row) => row.id, byId, async (rows) => {
-      for (const row of rows) {
+      await inParallel(rows, async (row) => {
         try {
           await exportTerm(deps, row.id, row.term, report);
         } catch {
           report.unresolved.push(`term/${row.id}`);
         }
-      }
-    });
+      }, stop);
+    }, stop);
 }
 
 /** Parcours Etsy historique et attributions sans clé : droits acquis inchangés, signalés non restituables par le journal. */
@@ -254,15 +267,16 @@ export async function exportInitialJournal(deps: KeyConsumptionDeps, model: Prem
   const report = emptyExport();
   await exportLegacyKeys(deps, model, report);
   await reportKeyless(model, report);
-  await sweepGrants(deps, model, null, report);
-  await sweepTerms(deps, model, null, report);
+  await sweepGrants(deps, model, { since: null }, report);
+  await sweepTerms(deps, model, { since: null }, report);
   return settle(report);
 }
 
-/** Balayage de routine : attributions et échéances depuis `since`. */
-export async function sweepRecentJournal(deps: KeyConsumptionDeps, model: PremiumReadModel, since: string): Promise<ExportReport> {
+/** Balayage de routine : attributions et échéances depuis `since`, sur une période bornée si `until` est donné. */
+export async function sweepRecentJournal(deps: KeyConsumptionDeps, model: PremiumReadModel, since: string,
+  { until, stop }: Omit<SweepRange, "since"> = {}): Promise<ExportReport> {
   const report = emptyExport();
-  await sweepGrants(deps, model, since, report);
-  await sweepTerms(deps, model, since, report);
+  await sweepGrants(deps, model, { since, until, stop }, report);
+  await sweepTerms(deps, model, { since, until, stop }, report);
   return settle(report);
 }

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { MemorialContent } from "@/types/memorial";
+import { mergeHeroCropAdoptions, withAdoptedHeroCrops, type HeroCropAdoption } from "@/lib/memorial/hero-crop-adoption";
 
 export type DraftSaveResponse =
   | { status: "saved"; updatedAt: string; revision: number }
@@ -46,6 +47,11 @@ interface DraftRevisionContextValue {
     content: MemorialContent | null,
     operation: (expectedRevision: number) => Promise<DraftSaveResponse | LegacyDraftSaveResponse>,
   ): Promise<{ updatedAt: string; revision: number }>;
+  /** UX-H05 — a framing just confirmed over the screen that stays open
+   * (hero-crop-adoption.ts). `null`: another screen is open, freshly read. */
+  adoptHeroCrops(adoption: HeroCropAdoption | null): void;
+  /** What that screen must send: every whole-content save goes through it. */
+  current(content: MemorialContent): MemorialContent;
 }
 
 const DraftRevisionContext = createContext<DraftRevisionContextValue | null>(null);
@@ -61,6 +67,7 @@ export function DraftRevisionProvider({
 }) {
   const revision = useRef(initialRevision);
   const conflict = useRef(false);
+  const adoption = useRef<HeroCropAdoption | null>(null);
   const commitTail = useRef<Promise<void>>(Promise.resolve());
   const [conflictContent, setConflictContent] = useState<MemorialContent | null>(null);
   const [conflictDownloadValue, setConflictDownloadValue] = useState<unknown>(null);
@@ -104,16 +111,27 @@ export function DraftRevisionProvider({
     [initialContent, markConflict],
   );
 
+  const adoptHeroCrops = useCallback((next: HeroCropAdoption | null) => {
+    adoption.current = next === null ? null : mergeHeroCropAdoptions(adoption.current, next);
+  }, []);
+  const current = useCallback((content: MemorialContent) => withAdoptedHeroCrops(content, adoption.current), []);
+
   const value = useMemo<DraftRevisionContextValue>(
     () => ({
+      adoptHeroCrops,
+      current,
       conflictContent,
       conflictDownloadValue,
       reportConflict: (content = initialContent, downloadValue = content) =>
         markConflict(content, downloadValue),
       commit,
-      save: (content, transport) => commit(content, (expectedRevision) => transport(content, expectedRevision)),
+      save: (content, transport) => {
+        // Now, and again when its turn comes: the screen may have been left meanwhile.
+        const own = current(content);
+        return commit(content, (expectedRevision) => transport(current(own), expectedRevision));
+      },
     }),
-    [commit, conflictContent, conflictDownloadValue, initialContent, markConflict],
+    [adoptHeroCrops, commit, conflictContent, conflictDownloadValue, current, initialContent, markConflict],
   );
 
   return <DraftRevisionContext.Provider value={value}>{children}</DraftRevisionContext.Provider>;

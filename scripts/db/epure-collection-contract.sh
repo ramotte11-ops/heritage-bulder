@@ -148,7 +148,7 @@ run_epure_collection_races() {
   check "13-L1 race R1: the republication waits for the in-flight collection change" "1" \
     "$($DB -t -A -c "select count(*) from pg_stat_activity where application_name='l1-rep' and wait_event_type='Lock';")"
   wait "$p1"; wait "$p2"
-  check "13-L1 race R1: the collection change commits; the stale confirmation is refused (40001); public page unchanged" "epure|1|intemporel" \
+  check "13-L1 race R1: the collection change commits; the stale confirmation is refused (HA409); public page unchanged" "epure|1|intemporel" \
     "$($DB -t -A -c "select skin_id from memorials where id='$mem';")|$(grep -c 'memorial republication changed' "$dir/r1-rep.err" || true)|$(svc "select skin from read_public_memorial_v1('e0e000000b01');")"
 
   # R2. Two confirmations of the same collection change: exactly one wins.
@@ -161,7 +161,7 @@ run_epure_collection_races() {
     select commit_memorial_configuration_edit_v1('$mem','$owner','published','$first','skin','epure','intemporel',array['configuration.skin']);" || true) >"$dir/r2b" 2>"$dir/r2b.err" &
   p2=$!
   wait "$p1"; wait "$p2"
-  check "13-L1 race R2: a duplicated confirmation is stale (40001) and writes one audit row only" "1|2" \
+  check "13-L1 race R2: a duplicated confirmation is stale (HA409) and writes one audit row only" "1|2" \
     "$(grep -c 'memorial configuration changed' "$dir/r2b.err" || true)|$($DB -t -A -c "select count(*) from memorial_edit_audit_events where memorial_id='$mem' and operation='configuration.skin';")"
 
   # R3. Withdrawal in flight; the collection change waits, then applies privately only.

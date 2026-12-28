@@ -101,6 +101,7 @@ export async function loadPreviewPilotAction(
   videos = false,
   publication: PreviewPilotPublication | null = null,
   skin: Extract<Skin, "intemporel" | "epure"> = "intemporel",
+  artisticUniverse: string | null = null,
   requestedSelection?: unknown,
 ): Promise<MemorialPreviewResult> {
   if (process.env.NODE_ENV === "production") return { status: "unavailable" };
@@ -113,7 +114,7 @@ export async function loadPreviewPilotAction(
   }
   if (publication === null) {
     const assembled = await assembleMemorial(
-      { skin, skinVariant, language, content },
+      { skin, skinVariant, language, content, artisticUniverse },
       { resolveMedia: resolveFounderAtelierMedia },
     );
     return assembled.status === "assembled" ? { status: "ready", assembled } : { status: "unavailable" };
@@ -130,7 +131,7 @@ export async function loadPreviewPilotAction(
   const shown = builderPreviewContent({ draft: content, projection: preview.projection.content, accessLevel: publication.accessLevel });
   const assembled = markPreviewOnlySections(
     await assembleMemorial(
-      { skin, skinVariant, language, content: shown.content },
+      { skin, skinVariant, language, content: shown.content, artisticUniverse },
       { resolveMedia: resolvePublicationPilotMedia },
     ),
     shown.previewOnlySections,

@@ -34,6 +34,9 @@ export interface FamilyTribute {
   years: string | null;
   /** The Hero's own photo reference, `null` until the family adds one. */
   photo: HeroPhoto | null;
+  /** 13-B.10 — the family's artistic universe (null = universal): which gesture
+   * counter stands in the middle. Display only. */
+  artisticUniverse?: string | null;
   /** Only while the public page would answer (decided upstream). */
   publicSlug: string | null;
   visibilityAction?: { operation: "withdraw" | "restore"; revision: number };
@@ -101,6 +104,7 @@ export function buildFamilyTributes(
         : keptPrivate ? "kept_private_after_conversion" : tributeState(detail?.status, memorial.publicSlug),
       years: tributeYears(detail?.birth ?? null, detail?.death ?? null),
       photo: detail?.photo ?? null,
+      artisticUniverse: detail?.artisticUniverse ?? null,
       publicSlug: privateState ? null : memorial.publicSlug,
       freeDeadlines: memorial.freeDeadlines ?? null,
       premium: memorial.premium ?? null,

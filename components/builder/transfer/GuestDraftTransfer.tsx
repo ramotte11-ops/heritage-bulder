@@ -22,6 +22,7 @@ import { createIndexedDbGuestDraftV3Store } from "@/lib/guest-draft/guest-draft-
 import { GUEST_CREATION_HREF, SPACE_CREATION_HREF } from "@/lib/guest-draft/guest-entry";
 import type { PreviewGuestSaveResult } from "@/lib/guest-draft/guest-draft-transfer";
 import { serializableGuestDraft } from "@/lib/guest-draft/guest-transfer-plan";
+import { formatCount, LIFE_STORY_CHAPTER_MAX } from "@/lib/memorial/life-story-limit";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { uploadAuthenticatedGalleryPhoto } from "@/lib/media/authenticated-gallery-upload";
 import { Skeleton } from "@/components/feedback/Skeleton";
@@ -44,6 +45,7 @@ type PreflightStatus =
   | "refused"
   | "unauthenticated"
   | "identity_refused"
+  | "life_story_too_long"
   | "failed"
   | "transferring";
 
@@ -186,8 +188,8 @@ export function GuestDraftTransfer({
     setStatus(
       outcome.status === "unauthenticated"
         ? "unauthenticated"
-        : outcome.status === "identity_refused"
-          ? "identity_refused"
+        : outcome.status === "identity_refused" || outcome.status === "life_story_too_long"
+          ? outcome.status
           : "refused",
     );
   }, [account, fallbackLanguage, owned, run]);
@@ -279,6 +281,8 @@ export function GuestDraftTransfer({
     );
   } else if (status === "failed") {
     content = <Failure language={language} retry={loadPreview} backHref={backHref} />;
+  } else if (status === "life_story_too_long") {
+    content = <LifeStoryTooLong language={language} backHref={backHref} />;
   } else if (status === "refused" || status === "identity_refused") {
     content = (
       <div data-guest-transfer="preview-refused">
@@ -351,6 +355,24 @@ function LimitReached({ language, max }: { language: Language; max: number }) {
   );
 }
 
+/** 13-B.06 — nothing was created; the family shortens its text itself. */
+function LifeStoryTooLong({ language, backHref }: { language: Language; backHref: string }) {
+  return (
+    <div data-guest-transfer="life-story-too-long">
+      <p role="alert" className={styles.alert}>
+        {translateWith(language, "durableSave.lifeStoryTooLong", {
+          max: formatCount(LIFE_STORY_CHAPTER_MAX, language),
+        })}
+      </p>
+      <div className={styles.actions}>
+        <WaitingLink className={styles.primary} href={backHref} pendingLabel={translate(language, "common.pleaseWait")}>
+          {translate(language, "durableSave.backToBuilder")}
+        </WaitingLink>
+      </div>
+    </div>
+  );
+}
+
 function Failure({ language, retry, backHref, storage = false }: { language: Language; retry: () => Promise<void>; backHref: string; storage?: boolean }) {
   return (
     <div data-guest-transfer="failed">
@@ -385,6 +407,8 @@ function resultContent(
       return <p className={styles.text}>{translate(language, "durableSave.signInAgain")}</p>;
     case "identity_refused":
       return <p role="alert" className={styles.alert}>{translate(language, "durableSave.previewRefused")}</p>;
+    case "life_story_too_long":
+      return <LifeStoryTooLong language={language} backHref={backHref} />;
     case "failed":
       return <Failure language={language} retry={retry} backHref={backHref} storage={result.reason === "storage_budget_reached"} />;
   }

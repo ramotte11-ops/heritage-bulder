@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
+import type { GalleryComposition } from "@/config/gallery-compositions";
 
 /**
  * 13-L5 — la COLLECTION d'une Galerie A13 (Intemporel ou Épure), distincte de
@@ -28,4 +29,15 @@ export function useA13Collection(): A13Collection {
 /** Attribut de la scène, clé des règles CSS de matière Épure. */
 export function a13CollectionAttr(collection: A13Collection): { "data-a13-collection"?: "epure" } {
   return collection === "epure" ? { "data-a13-collection": "epure" } : {};
+}
+
+/** 13-B.08 — the cultural dress of the same Gallery, or null (universal). */
+const GalleryCompositionContext = createContext<GalleryComposition | null>(null);
+
+export function GalleryCompositionProvider({ composition, children }: { composition: GalleryComposition | null; children: ReactNode }) {
+  return <GalleryCompositionContext.Provider value={composition}>{children}</GalleryCompositionContext.Provider>;
+}
+
+export function useGalleryComposition(): GalleryComposition | null {
+  return useContext(GalleryCompositionContext);
 }

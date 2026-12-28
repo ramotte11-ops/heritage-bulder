@@ -15,6 +15,7 @@ import {
 } from "react";
 import type { Language } from "@/config/languages";
 import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
+import { artisticIdentity } from "@/config/artistic-catalogue";
 import { isCollectionId, offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
 import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
@@ -45,6 +46,8 @@ import type { DraftSaveResponse } from "@/lib/builder/draft-revision";
 import { useDocumentLanguage } from "@/components/builder/BuilderDocument";
 import { DraftConflictNotice } from "@/components/builder/DraftConflictNotice";
 import { TributeScope } from "../TributeScope";
+import { StyleStudio } from "../style/StyleStudio";
+import type { StyleStudioPort } from "../style/style-studio-context";
 import styles from "./BuilderPreviewHost.module.css";
 import type { PreviewContributions } from "@/lib/memorial/contributions/preview-contributions";
 import { PreviewRealContributions } from "@/components/memorial/contributions/PreviewRealContributions";
@@ -204,6 +207,9 @@ export interface BuilderPreviewHostProps {
    * later lots of the Preview's Album, signed on approach. Absent (guest):
    * the Preview's photographs are all local. */
   albumLots?: AlbumLotLoader;
+  /** UX-H — the gallery of universes, the trial and « Mon style » over this
+   * screen. Absent: this host offers no choice of style. */
+  style?: StyleStudioPort | null;
   /** The current Builder screen. */
   children: ReactNode;
 }
@@ -255,6 +261,7 @@ export function BuilderPreviewHost({
   footer = null,
   albumLots,
   videoHosting,
+  style = null,
   children,
 }: BuilderPreviewHostProps) {
   useDocumentLanguage(language);
@@ -504,9 +511,11 @@ export function BuilderPreviewHost({
     <>
       {/* Always this same wrapper — the Builder is hidden, never unmounted. */}
       <div hidden={isOpen} data-builder-screen="" lang={language ?? undefined}>
-        <DraftConflictNotice language={language} />
-        {children}
-        {footer}
+        <StyleStudio language={language} port={style} screenId={`${screenKey ?? ""}/${revising ?? journey?.snapshot.current ?? ""}`}>
+          <DraftConflictNotice language={language} />
+          {children}
+          {footer}
+        </StyleStudio>
       </div>
       {phase === "loading" && language !== null && <PreviewLoading language={language} />}
       {isOpen && (
@@ -537,7 +546,9 @@ export function BuilderPreviewHost({
                 <ChangeAmbianceLink className={styles.back} kind="collection" />
               )}
               {/* UX-B — only when the family's own collection, shown, ships several. */}
-              {compared === null && offersAmbianceChoice(assembled.skin) && (
+              {compared === null && (assembled.artisticIdentity === undefined
+                ? offersAmbianceChoice(assembled.skin)
+                : artisticIdentity(assembled.artisticIdentity).ambiances.length > 1) && (
                 <ChangeAmbianceLink className={styles.back} kind="ambiance" />
               )}
               <SpaceEntry place="bar" />

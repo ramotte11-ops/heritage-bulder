@@ -29,6 +29,8 @@ const REPUBLICATION_STATES: readonly RepublicationState[] = ["unchanged", "ready
  * « hébergées ». Sans `hls`, l'aperçu montre l'état « à sélectionner de
  * nouveau » (aucun fichier dans la session).
  *
+ * `skin=epure`, `universe=juif` (13-B.11) : identité artistique de l'hommage.
+ *
  * `hidden` : rubriques masquées appliquées au jeu de données (contrôle de la
  * Preview ; ce n'est pas une sauvegarde).
  */
@@ -42,6 +44,7 @@ export default async function PreviewPilotPage({
   const variant: SkinVariant = params.variant === "dark" ? "dark" : "light";
   const skin = params.skin === "epure" ? "epure" : "intemporel";
   const language: Language = params.lang === "en" || params.lang === "es" ? params.lang : "fr";
+  const universe = typeof params.universe === "string" ? params.universe : null;
   const hidden = typeof params.hidden === "string" ? params.hidden.split(",").filter(Boolean) : [];
   const videos = params.videos === "1";
   const hls = typeof params.hls === "string" ? params.hls : null;
@@ -63,7 +66,7 @@ export default async function PreviewPilotPage({
     <BuilderPreviewHost
       available
       language={language}
-      loadPreview={loadPreviewPilotAction.bind(null, variant, language, hidden, videos, publication, skin)}
+      loadPreview={loadPreviewPilotAction.bind(null, variant, language, hidden, videos, publication, skin, universe)}
       publish={publication === null ? undefined : publishPilotAction.bind(null, outcome)}
       startCompleteCheckout={params.checkout === "1" ? pilotStartAction.bind(null, typeof params.start === "string" ? params.start : "pending", 11_900) : undefined}
       keyConversionHref={params.offer === "1" ? `/pilote/commerce?screen=key&lang=${language}` : undefined}

@@ -252,7 +252,7 @@ export function FamilyDashboard({
               href={`/owner/hommages/${encodeURIComponent(view.selected.id)}/contributions${query({})}`}
               condolencesHref={`/owner/hommages/${encodeURIComponent(view.selected.id)}/contributions${query({ vue: "published" })}`}
             />
-            <OfferingsCard attentions={view.attentions} language={language} />
+            <OfferingsCard attentions={view.attentions} language={language} artisticUniverse={view.selected.artisticUniverse} />
             <AttentionsCard
               attentions={view.attentions}
               tribute={view.selected}

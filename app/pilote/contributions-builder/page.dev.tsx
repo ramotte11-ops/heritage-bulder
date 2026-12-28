@@ -11,6 +11,7 @@ import { ContributionsBuilderPilot } from "./pilot-client";
  * Page de DÉVELOPPEMENT (`page.dev.tsx`) ; `notFound()` en production.
  *
  *   /pilote/contributions-builder?theme=light&lang=fr&on=crp
+ *   &skin=epure&universe=juif — identité enregistrée (13-B.13)
  *   (on : c condoléances, r récits et anecdotes, p photographies)
  */
 export default async function ContributionsBuilderPilotPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
@@ -20,5 +21,5 @@ export default async function ContributionsBuilderPilotPage({ searchParams }: { 
   const theme: SkinVariant = one("theme") === "dark" ? "dark" : "light";
   const language: Language = one("lang") === "en" ? "en" : one("lang") === "es" ? "es" : "fr";
   const on = (one("on") ?? "").toLowerCase();
-  return <ContributionsBuilderPilot language={language} skinVariant={theme} initial={{ condolences: on.includes("c"), stories: on.includes("r"), photos: on.includes("p") }} />;
+  return <ContributionsBuilderPilot skin={one("skin")} artisticUniverse={one("universe")} language={language} skinVariant={theme} initial={{ condolences: on.includes("c"), stories: on.includes("r"), photos: on.includes("p") }} />;
 }

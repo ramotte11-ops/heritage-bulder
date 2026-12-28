@@ -1,17 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { a13AlbumMobileActive } from "@/config/album-a13-mobile-light";
 import { a13MobileAuthorityFrame, type A13MobileAuthorityFrame } from "@/config/a13-responsive-bridge";
 import type { Language } from "@/config/languages";
 import type { AlbumTheme } from "@/config/album-a13-dark-material";
-import { layoutAlbumMobile, solveAlbumMobileGeometry, type AlbumMobileLayout } from "@/lib/memorial/album/album-mobile-layout";
+import { readableAlbumMobile } from "@/lib/memorial/album/album-descents";
+import { layoutAlbumMobile, type AlbumMobileLayout } from "@/lib/memorial/album/album-mobile-layout";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
 import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
+import { useGalleryComposition } from "@/components/memorial/gallery/a13-collection";
 import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GalleryScene";
 import { smallMobileAlbum } from "@/lib/memorial/gallery/gallery-small-mobile";
 import { AlbumMobileTable } from "@/components/memorial/album/AlbumMobileTable";
+import { useAlbumMedia, useFamilyAlbum } from "@/components/memorial/album/use-family-album";
+import { ComposingNotice } from "@/components/memorial/ComposingNotice";
+import { translate } from "@/lib/i18n/translate";
 import { useMemoryViewer, type ViewerReport } from "@/components/memorial/viewer/MemoryViewer";
 import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 
@@ -65,6 +70,7 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
   const rootRef = useRef<HTMLDivElement>(null);
   const font = useCaptionMeasurer(rootRef);
   const viewer = useMemoryViewer(onViewerReport);
+  const composition = useGalleryComposition();
   const [width, setWidth] = useState<number | null>(null);
 
   useEffect(() => {
@@ -76,16 +82,19 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
     return () => ro.disconnect();
   }, []);
 
-  const albumMedia = useMemo(() => media.map(({ mediaId, width: w, height: h, caption }) => ({ mediaId, width: w, height: h, caption })), [media]);
-  const geometry = useMemo(() => solveAlbumMobileGeometry(albumMedia), [albumMedia]);
+  // 13-B.14 — solved in the Worker, once per sequence of sizes: a signed or renewed link changes nothing here.
+  const albumMedia = useAlbumMedia(media);
+  const geometry = useFamilyAlbum("mobile", albumMedia);
   // The Mobile authority's frame: W itself (375–430), or 430 remapped to W (Tablet, bridged hosts only).
   const frame: A13MobileAuthorityFrame | null = width === null ? null : responsive ? a13MobileAuthorityFrame(width, true) : a13AlbumMobileActive(width) ? { family: "mobile", sourceWidth: width, remap: 1 } : null;
   const active = frame !== null;
   const sourceWidth = frame?.sourceWidth ?? null;
-  const base = useMemo(() => (sourceWidth !== null ? layoutAlbumMobile(albumMedia, font?.fontCheck ? font.measurer : null, sourceWidth, geometry) : null), [sourceWidth, albumMedia, font, geometry]);
+  const base = useMemo(() => (sourceWidth !== null && geometry ? layoutAlbumMobile(albumMedia, font?.fontCheck ? font.measurer : null, sourceWidth, geometry) : null), [sourceWidth, albumMedia, font, geometry]);
   // Small Mobile (320–374): the 375 layout, centres compressed, one minimal shift per group (FULL_ALBUM_CONTRACT V1.1).
   const small = useMemo(() => (frame?.family === "small" && width !== null && base?.status === "PASS" ? smallMobileAlbum(base, width) : null), [frame?.family, width, base]);
-  const layout = small ? (small.status === "PASS" ? small.layout : null) : base;
+  const solved = small ? (small.status === "PASS" ? small.layout : null) : base;
+  // 13-B.13 — captions covered by the next print: the page grows until they show.
+  const layout = useMemo(() => (solved ? readableAlbumMobile(solved) : null), [solved]);
   useEffect(() => {
     if (small && small.status !== "PASS") console.error("Album Small Mobile: composition unresolved (no Album rendered):", small.status, small.detail);
   }, [small]);
@@ -112,7 +121,7 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
   const frameSmall = (node: ReactNode) =>
     frame?.family === "small" && width !== null ? (
       <div style={{ width: "100%", overflow: "hidden" }} data-a13-small-mobile="">
-        <div style={{ width: 375, marginLeft: (width - 375) / 2 }}>{node}</div>
+        <div style={{ width: 375, marginLeft: (width - 375) / 2, ...(composition ? ({ "--gallery-title-fit": width / 375 } as CSSProperties) : {}) }}>{node}</div>
       </div>
     ) : (
       node
@@ -129,6 +138,7 @@ export function A13MobileFullAlbum({ media, language, onViewerReport, onActivate
       {...(frame?.family === "small" ? { "data-album-family": "small" } : {})}
     >
       <A13CaptionFontProbe />
+      {active && !geometry ? <ComposingNotice label={translate(language, "common.pleaseWait")} below /> : null}
       {layout && layout.status === "PASS" ? (
         frameSmall(<AlbumMobileTable
           layout={layout}

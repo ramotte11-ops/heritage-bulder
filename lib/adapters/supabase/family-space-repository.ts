@@ -15,6 +15,7 @@ const MEMORIAL_STATUSES: readonly MemorialStatus[] = ["draft", "ready", "publish
 interface StatusRow {
   id: string;
   status: unknown;
+  artistic_universe?: string | null;
 }
 
 interface DraftHeroRow {
@@ -64,7 +65,7 @@ export class SupabaseFamilySpaceRepository implements FamilySpaceRepository {
   async listTributeDetails(ownerId: string): Promise<Map<string, FamilyTributeDetails>> {
     const { data, error } = await this.client
       .from("memorials")
-      .select("id, status")
+      .select("id, status, artistic_universe")
       .eq("owner_id", ownerId)
       .returns<StatusRow[]>();
 
@@ -72,7 +73,7 @@ export class SupabaseFamilySpaceRepository implements FamilySpaceRepository {
 
     const details = new Map<string, FamilyTributeDetails>();
     for (const row of data ?? []) {
-      details.set(row.id, { memorialId: row.id, status: statusOf(row.status), birth: null, death: null, photo: null });
+      details.set(row.id, { memorialId: row.id, status: statusOf(row.status), artisticUniverse: row.artistic_universe ?? null, birth: null, death: null, photo: null });
     }
     if (details.size === 0) return details;
 

@@ -101,3 +101,26 @@ Référence (SHA `10b4475`, faux Supabase, 300 ms par appel) :
   des fixtures (`npm test` ne les exécute jamais).
 - `bench-constants.mjs` — identifiants de test, ports, cookie de session
   factice.
+
+## Contrôler une page publique réelle
+
+`public-page.mjs` sert à la recette (QG-QUAL-01) : visiteur anonyme, lecture seule, aucun clic, aucun dépôt.
+
+```bash
+node scripts/perf/public-page.mjs capture /tmp/recette/avant https://exemple/hommage/recette
+```
+
+```bash
+node scripts/perf/public-page.mjs compare /tmp/recette/avant /tmp/recette/apres
+```
+
+```bash
+node scripts/perf/public-page.mjs rafale https://exemple/hommage/recette 20
+```
+
+- `capture` : téléphone et ordinateur, page entière, plus l'identité affichée, les images vides, le débord et les
+  erreurs de la page.
+- `compare` : échec au-delà de 0,1 % de points différents.
+- `rafale` : échec si une réponse n'est pas 200, ou si 95 % des visites dépassent deux fois la visite seule.
+
+Les captures montrent l'hommage d'une famille : à garder hors du dépôt.

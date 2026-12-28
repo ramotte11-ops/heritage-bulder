@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CONTRIBUTIONS_LINE_HEIGHT } from "@/config/contributions-render-v1";
 import { CONTRIBUTIONS_EPURE_BODY_MIN_SCALE } from "@/config/contributions-epure-v1";
 import type { Rect } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
 import type { ContributionScenePlacement } from "@/lib/memorial/contributions/contributions-scene";
 import type { CardLayout } from "@/lib/memorial/contributions/contribution-shapes";
+import { ReadingDialog } from "@/components/memorial/reading-dialog/ReadingDialog";
 import { deckledEdge, type ContributionContent } from "./ContributionsSceneDesktop";
 import base from "./ContributionsSceneMobile.module.css";
 import { useContributionsLabels } from "./contributions-labels-context";
@@ -342,25 +342,7 @@ function PhotoReading({ opened, photo, onClose }: { opened: Opened; photo: NonNu
 function CardReadingSheet({ opened, onClose }: { opened: Opened; onClose: () => void }) {
   const LABELS = useContributionsLabels();
   const dress = useContributionsDress();
-  const ref = useRef<HTMLDialogElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  const trigger = opened.trigger;
-  // Montée seulement après un toucher (jamais au rendu serveur) ; fermée en se démontant.
-  useEffect(() => {
-    const d = ref.current;
-    // Le portail sort la fenêtre de l'arbre qui définit les polices (next/font) :
-    // elle reprend leurs variables depuis la carte touchée — même typographie que la scène.
-    if (d) {
-      const cs = getComputedStyle(trigger);
-      for (const v of INHERITED_VARS) {
-        const value = cs.getPropertyValue(v);
-        if (value) d.style.setProperty(v, value);
-      }
-    }
-    if (d && !d.open) d.showModal?.();
-    closeRef.current?.focus({ preventScroll: true });
-  }, [trigger]);
   const p = opened.placement;
   const c = opened.content;
   let sheet: ReactNode = null;
@@ -393,30 +375,19 @@ function CardReadingSheet({ opened, onClose }: { opened: Opened; onClose: () => 
       );
     }
   }
-  return createPortal(
-    <dialog
-      ref={ref}
-      className={styles.reading}
-      aria-labelledby={titleId}
-      data-theme-variant={dress.collection === "epure" ? "epure" : undefined}
+  return (
+    <ReadingDialog
+      trigger={opened.trigger}
+      inherited={INHERITED_VARS}
+      labelledBy={titleId}
+      closeLabel={LABELS.close}
       onClose={onClose}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        // Toucher le fond (hors de la carte agrandie) ferme la lecture.
-        if (e.target === e.currentTarget) onClose();
-      }}
-      data-contribution-reading={p.kind}
+      className={styles.reading}
+      closeClassName={styles.close}
+      data={{ "data-theme-variant": dress.collection === "epure" ? "epure" : undefined, "data-contribution-reading": p.kind }}
     >
       {sheet}
-      <button ref={closeRef} type="button" className={styles.close} onClick={onClose} data-reading-close="">
-        <span aria-hidden="true">×</span>
-        <span>{LABELS.close}</span>
-      </button>
-    </dialog>,
-    document.body,
+    </ReadingDialog>
   );
 }
 

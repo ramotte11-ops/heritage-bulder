@@ -2,9 +2,10 @@
 
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Box } from "@/config/contributions-master-measurements";
-import { CONTRIBUTIONS_EPURE_FILES as FILES, CONTRIBUTIONS_EPURE_INK as INK, type EpureChrome, type EpureLine } from "@/config/contributions-epure-v1";
+import { CONTRIBUTIONS_EPURE_CHROME, CONTRIBUTIONS_EPURE_FILES as FILES, CONTRIBUTIONS_EPURE_INK as INK, type EpureChrome, type EpureLine } from "@/config/contributions-epure-v1";
 import styles from "./ContributionsEpureChrome.module.css";
 import { LeaveMessageAction } from "./LeaveMessageAction";
+import { useContributionsComposition } from "./contributions-composition";
 
 /**
  * 13-L5 — en-tête et actions de la scène Épure (jetons C09) : emblème entre
@@ -69,22 +70,31 @@ function Rules({ y, left, right, stroke, color }: { y: number; left: readonly [n
 }
 
 export function EpureHeader({ chrome, title, subtitle }: { chrome: EpureChrome; title: string; subtitle: string }) {
+  // 13-B.12 — identité culturelle : aucune marque. En Mobile, le rameau de
+  // l'univers prend la place de l'emblème ; en Desktop, rien (décision PO).
+  const composition = useContributionsComposition();
+  const desktop = chrome === CONTRIBUTIONS_EPURE_CHROME.desktop;
+  const ground = composition?.[desktop ? "desktop" : "mobile"];
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique de la scène */}
-      <img className={styles.ornament} src={FILES.emblem} alt="" style={fromBox(chrome.emblem)} />
-      <Rules {...chrome.emblemRules} color={INK.rule} />
+      {ground && desktop ? null : (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique de la scène */}
+          <img className={styles.ornament} src={ground?.sprig ?? FILES.emblem} alt="" style={fromBox(chrome.emblem)} />
+          <Rules {...chrome.emblemRules} color={ground?.rule ?? INK.rule} />
+        </>
+      )}
       <FitText as="h2" line={chrome.title} text={title} className={styles.title} />
       {chrome.subtitle.minSize !== null ? (
         <FitText as="p" line={chrome.subtitle} text={subtitle} className={`${styles.subtitle} ${chrome.subtitle.italic ? styles.italic : ""}`} />
       ) : (
-        <p className={`${styles.subtitle} ${styles.wrap}`} style={{ ...fromBox(chrome.subtitle.box), fontSize: u(chrome.subtitle.size), lineHeight: chrome.subtitle.lineHeight }}>
+        <p className={`${styles.subtitle} ${styles.wrap}${ground ? ` ${styles.italic}` : ""}`} style={{ ...fromBox(chrome.subtitle.box), fontSize: u(chrome.subtitle.size), lineHeight: chrome.subtitle.lineHeight }}>
           {subtitle}
         </p>
       )}
       {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
-      <img className={styles.ornament} src={FILES.dividerSprig} alt="" style={fromBox(chrome.divider.box)} />
-      <Rules y={chrome.divider.y} left={chrome.divider.left} right={chrome.divider.right} stroke={chrome.divider.stroke} color={INK.ruleSoft} />
+      <img className={styles.ornament} src={ground?.sprig ?? FILES.dividerSprig} alt="" style={fromBox(chrome.divider.box)} />
+      <Rules y={chrome.divider.y} left={chrome.divider.left} right={chrome.divider.right} stroke={chrome.divider.stroke} color={ground?.rule ?? INK.ruleSoft} />
     </>
   );
 }

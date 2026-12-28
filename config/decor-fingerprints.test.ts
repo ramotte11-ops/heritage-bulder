@@ -22,10 +22,10 @@ function sourceFiles(root: string): string[] {
 }
 
 describe("Mission 06-D — immutable decor fingerprints", () => {
-  it("contains exactly the twelve audited resources and the twelve 13-L2 Épure Hero resources, the four 13-L2-R1 selector illustrations and no untracked immutable file", () => {
-    expect(ENTRIES).toHaveLength(28);
-    expect(new Set(ENTRIES.map((entry) => entry.src)).size).toBe(28);
-    expect(new Set(ENTRIES.map((entry) => entry.sha256)).size).toBe(28);
+  it("contains exactly the twelve audited resources and the twelve 13-L2 Épure Hero resources, the four 13-L2-R1 selector illustrations, the twenty-one 13-B.01 pilot resources, the eighty-four 13-B.03 cultural resources, the hundred 13-B.04 cultural Avis resources, the hundred 13-B.05 cultural Cérémonie resources, the seventy-five 13-B.06 cultural Récit de vie resources, the hundred and ten 13-B.07 cultural Traditions resources, the eighty-one 13-B.08 cultural Gallery resources, the hundred and ninety-six 13-B.10 cultural Symbolic gestures resources, the forty 13-B.11 cultural Video resources, the eighty-two 13-B.12 cultural Contributions resources and no untracked immutable file", () => {
+    expect(ENTRIES).toHaveLength(942);
+    expect(new Set(ENTRIES.map((entry) => entry.src)).size).toBe(942);
+    expect(new Set(ENTRIES.map((entry) => entry.sha256)).size).toBe(942);
 
     const files = readdirSync(FINGERPRINT_ROOT).sort();
     const declared = ENTRIES.map((entry) => path.basename(entry.src)).sort();
@@ -53,11 +53,8 @@ describe("Mission 06-D — immutable decor fingerprints", () => {
     for (const file of roots.flatMap(sourceFiles)) {
       if (file === manifest) continue;
       const source = readFileSync(file, "utf8");
-      for (const entry of ENTRIES) {
-        expect(source, `${path.relative(ROOT, file)} still references ${entry.originalSrc}`).not.toContain(
-          entry.originalSrc,
-        );
-      }
+      const bypassed = ENTRIES.filter((entry) => source.includes(entry.originalSrc)).map((entry) => entry.originalSrc);
+      expect(bypassed, `${path.relative(ROOT, file)} still references an original asset`).toEqual([]);
     }
   });
 

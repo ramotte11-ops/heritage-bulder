@@ -300,6 +300,12 @@ jours et :
 
 Il n'y a pas de nouvelle fonction planifiée.
 
+**Durée (QG-QUAL-01, 27 décembre 2026).** Netlify coupe l'appel planifié à 15 s. Un passage s'arrête donc de
+lui-même à 9,5 s et traite douze entrées à la fois. Il vérifie d'abord les trois derniers jours, puis un tour de trois
+jours, puis tout le reste. Tant que le volume le permet, les 35 jours sont vus à chaque passage ; au-delà, onze
+passages (55 minutes) les couvrent. Jours récents ou tour inachevés, ou énumération en échec : 500, jamais un passage
+réussi. Une restauration garde son ordre strict, une entrée après l'autre, sans limite de durée.
+
 ### 7.2 Restauration exceptionnelle (au-delà de 35 jours, ou toute restauration de la base)
 
 La procédure de restauration existante (Chef 15) est **réutilisée** et non dupliquée :

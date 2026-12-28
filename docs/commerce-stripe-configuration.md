@@ -28,7 +28,7 @@ Une configuration demandée mais invalide est journalisée **par noms de variabl
 | `HERITAGE_CHECKOUT` | création | `enabled` pour ouvrir |
 | `HERITAGE_STRIPE_WEBHOOK` | webhook | `enabled` pour ouvrir |
 | `HERITAGE_COMMERCE_RECONCILE` | rapprochement | `enabled` pour ouvrir (fonction planifiée, test ou live, déploiement de production publié) |
-| `HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS` | rapprochement | Facultatif (10-C.1-B-R1, R2) : durée d'une exécution en secondes entières, de 5 à 25 ; défaut 20 |
+| `HERITAGE_COMMERCE_RECONCILE_BUDGET_SECONDS` | rapprochement | Facultatif (10-C.1-B-R1, R2) : durée d'une exécution en secondes entières, de 5 à 25, ramenée à 11 au plus (Netlify coupe à 15 s) ; défaut 11 |
 | `HERITAGE_COMMERCE_ABSENCE_PROOF` | rapprochement | Facultatif (R3), **à laisser vide**. `trusted` permet à un inventaire complet et cohérent de libérer une commande **live** incertaine. Sur GO PO seulement, une fois H-INV levée par la recette réelle |
 
 **10-C.2 — variables retirées.** `HERITAGE_CHECKOUT_PRICE_ID`, `HERITAGE_CHECKOUT_EXPECTED_AMOUNT` et `HERITAGE_COMPLETE_OFFER_PRICE_CENTS` n'existent plus : le montant vit dans le registre tarifaire versionné (`commerce_price_versions`). Si l'une d'elles est encore définie, la configuration est déclarée incomplète et le commerce reste fermé. Voir `docs/commerce-tarification-10c2.md`.

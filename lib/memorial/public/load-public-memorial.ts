@@ -91,7 +91,7 @@ export async function loadPublicMemorial(slug: unknown, deps: LoadPublicMemorial
     );
   }
   const assembled = await assembleMemorial(
-    { skin: memorial.skin, skinVariant: variant.variant, language: memorial.language, content },
+    { skin: memorial.skin, artisticUniverse: memorial.artisticUniverse, skinVariant: variant.variant, language: memorial.language, content },
     { resolveMedia },
   );
   if (assembled.status !== "assembled") return { status: "unavailable" };

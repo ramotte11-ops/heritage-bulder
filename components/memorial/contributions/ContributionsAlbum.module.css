@@ -157,3 +157,38 @@
   font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
   font-style: italic;
 }
+
+/* ── 13-B.12 — identité culturelle : le titre descend sous les arches ──── */
+
+.cultural .subtitle {
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-style: italic;
+}
+
+.cultural .divider span {
+  opacity: 1;
+}
+
+/* La place de la marque, laissée libre. */
+.cultural.desktop .header {
+  padding-top: calc(var(--u) * 146);
+}
+
+.cultural.desktop .divider img {
+  width: calc(var(--u) * 90);
+  height: calc(var(--u) * 52);
+}
+
+/* Sous « Retour » (44 px, posé à 12 px du haut). */
+.cultural.mobile .header {
+  padding-top: max(64px, calc(var(--u) * 150));
+}
+
+.cultural.mobile .divider img {
+  width: calc(var(--u) * 100);
+  height: calc(var(--u) * 63);
+}
+
+.cultural.mobile .title {
+  font-size: calc(var(--u) * 68);
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
+import type { OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions/types";
 import type { OfferingKind } from "@/config/symbolic-offerings-v1-tokens";
 import { SymbolicOfferingsV1, type OfferingsV1State } from "@/components/memorial/symbolic-offerings/v1/SymbolicOfferingsSceneV1";
 
@@ -40,7 +41,18 @@ function phaseKey(s: OfferingsV1State) {
   return s.phase === "scene" ? `scene/${s.status}` : s.phase;
 }
 
-export function OfferingsPilot({ initial }: { initial: OfferingsPilotSettings }) {
+export function OfferingsPilot({
+  initial,
+  composition,
+  dress,
+  bare = false,
+}: {
+  initial: OfferingsPilotSettings;
+  composition?: OfferingsCulturalComposition;
+  dress?: "epure";
+  /** Captures : la composition seule, sans les réglages. */
+  bare?: boolean;
+}) {
   const [settings, setSettings] = useState(initial);
   const [generation, setGeneration] = useState(0);
   const [phase, setPhase] = useState("cards");
@@ -69,13 +81,13 @@ export function OfferingsPilot({ initial }: { initial: OfferingsPilotSettings })
 
   return (
     <main style={{ background: dark ? "#2a2119" : "#d9d2c7", minHeight: "100dvh", fontFamily: "system-ui, sans-serif", fontSize: 14 }}>
-      <p role="note" data-pilot-banner style={{ margin: 0, padding: "8px 16px", background: "#fff1d6", color: "#5a3d06", fontWeight: 600, textAlign: "center" }}>
+      <p role="note" data-pilot-banner hidden={bare} style={{ margin: 0, padding: "8px 16px", background: "#fff1d6", color: "#5a3d06", fontWeight: 600, textAlign: "center" }}>
         Pilote — confirmation SIMULÉE : aucune écriture, aucun geste enregistré.
       </p>
       <form
         aria-label="Réglages du pilote"
         onSubmit={(e) => e.preventDefault()}
-        style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center", padding: "10px 16px", ...ui, borderWidth: "0 0 1px" }}
+        style={{ display: bare ? "none" : "flex", flexWrap: "wrap", gap: "8px 20px", alignItems: "center", padding: "10px 16px", ...ui, borderWidth: "0 0 1px" }}
       >
         <label>
           Ambiance{" "}
@@ -140,6 +152,8 @@ export function OfferingsPilot({ initial }: { initial: OfferingsPilotSettings })
           reducedMotion={settings.reduced === "system" ? undefined : settings.reduced === "on"}
           timeScale={timeScale}
           onStateChange={onStateChange}
+          composition={composition}
+          dress={dress}
         />
       </div>
       <ol aria-label="Journal du serveur simulé" style={{ margin: 0, padding: "10px 16px 24px 36px", ...ui, border: 0 }}>

@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 // nombre minimal de tests : ajouter un test ne demande rien, en retirer un
 // oblige à modifier ce fichier.
 const SQL_SUITES = {
-  "lib/premium-journal/sql-integration.test.ts": 16,
+  "lib/premium-journal/sql-integration.test.ts": 17,
   "lib/entitlement/hh1-durability.test.ts": 8,
   "lib/entitlement/hh1-redeem.test.ts": 9,
 };

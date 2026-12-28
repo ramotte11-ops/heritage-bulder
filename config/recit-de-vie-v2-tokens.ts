@@ -110,6 +110,8 @@ export interface RecitV2MobileArtworkTokens {
   /** Mode de fusion du bruit grossier SVG, sous les grains. */
   noiseBlend: string;
   ink: string;
+  /** 13-B.13 — ombre portée du texte entre 600 et 1023 px, où le Master agrandi passe des veines claires sous les lignes. */
+  halo: string;
   /** Filets : séparateur, filets entre chapitres, filet vertical. */
   rule: string;
   /** Petit filet sous le titre de chapitre. */
@@ -157,6 +159,7 @@ const IVOIRE_CHAMPAGNE: RecitV2MobileArtworkTokens = {
   paperProfile: "linear-gradient(to right, rgb(205,154,111) 0.0%, rgb(211,157,110) 4.1%, rgb(223,171,123) 8.3%, rgb(234,195,156) 12.6%, rgb(240,206,170) 16.7%, rgb(242,210,175) 20.9%, rgb(244,213,179) 25.0%, rgb(245,216,183) 29.1%, rgb(245,217,185) 33.3%, rgb(244,217,186) 37.4%, rgb(244,218,188) 41.7%, rgb(245,219,189) 45.9%, rgb(245,219,190) 50.0%, rgb(245,219,190) 54.1%, rgb(244,219,189) 58.3%, rgb(244,218,187) 62.6%, rgb(244,217,186) 66.7%, rgb(244,216,185) 70.9%, rgb(243,215,184) 75.0%, rgb(242,213,182) 79.1%, rgb(240,211,179) 83.3%, rgb(239,207,174) 87.4%, rgb(234,197,160) 91.7%, rgb(211,167,123) 95.9%, rgb(202,153,101) 100.0%)",
   noiseBlend: "soft-light",
   ink: "#39332E",
+  halo: "none",
   rule: "rgb(139 106 69 / 0.7)",
   accentRule: "rgb(148 89 43 / 0.85)",
   numberGradient: "linear-gradient(180deg, #c08850 0%, #94592b 55%, #6e3f1c 100%)",
@@ -238,6 +241,7 @@ const BLEU_PETROLE: RecitV2MobileArtworkTokens = {
   paperProfile: "linear-gradient(to right, rgb(0,14,18) 0.0%, rgb(0,17,21) 4.2%, rgb(0,18,24) 8.3%, rgb(0,21,25) 12.5%, rgb(0,22,27) 16.7%, rgb(0,23,28) 20.8%, rgb(0,23,29) 25.0%, rgb(0,23,29) 29.2%, rgb(0,23,29) 33.3%, rgb(0,23,29) 37.5%, rgb(0,23,29) 41.7%, rgb(0,23,29) 45.8%, rgb(0,23,29) 50.0%, rgb(0,23,29) 54.2%, rgb(0,23,29) 58.3%, rgb(0,23,29) 62.5%, rgb(0,23,29) 66.7%, rgb(0,23,29) 70.8%, rgb(0,23,29) 75.0%, rgb(0,23,28) 79.2%, rgb(0,22,27) 83.3%, rgb(0,21,25) 87.5%, rgb(0,18,24) 91.7%, rgb(0,17,21) 95.8%, rgb(0,14,18) 100.0%)",
   noiseBlend: "overlay",
   ink: "#F9F2E4",
+  halo: "0 0 5px rgb(0 12 16 / 0.6)",
   rule: "rgb(201 162 106 / 0.7)",
   accentRule: "rgb(214 178 120 / 0.9)",
   numberGradient: "linear-gradient(180deg, #f6dfb0 0%, #c99a55 55%, #8a5a2b 100%)",

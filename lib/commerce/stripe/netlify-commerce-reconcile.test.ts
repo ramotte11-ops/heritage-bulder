@@ -100,6 +100,30 @@ describe("commerce reconciliation Netlify entrypoint", () => {
     expect(scheduledJournalRecovery).toHaveBeenCalledTimes(2);
   });
 
+  it("QG-QUAL-01 — runs both stages together, so neither takes the other's time", async () => {
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "test");
+    let finish!: (result: { status: "disabled" }) => void;
+    vi.mocked(scheduledJournalRecovery).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const running = handler(request, published);
+    expect(scheduledCommerceReconcile).toHaveBeenCalledOnce();
+    finish({ status: "disabled" });
+    expect((await running).status).toBe(204);
+  });
+
+  it("QG-QUAL-01 — answers by itself before the platform cuts it, and says so", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "test");
+      vi.mocked(scheduledJournalRecovery).mockReturnValueOnce(new Promise(() => {}));
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      const running = handler(request, published);
+      await vi.advanceTimersByTimeAsync(13_000);
+      expect((await running).status).toBe(500);
+      expect(log).toHaveBeenCalledExactlyOnceWith("commerce_reconcile_time_limit");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("S2-R1 — un balayage à l'énumération incomplète n'est jamais un passage réussi", async () => {
     vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "live");
     vi.mocked(scheduledJournalRecovery).mockResolvedValueOnce({ status: "incomplete" } as never);

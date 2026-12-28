@@ -321,3 +321,77 @@
 [data-a13-collection="epure"] .strokeShape polygon {
   stroke: rgba(1, 33, 38, 0.1);
 }
+
+/*
+ * 13-B.08 — prints of a cultural Gallery, MATERIAL ONLY (same boxes, same
+ * photo window; the photograph has no rule here).
+ *
+ * Intemporel: the ivory print of the mock-ups, cut in nine (`polaroid`,
+ * 602 × 692, borders 24 / 24 / 77 / 24 px including a 3 px irregular edge,
+ * laid 2.4 source px outside the box). Its lip is the photo's own edge.
+ * Épure: a plain white print with a soft shadow.
+ */
+.aged {
+  position: absolute;
+  inset: calc(-2.4 * var(--k));
+  border: 0 solid transparent;
+  border-image-source: var(--aged);
+  border-image-slice: 24 24 77 24 fill;
+  border-image-width: calc((var(--aged-side) + 2.4) * var(--k)) calc((var(--aged-side) + 2.4) * var(--k)) calc((var(--aged-foot) + 2.4) * var(--k)) calc((var(--aged-side) + 2.4) * var(--k));
+  border-image-repeat: stretch;
+  pointer-events: none;
+}
+
+/* Under the nine slices: no hairline between two of them once rotated. */
+.aged::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(4 * var(--k));
+  background-color: #efdfc8;
+}
+
+[data-gallery-identity="intemporel"] .print {
+  background-color: #efdfc8;
+  background-image: none;
+  box-shadow:
+    0 calc(2 * var(--k)) calc(4 * var(--k)) rgba(4, 2, 2, 0.5),
+    0 calc(10 * var(--k)) calc(22 * var(--k)) rgba(4, 2, 2, 0.45),
+    0 calc(22 * var(--k)) calc(40 * var(--k)) rgba(4, 2, 2, 0.2);
+}
+
+[data-gallery-identity="intemporel"] .print:has(> .aged) {
+  background-color: transparent;
+}
+
+[data-gallery-identity="intemporel"] .print:has(> .aged) .stroke {
+  box-shadow: none;
+}
+
+[data-gallery-identity="intemporel"] .printWidened {
+  box-shadow: none;
+}
+
+[data-gallery-identity="epure"] .print {
+  background-color: #ffffff;
+  background-image: none;
+  box-shadow:
+    0 calc(1 * var(--k)) calc(3 * var(--k)) rgba(32, 30, 34, 0.2),
+    0 calc(6 * var(--k)) calc(18 * var(--k)) rgba(32, 30, 34, 0.16);
+}
+
+[data-gallery-identity="epure"] .printWidened {
+  box-shadow: none;
+}
+
+[data-gallery-identity="epure"] .stroke {
+  box-shadow: inset 0 0 0 calc(1 * var(--k)) rgba(32, 30, 34, 0.06);
+}
+
+[data-gallery-identity="epure"] .captionText {
+  fill: var(--gallery-text);
+}
+
+[data-gallery-identity] .print[role="button"]:focus-visible {
+  outline-color: var(--gallery-ink);
+}

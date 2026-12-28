@@ -1,5 +1,6 @@
 "use client";
 
+import { collectionChoicesKeepingUniverse, offeredArtisticIdentities } from "@/lib/memorial/artistic-choices";
 import { builderCollectionChoices } from "@/lib/memorial/collection-access";
 import { cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DraftRevisionProvider } from "@/lib/builder/draft-revision";
@@ -49,6 +50,9 @@ import {
   completeGuestHeroCrop,
   completeGuestHeroPhoto,
   completeGuestHeroReveal,
+  confirmGuestArtisticTrial,
+  guestArtisticValues,
+  isGuestHeroRevealComplete,
   guestHeroStepProgress,
   loadGuestHeroPhoto,
   reopenGuestHeroFrom,
@@ -74,8 +78,10 @@ import { readGuestArrival, type GuestArrival } from "@/lib/guest-draft/guest-arr
 import { asksForNewTribute, settleNewTribute } from "@/lib/guest-draft/guest-entry";
 import { readEntry } from "@/lib/builder/use-history-guard";
 import { isJourneyStarted } from "@/lib/builder/guided-flow/resume-welcome";
-import { offersAmbianceChoice } from "@/config/skins";
+import { offersStoredAmbianceChoice, shownAmbiance } from "@/config/artistic-catalogue";
 import { readHero } from "@/lib/memorial/hero";
+import { readHeroForEditing } from "@/lib/builder/guided-flow/hero-step";
+import type { StyleStudioPort } from "@/components/builder/style/style-studio-context";
 import { ResumeWelcome } from "@/components/builder/journey/ResumeWelcome";
 import { readGuestPosition, saveGuestPosition } from "@/lib/guest-draft/guest-position";
 import type { JourneyScreenId } from "@/lib/builder/guided-flow/journey";
@@ -506,6 +512,41 @@ export function GuestBuilderRuntime({
     now,
   });
 
+  // UX-H — the same studio as the authenticated Builder, over the local draft.
+  const styleStudio: StyleStudioPort | null = !journeyOn || welcome ? null : {
+    tributeKey: draft.draftId,
+    offered: offeredArtisticIdentities(guestDraftSkin(draft), { ownerId: null }).map(({ id }) => id),
+    stored: guestArtisticValues(draft),
+    menu: isGuestHeroRevealComplete(draft) && shown !== "reveal",
+    onDevice: true,
+    async load() {
+      const current = draftRef.current;
+      const photo = current === null ? null : await loadGuestHeroPhoto(runtime.store, current);
+      const read = current === null ? null : readHeroForEditing(current.content);
+      if (current === null || photo === null || photo.crop == null || read === null || read.status !== "ready") return null;
+      const photoUrl = createObjectUrl(photo.blob);
+      return {
+        stored: guestArtisticValues(current),
+        revision: current.revision,
+        // The guest photo lives beside the content: its id stands for the crops' photo.
+        hero: read.hero,
+        photoUrl,
+        crops: { intemporel: photo.crop, epure: photo.cropsBySkin?.epure ?? null },
+        release: () => revokeObjectUrl(photoUrl),
+      };
+    },
+    async confirm(request, expectedRevision) {
+      const result = await confirmGuestArtisticTrial(mediaOptions(), request, expectedRevision);
+      const saved = draftRef.current;
+      if (result.status !== "saved" || saved === null) return result;
+      const heroPhoto = await loadGuestHeroPhoto(runtime.store, saved).catch(() => heroPhotoRef.current);
+      heroPhotoRef.current = heroPhoto;
+      // The screen stays; only what is stored under it is known again.
+      setRuntime((current) => (current.status === "ready" ? { ...current, draft: saved, heroPhoto } : current));
+      return result;
+    },
+  };
+
   const screenId = stage === "language" || stage === "welcome" ? stage : shown;
   const journey = journeyOn ? resolveGuestJourney(draft, view.revising, view.reviewingSection) : null;
   const screen = (() => {
@@ -618,8 +659,9 @@ export function GuestBuilderRuntime({
             language={draft.language!}
             content={draft.content}
             initialSkinVariant={draft.skinVariant ?? "light"}
-            collections={builderCollectionChoices(guestDraftSkin(draft), { ownerId: null })}
+            collections={collectionChoicesKeepingUniverse(guestDraftSkin(draft), draft.artisticUniverse, { ownerId: null })}
             initialSkin={guestDraftSkin(draft)}
+            initialUniverse={draft.artisticUniverse}
             localMedia={{
               photo: { ...runtime.heroPhoto, crop: runtime.heroPhoto.crop, readUrl: runtime.heroReadUrl },
               progress: guestHeroStepProgress(draft),
@@ -660,7 +702,8 @@ export function GuestBuilderRuntime({
             language={draft.language!}
             content={draft.content}
             skin={guestDraftSkin(draft)}
-            skinVariant={draft.skinVariant}
+            skinVariant={shownAmbiance(guestDraftSkin(draft), draft.artisticUniverse, draft.skinVariant)}
+            artisticUniverse={draft.artisticUniverse}
             persist={persist}
             progress={guestHeroStepProgress(draft)}
           />
@@ -757,7 +800,9 @@ export function GuestBuilderRuntime({
           <ContributionsStep
             language={draft.language!}
             content={draft.content}
-            skinVariant={draft.skinVariant ?? "light"}
+            skinVariant={shownAmbiance(guestDraftSkin(draft), draft.artisticUniverse, draft.skinVariant ?? "light")}
+            skin={guestDraftSkin(draft)}
+            artisticUniverse={draft.artisticUniverse}
             persist={persist}
             progress={guestHeroStepProgress(draft)}
           />
@@ -765,7 +810,7 @@ export function GuestBuilderRuntime({
       case "video":
         // VID-06 — A16 : titres, durées et ordre dans le brouillon local ; les
         // fichiers restent dans la mémoire de la page, jamais envoyés.
-        return <VideoStep language={draft.language!} content={draft.content} persist={persist} progress={guestHeroStepProgress(draft)} />;
+        return <VideoStep language={draft.language!} content={draft.content} skin={guestDraftSkin(draft)} artisticUniverse={draft.artisticUniverse} persist={persist} progress={guestHeroStepProgress(draft)} />;
       default:
         // Every built step is behind the family: the existing pause, with
         // « Mon parcours » and « Voir l'aperçu » (QG 005-B). Account and
@@ -803,6 +848,7 @@ export function GuestBuilderRuntime({
           onClosed={previewClosed}
           signInHref={draft.language !== null ? durableSaveHref(draft.language, fromSpace) : undefined}
           signedInFamily={fromSpace}
+          style={styleStudio}
           ownerSpace={fromSpace}
           openOnArrival={view.claim.preview && view.revising !== "reveal" && previewAvailable}
           localJourney={journey !== null && draft.language !== null
@@ -812,13 +858,13 @@ export function GuestBuilderRuntime({
                   snapshot={{
                     ...journey,
                     states: resolveGuestStepStates(draft),
-                    ambianceChoice: offersAmbianceChoice(guestDraftSkin(draft)),
+                    ambianceChoice: offersStoredAmbianceChoice(guestDraftSkin(draft), draft.artisticUniverse),
                     stage: journey.current === null ? "finished" : "preparing",
                     review: view.claim.intent === "review",
                     navigation: { claim: view.claim, previous: view.previous, next: view.next },
                   }}
-                  skinVariant={draft.skinVariant}
-                  collections={builderCollectionChoices(guestDraftSkin(draft), { ownerId: null })}
+                  skinVariant={draft.skinVariant === null ? null : shownAmbiance(guestDraftSkin(draft), draft.artisticUniverse, draft.skinVariant)}
+                  collections={collectionChoicesKeepingUniverse(guestDraftSkin(draft), draft.artisticUniverse, { ownerId: null })}
                   returnToPreview={view.claim.preview && view.revising === "reveal"}
                   position={welcome ? WELCOME_POSITION : serializeNavigation(pinNavigation(view.claim, journey.current))}
                   moves={journeyMoves}

@@ -229,7 +229,7 @@ begin
   begin
     perform public.record_media_album_variant_v1(memorial,family,z,120001);
     raise exception 'F: a recorded variant was overwritten';
-  exception when sqlstate '40001' then null; end;
+  exception when sqlstate 'HA409' then null; end;
   assert not public.album_variant_rejectable_v1(memorial,family,z), 'F: a recorded variant is never rejectable';
   -- Variante sur un Hero : refusée par la fonction et par contrainte.
   x := gen_random_uuid();

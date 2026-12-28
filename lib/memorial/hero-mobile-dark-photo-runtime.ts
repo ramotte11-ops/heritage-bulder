@@ -1,4 +1,5 @@
 import { HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME } from "@/config/hero-intemporel-tokens";
+import type { HeroProjectedPhoto } from "@/config/hero-compositions";
 
 export interface HeroMobileDarkProjectedPoint {
   x: number;
@@ -25,8 +26,9 @@ export function projectHeroMobileDarkPhotoPoint(
  * matrix3d form for the fixed 400×500 logical raster. The surrounding
  * 982×1602 SVG viewBox uniformly scales the complete Dark composition.
  */
-export function heroMobileDarkPhotoCssTransform(): string {
-  const runtime = HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME;
+export function heroMobileDarkPhotoCssTransform(
+  runtime: HeroProjectedPhoto = HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME,
+): string {
   const [rowX, rowY, rowW] = runtime.homographyNormalizedSourceToReference;
   const sourceUnitsPerPixelX = runtime.normalizedSourceSize.width / runtime.logicalRasterPx.width;
   const sourceUnitsPerPixelY = runtime.normalizedSourceSize.height / runtime.logicalRasterPx.height;

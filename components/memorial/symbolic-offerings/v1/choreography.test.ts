@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { OFFERING_KINDS } from "@/config/symbolic-offerings-v1-tokens";
 import { MOTION_END, VEIL, gestureSteps, returnSteps, statusSteps, stepsEnd, transitionSteps } from "./choreography";
 
 /**
@@ -11,7 +12,14 @@ describe("choreography", () => {
   });
 
   it("durées naturelles validées : bougie 2,5 s, lys 1,7 s, cœur 1,8 s — loin des 10 s de présentation", () => {
-    expect(MOTION_END).toEqual({ bougie: 2500, lys: 1700, coeur: 1800 });
+    expect(MOTION_END).toEqual({ bougie: 2500, lys: 1700, coeur: 1800, diya: 2500, douaa: 2100, pierre: 1900, graine: 2400 });
+  });
+
+  it("13-B.10 : la diya s'allume exactement comme la bougie ; la graine arrive après son récipient ; chaque geste attend sa fin", () => {
+    expect(gestureSteps("diya")).toEqual(gestureSteps("bougie"));
+    const steps = Object.fromEntries(gestureSteps("graine").map((s) => [s.target, s]));
+    expect(steps.deposit.delay).toBeGreaterThanOrEqual(steps.object.delay + 500);
+    for (const kind of ["douaa", "pierre", "graine"] as const) expect(MOTION_END[kind]).toBe(stepsEnd(gestureSteps(kind)));
   });
 
   it("transition A : les cartes s'effacent, puis fondu du fond avec un voile qui culmine à mi-parcours", () => {
@@ -25,7 +33,7 @@ describe("choreography", () => {
   });
 
   it("chaque animation se termine sur l'état final statique (opacité 1, aucune transformation)", () => {
-    for (const kind of ["bougie", "lys", "coeur"] as const) {
+    for (const kind of OFFERING_KINDS) {
       for (const step of gestureSteps(kind)) {
         const last = step.keyframes[step.keyframes.length - 1];
         if (step.target === "glow") expect(last.opacity).toBe(0);

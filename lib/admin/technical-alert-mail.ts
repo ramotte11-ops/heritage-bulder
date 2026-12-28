@@ -63,7 +63,7 @@ export async function sendAlertMail(
   { apiKey, from, to }: AlertMailConfig, { subject, text }: { subject: string; text: string }, doFetch: typeof fetch = fetch,
 ): Promise<void> {
   const response = await doFetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(5_000),
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(4_000),
     headers: { "api-key": apiKey, "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ sender: { name: "HERITAGE", email: from }, to: [{ email: to }], subject, textContent: text }),
   });

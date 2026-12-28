@@ -1,4 +1,5 @@
 import { HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME } from "@/config/hero-intemporel-tokens";
+import type { HeroProjectedPhoto } from "@/config/hero-compositions";
 
 export interface HeroDesktopDarkProjectedPoint {
   x: number;
@@ -21,8 +22,9 @@ export function projectHeroDesktopDarkPhotoPoint(
 }
 
 /** Converts the 4×5 source homography to CSS's column-major matrix3d. */
-export function heroDesktopDarkPhotoCssTransform(): string {
-  const runtime = HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME;
+export function heroDesktopDarkPhotoCssTransform(
+  runtime: HeroProjectedPhoto = HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME,
+): string {
   const [rowX, rowY, rowW] = runtime.homographyNormalizedSourceToReference;
   const sourceUnitsPerPixelX = runtime.normalizedSourceSize.width / runtime.logicalRasterPx.width;
   const sourceUnitsPerPixelY = runtime.normalizedSourceSize.height / runtime.logicalRasterPx.height;
@@ -48,8 +50,10 @@ export function heroDesktopDarkPhotoCssTransform(): string {
 }
 
 /** Exact SVG polygon that prevents unrelated transparent pixels from revealing the photo. */
-export function heroDesktopDarkPhotoClipPoints(): string {
-  return HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME.destinationQuadPx
+export function heroDesktopDarkPhotoClipPoints(
+  runtime: HeroProjectedPhoto = HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME,
+): string {
+  return runtime.destinationQuadPx
     .map(([x, y]) => `${x},${y}`)
     .join(" ");
 }

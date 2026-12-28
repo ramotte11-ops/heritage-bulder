@@ -1,0 +1,429 @@
+/*
+ * 13-B.07 — Traditions & repères of the cultural universes, both
+ * collections. Every length is in canvas px through `--u` (EpurePaper); the
+ * numbers come from config/traditions-compositions/layout.ts (`--m-*` /
+ * `--d-*`), mapped once per format below. Text sizes keep a floor in readable
+ * CSS px; a card then simply grows, and the paper with it.
+ */
+
+.content {
+  --serif: var(--font-heritage-ceremony-serif), "EB Garamond", serif;
+  --italic: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  --medium: var(--font-heritage-offerings-medium), "EB Garamond", serif;
+}
+
+.geometry {
+  --kickerSize: var(--m-kickerSize);
+  --titleSize: var(--m-titleSize);
+  --introSize: var(--m-introSize);
+  --labelSize: var(--m-labelSize);
+  --bodySize: var(--m-bodySize);
+  --closingSize: var(--m-closingSize);
+  --introLeading: var(--m-introLeading);
+  --labelLeading: var(--m-labelLeading);
+  --bodyLeading: var(--m-bodyLeading);
+  --closingLeading: var(--m-closingLeading);
+  --kickerTracking: var(--m-kickerTracking);
+  --titleTracking: var(--m-titleTracking);
+  --introTracking: var(--m-introTracking);
+  --labelTracking: var(--m-labelTracking);
+  --bodyTracking: var(--m-bodyTracking);
+  --closingTracking: var(--m-closingTracking);
+  --top: var(--m-top);
+  --kickerRuleTop: var(--m-kickerRuleTop);
+  --kickerRule: var(--m-kickerRule);
+  --kickerRuleGap: var(--m-kickerRuleGap);
+  --titleTop: var(--m-titleTop);
+  --separatorTop: var(--m-separatorTop);
+  --separatorRule: var(--m-separatorRule);
+  --separatorGap: var(--m-separatorGap);
+  --introTop: var(--m-introTop);
+  --introMax: var(--m-introMax);
+  --titleMax: var(--m-titleMax);
+  --cardsTop: var(--m-cardsTop);
+  --left: var(--m-left);
+  --card: var(--m-card);
+  --lastCard: var(--m-lastCard);
+  --gap: var(--m-gap);
+  --columnGap: var(--m-columnGap);
+  --minHeight: var(--m-minHeight);
+  --radius: var(--m-radius);
+  --padTop: var(--m-padTop);
+  --padSide: var(--m-padSide);
+  --padBottom: var(--m-padBottom);
+  --underlineTop: var(--m-underlineTop);
+  --underline: var(--m-underline);
+  --bodyTop: var(--m-bodyTop);
+  --footTop: var(--m-footTop);
+  --footRule: var(--m-footRule);
+  --footGap: var(--m-footGap);
+  --closingTop: var(--m-closingTop);
+  --closingMax: var(--m-closingMax);
+  --bottom: var(--m-bottom);
+  --sprite: var(--m-sprite);
+  --frame: var(--m-frame);
+  --ink-kicker: var(--m-ink-kicker);
+  --ink-title: var(--m-ink-title);
+  --ink-text: var(--m-ink-text);
+  --ink-accent: var(--m-ink-accent);
+  --ink-label: var(--m-ink-label);
+  --ink-cardText: var(--m-ink-cardText);
+  --ink-cardAccent: var(--m-ink-cardAccent);
+  --ink-outline: var(--m-ink-outline);
+  --ink-card: var(--m-ink-card);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(var(--u) * var(--top));
+  padding-bottom: calc(var(--u) * var(--bottom));
+  color: var(--ink-text);
+}
+
+/* The relief of the Intemporel mock-ups, on their dark papers only. */
+[data-collection="intemporel"] .header,
+[data-collection="intemporel"] .footer {
+  text-shadow: calc(var(--u) * 1) calc(var(--u) * 3) calc(var(--u) * 5) rgba(0, 0, 0, 0.5);
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.header,
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.kicker {
+  position: relative;
+  margin: 0 calc(var(--kickerTracking) * -1em) 0 0;
+  max-width: calc(var(--u) * 640);
+  color: var(--ink-kicker);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(11.5px, calc(var(--u) * var(--kickerSize)));
+  line-height: 1;
+  letter-spacing: calc(var(--kickerTracking) * 1em);
+  text-transform: uppercase;
+}
+
+/* Mobile: one rule under the kicker. */
+.kicker::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + var(--u) * (var(--kickerRuleTop) - var(--kickerSize)));
+  left: calc(50% - var(--kickerTracking) * 0.5em - var(--u) * var(--kickerRule) / 2);
+  width: calc(var(--u) * var(--kickerRule));
+  height: max(1px, calc(var(--u) * 3));
+  background: var(--ink-accent);
+}
+
+.title {
+  margin: calc(var(--u) * var(--titleTop)) 0 0;
+  max-width: calc(var(--u) * var(--titleMax));
+  text-wrap: balance;
+  color: var(--ink-title);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(30px, calc(var(--u) * var(--titleSize)));
+  line-height: 1;
+  letter-spacing: calc(var(--titleTracking) * 1em);
+}
+
+.separator {
+  --rule: var(--separatorRule);
+  --space: var(--separatorGap);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--u) * 110);
+  margin-top: calc(var(--u) * var(--separatorTop));
+}
+
+.separator::before,
+.separator::after {
+  content: "";
+  flex: none;
+  width: calc(var(--u) * var(--rule));
+  height: max(1px, calc(var(--u) * 2.5));
+  background: var(--ink-accent);
+}
+
+/* A window on one cell of the sprite. */
+.ornament {
+  display: block;
+  flex: none;
+  width: calc(var(--u) * 160);
+  height: calc(var(--u) * 110);
+  background-image: var(--sprite);
+  background-size: 100% 300%;
+  background-position: 0 calc(var(--u) * 110 * var(--cell) * -1);
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.sprig,
+.symbol {
+  margin-inline: calc(var(--u) * (var(--space) - 160) / 2);
+}
+
+.intro {
+  margin: calc(var(--u) * var(--introTop)) 0 0;
+  max-width: calc(var(--u) * var(--introMax));
+  font-family: var(--italic);
+  font-style: italic;
+  font-weight: 400;
+  font-size: max(16px, calc(var(--u) * var(--introSize)));
+  line-height: var(--introLeading);
+  letter-spacing: calc(var(--introTracking) * 1em);
+}
+
+/* --- Cards ---------------------------------------------------------------- */
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: calc(var(--u) * var(--gap));
+  width: calc(var(--u) * var(--card));
+  margin: calc(var(--u) * var(--cardsTop)) 0 0 calc(var(--u) * var(--left));
+  padding: 0;
+  list-style: none;
+}
+
+/* Heading and text sit in the middle of a card taller than they are. */
+.card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: calc(var(--u) * var(--minHeight));
+  padding: calc(var(--u) * var(--padTop)) calc(var(--u) * var(--padSide)) calc(var(--u) * var(--padBottom));
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* The gilt parchment of the mock-ups, in nine pieces: the corners keep
+ * their drawing, the sides and the parchment follow the text. */
+[data-collection="intemporel"] .card::before {
+  border: calc(var(--u) * var(--slice)) solid transparent;
+  border-image: var(--frame) var(--slice-file) fill / 1 / 0 stretch;
+  filter: drop-shadow(calc(var(--u) * 2) calc(var(--u) * 6) calc(var(--u) * 6) rgba(0, 0, 0, 0.5));
+}
+
+/* The paper's own tone under an Épure card: when a full last row reaches
+ * the foliage of the corners, the card lies over it and stays legible. */
+[data-collection="epure"] .card::before {
+  background: color-mix(in srgb, var(--ink-card) 90%, transparent);
+  border: max(1px, calc(var(--u) * 2)) solid var(--ink-outline);
+  border-radius: calc(var(--u) * var(--radius));
+}
+
+.body {
+  position: relative;
+  display: flow-root;
+  min-width: 0;
+  color: var(--ink-cardText);
+}
+
+/* The leafy brushstroke: the text flows around it, never beside a column
+ * kept for it. */
+.leaf {
+  float: right;
+  margin: calc(var(--u) * -20) calc(var(--u) * -26) calc(var(--u) * -14) calc(var(--u) * 4);
+}
+
+.label {
+  margin: 0;
+  color: var(--ink-label);
+  font-family: var(--medium);
+  font-weight: 500;
+  font-size: max(12px, calc(var(--u) * var(--labelSize)));
+  line-height: var(--labelLeading);
+  letter-spacing: calc(var(--labelTracking) * 1em);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.underline {
+  display: block;
+  width: calc(var(--u) * var(--underline));
+  height: max(1.5px, calc(var(--u) * 4));
+  margin-top: calc(var(--u) * var(--underlineTop));
+  background: var(--ink-cardAccent);
+}
+
+/* The family's line breaks are kept as written. */
+.text {
+  margin: 0;
+  font-family: var(--italic);
+  font-style: italic;
+  font-size: max(16px, calc(var(--u) * var(--bodySize)));
+  line-height: var(--bodyLeading);
+  letter-spacing: calc(var(--bodyTracking) * 1em);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Room under the last line for the rule of « Lire la suite ». */
+.card:has([data-life-story-excerpt]) {
+  padding-bottom: calc(var(--u) * (var(--padBottom) + 12));
+}
+
+.underline + .text {
+  margin-top: calc(var(--u) * var(--bodyTop));
+}
+
+/* --- Foot ------------------------------------------------------------------ */
+
+.foot {
+  --rule: var(--footRule);
+  --space: var(--footGap);
+  margin-top: calc(var(--u) * var(--footTop));
+}
+
+.closing {
+  margin: calc(var(--u) * var(--closingTop)) 0 0;
+  max-width: calc(var(--u) * var(--closingMax));
+  color: var(--ink-title);
+  font-family: var(--italic);
+  font-style: italic;
+  font-size: max(17px, calc(var(--u) * var(--closingSize)));
+  line-height: var(--closingLeading);
+  letter-spacing: calc(var(--closingTracking) * 1em);
+  text-wrap: balance;
+}
+
+/* --- Desktop: two columns ---------------------------------------------------- */
+
+@container (min-width: 1024px) {
+  .geometry {
+    --kickerSize: var(--d-kickerSize);
+    --titleSize: var(--d-titleSize);
+    --introSize: var(--d-introSize);
+    --labelSize: var(--d-labelSize);
+    --bodySize: var(--d-bodySize);
+    --closingSize: var(--d-closingSize);
+    --introLeading: var(--d-introLeading);
+    --labelLeading: var(--d-labelLeading);
+    --bodyLeading: var(--d-bodyLeading);
+    --closingLeading: var(--d-closingLeading);
+    --kickerTracking: var(--d-kickerTracking);
+    --titleTracking: var(--d-titleTracking);
+    --introTracking: var(--d-introTracking);
+    --labelTracking: var(--d-labelTracking);
+    --bodyTracking: var(--d-bodyTracking);
+    --closingTracking: var(--d-closingTracking);
+    --top: var(--d-top);
+    --kickerRuleTop: var(--d-kickerRuleTop);
+    --kickerRule: var(--d-kickerRule);
+    --kickerRuleGap: var(--d-kickerRuleGap);
+    --titleTop: var(--d-titleTop);
+    --separatorTop: var(--d-separatorTop);
+    --separatorRule: var(--d-separatorRule);
+    --separatorGap: var(--d-separatorGap);
+    --introTop: var(--d-introTop);
+    --introMax: var(--d-introMax);
+    --titleMax: var(--d-titleMax);
+    --cardsTop: var(--d-cardsTop);
+    --left: var(--d-left);
+    --card: var(--d-card);
+    --lastCard: var(--d-lastCard);
+    --gap: var(--d-gap);
+    --columnGap: var(--d-columnGap);
+    --minHeight: var(--d-minHeight);
+    --radius: var(--d-radius);
+    --padTop: var(--d-padTop);
+    --padSide: var(--d-padSide);
+    --padBottom: var(--d-padBottom);
+    --underlineTop: var(--d-underlineTop);
+    --underline: var(--d-underline);
+    --bodyTop: var(--d-bodyTop);
+    --footTop: var(--d-footTop);
+    --footRule: var(--d-footRule);
+    --footGap: var(--d-footGap);
+    --closingTop: var(--d-closingTop);
+    --closingMax: var(--d-closingMax);
+    --bottom: var(--d-bottom);
+    --sprite: var(--d-sprite);
+    --frame: var(--d-frame);
+    --ink-kicker: var(--d-ink-kicker);
+    --ink-title: var(--d-ink-title);
+    --ink-text: var(--d-ink-text);
+    --ink-accent: var(--d-ink-accent);
+    --ink-label: var(--d-ink-label);
+    --ink-cardText: var(--d-ink-cardText);
+    --ink-cardAccent: var(--d-ink-cardAccent);
+    --ink-outline: var(--d-ink-outline);
+    --ink-card: var(--d-ink-card);
+  }
+
+  .kicker {
+    max-width: none;
+  }
+
+  /* …the kicker between two rules. */
+  .kicker::before,
+  .kicker::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--u) * var(--kickerRuleTop));
+    right: calc(100% + var(--u) * var(--kickerRuleGap));
+    left: auto;
+    width: calc(var(--u) * var(--kickerRule));
+    height: max(1px, calc(var(--u) * 2.5));
+    background: var(--ink-accent);
+  }
+
+  .kicker::after {
+    right: auto;
+    left: calc(100% + var(--u) * var(--kickerRuleGap) - var(--kickerTracking) * 1em);
+  }
+
+  .title {
+    font-size: max(48px, calc(var(--u) * var(--titleSize)));
+  }
+
+  .intro {
+    font-size: max(17px, calc(var(--u) * var(--introSize)));
+    text-wrap: pretty;
+  }
+
+  /* A row is as tall as its tallest card; the last odd one is centred. */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(2, calc(var(--u) * var(--card)));
+    gap: calc(var(--u) * var(--gap)) calc(var(--u) * var(--columnGap));
+    width: auto;
+  }
+
+  /* …and the headings of a row share their line. */
+  .card[data-titled="true"] {
+    justify-content: flex-start;
+  }
+
+  .cards > .card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    justify-content: center;
+    width: calc(var(--u) * var(--lastCard));
+  }
+
+  .text {
+    font-size: max(17px, calc(var(--u) * var(--bodySize)));
+  }
+
+  .closing {
+    font-size: max(20px, calc(var(--u) * var(--closingSize)));
+  }
+}

@@ -16,6 +16,9 @@ import styles from "./ContributionsSceneEmpty.module.css";
 import { useContributionsLabels } from "./contributions-labels-context";
 import { LeaveMessageAction } from "./LeaveMessageAction";
 import { ContributionsSceneEmptyEpure } from "./ContributionsSceneEmptyEpure";
+import { CONTRIBUTIONS_EMPTY_CARD } from "@/config/contributions-compositions";
+import { CulturalSeparator } from "./CulturalSeparator";
+import { culturalGround, culturalInk, culturalTitleSize, useContributionsComposition } from "./contributions-composition";
 
 /**
  * M8-E3 — l'état public SANS contribution (Masters M0 « état vide »).
@@ -56,6 +59,11 @@ const fontFor = (frame: ContributionsFormat, key: keyof typeof MOBILE_FLOOR_PX, 
   const fluid = Math.round((floor / MOBILE_FLOOR_AT_CSS_WIDTH) * 100 * 1000) / 1000;
   return `max(min(${floor}px, ${fluid}cqw), ${u(source)})`;
 };
+/** 13-B.12 — identité culturelle : la place de la marque rend au titre et au sous-titre leur ligne (px source). */
+const CULTURAL_HEADER = {
+  desktop: { title: { x0: 236, y0: 62, x1: 1436, y1: 142 }, subtitle: { x0: 236, y0: 160, x1: 1436, y1: 206 }, titleSize: 83, subtitleSize: u(24) },
+  mobile: { title: { x0: 60, y0: 128, x1: 881, y1: 240 }, subtitle: { x0: 80, y0: 246, x1: 861, y1: 366 }, titleSize: 68, subtitleSize: u(36) },
+} as const;
 const fromBox = (b: { x0: number; y0: number; x1: number; y1: number }): CSSProperties => ({
   left: u(b.x0),
   top: u(b.y0),
@@ -71,7 +79,12 @@ export function ContributionsSceneEmpty(props: ContributionsSceneEmptyProps) {
 
 function ContributionsSceneEmptyIntemporel({ frame, theme, title, subtitle, closing }: ContributionsSceneEmptyProps & { theme: ContributionsIntemporelTheme }) {
   const labels = useContributionsLabels();
+  // 13-B.12 — le décor et les encres de l'identité ; la carte centrale validée, posée telle quelle.
+  const composition = useContributionsComposition();
   const chrome = CONTRIBUTIONS_CHROME.empty[frame][theme];
+  const header = composition ? CULTURAL_HEADER[frame] : null;
+  // Mobile : un titre long passe sur deux lignes, à l'écart des ornements d'angle.
+  const titleBox = header && frame === "mobile" && title.length > 30 ? { x0: 170, y0: 122, x1: 771, y1: 240 } : (header ?? chrome).title;
   const palette = CONTRIBUTIONS_PALETTE[theme];
   const type = CONTRIBUTIONS_TYPOGRAPHY.sizesSourcePx[frame];
   const base = frame === "desktop" ? desktop : mobile;
@@ -95,26 +108,39 @@ function ContributionsSceneEmptyIntemporel({ frame, theme, title, subtitle, clos
     backgroundImage: `url(${ASSETS.emptyBackground[frame][theme]})`,
     backgroundSize: "100% 100%",
     backgroundRepeat: "no-repeat",
+    ...(composition ? { ...culturalInk(composition, frame), ...culturalGround(composition[frame]) } : {}),
   } as CSSProperties;
   const leafX = (chrome.leafDivider.x0 + chrome.leafDivider.x1) / 2;
   const leafY = (chrome.leafDivider.y0 + chrome.leafDivider.y1) / 2;
   const ruleSpan = frame === "desktop" ? { half: 170, len: 140 } : { half: 230, len: 180 };
 
   return (
-    <div className={base.frame} data-contributions-scene={frame} data-contributions-state="empty" data-theme-variant={theme}>
-      <section className={`${base.stage} ${styles.stage}`} style={vars} aria-label={title}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique de la scène */}
-        <img className={base.ornament} src={ASSETS.emblem[theme]} alt="" style={fromBox(chrome.emblem)} />
-        <h2 className={`${base.title} ${frame === "mobile" ? styles.wrap : ""}`} style={{ ...fromBox(chrome.title), fontSize: fontFor(frame, "title", type.title) }}>
+    <div className={base.frame} data-contributions-scene={frame} data-contributions-state="empty" data-theme-variant={theme} data-composition={composition?.id}>
+      <section className={composition ? `${base.stage} ${base.cultural} ${styles.culturalStage}` : `${base.stage} ${styles.stage}`} style={vars} aria-label={title}>
+        {composition ? (
+          <>
+            {frame === "mobile" ? <CulturalSeparator place="intemporel-empty-mobile-top" sprig={composition.mobile.sprig} /> : null}
+            {/* eslint-disable-next-line @next/next/no-img-element -- carte centrale, statique */}
+            <img className={`${base.ornament} ${styles.culturalCard}`} src={CONTRIBUTIONS_EMPTY_CARD[frame].src} alt="" style={fromBox(CONTRIBUTIONS_EMPTY_CARD[frame].box)} data-empty-card="" />
+          </>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element -- ornement statique de la scène
+          <img className={base.ornament} src={ASSETS.emblem[theme]} alt="" style={fromBox(chrome.emblem)} />
+        )}
+        <h2 className={`${base.title} ${frame === "mobile" ? styles.wrap : ""}`} style={{ ...fromBox(titleBox), fontSize: header ? u(culturalTitleSize(title, frame, header.titleSize)) : fontFor(frame, "title", type.title) }}>
           {title}
         </h2>
-        <p className={base.subtitle} style={{ ...fromBox(chrome.subtitle), fontSize: fontFor(frame, "subtitle", type.subtitle) }}>
+        <p className={base.subtitle} style={{ ...fromBox((header ?? chrome).subtitle), fontSize: header?.subtitleSize ?? fontFor(frame, "subtitle", type.subtitle) }}>
           {subtitle}
         </p>
+        {composition ? <CulturalSeparator place={frame === "desktop" ? "intemporel-empty-desktop" : "intemporel-empty-mobile"} sprig={composition[frame].sprig} /> : (
+        <>
         <span className={base.rule} style={{ left: u(leafX - ruleSpan.half), top: u(leafY), width: u(ruleSpan.len - 15) }} aria-hidden="true" />
         <span className={base.rule} style={{ left: u(leafX + ruleSpan.half - ruleSpan.len + 15), top: u(leafY), width: u(ruleSpan.len - 15) }} aria-hidden="true" />
         {/* eslint-disable-next-line @next/next/no-img-element -- ornement statique */}
         <img className={base.ornament} src={ASSETS.dividerSprig[theme]} alt="" style={fromBox(chrome.leafDivider)} />
+        </>
+        )}
 
         {chrome.welcome ? (
           <p className={styles.welcome} style={{ ...fromBox(chrome.welcome), fontSize: fontFor(frame, "welcome", type.welcome) }}>

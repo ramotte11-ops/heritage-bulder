@@ -14,7 +14,7 @@ import screenStyles from "@/components/builder/BuilderScreen.module.css";
 /** Brouillon fictif du banc d'essai : d'autres rubriques déjà remplies, qui doivent rester intactes. */
 const PILOT_DRAFT = { hero: { displayName: "Élise Martin" }, legacy: { text: "Sa bienveillance." }, guidedFlow: { A13: { status: "skipped" } } } as unknown as MemorialContent;
 
-export function ContributionsBuilderPilot({ language, skinVariant, initial }: { language: Language; skinVariant: SkinVariant; initial: ContributionsFeatures }) {
+export function ContributionsBuilderPilot({ language, skinVariant, initial, skin, artisticUniverse }: { skin?: string; artisticUniverse?: string; language: Language; skinVariant: SkinVariant; initial: ContributionsFeatures }) {
   const [features, setFeatures] = useState<ContributionsFeatures>(initial);
   const [saved, setSaved] = useState<MemorialContent | null>(null);
   return (
@@ -32,7 +32,7 @@ export function ContributionsBuilderPilot({ language, skinVariant, initial }: { 
           setSaved(writeContributionsSettings(PILOT_DRAFT, features));
         }}
       >
-        <ContributionsPreparation language={language} skinVariant={skinVariant} features={features} onChange={setFeatures} />
+        <ContributionsPreparation language={language} skinVariant={skinVariant} skin={skin} artisticUniverse={artisticUniverse} features={features} onChange={setFeatures} />
         <div className={screenStyles.ctaWrap}>
           <PrimaryButton type="submit">{translate(language, "common.continue")}</PrimaryButton>
         </div>

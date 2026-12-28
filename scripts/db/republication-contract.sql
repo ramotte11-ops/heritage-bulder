@@ -93,7 +93,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(mem,owner_id_test,basis,edit,jsonb_build_object('v-one',next_video));
     raise exception 'pending video was accepted';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
   assert (select playback_id from public.read_public_memorial_videos_v1('08c-complete')) = '08c-play-old';
   assert (select content from public.read_public_memorial_v1('08c-complete')) = original;
@@ -106,7 +106,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(mem,owner_id_test,basis,edit,jsonb_build_object('v-one',next_video));
     raise exception 'stale host version was accepted';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
   basis := public.read_memorial_republication_v1(mem,owner_id_test);
   version := jsonb_build_object('v-one',next_video);
@@ -119,7 +119,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(mem,owner_id_test,basis,edit,version);
     raise exception 'stale snapshot was accepted';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
   if row_before ? 'complete_until' then
     perform set_config('session_replication_role','replica',true);

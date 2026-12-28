@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Language } from "@/config/languages";
-import { EPURE_NOISE_ALPHA, type EpurePaperFormat, type EpurePaperTokens } from "@/config/epure-paper";
+import type { Skin, SkinVariant } from "@/config/skins";
+import {
+  EPURE_NOISE_ALPHA,
+  type BandPaperFormat,
+  type BandPaperTokens,
+  type EpurePaperFormat,
+  type EpurePaperTokens,
+} from "@/config/epure-paper";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import styles from "./EpurePaper.module.css";
 
@@ -24,11 +31,23 @@ function coarseNoise(alpha: number): string {
   return `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='n' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='0.006' numOctaves='3' stitchTiles='stitch' seed='11'/><feColorMatrix type='saturate' values='0'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='${alpha}'/></feComponentTransfer></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")`;
 }
 
-function formatVars(prefix: "m" | "d", format: EpurePaperFormat): Record<string, string | number> {
+function imageSet({ avif, webp }: { avif: string; webp: string }): string {
+  return `image-set(url(${avif}) type("image/avif"), url(${webp}) type("image/webp"))`;
+}
+
+function formatVars(prefix: "m" | "d", format: EpurePaperFormat | BandPaperFormat): Record<string, string | number> {
+  // 13-B.04 — a band is one layer, as wide as the canvas, repeated down.
+  const surface =
+    "band" in format
+      ? { images: imageSet(format.band), tileWidth: format.canvas.width }
+      : {
+          images: `url(${format.grain.src}), ${coarseNoise(format.noiseAlpha ?? EPURE_NOISE_ALPHA)}, url(${format.tone})`,
+          tileWidth: format.grain.tileWidth,
+        };
   return {
-    [`--${prefix}-master`]: `image-set(url(${format.master.avif}) type("image/avif"), url(${format.master.webp}) type("image/webp"))`,
-    [`--${prefix}-paper-images`]: `url(${format.grain.src}), ${coarseNoise(format.noiseAlpha ?? EPURE_NOISE_ALPHA)}, url(${format.tone})`,
-    [`--${prefix}-grain-w`]: format.grain.tileWidth,
+    [`--${prefix}-master`]: imageSet(format.master),
+    [`--${prefix}-paper-images`]: surface.images,
+    [`--${prefix}-grain-w`]: surface.tileWidth,
     [`--${prefix}-cw`]: format.canvas.width,
     [`--${prefix}-ch`]: format.canvas.height,
     [`--${prefix}-cut`]: format.cutY,
@@ -37,7 +56,10 @@ function formatVars(prefix: "m" | "d", format: EpurePaperFormat): Record<string,
 }
 
 export interface EpurePaperProps {
-  tokens: EpurePaperTokens;
+  tokens: EpurePaperTokens | BandPaperTokens;
+  /** The skin scope drawn; Épure Light unless a cultural sheet says so. */
+  skin?: Skin;
+  skinVariant?: SkinVariant;
   language: Language;
   /** The rubrique's own font variables (next/font `.variable` classes). */
   fontClassName: string;
@@ -49,7 +71,7 @@ export interface EpurePaperProps {
   children: ReactNode;
 }
 
-export function EpurePaper({ tokens, language, fontClassName, contentClassName, testId, data, children }: EpurePaperProps) {
+export function EpurePaper({ tokens, skin = "epure", skinVariant = "light", language, fontClassName, contentClassName, testId, data, children }: EpurePaperProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const [extension, setExtension] = useState(0);
 
@@ -76,7 +98,7 @@ export function EpurePaper({ tokens, language, fontClassName, contentClassName, 
   const extended = extension > 0.5;
 
   return (
-    <SkinScope skin="epure" skinVariant="light">
+    <SkinScope skin={skin} skinVariant={skinVariant}>
       <div className={`${styles.wrap} ${fontClassName}`} lang={language}>
         <section
           ref={sectionRef}

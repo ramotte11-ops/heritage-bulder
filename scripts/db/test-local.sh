@@ -4207,8 +4207,9 @@ check "Lot 3 v4: ... one snapshot, one free publication, the slug stored once" "
 
 # --- L4-7. v3 and v2 untouched by v4 ---
 L3_V3_MD5_BEFORE_V4=$($DB -t -A -c "begin;" -f "$MIGRATIONS_DIR/20261102100000_qg008_lot3_v3_publication_identity.sql" -c "select md5(prosrc) from pg_proc where oid = to_regprocedure('public.$L3_V3');" -c "rollback;" 2>/dev/null | tail -1)
-check "Lot 3 v4: v3 body unchanged by v4 (same md5 as after 20261102100000)" "$L3_V3_MD5_BEFORE_V4" \
-  "$($DB -t -A -c "select md5(prosrc) from pg_proc where oid=to_regprocedure('public.$L3_V3');")"
+# 20261228090000 rewrites its conflict code, and nothing else: read back here as it was.
+check "Lot 3 v4: v3 body unchanged by v4 (same md5 as after 20261102100000, conflict code aside)" "$L3_V3_MD5_BEFORE_V4" \
+  "$($DB -t -A -c "select md5(replace(prosrc, '''HA409''', '''40001''')) from pg_proc where oid=to_regprocedure('public.$L3_V3');")"
 
 # --- L4-8. Pre/postflight and rollback (never applied automatically) ---
 L4_POST=$($DB -t -A -f "$REPO_ROOT/supabase/verifications/qg008_lot3_v4_postflight.sql" 2>&1)
@@ -4613,7 +4614,8 @@ for fn in \
   reserve_pending_media_cleanup_v1 finish_pending_media_cleanup_v1 \
   begin_guest_draft_transfer_v1 find_guest_draft_transfer_v1 \
   record_guest_draft_transfer_media_v1 complete_guest_draft_transfer_v1 \
-  commit_memorial_publication_v2 commit_memorial_publication_v4 \
+  begin_guest_draft_transfer_v2 begin_guest_draft_transfer_v3 commit_memorial_artistic_identity_v1 \
+  commit_memorial_publication_v2 commit_memorial_publication_v4 commit_memorial_publication_v5 \
   read_public_memorial_v1 record_symbolic_offering_v1; do
   check "C3 parcours: $fn callable by service_role only (anon|authenticated|service_role)" "false|false|true" \
     "$($DB -t -A -c "select string_agg(has_function_privilege('anon', p.oid, 'EXECUTE') || '|' || has_function_privilege('authenticated', p.oid, 'EXECUTE') || '|' || has_function_privilege('service_role', p.oid, 'EXECUTE'), ' / ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = '$fn';")"
@@ -6725,6 +6727,21 @@ source "$REPO_ROOT/scripts/db/epure-rollback-s5-contract.sh"
 
 echo "== 13-L2: Épure crop storage (hero.photo.cropsBySkin), zoom floors after publication, republication, rollback =="
 source "$REPO_ROOT/scripts/db/hero-crops-contract.sh"
+
+echo "== 13-B.02: artistic identity (collection × universe): choice, publication, republication, history, rollback =="
+source "$REPO_ROOT/scripts/db/artistic-identity-contract.sh"
+
+echo "== UX-H: atomic artistic confirmation (identity + draft): both or neither, races, snapshot, rollback =="
+source "$REPO_ROOT/scripts/db/artistic-confirmation-contract.sh"
+
+echo "== 13-B.06: life story chapters (3 000 characters each, saved, published and republished whole), earlier texts, rollback =="
+source "$REPO_ROOT/scripts/db/life-story-limit-contract.sh"
+
+echo "== 13-B.10: cultural symbolic gestures (published universe, own kinds, historical gestures, rollback) =="
+source "$REPO_ROOT/scripts/db/cultural-gestures-contract.sh"
+
+echo "== QG-QUAL-01: conflict code =="
+source "$REPO_ROOT/scripts/db/conflict-code-contract.sh"
 
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"

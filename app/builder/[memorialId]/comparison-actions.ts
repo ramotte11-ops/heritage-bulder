@@ -17,7 +17,7 @@ import { builderPreviewContent, markPreviewOnlySections } from "@/lib/memorial/b
 import { createOwnerDraftBatchResolver } from "@/lib/memorial/assembly/owner-draft-batch-resolver";
 import { ALBUM_LOT_SIZE } from "@/lib/memorial/gallery/album-lot-types";
 import { computePublicationPreview } from "@/lib/memorial/publication-preview";
-import { builderCollectionChoices } from "@/lib/memorial/collection-access";
+import { collectionChoicesKeepingUniverse } from "@/lib/memorial/artistic-choices";
 import { effectiveVariant, isCollectionId } from "@/config/skins";
 import type { MemorialPublicationSnapshot } from "@/lib/memorial/publish-memorial";
 import type { MemorialPreviewResult } from "@/components/builder/preview/BuilderPreviewHost";
@@ -57,7 +57,7 @@ export async function loadMemorialComparisonAction(
   }
   if (snapshot === null || snapshot.language === null) return { status: "unavailable" };
   if (collection === snapshot.skin) return { status: "unavailable" };
-  if (!builderCollectionChoices(snapshot.skin, { ownerId: access.ownerId }).includes(collection)) {
+  if (!collectionChoicesKeepingUniverse(snapshot.skin, snapshot.artisticUniverse, { ownerId: access.ownerId }).includes(collection)) {
     return { status: "unavailable" };
   }
 
@@ -88,7 +88,7 @@ export async function loadMemorialComparisonAction(
   });
   const assembled = markPreviewOnlySections(
     await assembleMemorial(
-      { skin: collection, skinVariant, language: snapshot.language, content: shown.content },
+      { skin: collection, artisticUniverse: snapshot.artisticUniverse, skinVariant, language: snapshot.language, content: shown.content },
       { resolveMedia },
     ),
     shown.previewOnlySections,

@@ -60,6 +60,7 @@ describe("A13 Gallery Desktop runtime — one entry point, the GREEN engine call
   it("is theme-free (no Dark token, no theme input)", () => {
     const src = readFileSync(path.resolve(import.meta.dirname, "gallery-desktop-runtime.ts"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(src).not.toMatch(/dark-material|theme-material|A13Theme|ViewerTheme|AlbumTheme|data-a13-theme/);
-    expect(runDesktopGallery.length).toBe(4);
+    // media, captions, measurer, title mask — and 13-B.08 the optional positions.
+    expect(runDesktopGallery.length).toBe(5);
   });
 });

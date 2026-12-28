@@ -1,17 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 import type { Language } from "@/config/languages";
 import type { ContributionsTheme } from "@/config/contributions-master-measurements";
+import { CONTRIBUTIONS_PALETTE } from "@/config/contributions-render-v1";
 import { CONTRIBUTIONS_MOBILE_LAYOUTS } from "@/config/contributions-mobile-v1";
 import type { ContributionsAlbumFrame } from "@/config/contributions-album-v1";
 import { translate } from "@/lib/i18n/translate";
-import { contributionsViewAllFrom, solveContributionsScene, type ContributionSceneItem } from "@/lib/memorial/contributions/contributions-scene";
-import { createContributionsAlbumComposer, type ContributionsAlbumComposer, type ContributionsAlbumResult } from "@/lib/memorial/contributions/contributions-album";
+import { CONTRIBUTIONS_SCENE_CAPACITY, contributionsViewAllFrom, type ContributionSceneItem } from "@/lib/memorial/contributions/contributions-scene";
+import type { ServedScenes } from "@/lib/memorial/contributions/placement/placement-scene";
 import { ContributionsSceneDesktop, type ContributionContent } from "./ContributionsSceneDesktop";
 import { ContributionsSceneMobileP1 } from "./ContributionsSceneMobileP1";
 import { ContributionsAlbum } from "./ContributionsAlbum";
 import { ContributionsSceneEmpty } from "./ContributionsSceneEmpty";
+import { useContributionsComposition } from "./contributions-composition";
+import { useAlbumPlacements, useScenePlacements } from "./contributions-placements";
+import { ComposingNotice } from "@/components/memorial/ComposingNotice";
 import { SecondaryPage } from "@/components/memorial/secondary-page/SecondaryPage";
 
 /**
@@ -29,11 +34,18 @@ import { SecondaryPage } from "@/components/memorial/secondary-page/SecondaryPag
  *    HERITAGE déjà validé) ;
  *  - retour : la scène revient, la position de défilement est restaurée, le
  *    focus revient sur « Voir tous les messages » ;
- *  - un Album que le moteur ne sait pas composer (STOP) n'est jamais
- *    ouvert : la scène reste en place, focus sur son bouton ; un STOP sur
- *    une planche tardive ramène à la scène comme « Retour ».
- * Composition progressive : les premières planches à l'ouverture, les
- * suivantes par tranches de 8 ms (un grand Album ne gèle jamais la page).
+ *  - un Album que le moteur ne sait pas composer (STOP) ne reste jamais
+ *    ouvert : retour à la scène, focus sur son bouton, comme « Retour ».
+ *
+ * 13-B.14 — aucun placement n'est calculé sur le fil de la page (scène et
+ * Album : `contributions-placements.tsx`). La scène garde sa hauteur : son
+ * décor, son titre et ses actions sont là dès la mesure, les cartes s'y posent
+ * quand la composition arrive, sans rien déplacer. Complément PO du 27/12 :
+ * sans composition possible, ou moteur indisponible, une composition de
+ * secours ; « Voir tous les messages » donne accès aux contributions qu'elle
+ * ne pose pas.
+ * Album : la page s'ouvre aussitôt, ses planches arrivent trois par trois.
+ *
  * Aucun gestionnaire Échap global : Échap ferme la lecture agrandie (la
  * fenêtre native), rien d'autre.
  *
@@ -72,6 +84,8 @@ export interface ContributionsSectionProps {
    * de la collection appliquée à `items`, ou d'autres pages annoncées.
    */
   viewAll?: boolean;
+  /** 13-B.14 — compositions gardées par le serveur pour ces formes ; absentes ou en retard : le navigateur calcule. */
+  servedScenes?: Promise<ServedScenes | null>;
 }
 
 type View = "scene" | "album";
@@ -79,32 +93,20 @@ type View = "scene" | "album";
 /** Seuil Desktop / Mobile : celui du pont responsive A13 (1024 px). */
 export const CONTRIBUTIONS_DESKTOP_FROM = 1024;
 
-/** Composition à l'ouverture : au moins ces planches (l'écran rempli), dans ce budget. */
-const ALBUM_FIRST_PLATES = 3;
-const ALBUM_FIRST_BUDGET_MS = 24;
-/**
- * Puis une tranche par tâche, rendant la main au navigateur entre deux. Le
- * nombre de planches par tranche est borné aussi : en cache, une tranche de
- * 8 ms en produirait des dizaines, et leurs cartes se mesurent au rendu.
- */
-const ALBUM_SLICE_BUDGET_MS = 8;
-const ALBUM_SLICE_MAX_PLATES = 3;
-
-export function ContributionsSection({ theme, items, contents, title, subtitle, closing, language = "fr", sceneItems, closingEmpty, albumHasMore = false, onAlbumEndReached, viewAll: viewAllFromHost }: ContributionsSectionProps) {
+export function ContributionsSection({ theme, items, contents, title, subtitle, closing, language = "fr", sceneItems, closingEmpty, albumHasMore = false, onAlbumEndReached, viewAll: viewAllFromHost, servedScenes }: ContributionsSectionProps) {
+  const composition = useContributionsComposition();
   const rootRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const previousView = useRef<View>("scene");
   const [width, setWidth] = useState<number | null>(null);
   const [view, setView] = useState<View>("scene");
-  const [album, setAlbum] = useState<ContributionsAlbumResult | null>(null);
-  /** La liste dont l'Album affiché est issu (M8-E3 : recomposé si elle change). */
-  const [albumSource, setAlbumSource] = useState<readonly ContributionSceneItem[]>(items);
 
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const read = () => setWidth(el.getBoundingClientRect().width);
+    // 13-B.13 — largeur de mise en page : le recul d'une carte recouverte (`scale`) ne fait pas charger le Mobile sur Desktop.
+    const read = () => setWidth(layoutWidth(el));
     read();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(read) : null;
     ro?.observe(el);
@@ -112,79 +114,23 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
   }, []);
   const frame: ContributionsAlbumFrame | null = width === null ? null : width >= CONTRIBUTIONS_DESKTOP_FROM ? "desktop" : "mobile";
 
-  const scene = useMemo(() => {
-    if (!frame) return null;
-    const visible = (sceneItems ?? items).slice(0, 4);
-    if (visible.length === 0) return null;
-    return frame === "desktop"
-      ? solveContributionsScene(visible, { frame: "desktop", theme })
-      : solveContributionsScene(visible, { frame: "mobile", theme, geometry: CONTRIBUTIONS_MOBILE_LAYOUTS["grille-2x2"].geometry[theme] });
-  }, [frame, items, sceneItems, theme]);
+  const visible = useMemo(() => (sceneItems ?? items).slice(0, CONTRIBUTIONS_SCENE_CAPACITY), [sceneItems, items]);
+  const scene = useScenePlacements(frame, theme, visible, servedScenes);
   // « Voir tous » suit la règle PO sur le TOTAL (dès 5 dans les deux collections, 13-L6), pas sur la
   // tranche déjà lue : l'hôte public le décide sur le total ; sinon, d'autres pages annoncées comptent.
-  const viewAll = viewAllFromHost ?? (items.length >= contributionsViewAllFrom(theme) || albumHasMore);
+  // Complément PO du 27/12 : une composition de secours peut montrer moins de cartes ; l'Album les montre toutes.
+  const viewAll = (viewAllFromHost ?? (items.length >= contributionsViewAllFrom(theme) || albumHasMore)) || (scene.state !== "composing" && scene.placements.length < visible.length);
 
-  // Composition PROGRESSIVE : les premières planches à l'ouverture (l'écran est rempli
-  // aussitôt), les suivantes par tranches de quelques ms, sans bloquer la page.
-  const composerRef = useRef<ContributionsAlbumComposer | null>(null);
-  const startComposer = useCallback(
-    (f: ContributionsAlbumFrame) => {
-      const composer = createContributionsAlbumComposer(items, { frame: f, theme });
-      composer.run(ALBUM_FIRST_BUDGET_MS);
-      while (!composer.done && composer.result().plates.length < ALBUM_FIRST_PLATES) composer.step();
-      composerRef.current = composer;
-      return composer.result();
-    },
-    [items, theme],
-  );
-
+  const closeAlbum = useCallback(() => setView("scene"), []);
+  const album = useAlbumPlacements(view === "album", frame, theme, items, closeAlbum);
   const openAlbum = useCallback(
     (trigger: HTMLElement) => {
       if (!frame) return;
-      const first = startComposer(frame);
-      if (first.status !== "PASS") {
-        console.error("Contributions : Album non composé — la scène reste affichée.", first.status, first.detail);
-        trigger.focus({ preventScroll: true });
-        return;
-      }
       triggerRef.current = trigger;
-      setAlbumSource(items);
-      setAlbum(first);
       setView("album");
     },
-    [frame, items, startComposer],
+    [frame],
   );
-  const closeAlbum = useCallback(() => setView("scene"), []);
-
-  // Le repère change (rotation, redimensionnement) pendant la consultation : l'Album est recomposé pour lui.
-  // M8-E3 : de même quand de nouvelles contributions arrivent (pagination progressive) ou qu'une photo
-  // retirée disparaît : l'Album suit toujours la liste courante, dans l'ordre P1.
-  useEffect(() => {
-    if (view !== "album" || !frame || (album?.frame === frame && albumSource === items)) return;
-    const first = startComposer(frame);
-    // Effet de synchronisation avec la largeur mesurée et la liste reçue (sources externes) : une seule mise à jour.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAlbumSource(items);
-    if (first.status === "PASS") setAlbum(first);
-    else setView("scene");
-  }, [view, frame, album, albumSource, items, startComposer]);
-
-  // Suite de la composition, tranche par tranche, tant que l'Album est ouvert.
-  useEffect(() => {
-    if (view !== "album" || !album || album.complete) return;
-    const composer = composerRef.current;
-    if (!composer) return;
-    const timer = setTimeout(() => {
-      composer.run(ALBUM_SLICE_BUDGET_MS, undefined, ALBUM_SLICE_MAX_PLATES);
-      const r = composer.result();
-      // Un STOP tardif : retour à la scène, exactement comme « Retour » (jamais un Album tronqué).
-      if (r.status !== "PASS") {
-        console.error("Contributions : Album non composé — retour à la scène.", r.status, r.detail);
-        setView("scene");
-      } else setAlbum(r);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [view, album]);
 
   // Focus : aux transitions seulement. 13-L6 R04 — l'Album est une page
   // secondaire qui défile seule : l'hommage derrière n'a pas bougé, sa
@@ -203,11 +149,11 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
       {frame && items.length === 0 ? (
         // M8-E3 — aucune contribution publiée : le Master M0 de l'état vide.
         <ContributionsSceneEmpty frame={frame} theme={theme} title={title} subtitle={subtitle} closing={closingEmpty ?? closing} />
-      ) : frame && scene ? (
+      ) : frame ? (
         <>
           {/* 13-L6 R04 — derrière la page secondaire, inerte, à sa hauteur : l'hommage ne bouge pas. */}
-          <div data-contributions-scene-host={view === "album" ? "parked" : "shown"}>
-            {scene.status !== "PASS" ? null : frame === "desktop" ? (
+          <div data-contributions-scene-host={view === "album" ? "parked" : "shown"} data-contributions-placements={scene.state} aria-busy={scene.state === "composing" || undefined} style={{ position: "relative" }}>
+            {frame === "desktop" ? (
               <ContributionsSceneDesktop theme={theme} placements={scene.placements} contents={contents} viewAll={viewAll} title={title} subtitle={subtitle} closing={closing} onViewAll={openAlbum} />
             ) : (
               <ContributionsSceneMobileP1
@@ -222,10 +168,12 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
                 onViewAll={openAlbum}
               />
             )}
+            {scene.state === "composing" ? <ComposingNotice color={composition?.ink.title ?? CONTRIBUTIONS_PALETTE[theme].title} label={translate(language, "common.pleaseWait")} /> : null}
           </div>
           {view === "album" && album ? (
             <SecondaryPage
               tone={theme}
+              dress={composition ? { ground: composition[album.frame].tone, ink: composition.ink.title } : undefined}
               backLabel={back}
               onBack={closeAlbum}
               backRef={backRef}
@@ -234,6 +182,7 @@ export function ContributionsSection({ theme, items, contents, title, subtitle, 
               backData={{ "data-album-back": "" }}
             >
               <ContributionsAlbum frame={album.frame} theme={theme} items={items} contents={contents} title={title} subtitle={subtitle} album={album} />
+              {album.complete ? null : <ComposingNotice color={composition?.ink.title ?? CONTRIBUTIONS_PALETTE[theme].title} label={translate(language, "common.pleaseWait")} below />}
               {albumHasMore && album.complete && onAlbumEndReached ? <AlbumEndSentinel onReached={onAlbumEndReached} /> : null}
             </SecondaryPage>
           ) : null}

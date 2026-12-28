@@ -149,6 +149,7 @@ describe("QG 008 Lot 2 — runGuestDraftTransfer", () => {
   it.each([
     [{ status: "unauthenticated" as const }, "unauthenticated"],
     [{ status: "identity_refused" as const, reason: "invalidAuthenticatedIdentity" as const }, "identity_refused"],
+    [{ status: "life_story_too_long" as const }, "life_story_too_long"],
   ])("a refused session (%o) keeps the local draft", async (answer, status) => {
     const { value } = deps({ begin: vi.fn(async () => answer) });
     await expect(runGuestDraftTransfer(value)).resolves.toEqual({ status });

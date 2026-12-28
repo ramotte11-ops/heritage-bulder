@@ -50,18 +50,18 @@ export interface SecondaryPageProps {
   backRef?: RefObject<HTMLButtonElement | null>;
   /** La rubrique d'origine : ses variables de police sont recopiées sur la page. */
   anchor: RefObject<HTMLElement | null>;
+  /** 13-B.08 — fond et encre d'une identité culturelle, à la place de ceux de l'habillage. */
+  dress?: { ground: string; ink: string };
   /** Attributs `data-*` de la page (repères de test et d'analyse). */
   data?: Record<`data-${string}`, string>;
   /** Attributs `data-*` du bouton de retour. */
   backData?: Record<`data-${string}`, string>;
   /** Le défileur de la page, pour l'hôte (ramener un souvenir à l'écran). */
   scrollerRef?: RefObject<HTMLDivElement | null>;
-  /** UX-F — le titre qui nomme la page : elle s'annonce alors comme une fenêtre. */
-  labelledBy?: string;
   children: ReactNode;
 }
 
-export function SecondaryPage({ tone, backLabel, onBack, backRef, anchor, data, backData, scrollerRef, labelledBy, children }: SecondaryPageProps) {
+export function SecondaryPage({ tone, backLabel, onBack, backRef, anchor, data, backData, scrollerRef, dress, children }: SecondaryPageProps) {
   const pageRef = useRef<HTMLDivElement | null>(null);
 
   // Ouverture : polices recopiées, document verrouillé à largeur constante, arrière-plan inerte.
@@ -107,9 +107,9 @@ export function SecondaryPage({ tone, backLabel, onBack, backRef, anchor, data, 
     <div
       ref={setPage}
       className={`${styles.page} ${styles[`tone-${tone}`]}`}
-      style={{ ["--secondary-page-ground" as string]: GROUND[tone] }}
+      style={{ ["--secondary-page-ground" as string]: dress?.ground ?? GROUND[tone], ...(dress ? { ["--secondary-page-ink" as string]: dress.ink } : {}) }}
       data-secondary-page={tone}
-      {...(labelledBy === undefined ? {} : { role: "dialog", "aria-modal": true, "aria-labelledby": labelledBy })}
+      {...(dress ? { "data-secondary-page-dress": "" } : {})}
       {...data}
     >
       <div className={styles.backDock}>

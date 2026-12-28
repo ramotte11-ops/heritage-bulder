@@ -9,6 +9,8 @@ export interface MemorialEditSnapshot {
   language: Language | null;
   skin: Skin;
   skinVariant: SkinVariant;
+  /** 13-B.02 — null or absent: the universal Hero. */
+  artisticUniverse?: string | null;
   draft: {
     content: MemorialContent;
     updatedAt: string;
@@ -38,11 +40,37 @@ export interface ConfigurationEditCommit {
   mutationTargets: readonly string[];
 }
 
+/** 13-B.02 — the three values that make one artistic identity. */
+export interface ArtisticIdentityValues {
+  skin: Skin;
+  artisticUniverse: string | null;
+  skinVariant: SkinVariant;
+}
+
+export interface ArtisticIdentityCommit {
+  memorialId: string;
+  ownerId: string;
+  expectedStatus: MemorialStatus;
+  expectedFirstPublishedAt: string | null;
+  expected: ArtisticIdentityValues;
+  value: ArtisticIdentityValues;
+}
+
+/** UX-H — an identity and the draft that goes with it: both, or neither. */
+export interface ArtisticConfirmationCommit extends ArtisticIdentityCommit {
+  expectedRevision: number;
+  content: MemorialContent;
+  mutationTargets: readonly string[];
+}
+
 export interface MemorialEditRepository {
   load(memorialId: string): Promise<MemorialEditSnapshot | null>;
   isCeremonyAnnounced?(memorialId: string, ownerId: string): Promise<boolean>;
   commitDraft(input: DraftEditCommit): Promise<{ updatedAt: string; revision: number }>;
   commitConfiguration(input: ConfigurationEditCommit): Promise<void>;
+  commitArtisticIdentity(input: ArtisticIdentityCommit): Promise<void>;
+  /** One transaction: a refusal of either write leaves both as they were. */
+  commitArtisticConfirmation(input: ArtisticConfirmationCommit): Promise<{ updatedAt: string; revision: number }>;
 }
 
 export class MemorialEditConflictError extends Error {

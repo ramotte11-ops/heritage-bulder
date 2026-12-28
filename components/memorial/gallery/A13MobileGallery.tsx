@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { A13_MOBILE_GROUP_TRANSLATION } from "@/config/gallery-a13-mobile-manifest";
 import { a13MobileAuthorityFrame } from "@/config/a13-responsive-bridge";
 import type { Language } from "@/config/languages";
@@ -8,8 +8,11 @@ import type { A13Theme } from "@/config/gallery-a13-dark-material";
 import { translate } from "@/lib/i18n/translate";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
+import { clearPrints } from "@/lib/memorial/gallery/print-stacking";
 import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
 import { runMobileGallery, selectMobileGalleryState, type MobileGalleryRun } from "@/lib/memorial/gallery/gallery-mobile-runtime";
+import { galleryGeometryOf } from "@/config/gallery-compositions";
+import { useGalleryComposition } from "@/components/memorial/gallery/a13-collection";
 import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GalleryScene";
 import { A13MobileGalleryScene, type A13MobileSceneQa } from "@/components/memorial/gallery/A13MobileGalleryScene";
 import { smallMobileGallery } from "@/lib/memorial/gallery/gallery-small-mobile";
@@ -70,6 +73,9 @@ export function A13MobileGallery({ media, title, subtitle, language, onSeeMore, 
   const rootRef = useRef<HTMLDivElement>(null);
   const font = useCaptionMeasurer(rootRef);
   const [width, setWidth] = useState<number | null>(null);
+  // 13-B.08 — the shared positions of a cultural collection (never per culture); null: the universal manifests.
+  const composition = useGalleryComposition();
+  const geometry = composition ? galleryGeometryOf(composition.collection, media).mobile : undefined;
 
   useEffect(() => {
     const el = rootRef.current;
@@ -87,8 +93,8 @@ export function A13MobileGallery({ media, title, subtitle, language, onSeeMore, 
   const remap = frame?.remap ?? 1;
 
   const run = useMemo(
-    () => (sourceWidth !== null && font?.fontCheck ? runMobileGallery({ media, captionOf: (m) => m.caption, measurer: font.measurer, stageWidth: sourceWidth, devicePixelRatio: window.devicePixelRatio || 1 }) : null),
-    [sourceWidth, media, font],
+    () => (sourceWidth !== null && font?.fontCheck ? runMobileGallery({ media, captionOf: (m) => m.caption, measurer: font.measurer, stageWidth: sourceWidth, devicePixelRatio: window.devicePixelRatio || 1, geometry }) : null),
+    [sourceWidth, media, font, geometry],
   );
 
   // Small Mobile (320–374): the 375 run, horizontal implantation re-solved for W.
@@ -103,12 +109,19 @@ export function A13MobileGallery({ media, title, subtitle, language, onSeeMore, 
     smallLogged.current = smallStop;
     console.error("Gallery Small Mobile: composition unresolved (no Gallery rendered):", smallStop);
   }, [smallStop]);
-  const entries = small?.status === "PASS" ? small.entries : run?.entries;
+  const placed = small?.status === "PASS" ? small.entries : run?.entries;
+  // 13-B.13 — prints hiding words or a good part of a photograph are slid apart; any other composition is untouched.
+  const entries = useMemo(() => {
+    if (!placed || !run) return undefined;
+    // The title and the button are placed in the stage, the prints in their translated group.
+    const inGroup = (r: { x: number; y: number; width: number; height: number }) => ({ ...r, y: r.y - run.translateY });
+    return clearPrints(placed, [inGroup(run.metrics.titleBlock), ...(run.cta ? [inGroup(run.cta.safeBox)] : [])]);
+  }, [placed, run]);
   // Small Mobile: the 375 canvas, centred in the W stage, its material cropped.
   const frameSmall = (node: ReactNode) =>
     frame?.family === "small" && width !== null ? (
       <div style={{ width: "100%", overflow: "hidden" }} data-a13-small-mobile="">
-        <div style={{ width: 375, marginLeft: (width - 375) / 2 }}>{node}</div>
+        <div style={{ width: 375, marginLeft: (width - 375) / 2, ...(composition ? ({ "--gallery-title-fit": width / 375 } as CSSProperties) : {}) }}>{node}</div>
       </div>
     ) : (
       node
@@ -170,7 +183,7 @@ export function A13MobileGallery({ media, title, subtitle, language, onSeeMore, 
       <A13CaptionFontProbe />
       {!run && state && sourceWidth !== null ? (
         <div style={{ visibility: "hidden" }} aria-hidden="true" inert data-testid="a13-mobile-gallery-pending">
-          {frameSmall(<A13MobileGalleryScene stateId="pending" title={title} subtitle={subtitle} entries={[]} stageWidth={sourceWidth} stageHeight={A13_MOBILE_GROUP_TRANSLATION[state].stageHeightSource} theme={theme} remap={remap} />)}
+          {frameSmall(<A13MobileGalleryScene stateId="pending" title={title} subtitle={subtitle} entries={[]} stageWidth={sourceWidth} stageHeight={(geometry?.translation ?? A13_MOBILE_GROUP_TRANSLATION)[state].stageHeightSource} theme={theme} remap={remap} />)}
         </div>
       ) : null}
       {run?.outcome === "resolved" && run.stateId && entries && !smallStop ? (

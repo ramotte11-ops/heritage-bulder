@@ -22,6 +22,7 @@ import { breakCaption, DESKTOP_CAPTION_PROFILE, layoutCaption, type CaptionLayou
 import { convexIntersectionArea, slotRectToCanvas, type Point } from "@/lib/memorial/gallery/dynamic-polaroid-qa";
 import { unionCoverArea } from "@/lib/memorial/gallery/manifest-calibration";
 import { largestVisibleSquare } from "@/lib/memorial/gallery/gallery-v2";
+import type { MobileGalleryGeometry } from "@/config/gallery-geometry";
 
 /**
  * A13 Gallery — MOBILE LIGHT runtime (Handoff V1.7), 375–430 px.
@@ -265,12 +266,14 @@ export function mobileEngineSlot(m: A13MobileSlot, center: Point = m.referenceCe
     anchor: "center",
     expansion: [],
     zIndex: m.paintOrder,
+    ...(m.bottomBandPx !== undefined ? { bottomBandOverridePx: m.bottomBandPx } : {}),
   };
 }
 
 /** Media ratio of the witness print: its outer paper minus the Mobile paper tokens. */
 export function witnessMediaRatio(m: A13MobileSlot, metrics: MobileMetrics): number {
-  const { side, top, band } = metrics.paper;
+  const { side, top } = metrics.paper;
+  const band = m.bottomBandPx ?? metrics.paper.band;
   return (m.outerReference.width - 2 * side) / (m.outerReference.height - top - band);
 }
 
@@ -524,8 +527,7 @@ function checkSlot(p: Placed, upper: Placed[], others: Placed[], ctx: CheckConte
 }
 
 /** Witness minima (shared V2 caps): visible photo ≥ min(0.35, witness), paper ≥ min(0.30, witness). */
-export function mobileWitnessBaseline(state: A13MobileStateId, metrics: MobileMetrics) {
-  const slots = A13_MOBILE_STATE_SLOTS[state];
+export function mobileWitnessBaseline(state: A13MobileStateId, metrics: MobileMetrics, slots: readonly A13MobileSlot[] = A13_MOBILE_STATE_SLOTS[state]) {
   const placed: Placed[] = slots.map((m) => place(m, shapeFor(m, { width: witnessMediaRatio(m, metrics) * 1000, height: 1000 }, 1, metrics), { si: 0, center: m.referenceCenter, cost: 0, id: 0 }));
   const o = A13_V2_CONTRACT.occlusion;
   return placed.map((p) => {
@@ -642,15 +644,18 @@ export interface MobileRunInput<M extends PhotoSource> {
   stageWidth: number;
   /** Device pixel ratio for `ceilToDevicePixel` (default 1). */
   devicePixelRatio?: number;
+  /** 13-B.08 — the witness positions of a cultural collection; default: the universal manifests. */
+  geometry?: MobileGalleryGeometry;
 }
 
 export function runMobileGallery<M extends PhotoSource>(input: MobileRunInput<M>): MobileGalleryRun<M> {
-  const metrics = mobileMetrics(input.stageWidth);
+  const universal = mobileMetrics(input.stageWidth);
+  const metrics = input.geometry ? { ...universal, titleBlock: input.geometry.titleZone } : universal;
   const stateId = selectMobileGalleryState(input.media.length);
   const head = { profile: "mobile" as const, stageWidth: input.stageWidth, metrics, mediaCount: input.media.length };
   const empty = { entries: [], hasCta: false, cta: null, signals: [], search: { expansions: 0, stage: "fine" as const, aloneRejected: {} } };
   if (!stateId) return { ...head, ...empty, stateId: null, outcome: "absent", status: "GALLERY_ABSENT", anomaly: null, translateY: 0, stageHeight: 0 };
-  const tr = A13_MOBILE_GROUP_TRANSLATION[stateId];
+  const tr = (input.geometry?.translation ?? A13_MOBILE_GROUP_TRANSLATION)[stateId];
   const frame = { translateY: tr.translateYSource, stageHeight: tr.stageHeightSource };
   try {
     return solveMobileState(stateId, input, metrics, { ...head, ...frame });
@@ -709,11 +714,12 @@ class NodeHeap {
 }
 
 /** Group-frame view of the stage items of a state (everything − T); the 7+ CTA is placed after the group (`resolveMobileCta`). */
-function groupFrame(state: A13MobileStateId, metrics: MobileMetrics): GroupFrame {
-  const T = A13_MOBILE_GROUP_TRANSLATION[state].translateYSource;
+function groupFrame(state: A13MobileStateId, metrics: MobileMetrics, geometry?: MobileGalleryGeometry): GroupFrame {
+  const tr = (geometry?.translation ?? A13_MOBILE_GROUP_TRANSLATION)[state];
+  const T = tr.translateYSource;
   return {
     top: -T,
-    bottom: A13_MOBILE_GROUP_TRANSLATION[state].stageHeightSource - T,
+    bottom: tr.stageHeightSource - T - (geometry?.footPx ?? 0),
     title: rectPoly({ ...metrics.titleBlock, y: metrics.titleBlock.y - T }),
   };
 }
@@ -725,7 +731,7 @@ function groupFrame(state: A13MobileStateId, metrics: MobileMetrics): GroupFrame
  * any widened caption band, shadows excluded), the V1.6 inset and sizes,
  * 24 CSS px of breathing after the safe box, rounded up to the device pixel.
  */
-export function resolveMobileCta(papers: Point[][], T: number, metrics: MobileMetrics, dpr = 1): MobileCtaLayout {
+export function resolveMobileCta(papers: Point[][], T: number, metrics: MobileMetrics, dpr = 1, foot?: { baseStageHeightSource: number; footPx: number }): MobileCtaLayout {
   const S = metrics.scale;
   const v = A13_MOBILE_CTA.vertical;
   const h = A13_MOBILE_CTA.horizontal;
@@ -735,7 +741,7 @@ export function resolveMobileCta(papers: Point[][], T: number, metrics: MobileMe
   const safeBoxHeightCss = v.safeBoxHeightSource * S;
   const boxTopCss = safeBoxTopCss + v.boxTopInsetSource * S;
   const boxHeightCss = Math.max(v.boxMinHeightCss, v.boxHeightSource * S);
-  const stageHeightCss = ceilDP(Math.max(v.baseStageHeightSource * S, safeBoxTopCss + safeBoxHeightCss + v.bottomBreathingCss));
+  const stageHeightCss = ceilDP(Math.max((foot?.baseStageHeightSource ?? v.baseStageHeightSource) * S, safeBoxTopCss + safeBoxHeightCss + Math.max(v.bottomBreathingCss, (foot?.footPx ?? 0) * S)));
   return {
     groupVisualBottomCss,
     safeBoxTopCss,
@@ -874,10 +880,14 @@ function search(slots: readonly A13MobileSlot[], streams: SlotStream[], ctx: Che
  * afterwards (`finishEntries`).
  */
 function solveMobileState<M extends PhotoSource>(state: A13MobileStateId, input: MobileRunInput<M>, metrics: MobileMetrics, head: RunHead): MobileGalleryRun<M> {
-  const slots = A13_MOBILE_STATE_SLOTS[state];
+  const { geometry } = input;
+  // A print without caption takes the geometry's bare border (when it has one).
+  const slots = geometry
+    ? geometry.slots[state].map((m) => (geometry.bareBandPx !== undefined && !input.captionOf(input.media[m.mediaIndex], m.mediaIndex) ? { ...m, bottomBandPx: geometry.bareBandPx } : m))
+    : A13_MOBILE_STATE_SLOTS[state];
   const hasCta = state === "G7PLUS";
   // 7+ is solved exactly as G6: the CTA constrains no print (V1.7).
-  const frame = groupFrame(state, metrics);
+  const frame = groupFrame(state, metrics, geometry);
   // Family order: media[i] → the slot whose mediaIndex is i (Signature shows 0…5).
   const streamsFor = (grid: Grid) => slots.map((m) => new SlotStream(m, input.media[m.mediaIndex], metrics, frame, grid));
   const fine = streamsFor("fine");
@@ -908,7 +918,7 @@ function solveMobileState<M extends PhotoSource>(state: A13MobileStateId, input:
     return unresolved({ code, rule: "alone", basis: "per-print", detail: `${st.m.slotId}: no scale/centre in its territory passes (${JSON.stringify(r)})` }, 0, "fine");
   }
 
-  const witness = mobileWitnessBaseline(state, metrics);
+  const witness = mobileWitnessBaseline(state, metrics, slots);
   const ctx: CheckContext = {
     hitPx: metrics.hitTargetPx,
     dominant: A13_MOBILE_RELATIONS[state].find((r) => r.dominant)?.dominant ?? null,
@@ -938,10 +948,10 @@ function solveMobileState<M extends PhotoSource>(state: A13MobileStateId, input:
       if (c.x < tr.x - EPS || c.x > tr.x + tr.width + EPS || c.y < tr.y - EPS || c.y > tr.y + tr.height + EPS)
         return unresolved({ code: "CENTER_OUTSIDE_TERRITORY", rule: "territory", detail: `${q.m.slotId} at ${c.x},${c.y}` }, expansions, stage);
     }
-    const T = A13_MOBILE_GROUP_TRANSLATION[state].translateYSource;
+    const T = head.translateY;
     // 7+ is finished exactly as G6, then its CTA is placed after the final papers.
     const { entries, signals } = finishEntries(res.placed, input, metrics, frame, ctx);
-    const cta = hasCta ? resolveMobileCta(entries.flatMap((e) => e.papers), T, metrics, input.devicePixelRatio ?? 1) : null;
+    const cta = hasCta ? resolveMobileCta(entries.flatMap((e) => e.papers), T, metrics, input.devicePixelRatio ?? 1, geometry && { baseStageHeightSource: A13_MOBILE_CANVAS.height, footPx: geometry.footPx }) : null;
     if (cta) {
       const safe = rectPoly({ ...cta.safeBox, y: cta.safeBox.y - T });
       const hit = entries.find((e) => e.papers.some((p) => convexIntersectionArea(p, safe) > EPS));

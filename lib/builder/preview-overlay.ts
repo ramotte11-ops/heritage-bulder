@@ -19,10 +19,12 @@ export function createPreviewOverlay(): PreviewOverlay {
   return {
     closer: () => closer,
     opened(close) {
+      // One over another (an enlarged Hero over its trial): Back closes the last.
+      const underneath = closer;
       closer = close;
       listener?.();
       return () => {
-        closer = null;
+        if (closer === close) closer = underneath;
       };
     },
     onOpen(next) {

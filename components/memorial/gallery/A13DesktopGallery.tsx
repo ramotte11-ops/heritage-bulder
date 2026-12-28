@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { selectGalleryState } from "@/config/gallery-a13-multi-state-manifests";
+import { A13_CTA_7PLUS, selectGalleryState } from "@/config/gallery-a13-multi-state-manifests";
 import type { Language } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
 import { measureTitleGlyphMask, type TitleGlyphMeasure } from "@/lib/memorial/gallery/title-glyph-mask";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import { runDesktopGallery, type A13FamilyMedia, type DesktopGalleryRun } from "@/lib/memorial/gallery/gallery-desktop-runtime";
+import { clearPrints } from "@/lib/memorial/gallery/print-stacking";
 import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
+import { galleryGeometryOf } from "@/config/gallery-compositions";
+import { useGalleryComposition } from "@/components/memorial/gallery/a13-collection";
 import { A13CaptionFontProbe, A13GalleryScene, type A13GallerySceneProps } from "@/components/memorial/gallery/A13GalleryScene";
 import { useMemoryViewer, type ViewerReport } from "@/components/memorial/viewer/MemoryViewer";
 
@@ -64,6 +67,9 @@ export function A13DesktopGallery({ media, theme, title, subtitle, language, onS
   const font = useCaptionMeasurer(rootRef);
   const [titleMask, setTitleMask] = useState<TitleGlyphMeasure | null>(null);
   const viewer = useMemoryViewer(onViewerReport);
+  // 13-B.08 — the shared positions of a cultural collection (never per culture); null: the universal manifests.
+  const composition = useGalleryComposition();
+  const geometry = composition ? galleryGeometryOf(composition.collection, media).desktop : undefined;
 
   useEffect(() => {
     if (!font?.fontCheck || !titleRef.current) return;
@@ -74,9 +80,15 @@ export function A13DesktopGallery({ media, theme, title, subtitle, language, onS
     return () => {
       alive = false;
     };
-  }, [font]);
+  }, [font, geometry]);
 
-  const run = useMemo(() => (font && titleMask ? runDesktopGallery(media, (m) => m.caption, font.measurer, titleMask.mask) : null), [media, font, titleMask]);
+  const run = useMemo(() => (font && titleMask ? runDesktopGallery(media, (m) => m.caption, font.measurer, titleMask.mask, geometry) : null), [media, font, titleMask, geometry]);
+  // 13-B.13 — prints hiding words or a good part of a photograph are slid apart; any other composition is untouched.
+  const entries = useMemo(() => {
+    if (!run) return [];
+    const t = titleMask?.mask.bounds;
+    return clearPrints(run.entries, [...(t ? [{ x: t.x0 - 12, y: t.y0 - 12, width: t.x1 - t.x0 + 24, height: t.y1 - t.y0 + 24 }] : []), ...(run.hasCta ? [A13_CTA_7PLUS.geometry] : [])]);
+  }, [run, titleMask]);
   // One log per distinct anomaly (a re-render or a recomputation never duplicates it).
   const logged = useRef<string | null>(null);
   useEffect(() => {
@@ -110,7 +122,7 @@ export function A13DesktopGallery({ media, theme, title, subtitle, language, onS
           theme={theme}
           title={title}
           subtitle={subtitle}
-          entries={run.entries.map((e) => ({ slot: e.slot, layout: e.layout, src: e.media.src, alt: e.media.alt, caption: e.caption, variant: familyMediaVariant(e.media) }))}
+          entries={entries.map((e) => ({ slot: e.slot, layout: e.layout, src: e.media.src, alt: e.media.alt, caption: e.caption, variant: familyMediaVariant(e.media) }))}
           cta={run.hasCta ? { label: translate(language, "gallery.seeMoreMemories"), lang: language, onActivate: onSeeMore } : null}
           language={language}
           onActivate={(slotId) => {

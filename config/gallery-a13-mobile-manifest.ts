@@ -101,6 +101,8 @@ export interface A13MobileSlot {
   paintOrder: number;
   /** Per-side tolerance of the outer paper beyond the canvas (canvasInset = 0). */
   paperOverflowAllowance: { left: number; right: number; top: number; bottom: number };
+  /** 13-B.08 — fixed bottom border, source px (absent: the contract's caption band). */
+  bottomBandPx?: number;
 }
 
 export interface A13MobileMeasurementTolerance {

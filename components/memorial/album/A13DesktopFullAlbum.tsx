@@ -3,12 +3,16 @@
 import { useMemo, useRef } from "react";
 import type { AlbumTheme } from "@/config/album-a13-dark-material";
 import type { Language } from "@/config/languages";
-import { layoutAlbum } from "@/lib/memorial/album/album-layout";
+import { readableAlbum } from "@/lib/memorial/album/album-descents";
+import { captionAlbum } from "@/lib/memorial/album/album-layout";
 import { useCaptionMeasurer } from "@/lib/memorial/gallery/use-caption-measurer";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
 import { familyMediaVariant } from "@/lib/memorial/gallery/album-lot-types";
 import { A13CaptionFontProbe } from "@/components/memorial/gallery/A13GalleryScene";
 import { AlbumMemoryTable } from "@/components/memorial/album/AlbumMemoryTable";
+import { useAlbumMedia, useFamilyAlbum } from "@/components/memorial/album/use-family-album";
+import { ComposingNotice } from "@/components/memorial/ComposingNotice";
+import { translate } from "@/lib/i18n/translate";
 import { useMemoryViewer, type ViewerReport } from "@/components/memorial/viewer/MemoryViewer";
 
 /**
@@ -36,12 +40,16 @@ export function A13DesktopFullAlbum({ media, theme, language, onViewerReport, on
   const rootRef = useRef<HTMLDivElement>(null);
   const font = useCaptionMeasurer(rootRef);
   const viewer = useMemoryViewer(onViewerReport);
-  const layout = useMemo(() => layoutAlbum(media.map(({ mediaId, width, height, caption }) => ({ mediaId, width, height, caption })), font?.measurer ?? null), [media, font]);
+  // 13-B.13 — captions covered by the next print: the page grows until they show.
+  // 13-B.14 — the geometry comes from the Worker, once per sequence of sizes; the captions are laid here, with the page's font.
+  const albumMedia = useAlbumMedia(media);
+  const geometry = useFamilyAlbum("desktop", albumMedia);
+  const layout = useMemo(() => geometry && readableAlbum(captionAlbum(geometry, albumMedia.map((m) => m.caption), font?.measurer ?? null)), [geometry, albumMedia, font]);
 
   return (
-    <div ref={rootRef} data-testid="a13-desktop-full-album" data-album-count={media.length} data-album-status={layout.status}>
+    <div ref={rootRef} data-testid="a13-desktop-full-album" data-album-count={media.length} data-album-status={layout?.status ?? "pending"} aria-busy={layout ? undefined : true}>
       <A13CaptionFontProbe />
-      {layout.status === "ALBUM_ABSENT" ? null : (
+      {!layout ? <ComposingNotice label={translate(language, "common.pleaseWait")} below /> : layout.status === "ALBUM_ABSENT" ? null : (
         <AlbumMemoryTable
           layout={layout}
           media={media.map((m) => ({ mediaId: m.mediaId, src: m.src, alt: m.alt, variant: familyMediaVariant(m) }))}

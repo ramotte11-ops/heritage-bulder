@@ -189,6 +189,19 @@
   color: #2b241e;
 }
 
+/* 13-B.13 — un nom trop long se réduit puis se coupe, sans sortir de la carte ; les hampes d'Allura débordent la ligne. */
+.signatureLine {
+  /* Jamais rétrécie par la ligne : sa largeur naturelle se mesure, et seul `max-width` la borne. */
+  flex: none;
+  max-width: 100%;
+}
+
+.signatureLine[title] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-block: 0.35em;
+}
+
 .signatureGold {
   color: #dcb56b;
 }
@@ -281,7 +294,7 @@
 .quill {
   width: 1.6em;
   height: 1.6em;
-  color: var(--button-border);
+  color: var(--quill, var(--button-border));
 }
 
 .closing {
@@ -448,4 +461,22 @@
   top: -20px;
   height: 20px;
   background: linear-gradient(to bottom, rgb(250 247 247 / 0), #faf7f7);
+}
+
+/* ── 13-B.12 — identité culturelle : sous-titre en italique, plume dorée ── */
+
+.cultural .subtitle {
+  text-wrap: balance;
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-style: italic;
+}
+
+.cultural {
+  height: calc(var(--u) * var(--scene-height));
+}
+
+/* Même marge basse que la bande de sécurité Épure, mais dans la scène : le
+ * papier se prolonge, et les ornements du bas restent au bord. */
+.culturalEpure {
+  height: calc(var(--u) * var(--scene-height) + max(0px, 64px - var(--u) * 81));
 }

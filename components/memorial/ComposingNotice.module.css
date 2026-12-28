@@ -1,0 +1,60 @@
+.over,
+.below {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.over {
+  position: absolute;
+  inset: 52% 0 auto;
+}
+
+.below {
+  padding: 24px 0 48px;
+}
+
+.over i,
+.below i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.25;
+  animation: breathe 1.8s ease-in-out infinite;
+}
+
+.over i:nth-of-type(2),
+.below i:nth-of-type(2) {
+  animation-delay: 0.3s;
+}
+
+.over i:nth-of-type(3),
+.below i:nth-of-type(3) {
+  animation-delay: 0.6s;
+}
+
+.label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .over i,
+  .below i {
+    animation: none;
+    opacity: 0.5;
+  }
+}

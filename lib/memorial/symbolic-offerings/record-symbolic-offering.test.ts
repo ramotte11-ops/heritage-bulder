@@ -61,9 +61,10 @@ describe("recordSymbolicOffering", () => {
 describe("C1 fidelity and exposure", () => {
   const migration = readFileSync(path.join(REPO_ROOT, "supabase/migrations/20261023160000_symbolic_offerings_v1.sql"), "utf8");
 
-  it("the stored kinds are exactly the scene's OFFERING_KINDS", () => {
-    const tableCheck = migration.match(/kind text not null check \(kind in \(([^)]*)\)\)/)?.[1];
-    const functionCheck = migration.match(/p_kind not in \(([^)]*)\)/)?.[1];
+  it("the stored kinds are exactly the scene's OFFERING_KINDS (extended by 13-B.10)", () => {
+    const cultural = readFileSync(path.join(REPO_ROOT, "supabase/migrations/20261227090000_chef13_b10_cultural_gestures.sql"), "utf8");
+    const tableCheck = cultural.match(/check \(kind in \(([^)]*)\)\)/)?.[1];
+    const functionCheck = cultural.match(/p_kind not in \(([^)]*)\)/)?.[1];
     const expected = OFFERING_KINDS.map((kind) => `'${kind}'`).join(", ");
     expect(tableCheck).toBe(expected);
     expect(functionCheck).toBe(expected);

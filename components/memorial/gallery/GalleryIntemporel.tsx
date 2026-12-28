@@ -5,6 +5,7 @@ import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
 import { selectA13ResponsiveFamily, type A13ResponsiveSelection } from "@/config/a13-responsive-bridge";
 import { translate } from "@/lib/i18n/translate";
+import { useAlbumMedia, useFamilyAlbum } from "@/components/memorial/album/use-family-album";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
 import { A13DesktopGallery } from "@/components/memorial/gallery/A13DesktopGallery";
 import { A13MobileGallery } from "@/components/memorial/gallery/A13MobileGallery";
@@ -12,8 +13,8 @@ import { A13DesktopFullAlbum } from "@/components/memorial/album/A13DesktopFullA
 import { A13MobileFullAlbum } from "@/components/memorial/album/A13MobileFullAlbum";
 import { useMemoryViewer, type ViewerOrigin } from "@/components/memorial/viewer/MemoryViewer";
 import { AlbumDownloadsPausedContext, useAlbumLotApproach, useAlbumLots } from "./album-lots";
-import { solveAlbumMobileGeometry } from "@/lib/memorial/album/album-mobile-layout";
-import { A13CollectionProvider } from "./a13-collection";
+import type { GalleryComposition } from "@/config/gallery-compositions";
+import { A13CollectionProvider, GalleryCompositionProvider } from "./a13-collection";
 import { SecondaryPage } from "@/components/memorial/secondary-page/SecondaryPage";
 import { layoutWidth } from "@/lib/memorial/gallery/layout-width";
 
@@ -108,6 +109,9 @@ export interface GalleryIntemporelProps {
    * seule la matière change (fonds, papier, encres, Album, Visionneuse).
    */
   collection?: "epure";
+  /** 13-B.08 — the cultural declination of the same identity: decor, inks,
+   * print and shared positions. Absent for a universal Gallery. */
+  composition?: GalleryComposition;
 }
 
 type View = "gallery" | "album";
@@ -153,7 +157,10 @@ function revealAlbumMemory(album: HTMLElement, scroller: HTMLElement, mediaIndex
   target.focus({ preventScroll: true });
 }
 
-export function GalleryIntemporel({ media: received, theme: themeProp, title, subtitle, language, collection }: GalleryIntemporelProps) {
+/** Beyond this, the Album opens without waiting for its composition. */
+const ALBUM_ANSWER_MS = 300;
+
+export function GalleryIntemporel({ media: received, theme: themeProp, title, subtitle, language, collection, composition }: GalleryIntemporelProps) {
   // Épure n'a qu'une ambiance : la géométrie et le moteur Light, habillés de la matière Épure.
   const theme: SkinVariant = collection === "epure" ? "light" : themeProp;
   // 10-B3-B — the photographs signed so far; later lots on approach.
@@ -196,14 +203,31 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
     console.error("Gallery: width outside the A13 responsive contract (no Gallery rendered):", stop, width);
   }, [stop, width]);
 
+  // 13-B.14 — nothing is solved in the click. On Mobile the Album is asked
+  // for, and opens once known to be composable: the Gallery never leaves for
+  // an Album the engine refuses. If the answer is slow (first download), the
+  // Album opens with its waiting sign, and a refusal comes back by `onUnavailable`.
   const mobileAlbum = width !== null && !desktopDerived(selection);
-  const openAlbum = useCallback(() => {
-    if (mobileAlbum && solveAlbumMobileGeometry(media.map(({ mediaId, width: w, height: h, caption }) => ({ mediaId, width: w, height: h, caption }))).status !== "PASS") {
-      console.error("Gallery: Mobile Album composition unresolved — the Gallery stays shown.");
-      return;
-    }
-    setView("album");
-  }, [mobileAlbum, media]);
+  const [asked, setAsked] = useState(false);
+  const [refusals, setRefusals] = useState(0);
+  const checked = useFamilyAlbum("mobile", useAlbumMedia(media), asked && mobileAlbum);
+  const openAlbum = useCallback(() => (mobileAlbum ? setAsked(true) : setView("album")), [mobileAlbum]);
+  if (asked && (checked || !mobileAlbum)) {
+    setAsked(false);
+    if (!mobileAlbum || checked?.status === "PASS") setView("album");
+    else setRefusals((n) => n + 1);
+  }
+  useEffect(() => {
+    if (refusals > 0) console.error("Gallery: Mobile Album composition unresolved — the Gallery stays shown.");
+  }, [refusals]);
+  useEffect(() => {
+    if (!asked) return;
+    const timer = setTimeout(() => {
+      setAsked(false);
+      setView("album");
+    }, ALBUM_ANSWER_MS);
+    return () => clearTimeout(timer);
+  }, [asked]);
   const closeAlbum = useCallback(() => setView("gallery"), []);
 
   // Focus follows the transitions only. The memorial behind the Album never
@@ -292,6 +316,7 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
               backRef={backRef}
               anchor={rootRef}
               scrollerRef={albumScrollerRef}
+              {...(composition ? { dress: { ground: composition.ground, ink: composition.ink.title } } : {})}
               data={{ "data-memorial-gallery-page": "" }}
             >
               <div data-memorial-gallery-album="">
@@ -310,7 +335,9 @@ export function GalleryIntemporel({ media: received, theme: themeProp, title, su
   );
   return (
     <A13CollectionProvider collection={collection === "epure" ? "epure" : "intemporel"}>
-      <AlbumDownloadsPausedContext.Provider value={viewer.isOpen && view === "album"}>{tree}</AlbumDownloadsPausedContext.Provider>
+      <AlbumDownloadsPausedContext.Provider value={viewer.isOpen && view === "album"}>
+        <GalleryCompositionProvider composition={composition ?? null}>{tree}</GalleryCompositionProvider>
+      </AlbumDownloadsPausedContext.Provider>
     </A13CollectionProvider>
   );
 }

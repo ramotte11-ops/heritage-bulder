@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { Language } from "@/config/languages";
 import type { SkinVariant } from "@/config/skins";
+import type { CeremonyComposition } from "@/config/ceremony-compositions";
 import type { CeremonyContent } from "@/types/ceremony";
 import { translate } from "@/lib/i18n/translate";
 import { formatCeremonyDate } from "@/lib/memorial/format-ceremony-datetime";
@@ -14,6 +15,7 @@ import {
 } from "@/config/ceremony-v2-tokens";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import { avisNameSerif, ebGaramond, ebGaramondItalic, laBelleAurore } from "@/components/builder/fonts";
+import { CeremonyCultural } from "../cultural/CeremonyCultural";
 import { ceremonyMapUrl, formatCeremonyClock } from "./format";
 import {
   CalendarIcon,
@@ -84,6 +86,8 @@ export interface CeremonyV2Props {
   /** `"page"` → titre `<h1>`, cartouches `<h2>` ; `"section"` → `<h2>`, `<h3>`. */
   headingLevel?: "page" | "section";
   topLayout?: CeremonyV2TopLayout;
+  /** 13-B.05 — la composition culturelle ; absente pour la Cérémonie universelle. */
+  composition?: CeremonyComposition | null;
 }
 
 const COARSE_NOISE =
@@ -177,7 +181,15 @@ function desktopVars(D: CeremonyV2DesktopTokens): CSSProperties {
   } as CSSProperties;
 }
 
-export function CeremonyV2({ skinVariant, ...props }: CeremonyV2Props) {
+export function CeremonyV2({ composition, ...props }: CeremonyV2Props) {
+  return composition ? (
+    <CeremonyCultural ceremony={props.ceremony} language={props.language} headingLevel={props.headingLevel} composition={composition} />
+  ) : (
+    <UniversalCeremony {...props} />
+  );
+}
+
+function UniversalCeremony({ skinVariant, ...props }: Omit<CeremonyV2Props, "composition">) {
   const tokens = CEREMONY_V2_TOKENS[skinVariant];
   // Une variante sans réglages ne se rabat jamais sur une autre.
   if (tokens === null) return null;

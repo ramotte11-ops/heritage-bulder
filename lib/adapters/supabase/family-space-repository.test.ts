@@ -49,16 +49,16 @@ describe("SupabaseFamilySpaceRepository.listTributeDetails", () => {
     const details = await new SupabaseFamilySpaceRepository(client).listTributeDetails("owner-1");
 
     expect(from.mock.calls.map(([table]) => table)).toEqual(["memorials", "memorial_drafts"]);
-    expect(memorials.calls).toContainEqual(["select", ["id, status"]]);
+    expect(memorials.calls).toContainEqual(["select", ["id, status, artistic_universe"]]);
     expect(memorials.calls).toContainEqual(["eq", ["owner_id", "owner-1"]]);
     expect(drafts.calls).toContainEqual(["select", ["memorial_id, hero:content->hero"]]);
     expect(drafts.calls).toContainEqual(["in", ["memorial_id", [M1, M2]]]);
     expect(details.get(M1)).toEqual({
-      memorialId: M1, status: "published",
+      memorialId: M1, status: "published", artisticUniverse: null,
       birth: { precision: "year", year: 1948 }, death: { precision: "date", date: "2023-05-01" },
       photo: { mediaId: "media-1", crop: { focalX: 0.5, focalY: 0.3, zoom: 1.2 } },
     });
-    expect(details.get(M2)).toEqual({ memorialId: M2, status: "draft", birth: null, death: null, photo: null });
+    expect(details.get(M2)).toEqual({ memorialId: M2, status: "draft", artisticUniverse: null, birth: null, death: null, photo: null });
   });
 
   it("returns an empty map without a second read when the owner has no tribute", async () => {
@@ -88,20 +88,20 @@ describe("SupabaseFamilySpaceRepository.listTributeDetails", () => {
       memorial_drafts: [query({ data: [{ memorial_id: M1, hero: { photo: "not-an-object" } }, { memorial_id: "foreign", hero: {} }], error: null })],
     });
     const details = await new SupabaseFamilySpaceRepository(corrupted.client).listTributeDetails("o");
-    expect(details.get(M1)).toEqual({ memorialId: M1, status: null, birth: null, death: null, photo: null });
+    expect(details.get(M1)).toEqual({ memorialId: M1, status: null, artisticUniverse: null, birth: null, death: null, photo: null });
     expect(details.has("foreign")).toBe(false);
   });
 });
 
 describe("SupabaseFamilySpaceRepository — symbolic offerings", () => {
   it("counts each gesture of ONE tribute with an exact head count", async () => {
-    const queries = [query({ count: 7, error: null }), query({ count: 9, error: null }), query({ count: null, error: null })];
+    const queries = [7, 9, null, 0, 3, 0, 0].map((count) => query({ count, error: null }));
     const { client } = clientOf({ symbolic_offerings: [...queries] });
 
     const counts = await new SupabaseFamilySpaceRepository(client).countOfferings(M1);
 
-    expect(counts).toEqual({ bougie: 7, lys: 9, coeur: 0 });
-    for (const [index, kind] of (["bougie", "lys", "coeur"] as const).entries()) {
+    expect(counts).toEqual({ bougie: 7, lys: 9, coeur: 0, douaa: 0, pierre: 3, diya: 0, graine: 0 });
+    for (const [index, kind] of (["bougie", "lys", "coeur", "douaa", "pierre", "diya", "graine"] as const).entries()) {
       expect(queries[index].calls).toContainEqual(["select", ["id", { count: "exact", head: true }]]);
       expect(queries[index].calls).toContainEqual(["eq", ["memorial_id", M1]]);
       expect(queries[index].calls).toContainEqual(["eq", ["kind", kind]]);
@@ -110,7 +110,7 @@ describe("SupabaseFamilySpaceRepository — symbolic offerings", () => {
 
   it("rejects when a count fails — never a zero standing in for an error", async () => {
     const { client } = clientOf({
-      symbolic_offerings: [query({ count: 1, error: null }), query({ count: null, error: new Error("denied") }), query({ count: 1, error: null })],
+      symbolic_offerings: [query({ count: 1, error: null }), query({ count: null, error: new Error("denied") }), ...Array.from({ length: 5 }, () => query({ count: 1, error: null }))],
     });
     await expect(new SupabaseFamilySpaceRepository(client).countOfferings(M1)).rejects.toThrow("denied");
   });

@@ -18,8 +18,15 @@ import type { SkinVariant } from "@/config/skins";
  * ligne plutôt que de recouvrir le décor.
  */
 
-export type OfferingKind = "bougie" | "lys" | "coeur";
-export const OFFERING_KINDS: readonly OfferingKind[] = ["bougie", "lys", "coeur"];
+/** Les trois gestes universels (validés en M1). */
+export type UniversalOfferingKind = "bougie" | "lys" | "coeur";
+export const UNIVERSAL_OFFERING_KINDS: readonly UniversalOfferingKind[] = ["bougie", "lys", "coeur"];
+
+/** 13-B.10 — les gestes propres aux univers culturels, chacun avec sa propre
+ * identité (jamais enregistré comme un autre). Lequel est proposé dépend de
+ * l'univers publié : `config/symbolic-gestures.ts`. */
+export type OfferingKind = UniversalOfferingKind | "douaa" | "pierre" | "diya" | "graine";
+export const OFFERING_KINDS: readonly OfferingKind[] = [...UNIVERSAL_OFFERING_KINDS, "douaa", "pierre", "diya", "graine"];
 
 /** Chemin servi, sans extension : `.avif` (principal) et `.webp` (repli sans
  * perte). 13-L5-B : un chemin terminé par `.webp` désigne un WebP seul
@@ -43,6 +50,10 @@ export interface OfferingsV1Plate {
   box: OfferingsV1Box;
   fill: string;
   radius: number;
+  /** 13-B.10 (Intemporel culturel) — cadre de métal extrait de la maquette,
+   * étiré en neuf parties : il remplace la plaque unie. `outset` : marge de
+   * l'image autour du trait, à gauche/droite puis en haut/bas. */
+  frame?: { image: string; slice: number; outset: readonly [x: number, y: number] };
 }
 
 export interface OfferingsV1Scene {
@@ -55,7 +66,11 @@ export interface OfferingsV1Scene {
   plate?: OfferingsV1Plate;
   /** Épure : rayons dessinés de la bougie (cible d'animation « halo »). */
   rays?: { image: ImageBase; box: OfferingsV1Box };
-  /** Bougie seulement : flamme calée sur la mèche, halo, lueur de la cire
+  /** 13-B.10 — médaillon gaufré, dessiné sur la plaque sous l'objet. */
+  disc?: { cx: number; cy: number; r: number };
+  /** 13-B.10 — ce que le visiteur dépose dans l'objet (la graine). */
+  deposit?: { image: ImageBase; box: OfferingsV1Box };
+  /** Bougie et diya : flamme calée sur la mèche, halo, lueur de la cire
    * (`wax` : coordonnées relatives à `box`, limitée à la bougie). */
   flame?: { image: ImageBase; box: OfferingsV1Box; wick: readonly [number, number] };
   halo?: OfferingsV1Glow;
@@ -84,6 +99,7 @@ export interface OfferingsV1Lines {
   /** Une seule ligne (Master Épure Desktop) : les lignes du texte vivant
    * sont jointes ; au-delà de `maxWidth`, le texte repasse à la ligne. */
   singleLine?: boolean;
+  italic?: boolean;
 }
 
 /**
@@ -105,6 +121,33 @@ export interface OfferingsV1Card {
     illustration: { image: ImageBase; box: OfferingsV1Box };
     rule: { y: number; length: number; stroke: number; color: string };
   };
+}
+
+/** 13-B.10 — ornement fixe d'une composition culturelle : filets (de `x1` à
+ * `x2`), motif extrait de la maquette, losange central facultatif. */
+export interface OfferingsV1Divider {
+  y: number;
+  rules: readonly (readonly [x1: number, x2: number])[];
+  color: string;
+  motif?: { image: ImageBase; box: OfferingsV1Box };
+  gem?: number;
+}
+
+/** 13-B.10 — ce qu'une composition culturelle ajoute à celle du moteur. */
+export interface OfferingsV1Cultural {
+  /** Bord gauche des deux lignes du logo (Intemporel : à droite de l'arbre
+   * peint dans le fond). Sans valeur : logo centré sur l'axe. */
+  lockupLeft?: number;
+  /** Sous le titre, dans tous les états ; puis avec les cartes seulement. */
+  headerDividers: readonly OfferingsV1Divider[];
+  cardDividers: readonly OfferingsV1Divider[];
+  /** « Merci d'honorer sa vie ainsi. » */
+  thanks: OfferingsV1Text & { color: string };
+  footerColor: string;
+  /** Étiquette manuscrite (Intemporel Mobile). */
+  tag?: { x: number; y: number; size: number; step: number; rotate: number; heart: { image: ImageBase; box: OfferingsV1Box } };
+  /** Élément du décor qui passe devant une carte. */
+  front?: { image: ImageBase; box: OfferingsV1Box };
 }
 
 export interface OfferingsV1Selection<F extends ImageBase | ImageSources = ImageBase | ImageSources> {
@@ -152,7 +195,7 @@ export interface OfferingsV1Composition<F extends ImageBase | ImageSources = Ima
   /** Axe des textes (x). */
   axis: number;
   header: { heritage: OfferingsV1Text; subtitle: OfferingsV1Text; title: OfferingsV1Text; script: OfferingsV1Text };
-  scenes: Readonly<Record<OfferingKind, OfferingsV1Scene>>;
+  scenes: Readonly<Record<UniversalOfferingKind, OfferingsV1Scene>>;
   selection: OfferingsV1Selection<F>;
   /** 13-L5-B (Épure) — ornements du Master : filets du lockup autour du
    * sous-titre, séparateur (filets + rameau) sous le titre, ornement du pied
@@ -163,6 +206,13 @@ export interface OfferingsV1Composition<F extends ImageBase | ImageSources = Ima
     footer: OfferingsV1OrnamentLine & { heart: { image: ImageBase; box: OfferingsV1Box } };
   };
 }
+
+/** Ce que le moteur dessine : une composition dont les scènes sont celles des
+ * gestes de ses cartes (universelle, ou culturelle en 13-B.10). */
+export type OfferingsEngineComposition = Omit<OfferingsV1Composition, "scenes"> & {
+  scenes: Readonly<Partial<Record<OfferingKind, OfferingsV1Scene>>>;
+  cultural?: OfferingsV1Cultural;
+};
 
 /** Ligne d'ornement : deux filets de part et d'autre d'une image. */
 export interface OfferingsV1OrnamentLine {

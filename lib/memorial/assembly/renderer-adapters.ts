@@ -1,4 +1,13 @@
 import type { Language } from "@/config/languages";
+import type { CeremonyComposition } from "@/config/ceremony-compositions";
+import type { LifeStoryComposition } from "@/config/life-story-compositions";
+import type { TraditionsComposition } from "@/config/traditions-compositions";
+import type { GalleryComposition } from "@/config/gallery-compositions";
+import type { OfferingsCulturalComposition } from "@/config/symbolic-offerings-compositions/types";
+import type { VideoComposition } from "@/config/video-compositions/types";
+import type { ContributionsComposition } from "@/config/contributions-compositions/types";
+import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
+import type { HeroComposition } from "@/config/hero-compositions";
 import type { SectionId } from "@/config/sections";
 import type { Skin, SkinVariant } from "@/config/skins";
 import { rendererServesSkin, type RendererKey } from "@/config/memorial-section-renderers";
@@ -107,6 +116,25 @@ export interface AdapterContext {
   skinVariant: SkinVariant;
   language: Language;
   resolveMedia: MediaResolver;
+  /** 13-B.02 — the Hero composition of a cultural identity; absent or null
+   * for a universal Hero, whose props stay exactly the same. */
+  heroComposition?: HeroComposition | null;
+  /** 13-B.04 — the Avis de décès of the same identity, on the same terms. */
+  deathNoticeComposition?: DeathNoticeComposition | null;
+  /** 13-B.05 — the Cérémonie of the same identity, same terms. */
+  ceremonyComposition?: CeremonyComposition | null;
+  /** 13-B.06 — the Récit de vie of the same identity, same terms. */
+  lifeStoryComposition?: LifeStoryComposition | null;
+  /** 13-B.07 — the Traditions & repères of the same identity, same terms. */
+  traditionsComposition?: TraditionsComposition | null;
+  /** 13-B.08 — the Gallery of the same identity, same terms. */
+  galleryComposition?: GalleryComposition | null;
+  /** 13-B.10 — the Symbolic gestures of the same identity, on the same terms. */
+  symbolicOfferingsComposition?: OfferingsCulturalComposition | null;
+  /** 13-B.11 — the video rubrique of the same identity, on the same terms. */
+  videoComposition?: VideoComposition | null;
+  /** 13-B.12 — the Contributions of the same identity, on the same terms. */
+  contributionsComposition?: ContributionsComposition | null;
 }
 
 export type AdapterResult<K extends RendererKey> =
@@ -145,6 +173,7 @@ export const adaptHeroIntemporel: RendererAdapter<"HeroIntemporel"> = async (con
       photo: { readUrl: resolved.readUrl },
       skinVariant: context.skinVariant,
       language: context.language,
+      ...(context.heroComposition?.collection === "intemporel" ? { composition: context.heroComposition } : {}),
     },
   };
 };
@@ -173,7 +202,15 @@ export const adaptHeroEpure: RendererAdapter<"HeroEpure"> = async (context) => {
   if (resolved === null || resolved.mediaId !== mediaId) return refuse("mediaUnavailable");
   if (typeof resolved.readUrl !== "string" || resolved.readUrl === "") return refuse("mediaUnavailable");
 
-  return { ok: true, props: { hero, photo: { readUrl: resolved.readUrl }, language: context.language } };
+  return {
+    ok: true,
+    props: {
+      hero,
+      photo: { readUrl: resolved.readUrl },
+      language: context.language,
+      ...(context.heroComposition?.collection === "epure" ? { composition: context.heroComposition } : {}),
+    },
+  };
 };
 
 /**
@@ -197,6 +234,9 @@ function adaptDeathNotice(
     return refuse("contentUnreadable");
   }
 
+  const collection = key === "DeathNoticeEpure" ? "epure" : key === "DeathNoticeV2" ? "intemporel" : null;
+  const composition = context.deathNoticeComposition?.collection === collection ? context.deathNoticeComposition : null;
+
   return {
     ok: true,
     props: {
@@ -205,6 +245,7 @@ function adaptDeathNotice(
       language: context.language,
       skinVariant: context.skinVariant,
       headingLevel: "section",
+      ...(composition ? { composition } : {}),
     },
   };
 }
@@ -248,6 +289,9 @@ function adaptCeremony(
   const inspected = inspectCeremony(context.content);
   if (inspected.status !== "valid") return refuse("contentUnreadable");
 
+  const collection = key === "CeremonyEpure" ? "epure" : "intemporel";
+  const composition = context.ceremonyComposition?.collection === collection ? context.ceremonyComposition : null;
+
   return {
     ok: true,
     props: {
@@ -255,6 +299,7 @@ function adaptCeremony(
       language: context.language,
       skinVariant: context.skinVariant,
       headingLevel: "section",
+      ...(composition ? { composition } : {}),
     },
   };
 };
@@ -307,9 +352,17 @@ function adaptLifeStory(
     return refuse("contentUnreadable");
   }
 
+  const collection = key === "RecitDeVieEpure" ? "epure" : key === "RecitDeVieV2" ? "intemporel" : null;
+  const composition = context.lifeStoryComposition?.collection === collection ? context.lifeStoryComposition : null;
+
   return {
     ok: true,
-    props: { content: lifeStoryRendererContent(context.content), language: context.language, skinVariant: context.skinVariant },
+    props: {
+      content: lifeStoryRendererContent(context.content),
+      language: context.language,
+      skinVariant: context.skinVariant,
+      ...(composition ? { composition } : {}),
+    },
   };
 }
 
@@ -351,6 +404,9 @@ function adaptTraditions(
     return refuse("contentUnreadable");
   }
 
+  const collection = key === "TraditionsEpure" ? "epure" : "intemporel";
+  const composition = context.traditionsComposition?.collection === collection ? context.traditionsComposition : null;
+
   return {
     ok: true,
     props: {
@@ -358,6 +414,7 @@ function adaptTraditions(
       language: context.language,
       skinVariant: context.skinVariant,
       headingLevel: "section",
+      ...(composition ? { composition } : {}),
     },
   };
 };
@@ -458,9 +515,11 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
     caption: item.caption,
   }));
 
+  const composition = context.galleryComposition?.collection === context.skin ? context.galleryComposition : null;
+
   return {
     ok: true,
-    props: { media, theme: context.skinVariant, title: texts.title, subtitle: texts.subtitle, language: context.language, ...epureDress(context.skin) },
+    props: { media, theme: context.skinVariant, title: texts.title, subtitle: texts.subtitle, language: context.language, ...epureDress(context.skin), ...(composition ? { composition } : {}) },
   };
 };
 
@@ -475,7 +534,8 @@ export const adaptGalleryIntemporel: RendererAdapter<"GalleryIntemporel"> = asyn
 export const adaptSymbolicOfferingsV1Section: RendererAdapter<"SymbolicOfferingsV1Section"> = async (context) => {
   if (!rendererServesSkin("SymbolicOfferingsV1Section", context.skin)) return refuse("skinMismatch");
   if (!isSectionAvailableInLanguage("symbolicOfferings", context.language)) return refuse("textUnavailable");
-  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, ...epureDress(context.skin) } };
+  const composition = context.symbolicOfferingsComposition?.collection === context.skin ? context.symbolicOfferingsComposition : null;
+  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, ...epureDress(context.skin), ...(composition ? { composition } : {}) } };
 };
 
 /**
@@ -494,7 +554,9 @@ export const adaptContributionsV1Section: RendererAdapter<"ContributionsV1Sectio
   const name = hero.status === "valid" ? (hero.hero.displayName ?? "").trim() : "";
   const displayName = name !== "" ? name : null;
   // 13-L5 — même moteur, habillage de la collection (Épure seulement : Intemporel inchangé).
-  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, displayName, features: settings.features, ...epureDress(context.skin) } };
+  // 13-B.12 — la composition culturelle de l'identité, seulement pour sa collection.
+  const composition = context.contributionsComposition?.collection === context.skin ? context.contributionsComposition : null;
+  return { ok: true, props: { skinVariant: context.skinVariant, language: context.language, displayName, features: settings.features, ...epureDress(context.skin), ...(composition ? { composition } : {}) } };
 };
 
 /**
@@ -509,6 +571,7 @@ export const adaptVideoHommageV1Section: RendererAdapter<"VideoHommageV1Section"
   if (!isSectionAvailableInLanguage("video", context.language)) return refuse("textUnavailable");
   const video = inspectVideoContent(context.content);
   if (video.status !== "valid" || video.items.length === 0) return refuse("contentUnreadable");
+  const composition = context.videoComposition?.collection === context.skin ? context.videoComposition : null;
   return {
     ok: true,
     props: {
@@ -517,6 +580,7 @@ export const adaptVideoHommageV1Section: RendererAdapter<"VideoHommageV1Section"
       items: video.items.map((item) => ({ id: item.id, title: item.title, durationSeconds: item.durationSeconds })),
       // 13-L5 — même moteur, habillage de la collection (Épure seulement : Intemporel inchangé).
       ...epureDress(context.skin),
+      ...(composition ? { composition } : {}),
     },
   };
 };

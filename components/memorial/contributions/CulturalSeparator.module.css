@@ -1,0 +1,12 @@
+.rule {
+  position: absolute;
+  height: max(1px, calc(var(--u) * 1.6));
+  background: var(--rule);
+}
+
+.sprig {
+  position: absolute;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}

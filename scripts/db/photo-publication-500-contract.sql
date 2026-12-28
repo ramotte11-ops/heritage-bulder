@@ -72,7 +72,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(memorial, family, stale_basis, v_content, '{}');
     raise exception 'R1: a stale republication was committed';
-  exception when sqlstate '40001' then null; end;
+  exception when sqlstate 'HA409' then null; end;
   assert (select to_jsonb(s) - 'updated_at' from public.memorial_published_snapshots s where s.memorial_id = memorial) = public_before,
     'R1: the old public version survives a failed republication';
   assert (select jsonb_build_object('first',first_published_at,'started',complete_started_at,'until',complete_until,
@@ -97,7 +97,7 @@ begin
   begin
     perform public.commit_memorial_republication_v1(memorial, family, basis, v_content, '{}');
     raise exception 'R1: a double republication was committed twice';
-  exception when sqlstate '40001' then null; end;
+  exception when sqlstate 'HA409' then null; end;
   assert (select to_jsonb(s) - 'updated_at' from public.memorial_published_snapshots s where s.memorial_id = memorial) = public_before,
     'R1: a double request changes nothing';
 

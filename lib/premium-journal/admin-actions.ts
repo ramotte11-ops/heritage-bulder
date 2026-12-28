@@ -17,8 +17,8 @@ import {
   load, neutralization, settle, type EntitlementState, type KeyConsumptionDeps, type Loaded,
 } from "./key-consumption";
 import {
-  adminGrantReference, claimKeyPath, createOnce, dayIndexPath, decodeClaim, decodeIntent, encodeEntry, grantIntentPath,
-  grantPath, isJournalUuid, JournalArgumentError, neutralizedPath, readStrong, replaceIfMatch, utcDay,
+  adminGrantReference, claimKeyPath, createOnce, dayIndexPath, decodeClaim, decodeGrant, decodeIntent, encodeEntry, grantIntentPath,
+  grantPath, isJournalUuid, JournalArgumentError, neutralizedPath, readStrong, replaceIfMatch, sameInstant, utcDay,
   type AdminKeyAction, type GrantEntry, type GrantIntent, type JournalStore, type KeyClaim,
 } from "./premium-journal";
 
@@ -159,6 +159,10 @@ export type GrantJournalStatus =
   | { status: "verifying" }
   | { status: "anomaly"; reason: string };
 
+/** Même attribution : l'échéance peut avoir commencé après l'écriture de l'entrée, elle ne compte pas. */
+export const sameGrant = (a: Pick<GrantEntry, "memorialId" | "ownerId" | "at">, b: Pick<GrantEntry, "memorialId" | "ownerId" | "at">) =>
+  a.memorialId === b.memorialId && a.ownerId === b.ownerId && sameInstant(a.at, b.at);
+
 /** Entrée immuable d'une attribution APPLIQUÉE, écrite avant toute confirmation à la famille. */
 export async function journalGrant(store: JournalStore, grant: GrantEntry): Promise<GrantJournalStatus> {
   const path = grantPath(grant.source, grant.externalReference);
@@ -168,6 +172,10 @@ export async function journalGrant(store: JournalStore, grant: GrantEntry): Prom
     const written = await createOnce(store, path, encodeEntry(grant));
     if (written === "written") return { status: "confirmed" };
     if (written === "unresolved") return { status: "verifying" };
+    // Un paiement relu après la première publication (remboursement, événement répété) porte une échéance que
+    // l'entrée n'avait pas : c'est la même attribution. Seules ses propres valeurs peuvent la contredire.
+    const stored = await readStrong(store, path);
+    if (stored !== null && sameGrant(decodeGrant(stored.data), grant)) return { status: "confirmed" };
     return { status: "anomaly", reason: "external reference journaled with other values" };
   } catch {
     return { status: "verifying" };

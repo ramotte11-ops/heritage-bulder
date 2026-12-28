@@ -105,16 +105,19 @@ export class SupabaseGuestDraftTransferRepository implements GuestDraftTransferR
     skinVariant: SkinVariant;
     language: Language | null;
     skinId: Skin | null;
+    artisticUniverse: string | null;
   }): Promise<BeginGuestTransferRow> {
-    // 13-L1 — v2 carries the collection; null keeps the v1 behaviour
+    // 13-B.02 — v3 is v2 plus the artistic universe (null: universal).
+    // 13-L1 — it carries the collection; null keeps the v1 behaviour
     // (Intemporel). The v1 function stays in the database, untouched.
-    const { data, error } = await this.client.rpc("begin_guest_draft_transfer_v2", {
+    const { data, error } = await this.client.rpc("begin_guest_draft_transfer_v3", {
       p_owner_id: input.ownerId,
       p_transfer_key: input.transferKey,
       p_source_revision: input.sourceRevision,
       p_skin_variant: input.skinVariant,
       p_language: input.language,
       p_skin_id: input.skinId,
+      p_artistic_universe: input.artisticUniverse,
     });
     if (error) throw error;
 

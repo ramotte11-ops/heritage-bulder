@@ -98,6 +98,12 @@
   }
 }
 
+/* 13-B.10 : objet servi en WebP seul (extrait d'une maquette). */
+.maskedWebp {
+  -webkit-mask-image: var(--mask-webp);
+  mask-image: var(--mask-webp);
+}
+
 /* Ombre portée : la silhouette masquée est floutée par son parent (le flou
    doit précéder le masque). σ en px de canevas. */
 .blur {
@@ -423,7 +429,7 @@
    1,2 em si le plancher de lecture agrandit le corps. */
 .lines {
   --fs: max(var(--floor), calc(var(--px) * var(--size)));
-  --lh: max(calc(var(--px) * var(--step)), calc(var(--fs) * 1.2));
+  --lh: max(calc(var(--px) * var(--step)), calc(var(--fs) * var(--leading, 1.2)));
   position: absolute;
   margin: 0;
   left: calc(var(--px) * var(--x));
@@ -612,4 +618,96 @@
   .wrap[data-dress="epure"] .card {
     transition: none;
   }
+}
+
+/* --- 13-B.10 : compositions culturelles (même moteur) ----------------------
+   Cadre de métal en neuf parties, médaillon gaufré, ornements extraits des
+   maquettes, étiquette manuscrite, remerciement. Rien ici ne s'applique aux
+   compositions universelles. */
+
+.frame {
+  box-sizing: border-box;
+  border: calc(var(--px) * var(--frame-slice)) solid transparent;
+  border-image: var(--frame) var(--frame-slice) fill / calc(var(--px) * var(--frame-slice)) stretch;
+  filter: drop-shadow(calc(var(--px) * 2) calc(var(--px) * 5) calc(var(--px) * 7) rgb(74 44 18 / 0.26));
+  pointer-events: none;
+}
+
+.disc {
+  border-radius: 50%;
+  border: calc(var(--px) * 5) solid rgb(255 248 236 / 0.9);
+  box-sizing: border-box;
+  background: radial-gradient(closest-side, rgb(255 246 232 / 0.35), rgb(255 246 232 / 0.12));
+  box-shadow:
+    0 calc(var(--px) * 3) calc(var(--px) * 6) rgb(120 78 40 / 0.22),
+    inset 0 calc(var(--px) * 2) calc(var(--px) * 6) rgb(120 78 40 / 0.16);
+  pointer-events: none;
+}
+
+.ornGem {
+  background: var(--ornament-ivory);
+  transform: rotate(45deg);
+}
+
+.front {
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Logo à droite de l'arbre peint : les deux lignes partent du même bord. */
+.header[data-lockup="left"] .heritage,
+.header[data-lockup="left"] .subtitle {
+  left: calc(var(--px) * var(--lockup-left));
+  padding-left: 0;
+  transform: none;
+}
+
+.header[data-lockup="left"] .subtitle {
+  color: var(--ink-lockup);
+}
+
+.wrap[data-composition] .intro[data-italic] {
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", serif;
+  font-style: italic;
+}
+
+/* Interlignes des maquettes culturelles, plus serrés que le plancher commun. */
+.wrap[data-composition] .lines {
+  --leading: 1.05;
+}
+
+.thanks {
+  font-family: var(--font-heritage-hero-script), cursive;
+  font-weight: 400;
+}
+
+.tag {
+  position: absolute;
+  margin: 0;
+  left: calc(var(--px) * var(--x));
+  top: calc(var(--px) * var(--y));
+  transform: translate(-50%, -50%) rotate(var(--turn));
+  font-family: var(--font-heritage-hero-script), cursive;
+  font-size: max(9px, calc(var(--px) * var(--size)));
+  line-height: max(10.5px, calc(var(--px) * var(--step)));
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink-title);
+}
+
+/* Carte : la bordure de focus suit le cadre, l'encre celle de l'univers. */
+.wrap[data-composition]:not([data-dress]) .card {
+  border-radius: calc(var(--px) * 40);
+}
+
+.wrap[data-composition] .card:focus-visible {
+  outline-color: var(--ink-title);
+}
+
+/* Illustrations Épure : elles s'arrêtent sous leur aquarelle, au ras du titre
+   sur les maquettes. Leur dernier bord se fond dans le papier de la carte. */
+.wrap[data-composition][data-dress="epure"] [data-face] + picture img,
+.wrap[data-composition][data-dress="epure"] img:is([data-a="object"], [data-a="deposit"], [data-a="halo"], [data-a="flame"]) {
+  -webkit-mask-image: linear-gradient(to bottom, #000 91%, transparent 99.5%);
+  mask-image: linear-gradient(to bottom, #000 91%, transparent 99.5%);
 }

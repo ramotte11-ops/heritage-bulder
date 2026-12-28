@@ -15,6 +15,7 @@ import desktop from "./ContributionsSceneDesktop.module.css";
 import mobile from "./ContributionsSceneMobile.module.css";
 import styles from "./ContributionsSceneEmpty.module.css";
 import { useContributionsLabels } from "./contributions-labels-context";
+import { culturalGround, culturalInk, useContributionsComposition } from "./contributions-composition";
 
 /**
  * 13-L5 — état public SANS contribution, collection Épure (proposition C09 :
@@ -31,6 +32,7 @@ export function ContributionsSceneEmptyEpure({ frame, title, subtitle }: { frame
   const chrome = CONTRIBUTIONS_EPURE_CHROME[frame];
   const card = CONTRIBUTIONS_EPURE_EMPTY[frame];
   const base = frame === "desktop" ? desktop : mobile;
+  const composition = useContributionsComposition();
   const vars: Record<string, string> = {
     "--u": `calc(100cqw / ${chrome.width})`,
     "--gold": INK.focus,
@@ -43,13 +45,15 @@ export function ContributionsSceneEmptyEpure({ frame, title, subtitle }: { frame
           backgroundPosition: "top center, bottom center, top center",
           backgroundRepeat: "no-repeat, no-repeat, repeat-y",
         }),
+    // 13-B.12 — le décor et les encres de l'identité ; la carte reste celle de la collection.
+    ...(composition ? ({ ...culturalInk(composition, frame), ...culturalGround(composition[frame]) } as Record<string, string>) : {}),
   };
   const w = card.width;
   const h = card.height;
   const ivoryH = h * 0.4;
   const peachH = h * 0.34;
   return (
-    <div className={base.frame} data-contributions-scene={frame} data-contributions-state="empty" data-theme-variant="epure">
+    <div className={base.frame} data-contributions-scene={frame} data-contributions-state="empty" data-theme-variant="epure" data-composition={composition?.id}>
       <section className={`${base.stage} ${styles.stage}`} style={vars as CSSProperties} aria-label={title}>
         <EpureHeader chrome={chrome} title={title} subtitle={subtitle} />
         <div

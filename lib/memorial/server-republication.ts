@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isConflictCode } from "@/lib/adapters/supabase/conflict-code";
 import { authorizeMemorialForRequest } from "@/lib/auth/heritage-session";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
+import { canPublishArtisticUniverse } from "./artistic-choices";
 import { canPublishCollection } from "./collection-access";
 import { planRepublication, type RepublicationBasis } from "./republication";
 import type { PublishFromPreviewOutcome } from "./publication-preview-types";
@@ -30,7 +32,15 @@ export async function republishForOwner(
   // 13-L1 / D-B4 (Chef 11 § 7): publishing a NEWLY chosen collection rechecks
   // its availability at confirmation time; maintaining the published one
   // never does. Refused before any write.
-  if (!canPublishCollection(basis.skin, basis.publishedSkin ?? basis.skin, { ownerId: input.ownerId })) {
+  const actor = { ownerId: input.ownerId };
+  if (
+    !canPublishCollection(basis.skin, basis.publishedSkin ?? basis.skin, actor) ||
+    !canPublishArtisticUniverse(
+      { skin: basis.skin, artisticUniverse: basis.artisticUniverse },
+      { skin: basis.publishedSkin ?? basis.skin, artisticUniverse: basis.publishedArtisticUniverse },
+      actor,
+    )
+  ) {
     return "access_refused";
   }
   if (basis.revision !== input.revision) return "preview_outdated";
@@ -45,7 +55,7 @@ export async function republishForOwner(
     p_content: plan.content,
     p_video_versions: plan.videoVersions,
   });
-  if (error?.code === "40001") return "preview_outdated";
+  if (isConflictCode(error?.code)) return "preview_outdated";
   if (error?.code === "HV403") return "email_unverified";
   if (error?.code === "42501") return "access_refused";
   if (error?.code === "23514" && error.message === "memorial republication window closed") return "republication_closed";

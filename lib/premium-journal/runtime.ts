@@ -12,17 +12,49 @@ import { runtimeDeletionRegisterAccess } from "@/lib/owner/netlify-deletion-regi
 import { heritageTrafficAllowed } from "@/lib/owner/deletion-recovery-gate";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { premiumJournalStore } from "./blobs-store";
-import { sweepRecentJournal, type ExportReport } from "./journal-export";
+import { inParallel, untilStopped } from "./bounded-work";
+import { sweepRecentJournal, type PremiumReadModel } from "./journal-export";
 import { activationState } from "./activation";
 import type { JournalStore } from "./premium-journal";
 import type { KeyConsumptionDeps } from "./key-consumption";
-import { recentDays, recoverJournal, routineRecovery, type RecoveryReport } from "./recovery";
+import { recentDays, recoverJournal, routineRecovery } from "./recovery";
 import { supabasePremiumEngine, type RpcClient } from "./supabase-engine";
 import { supabasePremiumReadModel } from "./supabase-read-model";
 import type { JournalGate } from "./wiring";
 
 /** Fenêtre de la reprise planifiée : couvre le point de restauration Supabase le plus ancien (contrat §7.1). */
 export const ROUTINE_WINDOW_DAYS = 35;
+
+/**
+ * QG-QUAL-01 — la plateforme coupe une fonction planifiée au bout de quinze
+ * secondes, sans laisser de trace. Un passage s'arrête donc de lui-même, puis
+ * garde de quoi remonter les anomalies déjà trouvées.
+ */
+export const JOURNAL_PASS_MS = 9_500;
+const REPORTING_MS = 2_000;
+
+/** Les jours récents, où vivent les opérations interrompues, sont vus à chaque passage ; les autres le sont au moins une fois par heure. */
+const RECENT_DAYS = 3;
+const DAYS_PER_TURN = 3;
+const PASS_INTERVAL_MS = 5 * 60_000;
+
+export type PassPeriod = { days: string[]; from: string; until?: string; due: boolean };
+
+/**
+ * Ordre d'un passage : les jours récents, le tour du moment, puis tout le
+ * reste. Tant que le volume le permet, chaque passage couvre donc les 35
+ * jours ; au-delà, les tours se succèdent sans rien à mémoriser d'un passage
+ * à l'autre, et onze passages (55 minutes) les couvrent tous.
+ */
+export function passPlan(now: Date): PassPeriod[] {
+  const days = recentDays(now, ROUTINE_WINDOW_DAYS + 1).reverse();
+  const older = days.length - RECENT_DAYS;
+  const turn = (Math.floor(now.getTime() / PASS_INTERVAL_MS) % (older / DAYS_PER_TURN)) * DAYS_PER_TURN;
+  const period = (start: number, end: number, due: boolean): PassPeriod => ({ days: days.slice(start, end), due,
+    from: `${days[start]}T00:00:00.000Z`, ...(end < days.length ? { until: `${days[end]}T00:00:00.000Z` } : {}) });
+  return [period(older, days.length, true), period(turn, turn + DAYS_PER_TURN, true),
+    period(turn + DAYS_PER_TURN, older, false), period(0, turn, false)].filter(({ days }) => days.length > 0);
+}
 
 type Env = NodeJS.ProcessEnv;
 
@@ -92,9 +124,78 @@ export type ScheduledJournalResult =
   | { status: "recovery_locked" }
   | { status: "unavailable" }
   | { status: "read_only" }
-  | { status: "done"; report: RecoveryReport; sweep: ExportReport; reported: number }
-  /** Énumération du balayage incomplète : jamais un passage réussi, rejoué au suivant. */
-  | { status: "incomplete"; report: RecoveryReport; sweep: ExportReport; reported: number };
+  | { status: "done"; summary: JournalPassSummary }
+  /**
+   * Énumération en échec, jours récents ou tour du moment inachevés : jamais un
+   * passage réussi, repris au suivant.
+   */
+  | { status: "incomplete"; summary: JournalPassSummary };
+
+/** Des nombres seulement : ni chemin, ni identifiant. */
+export type JournalPassSummary = {
+  /** Jours entièrement vérifiés, sur `window`. */
+  days: number; window: number;
+  resumed: number; written: number; anomalies: number; reported: number; unresolved: number;
+};
+
+/** L'index et les attributions sont immuables (création seule) : une lecture de chacun suffit à la reprise et au balayage. */
+function readOnce(store: JournalStore): JournalStore {
+  const kept = new Map<string, NonNullable<Awaited<ReturnType<JournalStore["getWithMetadata"]>>>>();
+  return {
+    set: (key, value, options) => store.set(key, value, options),
+    list: (options) => store.list(options),
+    async getWithMetadata(key, options) {
+      const known = kept.get(key);
+      if (known) return known;
+      const stored = await store.getWithMetadata(key, options);
+      if (stored !== null && /^(day|grant)\//.test(key)) kept.set(key, stored);
+      return stored;
+    },
+  };
+}
+
+/** Un passage borné : reprise des entrées, puis balayage de la base, période par période. */
+export async function runJournalPass({ store, ...rest }: KeyConsumptionDeps, model: PremiumReadModel,
+  report: (path: string, reason: string) => Promise<void>, passMs = JOURNAL_PASS_MS): Promise<ScheduledJournalResult> {
+  const deps: KeyConsumptionDeps = { ...rest, store: readOnce(store) };
+  const plan = passPlan(deps.now());
+  const summary: JournalPassSummary = { days: 0, window: plan.reduce((n, { days }) => n + days.length, 0),
+    resumed: 0, written: 0, anomalies: 0, reported: 0, unresolved: 0 };
+  const anomalies = new Map<string, { path: string; reason: string }>();
+  const covered = new Set<PassPeriod>();
+  let failed = false;
+  await withDeadline(passMs, async (stop) => {
+    for (const period of plan) {
+      const { days, from, until } = period;
+      const recovered = await recoverJournal(deps, days, routineRecovery, stop);
+      const swept = await sweepRecentJournal(deps, model, from, { until, stop });
+      for (const anomaly of [...recovered.anomalies, ...swept.anomalies]) anomalies.set(`${anomaly.path} ${anomaly.reason}`, anomaly);
+      summary.resumed += recovered.resumed.length;
+      summary.written += swept.written.length;
+      summary.unresolved += recovered.unresolved.length + swept.unresolved.length;
+      // Un reste coupé par l'échéance sera le tour d'un prochain passage ; une énumération en échec, elle, se signale.
+      if (stop.aborted) return;
+      if (Object.values(swept.enumerations).includes("incomplete") || recovered.unresolved.some((path) => /^day\/[^/]+\/$/.test(path))) {
+        failed = true;
+        continue;
+      }
+      covered.add(period);
+      summary.days += days.length;
+    }
+  });
+  const complete = !failed && plan.every((period) => !period.due || covered.has(period));
+  summary.anomalies = anomalies.size;
+  await withDeadline(REPORTING_MS, (stop) => inParallel([...anomalies.values()], async (anomaly) => {
+    try { await report(anomaly.path, anomaly.reason); summary.reported += 1; } catch { /* repris au passage suivant */ }
+  }, stop));
+  return { status: complete ? "done" : "incomplete", summary };
+}
+
+async function withDeadline<T>(ms: number, work: (stop: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try { return await work(controller.signal); } finally { clearTimeout(timer); }
+}
 
 /**
  * Étape « journal » de `commerce-reconcile` : reprise de routine (jamais
@@ -103,21 +204,20 @@ export type ScheduledJournalResult =
  */
 export async function scheduledJournalRecovery(env: Env = process.env, now: () => Date = () => new Date()):
   Promise<ScheduledJournalResult> {
+  const startedAt = performance.now();
   if (!premiumJournalEnabled(env)) return { status: "disabled" };
   if (!heritageTrafficAllowed(env)) return { status: "recovery_locked" };
   const deps = runtimePremiumJournal(env, now);
   if (!deps) return { status: "unavailable" };
   if (!deps.writable) return { status: "read_only" };
-  if (!(await journalActivated(deps.store, env.HERITAGE_PREMIUM_JOURNAL_EXPORT))) return { status: "not_activated" };
+  const activated = await withDeadline(JOURNAL_PASS_MS / 2, (stop) =>
+    untilStopped(journalActivated(deps.store, env.HERITAGE_PREMIUM_JOURNAL_EXPORT), stop));
+  if (!activated) return { status: "not_activated" };
   const client = createServiceRoleSupabaseClient();
-  const report = await recoverJournal(deps, recentDays(now(), ROUTINE_WINDOW_DAYS), routineRecovery);
-  const since = new Date(now().getTime() - ROUTINE_WINDOW_DAYS * 86_400_000).toISOString();
-  const sweep = await sweepRecentJournal(deps, supabasePremiumReadModel(client), since);
-  const report_ = anomalyReporter(client, journalEnvironment(env));
-  let reported = 0;
-  for (const anomaly of [...report.anomalies, ...sweep.anomalies]) {
-    try { await report_(anomaly.path, anomaly.reason); reported += 1; } catch { /* repris au passage suivant */ }
+  const result = await runJournalPass(deps, supabasePremiumReadModel(client), anomalyReporter(client, journalEnvironment(env)),
+    JOURNAL_PASS_MS - (performance.now() - startedAt));
+  if ("summary" in result) {
+    console.info(JSON.stringify({ event: "premium_journal", status: result.status, ...result.summary, ms: Math.round(performance.now() - startedAt) }));
   }
-  const complete = Object.values(sweep.enumerations).every((state) => state !== "incomplete");
-  return { status: complete ? "done" : "incomplete", report, sweep, reported };
+  return result;
 }

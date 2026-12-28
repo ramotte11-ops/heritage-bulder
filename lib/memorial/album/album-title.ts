@@ -1,5 +1,6 @@
-import { A13_MOBILE_TITLE_BLOCK, resolveByViewport } from "@/config/gallery-a13-mobile-manifest";
+import { A13_MOBILE_CANVAS, A13_MOBILE_TITLE_BLOCK, resolveByViewport } from "@/config/gallery-a13-mobile-manifest";
 import { A13_ALBUM_MOBILE_FRAME } from "@/config/album-a13-mobile-light";
+import { galleryAlbumTitle, type GalleryComposition } from "@/config/gallery-compositions";
 
 /**
  * Recette Builder V1 (PO, 23/10) — the Full Album title « Galerie de
@@ -99,4 +100,16 @@ export function albumTitleOffset(outers: readonly (readonly Point[])[], box: Alb
     need = Math.max(need, box.bottom + box.gap - Math.min(...poly.map((p) => p.y)));
   }
   return need;
+}
+
+/** Album Mobile frame px (1024) per px of the cultural Mobile canvas (941). */
+export const ALBUM_MOBILE_PER_CANVAS_PX = A13_ALBUM_MOBILE_FRAME.width / A13_MOBILE_CANVAS.width;
+const CULTURAL_GAP_PX = 28;
+
+/** 13-B.08 — the title box of a cultural Album, in the table's own frame: the
+ * whole head of the decor (symbol, title, rule) stays clear of the prints. */
+export function albumCulturalTitleBox(collection: GalleryComposition["collection"], format: "mobile" | "desktop"): AlbumTitleBox {
+  const { x, title, bottom } = galleryAlbumTitle(collection, format);
+  const s = format === "mobile" ? ALBUM_MOBILE_PER_CANVAS_PX : 1;
+  return { x0: (x - title.maxWidth / 2) * s, x1: (x + title.maxWidth / 2) * s, top: 0, bottom: bottom * s, gap: CULTURAL_GAP_PX * s };
 }

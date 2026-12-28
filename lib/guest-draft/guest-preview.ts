@@ -258,6 +258,7 @@ export async function loadGuestPreview({
     assembled = await assembleMemorial(
       {
         skin: guestDraftSkin(draft),
+        artisticUniverse: draft.artisticUniverse,
         skinVariant: draft.skinVariant!,
         language: draft.language!,
         content: projection.content,

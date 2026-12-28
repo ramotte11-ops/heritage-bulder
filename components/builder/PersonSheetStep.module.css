@@ -43,6 +43,15 @@
 
 .textarea {
   composes: textarea from "./ui.module.css";
+  /* Un texte long se relit d'un regard ; au-delà, le champ défile. */
+  field-sizing: content;
+  max-height: min(28rem, 60dvh);
+}
+
+.count {
+  composes: hint from "./ui.module.css";
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {

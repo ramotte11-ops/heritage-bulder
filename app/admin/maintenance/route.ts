@@ -1,4 +1,4 @@
-import { readAdminMaintenanceStatus } from "@/lib/admin/maintenance-status";
+import { readAdminMaintenanceStatus } from "@/lib/admin/maintenance-session";
 
 export const dynamic = "force-dynamic";
 

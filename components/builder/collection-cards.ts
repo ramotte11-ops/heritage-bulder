@@ -1,5 +1,5 @@
 import type { CollectionId } from "@/config/skins";
-import { DECOR_FINGERPRINTS } from "@/config/decor-fingerprints";
+import { artisticIdentity, type ArtisticThumbnail } from "@/config/artistic-catalogue";
 import type { TranslationKey } from "@/lib/i18n/keys";
 
 /**
@@ -11,25 +11,19 @@ import type { TranslationKey } from "@/lib/i18n/keys";
 export const COLLECTION_CARDS: Readonly<
   Record<
     CollectionId,
-    { name: TranslationKey; text: TranslationKey; looks: TranslationKey; art: { avif: string; fallback: string } }
+    { name: TranslationKey; text: TranslationKey; looks: TranslationKey; art: ArtisticThumbnail }
   >
 > = {
   intemporel: {
     name: "hero.collectionIntemporel",
     text: "hero.selectionIntemporelText",
     looks: "hero.selectionLightAndDark",
-    art: {
-      avif: DECOR_FINGERPRINTS.collectionCardIntemporelAvif.src,
-      fallback: DECOR_FINGERPRINTS.collectionCardIntemporel.src,
-    },
+    art: artisticIdentity("intemporel-universel").thumbnail!,
   },
   epure: {
     name: "hero.collectionEpure",
     text: "hero.selectionEpureText",
     looks: "hero.selectionLightOnly",
-    art: {
-      avif: DECOR_FINGERPRINTS.collectionCardEpureAvif.src,
-      fallback: DECOR_FINGERPRINTS.collectionCardEpure.src,
-    },
+    art: artisticIdentity("epure-universel").thumbnail!,
   },
 };

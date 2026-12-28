@@ -1,13 +1,13 @@
 /**
- * UX-F (décision PO) — ce que le Master montre d'un chapitre du Récit : le
- * texte entier jusqu'à 140 caractères ; au-delà, un extrait qui, points de
- * suspension compris, n'en dépasse jamais 140 et ne coupe aucun mot. Le texte
- * intégral s'ouvre par « Voir plus » : l'extrait n'est qu'un affichage, il
+ * 13-B.06 (décision PO, qui remplace les 140 caractères de UX-F) — ce que le Master montre d'un chapitre du Récit : le
+ * texte entier jusqu'à 240 caractères ; au-delà, un extrait qui, points de
+ * suspension compris, n'en dépasse jamais 240 et ne coupe aucun mot. Le texte
+ * intégral s'ouvre par « Lire la suite » : l'extrait n'est qu'un affichage, il
  * n'est écrit nulle part.
  *
  * On compte des points de code Unicode, comme `countLifeStoryCodePoints`.
  */
-export const LIFE_STORY_EXCERPT_MAX = 140;
+export const LIFE_STORY_EXCERPT_MAX = 240;
 
 const ELLIPSIS = "…";
 /** Ce qui ne termine pas un extrait : une ponctuation ouvrante ou suspendue. */

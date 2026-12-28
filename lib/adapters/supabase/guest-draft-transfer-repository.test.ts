@@ -14,10 +14,11 @@ const BEGIN_INPUT = {
   skinVariant: "dark" as const,
   language: "es" as const,
   skinId: null,
+  artisticUniverse: null,
 };
 
 describe("QG 008 Lot 2 — SupabaseGuestDraftTransferRepository", () => {
-  it("passes the verified owner and the guest draft identity to begin_guest_draft_transfer_v2 (13-L1)", async () => {
+  it("passes the verified owner and the guest draft identity to begin_guest_draft_transfer_v3 (13-L1)", async () => {
     const { client: c, rpc } = client({
       data: [{ outcome: "created", memorial_id: "m", transfer_status: "started", media_map: {}, draft_revision: 0, anchor_outcome: "anchored", free_publish_until: "p", free_draft_until: "d" }],
       error: null,
@@ -26,9 +27,9 @@ describe("QG 008 Lot 2 — SupabaseGuestDraftTransferRepository", () => {
       outcome: "created", memorialId: "m", status: "started", mediaMap: {}, baseDraftRevision: 0,
     });
     // 13-L1: v2 adds only p_skin_id; null keeps the v1 behaviour (Intemporel).
-    expect(rpc).toHaveBeenCalledWith("begin_guest_draft_transfer_v2", {
+    expect(rpc).toHaveBeenCalledWith("begin_guest_draft_transfer_v3", {
       p_owner_id: "owner", p_transfer_key: BEGIN_INPUT.transferKey, p_source_revision: 4, p_skin_variant: "dark", p_language: "es",
-      p_skin_id: null,
+      p_skin_id: null, p_artistic_universe: null,
     });
   });
 

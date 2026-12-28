@@ -34,6 +34,8 @@ export interface PublicationPreviewInput {
   /** Read from the database by the caller — never from the browser. */
   accessLevel: unknown;
   skin: unknown;
+  /** 13-B.02 — the stored universe: another identity is another confirmation. */
+  artisticUniverse?: string | null;
   /** The family's choice from the preview. Untrusted. */
   requestedSelection?: unknown;
 }
@@ -118,8 +120,11 @@ export function canonicalJson(value: unknown): string {
 }
 
 /** Fingerprint of exactly what will be published, and for which level. */
-export function publicationDigest(accessLevel: string, content: MemorialContent): string {
-  return createHash("sha256").update(canonicalJson({ accessLevel, content })).digest("hex");
+export function publicationDigest(accessLevel: string, content: MemorialContent, artisticUniverse: string | null = null): string {
+  // Absent for a universal Hero: its fingerprint is unchanged.
+  return createHash("sha256")
+    .update(canonicalJson({ accessLevel, content, ...(artisticUniverse === null ? {} : { artisticUniverse }) }))
+    .digest("hex");
 }
 
 export function computePublicationPreview(input: PublicationPreviewInput): PublicationPreviewComputation {
@@ -137,6 +142,6 @@ export function computePublicationPreview(input: PublicationPreviewInput): Publi
     projection: projected.projection,
     gallery,
     premiumSections: premiumSectionsOf(input.draft, input.accessLevel),
-    digest: publicationDigest(String(input.accessLevel), projected.projection.content),
+    digest: publicationDigest(String(input.accessLevel), projected.projection.content, input.artisticUniverse),
   };
 }

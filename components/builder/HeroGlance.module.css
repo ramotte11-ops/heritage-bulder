@@ -1,0 +1,61 @@
+/* UX-H — le Hero entier d'un regard : la place que l'écran lui laisse, et lui
+   seul dedans, hors du flux pour ne jamais l'agrandir. */
+.room {
+  position: relative;
+  flex: 1 1 11rem;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Montré une fois ajusté : jamais un Hero coupé puis réduit sous les yeux. */
+.room[data-hero-glance=""] {
+  visibility: hidden;
+}
+
+.frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  transform-origin: 0 0;
+}
+
+.icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.enlarged {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--heritage-surface-page);
+}
+
+.enlargedBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  border-bottom: 1px solid var(--heritage-border-rule);
+  background: var(--heritage-surface-page);
+}
+
+.enlargedHero {
+  max-width: 1672px;
+  margin-inline: auto;
+}

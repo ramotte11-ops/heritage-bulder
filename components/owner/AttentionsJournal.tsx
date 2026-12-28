@@ -63,7 +63,7 @@ export function AttentionsJournal({
                 <GiftIcon className={styles.featureIcon} />
                 <h2 className={styles.featureTitle}>{translate(language, "owner.offeringsTitle")}</h2>
               </div>
-              <OfferingCounters counts={counts} language={language} />
+              <OfferingCounters counts={counts} language={language} artisticUniverse={tribute.artisticUniverse} />
             </section>
 
             <section className={styles.feature} data-feature="attentions">

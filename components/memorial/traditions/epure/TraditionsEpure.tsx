@@ -11,8 +11,12 @@ import {
   TRADITIONS_EPURE_PICTO,
   TRADITIONS_EPURE_SPRIGS,
 } from "@/config/traditions-epure-tokens";
+import type { TraditionsComposition } from "@/config/traditions-compositions";
 import { EpurePaper } from "@/components/memorial/epure/EpurePaper";
 import { EPURE_FONT_CLASSES } from "@/components/memorial/epure/epure-text";
+import { TraditionsCultural } from "../cultural/TraditionsCultural";
+import { TRADITIONS_EPURE_SHEET_DRESS } from "../traditions-sheet-dress";
+import { TraditionText } from "../TraditionText";
 import styles from "./TraditionsEpure.module.css";
 
 /**
@@ -21,7 +25,8 @@ import styles from "./TraditionsEpure.module.css";
  *
  * The functional engine is TraditionsV2's, unchanged: the family's
  * confirmed repères (`content.traditions.entries`, read by the same
- * adapter), in their order, any number, each card as tall as its text,
+ * adapter), in their order, any number, each card as tall as its text
+ * (13-B.08: beyond 240 characters its beginning and « Lire la suite »),
  * the heading optional; titles and texts are never touched (the heading
  * is drawn in capitals by the style sheet only). One generic medallion for
  * every repère. Mobile: full-width cards; Desktop: two columns of equal row
@@ -35,6 +40,9 @@ export interface TraditionsEpureProps {
   skinVariant: SkinVariant;
   /** `"page"` → title `<h1>`, repères `<h2>`; `"section"` → `<h2>`, `<h3>`. */
   headingLevel?: "page" | "section";
+  /** 13-B.07 — the cultural declination of the memorial's identity; absent:
+   * the universal rubrique, exactly as before. */
+  composition?: TraditionsComposition | null;
 }
 
 function geometryVars(): CSSProperties {
@@ -60,7 +68,12 @@ function Sprig({ kind, className }: { kind: keyof typeof TRADITIONS_EPURE_SPRIGS
   );
 }
 
-export function TraditionsEpure({ traditions, language, headingLevel = "page" }: TraditionsEpureProps) {
+export function TraditionsEpure({ composition, ...props }: TraditionsEpureProps) {
+  if (composition) return <TraditionsCultural {...props} composition={composition} />;
+  return <TraditionsEpureUniversal {...props} />;
+}
+
+function TraditionsEpureUniversal({ traditions, language, headingLevel = "page" }: Omit<TraditionsEpureProps, "composition">) {
   const TitleTag = headingLevel === "section" ? "h2" : "h1";
   const EntryTitleTag = headingLevel === "section" ? "h3" : "h2";
   const entries = traditions.entries;
@@ -113,7 +126,7 @@ export function TraditionsEpure({ traditions, language, headingLevel = "page" }:
                       <span className={styles.underline} aria-hidden="true" />
                     </>
                   )}
-                  <p className={styles.entryBody}>{entry.text}</p>
+                  <TraditionText entry={entry} heading={translate(language, "traditions.v2.title")} language={language} dress={TRADITIONS_EPURE_SHEET_DRESS} className={styles.entryBody} />
                 </div>
               </li>
             ))}

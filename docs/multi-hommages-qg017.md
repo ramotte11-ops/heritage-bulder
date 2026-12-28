@@ -53,7 +53,7 @@ une migration relue, ou désactivable (`NULL`).
      **uniquement dans ce navigateur** : ne fermez pas cette page et n'effacez pas les données du site.
      Publiez ou terminez un hommage depuis votre espace famille. »
    - tout échec de transfert : « … conservé uniquement dans ce navigateur » + **Réessayer** ;
-   - budget de stockage atteint (`HD507`, à mapper dans la chaîne média : aujourd'hui seuls 42501/23514/40001
+   - budget de stockage atteint (`HD507`, à mapper dans la chaîne média : aujourd'hui seuls 42501/23514/HA409
      le sont, `lib/adapters/supabase/media-repository.ts`) : « L'espace photos de l'offre gratuite de votre
      compte est plein. Passez à l'offre complète ou retirez des photos. »
 4. **Espace famille (`/owner`)**, FR/EN/ES : compteur « Hommages gratuits en préparation : n sur 3 » (hommages gratuits

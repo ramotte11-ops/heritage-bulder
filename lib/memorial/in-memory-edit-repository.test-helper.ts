@@ -91,4 +91,12 @@ export class InMemoryEditRepository implements MemorialEditRepository {
   async commitConfiguration(): Promise<void> {
     throw new Error("not used");
   }
+
+  async commitArtisticIdentity(): Promise<void> {
+    throw new Error("not used");
+  }
+
+  async commitArtisticConfirmation(): Promise<{ updatedAt: string; revision: number }> {
+    throw new Error("not used");
+  }
 }

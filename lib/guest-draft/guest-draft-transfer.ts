@@ -1,6 +1,8 @@
+import { acceptsLifeStoryChapters } from "@/lib/memorial/life-story-limit";
 import type { OwnerRepository } from "@/lib/adapters/owner-repository";
 import type { Language } from "@/config/languages";
-import { isCollectionId, type Skin, type SkinVariant } from "@/config/skins";
+import { DEFAULT_COLLECTION, isCollectionId, type Skin, type SkinVariant } from "@/config/skins";
+import { canUseArtisticIdentity } from "@/lib/memorial/artistic-choices";
 import { canUseCollection } from "@/lib/memorial/collection-access";
 import { resolveOwnerForIdentity, type AuthenticatedIdentity } from "@/lib/entitlement/resolve-owner";
 import type { MemorialContent } from "@/types/memorial";
@@ -87,6 +89,8 @@ export interface GuestDraftTransferRepository {
     /** 13-L1 — the collection chosen in the guest draft, or null when none
      * was chosen (V3 drafts: Intemporel, the offer's technical default). */
     skinId: Skin | null;
+    /** 13-B.02 — the universe chosen in the guest draft; null: universal. */
+    artisticUniverse: string | null;
   }): Promise<BeginGuestTransferRow>;
   find(input: { ownerId: string; transferKey: string }): Promise<GuestTransferState | null>;
   recordMedia(input: {
@@ -119,6 +123,12 @@ async function resolveVerifiedOwner(
     return { ok: false, failure: { status: "identity_refused", reason: owner.status } };
   }
   return { ok: true, ownerId: owner.owner.id };
+}
+
+/** 13-B.06 — a browser draft written before the limit may hold a longer
+ * chapter: the family is told, and shortens it itself; nothing is cut. */
+function lifeStoryTooLong(draft: GuestDraftV3): boolean {
+  return !acceptsLifeStoryChapters({}, draft.content);
 }
 
 function validDraft(raw: unknown): GuestDraftV3 | null {
@@ -156,11 +166,13 @@ export type StartGuestTransferResult =
       created: boolean;
     }
   | { status: "active_draft_exists"; memorialId: string | null }
+  | { status: "life_story_too_long" }
   | { status: "refused" };
 
 export type PreviewGuestSaveResult =
   | IdentityFailure
   | ({ status: "preview" } & Exclude<GuestSavePreviewRow, { outcome: "refused" }>)
+  | { status: "life_story_too_long" }
   | { status: "refused" };
 
 /**
@@ -181,6 +193,8 @@ export async function previewGuestDraftSave(
   if (!owner.ok) return owner.failure;
   const row = await deps.transferRepository.preview({ ownerId: owner.ownerId, transferKey: draft.transferKey });
   if (row.outcome === "refused") return { status: "refused" };
+  // `resume` settles it itself: a completed save has nothing left to write.
+  if (row.outcome === "create" && lifeStoryTooLong(draft)) return { status: "life_story_too_long" };
   return { status: "preview", ...row };
 }
 
@@ -202,6 +216,20 @@ export async function startGuestDraftTransfer(
   if (skinId !== null && (!isCollectionId(skinId) || !canUseCollection(skinId, { ownerId: owner.ownerId }))) {
     return { status: "refused" };
   }
+  // 13-B.02 — same rule for the universe: checked by the server, refused
+  // before any write, never replaced by the universal Hero.
+  const artisticUniverse = draft.artisticUniverse ?? null;
+  if (artisticUniverse !== null && !canUseArtisticIdentity(skinId ?? DEFAULT_COLLECTION, artisticUniverse, { ownerId: owner.ownerId })) {
+    return { status: "refused" };
+  }
+
+  // Refused before a new tribute is created; a save already begun resumes.
+  if (
+    lifeStoryTooLong(draft) &&
+    (await deps.transferRepository.find({ ownerId: owner.ownerId, transferKey: draft.transferKey })) === null
+  ) {
+    return { status: "life_story_too_long" };
+  }
 
   const begun = await deps.transferRepository.begin({
     ownerId: owner.ownerId,
@@ -210,6 +238,7 @@ export async function startGuestDraftTransfer(
     skinVariant: initialSkinVariant(draft),
     language: draft.language,
     skinId,
+    artisticUniverse,
   });
   if (begun.outcome === "refused") return { status: "refused" };
   if (begun.outcome === "active_draft_exists") return { status: "active_draft_exists", memorialId: begun.memorialId };
@@ -262,6 +291,7 @@ export type CommitGuestTransferResult =
   | IdentityFailure
   | { status: "completed"; memorialId: string; contentWritten: boolean }
   | { status: "photos_pending"; memorialId: string; pending: PendingGuestPhoto[] }
+  | { status: "life_story_too_long" }
   | { status: "refused" };
 
 export async function commitGuestDraftTransfer(
@@ -280,6 +310,8 @@ export async function commitGuestDraftTransfer(
   if (transfer.status === "completed") {
     return { status: "completed", memorialId: transfer.memorialId, contentWritten: false };
   }
+
+  if (lifeStoryTooLong(draft)) return { status: "life_story_too_long" };
 
   const built = buildTransferredContent(draft, transfer.mediaMap);
   if (!built.ok) {

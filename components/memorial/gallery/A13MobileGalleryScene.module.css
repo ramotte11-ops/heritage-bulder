@@ -427,3 +427,53 @@
 .stage[data-a13-collection="epure"] .extension::after {
   background: linear-gradient(to bottom, rgb(252 250 251 / 0), #fcfafb);
 }
+
+/* 13-B.08 — a cultural stage: its decor is one layer under the scene and its
+ * safety band; the CTA keeps its box and takes the identity's inks. */
+.stage[data-gallery-identity] {
+  position: relative;
+  isolation: isolate;
+}
+
+.stage[data-gallery-identity] .canvas {
+  isolation: auto;
+}
+
+.stage[data-gallery-identity] .ctaBand {
+  background: none;
+}
+
+.stage[data-gallery-identity] .ctaBand::before,
+.stage[data-gallery-identity] .ctaBand::after {
+  content: none;
+}
+
+.stage[data-gallery-identity="intemporel"] .cta,
+.stage[data-gallery-identity="intemporel"] .cta:hover,
+.stage[data-gallery-identity="intemporel"] .cta:active {
+  border-color: var(--gallery-ink);
+  color: var(--gallery-ink);
+  background-color: color-mix(in srgb, var(--gallery-ground) 82%, transparent);
+}
+
+.stage[data-gallery-identity="intemporel"] .cta:hover,
+.stage[data-gallery-identity="intemporel"] .cta:active {
+  background-color: color-mix(in srgb, var(--gallery-ground) 88%, var(--gallery-ink));
+}
+
+.stage[data-gallery-identity="epure"] .cta {
+  border-color: var(--gallery-ink);
+  color: var(--gallery-ground);
+  background-color: var(--gallery-ink);
+}
+
+.stage[data-gallery-identity="epure"] .cta:hover,
+.stage[data-gallery-identity="epure"] .cta:active {
+  border-color: var(--gallery-ink);
+  color: #ffffff;
+  background-color: color-mix(in srgb, var(--gallery-ink) 88%, #ffffff);
+}
+
+.stage[data-gallery-identity] .cta:focus-visible {
+  outline-color: var(--gallery-ink);
+}

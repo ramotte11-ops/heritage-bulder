@@ -75,7 +75,7 @@
 /* Intemporel Dark : nuit chaude, encre crème. */
 .tone-dark .back {
   background: rgba(24, 20, 16, 0.9);
-  color: #f1e5cc;
+  color: var(--secondary-page-ink, #f1e5cc);
   border: 1px solid rgba(241, 229, 204, 0.35);
 }
 
@@ -86,7 +86,7 @@
 /* Épure : ivoire, encre pétrole. */
 .tone-epure .back {
   background: rgba(250, 247, 247, 0.95);
-  color: #12394a;
+  color: var(--secondary-page-ink, #12394a);
   border: 1px solid rgba(18, 57, 74, 0.22);
 }
 
@@ -97,5 +97,16 @@
 @media (prefers-reduced-motion: reduce) {
   .back {
     transition: none;
+  }
+}
+
+/* 13-B.08 — phone, cultural identity: a narrower pill (same 44 px height), so
+ * that the symbol at the head of the decor stays in view. */
+@media (max-width: 480px) {
+  .page[data-secondary-page-dress] .back {
+    gap: 4px;
+    padding-inline: 8px 12px;
+    font-size: 12.5px;
+    letter-spacing: 0;
   }
 }

@@ -108,7 +108,7 @@ begin
   begin
     perform public.finish_scheduled_media_cleanup_v1(memorial,family,photo_claim);
     raise exception 'ambiguous photo cleanup was finalized';
-  exception when serialization_failure then null;
+  exception when sqlstate 'HA409' then null;
   end;
   assert exists (select from public.pending_media_cleanup_claims where id=photo_claim and completed_at is null);
   update public.memorial_drafts set content='{}' where memorial_id=other_memorial;
