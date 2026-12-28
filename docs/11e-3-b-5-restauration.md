@@ -27,11 +27,15 @@ Le projet Supabase restauré ne fournit aucune preuve de fraîcheur pour le regi
 4. Recenser les éventuelles ressources résiduelles. Pour les hommages présents, utiliser les réconciliations existantes. Pour les absents, `inventory` produit un fichier opérateur privé contenant les préfixes Storage et les corrélations Mux du registre. Vérifier l’appartenance et les références partagées avant toute décision. Une campagne sur des fournisseurs réels, leur inventaire tardif et le traitement des cas ambigus restent à valider. Vérifier les accès anonymes, familiaux, API et anciens liens, la préservation des autres familles, la reprise des événements et les droits commerciaux.
 5. Le responsable de reprise atteste ces contrôles et qualifie le registre sur la cible rejouée. Si la cible Supabase change, vérifier que les clients publics et les fonctions pointent vers elle. Reconstruire les ressources publiques qui incorporent l’ancienne URL. Générer le permis signé de l’incident pour la cible, puis l’installer par le canal d’exploitation et lever l’isolement en dernier. Les contrôles opérateur et le permis indépendant gouvernent la réouverture. Aucune commande de réouverture n’est exposée à l’interface administrative.
 
-## Ce que couvrent les sauvegardes (relevé du 27 décembre 2026)
+## Ce que couvrent les sauvegardes (relevé corrigé le 28 décembre 2026)
 
-| Contenu | Emplacement | Sauvegarde automatique | Après une restauration |
+**Supabase B est sur le forfait Free : aucune sauvegarde automatique n'existe.** La seule sauvegarde de la base est celle
+faite à la main avec `scripts/db/sauvegarde-supabase.mjs` (`docs/sauvegarde-manuelle-supabase.md`). La colonne « automatique »
+décrit ce qu'apporterait l'offre Pro.
+
+| Contenu | Emplacement | Sauvegarde automatique (offre Pro seulement) | Après une restauration |
 |---|---|---|---|
-| Textes, réglages, univers, cadrages, versions publiées, messages, gestes | Base Supabase | Quotidienne, sept jours (offre Pro) | Reviennent à l'heure de la sauvegarde. Jusqu'à 24 heures de travail perdues |
+| Textes, réglages, univers, cadrages, versions publiées, messages, gestes | Base Supabase | Quotidienne, sept jours | Reviennent à l'heure de la sauvegarde. Jusqu'à 24 heures de travail perdues |
 | Comptes des familles et connexions | Base Supabase, schéma `auth` | Idem | Reviennent |
 | Droits Premium, dates, cadeaux | Base Supabase **et** journal Netlify Blobs | Idem, plus le journal en continu | Rendus à leur date d'origine, même postérieurs à la sauvegarde |
 | Suppressions définitives | Base **et** registre Netlify Blobs chiffré | Idem, plus le registre en continu | Rejouées : un hommage supprimé ne réapparaît pas |

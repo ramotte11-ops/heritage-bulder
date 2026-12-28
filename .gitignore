@@ -47,3 +47,5 @@ next-env.d.ts
 *.dump
 *.dump.counts
 *.dump.sha256
+*.heritage
+*.non-validee

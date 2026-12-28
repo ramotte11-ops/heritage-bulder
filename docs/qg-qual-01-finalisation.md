@@ -18,7 +18,7 @@ Travaux du 27 décembre sur la branche 13-B, complétés le 28 : décision sur l
 ## 2. Ordre d'intégration
 
 1. Décisions du § 5. Univers acceptés ouverts sur la branche (§ 3), validations, puis une seule demande de fusion.
-2. Supabase : sauvegarde du jour visible, puis `00`, `01`, `99` du dossier `c13-sql-editor`.
+2. Supabase : sauvegarde manuelle validée (`docs/sauvegarde-manuelle-supabase.md`), puis `00`, `01`, `99` du dossier `c13-sql-editor`.
 3. Netlify : **une seule publication**, qui réunit UX-G, 13-A et 13-B. La base d'abord, le code ensuite : l'ancien code
    fonctionne sur la base migrée, l'inverse est faux.
 4. Recette. Restauration répétée sur une copie, dans cet ordre : copie, droits rejoués, identités comparées, retours
@@ -109,7 +109,7 @@ code l'affiche comme un échec d'enregistrement jusqu'à la publication du nouve
 
 | Étape | Qui | Condition pour continuer |
 |---|---|---|
-| Sauvegarde du jour visible dans Supabase | PO | sa date |
+| Sauvegarde manuelle (`docs/sauvegarde-manuelle-supabase.md`), forfait Free | PO | `SAUVEGARDE VALIDÉE` |
 | `00_etat_avant_installation.sql` | PO | aucun `ECHEC` |
 | `01_installation_groupee.sql` | PO | cinq lignes `OK` ; une erreur `STOP` n'a rien modifié |
 | `99_etat_apres_installation.sql` | PO | aucun `ECHEC` |
@@ -122,4 +122,4 @@ base ; l'ancien site l'affiche dans sa collection, sans l'univers, et son carnet
 reçus. Ils réapparaissent avec le nouveau site.
 
 **Si la base elle-même devait revenir en arrière**, sur décision du QG seulement : `R5` puis `R4`, `R3`, `R2`, `R1` du même
-dossier, après retour de l'ancien site. `R4` et `R1` refusent d'effacer un geste culturel ou un univers déjà enregistré.
+dossier, après retour de l'ancien site. Base abîmée : `restaurer`, même fiche. `R4` et `R1` refusent d'effacer un geste culturel ou un univers déjà enregistré.

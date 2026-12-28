@@ -1188,6 +1188,10 @@ application: `service_role` only). Rollback (never automatic):
 
 ## Sauvegardes et restauration
 
+**Base réelle : `scripts/db/sauvegarde-supabase.mjs`** (fichier chiffré, comptes et droits compris, preuve de restauration,
+retour en arrière, Windows) : `docs/sauvegarde-manuelle-supabase.md`. Le script ci-dessous, plus ancien, ne couvre que
+`public`, en clair et sans les droits : base locale seulement.
+
 `scripts/db/backup-supabase.sh` — deux modes, aucun des deux n'écrit dans le
 projet :
 
