@@ -111,6 +111,13 @@ const SERVER_ONLY_MODULES = [
   "lib/admin/technical-watch-stores.ts",
   "lib/admin/technical-watch-runtime.ts",
   "lib/admin/technical-watch-session.ts",
+  // Chef 09, 09-Q: the mails to families, with the provider key and the
+  // families' addresses; the PNG engine and the entry of the sharing pages.
+  "lib/mail/brevo.ts",
+  "lib/mail/family-mail-runtime.ts",
+  "lib/mail/family-mails.ts",
+  "lib/memorial/sharing/tribute-qr-png.ts",
+  "lib/owner/load-shared-tribute.ts",
   // Mission 015B: the audited Admin mutations. The adapter constructs
   // the service-role client's RPC calls; the pure module generates a
   // fresh activation key via node:crypto (lib/entitlement/activation-key.ts)

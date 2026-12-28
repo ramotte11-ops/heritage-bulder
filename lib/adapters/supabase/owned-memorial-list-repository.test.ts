@@ -249,6 +249,39 @@ describe("SupabaseOwnedMemorialListRepository — publicSlug (« Voir mon hommag
   });
 });
 
+describe("SupabaseOwnedMemorialListRepository — 09-Q the permanent address", () => {
+  const SLUG = "abc123def456";
+  const NOW = new Date("2026-12-28T10:00:00Z");
+  const FIRST = "2026-12-20T10:00:00Z";
+  const online = { status: "published", slug: SLUG, access_level: "avis", free_public_until: "2027-02-03T10:00:00Z", first_published_at: FIRST };
+  async function sharingOf(row: object) {
+    const { client } = fakeClient({ data: [{ ...M1, ...row }], error: null });
+    return (await new SupabaseOwnedMemorialListRepository(client, () => NOW).listOwnedMemorials("owner-1"))[0].sharing;
+  }
+
+  it.each([
+    ["online", online, "online"],
+    ["withdrawn by the family", { ...online, voluntarily_withdrawn_at: "2026-12-22T10:00:00Z" }, "private"],
+    ["its period over", { ...online, free_public_until: "2026-12-27T10:00:00Z" }, "ended"],
+    ["withdrawn, then its period over", { ...online, voluntarily_withdrawn_at: "2026-12-22T10:00:00Z", free_public_until: "2026-12-27T10:00:00Z" }, "ended"],
+  ])("%s: the same address", async (_label, row, state) => {
+    expect(await sharingOf(row)).toEqual({ publicSlug: SLUG, state, until: row.free_public_until, premium: false });
+  });
+
+  it("Premium: its own end, whatever remains of the free one", async () => {
+    expect(await sharingOf({ ...online, access_level: "complet", complete_until: "2036-12-20T10:00:00Z", free_public_until: null }))
+      .toEqual({ publicSlug: SLUG, state: "online", until: "2036-12-20T10:00:00Z", premium: true });
+  });
+
+  it.each([
+    ["never published", { ...online, status: "draft", first_published_at: null }],
+    ["an address of another shape", { ...online, slug: "camille-durand" }],
+    ["archived", { ...online, status: "archived" }],
+  ])("%s: no address at all", async (_label, row) => {
+    expect(await sharingOf(row)).toBeUndefined();
+  });
+});
+
 describe("SupabaseOwnedMemorialListRepository — QG 004-B free deadlines reminder", () => {
   const NOW_D = new Date("2026-11-14T10:00:00Z");
   async function deadlinesOf(columns: Record<string, unknown>) {

@@ -6742,6 +6742,9 @@ source "$REPO_ROOT/scripts/db/cultural-gestures-contract.sh"
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"
 
+echo "== 09-Q: first publication mail and family digest (rhythm, unknown outcomes, races, exact rollbacks) =="
+source "$REPO_ROOT/scripts/db/family-mail-contract.sh"
+
 echo "== S2-B: independent Premium journal engine and recovery =="
 (
   # An isolated migrated database avoids collisions with historical fixtures.

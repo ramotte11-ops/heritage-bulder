@@ -156,6 +156,24 @@ describe("tribute visibility controls", () => {
     expect(screen.getByRole("status").textContent).toBe(message);
   });
 
+  it("09-Q: with its address, the same window confirms the return online; the card reloads once it is closed", async () => {
+    const submitAction = vi.fn(async () => "confirmed" as const);
+    render(<TributeCard tribute={{ ...tribute, state: "voluntarily_withdrawn", sharing: { publicSlug: "abc123def456", state: "private", until: null, premium: false } }}
+      photo={null} language="fr" notes={[]} visibility={{ operation: "restore", submitAction }} />);
+    const trigger = screen.getByRole("button", { name: /Gérer l’hommage/ });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("button", { name: "Remettre en ligne" }));
+    await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remettre en ligne" })));
+    const dialog = screen.getByRole("dialog", { name: "Votre hommage est de nouveau accessible à vos proches." });
+    expect(document.activeElement?.textContent).toBe("Votre hommage est de nouveau accessible à vos proches.");
+    expect([...dialog.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual(["/hommage/abc123def456", "/owner/hommages/tribute/partager"]);
+    expect(within(dialog).queryByRole("button", { name: "Remettre en ligne" })).toBeNull();
+    expect(refresh).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Fermer" }));
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("uses the card link as a focus fallback if the refreshed card offers no more actions", async () => {
     const submitAction = vi.fn(async () => "confirmed" as const);
     const { rerender } = render(<TributeCard tribute={tribute} photo={null} language="fr" notes={[]}

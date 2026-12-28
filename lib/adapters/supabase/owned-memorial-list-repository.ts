@@ -110,6 +110,19 @@ function ownerVisibilityOf(row: MemorialListRow, now: Date): OwnedMemorialSummar
   };
 }
 
+/** 09-Q — null until the first publication has given the tribute its address. */
+function sharingOf(row: MemorialListRow, now: Date): OwnedMemorialSummary["sharing"] {
+  if (storedInstant(row.first_published_at) === null || !isPublicSlugShape(row.slug) || row.status === "archived") return undefined;
+  const premium = row.access_level === "complet";
+  const columns = visibilityColumns(row);
+  return {
+    publicSlug: row.slug,
+    state: isMemorialPubliclyVisible(columns, now) ? "online" : isMemorialPublicationEntitled(columns, now) ? "private" : "ended",
+    until: storedInstant(premium ? row.complete_until : row.free_public_until),
+    premium,
+  };
+}
+
 function deletionKindOf(row: MemorialListRow, now: Date): OwnedMemorialSummary["deletion"] {
   if (row.permanently_deleted_at !== null) return undefined;
   if (row.first_published_at === null) {
@@ -202,6 +215,7 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
       const visibility = ownerVisibilityOf(row, now);
       const deletion = deletionKindOf(row, now);
       const premium = premiumOf(row);
+      const sharing = sharingOf(row, now);
       return {
         id: row.id,
         displayName: names.get(row.id) ?? null,
@@ -212,6 +226,7 @@ export class SupabaseOwnedMemorialListRepository implements OwnedMemorialListRep
         ...(premium === null ? {} : { premium }),
         ...(visibility === undefined ? {} : { visibility }),
         ...(deletion === undefined ? {} : { deletion }),
+        ...(sharing === undefined ? {} : { sharing }),
       };
     });
   }

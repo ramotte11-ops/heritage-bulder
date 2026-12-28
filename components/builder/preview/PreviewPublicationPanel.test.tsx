@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { translate } from "@/lib/i18n/translate";
 import type { Language } from "@/config/languages";
@@ -14,6 +14,12 @@ import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
  */
 
 afterEach(cleanup);
+
+// 09-Q — a confirmed publication leads to its own page.
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+beforeEach(() => push.mockClear());
+const CONFIRMATION = "/owner/hommages/memorial-a/publie";
 
 vi.mock("next/font/google", () => ({
   Allura: () => ({ variable: "--font-heritage-contributions-signature-mock", className: "" }),
@@ -175,9 +181,14 @@ describe("PreviewPublicationPanel — confirmation", () => {
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(publish).toHaveBeenCalledExactlyOnceWith(5, DIGEST, [1, 2, 3, 4, 5, 6].map(id));
-    expect(screen.getByRole("button", { name: "Publication en cours…" }).hasAttribute("disabled")).toBe(true);
+    // 09-Q — the panel waits, with nothing left to press or to close.
+    const waiting = screen.getByRole("dialog", { name: "Votre hommage est en cours de publication" });
+    expect(waiting.querySelectorAll("button:not(:disabled), a")).toHaveLength(0);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
     await act(async () => finish("published"));
-    expect(await screen.findByText("Votre hommage est publié.")).toBeTruthy();
+    expect(push).toHaveBeenCalledExactlyOnceWith(CONFIRMATION);
     expect(screen.queryByRole("button", { name: "Publier mon hommage" })).toBeNull();
   });
 
@@ -207,7 +218,7 @@ describe("PreviewPublicationPanel — republication", () => {
     const button = screen.getByRole<HTMLButtonElement>("button", { name: "Publier mes modifications" });
     fireEvent.click(button);
     fireEvent.click(button);
-    expect(button.disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Publier mes modifications" })).toBeNull();
     expect(publish).toHaveBeenCalledExactlyOnceWith(5, DIGEST, undefined, "republish");
     expect(screen.queryByRole("heading", { name: "Votre hommage a été actualisé" })).toBeNull();
     await act(async () => resolve("republished"));
@@ -219,32 +230,22 @@ describe("PreviewPublicationPanel — republication", () => {
     const { publish } = renderPanel({ publication: publication({ readiness: "published", republication: "ready" }), outcome: "failed" });
     const button = screen.getByRole("button", { name: "Publier mes modifications" });
     fireEvent.click(button);
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "La publication n’a pas abouti" })).toBeTruthy();
     publish.mockResolvedValueOnce("republished");
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     fireEvent.click(screen.getByRole("button", { name: "Publier mes modifications" }));
     expect(await screen.findByRole("heading", { name: "Votre hommage a été actualisé" })).toBeTruthy();
   });
 });
 
 describe("PreviewPublicationPanel — outcomes", () => {
-  it("already_published (proved by the server) is shown as published, with the way back", async () => {
-    const { onBackToCreation } = renderPanel({ outcome: "already_published" });
+  it.each(["published", "already_published"] as const)("09-Q — %s leads once to the confirmation page, which reads the database itself", async (outcome) => {
+    const { reload, publish } = renderPanel({ outcome });
     fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
-    expect(await screen.findByText("Votre hommage est déjà publié.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Retour à la création" }));
-    expect(onBackToCreation).toHaveBeenCalledOnce();
-  });
-
-  it("T2-UX UX-10: once published, reads the Preview once for the public address, and keeps the way back", async () => {
-    const { reload, onBackToCreation } = renderPanel({ outcome: "published" });
-    fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
-    expect(await screen.findByText("Votre hommage est publié.")).toBeTruthy();
-    expect(reload).toHaveBeenCalledOnce();
-    expect(screen.getByRole("link", { name: "Retour à mon espace famille" }).getAttribute("href")).toBe("/owner");
-    fireEvent.click(screen.getByRole("button", { name: "Retour à la création" }));
-    expect(onBackToCreation).toHaveBeenCalledOnce();
+    await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith(CONFIRMATION));
+    expect(publish).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("T2-UX UX-10: a published tribute with its address offers « Voir mon hommage » in a new tab and « Copier l’adresse »", () => {
@@ -268,7 +269,6 @@ describe("PreviewPublicationPanel — outcomes", () => {
   it.each([
     ["free_window_closed", "Le délai de publication gratuite est dépassé."],
     ["free_quota_reached", "Vous avez déjà utilisé votre publication gratuite."],
-    ["failed", "La publication n'a pas pu aboutir. Votre brouillon est intact. Réessayez."],
   ] as const)("%s → its message, the draft untouched", async (outcome, message) => {
     renderPanel({ outcome });
     fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
@@ -795,5 +795,97 @@ describe("PreviewPublicationPanel — 05-R2-B in English and Spanish", () => {
     const complete = screen.getByRole("dialog", { name: title });
     expect(complete.textContent).toContain(years);
     expect(complete.textContent).not.toMatch(/publish\.|visibility\.|\{\w+\}/);
+  });
+});
+
+describe("PreviewPublicationPanel — 09-Q, a failure or a lost answer", () => {
+  afterEach(() => vi.useRealTimers());
+
+  function show(options: { publish: () => Promise<PublishFromPreviewOutcome>; reload?: () => Promise<boolean>; republish?: boolean; after?: Partial<PreviewPublication> }) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const before = publication(options.republish ? { readiness: "published", republication: "ready", publicSlug: "abc123def456" } : {});
+    const publish = vi.fn(options.publish);
+    const reload = vi.fn(options.reload ?? (async () => true));
+    const panel = (current: PreviewPublication, language: Language = "fr") => (
+      <PreviewPublicationPanel language={language} publication={current} recap={FREE_RECAP} publish={publish} reload={reload} builderPath="/builder/memorial-a" onBackToCreation={vi.fn()} />
+    );
+    const { rerender } = render(panel(before));
+    openInvitation();
+    if (!options.republish) fireEvent.click(screen.getByRole("button", { name: "Publier mon hommage" }));
+    fireEvent.click(screen.getByRole("button", { name: options.republish ? "Publier mes modifications" : "Confirmer la publication" }));
+    return { publish, reload, databaseSays: (overrides: Partial<PreviewPublication>) => rerender(panel({ ...before, ...overrides })) };
+  }
+  const lost = () => Promise.reject(new Error("network"));
+  /** The answer, then the effect it starts, then its timer. */
+  const settle = async (ms = 0) => {
+    for (const step of [ms, 0, 0]) await act(async () => { await vi.advanceTimersByTimeAsync(step); });
+  };
+
+  it("a lost answer: the database is read three times before anything is called a failure", async () => {
+    const { publish, reload } = show({ publish: lost });
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Nous vérifions la publication" })).toBeTruthy();
+    expect(reload).toHaveBeenCalledTimes(1);
+    await settle(3000);
+    expect(screen.queryByRole("dialog", { name: "La publication n’a pas abouti" })).toBeNull();
+    await settle(3000);
+    expect(screen.getByRole("dialog", { name: "La publication n’a pas abouti" })).toBeTruthy();
+    expect(reload).toHaveBeenCalledTimes(3);
+    expect(publish).toHaveBeenCalledOnce();
+    // « Réessayer » goes back to the recap: publishing again stays an explicit gesture.
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(screen.getByRole("button", { name: "Confirmer la publication" })).toBeTruthy();
+    expect(publish).toHaveBeenCalledOnce();
+  });
+
+  it("a lost answer to a publication that did happen leads to the confirmation, without a second one", async () => {
+    const { publish, databaseSays } = show({ publish: lost });
+    await settle();
+    databaseSays({ readiness: "published", publicSlug: "abc123def456" });
+    await settle();
+    expect(push).toHaveBeenCalledExactlyOnceWith(CONFIRMATION);
+    expect(publish).toHaveBeenCalledOnce();
+  });
+
+  it("offline: says so, never « failed », and reads again when the connection is back", async () => {
+    const { reload } = show({ publish: lost, reload: async () => false });
+    await settle(20_000);
+    expect(screen.getByRole("dialog", { name: "Nous vérifions la publication" })).toBeTruthy();
+    expect(reload).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Vérifier maintenant" }));
+    await settle();
+    expect(reload).toHaveBeenCalledTimes(2);
+    fireEvent(window, new Event("online"));
+    await settle();
+    expect(reload).toHaveBeenCalledTimes(3);
+  });
+
+  it("a refusal said by the server is checked once, then announced", async () => {
+    const { reload } = show({ publish: async () => "failed" });
+    await settle();
+    await settle();
+    expect(screen.getByRole("dialog", { name: "La publication n’a pas abouti" }).textContent).toContain("Rien n’a été publié");
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("the changes of a published tribute: a lost answer is settled by the database too", async () => {
+    const { databaseSays } = show({ publish: lost, republish: true });
+    await settle();
+    databaseSays({ republication: "unchanged" });
+    await settle();
+    expect(screen.getByRole("dialog", { name: "Votre hommage a été actualisé" })).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("changes published: a light confirmation, the same address, nothing to publish again", async () => {
+    show({ publish: async () => "republished", republish: true });
+    await settle();
+    const dialog = screen.getByRole("dialog", { name: "Votre hommage a été actualisé" });
+    expect([...dialog.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+      "/hommage/abc123def456", "/owner/hommages/memorial-a/partager", "/owner",
+    ]);
+    expect(dialog.textContent).toContain("Son adresse et son QR code");
+    expect(screen.queryByRole("button", { name: /Publier/ })).toBeNull();
+    expect(push).not.toHaveBeenCalled();
   });
 });
