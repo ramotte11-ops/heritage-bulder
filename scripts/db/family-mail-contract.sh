@@ -156,4 +156,19 @@ done
 for pid in "${q9_pids[@]}"; do wait "$pid"; done
 check "09-Q: six simultaneous passes, one digest" "1" "$(cat "$PGDATA_DIR"/q9d-[1-6] | grep -c '^1$')"
 check "09-Q: the journals forget after 90 days" "0|0" "$(q9_digests '2027-07-01 18:07+02' >/dev/null; $DB -t -A -c "select (select count(*) from contributions_digest_log where digest_day < '2027-04-02') || '|' || (select count(*) from publication_confirmation_mails);")"
+
+echo "-- 09-Q.5 the founder's two scripts: stop, start --"
+q9_op() { $DB -t -A -f "$REPO_ROOT/supabase/operations/chef09_courriels_familles_$1.sql" | cut -d'|' -f1; }
+q9_now() { svc "select count(*) from claim_publication_confirmations_v1(now(), (select m.id from memorials m join owners o on o.id = m.owner_id where split_part(o.email,'@',1) = '$1'), 1);"; }
+q9_new() { local m; m=$(q9_family "$1"); $DB -c "update memorials set first_published_at=now() where id='${m#*|}';" >/dev/null; }
+q9_gift "${Q9_EMPTY#*|}" '2027-07-02 09:00+02'
+check "09-Q: stopped: what was waiting stays, nothing leaves" "q9-empty|ARRÊTÉS|-|ARRÊTÉS" \
+  "$($DB -t -A -c "begin; select split_part(email,'@',1) from claim_family_digests_v1('2027-07-02 18:07+02', 100); rollback;")|$(q9_op arreter)|$(q9_digests '2027-07-02 18:07+02')|$(q9_op arreter)"
+q9_new q9-while-stopped
+check "09-Q: published while stopped: no mail, neither then nor after the start" "0|DÉMARRÉS|0" \
+  "$(q9_now q9-while-stopped)|$(q9_op demarrer)|$(q9_now q9-while-stopped)"
+Q9_SINCE=$($DB -t -A -c "select confirmations_from || '|' || digests_from from family_mail_settings;")
+q9_new q9-restarted
+check "09-Q: published right after the start: one mail, without waiting for a pass; starting again keeps the date" "1|DÉMARRÉS|same" \
+  "$(q9_now q9-restarted)|$(q9_op demarrer)|$([ "$Q9_SINCE" = "$($DB -t -A -c "select confirmations_from || '|' || digests_from from family_mail_settings;")" ] && echo same)"
 DB="$Q9_MAIN_DB"

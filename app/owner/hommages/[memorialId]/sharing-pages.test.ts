@@ -24,7 +24,10 @@ const { default: SharePage } = await import("./partager/page");
 const { default: NotificationsPage } = await import("@/app/owner/notifications/page");
 const { saveNotificationRhythmAction } = await import("@/app/owner/notifications/actions");
 const { getHeritageActor } = await import("@/lib/auth/heritage-session");
-const { default: TributeNotFound } = await import("@/app/hommage/[slug]/not-found");
+const { UnavailablePage } = await import("@/components/unavailable/UnavailablePage");
+const { default: FamilyPageNotFound } = await import("@/app/owner/not-found");
+const { default: UnknownFamilyPage } = await import("@/app/owner/[...inconnu]/page");
+const { default: WorkshopNotFound } = await import("@/app/builder/[memorialId]/not-found");
 const { sanitizeReturnPath } = await import("@/lib/auth/return-path");
 
 let accepted = "";
@@ -152,9 +155,30 @@ describe("09-Q — a tribute that does not answer", () => {
   it.each([["", "fr"], ["de-DE,es;q=0.8", "es"], ["en-GB,en;q=0.9", "en"], ["de", "fr"]])("speaks the visitor's language (%s)", async (header, language) => {
     accepted = header;
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const html = renderToStaticMarkup(await TributeNotFound());
+    const html = renderToStaticMarkup(await UnavailablePage({ kind: "gone" }));
     expect(html).toContain(`lang="${language}"`);
     expect(html).toContain('href="/owner"');
     expect(html).not.toMatch(/premium|€|expir|retir|supprim|withdraw|delete/i);
+  });
+
+  it.each([
+    ["en-GB,en;q=0.9", "en", "This page is not available.", "Back to my family space"],
+    ["es", "es", "Esta página no está accesible.", "Volver a mi espacio familiar"],
+    ["fr-FR", "fr", "Cette page n’est pas accessible.", "Revenir à mon espace famille"],
+  ])("in the family space too, with the way back (%s)", async (header, language, title, back) => {
+    accepted = header;
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const html = renderToStaticMarkup(await UnavailablePage({ kind: "lost" }));
+    expect(html).toContain(`lang="${language}"`);
+    expect(html).toContain(`${title}</h1>`);
+    expect(html).toMatch(new RegExp(`href="/owner"[^>]*>${back}</a>`));
+    expect(html).not.toMatch(/404|supprim|autre famille|delete|another family|elimin/i);
+    expect(loadFamilySpace).not.toHaveBeenCalled();
+  });
+
+  it("the workshop and any mistyped address of the space give that same page", () => {
+    expect(WorkshopNotFound).toBe(FamilyPageNotFound);
+    expect(FamilyPageNotFound()).toMatchObject({ type: UnavailablePage, props: { kind: "lost" } });
+    expect(UnknownFamilyPage).toThrow("NOT_FOUND");
   });
 });

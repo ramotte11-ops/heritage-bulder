@@ -23,7 +23,7 @@ export interface FamilyMailDeps {
   now: () => Date;
 }
 
-/** Kept for the sign-in codes, which leave from the same account: they always come first. */
+/** Kept for the sign-in codes, which leave from the same account: they always come first. Unknown credits count as none. */
 export const SIGN_IN_RESERVE = 100;
 const BATCH = 10;
 /** No new batch after this: a scheduled pass is cut fifteen seconds after its start. */
@@ -97,21 +97,20 @@ export interface FamilyMailPass {
 }
 
 /**
- * One scheduled pass. Confirmations first. Nothing is even reserved for a
- * digest while the account is low, or while nobody can tell: it waits for a
- * later pass, or for the next day.
+ * One scheduled pass. Confirmations first. Nothing is even reserved while the
+ * account is low, or while nobody can tell: it waits for a later pass.
  */
 export async function runFamilyMailPass(deps: FamilyMailDeps): Promise<FamilyMailPass> {
   const startedAt = deps.now().getTime();
   const credits = await deps.credits();
-  let room = credits === null ? null : Math.max(0, credits - SIGN_IN_RESERVE);
+  let room = Math.max(0, (credits ?? 0) - SIGN_IN_RESERVE);
   let failed = false;
 
   let confirmations: FamilyMailPass["confirmations"] = "deferred";
-  if (room !== 0) {
+  if (room > 0) {
     try {
-      confirmations = await sendConfirmations(deps, null, Math.min(BATCH, room ?? BATCH));
-      if (room !== null) room = Math.max(0, room - confirmations.sent - confirmations.unknown);
+      confirmations = await sendConfirmations(deps, null, Math.min(BATCH, room));
+      room = Math.max(0, room - confirmations.sent - confirmations.unknown);
       if (confirmations.stopped) room = 0;
     } catch (error) {
       failed = true;
@@ -121,8 +120,8 @@ export async function runFamilyMailPass(deps: FamilyMailDeps): Promise<FamilyMai
 
   let digests: FamilyMailPass["digests"] = "deferred";
   try {
-    while (room !== null && room > 0 && deps.now().getTime() - startedAt < LAST_BATCH_MS) {
-      const size: number = Math.min(BATCH, room);
+    while (room > 0 && deps.now().getTime() - startedAt < LAST_BATCH_MS) {
+      const size = Math.min(BATCH, room);
       const batch = await sendDigests(deps, size);
       const before: MailCount = digests === "deferred" ? { sent: 0, refused: 0, unknown: 0, stopped: false } : digests;
       digests = {
@@ -170,8 +169,7 @@ export async function confirmPublicationByMail(memorialId: string, env: NodeJS.P
     const setting = readFamilyMail(env);
     if (setting.status !== "ready" || !heritageTrafficAllowed(env)) return;
     const deps = liveDeps(setting.config);
-    const credits = await deps.credits();
-    if (credits !== null && credits <= SIGN_IN_RESERVE) return;
+    if (((await deps.credits()) ?? 0) <= SIGN_IN_RESERVE) return;
     await sendConfirmations(deps, memorialId, 1);
   } catch (error) {
     console.error("family-mail after publication:", error instanceof Error ? error.message : "unknown");

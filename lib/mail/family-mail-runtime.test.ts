@@ -71,10 +71,10 @@ describe("09-Q — one scheduled pass", () => {
     expect(waiting.claim_family_digests_v1).toHaveLength(6);
   });
 
-  it("an unknown quota defers the digests, not the confirmations", async () => {
+  it("an unknown quota defers everything: nobody can tell what is left for the sign-in codes", async () => {
     const { deps, rpc } = world({ credits: null, confirmations: 1, digests: 5 });
-    await expect(runFamilyMailPass(deps)).resolves.toMatchObject({ confirmations: { sent: 1 }, digests: "deferred" });
-    expect(claimed(rpc, "claim_family_digests_v1")).toBe(0);
+    await expect(runFamilyMailPass(deps)).resolves.toEqual({ confirmations: "deferred", digests: "deferred", failed: false });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("an account that refuses stops the pass", async () => {
@@ -128,6 +128,16 @@ describe("09-Q — the switch", () => {
     expect(doFetch).toHaveBeenCalledTimes(2);
     rpc.mockRejectedValueOnce(new Error("down"));
     await expect(confirmPublicationByMail(uuid(0), ON)).resolves.toBeUndefined();
+  });
+
+  it.each([[SIGN_IN_RESERVE], [null]])("after a publication, credits at %s: left to a later pass", async (credits) => {
+    const { rpc } = world({ confirmations: 1 });
+    createServiceRoleSupabaseClient.mockReturnValue({ rpc });
+    const doFetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      credits === null ? new Response("", { status: 503 }) : new Response(JSON.stringify({ plan: [{ type: "free", creditsType: "sendLimit", credits }] })));
+    await confirmPublicationByMail(uuid(0), ON);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(doFetch).toHaveBeenCalledOnce();
   });
 
   it("runs in production only, every ten minutes so that a same-key retry always finds its moment", async () => {
