@@ -17,6 +17,8 @@ import { OfferChoice, formatOfferPrice } from "./publication/OfferChoice";
 
 afterEach(cleanup);
 
+// 09-Q — the confirmation page the panel leads to.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/font/google", () => ({
   Allura: () => ({ variable: "--font-heritage-contributions-signature-mock", className: "" }),
   Cormorant_Garamond: () => ({ variable: "--font-heritage-hero-serif-mock", className: "" }),

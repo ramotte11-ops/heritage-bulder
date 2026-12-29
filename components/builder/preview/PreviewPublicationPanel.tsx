@@ -9,11 +9,14 @@ import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/fa
 import { WaitingLink } from "../WaitingLink";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { FAMILY_SPACE_PATH } from "@/lib/builder/family-space";
+import { memorialIdOfBuilderPath, publishedPath } from "@/lib/owner/sharing-paths";
 import { heroPhotoPath } from "./hero-photo-path";
 import { PublicationRecap } from "./PublicationRecap";
 import { OfferChoice } from "./publication/OfferChoice";
+import { OpenConfirmation, PublicationFailed, PublicationUnsure, RepublishedActions } from "./publication/PublicationAnswers";
 import { PublishedActions } from "./publication/PublishedActions";
 import { FloatingInvitation } from "./publication/FloatingInvitation";
+import { usePublicationDoubt } from "./publication/use-publication-doubt";
 import { useInvitation } from "./publication/use-invitation";
 import { OpenGlyph, PublicationStage, Seal } from "./publication/publication-parts";
 import styles from "./publication/publication.module.css";
@@ -47,6 +50,11 @@ const EmailVerificationStep = lazy(() =>
  * - B, the address check, appears in the same stage only when the server
  *   refuses for an unverified address; once proven, publishing stays the
  *   family's own click.
+ * - 09-Q: a first publication leads to its own page
+ *   (/owner/hommages/{id}/publie), which reads the database again. While the
+ *   server works the panel waits; an answer that never came, or a failure, is
+ *   first checked against the database: « n'a pas abouti » is only said of a
+ *   tribute that is really not published.
  * Display only: nothing here decides what is published.
  */
 
@@ -85,7 +93,6 @@ const ERROR_KEYS = {
   free_quota_reached: "publish.quotaReached",
   signed_out: "publish.signedOut",
   access_refused: "publish.accessRefused",
-  failed: "publish.failed",
 } as const;
 
 type StageMode = "offer" | "recap" | "verify" | "ready";
@@ -129,7 +136,10 @@ export function PreviewPublicationPanel({
   const checkoutInFlight = useRef(false);
   const [reloading, setReloading] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
-  const [outcome, setOutcome] = useState<PublishFromPreviewOutcome | null>(null);
+  const [answered, setOutcome] = useState<PublishFromPreviewOutcome | null>(null);
+  const doubt = usePublicationDoubt(publication, reload);
+  // What the database says prevails over an answer that was lost.
+  const outcome = doubt.settled ?? answered;
   const [justVerified, setJustVerified] = useState(false);
   // QG 004-B — the proof is recorded: the stage says so, publishing stays the family's click.
   const verified = useCallback(() => {
@@ -204,6 +214,61 @@ export function PreviewPublicationPanel({
     />
   );
 
+  const answer = (props: Pick<ComponentProps<typeof FloatingInvitation>, "state" | "title" | "lede" | "children"> & { locked?: boolean; onClose?: () => void }) => (
+    <FloatingInvitation
+      locked
+      onClose={() => {}}
+      {...props}
+      language={language}
+      ambiance={recap.ambiance}
+      end={end}
+      arrival="quick"
+      pill={false}
+      proposes={false}
+      review={false}
+      onOpen={show}
+    />
+  );
+
+  // « Votre hommage est en cours de publication »: nothing to close, nothing to press twice.
+  const memorialId = memorialIdOfBuilderPath(builderPath);
+  const confirmed = memorialId !== null && (outcome === "published" || outcome === "already_published");
+  if (pending || confirmed) {
+    return answer({
+      state: "waiting",
+      title: t("publish.waitTitle"),
+      lede: t("publish.waitText"),
+      children: (
+        <>
+          <p className={styles.status}>
+            <PendingActionLabel pending pendingLabel={t("common.pleaseWait")}>{null}</PendingActionLabel>
+          </p>
+          {confirmed && <OpenConfirmation href={publishedPath(memorialId)} />}
+        </>
+      ),
+    });
+  }
+
+  if (doubt.state !== null) {
+    const failed = doubt.state === "failed";
+    const leave = () => {
+      doubt.clear();
+      dismiss();
+    };
+    return answer({
+      state: failed ? "failed" : "unsure",
+      title: t(failed ? "publish.failTitle" : "publish.unsureTitle"),
+      lede: t(failed ? "publish.failText" : "publish.unsureText"),
+      locked: false,
+      onClose: leave,
+      children: failed ? (
+        <PublicationFailed language={language} onRetry={doubt.operation === "republish" ? () => { doubt.clear(); show(); } : () => { doubt.clear(); openStage(); }} />
+      ) : (
+        <PublicationUnsure language={language} checking={doubt.state === "checking"} onCheck={doubt.check} />
+      ),
+    });
+  }
+
   if (published) {
     return invitation({
       state: "done",
@@ -260,7 +325,7 @@ export function PreviewPublicationPanel({
     if (inFlight.current || busy) return;
     inFlight.current = true;
     setPending(true);
-    let result: PublishFromPreviewOutcome;
+    let result: PublishFromPreviewOutcome | "unanswered";
     try {
       const selected = selection === undefined ? undefined : [...selection];
       result = operation === "republish"
@@ -270,10 +335,18 @@ export function PreviewPublicationPanel({
         await reload(selection === undefined ? undefined : [...selection]);
       }
     } catch {
-      result = "failed";
+      result = "unanswered";
     }
     inFlight.current = false;
     setPending(false);
+    // 09-Q — the tribute may be published all the same: the database is asked, never the family.
+    if (result === "failed" || result === "unanswered") {
+      setOutcome(null);
+      setCameToPublish(false);
+      setStage(null);
+      doubt.raise(operation, result === "unanswered");
+      return;
+    }
     setOutcome(result);
     if (result !== "email_unverified") setCameToPublish(false);
     // The answer to the family's own gesture, said at once.
@@ -281,7 +354,7 @@ export function PreviewPublicationPanel({
     // T2-UX (UX-10) — one read of the Preview, to learn the public address
     // the database has just given the tribute. Read only; if it fails the
     // success screen keeps its other ways out.
-    if ((result === "published" || result === "already_published") && publication.publicSlug === undefined) {
+    if (memorialId === null && (result === "published" || result === "already_published") && publication.publicSlug === undefined) {
       const selected = selection === undefined ? undefined : [...selection];
       void Promise.resolve()
         .then(() => reload(selected))
@@ -468,7 +541,7 @@ export function PreviewPublicationPanel({
       state: changed && !done ? "publishable" : "done",
       title: t(done ? "republish.doneTitle" : changed ? "republish.changedTitle" : "republish.currentTitle"),
       lede: t(done ? "republish.doneText" : changed ? "republish.changedText" : "republish.currentText"),
-      review: !verification,
+      review: !verification && !done,
       children: (
         <>
           {!done && notice !== null && <p role="status" className={styles.notice}>{t(notice)}</p>}
@@ -481,16 +554,16 @@ export function PreviewPublicationPanel({
               <EmailVerificationStep language={language} onVerified={republicationVerified} accountEmail={publication.accountEmail} />
             </Suspense>
           )}
+          {done && <RepublishedActions language={language} publicSlug={publication.publicSlug ?? null} memorialId={memorialId} />}
           {changed && !done && !verification && (
             <button
               type="button"
               className={styles.primary}
               disabled={busy}
-              aria-busy={pending || undefined}
               onClick={() => void confirm("republish")}
               data-republication-confirm=""
             >
-              <PendingActionLabel pending={pending} pendingLabel={t("publish.pending")}>{t("republish.cta")}</PendingActionLabel>
+              {t("republish.cta")}
             </button>
           )}
         </>
@@ -505,9 +578,6 @@ export function PreviewPublicationPanel({
       </p>
     ) : undefined;
 
-  const confirmLabel = (
-    <PendingActionLabel pending={pending} pendingLabel={t("publish.pending")}>{t("publish.confirm")}</PendingActionLabel>
-  );
   const cancelButton = (
     <button type="button" className={styles.ghost} disabled={pending || checkoutPending} onClick={closeStage}>
       {t(cameToPublish ? "common.back" : "publish.cancel")}
@@ -565,11 +635,10 @@ export function PreviewPublicationPanel({
                 type="button"
                 className={styles.primary}
                 disabled={busy}
-                aria-busy={pending || undefined}
                 onClick={() => void confirm()}
                 data-publication-confirm=""
               >
-                {confirmLabel}
+                {t("publish.confirm")}
               </button>
             </div>
           </>
@@ -641,11 +710,10 @@ export function PreviewPublicationPanel({
                   type="button"
                   className={styles.primary}
                   disabled={busy}
-                  aria-busy={pending || undefined}
                   onClick={() => void confirm()}
                   data-publication-confirm=""
                 >
-                  {confirmLabel}
+                  {t("publish.confirm")}
                 </button>
               </div>
             </div>

@@ -1,0 +1,41 @@
+/* 09-Q — l'hommage n'est pas accessible. Rôles et composants du Design System 13-A. */
+.gone {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  min-height: 100dvh;
+  padding: 2rem 1.5rem;
+  background: var(--heritage-surface-page);
+  color: var(--heritage-text-primary);
+  font-family: var(--heritage-font-family-sans);
+  text-align: center;
+}
+
+.brand {
+  margin-bottom: 1.5rem;
+}
+
+.title {
+  composes: title from "../../../components/builder/ui.module.css";
+}
+
+.title.title {
+  text-wrap: balance;
+}
+
+.text {
+  composes: subtitle from "../../../components/builder/ui.module.css";
+}
+
+.text.text {
+  max-width: 24rem;
+}
+
+.owner {
+  composes: link from "../../../components/builder/ui.module.css";
+}
+
+.owner.owner {
+  margin-top: 1.5rem;
+}

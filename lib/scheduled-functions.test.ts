@@ -47,8 +47,8 @@ async function load(name: string) {
 describe("scheduled functions, as Netlify publishes them", async () => {
   const names = (await readdir(functions)).filter((name) => name.endsWith(".mts")).sort();
 
-  it("are the three known ones: any other file there would be published too", async () => {
-    expect(await readdir(functions).then((all) => all.sort())).toEqual(["commerce-reconcile.mts", "media-sweep.mts", "technical-watch.mts"]);
+  it("are the four known ones: any other file there would be published too", async () => {
+    expect(await readdir(functions).then((all) => all.sort())).toEqual(["commerce-reconcile.mts", "family-mail.mts", "media-sweep.mts", "technical-watch.mts"]);
   });
 
   it.each(names)("%s loads in Node alone, without Next.js, and stays inert outside production", async (name) => {

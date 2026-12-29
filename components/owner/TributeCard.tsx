@@ -9,6 +9,7 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import type { FamilyTribute, FamilyTributeState } from "@/lib/owner/family-space";
 import type { FamilyTributePhoto } from "@/lib/owner/load-tribute-photos";
 import type { FamilyCommercePresentation, FamilyCommerceStatus } from "@/lib/commerce/family/family-commerce-types";
+import { sharePath } from "@/lib/owner/sharing-paths";
 import { ArrowIcon, CheckIcon, PencilIcon, UserIcon } from "./FamilyIcons";
 import { TributeVisibilityMenu, type TributeVisibilityControl } from "./TributeVisibilityMenu";
 import type { TributeDeletionControl } from "./TributeDeletionDialog";
@@ -93,7 +94,8 @@ export function TributeCard({
   return (
     <article className={styles.card} data-tribute={tribute.id} data-tribute-state={tribute.state}>
       {((visibility && canManageVisibility) || deletion) &&
-        <TributeVisibilityMenu control={canManageVisibility ? visibility : undefined} deletion={deletion} language={language} name={name} />}
+        <TributeVisibilityMenu control={canManageVisibility ? visibility : undefined} deletion={deletion} language={language} name={name}
+          restoredLinks={tribute.sharing && { view: `/hommage/${encodeURIComponent(tribute.sharing.publicSlug)}`, share: sharePath(tribute.id) }} />}
       <div className={styles.print}>
         <div className={styles.printPaper}>
           <div className={styles.window}>
@@ -193,6 +195,11 @@ export function TributeCard({
               <ArrowIcon className={styles.pillIcon} />
             </Link>
           )}
+          {published ? (
+            <Link href={sharePath(tribute.id)} className={styles.textLink} data-tribute-share="">
+              {translate(language, "sharePage.title")}
+            </Link>
+          ) : null}
           {commerce?.canStart ? (
             <Link
               href={`/owner/hommages/${encodeURIComponent(tribute.id)}/hommage-complet`}

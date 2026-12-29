@@ -47,6 +47,19 @@ export interface OwnedMemorialSummary {
    * real stored end (`complete_until`), `null` if unreadable. Never used for
    * any decision: every server-side right check stays where it is. */
   premium?: { startsAtPublication: boolean; until: string | null } | null;
+  /** 09-Q — once published: the permanent address, kept while the tribute is
+   * private or its period over. Shown to its own family only; `publicSlug`
+   * above remains the only sign that the public page answers. */
+  sharing?: TributeSharing;
+}
+
+export interface TributeSharing {
+  publicSlug: string;
+  state: "online" | "private" | "ended";
+  /** The stored end of the publication period; `null` when there is none. */
+  until: string | null;
+  /** Read from `access_level`: also decides, server-side, who receives the SVG. */
+  premium: boolean;
 }
 
 export interface OwnedMemorialListRepository {

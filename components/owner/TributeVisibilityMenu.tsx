@@ -1,11 +1,14 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import { familyManagementText, TributeDeletionDialog, type TributeDeletionControl, type TributeDeletionDialogHandle } from "./TributeDeletionDialog";
+import { CheckIcon, ShareIcon } from "./FamilyIcons";
 import styles from "./FamilySpace.module.css";
+import sharing from "./sharing/TributeSharing.module.css";
 
 export type TributeVisibilityControl = {
   operation: "withdraw" | "restore";
@@ -17,10 +20,13 @@ export function TributeVisibilityMenu({
   name,
   control,
   deletion,
+  restoredLinks,
 }: {
   language: Language;
   name: string;
   control?: TributeVisibilityControl;
+  /** 09-Q — where « Voir l'hommage » and « Partager » lead once back online. */
+  restoredLinks?: { view: string; share: string };
   deletion?: TributeDeletionControl;
 }) {
   const router = useRouter();
@@ -36,6 +42,9 @@ export function TributeVisibilityMenu({
   const [error, setError] = useState<"expired" | "unavailable" | null>(null);
   const pending = submitting || refreshing;
   const restore = control?.operation === "restore";
+  // 09-Q — back online: the same window confirms it, and the card reloads once it is closed.
+  const [restored, setRestored] = useState(false);
+  const restoredTitle = useRef<HTMLHeadingElement>(null);
   const [success, setSuccess] = useState<TributeVisibilityControl["operation"] | null>(null);
   const action = translate(language, restore ? "owner.restoreAction" : "owner.withdrawAction");
   const confirm = translate(language, restore ? "owner.restoreAction" : "owner.withdrawConfirm");
@@ -51,6 +60,18 @@ export function TributeVisibilityMenu({
     });
   }, []);
 
+  useEffect(() => {
+    if (restored) restoredTitle.current?.focus();
+  }, [restored]);
+
+  function closed() {
+    trigger.current?.focus();
+    if (!restored) return;
+    setRestored(false);
+    setSuccess("restore");
+    refresh(() => router.refresh());
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!control || inFlight.current || pending) return;
@@ -61,6 +82,10 @@ export function TributeVisibilityMenu({
       const result = await control.submitAction();
       if (result === "confirmed") {
         refreshedCard.current = trigger.current?.closest("article") ?? null;
+        if (control.operation === "restore" && restoredLinks) {
+          setRestored(true);
+          return;
+        }
         setSuccess(control.operation);
         dialog.current?.close();
         trigger.current?.focus();
@@ -132,10 +157,20 @@ export function TributeVisibilityMenu({
         className={styles.visibilityDialog}
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-text`}
+        data-tribute-restored={restored || undefined}
         onCancel={(event) => { if (inFlight.current) event.preventDefault(); }}
-        onClose={() => trigger.current?.focus()}
+        onClose={closed}
       >
-        <form className={styles.visibilityDialogContent} onSubmit={(event) => void submit(event)} aria-busy={pending || undefined}>
+        {restored && restoredLinks ? <div className={sharing.restored}>
+          <p className={sharing.status}><CheckIcon />{translate(language, "published.status")}</p>
+          <h3 id={`${id}-title`} ref={restoredTitle} tabIndex={-1}>{translate(language, "restored.title")}</h3>
+          <p id={`${id}-text`} className={sharing.cardText}>{translate(language, "restored.text")}</p>
+          <Link href={restoredLinks.view} prefetch={false} className={sharing.primary}>{translate(language, "published.view")}</Link>
+          <div className={sharing.pair}>
+            <Link href={restoredLinks.share} className={sharing.way}><ShareIcon />{translate(language, "share.native")}</Link>
+            <button type="button" className={sharing.way} onClick={() => dialog.current?.close()}>{translate(language, "restored.close")}</button>
+          </div>
+        </div> : <form className={styles.visibilityDialogContent} onSubmit={(event) => void submit(event)} aria-busy={pending || undefined}>
           <h3 id={`${id}-title`}>{translate(language, restore ? "owner.restoreTitle" : "owner.withdrawTitle")}</h3>
           <div id={`${id}-text`}>
             <p>{translate(language, restore ? "owner.restoreText" : "owner.withdrawText")}</p>
@@ -150,7 +185,7 @@ export function TributeVisibilityMenu({
               {pending ? translate(language, "owner.visibilityPending") : confirm}
             </button>
           </div>
-        </form>
+        </form>}
       </dialog>}
       {deletion && <TributeDeletionDialog control={deletion} name={name} language={language} ref={deletionDialog}
         returnFocus={() => trigger.current?.focus()} />}

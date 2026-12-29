@@ -4,6 +4,7 @@ import { signOut } from "@/app/auth/actions";
 import { inter, playfairDisplay } from "@/components/builder/fonts";
 import type { Language } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
+import { NOTIFICATIONS_PATH } from "@/lib/owner/sharing-paths";
 import { ChevronIcon, UserIcon } from "./FamilyIcons";
 import { SignOutSubmit } from "./SignOutSubmit";
 import styles from "./FamilySpace.module.css";
@@ -15,8 +16,8 @@ import styles from "./FamilySpace.module.css";
  * la page qui l'utilise a déjà résolu la session.
  *
  * « Mon compte » est un `<details>` natif : il s'ouvre sans JavaScript et
- * ne contient que l'adresse du compte et la déconnexion existante
- * (`signOut`, inchangée).
+ * ne contient que l'adresse du compte, « Mes notifications » et la
+ * déconnexion existante (`signOut`, inchangée).
  */
 export function FamilyShell({
   language,
@@ -28,7 +29,8 @@ export function FamilyShell({
 }: {
   language: Language;
   email: string | null;
-  title: string;
+  /** Absent when the page draws its own (la page de confirmation, 09-Q). */
+  title?: string;
   subtitle?: string | null;
   /** Where the logo leads: the dashboard itself. */
   homeHref: string;
@@ -52,6 +54,9 @@ export function FamilyShell({
               </summary>
               <div className={styles.accountPanel}>
                 <p className={styles.accountEmail}>{email}</p>
+                <Link href={NOTIFICATIONS_PATH} className={styles.signOut} data-family-notifications="">
+                  {translate(language, "notifications.title")}
+                </Link>
                 <form action={signOut}>
                   <SignOutSubmit
                     className={styles.signOut}
@@ -64,7 +69,7 @@ export function FamilyShell({
           ) : null}
         </header>
 
-        <h1 className={styles.title}>{title}</h1>
+        {title ? <h1 className={styles.title}>{title}</h1> : null}
         {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
 
         {children}

@@ -2034,3 +2034,39 @@ a.primary {
 :global([data-heritage-builder]) .surface .cardCount {
   white-space: nowrap;
 }
+
+/* --- 09-Q — ce que le serveur a répondu ------------------------------- */
+
+.answers {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.answers .primary,
+.answers .ghost {
+  width: 100%;
+  text-decoration: none;
+}
+
+.ghostLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.ghostIcon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.sameAddress {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}

@@ -66,6 +66,57 @@ export function CheckIcon({ className }: IconProps) {
   );
 }
 
+export function ShareIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 14.5V4M8 7.5l4-4 4 4M7 11.500H5.500v8.500h13v-8.500H17" />
+    </Icon>
+  );
+}
+
+export function CopyIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="9" y="9" width="10.5" height="10.5" rx="2" />
+      <path d="M15 9V6.500a2 2 0 0 0-2-2H6.500a2 2 0 0 0-2 2V13a2 2 0 0 0 2 2H9" />
+    </Icon>
+  );
+}
+
+export function ChatIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4.5 19.500l1.2-3.800A7.8 7.8 0 1 1 8.6 18.400l-4.1 1.100z" />
+    </Icon>
+  );
+}
+
+export function MailIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="M4 7l8 6 8-6" />
+    </Icon>
+  );
+}
+
+export function DownloadIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.500M5 19.500h14" />
+    </Icon>
+  );
+}
+
+export function CalendarIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <rect x="4" y="5.5" width="16" height="14.5" rx="2" />
+      <path d="M4 10h16M8.5 3.500v4M15.5 3.500v4" />
+    </Icon>
+  );
+}
+
 export function UserIcon({ className }: IconProps) {
   return (
     <Icon className={className}>

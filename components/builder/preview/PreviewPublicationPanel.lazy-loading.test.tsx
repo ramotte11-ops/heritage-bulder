@@ -58,7 +58,7 @@ describe("PreviewPublicationPanel — lazy e-mail verification", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmer la publication" }));
 
     // UX-D2 — the publication in flight is announced first, then this wait.
-    expect(screen.getByRole("status").textContent).toBe("Publication en cours…");
+    expect(screen.getByRole("dialog", { name: "Votre hommage est en cours de publication" })).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Un instant…"));
     expect(container.querySelector("[data-email-verification-loading]")).not.toBeNull();
 
