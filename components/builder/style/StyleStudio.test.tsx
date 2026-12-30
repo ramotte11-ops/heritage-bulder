@@ -88,7 +88,7 @@ describe("the gallery of universes", () => {
     show();
     click("Univers");
     const cards = [...document.querySelectorAll("[data-universe]")];
-    expect(cards.map((card) => card.textContent)).toEqual(["Universel", "Chrétien", "Musulman", "Juif", "Indien", "Africain"]);
+    expect(cards.map((card) => card.textContent)).toEqual(["Essence", "Chrétien", "Musulman", "Juif", "Indien", "Africain"]);
     for (const image of document.querySelectorAll("img")) expect(image.getAttribute("loading")).toBe("lazy");
     click("Musulman");
     expect([...document.querySelectorAll("[data-identity]")].map((card) => card.textContent)).toEqual(["Intemporel", "Épure"]);
@@ -108,7 +108,7 @@ describe("the gallery of universes", () => {
     show({ offered: ["intemporel-universel", "epure-universel"] });
     expect(screen.queryByRole("button", { name: "Univers" })).toBeNull();
     click("Mon style");
-    expect(screen.queryByRole("radio", { name: "Universel" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Essence" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tous les univers" })).toBeNull();
     expect(screen.getByText("Style actuel : Intemporel · Sombre")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Épure" })).toBeTruthy();
@@ -133,7 +133,7 @@ describe("« Mon style »", () => {
     screen.getByRole("button", { name: "Mon style" }).focus();
     click("Mon style");
     await waitFor(() => expect(port.load).toHaveBeenCalled());
-    expect(screen.getByText("Style actuel : Universel · Intemporel · Sombre")).toBeTruthy();
+    expect(screen.getByText("Style actuel : Essence · Intemporel · Sombre")).toBeTruthy();
     expect((screen.getByRole("radio", { name: "Sombre" }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("radio", { name: "Épure" }));
     expect(screen.queryByRole("radio", { name: "Sombre" })).toBeNull();
@@ -162,7 +162,7 @@ describe("« Mon style »", () => {
     expect((screen.getByLabelText("saisie") as HTMLInputElement).value).toBe("en cours");
     // Shown as stored at once, before the host has read it again.
     click("Mon style");
-    expect(screen.getByText("Style actuel : Universel · Épure")).toBeTruthy();
+    expect(screen.getByText("Style actuel : Essence · Épure")).toBeTruthy();
   });
 
   it("the very same creation writes nothing", async () => {

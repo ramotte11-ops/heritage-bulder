@@ -354,7 +354,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "style.allUniverses": "Tous les univers",
   "style.collectionsText": "Ouvrez une création pour la voir avec votre photo et vos mots.",
   "style.universe": "Univers",
-  "style.universe.universel": "Universel",
+  "style.universe.universel": "Essence",
   "style.universe.chretien": "Chrétien",
   "style.universe.musulman": "Musulman",
   "style.universe.juif": "Juif",

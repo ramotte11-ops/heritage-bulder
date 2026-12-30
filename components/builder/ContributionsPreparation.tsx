@@ -87,7 +87,8 @@ export function ContributionsPreparation({ language, skinVariant, features, onCh
       <TributeScope className={styles.previewBleed}>
         <ContributionsBuilderPreview
           features={features}
-          skinVariant={skinVariant}
+          // 13-B.15 — la composition fixe la variante de ses cartes, comme sur la page publiée.
+          skinVariant={look.contributions?.variant ?? skinVariant}
           theme={look.epure ? "epure" : undefined}
           composition={look.contributions}
           language={language}

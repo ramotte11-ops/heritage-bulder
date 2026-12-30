@@ -352,7 +352,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "style.allUniverses": "Todos los universos",
   "style.collectionsText": "Abra una creación para verla con su foto y sus palabras.",
   "style.universe": "Universo",
-  "style.universe.universel": "Universal",
+  "style.universe.universel": "Essence",
   "style.universe.chretien": "Cristiano",
   "style.universe.musulman": "Musulmán",
   "style.universe.juif": "Judío",

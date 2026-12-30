@@ -352,7 +352,7 @@ export const en: Record<TranslationKey, string> = {
   "style.allUniverses": "All universes",
   "style.collectionsText": "Open a creation to see it with your photo and your words.",
   "style.universe": "Universe",
-  "style.universe.universel": "Universal",
+  "style.universe.universel": "Essence",
   "style.universe.chretien": "Christian",
   "style.universe.musulman": "Muslim",
   "style.universe.juif": "Jewish",
