@@ -1,7 +1,8 @@
 # Bascule de `hommages.netlify.app` vers Supabase B — procédure sécurisée
 
 Site conservé : `hommages.netlify.app` (aucun second site). Cible : Supabase B
-`nudqzbdfnjzlnyffllgs`. Supabase A : archive, jamais touchée.
+`nudqzbdfnjzlnyffllgs`. Supabase A : archivé puis supprimé (acté le
+30 décembre 2026) ; les mentions de A ci-dessous sont historiques.
 
 Procédure autonome : chaque étape dit **qui**, **quoi**, **contrôle**, **retour
 arrière**. Toute personne (Opus, Codex, PO) peut la reprendre à l'étape

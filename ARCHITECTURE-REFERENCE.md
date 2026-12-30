@@ -22,17 +22,9 @@ Son libellé administratif au moment de la décision est `heritage-test-lot2`. L
 
 > **Tout nouveau développement HERITAGE doit respecter la base de production officielle. Aucun changement de projet Supabase n’est autorisé sans GO explicite de la Product Owner et du QG central.**
 
-Le projet suivant est historique et n’est pas la production actuelle du Builder :
+C’est désormais le seul projet Supabase de HERITAGE HOMMAGE. L’ancien projet historique, dit « projet A » (`pbgzyyqdbdrhgnkzmxyn`, libellé `heritage hommage`), a été archivé puis définitivement supprimé. Sa suppression a été confirmée par le Chef 15 et actée par le Chef 14 le 30 décembre 2026.
 
-```text
-pbgzyyqdbdrhgnkzmxyn
-```
-
-Son libellé administratif actuel est `heritage hommage`.
-
-Il doit rester intact. Sa suppression, sa pause, son renommage, sa migration, sa synchronisation ou son utilisation comme nouvelle production sont interdits sans mission spécifique, inventaire vérifié, sauvegarde restaurable et GO explicite.
-
-Il ne doit exister aucune migration, fusion, copie ou restauration implicite entre les projets `pbgzyyqdbdrhgnkzmxyn` et `nudqzbdfnjzlnyffllgs`.
+Aucune variable, procédure ou mission ne doit plus viser ce projet. Sa référence subsiste dans des fichiers d’installation générés, des contrôles et des rapports datés : elle y sert de garde ou de trace, et n’appelle aucune action.
 
 ## 2. Architecture officielle
 
@@ -151,7 +143,7 @@ Toute future migration doit :
 4. être testée dans un environnement isolé ;
 5. documenter les vérifications postflight et le retour arrière ;
 6. recevoir un GO de migration distinct ;
-7. ne jamais être appliquée simultanément au projet historique.
+7. n’être appliquée à aucun autre projet Supabase, sauf une copie de restauration décidée par la Product Owner.
 
 La présence d’une migration dans une branche ou une PR ne vaut pas autorisation d’application.
 
@@ -162,16 +154,9 @@ La présence d’une migration dans une branche ou une PR ne vaut pas autorisati
 - Un renommage administratif Supabase ne justifie aucune modification des variables Netlify.
 - Une rotation de clés est une opération distincte ; elle n’est jamais incluse implicitement dans un renommage.
 
-### 4.5 Projet historique
+### 4.5 Projet historique (supprimé)
 
-Pour `pbgzyyqdbdrhgnkzmxyn`, sont interdits sans mission dédiée :
-
-- suppression ou pause ;
-- migration vers ou depuis la production ;
-- restauration sur la production ;
-- synchronisation de schéma ou de données ;
-- modification des clés, utilisateurs, médias ou politiques ;
-- réactivation comme référence du Builder.
+`pbgzyyqdbdrhgnkzmxyn` n’existe plus (§ 1). Il ne peut être ni restauré sur la production, ni recréé comme référence du Builder, sans décision explicite de la Product Owner et du QG central.
 
 ## 5. Autorité et gestion de ce référentiel
 
@@ -196,3 +181,4 @@ Les rapports d’audit, passations et comptes rendus peuvent citer ce fichier, m
 | Date | Décision | Autorité |
 |---|---|---|
 | 18/11/2026 | `nudqzbdfnjzlnyffllgs` confirmé comme unique Supabase de production ; `pbgzyyqdbdrhgnkzmxyn` déclaré historique, intact et non retirable sans mission spécifique | Product Owner + QG central |
+| 30/12/2026 | Projet historique `pbgzyyqdbdrhgnkzmxyn` archivé et définitivement supprimé ; `nudqzbdfnjzlnyffllgs` seul projet Supabase, forfait Pro, Spend Cap activé | Product Owner + QG central (Chefs 14 et 15) |

@@ -1,8 +1,8 @@
 # Mise en service du Builder sur Supabase B — procédure et recette
 
 Supabase B (`nudqzbdfnjzlnyffllgs`) est la base de production d'HERITAGE
-HOMMAGE. Supabase A est une archive : jamais lue, jamais écrite, jamais
-fusionnée. Hébergement : Netlify classique, sans Preview Server.
+HOMMAGE. Supabase A a été archivé puis supprimé (acté le 30 décembre 2026) ;
+les mentions de A ci-dessous sont historiques. Hébergement : Netlify classique, sans Preview Server.
 
 Ce document est la procédure, dans l'ordre, avec les points de GO de la
 Product Owner. Rien de ce qui suit n'est exécuté sans le GO indiqué.
