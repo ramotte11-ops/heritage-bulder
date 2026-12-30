@@ -162,11 +162,12 @@ export function ContributionsV1Section({ skinVariant: storedVariant, language, d
   if (host.mode === "preview") {
     return (
       <section className={fonts} data-contributions-host="preview" aria-label={texts.title}>
-        <ContributionsCompositionProvider value={composition ?? null}>
+        {/* 13-B.15 — la démonstration pose elle-même le décor : elle doit recevoir l'identité. */}
         <ContributionsBuilderPreview
           features={features}
           skinVariant={skinVariant}
           theme={theme}
+          composition={composition}
           language={language}
           labels={{
             region: translate(language, "contributionsStep.previewLabel"),
@@ -176,7 +177,6 @@ export function ContributionsV1Section({ skinVariant: storedVariant, language, d
             viewAllNote: translate(language, "contributionsStep.previewViewAllNote"),
           }}
         />
-        </ContributionsCompositionProvider>
       </section>
     );
   }

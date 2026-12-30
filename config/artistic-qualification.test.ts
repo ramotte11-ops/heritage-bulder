@@ -3,9 +3,10 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { localUniversesAlias } from "../next.config";
 import nextConfig from "../next.config";
-import { ARTISTIC_CATALOGUE, UNIVERSE_IDS, heroCompositionOf, isOpenToFamilies } from "./artistic-catalogue";
+import { ARTISTIC_CATALOGUE, UNIVERSE_IDS, artisticIdentity, artisticIdentityOf, heroCompositionOf, isOpenToFamilies, storedArtisticIdentity } from "./artistic-catalogue";
 import { LOCAL_QUALIFICATION } from "./artistic-qualification";
 import { TRANSLATION_KEYS } from "@/lib/i18n/keys";
+import { DICTIONARIES } from "@/lib/i18n/translate";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -59,5 +60,16 @@ describe("UX-H — the local qualification never reaches a build", () => {
   it("follows the PO's order and names every universe for the families", () => {
     expect(UNIVERSE_IDS).toEqual(["universel", "chretien", "musulman", "juif", "indien", "africain"]);
     for (const id of UNIVERSE_IDS) expect(TRANSLATION_KEYS).toContain(`style.universe.${id}`);
+  });
+
+  it("13-B.15 — « Essence » is a commercial name only: same in three languages, identifiers unchanged", () => {
+    for (const dictionary of Object.values(DICTIONARIES)) {
+      expect(dictionary["style.universe.universel"]).toBe("Essence");
+      expect(Object.values(dictionary).filter((text) => /\b(universel(le)?s?|universal(es)?)\b/i.test(String(text)))).toEqual([]);
+    }
+    for (const skin of ["intemporel", "epure"] as const) {
+      expect(storedArtisticIdentity(artisticIdentity(`${skin}-universel`))).toEqual({ skin, artisticUniverse: null });
+      expect(artisticIdentityOf(skin, null)?.id).toBe(`${skin}-universel`);
+    }
   });
 });
