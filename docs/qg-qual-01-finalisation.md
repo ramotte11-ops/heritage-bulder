@@ -123,3 +123,19 @@ reçus. Ils réapparaissent avec le nouveau site.
 
 **Si la base elle-même devait revenir en arrière**, sur décision du QG seulement : `R5` puis `R4`, `R3`, `R2`, `R1` du même
 dossier, après retour de l'ancien site. `R4` et `R1` refusent d'effacer un geste culturel ou un univers déjà enregistré.
+
+## 10. Infrastructure Supabase au 30 décembre 2026 et réserves suivies
+
+Constat du Chef 15, transmis par le Chef 14. L'ancien projet A est archivé et définitivement supprimé. Le projet B
+`nudqzbdfnjzlnyffllgs` est le seul projet Supabase : forfait Pro, Spend Cap activé, sauvegarde physique du 30 décembre
+2026 à 02 h 30 min 51 s UTC.
+
+| Réserve maintenue | État |
+|---|---|
+| Restauration isolée d'une sauvegarde de B | Jamais répétée en réel. Procédure : `docs/s2-journal-premium.md` § 8.4. Décision et coût séparés |
+| Copie indépendante des photographies et des vidéos | Aucune (`docs/11e-3-b-5-restauration.md`) |
+| Copie indépendante des registres externes (journal Premium, registre des suppressions, sur Netlify Blobs) | Non en place |
+
+**Surveillance technique : activation reportée** par arbitrage de la PO du 30 décembre 2026, afin de préserver les crédits
+Netlify. `HERITAGE_TECHNICAL_WATCH` reste désactivé : la fonction planifiée est publiée, mais inerte. L'activer demandera un
+accord distinct de la PO, puis une construction et une publication Netlify.
