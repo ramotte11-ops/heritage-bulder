@@ -135,3 +135,7 @@ Constat du Chef 15, transmis par le Chef 14. L'ancien projet A est archivé et d
 | Restauration isolée d'une sauvegarde de B | Jamais répétée en réel. Procédure : `docs/s2-journal-premium.md` § 8.4. Décision et coût séparés |
 | Copie indépendante des photographies et des vidéos | Aucune (`docs/11e-3-b-5-restauration.md`) |
 | Copie indépendante des registres externes (journal Premium, registre des suppressions, sur Netlify Blobs) | Non en place |
+
+**Surveillance technique : activation reportée** par arbitrage de la PO du 30 décembre 2026, afin de préserver les crédits
+Netlify. `HERITAGE_TECHNICAL_WATCH` reste désactivé : la fonction planifiée est publiée, mais inerte. L'activer demandera un
+accord distinct de la PO, puis une construction et une publication Netlify.
