@@ -30,11 +30,11 @@ export default async function TributeAttentionsPage({
   params: Promise<{ memorialId: string }>;
   searchParams?: Promise<{ langue?: string | string[]; page?: string | string[] }>;
 }) {
+  const { memorialId } = await params;
   const space = await loadFamilySpace();
-  if (space.status === "visitor") redirect("/login");
+  if (space.status === "visitor") redirect(`/login?next=/owner/hommages/${encodeURIComponent(memorialId)}/attentions`);
   if (space.status !== "ready") notFound();
 
-  const { memorialId } = await params;
   const tribute = space.tributes.find((candidate) => candidate.id === memorialId);
   if (!tribute) notFound();
 

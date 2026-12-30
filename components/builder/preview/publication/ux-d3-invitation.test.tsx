@@ -13,6 +13,8 @@ import type { PublicationRecap } from "@/lib/memorial/publication-recap";
  * Preview, after a breath; it never interrupts, and never insists.
  */
 
+// 09-Q — the confirmation page the panel leads to.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/font/google", () => {
   const font = () => ({ variable: "", className: "" });
   return { Allura: font, Cormorant_Garamond: font, La_Belle_Aurore: font, EB_Garamond: font, Playfair_Display: font, Inter: font };

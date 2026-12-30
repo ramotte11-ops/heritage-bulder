@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { confirmPublicationByMail } from "@/lib/mail/family-mail-runtime";
 import { publishFromPreviewForCurrentOwner } from "@/lib/memorial/server-publication";
 import { publicationOutcomeOf } from "@/lib/memorial/publish-from-preview";
 import type { PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
@@ -47,8 +49,19 @@ export async function publishFromPreviewAction(
     if (operation === "republish") {
       return await republishForCurrentOwner(memorialId, expectedRevision, expectedDigest, gallerySelection);
     }
-    return publicationOutcomeOf(await publishFromPreviewForCurrentOwner(memorialId, expectedRevision, expectedDigest, gallerySelection));
+    const outcome = publicationOutcomeOf(await publishFromPreviewForCurrentOwner(memorialId, expectedRevision, expectedDigest, gallerySelection));
+    if (outcome === "published") confirmLater(memorialId);
+    return outcome;
   } catch {
     return "failed";
+  }
+}
+
+/** 09-Q — after the answer, never instead of it: the publication stands whatever becomes of the mail. */
+function confirmLater(memorialId: string) {
+  try {
+    after(() => confirmPublicationByMail(memorialId));
+  } catch {
+    console.error("Publication mail left to the scheduled pass");
   }
 }

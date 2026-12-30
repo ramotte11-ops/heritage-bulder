@@ -1,0 +1,52 @@
+/* 09-Q — page non accessible, publique ou de l'espace famille. Rôles et composants du Design System 13-A. */
+.gone {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  min-height: 100dvh;
+  padding: 2rem 1.5rem;
+  background: var(--heritage-surface-page);
+  color: var(--heritage-text-primary);
+  font-family: var(--heritage-font-family-sans);
+  text-align: center;
+}
+
+.brand {
+  margin-bottom: 1.5rem;
+}
+
+.title {
+  composes: title from "../builder/ui.module.css";
+}
+
+.title.title {
+  text-wrap: balance;
+}
+
+.text {
+  composes: subtitle from "../builder/ui.module.css";
+}
+
+.text.text {
+  max-width: 24rem;
+}
+
+.link {
+  composes: link from "../builder/ui.module.css";
+}
+
+.main {
+  composes: button from "../builder/PrimaryButton.module.css";
+}
+
+.link.link,
+.main.main {
+  margin-top: 1.5rem;
+}
+
+.main.main {
+  width: auto;
+  min-width: 15rem;
+  text-decoration: none;
+}

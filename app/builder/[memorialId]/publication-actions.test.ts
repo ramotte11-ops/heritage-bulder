@@ -11,11 +11,20 @@ import path from "node:path";
 const { publishFromPreviewForCurrentOwner } = vi.hoisted(() => ({ publishFromPreviewForCurrentOwner: vi.fn() }));
 vi.mock("@/lib/memorial/server-publication", () => ({ publishFromPreviewForCurrentOwner }));
 
+// 09-Q — what runs after the answer, and the mail itself (lib/mail/family-mail-runtime.test.ts).
+const { later, after, confirmPublicationByMail } = vi.hoisted(() => {
+  const later: (() => unknown)[] = [];
+  return { later, after: vi.fn((task: () => unknown) => void later.push(task)), confirmPublicationByMail: vi.fn() };
+});
+vi.mock("next/server", () => ({ after }));
+vi.mock("@/lib/mail/family-mail-runtime", () => ({ confirmPublicationByMail }));
+
 const { publishFromPreviewAction } = await import("./publication-actions");
 
 const DIGEST = "a".repeat(64);
 beforeEach(() => {
   vi.clearAllMocks();
+  later.length = 0;
   publishFromPreviewForCurrentOwner.mockResolvedValue({ ok: true, outcome: "published", publishedAt: "p", firstPublishedAt: "f", revision: 3 });
 });
 
@@ -58,6 +67,27 @@ describe("publishFromPreviewAction", () => {
   it("an unexpected server error answers « failed », never a technical message", async () => {
     publishFromPreviewForCurrentOwner.mockRejectedValue(new Error("network down"));
     await expect(publishFromPreviewAction("memorial-a", 3, DIGEST)).resolves.toBe("failed");
+  });
+
+  it("09-Q: a first publication answers before its mail is even tried; nothing else sends one", async () => {
+    await expect(publishFromPreviewAction("memorial-a", 3, DIGEST)).resolves.toBe("published");
+    expect(confirmPublicationByMail).not.toHaveBeenCalled();
+    expect(later).toHaveLength(1);
+    await later[0]();
+    expect(confirmPublicationByMail).toHaveBeenCalledExactlyOnceWith("memorial-a");
+
+    after.mockClear();
+    for (const result of [{ ok: true, outcome: "already_published", publishedAt: "p", firstPublishedAt: "f", revision: 3 }, { ok: false, code: "free_quota_reached" }]) {
+      publishFromPreviewForCurrentOwner.mockResolvedValue(result);
+      await publishFromPreviewAction("memorial-a", 3, DIGEST);
+    }
+    expect(after).not.toHaveBeenCalled();
+  });
+
+  it("09-Q: stays published when the mail cannot even be scheduled", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    after.mockImplementationOnce(() => { throw new Error("no request scope"); });
+    await expect(publishFromPreviewAction("memorial-a", 3, DIGEST)).resolves.toBe("published");
   });
 
   it("is a Server Action that takes no identity or content parameter", () => {
