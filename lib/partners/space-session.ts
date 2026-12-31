@@ -49,7 +49,9 @@ export async function loadPartnerSpace(page: number): Promise<PartnerSpaceOutcom
     if (repository === null) return { status: "unavailable" };
     const read = await repository.space(user.id, (page - 1) * SPACE_PAGE_SIZE, SPACE_PAGE_SIZE);
     if (read.outcome === "none") return { status: "none" };
-    return { status: "ready", space: { partner: read.partner, terms: read.terms, totals: read.totals, sales: read.sales, payouts: read.payouts } };
+    return { status: "ready", space: {
+      partner: read.partner, terms: read.terms, rules: read.rules, totals: read.totals, sales: read.sales, payouts: read.payouts, settlements: read.settlements,
+    } };
   } catch (error) {
     unstable_rethrow(error);
     console.error("Partner space unavailable:", error instanceof Error ? error.name : "unknown");

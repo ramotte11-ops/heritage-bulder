@@ -1222,7 +1222,7 @@ export const en: Record<TranslationKey, string> = {
   "partnerLink.text": "Compose the tribute freely, with no account and no payment. If you then choose the Premium tribute, {percent}% off is reserved for you with the code {code}.",
   "partnerLink.start": "Start with this discount",
   "partnerLink.space": "I have already started a tribute",
-  "partnerLink.cookie": "If you continue, your browser keeps this code for 30 days so you do not have to type it again. It holds nothing about you, and your visit is not tracked.",
+  "partnerLink.cookie": "If you continue, your browser keeps this code for {days} days so you do not have to type it again. It holds nothing about you, and your visit is not tracked.",
   "partnerLink.without": "Start without keeping this code (you can type it later)",
   "partnerLink.disclosure": "{name} is a HERITAGE partner and receives a commission if you choose the Premium tribute with this code.",
   "partnerLink.goneTitle": "This link is no longer active",

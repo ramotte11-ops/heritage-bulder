@@ -63,7 +63,24 @@ end $$;
 create function inf_bench.partner(p_name text, p_code text, p_discount int default 1000, p_commission int default 2000) returns uuid language sql as $$
   select (save_partner_v1('test', inf_bench.actor(), null, jsonb_build_object('display_name', p_name,
     'contact_email', lower(p_code) || '@example.test', 'code', p_code, 'discount_basis_points', p_discount,
-    'commission_basis_points', p_commission))->>'partner_id')::uuid $$;
+    'commission_basis_points', p_commission, 'established_in_france', true, 'legal_name', p_name || ' EI',
+    'business_id', '732 829 320 00074', 'billing_address', '1 rue du Banc, 75001 Paris'))->>'partner_id')::uuid $$;
+create function inf_bench.verify(p_partner uuid) returns text language sql as $$
+  select coalesce(r->>'reason', r->>'outcome') from (select verify_partner_business_v1(inf_bench.actor(), p_partner, 'Annuaire des entreprises, banc') r) x $$;
+create function inf_bench.settings(p_delay int default 30, p_threshold int default 5000) returns text language sql as $$
+  select set_partner_settings_v1('test', inf_bench.actor(), jsonb_build_object('default_discount_basis_points', 1000,
+    'default_commission_basis_points', 2000, 'validation_delay_days', p_delay, 'payout_threshold_cents', p_threshold, 'referral_days', 90))->>'outcome' $$;
+create function inf_bench.vat(p_rate int, p_evidence text) returns text language sql as $$
+  select confirm_partner_vat_regime_v1('test', inf_bench.actor(), p_rate, '2026-12-30', p_evidence)->>'outcome' $$;
+-- Identifiant de la reprise en cours, fourni hors base par l'application.
+create function inf_bench.recovery() returns text language sql stable as $$ select md5(coalesce(nullif(current_setting('inf_bench.incident', true), ''), 'initial')) $$;
+-- Recule une vente dans le temps (échéance comprise), comme si elle avait été encaissée il y a N jours.
+create function inf_bench.age(p_order uuid, p_days int) returns void language plpgsql as $$
+begin
+  set local session_replication_role = replica;
+  update partner_sales set sold_at = sold_at - make_interval(days => p_days), validates_at = validates_at - make_interval(days => p_days) where order_id = p_order;
+  set local session_replication_role = origin;
+end $$;
 -- Prépare puis active, avec un code promotionnel fictif propre à la version.
 create function inf_bench.activate(p_partner uuid) returns text language plpgsql as $$
 declare r jsonb;
@@ -122,29 +139,32 @@ create function inf_bench.commission(p_order uuid) returns text language sql as 
     from partner_sales s join lateral partner_sale_balances_v1('test', s.partner_id) b on b.sale_id = s.id where s.order_id = p_order), 'aucune') $$;
 create function inf_bench.sale_id(p_order uuid) returns uuid language sql as $$ select id from partner_sales where order_id = p_order $$;
 create function inf_bench.partner_of(p_code text) returns uuid language sql as $$ select id from partners where planned_code = p_code $$;
-create function inf_bench.decide(p_order uuid, p_decision text, p_reason text default null) returns text language sql as $$
+create function inf_bench.decide(p_order uuid, p_decision text, p_reason text default 'Examen du banc') returns text language sql as $$
   select r->>'done' || '/' || (r->>'skipped') from (select decide_partner_sales_v1('test', inf_bench.actor(), s.partner_id, array[s.id], p_decision, p_reason) r
     from partner_sales s where s.order_id = p_order) x $$;
-create function inf_bench.payout(p_request uuid, p_partner uuid, p_orders uuid[], p_amount int, p_reference text) returns text language sql as $$
+create function inf_bench.payout(p_request uuid, p_partner uuid, p_orders uuid[], p_amount int, p_reference text, p_recovered boolean default false) returns text language sql as $$
   select coalesce(r->>'reason', r->>'outcome') || coalesce('|' || (r->>'expected_cents'), '') || coalesce('|' || (r->>'replayed'), '')
     from (select record_partner_payout_v1('test', inf_bench.actor(), p_request, p_partner,
-      (select array_agg(id) from partner_sales where order_id = any(p_orders)), p_amount, '2026-12-31', p_reference) r) x $$;
+      (select array_agg(id) from partner_sales where order_id = any(p_orders)), p_amount, '2026-12-31', p_reference, null, inf_bench.recovery(), p_recovered) r) x $$;
+create function inf_bench.settle(p_partner uuid, p_kind text, p_amount int, p_reason text default 'Décision du banc') returns text language sql as $$
+  select coalesce(r->>'reason', r->>'outcome') || coalesce('|' || (r->>'expected_cents'), '')
+    from (select settle_partner_debt_v1('test', inf_bench.actor(), p_partner, p_kind, p_amount, p_reason) r) x $$;
 
 \echo '-- INF-0 : posture, droits, fermeture par défaut'
 do $$
-declare v_fns text[] := array['read_partner_settings_v1','set_partner_settings_v1','declare_partner_vat_regime_v1','save_partner_v1',
+declare v_fns text[] := array['read_partner_settings_v1','set_partner_settings_v1','confirm_partner_vat_regime_v1','save_partner_v1','verify_partner_business_v1',
     'prepare_partner_terms_v1','activate_partner_terms_v1','stop_partner_v1','list_partner_promotions_to_close_v1',
     'confirm_partner_promotion_closed_v1','create_partner_invitation_v1','read_partner_invitation_v1','accept_partner_invitation_v1',
     'revoke_partner_access_v1','read_partner_code_v1','keep_partner_code_v1','forget_partner_code_v1','read_partner_offer_v1',
-    'begin_checkout_order_v3','reconcile_partner_sales_v1','decide_partner_sales_v1','record_partner_payout_v1','cancel_partner_payout_v1',
+    'begin_checkout_order_v3','reconcile_partner_sales_v1','decide_partner_sales_v1','open_partner_payouts_v1','record_partner_payout_v1','settle_partner_debt_v1','cancel_partner_payout_v1',
     'read_partner_space_v1','read_partners_admin_v1','read_partner_admin_v1','export_partner_accounting_v1'];
 begin
-  perform inf_bench.expect('INF-0 : 11 tables, RLS active, aucun privilège pour les rôles applicatifs', '11|11|0',
+  perform inf_bench.expect('INF-0 : 13 tables, RLS active, aucun privilège pour les rôles applicatifs', '13|13|0',
     (select count(*) || '|' || count(*) filter (where c.relrowsecurity) || '|' || count(*) filter (where exists (
        select 1 from unnest(array['anon','authenticated','service_role']) r, unnest(array['select','insert','update','delete','truncate','references','trigger']) p
         where has_table_privilege(r, c.oid, p)))
       from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and c.relname ~ '^partner(s|_)'));
-  perform inf_bench.expect('INF-T16 : 26 fonctions ouvertes au serveur seul, SECURITY DEFINER, search_path vide', '26|26|26|0',
+  perform inf_bench.expect('INF-T16 : 29 fonctions ouvertes au serveur seul, SECURITY DEFINER, search_path vide', '29|29|29|0',
     (select count(*) || '|' || count(*) filter (where p.prosecdef and p.proconfig @> array['search_path=""']) || '|'
         || count(*) filter (where has_function_privilege('service_role', p.oid, 'execute')) || '|'
         || count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
@@ -168,8 +188,16 @@ begin
   p := inf_bench.partner('Camille Test', 'CAMILLE10');
   perform inf_bench.expect('INF-1 : partenaire créé en préparation, code inutilisable', 'draft|unavailable',
     (select status from partners where id = p) || '|' || (inf_bench.code('CAMILLE10')->>'outcome'));
-  perform inf_bench.expect('INF-1 : activation refusée sans régime de TVA déclaré (jamais 20 % supposés)', 'vat_regime_missing', inf_bench.activate(p));
-  perform declare_partner_vat_regime_v1('test', inf_bench.actor(), 2000, 'Banc : 20 %');
+  perform inf_bench.expect('INF-A04 : partenaire non vérifié, activation refusée', 'business_unverified', inf_bench.activate(p));
+  perform inf_bench.verify(p);
+  perform inf_bench.expect('INF-A01 : franchise envisagée, mais aucune confirmation enregistrée', '0|0', concat_ws('|',
+    read_partner_settings_v1('test')->>'planned_vat_basis_points', jsonb_array_length(read_partner_settings_v1('test')->'vat_regimes')));
+  perform inf_bench.expect('INF-A01 : régime non confirmé, activation interdite (jamais 0 ni 20 % supposés)', 'vat_unconfirmed', inf_bench.activate(p));
+  perform inf_bench.expect('INF-A01 : confirmation sans origine, sans date ou future refusée', '22023|22023|22023', concat_ws('|',
+    inf_bench.attempt('postgres', 'select public.confirm_partner_vat_regime_v1(''test'', inf_bench.actor(), 0, ''2026-12-30'', '' '')'),
+    inf_bench.attempt('postgres', 'select public.confirm_partner_vat_regime_v1(''test'', inf_bench.actor(), 0, null, ''abc'')'),
+    inf_bench.attempt('postgres', 'select public.confirm_partner_vat_regime_v1(''test'', inf_bench.actor(), 0, ''2099-01-01'', ''abc'')')));
+  perform inf_bench.expect('INF-T07 : régime à 20 % confirmé', 'confirmed', inf_bench.vat(2000, 'Banc : 20 %'));
   perform inf_bench.expect('INF-1 : activation', 'active|active', inf_bench.activate(p) || '|' || inf_bench.q('select status from partners where id = %L', p::text));
   perform inf_bench.expect('INF-1 : activer de nouveau sans changement ne crée rien', 'unchanged|1', inf_bench.activate(p) || '|' || inf_bench.q('select count(*) from partner_terms where partner_id = %L', p::text));
   q := read_partner_code_v1('test', '  camille10 ');
@@ -177,11 +205,11 @@ begin
   perform inf_bench.expect('INF-T04 : code inconnu, vide ou mal formé', 'unavailable|unavailable|unavailable',
     concat_ws('|', read_partner_code_v1('test', 'INCONNU')->>'outcome', read_partner_code_v1('test', '')->>'outcome', read_partner_code_v1('test', 'a''; drop table partners; --')->>'outcome'));
   perform inf_bench.expect('INF-1 : code ou adresse déjà pris', 'code_taken|email_taken', concat_ws('|',
-    save_partner_v1('test', inf_bench.actor(), null, '{"display_name":"X","contact_email":"x@example.test","code":"camille10","discount_basis_points":1000,"commission_basis_points":2000}')->>'reason',
-    save_partner_v1('test', inf_bench.actor(), null, '{"display_name":"X","contact_email":"CAMILLE10@example.test","code":"AUTRE","discount_basis_points":1000,"commission_basis_points":2000}')->>'reason'));
+    save_partner_v1('test', inf_bench.actor(), null, '{"display_name":"X","contact_email":"x@example.test","code":"camille10","established_in_france":true,"discount_basis_points":1000,"commission_basis_points":2000}')->>'reason',
+    save_partner_v1('test', inf_bench.actor(), null, '{"display_name":"X","contact_email":"CAMILLE10@example.test","code":"AUTRE","established_in_france":true,"discount_basis_points":1000,"commission_basis_points":2000}')->>'reason'));
   p := inf_bench.partner('Trop', 'TROP60', 6000);
   perform inf_bench.expect('INF-1 : remise au-dessus du plafond commercial existant refusée', 'discount_above_cap', inf_bench.activate(p));
-  perform inf_bench.partner('Bruno Test', 'BRUNO', 1500, 1000);
+  perform inf_bench.partner('Bruno Test', 'BRUNO', 1500, 1000); perform inf_bench.verify(inf_bench.partner_of('BRUNO'));
   perform inf_bench.expect('INF-1 : second partenaire actif, conditions propres', 'active', inf_bench.activate(inf_bench.partner_of('BRUNO')));
   perform inf_bench.expect('INF-1 : une remise = une ligne du registre EXISTANT, plafonnée à la remise + 5 points de base', '1005,1505',
     (select string_agg(a.max_discount_basis_points::text, ',' order by a.max_discount_basis_points) from commerce_authorized_promotions a join partner_terms t on t.promotion_code_id = a.promotion_code_id));
@@ -277,7 +305,7 @@ declare before uuid := inf_bench.sale('CAMILLE10'); engaged uuid; after_ uuid; p
 begin
   engaged := inf_bench.opened((inf_bench.begin_order(inf_bench.draft(), 'CAMILLE10')->>'order_id')::uuid);
   select promotion_code_id into old_promo from partner_terms where partner_id = p and state = 'active';
-  perform save_partner_v1('test', inf_bench.actor(), p, '{"display_name":"Camille Test","contact_email":"camille10@example.test","code":"CAMILLE10","discount_basis_points":1500,"commission_basis_points":3000}');
+  perform save_partner_v1('test', inf_bench.actor(), p, '{"display_name":"Camille Test","contact_email":"camille10@example.test","code":"CAMILLE10","discount_basis_points":1500,"commission_basis_points":3000,"established_in_france":true,"legal_name":"Camille Test EI","business_id":"73282932000074","billing_address":"1 rue du Banc, 75001 Paris"}');
   perform inf_bench.expect('INF-T08 : enregistrer de nouvelles conditions ne change rien avant l''activation', '1000', inf_bench.code('CAMILLE10')->>'discount_basis_points');
   perform inf_bench.expect('INF-T08 : nouvelles conditions activées', 'active|1500|2', inf_bench.activate(p) || '|' || (inf_bench.code('CAMILLE10')->>'discount_basis_points') || '|' || inf_bench.q('select max(version) from partner_terms where partner_id = %L', p::text));
   after_ := inf_bench.sale('CAMILLE10');
@@ -292,12 +320,12 @@ begin
   perform inf_bench.expect('INF-T08 : fermeture prouvée', '0', jsonb_array_length(list_partner_promotions_to_close_v1('test'))::text);
   perform inf_bench.expect('INF-T08 : une version ne se modifie ni ne se supprime', '23514|23514', inf_bench.attempt('postgres', 'update public.partner_terms set commission_basis_points = 1') || '|' || inf_bench.attempt('postgres', 'delete from public.partner_terms'));
   -- Régime de TVA modifié ensuite
-  perform declare_partner_vat_regime_v1('test', inf_bench.actor(), 0, 'Banc : franchise');
+  perform inf_bench.vat(0, 'Banc : franchise');
   engaged := inf_bench.sale('BRUNO');
   perform reconcile_partner_sales_v1('test');
   -- 11900 - 1785 = 10115 ; sans TVA ; 10 % = 1012 (arrondi)
   perform inf_bench.expect('INF-T08 : un nouveau régime de TVA ne s''applique qu''aux ventes suivantes', '1785|pending|1 / 1012|pending|1', inf_bench.commission(before) || ' / ' || inf_bench.commission(engaged));
-  perform declare_partner_vat_regime_v1('test', inf_bench.actor(), 2000, 'Banc : 20 %');
+  perform inf_bench.vat(2000, 'Banc : 20 %');
 end $$;
 -- Paiement daté avant la première déclaration (Stripe date à la seconde) : la commission due n'est jamais perdue.
 alter table commerce_orders disable trigger commerce_orders_partner_sync;
@@ -309,7 +337,7 @@ begin
   update commerce_orders set provider_paid_at = '2020-01-01' where id = o;
   set local session_replication_role = origin;
   perform reconcile_partner_sales_v1('test');
-  perform inf_bench.expect('INF-T07 : paiement daté avant la déclaration de TVA, premier régime appliqué', '843|pending|1', inf_bench.commission(o));
+  perform inf_bench.expect('INF-T07 : paiement daté avant la déclaration de TVA, premier régime appliqué', '843|validated|1', inf_bench.commission(o));
 end $$;
 alter table commerce_orders enable trigger commerce_orders_partner_sync;
 
@@ -330,7 +358,7 @@ begin
   perform inf_bench.expect('INF-T13 : remboursement partiel, commission recalculée sur le net', '592|pending|2', inf_bench.commission(o));
   perform inf_bench.refund(o, 'Part2', 1000, 'pending');
   perform inf_bench.expect('INF-T13 : remboursement en attente, montant inchangé mais vente en suspens', '592|pending|2|true|0/1',
-    inf_bench.commission(o) || '|' || (select b.on_hold from partner_sale_balances_v1('test', null) b where b.sale_id = inf_bench.sale_id(o)) || '|' || inf_bench.decide(o, 'validate'));
+    inf_bench.commission(o) || '|' || (select (b.hold = 'refund') from partner_sale_balances_v1('test', null) b where b.sale_id = inf_bench.sale_id(o)) || '|' || inf_bench.decide(o, 'validate'));
   perform inf_bench.refund(o, 'Part2', 1000, 'failed');
   perform inf_bench.expect('INF-T13 : remboursement échoué, la vente redevient validable', '1/0|592|validated|2', inf_bench.decide(o, 'validate') || '|' || inf_bench.commission(o));
   q := inf_bench.sale('BRUNO');
@@ -376,7 +404,10 @@ end $$;
 do $$
 declare p uuid; a uuid; b uuid; c uuid; rq uuid := gen_random_uuid(); rq2 uuid := gen_random_uuid(); rq3 uuid := gen_random_uuid(); t jsonb;
 begin
-  perform inf_bench.partner('Dora Test', 'DORA'); p := inf_bench.partner_of('DORA'); perform inf_bench.activate(p);
+  perform inf_bench.settings(30, 0);
+  perform inf_bench.partner('Dora Test', 'DORA'); p := inf_bench.partner_of('DORA'); perform inf_bench.verify(p); perform inf_bench.activate(p);
+  perform inf_bench.expect('INF-R : versements fermés tant que le rapprochement n''est pas attesté', 'payouts_suspended', inf_bench.payout(rq, p, null, 1785, 'VIR-000'));
+  perform open_partner_payouts_v1('test', inf_bench.actor(), inf_bench.recovery(), 'Première ouverture, aucun virement antérieur');
   a := inf_bench.sale('DORA'); b := inf_bench.sale('DORA'); c := inf_bench.sale('DORA');
   perform inf_bench.expect('INF-T18 : une commission non validée n''est pas payable', 'selection_changed', inf_bench.payout(rq, p, array[a], 1785, 'VIR-001'));
   perform inf_bench.decide(a, 'validate'); perform inf_bench.decide(b, 'validate');
@@ -422,15 +453,15 @@ begin
   perform reconcile_partner_sales_v1('test');
   perform inf_bench.expect('INF-8 : un rapprochement ne la rétablit pas', '0|cancelled|2', inf_bench.commission(o));
   perform inf_bench.expect('INF-8 : rétablie par décision, trois écritures', '1/0|843|pending|3', inf_bench.decide(o, 'restore') || '|' || inf_bench.commission(o));
-  perform inf_bench.expect('INF-8 : écarter sans motif refusé', '22023', inf_bench.attempt('postgres', format('select inf_bench.decide(%L, ''reject'')', o)));
+  perform inf_bench.expect('INF-8 : écarter sans motif refusé', '22023', inf_bench.attempt('postgres', format('select inf_bench.decide(%L, ''reject'', null)', o)));
   own := inf_bench.owner_id('bruno@example.test'); m := inf_bench.draft(own);
   o := inf_bench.opened((inf_bench.begin_order(m, 'BRUNO')->>'order_id')::uuid); perform inf_bench.pay(o);
   perform inf_bench.expect('INF-8 : achat du partenaire lui-même, signalé', 'true', (select self_purchase::text from partner_sales where order_id = o));
-  perform set_partner_settings_v1('test', inf_bench.actor(), '{"default_discount_basis_points":1000,"default_commission_basis_points":2000,"validation_delay_days":0,"referral_days":90}');
+  -- Échéance atteinte pour tout le partenaire : tout ce qui n'est pas bloqué est validé, l'auto-achat reste à examiner.
+  perform inf_bench.age(x.order_id, 31) from partner_sales x where x.partner_id = p;
   perform reconcile_partner_sales_v1('test');
-  perform inf_bench.expect('INF-8 : délai de validation configuré, sauf auto-achat et ventes en suspens', '0|true', (select count(*) from partner_sale_balances_v1('test', p) b join partner_sales s on s.id = b.sale_id where b.status = 'pending' and not s.self_purchase and not b.on_hold)::text
+  perform inf_bench.expect('INF-A02 : à l''échéance, tout est validé sauf auto-achat et ventes en suspens', '0|true', (select count(*) from partner_sale_balances_v1('test', p) b join partner_sales s on s.id = b.sale_id where b.status = 'pending' and not s.self_purchase and b.hold is null)::text
      || '|' || (select (validated_at is null)::text from partner_sales where order_id = o));
-  perform set_partner_settings_v1('test', inf_bench.actor(), '{"default_discount_basis_points":1000,"default_commission_basis_points":2000,"validation_delay_days":null,"referral_days":90}');
 end $$;
 
 \echo '-- INF-9 : espace partenaire, invitation, isolation'
@@ -457,7 +488,7 @@ begin
     (select count(*)::text from commerce_orders o join owners w on w.id = o.owner_id join partner_sales ps on ps.order_id = o.id
       where position(o.id::text in txt) > 0 or position(o.memorial_id::text in txt) > 0 or position(o.owner_id::text in txt) > 0 or position(w.email in txt) > 0
          or position(o.payment_intent_id in txt) > 0 or position(ps.id::text in txt) > 0));
-  perform inf_bench.expect('INF-T17 : champs d''une vente, liste fermée', 'commission_basis_points,commission_cents,due_cents,eligible_cents,on_hold,reference,regularisations,sold_on,status',
+  perform inf_bench.expect('INF-T17 : champs d''une vente, liste fermée', 'commission_basis_points,commission_cents,due_cents,eligible_cents,hold,reference,regularisations,sold_on,status,validates_on,vat_free',
     (select string_agg(k, ',' order by k) from jsonb_object_keys(s#>'{sales,0}') k));
   perform inf_bench.expect('INF-T17 : le total facturé et la remise globale ne sont pas exposés', '0', (select count(*)::text from jsonb_object_keys(s->'totals') k where k in ('revenue_cents', 'discount_cents')));
   perform revoke_partner_access_v1(inf_bench.actor(), b);
@@ -520,7 +551,7 @@ begin
   perform inf_bench.expect('INF-T19 : mêmes références, conditions et commissions nettes', before, after_);
   perform inf_bench.expect('INF-T19 : seconde reconstruction sans effet', '0', reconcile_partner_sales_v1('test', null, 500)->>'recorded');
   -- Les versements ne se devinent pas : ils se ressaisissent depuis l'export ; le montant doit correspondre au dû.
-  perform decide_partner_sales_v1('test', inf_bench.actor(), p, (select array_agg(id) from partner_sales where partner_id = p), 'validate');
+  perform decide_partner_sales_v1('test', inf_bench.actor(), p, (select array_agg(id) from partner_sales where partner_id = p), 'validate', 'Reprise du banc');
   perform inf_bench.expect('INF-T19 : versements ressaisis, compte de nouveau soldé', 'recorded|false|' || paid || '|0', inf_bench.payout(gen_random_uuid(), p, (select array_agg(s.order_id) from partner_sales s join partner_sale_balances_v1('test', p) x on x.sale_id = s.id where x.payable), paid, 'REPRISE-001')
      || '|' || (inf_bench.totals(p)->>'paid_cents') || '|' || (inf_bench.totals(p)->>'balance_cents'));
   perform inf_bench.expect('INF-T19 : pagination de la reprise', 'true', ((reconcile_partner_sales_v1('test', null, 2)->>'next') is not null)::text);
@@ -533,5 +564,212 @@ begin
   perform inf_bench.expect('INF-13 : l''export contient chaque écriture et chaque versement', (select count(*) from partner_commission_entries) || '|' || (select count(*) from partner_payouts), jsonb_array_length(e->'entries') || '|' || jsonb_array_length(e->'payouts'));
   perform inf_bench.expect('INF-T17 : aucune adresse électronique dans l''export', '0', (select count(*)::text from regexp_matches(e::text, '@example', 'g')));
   perform inf_bench.expect('INF-13 : chaque décision est auditée, sans coordonnée', 'true|0', concat_ws('|', ((select count(*) from admin_audit_events where action like 'partner.%') > 20)::text, (select count(*) from admin_audit_events where action like 'partner.%' and context::text ~ '@')));
+end $$;
+\echo '-- INF-14 : arbitrages A01, A02 — franchise, validation à trente jours'
+select inf_bench.settings(), inf_bench.vat(0, 'Banc : franchise en base'), inf_bench.partner('Fanny Test', 'FANNY'), inf_bench.verify(inf_bench.partner_of('FANNY')), inf_bench.activate(inf_bench.partner_of('FANNY'));
+do $$
+declare o uuid; a uuid; b uuid; c uuid; d uuid; e uuid; f uuid; own uuid; r jsonb; p uuid := inf_bench.partner_of('FANNY'); sp jsonb;
+begin
+  o := inf_bench.sale('FANNY');
+  perform inf_bench.expect('INF-A01 : franchise, 119,00 → 107,10 encaissés → base 107,10 → 21,42 €, reste 85,68 €', '10710|10710|2142|0|8568',
+    (select concat_ws('|', s.collected_cents, x.net_excl_tax_cents, x.amount_cents, s.vat_basis_points, s.collected_cents - x.amount_cents)
+       from partner_sales s join partner_commission_entries x on x.sale_id = s.id where s.order_id = o));
+  perform inf_bench.expect('INF-A01 : la vente garde la confirmation fiscale qui la fonde', 'Banc : franchise en base',
+    (select v.evidence from partner_sales s join partner_vat_regimes v on v.id = s.vat_regime_id where s.order_id = o));
+  perform inf_bench.vat(2000, 'Banc : passage à la TVA');
+  a := inf_bench.sale('FANNY');
+  perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-A01 : passage à la TVA sans développement ni effet rétroactif', '2142|pending|1 / 1785|pending|1', inf_bench.commission(o) || ' / ' || inf_bench.commission(a));
+  perform inf_bench.expect('INF-A01 : une confirmation ne se modifie ni ne se supprime', '23514|23514', inf_bench.attempt('postgres', 'update public.partner_vat_regimes set rate_basis_points = 0') || '|' || inf_bench.attempt('postgres', 'delete from public.partner_vat_regimes'));
+  perform inf_bench.vat(0, 'Banc : retour en franchise');
+
+  perform inf_bench.expect('INF-A02 : échéance fixée à 30 jours de l''encaissement confirmé', 'true', (select (validates_at = sold_at + interval '30 days')::text from partner_sales where order_id = o));
+  perform inf_bench.age(o, 29);
+  perform reconcile_partner_sales_v1('test'); perform reconcile_partner_sales_v1('test', null, 200, 'due');
+  perform inf_bench.expect('INF-A02 : au 29e jour, aucune validation prématurée', '2142|pending|1', inf_bench.commission(o));
+  perform inf_bench.age(o, 1);
+  r := reconcile_partner_sales_v1('test', null, 200, 'due');
+  perform inf_bench.expect('INF-A02 : au 30e jour, validée et tracée, sans aucun versement', '1|1|2142|validated|1|delay||0', concat_ws('|', r->>'examined', r->>'validated', inf_bench.commission(o),
+    (select validation_kind || '|' || coalesce(validated_by::text, '') from partner_sales where order_id = o), inf_bench.q('select count(*) from partner_payouts where partner_id = %L', p::text)));
+  perform inf_bench.expect('INF-A02 : rejouée, elle ne fait rien', '0|0', concat_ws('|', reconcile_partner_sales_v1('test', null, 200, 'due')->>'examined', reconcile_partner_sales_v1('test')->>'validated'));
+
+  -- Exclusions
+  b := inf_bench.sale('FANNY'); perform inf_bench.dispute(b, 'A02a', 10710, 'needs_response');
+  c := inf_bench.sale('FANNY'); perform inf_bench.refund(c, 'A02b', 1000, 'pending');
+  d := inf_bench.sale('FANNY'); -- encaissement en trop, non remboursé : anomalie commerciale ouverte
+  perform apply_checkout_session_v1('test', inf_bench.session(d, 'complete', 'paid', null, jsonb_build_object('id', 'cs_test_A02c', 'payment_intent_id', 'pi_A02c')), 'bench');
+  own := inf_bench.owner_id('fanny@example.test');
+  e := inf_bench.opened((inf_bench.begin_order(inf_bench.draft(own), 'FANNY')->>'order_id')::uuid); perform inf_bench.pay(e);
+  f := inf_bench.sale('FANNY'); perform inf_bench.decide(f, 'reject', 'Achat fictif');
+  perform inf_bench.age(x, 60) from unnest(array[b, c, d, e, f]) x;
+  r := reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-A02 : contestation, remboursement en cours, anomalie, auto-achat, vente écartée : rien n''est validé', '0|dispute|refund|anomaly|cancelled',
+    concat_ws('|', r->>'validated', (select string_agg(h.hold, '|' order by array_position(array[b, c, d], h.o)) from (select s.order_id as o, x.hold from partner_sale_balances_v1('test', p) x join partner_sales s on s.id = x.sale_id where x.hold is not null) h),
+      split_part(inf_bench.commission(f), '|', 2)));
+  perform inf_bench.expect('INF-A02 : les ventes bloquées ne sont pas relues à chaque passage planifié', '0', reconcile_partner_sales_v1('test', null, 200, 'due')->>'examined');
+  perform inf_bench.expect('INF-A02 : une contestation ou un remboursement en cours ne se force pas, même avec un motif', '0/1|0/1', inf_bench.decide(b, 'validate') || '|' || inf_bench.decide(c, 'validate'));
+  perform inf_bench.dispute(b, 'A02a', 10710, 'won'); perform inf_bench.refund(c, 'A02b', 1000, 'succeeded');
+  -- 9710 encaissés nets x 20 % = 1942
+  perform inf_bench.expect('INF-A02 : blocages levés, validation reprise d''elle-même, remboursement partiel déduit', '2|2142|validated|1|1942|validated|2', concat_ws('|', reconcile_partner_sales_v1('test', null, 200, 'due')->>'validated', inf_bench.commission(b), inf_bench.commission(c)));
+  perform inf_bench.expect('INF-A02 : anomalie examinée, validation motivée et historisée', '1/0|2142|validated|1|manual|Encaissement en trop examiné', inf_bench.decide(d, 'validate', 'Encaissement en trop examiné') || '|' || inf_bench.commission(d) || '|' || inf_bench.q('select validation_kind || ''|'' || validation_reason from partner_sales where order_id = %L', d::text));
+  perform inf_bench.expect('INF-A02 : sans motif, aucune intervention', '22023', inf_bench.attempt('postgres', format('select inf_bench.decide(%L, ''validate'', '' '')', e)));
+  perform record_commerce_refund_v1('test', '{"object_id":"re_A02c","payment_intent_id":"pi_A02c","amount":10710,"currency":"eur","status":"succeeded"}', clock_timestamp());
+
+  -- Interruption : la tâche s'arrête après une page, puis ne tourne plus pendant des semaines.
+  perform inf_bench.age(inf_bench.sale('FANNY'), 75) from generate_series(1, 5);
+  r := reconcile_partner_sales_v1('test', null, 2, 'due');
+  perform inf_bench.expect('INF-A02 : une reprise interrompue garde ce qui est fait', '2|true', concat_ws('|', r->>'validated', ((r->>'next') is not null)::text));
+  perform inf_bench.expect('INF-A02 : la suivante rattrape le reste, une seule fois', '3|0', concat_ws('|', reconcile_partner_sales_v1('test', null, 200, 'due')->>'validated', reconcile_partner_sales_v1('test', null, 200, 'due')->>'validated'));
+  -- Changer le délai ne change pas l'échéance d'une vente déjà faite.
+  a := inf_bench.sale('FANNY'); perform inf_bench.settings(0, 5000); perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-A02 : un nouveau délai ne vaut que pour les ventes suivantes', '2142|pending|1', inf_bench.commission(a));
+  perform inf_bench.settings();
+  -- Ce que voit le partenaire
+  update partners set auth_user_id = gen_random_uuid(), access_linked_at = now() where id = p;
+  sp := inf_bench.space((select auth_user_id from partners where id = p));
+  perform inf_bench.expect('INF-A02 : l''espace partenaire dit quand, et à quelles règles', 'true|30|5000|0', concat_ws('|',
+    (select (x->>'validates_on')::date = ((select sold_at from partner_sales where order_id = a) at time zone 'Europe/Paris' + interval '30 days')::date from jsonb_array_elements(sp->'sales') x where x->>'reference' = (select reference from partner_sales where order_id = a))::text,
+    sp#>>'{rules,validation_delay_days}', sp#>>'{rules,payout_threshold_cents}', sp#>>'{rules,vat_basis_points}'));
+end $$;
+
+\echo '-- INF-15 : arbitrages A03, A05 — seuil, solde négatif, renonciation'
+select inf_bench.partner('Gaspard Test', 'GASPARD'), inf_bench.verify(inf_bench.partner_of('GASPARD')), inf_bench.activate(inf_bench.partner_of('GASPARD'));
+do $$
+declare p uuid := inf_bench.partner_of('GASPARD'); a uuid; b uuid; c uuid; d uuid; v jsonb; rq uuid := gen_random_uuid(); n int;
+begin
+  a := inf_bench.sale('GASPARD'); b := inf_bench.sale('GASPARD');
+  perform inf_bench.age(x, 30) from unnest(array[a, b]) x; perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-A03 : 42,84 € dus, sous 50 € : versement refusé, solde reporté sans perte', 'below_threshold|5000|4284', inf_bench.payout(gen_random_uuid(), p, array[a, b], 4284, 'GAS-0') || '|' || (inf_bench.totals(p)->>'balance_cents'));
+  c := inf_bench.sale('GASPARD'); perform inf_bench.age(c, 30); perform reconcile_partner_sales_v1('test');
+  perform inf_bench.refund(b, 'A03a', 7710);
+  -- 2142 + (3000 x 20 % = 600) + 2142 = 4884
+  perform inf_bench.expect('INF-A03 : seuil apprécié après régularisation, 48,84 €', 'below_threshold|5000', inf_bench.payout(gen_random_uuid(), p, array[a, b, c], 4884, 'GAS-0'));
+  d := inf_bench.sale('GASPARD');
+  perform inf_bench.expect('INF-A03 : une commission en attente ne compte pas dans le seuil', '4884|2142', (inf_bench.totals(p)->>'balance_cents') || '|' || (inf_bench.totals(p)->>'pending_cents'));
+  perform inf_bench.age(d, 30); perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-A03 : seuil atteint, 70,26 € enregistrés', 'recorded|false|0', inf_bench.payout(rq, p, array[a, b, c, d], 7026, 'GAS-1') || '|' || (inf_bench.totals(p)->>'balance_cents'));
+
+  -- Solde négatif
+  perform inf_bench.refund(a, 'A05a', 10710); perform inf_bench.refund(c, 'A05c', 10710);
+  perform inf_bench.expect('INF-A05 : deux ventes remboursées après versement, solde négatif conservé', '-4284', inf_bench.totals(p)->>'balance_cents');
+  b := inf_bench.sale('GASPARD'); perform inf_bench.age(b, 30); perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-A05 : la commission suivante est déduite', '-2142', inf_bench.totals(p)->>'balance_cents');
+  perform inf_bench.expect('INF-A05 : montant différent, ou sans motif : rien', 'amount_changed|2142|22023', inf_bench.settle(p, 'waiver', 2000) || '|' || inf_bench.attempt('postgres', format('select inf_bench.settle(%L, ''waiver'', 2142, '' '')', p)));
+  select count(*) into n from partner_commission_entries where partner_id = p;
+  perform inf_bench.expect('INF-A05 : renonciation motivée, puis plus aucune dette', 'settled|no_debt|0|2142', inf_bench.settle(p, 'waiver', 2142, 'Geste commercial exceptionnel') || '|' || inf_bench.settle(p, 'waiver', 2142) || '|' || (inf_bench.totals(p)->>'balance_cents') || '|' || (inf_bench.totals(p)->>'waived_cents'));
+  perform inf_bench.expect('INF-A05 : rien n''est effacé, une écriture s''ajoute, le versement reste', (n + 1) || '|7026|1', (select count(*) from partner_commission_entries where partner_id = p) || '|' || (inf_bench.totals(p)->>'paid_cents') || '|' || (select count(*) from admin_audit_events where action = 'partner.debt_waiver' and target_id = p and context->>'reason' = 'Geste commercial exceptionnel'));
+  perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-A05 : un rapprochement ne rétablit pas la dette', '0', inf_bench.totals(p)->>'balance_cents');
+  perform inf_bench.expect('INF-A05 : historique non modifiable', '23514|23514', inf_bench.attempt('postgres', 'update public.partner_debt_settlements set amount_cents = 1') || '|' || inf_bench.attempt('postgres', 'delete from public.partner_debt_settlements'));
+
+  -- Somme rendue par le partenaire
+  perform inf_bench.refund(d, 'A05d', 10710);
+  perform inf_bench.expect('INF-A05 : remboursement par le partenaire constaté, avec sa référence', '-2142|settled|0|2142', (inf_bench.totals(p)->>'balance_cents') || '|' || inf_bench.settle(p, 'repayment', 2142, 'Virement reçu REMB-7') || '|' || (inf_bench.totals(p)->>'balance_cents') || '|' || (inf_bench.totals(p)->>'repaid_cents'));
+
+  -- Fin de partenariat
+  a := inf_bench.sale('GASPARD'); perform inf_bench.age(a, 30); perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-A03 : partenariat en cours, 21,42 € restent reportés', 'below_threshold|5000', inf_bench.payout(gen_random_uuid(), p, array[a, b], 2142, 'GAS-2'));
+  perform stop_partner_v1('test', inf_bench.actor(), p, 'closed', 'Fin du partenariat');
+  perform inf_bench.expect('INF-A03 : fin de partenariat, règlement final sous le seuil', 'recorded|false|0', inf_bench.payout(gen_random_uuid(), p, array[a, b], 2142, 'GAS-2') || '|' || (inf_bench.totals(p)->>'balance_cents'));
+  perform inf_bench.refund(a, 'A05e', 10710);
+  v := read_partners_admin_v1('test');
+  perform inf_bench.expect('INF-A05 : après la fin, la dette reste identifiée et récupérable', 'closed|-2142|settled', (select (x->>'status') || '|' || (x#>>'{totals,balance_cents}') from jsonb_array_elements(v->'partners') x where x->>'id' = p::text) || '|' || inf_bench.settle(p, 'repayment', 2142, 'Virement reçu REMB-8'));
+end $$;
+
+\echo '-- INF-16 : renonciation devenue sans objet, jamais payée deux fois'
+select inf_bench.partner('Hugo Test', 'HUGO'), inf_bench.verify(inf_bench.partner_of('HUGO')), inf_bench.activate(inf_bench.partner_of('HUGO')), inf_bench.settings(30, 0);
+do $$
+declare p uuid := inf_bench.partner_of('HUGO'); a uuid; b uuid; rq uuid := gen_random_uuid(); rq2 uuid := gen_random_uuid(); given int;
+begin
+  a := inf_bench.sale('HUGO'); perform inf_bench.decide(a, 'validate'); perform inf_bench.payout(rq, p, array[a], 2142, 'HUG-1');
+  perform inf_bench.dispute(a, 'A16a', 10710, 'needs_response'); perform inf_bench.dispute(a, 'A16a', 10710, 'lost');
+  perform inf_bench.settle(p, 'waiver', 2142);
+  perform inf_bench.dispute(a, 'A16a', 10710, 'won');
+  perform inf_bench.expect('INF-A05 : contestation gagnée après renonciation, rien n''est dû une seconde fois', '0|0|2142|paid', concat_ws('|', inf_bench.totals(p)->>'balance_cents', inf_bench.totals(p)->>'waived_cents', split_part(inf_bench.commission(a), '|', 1), split_part(inf_bench.commission(a), '|', 2)));
+  perform inf_bench.refund(a, 'A16b', 10710); perform inf_bench.settle(p, 'waiver', 2142);
+  perform cancel_partner_payout_v1('test', inf_bench.actor(), rq, 'Virement jamais parti');
+  perform inf_bench.expect('INF-A05 : versement annulé après renonciation, aucune somme fictive due', '0|0|0', concat_ws('|', inf_bench.totals(p)->>'balance_cents', inf_bench.totals(p)->>'waived_cents', inf_bench.totals(p)->>'validated_cents'));
+  -- Bilan de bout en bout : les versements en vigueur moins les sommes rendues = commissions nettes + renonciations.
+  b := inf_bench.sale('HUGO'); perform inf_bench.decide(b, 'validate'); perform inf_bench.payout(rq2, p, array[b], 2142, 'HUG-2');
+  perform inf_bench.refund(b, 'A16c', 5355);
+  perform inf_bench.settle(p, 'waiver', 1071);
+  perform inf_bench.refund(b, 'A16d', 5355);
+  a := inf_bench.sale('HUGO'); perform inf_bench.decide(a, 'validate');
+  perform inf_bench.expect('INF-A05 : renonciation partielle, puis reste déduit du versement suivant', 'recorded|false|0', inf_bench.payout(gen_random_uuid(), p, array[a], 1071, 'HUG-3') || '|' || (inf_bench.totals(p)->>'balance_cents'));
+  select sum(b2.commission_cents) into given from partner_sale_balances_v1('test', p) b2;
+  perform inf_bench.expect('INF-A05 : versé = commissions nettes + renonciation, au centime', (given + 1071)::text, inf_bench.totals(p)->>'paid_cents');
+  perform inf_bench.settings();
+end $$;
+-- Vérité comptable de tout le banc : aucun versement en vigueur ne diffère de ses écritures.
+do $$ begin
+  perform inf_bench.expect('INF-A03 : chaque versement en vigueur égale la somme de ses écritures', '0', (select count(*)::text from partner_payouts z where z.cancelled_at is null
+    and z.amount_cents <> (select coalesce(sum(e.amount_cents), 0) from partner_payout_items i join partner_commission_entries e on e.id = i.entry_id where i.payout_id = z.id and i.released_at is null)));
+end $$;
+
+\echo '-- INF-17 : arbitrages A04, A06 — professionnels, quatre-vingt-dix jours'
+do $$
+declare p uuid; m uuid := inf_bench.draft(); ow uuid; j text; today date := (now() at time zone 'Europe/Paris')::date;
+begin
+  j := '{"display_name":"Ines","contact_email":"ines@example.test","code":"INES","discount_basis_points":1000,"commission_basis_points":2000,"established_in_france":true%s}';
+  perform inf_bench.expect('INF-A04 : SIRET mal formé refusé', 'siret_invalid', save_partner_v1('test', inf_bench.actor(), null, format(j, ',"business_id":"12345"')::jsonb)->>'reason');
+  p := (save_partner_v1('test', inf_bench.actor(), null, format(j, '')::jsonb)->>'partner_id')::uuid;
+  perform inf_bench.expect('INF-A04 : identification incomplète, vérification impossible', 'business_incomplete|business_unverified', inf_bench.verify(p) || '|' || inf_bench.activate(p));
+  perform save_partner_v1('test', inf_bench.actor(), p, format(j, ',"legal_name":"Ines EI","business_id":"73282932000074","billing_address":"Paris"')::jsonb);
+  perform inf_bench.expect('INF-A04 : complète mais non vérifiée, activation refusée ; vérifiée à la main, activée', 'business_unverified|verified|active', concat_ws('|', inf_bench.activate(p), inf_bench.verify(p), inf_bench.activate(p)));
+  perform inf_bench.expect('INF-A04 : une note modifiée garde la vérification, un SIRET modifié la retire', 'false|true|business_unverified', concat_ws('|',
+    save_partner_v1('test', inf_bench.actor(), p, format(j, ',"legal_name":"Ines EI","business_id":"73282932000074","billing_address":"Paris","internal_note":"RAS"')::jsonb)->>'verification_lost',
+    save_partner_v1('test', inf_bench.actor(), p, format(j, ',"legal_name":"Ines EI","business_id":"73282932000082","billing_address":"Paris"')::jsonb)->>'verification_lost', inf_bench.activate(p)));
+  perform inf_bench.expect('INF-A04 : aucune colonne bancaire ni pièce', '0', (select count(*)::text from information_schema.columns where table_schema = 'public' and table_name ~ '^partner' and column_name ~* '(^|_)(iban|bic|bank|document|file|birth)'));
+
+  select owner_id into ow from memorials where id = m;
+  perform keep_partner_code_v1('test', ow, m, 'INES', 'link', today + 40);
+  perform inf_bench.expect('INF-A06 : rattacher un lien ne prolonge pas ses 90 jours', (today + 40)::text, (select ((expires_at - interval '1 second') at time zone 'Europe/Paris')::date::text from partner_referrals where memorial_id = m));
+  perform keep_partner_code_v1('test', ow, m, 'INES', 'link', today + 400);
+  perform inf_bench.expect('INF-A06 : ni un délai fabriqué', 'true', (select (expires_at <= now() + interval '90 days 1 minute')::text from partner_referrals where memorial_id = m));
+  perform inf_bench.expect('INF-A06 : lien échu, rien n''est retenu', 'unavailable', keep_partner_code_v1('test', ow, m, 'INES', 'link', today - 1)->>'outcome');
+  perform keep_partner_code_v1('test', ow, m, 'INES', 'code');
+  perform inf_bench.expect('INF-A06 : un code confirmé est gardé 90 jours, association retrouvée à la reprise', '90|offer|INES', concat_ws('|',
+    (select extract(day from expires_at - confirmed_at) from partner_referrals where memorial_id = m), inf_bench.offer(ow, m)->>'outcome', inf_bench.offer(ow, m)->>'code'));
+  update partner_referrals set confirmed_at = now() - interval '90 days', expires_at = now() where memorial_id = m;
+  perform inf_bench.expect('INF-A06 : au 90e jour révolu, le code n''est plus proposé', 'none', inf_bench.offer(ow, m)->>'outcome');
+  perform keep_partner_code_v1('test', ow, m, 'INES', 'code');
+  perform stop_partner_v1('test', inf_bench.actor(), p, 'suspended', 'Contrôle');
+  perform inf_bench.expect('INF-A06 : code désactivé, conservation en cours mais aucune nouvelle remise', 'expired|partner_code_unavailable', concat_ws('|', inf_bench.offer(ow, m)->>'outcome', inf_bench.begin_order(m, 'INES', 10710)->>'reason'));
+end $$;
+
+\echo '-- INF-18 : restauration, jamais deux versements'
+select inf_bench.partner('Jade Test', 'JADE'), inf_bench.verify(inf_bench.partner_of('JADE')), inf_bench.activate(inf_bench.partner_of('JADE'));
+do $$
+declare p uuid := inf_bench.partner_of('JADE'); a uuid; b uuid; c uuid; before text;
+begin
+  a := inf_bench.sale('JADE'); b := inf_bench.sale('JADE'); c := inf_bench.sale('JADE');
+  perform inf_bench.age(x, 35) from unnest(array[a, b, c]) x; perform reconcile_partner_sales_v1('test');
+  perform inf_bench.payout(gen_random_uuid(), p, array[a, b, c], 6426, 'JAD-1');
+  perform inf_bench.refund(a, 'A18a', 10710);
+  before := inf_bench.totals(p)::text;
+  -- Restauration à un point antérieur : ventes, commissions et versement perdus. Preuves commerciales conservées.
+  set local session_replication_role = replica;
+  delete from partner_payout_items i using partner_payouts z where z.id = i.payout_id and z.partner_id = p;
+  delete from partner_payouts where partner_id = p; delete from partner_commission_entries where partner_id = p; delete from partner_sales where partner_id = p;
+  set local session_replication_role = origin;
+  -- Chef 11 : un nouvel identifiant d'incident est affecté, hors base.
+  perform set_config('inf_bench.incident', 'reprise-2', true);
+  perform reconcile_partner_sales_v1('test');
+  perform inf_bench.age(x, 35) from unnest(array[a, b, c]) x; perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-R : la base croit devoir 42,84 € déjà versés', '4284|0', concat_ws('|', inf_bench.totals(p)->>'balance_cents', inf_bench.totals(p)->>'paid_cents'));
+  perform inf_bench.settings(30, 0);
+  perform inf_bench.expect('INF-R : nouvelle reprise, tout versement est suspendu', 'false|payouts_suspended', (read_partner_settings_v1('test', inf_bench.recovery())->>'payouts_open') || '|' || inf_bench.payout(gen_random_uuid(), p, array[b, c], 4284, 'JAD-2'));
+  perform inf_bench.expect('INF-R : sans identifiant de reprise, versement suspendu aussi', 'payouts_suspended', record_partner_payout_v1('test', inf_bench.actor(), gen_random_uuid(), p, array[inf_bench.sale_id(b)], 2142, '2026-12-31', 'JAD-3')->>'reason');
+  perform inf_bench.settings();
+  perform inf_bench.expect('INF-R : ressaisie d''un montant impossible refusée, avec le maximum, sans rien écrire', 'amount_changed|6426|4284', inf_bench.payout(gen_random_uuid(), p, array[a, b, c], 9999, 'JAD-1', true) || '|' || (inf_bench.totals(p)->>'balance_cents'));
+  perform inf_bench.expect('INF-R : virement ressaisi depuis le relevé, pendant la suspension', 'recorded|false', inf_bench.payout(gen_random_uuid(), p, array[a, b, c], 6426, 'JAD-1', true));
+  perform inf_bench.expect('INF-R : compte identique à celui d''avant la restauration, remboursement ultérieur compris', before, inf_bench.totals(p)::text);
+  perform inf_bench.expect('INF-R : même virement ressaisi deux fois refusé', 'reference_already_recorded', inf_bench.payout(gen_random_uuid(), p, array[a, b, c], 6426, 'jad-1', true));
+  perform inf_bench.expect('INF-R : rapprochement attesté, versements rouverts, rien à payer une seconde fois', 'opened|unchanged|true|selection_changed', concat_ws('|',
+    open_partner_payouts_v1('test', inf_bench.actor(), inf_bench.recovery(), 'Relevé bancaire contrôlé')->>'outcome', open_partner_payouts_v1('test', inf_bench.actor(), inf_bench.recovery(), 'Encore')->>'outcome',
+    inf_bench.q('select read_partner_settings_v1(''test'', inf_bench.recovery())->>''payouts_open'''), inf_bench.payout(gen_random_uuid(), p, array[b, c], 4284, 'JAD-2')));
+  perform inf_bench.expect('INF-R : attestation refusée si une vente reste à recalculer', 'sales_to_reconcile', (select public.open_partner_payouts_v1('test', inf_bench.actor(), md5('autre'), 'Contrôle')->>'reason' from (select inf_bench.q('insert into partner_sync_failures (order_id, error_code) values (%L, ''XX000'') returning 1::text', a::text)) x(y) where y is not null));
+  delete from partner_sync_failures where order_id = a;
+  perform inf_bench.expect('INF-R : aucun droit Premium touché', 'granted|complet', (select o.grant_state || '|' || m.access_level from commerce_orders o join memorials m on m.id = o.memorial_id where o.id = b));
 end $$;
 \echo 'INFLUENCE-01 SQL CONTRACT PASSED'

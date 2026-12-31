@@ -5,7 +5,7 @@ import type { PresentedPartner } from "@/lib/commerce/family/family-commerce-typ
 import { partnersEnabled } from "./config";
 import { discountedTotal } from "./offer";
 import type { PartnerOffer } from "./partner-repository";
-import { REFERRAL_COOKIE, referralCode } from "./referral-cookie";
+import { readReferral, REFERRAL_COOKIE } from "./referral-cookie";
 import { partnerRepositoryRuntime } from "@/lib/partners/runtime";
 
 /**
@@ -15,9 +15,9 @@ import { partnerRepositoryRuntime } from "@/lib/partners/runtime";
  * Aucune de ces fonctions ne lève d'erreur : une panne du programme de
  * partenariats laisse l'hommage complet proposé à son tarif normal.
  */
-async function linkCode(): Promise<string | null> {
+async function followedLink(): Promise<ReturnType<typeof readReferral>> {
   try {
-    return referralCode((await cookies()).get(REFERRAL_COOKIE)?.value);
+    return readReferral((await cookies()).get(REFERRAL_COOKIE)?.value);
   } catch (error) {
     unstable_rethrow(error);
     return null;
@@ -34,8 +34,8 @@ function report(step: string, error: unknown): null {
 export async function keepLinkedPartner(ownerId: string, memorialId: string): Promise<void> {
   if (!partnersEnabled()) return;
   try {
-    const code = await linkCode();
-    if (code !== null) await partnerRepositoryRuntime()?.keepCode(ownerId, memorialId, code, "link");
+    const link = await followedLink();
+    if (link !== null) await partnerRepositoryRuntime()?.keepCode(ownerId, memorialId, link.code, "link", link.until);
   } catch (error) {
     report("keep", error);
   }

@@ -1209,7 +1209,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "partnerLink.text": "Composez librement son hommage, sans compte ni paiement. Si vous choisissez ensuite l’Hommage Premium, {percent} % de remise vous sont réservés avec le code {code}.",
   "partnerLink.start": "Commencer avec cette remise",
   "partnerLink.space": "J’ai déjà commencé un hommage",
-  "partnerLink.cookie": "En continuant, votre navigateur garde ce code pendant 30 jours, pour vous éviter de le ressaisir. Il ne contient rien sur vous, et votre visite n’est pas suivie.",
+  "partnerLink.cookie": "En continuant, votre navigateur garde ce code pendant {days} jours, pour vous éviter de le ressaisir. Il ne contient rien sur vous, et votre visite n’est pas suivie.",
   "partnerLink.without": "Commencer sans garder ce code (vous pourrez le saisir plus tard)",
   "partnerLink.disclosure": "{name} est partenaire de HERITAGE et perçoit une commission si vous choisissez l’Hommage Premium avec ce code.",
   "partnerLink.goneTitle": "Ce lien n’est plus actif",

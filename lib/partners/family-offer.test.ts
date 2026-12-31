@@ -32,9 +32,10 @@ describe("code partenaire d'un hommage", () => {
     expect(mocks.runtime).not.toHaveBeenCalled();
   });
   it("INF-T03/T05 — le lien rejoint l'hommage ; un cookie falsifié est ignoré", async () => {
-    mocks.cookie.value = "CAMILLE10";
+    mocks.cookie.value = "CAMILLE10.2027-03-31";
     expect(await familyPartnerOffer(OWNER, MEMORIAL)).toEqual(OFFER);
-    expect(mocks.repository.keepCode).toHaveBeenCalledExactlyOnceWith(OWNER, MEMORIAL, "CAMILLE10", "link");
+    // INF-A06 — le délai d'origine accompagne le code : rattacher ne prolonge pas.
+    expect(mocks.repository.keepCode).toHaveBeenCalledExactlyOnceWith(OWNER, MEMORIAL, "CAMILLE10", "link", "2027-03-31");
     mocks.cookie.value = "'; drop table";
     await familyPartnerOffer(OWNER, MEMORIAL);
     expect(mocks.repository.keepCode).toHaveBeenCalledOnce();

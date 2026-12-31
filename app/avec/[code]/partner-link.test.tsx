@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.stubEnv("HERITAGE_PARTNERS", "enabled");
   vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.runtime.mockReturnValue({ code: mocks.code });
-  mocks.code.mockResolvedValue({ outcome: "valid", code: "CAMILLE10", discount_basis_points: 1000, display_name: "Camille" });
+  mocks.code.mockResolvedValue({ outcome: "valid", code: "CAMILLE10", discount_basis_points: 1000, display_name: "Camille", referral_days: 90 });
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
@@ -32,6 +32,7 @@ describe("INF-T03 — lien d'un partenaire", () => {
     expect(document.body.textContent).toMatch(/Recommandé par Camille/);
     expect(document.body.textContent).toMatch(/10 % de remise/);
     expect(document.body.textContent).toMatch(/perçoit une commission/);
+    expect(document.body.textContent).toMatch(/garde ce code pendant 90 jours/);
     // Refuser le dépôt est aussi simple que l'accepter.
     expect(screen.getByRole("link", { name: /Commencer sans garder ce code/ }).getAttribute("href")).toBe("/creer");
     expect(mocks.set).not.toHaveBeenCalled();
@@ -55,7 +56,7 @@ describe("INF-T03 — lien d'un partenaire", () => {
   });
   it("le choix explicite dépose le seul code, puis ouvre la création ou l'espace", async () => {
     await expect(followPartnerLinkAction("camille10", "create")).rejects.toThrow("NEXT_REDIRECT /creer");
-    expect(mocks.set).toHaveBeenCalledExactlyOnceWith("heritage_partner_code", "CAMILLE10", expect.objectContaining({ httpOnly: true, sameSite: "lax" }));
+    expect(mocks.set).toHaveBeenCalledExactlyOnceWith("heritage_partner_code", expect.stringMatching(/^CAMILLE10\.\d{4}-\d{2}-\d{2}$/), expect.objectContaining({ httpOnly: true, sameSite: "lax", maxAge: 7_776_000 }));
     await expect(followPartnerLinkAction("camille10", "space")).rejects.toThrow("NEXT_REDIRECT /owner");
     mocks.code.mockResolvedValue({ outcome: "unavailable" });
     await expect(followPartnerLinkAction("VIEUX", "create")).rejects.toThrow("NEXT_REDIRECT /creer");

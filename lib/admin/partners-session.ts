@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { unstable_rethrow } from "next/navigation";
-import { PartnerRepositoryError, type PartnerRepository, type PayoutResult, type SaleDecision } from "@/lib/partners/partner-repository";
+import { PartnerRepositoryError, type PartnerRepository, type PayoutInput, type PayoutResult, type SaleDecision } from "@/lib/partners/partner-repository";
 import type { ActivationResult, PartnerManager } from "@/lib/partners/partner-manager";
 import { partnerManagerRuntime, partnerRepositoryRuntime, reconcilePartnerSales } from "@/lib/partners/runtime";
 import { invitationHash } from "@/lib/partners/space-session";
-import type { PartnerExport, PartnerInput, PartnerSettings, PartnerSheet, PartnersOverview } from "@/lib/partners/types";
+import type { PartnerExport, PartnerInput, PartnerSettings, PartnerSettingsInput, PartnerSettlementKind, PartnerSheet, PartnersOverview } from "@/lib/partners/types";
 import { requireAdminForRequest } from "./admin-session";
 import { reading, type Reading } from "./dashboard-session";
 import { authorizeSensitiveOperation, type SensitiveRefusal } from "./sensitive-access";
@@ -67,7 +67,14 @@ const withManager = <T>(repository: PartnerRepository, run: (manager: PartnerMan
 export const savePartner = (code: string | null, partnerId: string | null, partner: PartnerInput) =>
   write("save", code, async (repository, actor) => {
     const result = await repository.save(actor, partnerId, partner);
-    return result.outcome === "refused" ? { status: "refused" as const, reason: result.reason } : { status: "saved" as const, partnerId: result.partner_id };
+    return result.outcome === "refused" ? { status: "refused" as const, reason: result.reason } : { status: "saved" as const, partnerId: result.partner_id, verificationLost: result.verification_lost };
+  });
+
+/** La fondatrice confirme avoir contrôlé elle-même l'identité professionnelle. Aucun service extérieur n'est appelé. */
+export const verifyBusiness = (code: string | null, partnerId: string, evidence: string) =>
+  write("verify business", code, async (repository, actor) => {
+    const result = await repository.verifyBusiness(actor, partnerId, evidence);
+    return result.outcome === "refused" ? { status: "refused" as const, reason: result.reason } : { status: "done" as const };
   });
 
 export const activatePartner = (code: string | null, partnerId: string): Promise<ActivationResult | { status: PartnerRefusal }> =>
@@ -88,20 +95,32 @@ export const invitePartner = (code: string | null, partnerId: string) =>
 export const revokePartnerAccess = (code: string | null, partnerId: string) =>
   write("revoke access", code, async (repository, actor) => ({ status: "done" as const, outcome: (await repository.revokeAccess(actor, partnerId)).outcome }));
 
-export const decideSales = (code: string | null, partnerId: string, saleIds: string[], decision: SaleDecision, reason: string | null) =>
+export const decideSales = (code: string | null, partnerId: string, saleIds: string[], decision: SaleDecision, reason: string) =>
   write("decide", code, async (repository, actor) => ({ status: "done" as const, ...(await repository.decide(actor, partnerId, saleIds, decision, reason)) }));
 
-export const recordPayout = (code: string | null, input: Parameters<PartnerRepository["recordPayout"]>[1]): Promise<{ status: "done"; result: PayoutResult } | { status: PartnerRefusal }> =>
+export const recordPayout = (code: string | null, input: PayoutInput): Promise<{ status: "done"; result: PayoutResult } | { status: PartnerRefusal }> =>
   write("payout", code, async (repository, actor) => ({ status: "done" as const, result: await repository.recordPayout(actor, input) }));
+
+/** Rouvre les versements après rapprochement : tout est relu d'abord, et une relecture inachevée n'ouvre rien. */
+export const openPayouts = (code: string | null, evidence: string) =>
+  write("open payouts", code, async (repository, actor) => {
+    const sales = await reconcilePartnerSales(repository, Date.now() + 8_000);
+    if (!sales.complete || sales.failed > 0) return { status: "refused" as const, reason: "sales_to_reconcile" };
+    const result = await repository.openPayouts(actor, evidence);
+    return result.outcome === "refused" ? { status: "refused" as const, reason: result.reason } : { status: "done" as const };
+  });
+
+export const settleDebt = (code: string | null, partnerId: string, kind: PartnerSettlementKind, amountCents: number, reason: string) =>
+  write("settle debt", code, async (repository, actor) => ({ status: "done" as const, result: await repository.settleDebt(actor, partnerId, kind, amountCents, reason) }));
 
 export const cancelPayout = (code: string | null, payoutId: string, reason: string) =>
   write("cancel payout", code, async (repository, actor) => ({ status: "done" as const, outcome: (await repository.cancelPayout(actor, payoutId, reason)).outcome }));
 
-export const saveSettings = (code: string | null, settings: Omit<PartnerSettings, "max_discount_basis_points" | "vat_regimes">) =>
+export const saveSettings = (code: string | null, settings: PartnerSettingsInput) =>
   write("settings", code, async (repository, actor) => { await repository.saveSettings(actor, settings); return { status: "done" as const }; });
 
-export const declareVatRegime = (code: string | null, rate: number, note: string) =>
-  write("vat", code, async (repository, actor) => { await repository.declareVat(actor, rate, note); return { status: "done" as const }; });
+export const confirmVatRegime = (code: string | null, rate: number, confirmedOn: string, evidence: string) =>
+  write("vat", code, async (repository, actor) => { await repository.confirmVat(actor, rate, confirmedOn, evidence); return { status: "done" as const }; });
 
 /** Relit toutes les ventes et ferme les codes en attente chez Stripe. Sans effet s'il n'y a rien à rattraper. */
 export const reconcilePartners = (code: string | null) =>

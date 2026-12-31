@@ -1,232 +1,216 @@
-# INFLUENCE-01 — Rapport : programme de partenariats
+# INFLUENCE-01 — Rapport de consolidation
 
-Mission du 31 décembre 2026. Base : `main`
-`10513142027a087663ca244ba47abb443eb16dae`, 104 migrations.
-Branche : `claude/confident-mccarthy-y0gba1`.
+31 décembre 2026. Point de départ : `c462d116f2095d79fdabf3db4fa78e9511520b8c`,
+sur `main` `10513142027a087663ca244ba47abb443eb16dae` (104 migrations).
 
-**Rien n'est en ligne.** Le programme est fermé par défaut
-(`HERITAGE_PARTNERS`), les migrations ne sont appliquées à aucun projet.
+**Rien n'est en ligne.** Programme fermé par défaut, migrations appliquées à
+aucun projet, PR ni fusionnée ni déployée.
 
-## 1. Résumé fonctionnel
+## 1. Conformité aux six arbitrages
 
-- **La fondatrice** crée un partenaire, active son code, copie une invitation,
-  valide les commissions et enregistre ses virements, sans aide technique.
-- **Le partenaire** ouvre un espace privé : son code, son lien, ses ventes, ses
-  commissions, ce qui est dû et ce qui a été versé.
-- **La famille** suit un lien ou saisit un code et voit aussitôt le nouveau prix.
-- **Le droit Premium** ne dépend jamais du programme, ni en bien ni en mal.
+| Arbitrage | Appliqué | Preuve principale |
+| --- | --- | --- |
+| **A01** Franchise envisagée | 107,10 € encaissés → **21,42 €**, reste 85,68 €. Franchise préparée, **non confirmée** : activation refusée tant qu'aucune confirmation fiscale n'est enregistrée. À 20 % : 17,85 €. Changement sans développement, jamais rétroactif | P E U |
+| **A02** Validation à 30 jours | Automatique, par la tâche existante. Ventes litigieuses ou incohérentes retenues. Rattrapage après interruption. Décision manuelle toujours motivée | P E U |
+| **A03** Versement mensuel, 50 € | Refus de la base sous le seuil net, report sans perte, règlement final sans seuil. Liste « À rémunérer » | P E U |
+| **A04** Professionnels déclarés | Identité professionnelle complète et vérification manuelle de la PO exigées avant activation | P E U |
+| **A05** Solde négatif récupérable | Déduit, conservé après la fin, renonciation motivée. Rien n'est effacé | P E U |
+| **A06** 90 jours | Même durée pour le lien et l'hommage ; un rattachement ne prolonge pas ; code fermé sans remise | P U N |
 
-## 2. Architecture et justification
+P : PostgreSQL jetable. E : bout en bout, Stripe simulé. U : tests unitaires et
+de composants. N : navigateur, authentification simulée.
 
-| Choix | Raison |
+Quatre points **à faire valider** avant l'ouverture : confirmation de la
+franchise, clause de solde négatif, conservation de 90 jours, contrat.
+
+## 2. Modifications
+
+- **Migrations** (les deux mêmes, consolidées car non appliquées) : 13 tables,
+  29 fonctions réservées au serveur. Total après application : 106.
+- **Administration** : « À rémunérer », vérification professionnelle,
+  confirmation fiscale, solde négatif, suspension et ouverture des versements,
+  ressaisie d'un ancien virement.
+- **Espace partenaire** : chaque commission en attente dit pourquoi et jusqu'à
+  quand ; le solde dit s'il sera versé ou reporté, et combien il manque.
+- **Libellés selon le régime** : « du montant encaissé » en franchise, « hors
+  TVA » sinon. Plus aucune mention « TTC » ou « HT » dans le programme.
+- **Présentation française** : montants à virgule, dates JJ/MM/AAAA dans
+  l'export. Les champs de date suivent la **langue du navigateur** : les
+  anciens aperçus montraient un format américain, propre au navigateur de test.
+- **Moteur commercial** : aucune fonction SQL existante redéfinie.
+
+## 3. Contrat Premium
+
+Vérifié dans le code, les migrations et la documentation du dépôt.
+**Aucune divergence du moteur. Aucune limite modifiée.**
+
+| Élément | Limite effective | Texte montré | Constat |
+| --- | --- | --- | --- |
+| Photographies | 500, **hors photographie principale** | « jusqu'à 500 photographies » | Conforme ; précision à ajouter si souhaité |
+| Vidéos | 6, 20 minutes au total | Identique | Conforme |
+| Durée, hommage jamais publié | 10 ans dès la première publication | « à compter de la première publication » | Conforme |
+| Durée, hommage déjà publié | 10 ans dès l'activation | « à compter de l'activation » | Conforme |
+| Photographies, formule gratuite | 6 | Identique | Conforme |
+
+- Les 500 photographies de l'aperçu mobile sont donc exactes. Leur source est
+  `GALLERY_COMPOSITION_CAP`, la même valeur que la limite en base.
+- L'ancien lot 10-B1 annonçait 50 photographies et 3 vidéos. Il a été remplacé
+  par le lot 10-C ; il subsiste dans un jeu de test et une note historique.
+- **Réserve** : la « Roadmap maître V10.0 » n'est pas dans le dépôt. La
+  conformité à ce document précis reste à confirmer après sa transmission.
+
+## 4. Restauration financière
+
+Détail : [règles, section 8](influence01-regles-commission.md#8-après-une-restauration).
+
+| Question | Réponse |
 | --- | --- |
-| La preuve d'attribution est le code promotionnel appliqué au paiement, relu chez Stripe | Déjà vérifié et figé par le moteur ; infalsifiable depuis le navigateur |
-| Une version de conditions = un code Stripe | Un changement de taux ne peut pas atteindre une vente passée |
-| Commission = montant cible, seule la différence est inscrite | Webhook rejoué, relecture et restauration sans doublon |
-| Déclencheurs après paiement, erreurs absorbées et reprises | Une panne du programme ne bloque ni paiement ni Premium |
-| Validation manuelle, délai facultatif | Politique évolutive, rien d'imposé |
-| Espace partenaire ouvert par code à 6 chiffres | Authentification existante, adresse prouvée, sans mot de passe |
-| Interrupteur fermé par défaut | Parcours actuel strictement inchangé tant qu'il n'est pas ouvert |
+| 1. Récupérable automatiquement | Commissions, régularisations, échéances, validations à 30 jours |
+| 2. Depuis les preuves commerciales | Partenaire et taux créés après la sauvegarde : inscrits sur le coupon Stripe |
+| 3. Preuve externe nécessaire | Versements (relevé bancaire), renonciations, confirmation fiscale, vérifications, ventes écartées |
+| 4. Risque de double versement | Réel : les commissions reviennent seules, le virement déjà parti non |
+| 5. Suspension | Versements refusés **par la base** après chaque restauration, jusqu'au rapprochement attesté |
 
-Solutions écartées : plateforme d'affiliation externe (dépense, données
-partagées), suivi des clics (disproportionné), Stripe Connect (versements
-automatiques, hors périmètre).
+- La suspension s'appuie sur la **garde Chef 11** existante : l'identifiant
+  d'incident vit hors de la base, une base restaurée ne peut pas s'autoriser.
+- Une seconde barrière demande, à chaque versement, de comparer avec le relevé
+  bancaire.
+- L'export mensuel aide mais **ne garantit rien** pour les virements postérieurs.
+- **Second S2 : non justifié.** Le relevé bancaire est déjà une preuve
+  indépendante et complète des virements.
+- **Risque résiduel** : une restauration faite hors procédure Chef 11 **et** une
+  case cochée sans vérification.
 
-## 3. Mécanismes réutilisés
+## 5. Coûts d'exploitation
 
-`commerce_authorized_promotions` (chaque remise y est une ligne ordinaire),
-commandes, paiements, objets financiers, webhooks, rapprochement, tarif
-présenté puis reconfirmé (10-C.2), administration et double authentification,
-audit, connexion Supabase, tâche planifiée `commerce-reconcile`, garde de
-reprise Chef 11, pages et textes FR/EN/ES.
+Aucune nouvelle tâche, aucun service, aucune souscription.
 
-## 4. Évolutions du moteur commercial
-
-Toutes additives. **Aucune fonction SQL existante n'est redéfinie** : le banc
-compare leur texte et leurs droits avant et après.
-
-- `begin_checkout_order_v3` enveloppe la v2 et n'ajoute que le choix du code.
-- Avec un code, Stripe reçoit cette remise et ferme la saisie libre : aucun
-  cumul possible. Sans code, les paramètres sont exactement ceux de la v2.
-- Si le code n'est plus valable au clic, le plein tarif est montré et rien
-  n'est engagé sans nouvelle confirmation.
-- Adaptateur Stripe : création et fermeture de coupons et codes promotionnels.
-- `lib/admin/sensitive-access.ts` : contrôle existant déplacé sans changement
-  depuis les cadeaux Premium, pour être partagé.
-
-## 5. Migrations préparées, non appliquées
-
-| Fichier | Contenu |
+| Situation | Crédits Netlify par mois |
 | --- | --- |
-| `20261231090000_chef10_influence01_partner_tables.sql` | 11 tables, RLS, aucun privilège direct, journaux immuables |
-| `20261231100000_chef10_influence01_partner_functions.sql` | 26 fonctions réservées au serveur, 3 déclencheurs de raccordement |
+| Programme fermé | 0 |
+| Programme ouvert, estimation majorée (+ 0,2 s par passage) | environ 5 |
+| Pire cas théorique (5 s à chaque passage) | environ 120 |
 
-Retours arrière dans `supabase/rollbacks/`, éprouvés sur base jetable (retrait
-complet, puis réapplication). Total après application : 106 migrations.
+- Base : `commerce-reconcile` toutes les 5 minutes, soit 8 640 passages par
+  mois, fonction de 1 Go, 10 crédits par Go-heure
+  ([barème Netlify](https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/)),
+  relu ce jour. Ce sont des calculs, pas des mesures en production.
+- L'étape partenaires tourne **en parallèle** du rapprochement commercial : le
+  surcoût réel attendu est proche de zéro.
+- Chaque passage ne lit que ce qui attend, jamais tout l'historique.
+- La tâche planifiée distante n'a **pas** été réactivée. Son coût propre,
+  antérieur à cette mission, reviendra avec elle.
+- Autres coûts, inchangés : frais Stripe par vente.
 
-## 6. Aperçus de l'espace partenaire
+## 6. Aperçus actualisés
 
-Données fictives, signalées à l'écran. Dossier `docs/validation/influence-01/`.
+Données fictives. Dossier `docs/validation/influence-01/`.
 
 | Écran | Mobile | Desktop |
 | --- | --- | --- |
-| Espace | [voir](validation/influence-01/espace-mobile.png) | [voir](validation/influence-01/espace-desktop.png) |
-| Premier jour | [voir](validation/influence-01/vide-mobile.png) | [voir](validation/influence-01/vide-desktop.png) |
+| Espace, seuil atteint | [voir](validation/influence-01/espace-mobile.png) | [voir](validation/influence-01/espace-desktop.png) |
+| Espace, solde reporté | [voir](validation/influence-01/report-mobile.png) | [voir](validation/influence-01/report-desktop.png) |
+| Espace, premier jour | [voir](validation/influence-01/vide-mobile.png) | [voir](validation/influence-01/vide-desktop.png) |
 | Invitation | [voir](validation/influence-01/invitation-mobile.png) | [voir](validation/influence-01/invitation-desktop.png) |
 | Connexion | [voir](validation/influence-01/connexion-mobile.png) | [voir](validation/influence-01/connexion-desktop.png) |
+| Admin, « À rémunérer » | [voir](validation/influence-01/admin-mobile.png) | [voir](validation/influence-01/admin-desktop.png) |
+| Admin, versements suspendus | [voir](validation/influence-01/admin-ferme-mobile.png) | [voir](validation/influence-01/admin-ferme-desktop.png) |
+| Fiche | [voir](validation/influence-01/fiche-mobile.png) | [voir](validation/influence-01/fiche-desktop.png) |
+| Fiche, activation verrouillée | [voir](validation/influence-01/fiche-brouillon-mobile.png) | [voir](validation/influence-01/fiche-brouillon-desktop.png) |
+| Fiche, solde négatif | [voir](validation/influence-01/fiche-dette-mobile.png) | [voir](validation/influence-01/fiche-dette-desktop.png) |
+| Nouveau partenaire | [voir](validation/influence-01/nouveau-mobile.png) | [voir](validation/influence-01/nouveau-desktop.png) |
+| Réglages, non confirmés | [voir](validation/influence-01/reglages-ferme-mobile.png) | [voir](validation/influence-01/reglages-ferme-desktop.png) |
+| Réglages, confirmés (exemple) | [voir](validation/influence-01/reglages-mobile.png) | [voir](validation/influence-01/reglages-desktop.png) |
 | Page du lien (famille) | [voir](validation/influence-01/lien-mobile.png) | [voir](validation/influence-01/lien-desktop.png) |
 | Offre avec remise (famille) | [voir](validation/influence-01/offre-remise-mobile.png) | [voir](validation/influence-01/offre-remise-desktop.png) |
 
-## 7. Aperçus de l'administration
+## 7. Qualifications
 
-| Écran | Mobile | Desktop |
+### Tests demandés
+
+| Cas | Preuve | Résultat |
 | --- | --- | --- |
-| Synthèse | [voir](validation/influence-01/admin-mobile.png) | [voir](validation/influence-01/admin-desktop.png) |
-| Fiche | [voir](validation/influence-01/fiche-mobile.png) | [voir](validation/influence-01/fiche-desktop.png) |
-| Nouveau partenaire | [voir](validation/influence-01/nouveau-mobile.png) | [voir](validation/influence-01/nouveau-desktop.png) |
-| Réglages | [voir](validation/influence-01/reglages-mobile.png) | [voir](validation/influence-01/reglages-desktop.png) |
+| 21,42 € en franchise ; 17,85 € à 20 % | P E | Réussi |
+| Régime non confirmé, activation interdite | P U | Réussi |
+| Changement de régime non rétroactif | P | Réussi |
+| Validation à 30 jours ; rien au 29e jour | P | Réussi |
+| Rattrapage après interruption | P U | Réussi |
+| Contestation, remboursement en cours, anomalie, auto-achat, vente écartée | P | Réussi |
+| Remboursement partiel avant validation | P | Réussi |
+| Régularisation après validation et versement | P E | Réussi |
+| Seuil de 50 €, report, règlement final | P E U | Réussi |
+| Solde négatif, compensation, renonciation motivée | P E U | Réussi |
+| Partenaire non vérifié | P U | Réussi |
+| Code expiré à 90 jours | P U | Réussi |
+| Aucun double versement après restauration | P E U | Réussi, restauration **simulée** |
+| Programme fermé inchangé | P U N | Réussi |
 
-En développement : `/pilote/partenaires?screen=espace` (absent du site publié).
+Courses parallèles réussies : huit enregistrements du même virement, six
+renonciations, quatre validations simultanées, remboursement pendant un
+versement.
 
-## 8. Qualifications
+### Suites complètes
 
-### Nature des preuves
-
-- **U** : tests unitaires et de composants, dépendances simulées.
-- **P** : PostgreSQL réel sur base jetable, avec courses parallèles.
-- **E** : code applicatif réel sur PostgreSQL jetable, **Stripe simulé**.
-- **N** : navigateur réel sur base jetable, **authentification simulée**.
-- Aucune preuve n'est une recette réelle : ni Stripe TEST distant, ni Supabase
-  B, ni courriel réel n'ont été utilisés.
-
-| Test | Objet | Preuves | Résultat |
-| --- | --- | --- | --- |
-| T01 | Vente sans partenaire | U P E | Réussi |
-| T02 | Code valide | U P E | Réussi |
-| T03 | Vente par lien | U P E N | Réussi |
-| T04 | Code invalide ou fermé | U P E N | Réussi |
-| T05 | Parcours repris | U P | Réussi |
-| T06 | Conflit lien et code | U P | Réussi |
-| T07 | 17,85 € exactement | U P E N | Réussi |
-| T08 | Changement de taux non rétroactif | P E | Réussi |
-| T09 | Webhook rejoué | P E | Réussi |
-| T10 | Échec, abandon | P | Réussi |
-| T11 | Paiement en double, Premium refusé | P | Réussi |
-| T12 | Remboursement total | P | Réussi |
-| T13 | Remboursement partiel | P | Réussi |
-| T14 | Contestation | P | Réussi |
-| T15 | Régularisation après versement | P E | Réussi |
-| T16 | Isolement entre partenaires | U P N | Réussi |
-| T17 | Données familiales | P N | Réussi |
-| T18 | Versement, double saisie | U P E | Réussi |
-| T19 | Reprise après restauration | U P | Réussi, banc local |
-| T20 | Non-régression | U P | Réussi |
-| T21 | Suspension sans perte de droits | U P E | Réussi |
-| T22 | Accessibilité, mobile et desktop | U N | Réussi |
-
-Risques ajoutés : achat du partenaire pour lui-même, huit enregistrements
-simultanés d'un même virement, commission verrouillée pendant un paiement,
-programme en panne pendant un paiement, invitation expirée ou remplacée, accès
-retiré, adresse inconnue indiscernable d'une adresse connue, formules dans
-l'export comptable.
-
-**Parcours navigateur** : 23 contrôles réussis (lien, cookie, invitation, code
-faux, espace, adresse falsifiée, administration fermée au partenaire, retrait
-d'accès, déconnexion). Le script est un outil de session, non livré.
-
-**T22** : 13 écrans, à 390 et 1 280 px. Aucune anomalie détectée par axe-core
-(WCAG 2.2 A et AA), aucun débordement horizontal, focus visible au clavier,
-aucun élément interactif sans nom. Non fait : lecteur d'écran, appareils réels.
-
-### Suites complètes, état final
-
-Exécutées en session, Node 24, sur le code livré :
+Exécutées en session, Node 24, sur le code livré.
 
 | Contrôle | Résultat |
 | --- | --- |
 | `npm ci`, `npm run lint` | Réussis ; 0 erreur, 7 avertissements antérieurs |
-| `npm test` | 10 334 réussis, 32 ignorés déclarés, 0 échec |
+| `npm test` | 10 351 réussis, 32 ignorés déclarés, 0 échec |
 | `npx next typegen`, `npx tsc --noEmit` | Réussis |
 | `npm run build` | Réussi |
-| `npm run db:test` (PostgreSQL jetable) | 3 001 réussis, 0 échec, plus 152 contrôles INFLUENCE-01 |
-| `scripts/db/premium-journal-integration.sh` (S2 et HH1) | Réussi |
+| `npm run db:test` | 3 001 réussis, 0 échec, plus 225 contrôles INFLUENCE-01 |
+| `scripts/db/premium-journal-integration.sh` (S2, HH1) | Réussi |
+| Parcours navigateur | 23 contrôles réussis |
+| Accessibilité (axe-core, WCAG 2.2 A et AA) | 18 écrans × 2 largeurs, 0 anomalie |
 
-Le relevé de départ, sur `main` sans aucun changement, avait montré un échec
-isolé et non reproduit : le contrôle C1B « événement futur », sensible à
-l'horloge (301 secondes). Il est antérieur à la mission.
+**Aucune recette réelle** : ni Stripe TEST distant, ni Supabase B, ni courriel.
+Le parcours navigateur est un outil de session, non livré.
 
-La CI GitHub de la PR candidate rejoue ces contrôles de façon indépendante ;
-son état fait foi sur la PR.
+## 8. Guide PO
 
-### Défauts trouvés et corrigés pendant la mission
+[influence01-guide-po.md](influence01-guide-po.md). Compléments :
+[règles](influence01-regles-commission.md) et
+[cadre contractuel et fiscal](influence01-cadre-contractuel-fiscal.md).
 
-- Une vente payée dans la même seconde que la déclaration de TVA restait sans
-  commission. Corrigé dans la migration, avec un contrôle dédié.
-- Le formulaire d'administration échouait à l'affichage. Corrigé.
+## 9. Branche et PR
 
-## 9. Non-régression commerciale et S2
+Branche `claude/confident-mccarthy-y0gba1`,
+[PR #206](https://github.com/ramotte11-ops/heritage-bulder/pull/206), brouillon.
+Le SHA final est celui de la tête de la PR, repris dans sa description.
 
-- Fonctions SQL existantes identiques, texte et droits, après les deux
-  migrations : commerce, tarification, Premium, HH1 et S2.
-- Programme fermé : contrat v2 appelé, aucun champ supplémentaire envoyé.
-- Journal des commissions rendu volontairement défaillant : paiement encaissé
-  et Premium accordé normalement.
-- Suspension, contestation, régularisation : aucun droit ni événement d'accès
-  modifié.
-- Aucune donnée de partenariat dans le journal Premium. **Les réserves S2
-  restent ouvertes : cette mission n'en clôt aucune.**
+## 10. CI
 
-## 10. Règles de commission
+La CI rejoue ces contrôles de façon indépendante au SHA final. Son état affiché
+sur la PR fait foi.
 
-[influence01-regles-commission.md](influence01-regles-commission.md) : calcul,
-attribution, cycle de vie, versements, données personnelles, reprise.
+## 11. Carnet cumulatif des réserves
 
-## 11. Guide d'exploitation
-
-[influence01-guide-po.md](influence01-guide-po.md). Propositions de contrat et
-de fiscalité, à faire valider :
-[influence01-cadre-contractuel-fiscal.md](influence01-cadre-contractuel-fiscal.md).
-
-## 12. Branche et PR candidate
-
-Branche `claude/confident-mccarthy-y0gba1`. Le SHA final et la PR sont ceux de
-la PR candidate, qui n'est ni fusionnée ni déployée.
-
-## 13. Réserves cumulées
+Aucune réserve n'a été levée sans preuve.
 
 | N° | Réserve | Levée par |
 | --- | --- | --- |
-| R1 | Stripe réel jamais sollicité : coupons, codes et remise à l'ouverture d'une session | Recette Stripe TEST |
-| R2 | La clé Stripe restreinte doit pouvoir écrire coupons et codes promotionnels | PO, avant ouverture |
-| R3 | Envoi réel du code à 6 chiffres non testé | Recette, avec un GO courriel |
-| R4 | Régime de TVA à déclarer ; aucun code activable avant | PO et expert-comptable |
-| R5 | TVA de destination pour les familles d'autres pays non traitée | Expert-comptable |
-| R6 | Après restauration : versements, décisions et conditions postérieurs à la sauvegarde à ressaisir | Export mensuel conservé hors de HERITAGE |
-| R7 | Reprise éprouvée sur banc local seulement | Exercice S2 distant |
-| R8 | Un changement de taux avec le même code crée une très courte interruption du code | Acceptée ; le faire en heure creuse |
-| R9 | Espace partenaire en français seulement | Lot ultérieur, si besoin |
-| R10 | Lecteur d'écran et appareils réels non testés | Recette PO |
-| R11 | Effacement d'un ancien partenaire non automatisé | Décision de conservation |
-| R12 | Cookie et textes juridiques non validés | Avocat |
-| R13 | « Roadmap maître V10.0 » absente du dépôt : non lue | Transmission par la PO |
-| R14 | État de Supabase B, de Stripe et des alertes non vérifié à distance ; 104 migrations constatées dans le dépôt seulement | Contrôle avant application |
-| R15 | Réserves S2 antérieures inchangées | Chantier S2 |
+| R1 | Coupons et codes Stripe TEST réels jamais sollicités | Recette Stripe TEST |
+| R2 | Privilèges de la clé restreinte (coupons, codes promotionnels) | PO, avant ouverture |
+| R3 | Authentification réelle des partenaires, envoi du code à 6 chiffres | Recette, GO courriel |
+| R4 | Franchise de TVA **non confirmée** ; activation verrouillée | Expert-comptable, puis PO |
+| R5 | TVA internationale ; TVA facturée par un partenaire assujetti | Expert-comptable |
+| R6 | Restauration effective des données financières : simulée seulement. Un régime de TVA changé après la sauvegarde est à réinscrire **avant** la reprise | Exercice distant |
+| R7 | Restauration hors procédure Chef 11 : seule la seconde barrière protège | Discipline d'exploitation |
+| R8 | Changer un taux avec le même code l'interrompt très brièvement | Acceptée ; heure creuse |
+| R9 | Espace partenaire en français seulement | Lot ultérieur |
+| R10 | Appareils réels et lecteurs d'écran | Recette PO |
+| R11 | Conservation et suppression des données partenaires non automatisées | Décision PO, avocat |
+| R12 | Contrat, clause de solde négatif, cookie de 90 jours, textes juridiques | Avocat |
+| R13 | Roadmap V10.0 absente du dépôt | Transmission par la PO |
+| R14 | Références techniques distantes non vérifiées (Supabase B, Stripe, alertes) | Contrôle avant application |
+| R15 | Réserves S2 historiques : inchangées, **aucune close** | Chantier S2 |
+| R16 | Libellé « TTC » de l'offre familiale en cas de franchise : non modifié | Expert-comptable, puis PO |
+| R17 | Aucun écran ne clôt un incident commercial ; une vente bloquée se débloque par une décision motivée | Lot commerce ultérieur |
 
-## 14. Arbitrages restants
+## 12. Respect des interdictions
 
-1. **Régime de TVA de HERITAGE** : assujettie à 20 % (17,85 €) ou en franchise
-   (21,42 €) ?
-2. **Validation** : manuelle, ou automatique après 30 jours ?
-3. **Versement** : mensuel, avec un seuil de 50 € ?
-4. **Partenaires** : professionnels immatriculés seulement ?
-5. **Solde négatif** en fin de partenariat : abandonné ou réclamé ?
-6. **Durée du code** retenu pour un hommage : 90 jours conviennent-ils ?
-
-Aucun ne bloque la relecture de la PR. Le premier bloque l'activation d'un code.
-
-## 15. Respect des interdictions
-
-Aucune modification de Supabase B, aucune fusion, aucun déploiement Netlify,
-aucune activation Stripe LIVE, aucun mécanisme Stripe distant réactivé, aucun
-courriel envoyé, aucune notification famille, aucune surveillance réactivée,
-aucun versement, aucune dépense. Les commits portent `[skip netlify]`.
+Aucune fusion, aucune migration appliquée à Supabase B, aucun déploiement
+Netlify, programme non activé, Stripe distant et Stripe LIVE non activés, aucun
+courriel, notifications familles et surveillance non réactivées, aucun virement,
+aucune dépense. Les commits portent `[skip netlify]`.

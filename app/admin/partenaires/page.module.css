@@ -165,6 +165,12 @@
   cursor: pointer;
 }
 
+.steps {
+  display: grid;
+  gap: 0.35rem;
+  padding-inline-start: 1.25rem;
+}
+
 .check input {
   flex: none;
   inline-size: 1.25rem;
@@ -199,8 +205,20 @@
   font-weight: 600;
 }
 
-.flow .total {
+.flow :is(.total, p.check) {
   max-inline-size: none;
+}
+
+.roomy {
+  gap: 0.75rem;
+}
+
+.message > ul {
+  padding-inline-start: 1.25rem;
+}
+
+p.check {
+  cursor: default;
 }
 
 .table small,

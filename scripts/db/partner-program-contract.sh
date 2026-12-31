@@ -36,7 +36,7 @@ PARTNER_E2E_PSQL="$INF" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --ex
   || { grep -v '^<claude-code-hint ' "$PGDATA_DIR/inf-e2e.err" | head -n 12 >&2; inf_fail "bout en bout"; }
 
 # --- Courses : vraies transactions parallèles -----------------------------
-$INF -c "select inf_bench.partner('Eva Test','EVA'); select inf_bench.activate(inf_bench.partner_of('EVA'));
+$INF -c "select inf_bench.partner('Eva Test','EVA'); select inf_bench.verify(inf_bench.partner_of('EVA')); select inf_bench.vat(2000,'Courses : 20 %'); select inf_bench.settings(30,0); select open_partner_payouts_v1('test',inf_bench.actor(),inf_bench.recovery(),'Courses'); select inf_bench.activate(inf_bench.partner_of('EVA'));
   create table inf_bench.race(n int primary key, o uuid);
   insert into inf_bench.race select n, inf_bench.sale('EVA') from generate_series(1,2) n;
   insert into inf_bench.race select n, inf_bench.opened((inf_bench.begin_order(inf_bench.draft(),'EVA')->>'order_id')::uuid) from generate_series(3,4) n;
@@ -89,6 +89,26 @@ case "$(cat "$PGDATA_DIR/inf-pay")|$($INF -Atc "select inf_bench.commission('$in
   "amount_changed|0|0|cancelled|2|0" | "selection_changed|0|cancelled|2|0") echo "PASS INF-T15 : remboursement d'abord : versement refusé" ;;
   *) cat "$PGDATA_DIR/inf-pay"; $INF -Atc "select inf_bench.commission('$inf_o4');"; inf_fail "course versement et remboursement" ;;
 esac
+
+# Six renonciations simultanées au même solde négatif : une seule écriture.
+$INF -c "select inf_bench.partner('Dette Test','DETTE'), inf_bench.verify(inf_bench.partner_of('DETTE')), inf_bench.activate(inf_bench.partner_of('DETTE'));
+  create table inf_bench.debt(o uuid); insert into inf_bench.debt select inf_bench.sale('DETTE');
+  select inf_bench.decide(o,'validate') from inf_bench.debt;
+  select inf_bench.payout(gen_random_uuid(),inf_bench.partner_of('DETTE'),(select array_agg(o) from inf_bench.debt),1785,'DET-1');
+  select inf_bench.refund(o,'CourseDette',10710) from inf_bench.debt;" >/dev/null
+inf_pids=()
+for i in 1 2 3 4 5 6; do $INF -Atc "select inf_bench.settle(inf_bench.partner_of('DETTE'),'waiver',1785);" >/dev/null 2>&1 & inf_pids+=($!); done
+for pid in "${inf_pids[@]}"; do wait "$pid" || inf_fail "course renonciation"; done
+[ "$($INF -Atc "select count(*)||'|'||(inf_bench.totals(inf_bench.partner_of('DETTE'))->>'balance_cents') from partner_debt_settlements where partner_id=inf_bench.partner_of('DETTE');")" = "1|0" ] || inf_fail "renonciation en double"
+echo "PASS INF-A05 : six renonciations simultanées, une seule"
+
+# Validations simultanées à l'échéance : une seule fois, sans versement.
+$INF -c "select inf_bench.age(inf_bench.sale('DETTE'),31) from generate_series(1,6);" >/dev/null
+inf_pids=()
+for i in 1 2 3 4; do $INF -Atc "select reconcile_partner_sales_v1('test',null,200,'due')->>'validated';" >"$PGDATA_DIR/inf-v$i" 2>&1 & inf_pids+=($!); done
+for pid in "${inf_pids[@]}"; do wait "$pid" || inf_fail "course validation"; done
+[ "$(cat "$PGDATA_DIR"/inf-v[1-4] | awk '{n+=$1} END {print n}')|$($INF -Atc "select (inf_bench.totals(inf_bench.partner_of('DETTE'))->>'balance_cents')||'|'||count(*) from partner_payouts where partner_id=inf_bench.partner_of('DETTE');")" = "6|10710|1" ] || { cat "$PGDATA_DIR"/inf-v*; inf_fail "validation en double"; }
+echo "PASS INF-A02 : quatre passages simultanés, six validations, aucun versement"
 
 # Avec un historique, le retour arrière des tables est refusé.
 $INF -f "$REPO_ROOT/supabase/rollbacks/$INF_2.down.sql" 2>/dev/null

@@ -33,7 +33,7 @@ export default async function PartnerLinkPage({ params, searchParams }: {
   } catch {
     console.error("Partner link could not be read.");
   }
-  const partner = read?.outcome === "valid" ? { code: read.code, name: read.display_name, discountBasisPoints: read.discount_basis_points } : null;
+  const partner = read?.outcome === "valid" ? { code: read.code, name: read.display_name, discountBasisPoints: read.discount_basis_points, days: read.referral_days } : null;
   return (
     <CommercePage language={language} ambiance="light">
       <title>{translate(language, "partnerLink.pageTitle")}</title>

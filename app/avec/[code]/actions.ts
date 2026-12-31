@@ -2,7 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { REFERRAL_COOKIE, referralCode, referralCookieOptions } from "@/lib/partners/referral-cookie";
+import { normalizePartnerCode } from "@/lib/partners/offer";
+import { REFERRAL_COOKIE, referralCookieOptions, referralValue } from "@/lib/partners/referral-cookie";
 import { partnerRepositoryRuntime } from "@/lib/partners/runtime";
 
 /**
@@ -11,10 +12,12 @@ import { partnerRepositoryRuntime } from "@/lib/partners/runtime";
  * inutilisable n'empêche rien : la création reste ouverte, sans remise.
  */
 export async function followPartnerLinkAction(code: string, target: "create" | "space"): Promise<void> {
-  const normalized = referralCode(code);
+  const normalized = normalizePartnerCode(code);
   try {
     const read = normalized === null ? null : await partnerRepositoryRuntime()?.code(normalized);
-    if (read?.outcome === "valid") (await cookies()).set(REFERRAL_COOKIE, read.code, referralCookieOptions(process.env.NODE_ENV === "production"));
+    if (read?.outcome === "valid") {
+      (await cookies()).set(REFERRAL_COOKIE, referralValue(read.code, read.referral_days), referralCookieOptions(process.env.NODE_ENV === "production", read.referral_days));
+    }
   } catch {
     console.error("Partner link not kept.");
   }

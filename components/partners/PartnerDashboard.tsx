@@ -1,7 +1,28 @@
 import type { PartnerSpace } from "@/lib/partners/types";
-import { day, money, rate, SALE_STATUS } from "@/lib/partners/display";
+import { day, money, rate, SALE_HOLD, SALE_STATUS } from "@/lib/partners/display";
 import { CopyButton } from "./CopyButton";
 import styles from "./partner-space.module.css";
+
+/** Où en est le solde, et ce qui se passera ensuite. Rien à dire quand il est nul. */
+function balanceNote({ partner, totals, rules }: PartnerSpace): string | null {
+  const { balance_cents: balance } = totals;
+  const threshold = rules.payout_threshold_cents;
+  if (balance < 0) {
+    return partner.status === "closed" ? `${money(-balance)} restent à régulariser avec HERITAGE HOMMAGE, à la suite d’une vente remboursée ou contestée. Aucun prélèvement n’est effectué.`
+      : `${money(-balance)} seront déduits de vos prochaines commissions, à la suite d’une vente remboursée ou contestée.`;
+  }
+  if (balance === 0) return null;
+  if (partner.status === "closed") return "Votre partenariat est terminé : ce solde vous est dû, quel que soit son montant.";
+  return balance >= threshold ? `Le seuil de ${money(threshold)} est atteint : ce montant fait partie du prochain versement mensuel.`
+    : `Versement à partir de ${money(threshold)}. Il manque ${money(threshold - balance)} : votre solde est reporté au mois suivant, sans rien perdre.`;
+}
+
+/** Pourquoi une commission attend encore. */
+function waiting({ status, hold, validates_on }: PartnerSpace["sales"][number]): string | null {
+  if (hold) return SALE_HOLD[hold];
+  if (status !== "pending") return null;
+  return validates_on ? `Validation prévue le ${day(validates_on)}` : "Examen par HERITAGE en cours";
+}
 
 /**
  * INFLUENCE-01 — le tableau de bord d'un partenaire. Trois questions, dans
@@ -9,7 +30,9 @@ import styles from "./partner-space.module.css";
  * Lecture seule ; aucune donnée d'une famille n'arrive jusqu'ici.
  */
 export function PartnerDashboard({ space, link, page, pageSize }: { space: PartnerSpace; link: string | null; page: number; pageSize: number }) {
-  const { partner, terms, totals, sales, payouts } = space;
+  const { partner, terms, totals, rules, sales, payouts, settlements } = space;
+  const note = balanceNote(space);
+  const vatFree = rules.vat_basis_points === 0;
   const counted = totals.sales - totals.cancelled_sales;
   const pages = Math.max(1, Math.ceil(totals.sales / pageSize));
   return (
@@ -35,7 +58,7 @@ export function PartnerDashboard({ space, link, page, pageSize }: { space: Partn
             </div>
             <dl className={styles.terms}>
               <div><dt>Votre communauté</dt><dd><b>{rate(terms.discount_basis_points)}</b> de remise sur l’Hommage Premium</dd></div>
-              <div><dt>Votre commission</dt><dd><b>{rate(terms.commission_basis_points)}</b> du montant hors taxe encaissé</dd></div>
+              <div><dt>Votre commission</dt><dd><b>{rate(terms.commission_basis_points)}</b> du montant encaissé{vatFree ? "" : " hors TVA"}</dd></div>
             </dl>
             <p className={styles.note}>Signalez toujours clairement votre partenariat rémunéré avec HERITAGE lorsque vous partagez ce code ou ce lien.</p>
           </>
@@ -52,13 +75,8 @@ export function PartnerDashboard({ space, link, page, pageSize }: { space: Partn
         <div className={styles.due}>
           <h2 id="titre-solde">Solde à recevoir</h2>
           <p className={styles.amount} data-balance={totals.balance_cents}>{money(Math.max(0, totals.balance_cents))}</p>
-          {totals.deduction_cents > 0 ? (
-            <p className={styles.note}>
-              {totals.balance_cents < 0
-                ? `${money(-totals.balance_cents)} seront déduits de votre prochain versement, à la suite d’une vente remboursée ou contestée.`
-                : `Après déduction de ${money(totals.deduction_cents)}, à la suite d’une vente remboursée ou contestée.`}
-            </p>
-          ) : null}
+          {note ? <p className={styles.note}>{note}</p> : null}
+          {totals.deduction_cents > 0 && totals.balance_cents > 0 ? <p className={styles.note}>Après déduction de {money(totals.deduction_cents)}, à la suite d’une vente remboursée ou contestée.</p> : null}
         </div>
         <dl className={styles.figures}>
           <div><dt>Ventes attribuées</dt><dd>{counted}</dd></div>
@@ -73,7 +91,7 @@ export function PartnerDashboard({ space, link, page, pageSize }: { space: Partn
         {sales.length === 0 ? <p className={styles.notice}>Aucune vente pour le moment. Elles apparaîtront ici dès le paiement confirmé.</p> : (
           <div className={styles.table}>
             <table role="table">
-              <caption>Montants hors taxe réellement encaissés, remise déduite.</caption>
+              <caption>Montants réellement encaissés, remise {sales.every(({ vat_free }) => vat_free) ? "" : "et TVA éventuelle "}et remboursements déduits.</caption>
               <thead role="rowgroup"><tr role="row">
                 {["Date", "Référence", "Montant retenu", "Commission", "Statut"].map((title) => <th key={title} role="columnheader" scope="col">{title}</th>)}
               </tr></thead>
@@ -86,7 +104,8 @@ export function PartnerDashboard({ space, link, page, pageSize }: { space: Partn
                     <td role="cell" data-label="Commission"><span><b>{money(sale.commission_cents)}</b> <small>({rate(sale.commission_basis_points)})</small></span></td>
                     <td role="cell" data-label="Statut">
                       <span className={styles.status} data-status={sale.status}>{SALE_STATUS[sale.status]}</span>
-                      {sale.on_hold ? <small>Remboursement ou contestation en cours</small> : null}
+                      {waiting(sale) ? <small>{waiting(sale)}</small> : null}
+                      {sale.status === "regularisation" ? <small>{money(-sale.due_cents)} à déduire</small> : null}
                       {sale.regularisations.map((item, index) => (
                         <small key={index}>Régularisation du {day(item.on)} : {item.amount_cents > 0 ? "+" : ""}{money(item.amount_cents)}</small>
                       ))}
@@ -118,12 +137,22 @@ export function PartnerDashboard({ space, link, page, pageSize }: { space: Partn
             ))}
           </ul>
         )}
+        {settlements.length > 0 ? (
+          <ul className={styles.payouts} aria-label="Soldes négatifs réglés">
+            {settlements.map((item, index) => (
+              <li key={index}><div><b>{money(item.amount_cents)}</b><small>{item.kind === "waiver" ? "Somme abandonnée par HERITAGE" : "Somme rendue à HERITAGE"}, le {day(item.on)}</small></div></li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <details className={styles.help}>
         <summary>Comment sont calculées vos commissions&nbsp;?</summary>
-        <p>Une commission naît lorsqu’un Hommage Premium est payé avec votre code et activé. Elle est calculée sur le montant hors taxe réellement encaissé, après la remise, au taux en vigueur le jour de la vente.</p>
-        <p>Elle reste en attente jusqu’à sa validation par HERITAGE, puis rejoint votre solde. Une vente remboursée ou contestée est régularisée, même après un versement : la différence est déduite du suivant, et reste toujours visible ici.</p>
+        <p>Une commission naît lorsqu’un Hommage Premium est payé avec votre code et activé. Elle est calculée sur le montant réellement encaissé après la remise{vatFree ? "" : ", hors TVA"}, au taux en vigueur le jour de la vente.</p>
+        <p>{rules.validation_delay_days === null ? "Elle reste en attente jusqu’à sa validation par HERITAGE, puis rejoint votre solde."
+          : `Elle est validée ${rules.validation_delay_days} jours après le paiement, puis rejoint votre solde. Un remboursement en cours, une contestation ou une vérification suspend cette validation ; elle reprend dès que la situation est réglée.`}</p>
+        <p>HERITAGE vire les soldes une fois par mois, à partir de {money(rules.payout_threshold_cents)}. En dessous, votre solde est reporté. À la fin d’un partenariat, le solde restant est versé quel que soit son montant.</p>
+        <p>Une vente remboursée ou contestée est régularisée, même après un versement : la différence est déduite du suivant, et reste toujours visible ici.</p>
         <p>Une même vente ne peut être attribuée qu’à un seul partenaire. L’identité des familles et leurs hommages ne vous sont jamais communiqués.</p>
       </details>
     </>

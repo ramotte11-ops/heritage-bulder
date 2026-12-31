@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_EMPTY_SPACE, DEMO_SPACE } from "@/app/pilote/partenaires/demo-data";
+import { DEMO_CARRIED_SPACE, DEMO_EMPTY_SPACE, DEMO_SPACE } from "@/app/pilote/partenaires/demo-data";
 import { PartnerDashboard } from "@/components/partners/PartnerDashboard";
 import type { PartnerSignInState } from "./session-state";
 
@@ -122,7 +122,8 @@ describe("INF-T22 — tableau de bord", () => {
     show();
     expect(screen.getByRole("button", { name: "Copier votre code" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copier votre lien" })).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Solde à recevoir" })).getByText(/^11,90/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Solde à recevoir" })).getByText(/^57,12/)).toBeTruthy();
+    expect(screen.getByText(/Le seuil de 50,00.*est atteint/)).toBeTruthy();
     const rows = within(screen.getByRole("region", { name: "Vos ventes" })).getAllByRole("row");
     expect(rows).toHaveLength(1 + DEMO_SPACE.sales.length);
     expect(within(rows[1]!).getByRole("rowheader").textContent).toBe("HP-DEMO-0001");
@@ -132,13 +133,41 @@ describe("INF-T22 — tableau de bord", () => {
     show({ ...DEMO_SPACE, terms: null, partner: { ...DEMO_SPACE.partner, status: "suspended" } });
     expect(screen.getByRole("status").textContent).toContain("suspendu");
     expect(screen.queryByRole("button", { name: "Copier votre code" })).toBeNull();
-    expect(screen.getByText("HP-DEMO-0006")).toBeTruthy();
+    expect(screen.getByText("HP-DEMO-0009")).toBeTruthy();
   });
   it("n'invente rien quand il n'y a rien, et n'affiche jamais un solde négatif sans l'expliquer", () => {
     show(DEMO_EMPTY_SPACE);
     expect(screen.getByText(/Aucune vente pour le moment/)).toBeTruthy();
     cleanup();
-    show({ ...DEMO_SPACE, totals: { ...DEMO_SPACE.totals, balance_cents: -1785 } });
-    expect(screen.getByText(/seront déduits de votre prochain versement/)).toBeTruthy();
+    const debt = { ...DEMO_SPACE, totals: { ...DEMO_SPACE.totals, balance_cents: -2142 } };
+    show(debt);
+    expect(screen.getByText(/21,42.*seront déduits de vos prochaines commissions/)).toBeTruthy();
+    cleanup();
+    show({ ...debt, terms: null, partner: { ...debt.partner, status: "closed" }, settlements: [{ on: "2026-12-30", kind: "waiver", amount_cents: 2142 }] });
+    expect(screen.getByText(/21,42.*restent à régulariser/)).toBeTruthy();
+    expect(screen.getByText(/abandonnée par HERITAGE, le 30 déc. 2026/)).toBeTruthy();
+  });
+  it("INF-A02 — chaque commission en attente dit pourquoi, et quand", () => {
+    const holds = [null, "refund", "dispute", "anomaly"] as const;
+    const base = DEMO_SPACE.sales[0]!;
+    show({ ...DEMO_SPACE, sales: [...holds.map((hold, index) => ({ ...base, hold, reference: `HP-${index}` })), { ...base, reference: "HP-9", validates_on: null }] });
+    const rows = within(screen.getByRole("region", { name: "Vos ventes" })).getAllByRole("row").slice(1).map((row) => row.textContent);
+    for (const [index, text] of ["Validation prévue le 25 janv. 2027", "Remboursement en cours", "Paiement contesté", "Vérification du paiement", "Examen par HERITAGE"].entries()) expect(rows[index]).toContain(text);
+  });
+  it("INF-A03 — sous le seuil : solde reporté et montant manquant ; en fin de partenariat, dû quel que soit le montant", () => {
+    show(DEMO_CARRIED_SPACE);
+    expect(screen.getByText(/Il manque 7,16.*reporté au mois suivant/)).toBeTruthy();
+    cleanup();
+    show({ ...DEMO_CARRIED_SPACE, terms: null, partner: { ...DEMO_CARRIED_SPACE.partner, status: "closed" } });
+    expect(screen.getByText(/ce solde vous est dû, quel que soit son montant/)).toBeTruthy();
+  });
+  it("INF-A01 — les libellés suivent le régime : rien n'est dit « hors TVA » en franchise", () => {
+    show();
+    expect(document.body.textContent).toMatch(/20 % du montant encaissé/);
+    expect(document.body.textContent).not.toMatch(/TVA|hors taxe|TTC/);
+    cleanup();
+    show({ ...DEMO_SPACE, rules: { ...DEMO_SPACE.rules, vat_basis_points: 2000 }, sales: DEMO_SPACE.sales.map((sale, index) => ({ ...sale, vat_free: index > 0 })) });
+    expect(document.body.textContent).toMatch(/20 % du montant encaissé hors TVA/);
+    expect(document.body.textContent).toMatch(/TVA éventuelle/);
   });
 });

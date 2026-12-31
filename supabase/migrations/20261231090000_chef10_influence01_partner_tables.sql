@@ -32,8 +32,12 @@ create table public.partner_settings (
   -- Valeurs PROPOSÉES à la création d'un partenaire ; chaque partenaire garde les siennes.
   default_discount_basis_points integer not null default 1000 check (default_discount_basis_points between 1 and 9995),
   default_commission_basis_points integer not null default 2000 check (default_commission_basis_points between 1 and 10000),
-  -- NULL : validation manuelle par la fondatrice. Sinon : validation automatique après N jours sans blocage.
-  validation_delay_days integer check (validation_delay_days between 0 and 365),
+  -- INF-A02 : validation automatique N jours après l'encaissement confirmé, si rien ne bloque. NULL : manuelle.
+  validation_delay_days integer default 30 check (validation_delay_days between 0 and 365),
+  -- INF-A03 : solde net à partir duquel un versement est enregistrable. Sans objet en fin de partenariat.
+  payout_threshold_cents integer not null default 5000 check (payout_threshold_cents between 0 and 100000),
+  -- INF-A01 : régime ENVISAGÉ (0 = franchise en base). Il prépare la saisie ; il n'autorise ni ne calcule rien.
+  planned_vat_basis_points integer not null default 0 check (planned_vat_basis_points between 0 and 3000),
   -- Durée pendant laquelle un code retenu pour un hommage est reproposé à la famille.
   referral_days integer not null default 90 check (referral_days between 1 and 365),
   updated_by uuid,
@@ -42,11 +46,12 @@ create table public.partner_settings (
 insert into public.partner_settings default values;
 
 -- ---------------------------------------------------------------------
--- 2. Régimes de TVA déclarés (ajout seul)
+-- 2. Régimes de TVA confirmés (ajout seul)
 -- ---------------------------------------------------------------------
 -- Les paiements HERITAGE ne portent pas de taxe ventilée par Stripe
--- (amount_tax = 0) : le hors taxes ne peut pas être « observé ». Le régime
--- applicable est donc DÉCLARÉ, daté, jamais supposé et jamais rétroactif.
+-- (amount_tax = 0) : le hors taxes ne peut pas être « observé ». Une ligne
+-- n'existe qu'après CONFIRMATION fiscale, avec sa date et son origine ; sans
+-- elle, aucun partenaire ne peut être activé. Jamais rétroactif.
 -- 0 : franchise en base. Une taxe réellement observée sur la commande
 -- l'emporte toujours sur ce régime.
 create table public.partner_vat_regimes (
@@ -54,9 +59,11 @@ create table public.partner_vat_regimes (
   environment text not null check (environment in ('test', 'live')),
   rate_basis_points integer not null check (rate_basis_points between 0 and 3000),
   effective_from timestamptz not null,
-  note text check (length(note) <= 300),
-  declared_by uuid not null,
-  declared_at timestamptz not null default now(),
+  -- Qui l'a confirmé (expert-comptable, service des impôts, courrier...) et quand.
+  evidence text not null check (length(evidence) between 3 and 300),
+  confirmed_on date not null,
+  confirmed_by uuid not null,
+  confirmed_at timestamptz not null default now(),
   constraint partner_vat_regimes_unique unique (environment, effective_from)
 );
 
@@ -68,11 +75,17 @@ create table public.partners (
   display_name text not null check (display_name = btrim(display_name) and length(display_name) between 1 and 80),
   contact_email text not null check (contact_email = lower(contact_email) and length(contact_email) <= 254
                                      and contact_email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$'),
+  -- INF-A04 : professionnels déclarés seulement. Trois informations, aucune pièce, aucune coordonnée bancaire.
   legal_name text check (length(legal_name) between 1 and 160),
+  established_in_france boolean not null default true,
   business_id text check (length(business_id) between 1 and 40),
   billing_address text check (length(billing_address) between 1 and 400),
   profile_url text check (profile_url ~ '^https://[^[:space:]]{3,300}$'),
   internal_note text check (length(internal_note) between 1 and 1000),
+  -- Vérification faite À LA MAIN par la fondatrice, préalable à toute activation.
+  business_verified_at timestamptz,
+  business_verified_by uuid,
+  business_evidence text check (length(business_evidence) between 3 and 300),
   status text not null default 'draft' check (status in ('draft', 'active', 'suspended', 'closed')),
   -- Conditions des PROCHAINES ventes, appliquées seulement à l'activation.
   planned_code text not null check (planned_code ~ '^[A-Z0-9][A-Z0-9-]{1,22}[A-Z0-9]$'),
@@ -85,7 +98,11 @@ create table public.partners (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   status_changed_at timestamptz not null default now(),
-  constraint partners_access_pair check ((auth_user_id is null) = (access_linked_at is null))
+  constraint partners_access_pair check ((auth_user_id is null) = (access_linked_at is null)),
+  constraint partners_siret check (not established_in_france or business_id ~ '^[0-9]{14}$'),
+  constraint partners_business_verification check (
+    (business_verified_at is null) = (business_verified_by is null) and (business_verified_at is null) = (business_evidence is null)
+    and (business_verified_at is null or (legal_name is not null and business_id is not null and billing_address is not null)))
 );
 create unique index partners_contact_email_open on public.partners (contact_email) where status <> 'closed';
 
@@ -179,6 +196,7 @@ create table public.partner_sales (
   commission_basis_points integer not null,
   vat_source text not null check (vat_source in ('observed', 'declared')),
   vat_basis_points integer check (vat_basis_points between 0 and 10000),
+  vat_regime_id uuid references public.partner_vat_regimes(id) on delete restrict,
   list_cents integer not null check (list_cents >= 0),
   discount_cents integer not null check (discount_cents >= 0),
   collected_cents integer not null check (collected_cents >= 0),
@@ -190,18 +208,24 @@ create table public.partner_sales (
   disputed boolean not null default false,
   -- La famille acheteuse est le partenaire lui-même : signalé, jamais tranché seul.
   self_purchase boolean not null default false,
+  -- Échéance de la validation automatique, figée avec la vente. NULL : décision manuelle.
+  validates_at timestamptz,
   validated_at timestamptz,
   validated_by uuid,
   validation_kind text check (validation_kind in ('manual', 'delay')),
+  validation_reason text check (length(validation_reason) between 3 and 300),
+  -- Anomalies commerciales antérieures examinées par la fondatrice ; une anomalie plus récente bloque de nouveau.
+  anomaly_reviewed_at timestamptz,
   rejected_at timestamptz,
   rejected_by uuid,
   reject_reason text check (length(reject_reason) between 3 and 300),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint partner_sales_vat check ((vat_source = 'declared') = (vat_basis_points is not null)),
+  constraint partner_sales_vat check ((vat_source = 'declared') = (vat_basis_points is not null)
+    and (vat_source = 'declared') = (vat_regime_id is not null)),
   constraint partner_sales_validation check (
     (validated_at is null) = (validation_kind is null)
-    and (validation_kind is distinct from 'manual' or validated_by is not null)),
+    and (validation_kind is distinct from 'manual' or (validated_by is not null and validation_reason is not null))),
   constraint partner_sales_rejection check (
     (rejected_at is null) = (rejected_by is null) and (rejected_at is null) = (reject_reason is null))
 );
@@ -210,19 +234,38 @@ create index partner_sales_partner on public.partner_sales (environment, partner
 -- ---------------------------------------------------------------------
 -- 8. Journal des commissions (ajout seul, montants signés)
 -- ---------------------------------------------------------------------
+-- INF-A05 : extinction d'un solde négatif, avec motif. La dette d'origine et
+-- le versement restent au journal ; une écriture de sens contraire s'y ajoute.
+--   waiver    : renonciation exceptionnelle de la fondatrice.
+--   repayment : somme rendue par le partenaire (constatée, jamais prélevée).
+create table public.partner_debt_settlements (
+  id uuid primary key default gen_random_uuid(),
+  environment text not null check (environment in ('test', 'live')),
+  partner_id uuid not null references public.partners(id) on delete restrict,
+  kind text not null check (kind in ('waiver', 'repayment')),
+  amount_cents integer not null check (amount_cents > 0),
+  reason text not null check (length(reason) between 3 and 300),
+  recorded_by uuid not null,
+  recorded_at timestamptz not null default clock_timestamp()
+);
+create index partner_debt_settlements_partner on public.partner_debt_settlements (environment, partner_id, recorded_at desc);
+
 create table public.partner_commission_entries (
   id bigint generated always as identity primary key,
   sale_id uuid not null references public.partner_sales(id) on delete restrict,
   partner_id uuid not null references public.partners(id) on delete restrict,
-  kind text not null check (kind in ('commission', 'regularisation')),
+  -- commission et regularisation : ce que la vente rapporte.  waiver et repayment : extinction d'une dette.
+  kind text not null check (kind in ('commission', 'regularisation', 'waiver', 'repayment')),
   amount_cents integer not null check (amount_cents <> 0),
+  settlement_id uuid references public.partner_debt_settlements(id) on delete restrict,
   -- Preuve du calcul au moment de l'écriture.
   net_gross_cents integer not null check (net_gross_cents >= 0),
   net_excl_tax_cents integer not null check (net_excl_tax_cents >= 0),
   target_cents integer not null check (target_cents >= 0),
   cause text not null check (cause ~ '^[A-Za-z0-9_.:-]{1,128}$'),
   created_at timestamptz not null default clock_timestamp(),
-  constraint partner_commission_entries_first check (kind <> 'commission' or amount_cents = target_cents)
+  constraint partner_commission_entries_first check (kind <> 'commission' or amount_cents = target_cents),
+  constraint partner_commission_entries_settlement check (settlement_id is null or (kind in ('waiver', 'repayment') and amount_cents > 0))
 );
 create index partner_commission_entries_sale on public.partner_commission_entries (sale_id, id);
 create unique index partner_commission_entries_one_commission on public.partner_commission_entries (sale_id) where kind = 'commission';
@@ -239,6 +282,8 @@ create table public.partner_payouts (
   paid_on date not null,
   reference text not null check (reference = btrim(reference) and length(reference) between 3 and 120),
   note text check (length(note) between 1 and 500),
+  -- Virement ancien ressaisi depuis le relevé bancaire, après une restauration ou un oubli.
+  recovered boolean not null default false,
   recorded_by uuid not null,
   recorded_at timestamptz not null default now(),
   -- Annulation d'une saisie : jamais une suppression.
@@ -261,6 +306,19 @@ create table public.partner_payout_items (
 -- Une écriture n'est réglée que par UN versement en vigueur : barrière ultime contre le double versement.
 create unique index partner_payout_items_one_active on public.partner_payout_items (entry_id) where released_at is null;
 
+-- Ouverture des versements après rapprochement. recovery_ref vient de la
+-- garde de reprise Chef 11, HORS de cette base (identifiant d'incident et
+-- projet) : une base restaurée ne contient pas l'attestation de la reprise en
+-- cours, donc tout nouveau versement y est refusé. Fermé par défaut.
+create table public.partner_payout_clearances (
+  environment text not null check (environment in ('test', 'live')),
+  recovery_ref text not null check (recovery_ref ~ '^[0-9a-f]{32}$'),
+  evidence text not null check (length(evidence) between 3 and 300),
+  cleared_by uuid not null,
+  cleared_at timestamptz not null default clock_timestamp(),
+  primary key (environment, recovery_ref)
+);
+
 -- ---------------------------------------------------------------------
 -- 10. Commissions à recalculer (une erreur ne bloque jamais un paiement)
 -- ---------------------------------------------------------------------
@@ -281,7 +339,7 @@ declare
 begin
   foreach t in array array['partner_settings', 'partner_vat_regimes', 'partners', 'partner_terms', 'partner_invitations',
     'partner_referrals', 'partner_sales', 'partner_commission_entries', 'partner_payouts', 'partner_payout_items',
-    'partner_sync_failures'] loop
+    'partner_sync_failures', 'partner_debt_settlements', 'partner_payout_clearances'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on table public.%I from public, anon, authenticated, service_role', t);
   end loop;
@@ -305,7 +363,7 @@ begin
   v_mutable := case tg_table_name
     when 'partner_terms' then array['state', 'promotion_code_id', 'activated_at', 'retired_at', 'promotion_deactivated_at']
     when 'partner_sales' then array['refunded_cents', 'dispute_lost_cents', 'refund_pending_cents', 'disputed', 'self_purchase',
-      'validated_at', 'validated_by', 'validation_kind', 'rejected_at', 'rejected_by', 'reject_reason', 'updated_at']
+      'validated_at', 'validated_by', 'validation_kind', 'validation_reason', 'anomaly_reviewed_at', 'rejected_at', 'rejected_by', 'reject_reason', 'updated_at']
     when 'partner_payouts' then array['cancelled_at', 'cancelled_by', 'cancel_reason']
     when 'partner_payout_items' then array['released_at']
     else array[]::text[] end;
@@ -346,7 +404,7 @@ begin
     execute format('create trigger %I before update or delete on public.%I for each row execute function public.guard_partner_records_v1()', t || '_guard', t);
     execute format('create trigger %I before truncate on public.%I for each statement execute function public.guard_commerce_append_only_v1()', t || '_no_truncate', t);
   end loop;
-  foreach t in array array['partner_commission_entries', 'partner_vat_regimes'] loop
+  foreach t in array array['partner_commission_entries', 'partner_vat_regimes', 'partner_debt_settlements', 'partner_payout_clearances'] loop
     execute format('create trigger %I before update or delete on public.%I for each row execute function public.guard_commerce_append_only_v1()', t || '_append_only', t);
     execute format('create trigger %I before truncate on public.%I for each statement execute function public.guard_commerce_append_only_v1()', t || '_no_truncate', t);
   end loop;
@@ -358,6 +416,8 @@ comment on table public.partner_terms is
 comment on table public.partner_commission_entries is
   'INFLUENCE-01. Journal signé des commissions, en ajout seul. La somme des écritures d''une vente est sa commission due ; une régularisation est une nouvelle ligne.';
 comment on table public.partner_vat_regimes is
-  'INFLUENCE-01. Régime de TVA déclaré par la fondatrice, daté, jamais rétroactif ; ce n''est pas une validation fiscale.';
+  'INFLUENCE-01. Régime de TVA dont la fondatrice a enregistré la confirmation fiscale : date, origine, jamais rétroactif. Vide : aucun partenaire ne peut être activé.';
+comment on table public.partner_payout_clearances is
+  'INFLUENCE-01. Attestation, par identifiant de reprise externe, que les versements bancaires réels ont été rapprochés. Sans elle, aucun nouveau versement.';
 
 commit;
