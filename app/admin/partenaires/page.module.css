@@ -1,0 +1,311 @@
+/* INFLUENCE-01 — direction B. Messages, cartes, listes et boutons existants. */
+.flow { composes: flow from "../page.module.css"; }
+.field { composes: field from "../page.module.css"; }
+.muted { composes: muted from "../page.module.css"; }
+.message { composes: message from "../page.module.css"; }
+.card { composes: card from "../page.module.css"; }
+.badge { composes: badge from "../hommages/page.module.css"; }
+.pagination { composes: pagination from "../hommages/page.module.css"; }
+.table { composes: table from "../hommages/page.module.css"; }
+.refusal { composes: refusal from "../cadeaux/page.module.css"; }
+.actions { composes: actions from "../cadeaux/page.module.css"; }
+.manage { composes: manage from "../cadeaux/page.module.css"; }
+.secondary { composes: secondary from "../cadeaux/page.module.css"; }
+.danger { composes: danger from "../cadeaux/page.module.css"; }
+
+.flow {
+  gap: 2.25rem;
+}
+
+.flow h2 {
+  font-size: 1.3125rem;
+  line-height: 1.3;
+}
+
+.flow :is(p, li) {
+  max-inline-size: 75ch;
+  overflow-wrap: anywhere;
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 1rem;
+}
+
+.stack > :is(.figures, .table, .grid, .field, .choices, .list, .stack, .pagination, details) {
+  inline-size: 100%;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+
+.toolbar a,
+.message a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--admin-accent);
+}
+
+.toolbar a.button {
+  padding: 0.5rem 1.35rem;
+  border-radius: 8px;
+  background: var(--admin-accent);
+  color: var(--admin-surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--heritage-radius-control);
+  background: var(--admin-surface);
+}
+
+.figures > div {
+  display: grid;
+  align-content: space-between;
+  gap: 0.35rem;
+  padding: 1rem 1.125rem;
+  box-shadow: 0 0 0 1px var(--admin-border);
+}
+
+.figures dt,
+.pairs dt {
+  color: var(--admin-muted);
+  font-size: 0.9375rem;
+}
+
+.figures dd {
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: end;
+  gap: 1rem;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.field textarea {
+  inline-size: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #858e9a;
+  border-radius: 8px;
+  background: var(--admin-surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.field input.short {
+  max-inline-size: 12rem;
+}
+
+.field input.codeInput {
+  text-transform: uppercase;
+}
+
+.codeText {
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
+}
+
+.pairs {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.pairs > div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+
+.pairs dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  min-block-size: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--admin-accent);
+  border-radius: 8px;
+  background: var(--admin-surface);
+  color: var(--admin-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: 2.75rem;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  accent-color: var(--admin-accent);
+}
+
+.choices {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  margin-block-end: 0.35rem;
+  font-weight: 600;
+}
+
+.choices .check b,
+.total b {
+  white-space: nowrap;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  display: flex;
+  gap: 1rem;
+  margin-block-start: 0.5rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--admin-border);
+  font-weight: 600;
+}
+
+.flow .total {
+  max-inline-size: none;
+}
+
+.table small,
+.state small {
+  display: block;
+  color: var(--admin-muted);
+  font-size: 0.8125rem;
+}
+
+.table td {
+  font-variant-numeric: tabular-nums;
+  vertical-align: top;
+  padding-block: 0.6rem;
+}
+
+.flow .table td a {
+  min-block-size: 1.5rem;
+}
+
+.table .check {
+  align-items: start;
+  min-block-size: 1.5rem;
+  white-space: nowrap;
+}
+
+.badge[data-partner="active"],
+.badge[data-sale="validated"],
+.badge[data-sale="paid"] {
+  border-color: #b9d6c4;
+  background: #e9f4ed;
+  color: #22583a;
+}
+
+.badge[data-sale="regularisation"] {
+  border-color: #dfb8b1;
+  background: #fbefec;
+  color: #8c2b1f;
+}
+
+.more summary,
+.state summary {
+  inline-size: fit-content;
+  padding-block: 0.6rem;
+  color: var(--admin-accent);
+  cursor: pointer;
+}
+
+.more > :is(ul, .grid, form) {
+  padding-block-start: 0.5rem;
+}
+
+.more ul,
+.state ul {
+  padding-inline-start: 1.1rem;
+}
+
+.list {
+  display: grid;
+  gap: 1rem;
+  list-style: none;
+}
+
+.list > li {
+  padding-block-end: 0.75rem;
+  border-block-end: 1px solid var(--admin-border);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
+
+.export button {
+  min-block-size: 2.75rem;
+  padding: 0.5rem 1.35rem;
+  border: 1px solid var(--admin-accent);
+  border-radius: 8px;
+  background: var(--admin-surface);
+  color: var(--admin-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.flow button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (max-width: 48rem) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pairs > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

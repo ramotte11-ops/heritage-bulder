@@ -51,6 +51,8 @@ export interface FamilyCommerceDeps {
   sync: PaymentSync;
   /** Barrière de restauration du Chef 11 (`heritageTrafficAllowed`). */
   trafficAllowed: () => boolean;
+  /** INFLUENCE-01 — programme de partenariats ouvert. Fermé : aucun code n'est transmis, départ inchangé. */
+  partners?: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,9 +124,11 @@ const START_REFUSALS: Readonly<Record<string, SimpleStart["kind"]>> = {
   incident_open: "review",
   memorial_closed: "closed",
   deletion_pending: "closed",
+  partner_code_unavailable: "code_unavailable",
+  partner_offer_changed: "code_unavailable",
 };
 
-export function createFamilyCommerce({ environment, checkout, repository, sync, trafficAllowed }: FamilyCommerceDeps): FamilyCommerce {
+export function createFamilyCommerce({ environment, checkout, repository, sync, trafficAllowed, partners = false }: FamilyCommerceDeps): FamilyCommerce {
   const sessionPattern = new RegExp(`^cs_${environment}_[A-Za-z0-9]{1,255}$`);
 
   async function start(ownerId: string, memorialId: string, presented: PresentedQuote | null): Promise<FamilyStartResult> {
@@ -136,6 +140,7 @@ export function createFamilyCommerce({ environment, checkout, repository, sync, 
         ownerId,
         memorialId,
         presented: presented === null ? null : { version: presented.version, amountCents: presented.amountMinor },
+        ...(partners ? { partner: presented?.partner ? { code: presented.partner.code, totalCents: presented.partner.totalMinor } : null } : {}),
       });
     } catch {
       return { kind: "unavailable" };

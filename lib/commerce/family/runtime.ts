@@ -8,6 +8,8 @@ import { createPaymentSync } from "@/lib/commerce/stripe/payment-sync";
 import { grantJournal, reportIncompleteCommerce } from "@/lib/commerce/stripe/runtime";
 import { createStripeProvider } from "@/lib/commerce/stripe/stripe-provider";
 import { createFamilyCommerce, type FamilyCommerce } from "./family-commerce";
+import { partnersEnabled } from "@/lib/partners/config";
+import { familyPartnerOffer, partnerPriceOf, presentedPartnerOf } from "@/lib/partners/family-offer";
 import type { PresentedQuote } from "./family-commerce-types";
 
 /**
@@ -52,6 +54,7 @@ export function familyCommerceRuntime(env: Env = process.env, origin: string | n
     repository,
     sync,
     trafficAllowed: () => heritageTrafficAllowed(env as NodeJS.ProcessEnv),
+    partners: partnersEnabled(env),
   });
 }
 
@@ -59,7 +62,10 @@ export function familyCommerceRuntime(env: Env = process.env, origin: string | n
 export async function resumePrice(runtime: FamilyCommerce, ownerId: string, memorialId: string): Promise<PresentedQuote | null> {
   try {
     const quote = await runtime.quote(ownerId, memorialId);
-    return quote?.last ?? quote?.applicable ?? null;
+    const price = quote?.last ?? quote?.applicable ?? null;
+    // INFLUENCE-01 — la reprise présente la même remise que le premier départ.
+    return price === null || !partnersEnabled() ? price
+      : { ...price, partner: presentedPartnerOf(await familyPartnerOffer(ownerId, memorialId), price.amountMinor) };
   } catch {
     return null;
   }
@@ -96,6 +102,7 @@ export async function completeOfferAvailability(
   try {
     const quote = await runtime.quote(ownerId, memorialId);
     const price = offerPriceOf(quote?.applicable ?? null);
+    if (price !== null && partnersEnabled(env)) price.partner = partnerPriceOf(await familyPartnerOffer(ownerId, memorialId), price.amountMinor);
     return { acquisition: price === null ? "unavailable" : "checkout", price };
   } catch {
     return none;

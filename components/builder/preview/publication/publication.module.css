@@ -1482,6 +1482,10 @@ a.primary {
   color: var(--ink);
 }
 
+.offerPrice s {
+  text-decoration-color: var(--champagne);
+}
+
 .offerPrice i {
   font-family: var(--f-italic);
   font-size: 1rem;

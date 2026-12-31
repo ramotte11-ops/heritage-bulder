@@ -41,6 +41,7 @@ function harness(options: {
   traffic?: boolean;
   syncError?: boolean;
   quote?: FamilyQuote | null | Error;
+  partners?: boolean;
 } = {}) {
   const startCheckout = vi.fn(async () => {
     if (options.start instanceof Error) throw options.start;
@@ -66,6 +67,7 @@ function harness(options: {
     repository,
     sync: { syncSession } as unknown as PaymentSync,
     trafficAllowed: () => options.traffic ?? true,
+    partners: options.partners,
   });
   return { family, startCheckout, syncSession, repository };
 }
@@ -261,5 +263,22 @@ describe("10-C.1-C — status", () => {
     const { family } = harness({ read: status({ latest: latest("expired", "not_applicable") }) });
     await expect(family.status(OWNER, MEMORIAL)).resolves.toMatchObject({ view: "free" });
     await expect(family.status(OWNER, MEMORIAL, "return")).resolves.toMatchObject({ view: "not_finalized" });
+  });
+});
+
+describe("INFLUENCE-01 — code partenaire", () => {
+  it("programme fermé : aucun champ de plus ; ouvert : le code montré, ou null", async () => {
+    const closed = harness();
+    await closed.family.start(OWNER, MEMORIAL, { ...SEEN, partner: { code: "CAMILLE10", totalMinor: 10_710 } });
+    expect(closed.startCheckout).toHaveBeenCalledWith(expect.not.objectContaining({ partner: expect.anything() }));
+    const open = harness({ partners: true });
+    await open.family.start(OWNER, MEMORIAL, { ...SEEN, partner: { code: "CAMILLE10", totalMinor: 10_710 } });
+    expect(open.startCheckout).toHaveBeenLastCalledWith(expect.objectContaining({ partner: { code: "CAMILLE10", totalCents: 10_710 } }));
+    await open.family.start(OWNER, MEMORIAL, SEEN);
+    expect(open.startCheckout).toHaveBeenLastCalledWith(expect.objectContaining({ partner: null }));
+  });
+  it.each(["partner_code_unavailable", "partner_offer_changed"])("%s devient une invitation à reconfirmer", async (reason) => {
+    const { family } = harness({ partners: true, start: { status: "refused", reason } });
+    await expect(family.start(OWNER, MEMORIAL, SEEN)).resolves.toEqual({ kind: "code_unavailable" });
   });
 });

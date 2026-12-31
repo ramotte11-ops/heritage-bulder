@@ -12,7 +12,8 @@
  * Checkout ; inventaire paginé des sessions. 10-C.2 : CRÉATION d'un prix
  * (jamais de modification de montant : Stripe ne le permet pas), recherche
  * par clé de recherche, et DÉSIGNATION du prix courant par transfert de la
- * clé de recherche configurée. Aucune écriture de coupon ni de produit.
+ * clé de recherche configurée. Aucune écriture de produit. Les codes des
+ * partenaires (INFLUENCE-01) ont leur propre contrat, `PromotionProvider`.
  * 10-C.4-B ajoute l'unique écriture de remboursement, isolée
  * derrière une demande durable, une garde fermée par défaut et une clé
  * d'idempotence immuable.
@@ -234,6 +235,39 @@ export interface PaymentProvider {
   designatePrice(priceId: string, lookupKey: string): Promise<ProviderPrice>;
 }
 
+/** INFLUENCE-01 — un code promotionnel, réduit aux faits comparés à la version préparée. */
+export interface ProviderPromotionCode {
+  id: string;
+  code: string;
+  active: boolean;
+  couponId: string | null;
+  livemode: boolean;
+}
+
+export interface ProviderCoupon {
+  id: string;
+  percentOff: number | null;
+  duration: string;
+  valid: boolean;
+  livemode: boolean;
+}
+
+/**
+ * INFLUENCE-01 — les codes des partenaires chez Stripe. Séparé de
+ * `PaymentProvider` : le parcours familial, le webhook et le rapprochement
+ * n'ont aucun accès à ces écritures. Seule la gestion des partenaires
+ * (administration, second facteur récent) les appelle.
+ */
+export interface PromotionProvider {
+  /** Coupon d'identifiant imposé : `resource_already_exists` si une exécution précédente a abouti. */
+  createCoupon(request: { id: string; percentOff: number; metadata: Readonly<Record<string, string>> }, idempotencyKey: string): Promise<ProviderCoupon>;
+  retrieveCoupon(couponId: string): Promise<ProviderCoupon>;
+  createPromotionCode(request: { couponId: string; code: string; metadata: Readonly<Record<string, string>> }, idempotencyKey: string): Promise<ProviderPromotionCode>;
+  /** Tous les codes d'un coupon, actifs ou non ; liste incomplète : erreur, jamais une preuve d'absence. */
+  findPromotionCodes(couponId: string): Promise<readonly ProviderPromotionCode[]>;
+  setPromotionCodeActive(promotionCodeId: string, active: boolean): Promise<ProviderPromotionCode>;
+}
+
 /** Les seules clés admises dans les paramètres de création conservés en base. */
 export const CHECKOUT_CREATE_PARAM_KEYS: ReadonlySet<string> = new Set([
   "mode",
@@ -242,6 +276,8 @@ export const CHECKOUT_CREATE_PARAM_KEYS: ReadonlySet<string> = new Set([
   "metadata",
   "payment_intent_data",
   "allow_promotion_codes",
+  // INFLUENCE-01 — la remise d'un partenaire, à la place de la saisie libre (jamais les deux).
+  "discounts",
   "adaptive_pricing",
   "allowed_payment_method_types",
   "expires_at",

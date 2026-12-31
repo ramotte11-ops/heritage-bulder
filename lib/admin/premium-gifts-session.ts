@@ -4,13 +4,11 @@ import { SupabaseAdminGiftRepository } from "@/lib/adapters/supabase/admin-gift-
 import { generateActivationKey } from "@/lib/entitlement/activation-key";
 import { premiumJournalGate } from "@/lib/premium-journal/runtime";
 import { changeGift, giftJournal, issueGift } from "@/lib/premium-journal/wiring";
-import { createServerSupabaseClient } from "@/lib/supabase/server-client";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { requireAdminForRequest } from "./admin-session";
-import { verifyAdminCapability } from "./commerce-access";
 import { reading, type Reading } from "./dashboard-session";
 import { GIFT_OFFER, type ChangeGiftOutcome, type CreateGiftOutcome, type GiftRefusal, type PremiumGiftPage } from "./premium-gifts";
-import { COMMERCE_PRICE_MANAGE_CAPABILITY, recentSecondFactor } from "./price-access";
+import { authorizeSensitiveOperation } from "./sensitive-access";
 
 /**
  * SERVER ONLY. Mission 12-C.5 — the only way into the Premium gifts. The gate
@@ -38,48 +36,10 @@ export async function loadPremiumGifts(page: number): Promise<{ status: "denied"
   });
 }
 
-type CodeCheck = "verified" | "code_refused" | "too_many_codes" | "failed";
-
-async function verifyCode(code: string): Promise<CodeCheck> {
-  const { auth } = await createServerSupabaseClient();
-  const factors = await auth.mfa.listFactors();
-  if (factors.error) return "failed";
-  // Any registered device will do: the main one or the spare one.
-  for (const { id, status } of factors.data.totp) {
-    if (status !== "verified") continue;
-    const { error } = await auth.mfa.challengeAndVerify({ factorId: id, code });
-    if (!error) return "verified";
-    if (error.status === 429) return "too_many_codes";
-    if (error.status === undefined || error.status >= 500) return "failed";
-  }
-  return "code_refused";
-}
-
-async function authorize(code: string | null): Promise<{ adminAuthUserId: string } | { status: GiftRefusal }> {
-  const verify = () => verifyAdminCapability(COMMERCE_PRICE_MANAGE_CAPABILITY);
-  const recent = (amr: unknown) => recentSecondFactor(amr, Math.floor(Date.now() / 1000));
-  const refusal = (status: "denied" | "recovery_locked" | "unavailable") =>
-    ({ status: status === "recovery_locked" ? "locked" : status === "unavailable" ? "failed" : "denied" }) as const;
-
-  const gate = await verify();
-  if (gate.status !== "granted") return refusal(gate.status);
-  if (recent(gate.admin.amr)) return { adminAuthUserId: gate.admin.userId };
-  if (code === null) return { status: "code_required" };
-  if (!/^\d{6}$/.test(code)) return { status: "code_refused" };
-
-  const check = await verifyCode(code);
-  if (check !== "verified") return { status: check };
-  const again = await verify();
-  if (again.status !== "granted") return refusal(again.status);
-  // Same person, same session as before the code.
-  if (again.admin.userId !== gate.admin.userId || again.admin.sessionId !== gate.admin.sessionId) return { status: "denied" };
-  return recent(again.admin.amr) ? { adminAuthUserId: again.admin.userId } : { status: "code_required" };
-}
-
 async function guarded<T extends { status: string }>(action: string, code: string | null,
   run: (deps: NonNullable<Awaited<ReturnType<typeof journal>>>, adminUserId: string) => Promise<T>): Promise<T | { status: GiftRefusal }> {
   try {
-    const access = await authorize(code);
+    const access = await authorizeSensitiveOperation(code);
     if ("status" in access) return access;
     const deps = await journal();
     return deps ? await run(deps, access.adminAuthUserId) : { status: "unavailable" };

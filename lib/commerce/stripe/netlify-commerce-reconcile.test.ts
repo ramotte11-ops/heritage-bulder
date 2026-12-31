@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import handler, { config } from "../../../netlify/functions/commerce-reconcile.mjs";
 import { scheduledCommerceReconcile } from "./runtime";
+import { scheduledPartnerReconcile } from "@/lib/partners/runtime";
 import { scheduledJournalRecovery } from "@/lib/premium-journal/runtime";
 
 vi.mock("./runtime", () => ({ scheduledCommerceReconcile: vi.fn() }));
+vi.mock("@/lib/partners/runtime", () => ({ scheduledPartnerReconcile: vi.fn() }));
 vi.mock("@/lib/premium-journal/runtime", () => ({ scheduledJournalRecovery: vi.fn() }));
 
 const request = new Request("https://example.invalid", { method: "POST" });
@@ -12,6 +14,7 @@ const published = { deploy: { context: "production", published: true } };
 beforeEach(() => {
   vi.mocked(scheduledJournalRecovery).mockResolvedValue({ status: "disabled" });
   vi.mocked(scheduledCommerceReconcile).mockResolvedValue({ status: "disabled" });
+  vi.mocked(scheduledPartnerReconcile).mockResolvedValue({ status: "disabled" });
 });
 
 afterEach(() => {
@@ -138,5 +141,19 @@ describe("commerce reconciliation Netlify entrypoint", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await handler(request, published)).status).toBe(500);
     expect(log).toHaveBeenCalledExactlyOnceWith("premium_journal_not_activated");
+  });
+
+  it("INFLUENCE-01 — le rattrapage des commissions est isolé du paiement et du journal", async () => {
+    vi.stubEnv("HERITAGE_COMMERCE_ENVIRONMENT", "test");
+    vi.mocked(scheduledPartnerReconcile).mockRejectedValueOnce(new Error("private partner details"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await handler(request, published)).status).toBe(500);
+    expect(log).toHaveBeenCalledExactlyOnceWith("partner_reconcile_failed");
+    expect(scheduledCommerceReconcile).toHaveBeenCalledOnce();
+    expect(scheduledJournalRecovery).toHaveBeenCalledOnce();
+    vi.mocked(scheduledPartnerReconcile).mockResolvedValueOnce({ status: "ran", failed: 0 });
+    expect((await handler(request, published)).status).toBe(204);
+    await handler(request, { deploy: { context: "deploy-preview", published: false } });
+    expect(scheduledPartnerReconcile).toHaveBeenCalledTimes(2);
   });
 });

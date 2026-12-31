@@ -104,6 +104,11 @@ export interface CompleteOfferPrice {
   currency: "EUR";
   taxIncluded: true;
   payment: "one_time";
+  /**
+   * INFLUENCE-01 — programme de partenariats. Absent : fermé, aucun champ de
+   * code. `null` : ouvert, aucun code retenu. Sinon la remise appliquée au départ.
+   */
+  partner?: { code: string; displayName: string; discountBasisPoints: number; totalMinor: number } | null;
 }
 
 export interface PreviewOfferChoice {

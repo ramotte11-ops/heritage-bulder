@@ -54,12 +54,38 @@ export interface FamilyCommerceStatus {
 export interface PresentedQuote {
   version: string;
   amountMinor: number;
+  /** INFLUENCE-01 — la remise partenaire MONTRÉE ; absente ou null : aucun code montré. */
+  partner?: PresentedPartner | null;
+}
+
+/** INFLUENCE-01 — code et total affichés : une affirmation, recalculée par le serveur. */
+export interface PresentedPartner {
+  code: string;
+  totalMinor: number;
+  /** Rendus par le serveur pour l'affichage ; ignorés au retour. */
+  displayName?: string;
+  discountBasisPoints?: number;
+}
+
+/** INFLUENCE-01 — réponse à la saisie ou au retrait d'un code sur l'offre complète. */
+export type PartnerCodeResult =
+  | { kind: "applied"; partner: { code: string; displayName: string; discountBasisPoints: number } }
+  | { kind: "removed" }
+  | { kind: "unavailable" }
+  | { kind: "failed" };
+
+/** Les deux actions liées à l'hommage autorisé ; absentes : aucun champ de code. */
+export interface PartnerCodeActions {
+  apply: (code: string) => Promise<PartnerCodeResult>;
+  remove: () => Promise<PartnerCodeResult>;
 }
 
 export type FamilyStartResult =
   | { kind: "redirect"; url: string }
   /** 10-C.2 — le tarif a changé depuis l'affichage : rien n'est engagé, nouvelle confirmation. */
   | { kind: "price_changed"; price: PresentedQuote }
+  /** INFLUENCE-01 — la remise montrée ne s'applique plus : rien n'est engagé, le tarif sans remise est rendu. */
+  | { kind: "code_unavailable" }
   | { kind: "pending" }
   | { kind: "verifying" }
   | { kind: "already_complete" }

@@ -18,6 +18,8 @@ import {
   type SaveTransferredContent,
   type StartGuestTransferResult,
 } from "@/lib/guest-draft/guest-draft-transfer";
+import { partnersEnabled } from "@/lib/partners/config";
+import { keepLinkedPartner } from "@/lib/partners/family-offer";
 import { changedMemorialContentMutations } from "@/lib/memorial/edit-mutations";
 import { commitAuthorizedDraftEdit } from "@/lib/memorial/persist-edit";
 import { withStoredPresentation } from "@/lib/memorial/section-visibility";
@@ -121,5 +123,18 @@ export async function recordGuestTransferPhotoAction(
 }
 
 export async function commitGuestDraftTransferAction(rawDraft: unknown, shownAccount: string): Promise<CommitGuestTransferResult> {
-  return commitGuestDraftTransfer({ ...deps(), saveContent: saveTransferredContent }, await sessionIdentity(shownAccount ?? null), rawDraft);
+  const result = await commitGuestDraftTransfer({ ...deps(), saveContent: saveTransferredContent }, await sessionIdentity(shownAccount ?? null), rawDraft);
+  await keepReferral(result);
+  return result;
+}
+
+/** INFLUENCE-01 — le code du lien suivi rejoint l'hommage enregistré, pour ne plus dépendre de ce navigateur. */
+async function keepReferral(result: CommitGuestTransferResult): Promise<void> {
+  if (!partnersEnabled() || result.status !== "completed") return;
+  try {
+    const access = await authorizeMemorialForRequest(result.memorialId);
+    if (access.status === "granted") await keepLinkedPartner(access.ownerId, access.memorialId);
+  } catch {
+    // Sans effet sur l'enregistrement : le code reste dans le cookie, repris à l'ouverture de l'offre.
+  }
 }
