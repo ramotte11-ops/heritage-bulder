@@ -13,6 +13,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 const run = promisify(execFile);
 
+/** INFLUENCE-01 — paramètres `uuid[]` ; PostgREST les reçoit en tableau JSON et les convertit lui-même. */
+const UUID_ARRAYS = new Set(["p_sale_ids"]);
 const TABLE_FUNCTIONS = new Set(["claim_checkout_orders_for_reconcile_v1", "claim_stripe_events_v1", "claim_commerce_orphan_payments_v1"]);
 
 export function literal(value: unknown): string {
@@ -56,7 +58,7 @@ export function createPsqlSupabaseClient(psql: Psql): SupabaseClient {
     async rpc(name: string, args: Record<string, unknown>) {
       if (!/^[a-z0-9_]+$/.test(name)) throw new Error("invalid function name");
       const named = Object.entries(args)
-        .map(([key, value]) => `${key} => ${literal(value)}`)
+        .map(([key, value]) => `${key} => ${UUID_ARRAYS.has(key) && Array.isArray(value) ? `'{${value.join(",")}}'::uuid[]` : literal(value)}`)
         .join(", ");
       const sql = TABLE_FUNCTIONS.has(name)
         ? `select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb)::text from public.${name}(${named}) x;`
