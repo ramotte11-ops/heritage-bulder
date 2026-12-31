@@ -2,7 +2,7 @@
 
 Règles réellement appliquées par
 `supabase/migrations/20261231100000_chef10_influence01_partner_functions.sql`,
-après les arbitrages PO INF-A01 à INF-A06. Elles ne valent ni avis juridique
+après les arbitrages PO INF-A01 à INF-A07. Elles ne valent ni avis juridique
 ni avis fiscal.
 
 ## 1. Le calcul
@@ -39,6 +39,41 @@ commission   = arrondi au centime (base × taux figé sur la vente)
 
 Chaque vente fige son taux **et** la confirmation qui le fonde. Une
 confirmation ne se modifie ni ne se supprime. Aucun recalcul rétroactif.
+
+### La TVA du partenaire (INF-A07)
+
+**La commission est une enveloppe globale.** Elle est le montant total dû au
+partenaire, sa TVA éventuelle comprise. HERITAGE ne paie jamais de TVA en plus.
+
+| Pour 107,10 € encaissés, HERITAGE en franchise | Partenaire sans TVA | Partenaire à 20 % |
+| --- | --- | --- |
+| Rémunération hors TVA | 21,42 € | 17,85 € |
+| TVA du partenaire | 0,00 € | 3,57 € |
+| **Total dû** | **21,42 €** | **21,42 €** |
+| Reste à HERITAGE, avant frais Stripe, cotisations et charges | 85,68 € | 85,68 € |
+
+```text
+total dû            = commission (inchangée)
+rémunération hors TVA = arrondi au centime (total dû ÷ 1,20)
+TVA du partenaire   = total dû − rémunération hors TVA
+```
+
+**Deux TVA différentes, à ne jamais confondre :**
+
+| | TVA des ventes HERITAGE | TVA du partenaire |
+| --- | --- | --- |
+| Porte sur | L'Hommage Premium vendu à la famille | Le service rendu par le partenaire |
+| Dépend de | Régime de HERITAGE, réglages du programme | Régime du partenaire, visible sur sa facture |
+| Effet | Fixe la **base** de la commission | **Aucun** sur le montant versé |
+
+Le programme respecte déjà cette règle : il ne connaît qu'un seul montant,
+celui de la commission, et refuse tout virement différent. Le seuil de 50 €, les
+régularisations et les soldes portent sur ce même total. La répartition entre
+hors TVA et TVA figure sur la **facture du partenaire**, pas dans HERITAGE.
+
+La coïncidence de 17,85 € est fortuite : c'est ici la rémunération hors TVA du
+partenaire ; plus haut, la commission totale si HERITAGE est à 20 %. Dans ce
+second cas, un partenaire à 20 % facturerait 14,88 € + 2,97 € = 17,85 €.
 
 ## 2. À qui revient une vente
 

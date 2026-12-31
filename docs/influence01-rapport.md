@@ -1,12 +1,14 @@
 # INFLUENCE-01 — Rapport de consolidation
 
-31 décembre 2026. Point de départ : `c462d116f2095d79fdabf3db4fa78e9511520b8c`,
-sur `main` `10513142027a087663ca244ba47abb443eb16dae` (104 migrations).
+31 décembre 2026. Code qualifié : `3bb3ca29699d5ea7fd6b44f0daf90f62effe9a90`,
+réceptionné favorablement par Chef 10. Depuis ce SHA, **seule la documentation a
+changé** (arbitrage INF-A07 et comparaison avec la Roadmap V10.0). `main` :
+`10513142027a087663ca244ba47abb443eb16dae` (104 migrations).
 
 **Rien n'est en ligne.** Programme fermé par défaut, migrations appliquées à
 aucun projet, PR ni fusionnée ni déployée.
 
-## 1. Conformité aux six arbitrages
+## 1. Conformité aux sept arbitrages
 
 | Arbitrage | Appliqué | Preuve principale |
 | --- | --- | --- |
@@ -16,9 +18,16 @@ aucun projet, PR ni fusionnée ni déployée.
 | **A04** Professionnels déclarés | Identité professionnelle complète et vérification manuelle de la PO exigées avant activation | P E U |
 | **A05** Solde négatif récupérable | Déduit, conservé après la fin, renonciation motivée. Rien n'est effacé | P E U |
 | **A06** 90 jours | Même durée pour le lien et l'hommage ; un rattachement ne prolonge pas ; code fermé sans remise | P U N |
+| **A07** TVA du partenaire | Commission = total dû, TVA éventuelle comprise : 21,42 € dans tous les cas (17,85 € + 3,57 € pour un partenaire à 20 %). **Déjà respecté, aucun code modifié** | Lecture du code ; refus d'un montant différent : P |
 
 P : PostgreSQL jetable. E : bout en bout, Stripe simulé. U : tests unitaires et
 de composants. N : navigateur, authentification simulée.
+
+**Pourquoi INF-A07 ne demande aucun développement.** Le programme ne calcule
+qu'un montant, la commission. Le virement enregistré doit lui être exactement
+égal, sinon la base le refuse. Rien n'ajoute de TVA au partenaire, ni à l'écran,
+ni dans l'export, ni en base. Son régime n'apparaît que sur sa facture. Détail :
+[règles, section 1](influence01-regles-commission.md#la-tva-du-partenaire-inf-a07).
 
 Quatre points **à faire valider** avant l'ouverture : confirmation de la
 franchise, clause de solde négatif, conservation de 90 jours, contrat.
@@ -41,8 +50,27 @@ franchise, clause de solde négatif, conservation de 90 jours, contrat.
 
 ## 3. Contrat Premium
 
-Vérifié dans le code, les migrations et la documentation du dépôt.
-**Aucune divergence du moteur. Aucune limite modifiée.**
+Comparé à la **Roadmap maître V10.0** (29 décembre 2026, § 2), transmise par la
+PO, puis au code et aux migrations. **Aucune divergence du moteur. Aucune limite
+modifiée.**
+
+| Règle V10.0 | HERITAGE | Constat |
+| --- | --- | --- |
+| 119 € TTC, paiement unique | 119,00 €, « TTC · paiement unique » | Conforme ; tarif actif distant non vérifié |
+| 10 années calendaires | 10 ans, en années calendaires | Conforme |
+| Début : première publication Premium, ou conversion d'un gratuit publié | Identique | Conforme ; recette « TERM » toujours ouverte |
+| 500 photographies hors Hero ; 6 en gratuit | 500 et 6, hors photographie principale | Conforme |
+| 6 vidéos, 20 minutes cumulées ; aucune en gratuit | Identique | Conforme ; recette Mux réelle ouverte |
+| 12 identités, sans supplément | Catalogue de 12 | Conforme |
+| Gratuit : 45 jours publics, puis 45 jours privés | Identique | Conforme |
+| Brouillon : 45 jours, publication sous 15 jours, récupération 7 jours, 3 actifs | Identique | Conforme |
+| Cadeaux fondateur 12 mois ; clés payantes et B2B 24 mois | Identique | Conforme |
+| Affiliation : − 10 %, puis 20 % du HT encaissé après remise | Identique | Conforme, précisé par INF-A07 |
+
+La V10.0 se présente comme une « proposition de référentiel », contenu à
+confirmer. Elle n'est pas versée au dépôt, qui est public.
+
+Détail des textes montrés :
 
 | Élément | Limite effective | Texte montré | Constat |
 | --- | --- | --- | --- |
@@ -56,8 +84,6 @@ Vérifié dans le code, les migrations et la documentation du dépôt.
   `GALLERY_COMPOSITION_CAP`, la même valeur que la limite en base.
 - L'ancien lot 10-B1 annonçait 50 photographies et 3 vidéos. Il a été remplacé
   par le lot 10-C ; il subsiste dans un jeu de test et une note historique.
-- **Réserve** : la « Roadmap maître V10.0 » n'est pas dans le dépôt. La
-  conformité à ce document précis reste à confirmer après sa transmission.
 
 ## 4. Restauration financière
 
@@ -181,20 +207,24 @@ Le SHA final est celui de la tête de la PR, repris dans sa description.
 
 ## 10. CI
 
-La CI rejoue ces contrôles de façon indépendante au SHA final. Son état affiché
-sur la PR fait foi.
+Quatre contrôles réussis sur `3bb3ca29699d5ea7fd6b44f0daf90f62effe9a90` :
+lint, tests et types ; PostgreSQL jetable et sécurité ; build ; protection des
+assets. GitHub les rejoue de lui-même après le commit documentaire : l'état
+affiché sur la PR fait foi.
 
 ## 11. Carnet cumulatif des réserves
 
-Aucune réserve n'a été levée sans preuve.
+Les 17 réserves sont conservées. Seule R13 est levée, sur preuve. Aucune autre
+ne l'est. Les réserves commerciales et S2 du § 4 de la Roadmap V10.0 restent
+ouvertes ; la recette distante est mutualisée avec Chef 14.
 
 | N° | Réserve | Levée par |
 | --- | --- | --- |
 | R1 | Coupons et codes Stripe TEST réels jamais sollicités | Recette Stripe TEST |
 | R2 | Privilèges de la clé restreinte (coupons, codes promotionnels) | PO, avant ouverture |
 | R3 | Authentification réelle des partenaires, envoi du code à 6 chiffres | Recette, GO courriel |
-| R4 | Franchise de TVA **non confirmée** ; activation verrouillée | Expert-comptable, puis PO |
-| R5 | TVA internationale ; TVA facturée par un partenaire assujetti | Expert-comptable |
+| R4 | Franchise de TVA **non confirmée** ; activation verrouillée | Confirmation de l'administration, enregistrée par la PO |
+| R5 | TVA internationale : ventes à l'étranger, et TVA que HERITAGE pourrait devoir à l'État pour un partenaire étranger. TVA d'un partenaire français : arbitrée par INF-A07, à écrire au contrat | Confirmation de l'administration, contrat |
 | R6 | Restauration effective des données financières : simulée seulement. Un régime de TVA changé après la sauvegarde est à réinscrire **avant** la reprise | Exercice distant |
 | R7 | Restauration hors procédure Chef 11 : seule la seconde barrière protège | Discipline d'exploitation |
 | R8 | Changer un taux avec le même code l'interrompt très brièvement | Acceptée ; heure creuse |
@@ -202,10 +232,10 @@ Aucune réserve n'a été levée sans preuve.
 | R10 | Appareils réels et lecteurs d'écran | Recette PO |
 | R11 | Conservation et suppression des données partenaires non automatisées | Décision PO, avocat |
 | R12 | Contrat, clause de solde négatif, cookie de 90 jours, textes juridiques | Avocat |
-| R13 | Roadmap V10.0 absente du dépôt | Transmission par la PO |
+| R13 | Roadmap V10.0 absente du dépôt | **Levée le 31 décembre 2026** : document transmis et comparé, section 3 |
 | R14 | Références techniques distantes non vérifiées (Supabase B, Stripe, alertes) | Contrôle avant application |
 | R15 | Réserves S2 historiques : inchangées, **aucune close** | Chantier S2 |
-| R16 | Libellé « TTC » de l'offre familiale en cas de franchise : non modifié | Expert-comptable, puis PO |
+| R16 | Libellé « TTC » de l'offre familiale en cas de franchise : non modifié, un seul libellé par langue | Régime confirmé, puis PO |
 | R17 | Aucun écran ne clôt un incident commercial ; une vente bloquée se débloque par une décision motivée | Lot commerce ultérieur |
 
 ## 12. Respect des interdictions
