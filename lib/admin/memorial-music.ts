@@ -29,6 +29,9 @@ export interface AdminMusicItem {
   visible: boolean;
   suspendedAt: string | null;
   openReports: number;
+  /** Adresses de lecture publiques délivrées, jour et mois en UTC. */
+  listensToday: number;
+  listensThisMonth: number;
   publishedMusicId: string | null;
   draftMusicId: string | null;
   tracks: AdminMusicTrack[];
@@ -36,7 +39,10 @@ export interface AdminMusicItem {
   interventions: { action: string; at: string; adminAuthUserId: string; musicId: string | null; note: string | null }[];
 }
 
-export interface AdminMusicPage { total: number; items: AdminMusicItem[]; page: number; pageCount: number }
+/** Le total du mois pour le site, les seuils d'attention et les plafonds (memorial_music_limits). */
+export interface MusicListens { month: number; monthlyWatch: number; monthlyMax: number; dailyWatch: number; dailyMax: number }
+
+export interface AdminMusicPage { total: number; items: AdminMusicItem[]; listens: MusicListens; page: number; pageCount: number }
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 export const isMusicUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
@@ -53,13 +59,17 @@ export function musicPageNumber(value: unknown): number {
   return Math.max(1, page);
 }
 
+export const listensCount = (count: number): string => `${count.toLocaleString("fr-FR")} écoute${count > 1 ? "s" : ""}`;
+
 /** Ce que le public entend réellement, en clair. */
-export function hearing(item: AdminMusicItem): { label: string; heard: boolean } {
+export function hearing(item: AdminMusicItem, listens: MusicListens): { label: string; heard: boolean } {
   const published = item.tracks.find(({ id }) => id === item.publishedMusicId);
   if (item.suspendedAt !== null) return { label: "Musique suspendue", heard: false };
   if (item.publishedMusicId === null) return { label: "Préparée, non publiée", heard: false };
   if (published === undefined || published.status !== "ready") return { label: "Musique retirée", heard: false };
   if (!item.visible || item.accessLevel !== "complet") return { label: "Hommage hors ligne", heard: false };
+  if (listens.month >= listens.monthlyMax) return { label: "Au silence : plafond du mois atteint pour le site", heard: false };
+  if (item.listensToday >= listens.dailyMax) return { label: "Au silence jusqu’à demain : plafond du jour atteint", heard: false };
   return { label: "Diffusée", heard: true };
 }
 

@@ -117,11 +117,16 @@ export function signOwnerSong(client: Client, storagePath: string): Promise<stri
 
 /**
  * La chanson que la visite publique peut entendre, ou `null` : publiée,
- * Premium, visible, ni suspendue ni retirée — la base décide à chaque lecture.
+ * Premium, visible, ni suspendue ni retirée, sous le plafond d'écoutes — la
+ * base décide à chaque lecture.
  * Une panne ne retient jamais l'hommage : il s'ouvre, en silence.
  */
-export async function readPublicSong(client: Pick<Client, "rpc">, slug: string): Promise<{ id: string; storagePath: string } | null> {
-  const { data, error } = await client.rpc("read_public_memorial_music_v1", { p_slug: slug });
+export async function readPublicSong(
+  client: Pick<Client, "rpc">,
+  slug: string,
+  decide: "read_public_memorial_music_v1" | "issue_public_memorial_music_v1" = "read_public_memorial_music_v1",
+): Promise<{ id: string; storagePath: string } | null> {
+  const { data, error } = await client.rpc(decide, { p_slug: slug });
   if (error) {
     console.error("Memorial music: public read unavailable");
     return null;
@@ -130,9 +135,12 @@ export async function readPublicSong(client: Pick<Client, "rpc">, slug: string):
   return row !== null && isSongId(row.music_id) ? { id: row.music_id, storagePath: row.storage_path } : null;
 }
 
-/** Adresse de lecture publique : droits relus avant ET après la signature, jamais au-delà du terme Premium. */
+/**
+ * Adresse de lecture publique : droits relus avant ET après la signature,
+ * jamais au-delà du terme Premium. Chaque adresse délivrée compte une écoute.
+ */
 export async function signPublicSong(client: Client, slug: string): Promise<string | null> {
-  const song = await readPublicSong(client, slug);
+  const song = await readPublicSong(client, slug, "issue_public_memorial_music_v1");
   if (song === null) return null;
   const store = new SupabaseMediaObjectStore(client);
   const url = await signPublicStorageRead({

@@ -46,6 +46,10 @@ export const SONG_MAX_BOOST_DB = 15;
 export const SONG_FADE_IN_SECONDS = 2.5;
 export const SONG_FADE_OUT_SECONDS = 4;
 
+/** LAME, servi à part avec ses sources et sa licence (public/lame, scripts/audio/lame). */
+export const SONG_ENCODER_URL = "/lame/lame-3.100.wasm";
+export const SONG_ENCODER_NOTICE_URL = "/lame/LISEZ-MOI.txt";
+
 export const SONG_TITLE_MAX_LENGTH = 120;
 
 const TRACK_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

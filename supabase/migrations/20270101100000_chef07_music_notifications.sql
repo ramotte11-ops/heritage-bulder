@@ -1,12 +1,12 @@
--- Chef 07 — 07-MUSIQUE : une musique signalée apparaît dans les notifications
--- administratives existantes (12-C.4). La fonction de lecture des faits est
--- reprise À L'IDENTIQUE de 20261225100000_chef12_technical_watch.sql, avec une
--- seule branche de plus. La marque « lue » accepte aussi leur identifiant.
+-- Chef 07 — 07-MUSIQUE : une musique signalée, ou écoutée de façon inhabituelle,
+-- apparaît dans les notifications administratives existantes (12-C.4). La
+-- fonction de lecture des faits est reprise À L'IDENTIQUE de
+-- 20261225100000_chef12_technical_watch.sql, avec deux branches de plus. La marque « lue » accepte aussi leur identifiant.
 begin;
 
 alter table public.admin_notification_reads drop constraint admin_notification_reads_notification_id_check;
 alter table public.admin_notification_reads add constraint admin_notification_reads_notification_id_check
-  check (notification_id ~ '^(created|key|published|purchase|conversion|vigilance|incident|closed|music):[0-9a-f-]{36}$');
+  check (notification_id ~ '^(created|key|published|purchase|conversion|vigilance|incident|closed|music|listens|ceiling):[0-9a-f-]{36}$');
 
 create or replace function public.admin_notification_facts_v1(
   p_from timestamptz, p_until timestamptz, p_before_id text, p_limit integer
@@ -90,6 +90,16 @@ as $$
       select 'music:' || r.id as id, 'music_report'::text as kind, 'received'::text as detail, r.memorial_id, r.created_at as at
       from public.memorial_music_reports r
       where r.created_at >= p_from and r.created_at <= p_until) x
+     where x.at < p_until or p_before_id is null or x.id collate "C" < p_before_id
+     order by x.at desc, x.id collate "C" desc limit p_limit)
+    union all
+    -- 07-MUSIQUE : écoutes inhabituelles d'un hommage (par jour) ou du site (par mois).
+    (select x.* from (
+      select s.step || ':' || t.id as id, 'music_traffic'::text as kind,
+        case when t.memorial_id is null then 'site_' else 'memorial_' end || s.step as detail, t.memorial_id, s.at
+      from public.memorial_music_traffic t
+      cross join lateral (values ('listens', t.watch_at), ('ceiling', t.stopped_at)) s(step, at)
+      where t.watch_at is not null and s.at >= p_from and s.at <= p_until) x
      where x.at < p_until or p_before_id is null or x.id collate "C" < p_before_id
      order by x.at desc, x.id collate "C" desc limit p_limit)
   ) f

@@ -4,7 +4,7 @@ import { cleanSongs } from "@/lib/memorial/music/server-songs";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { requireAdminForRequest, requireAdminIdentityForRequest } from "./admin-session";
 import { reading, type Reading } from "./dashboard-session";
-import { MUSIC_PAGE_SIZE, type AdminMusicItem, type AdminMusicPage, type MusicIntervention, type MusicInterventionOutcome } from "./memorial-music";
+import { MUSIC_PAGE_SIZE, type AdminMusicPage, type MusicIntervention, type MusicInterventionOutcome } from "./memorial-music";
 
 /**
  * SERVER ONLY. 07-MUSIQUE — la seule entrée de l'administration musicale. Le
@@ -19,8 +19,8 @@ export async function loadMemorialMusic(search: string | null, page: number): Pr
       p_search: search, p_limit: MUSIC_PAGE_SIZE, p_offset: (number - 1) * MUSIC_PAGE_SIZE,
     });
     if (error) throw error;
-    const { total, items } = data as { total: number; items: AdminMusicItem[] };
-    return { total, items, page: number, pageCount: Math.max(1, Math.ceil(total / MUSIC_PAGE_SIZE)) };
+    const { total, items, listens } = data as Pick<AdminMusicPage, "total" | "items" | "listens">;
+    return { total, items, listens, page: number, pageCount: Math.max(1, Math.ceil(total / MUSIC_PAGE_SIZE)) };
   };
   return reading("memorial music", async () => {
     const first = await read(page);

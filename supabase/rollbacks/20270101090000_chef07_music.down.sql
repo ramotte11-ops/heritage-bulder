@@ -22,14 +22,16 @@ drop trigger memorial_snapshots_retire_music on public.memorial_published_snapsh
 drop trigger memorial_drafts_retire_music on public.memorial_drafts;
 drop trigger memorial_snapshots_zz_guard_music on public.memorial_published_snapshots;
 drop trigger memorial_drafts_zz_guard_music on public.memorial_drafts;
-drop table public.memorial_music_reports, public.memorial_music_moderation, public.memorial_music_declarations, public.memorial_music;
+drop table public.memorial_music_traffic, public.memorial_music_limits,
+  public.memorial_music_reports, public.memorial_music_moderation, public.memorial_music_declarations, public.memorial_music;
 drop function
   public.finish_memorial_music_cleanup_v1(uuid, uuid, boolean),
   public.claim_memorial_music_cleanup_v1(uuid, integer),
   public.admin_music_moderate_v1(uuid, uuid, text, uuid, text),
   public.admin_music_read_v1(text, integer, integer),
   public.report_memorial_music_v1(text, text, text, text),
-  public.read_public_memorial_music_v1(text),
+  public.issue_public_memorial_music_v1(text), public.read_public_memorial_music_v1(text),
+  public.memorial_music_within_limits_v1(uuid),
   public.read_memorial_music_v1(uuid, uuid),
   public.complete_memorial_music_v1(uuid, uuid, uuid, uuid, text, text),
   public.begin_memorial_music_v1(uuid, uuid, text, integer, integer, text),

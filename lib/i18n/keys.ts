@@ -819,6 +819,7 @@ export const TRANSLATION_KEYS = [
   "musicStep.removeNo",
   "musicStep.removed",
   "musicStep.premiumNote",
+  "musicStep.encoderNotice",
   "musicStep.publishedNote",
   "musicStep.unavailable",
   "musicStep.unreachable",

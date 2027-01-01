@@ -1,16 +1,19 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createMp3Encoder } from "wasm-media-encoders";
 import { describe, expect, it, vi } from "vitest";
+import { openLame } from "./lame";
 import { LoudnessMeter } from "./loudness";
 import { checkSongFile, headOfMp3, readMp3Frame } from "./mp3-frames";
-import { envelope, prepareSong, SongPreparationError, type SongPreparationTools } from "./prepare-song";
+import { browserSongTools, envelope, prepareSong, SongPreparationError, type SongPreparationTools } from "./prepare-song";
 import { CURRENT_RIGHTS_DECLARATION, RIGHTS_DECLARATION_TEXTS, rightsDeclarationText } from "./rights-declaration";
 import { readSongReference, writeSongReference } from "./song-content";
-import { SONG_MAX_BYTES, SONG_MAX_FRAMES, SONG_MAX_PCM_SAMPLES, SONG_SAMPLE_RATE, songTitleFrom, spokenSongDuration } from "./song-rules";
+import { SONG_ENCODER_NOTICE_URL, SONG_ENCODER_URL, SONG_MAX_BYTES, SONG_MAX_FRAMES, SONG_MAX_PCM_SAMPLES, SONG_SAMPLE_RATE, songTitleFrom, spokenSongDuration } from "./song-rules";
 import { headOfSongSource, songSourceKind } from "./song-source";
 
 const RATE = SONG_SAMPLE_RATE;
+/** Le module réellement servi aux familles. */
+const LAME = readFileSync(`public${SONG_ENCODER_URL}`);
+const createMp3Encoder = () => openLame(new Uint8Array(LAME));
 
 /** Accord synthétique : aucun enregistrement, aucun droit en jeu. */
 function chord(seconds: number, level = 0.3): Float32Array {
@@ -47,7 +50,7 @@ function tools(sound: Float32Array | Float32Array[], over: Partial<SongPreparati
   return {
     decode: async () => ({ numberOfChannels: channels.length, length: channels[0].length, getChannelData: (c) => channels[c] }),
     probeSeconds: async () => 60,
-    createEncoder: createMp3Encoder as SongPreparationTools["createEncoder"],
+    createEncoder: createMp3Encoder,
     ...over,
   };
 }
@@ -209,6 +212,37 @@ describe("la déclaration", () => {
     expect(digests).toEqual({ "2027-01": "b91a513f26d086bfe91cca050dbf56e60c0ad5ff49bb61cead324ccc5d660831" });
     expect(rightsDeclarationText(CURRENT_RIGHTS_DECLARATION, "fr")).toBe("Je confirme disposer des droits et autorisations nécessaires pour diffuser cette musique dans cet hommage.");
     expect(rightsDeclarationText("toString", "fr")).toBeNull();
+  });
+});
+
+describe("LAME, logiciel libre servi à part", () => {
+  it("est chargé depuis son adresse, et une panne se dit simplement", async () => {
+    const fetched = vi.fn(async (url: string) => new Response(url === SONG_ENCODER_URL ? new Uint8Array(LAME) : null));
+    vi.stubGlobal("fetch", fetched);
+    try {
+      const encoder = await browserSongTools().createEncoder();
+      encoder.configure({ sampleRate: RATE, channels: 2, bitrate: 128 });
+      const sound = chord(4);
+      const mp3 = Buffer.concat([Uint8Array.from(encoder.encode([sound, sound])), encoder.finalize()]);
+      expect(checkSongFile(mp3)).toMatchObject({ ok: true });
+      expect(fetched.mock.calls).toEqual([[SONG_ENCODER_URL]]);
+      vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
+      const { createEncoder: unavailable } = browserSongTools();
+      expect(await refusal(prepareSong(flac(), { tools: tools(chord(5), { createEncoder: unavailable }) }))).toBe("failed");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("garde à côté de lui sa notice, sa licence et les sources exactes", () => {
+    const sha = (name: string) => createHash("sha256").update(readFileSync(`public/lame/${name}`)).digest("hex");
+    // Le module sort de cette archive, à l'octet près : scripts/audio/lame/build.sh.
+    expect(sha("lame-3.100-source.tar.gz")).toBe("33a7b53a17f32092d498bf57907b10fb131ffc16d2712c269b5e194b8b621c6f");
+    expect(createHash("sha256").update(LAME).digest("hex")).toBe("7ab4c8b78dbed85ae38c1ddaa9e61cb88ac53773595334d2486afaec20ad45eb");
+    const notice = readFileSync(`public${SONG_ENCODER_NOTICE_URL}`, "utf8");
+    for (const name of ["COPYING.txt", "NOTICES.txt", "lame-3.100-source.tar.gz"]) expect(notice).toContain(`/lame/${name}`);
+    expect(readFileSync("public/lame/COPYING.txt", "utf8")).toContain("GNU LIBRARY GENERAL PUBLIC LICENSE");
+    expect(readFileSync("public/lame/NOTICES.txt", "utf8")).toContain("Copyright (c) 2000-2017 Robert Hegemann");
   });
 });
 

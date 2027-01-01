@@ -10,7 +10,7 @@ import { commitA17, musicStepProgress, postponeA17 } from "@/lib/builder/guided-
 import { prepareSong, SongPreparationError, type PreparedSong, type SongPreparationFailure } from "@/lib/memorial/music/prepare-song";
 import { CURRENT_RIGHTS_DECLARATION, rightsDeclarationText } from "@/lib/memorial/music/rights-declaration";
 import { readSongReference, writeSongReference } from "@/lib/memorial/music/song-content";
-import { songTitleFrom, spokenSongDuration } from "@/lib/memorial/music/song-rules";
+import { SONG_ENCODER_NOTICE_URL, songTitleFrom, spokenSongDuration } from "@/lib/memorial/music/song-rules";
 import { songTransferAt, type SongTransfer, type SongUploadResult } from "@/lib/memorial/music/song-transfer";
 import { BuilderScreen } from "./BuilderScreen";
 import { PendingActionLabel } from "./PendingActionLabel";
@@ -353,6 +353,7 @@ export function MusicStep({ language, content: initialContent, persist, progress
             />
           </form>
         )}
+        <a href={SONG_ENCODER_NOTICE_URL} target="_blank" rel="noopener" className={styles.encoder}>{t("musicStep.encoderNotice")}</a>
       </div>
     </BuilderScreen>
   );

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { hearing, type AdminMusicItem, type AdminMusicTrack } from "@/lib/admin/memorial-music";
+import { hearing, listensCount, type AdminMusicItem, type AdminMusicTrack, type MusicListens } from "@/lib/admin/memorial-music";
 import { rightsDeclarationText } from "@/lib/memorial/music/rights-declaration";
 import { spokenSongDuration } from "@/lib/memorial/music/song-rules";
 import { isLanguage } from "@/config/languages";
@@ -67,8 +67,9 @@ function Track({ item, track }: { item: AdminMusicItem; track: AdminMusicTrack }
   );
 }
 
-export function MusicCard({ item }: { item: AdminMusicItem }) {
-  const heard = hearing(item);
+export function MusicCard({ item, listens }: { item: AdminMusicItem; listens: MusicListens }) {
+  const heard = hearing(item, listens);
+  const unusual = item.listensToday >= listens.dailyWatch;
   const open = item.reports.filter(({ closedAt }) => closedAt === null);
   const closed = item.reports.filter(({ closedAt }) => closedAt !== null);
   const report = (entry: AdminMusicItem["reports"][number]) => (
@@ -86,7 +87,11 @@ export function MusicCard({ item }: { item: AdminMusicItem }) {
           <li data-heard={heard.heard ? "" : undefined}>{heard.label}</li>
           <li>{item.accessLevel === "complet" ? "Premium" : "Gratuit"}</li>
           {item.openReports > 0 ? <li data-open-reports="">{item.openReports} signalement{item.openReports > 1 ? "s" : ""} à traiter</li> : null}
+          {unusual ? <li data-open-reports="">Écoutes inhabituelles</li> : null}
         </ul>
+        <p className={styles.muted} data-music-listens="">
+          {listensCount(item.listensToday)} aujourd’hui, {listensCount(item.listensThisMonth)} ce mois-ci.
+        </p>
         <p className={styles.links}>
           <Link href={`/admin?kind=memorialId&q=${item.memorialId}#resultats`} prefetch={false}>Voir le dossier</Link>
           {item.visible && item.slug !== null ? <a href={`/hommage/${item.slug}`} target="_blank" rel="noreferrer">Ouvrir l’hommage</a> : null}

@@ -42,6 +42,22 @@ export const NOTIFICATION_TEXTS: Record<Exclude<NotificationNature, `alert:${str
     title: "Musique signalée",
     detail: "Un visiteur conteste la musique d’un hommage. L’hommage reste en ligne.",
   },
+  "music_traffic:memorial_listens": {
+    title: "Musique très écoutée",
+    detail: "Les écoutes d’un hommage sont inhabituelles aujourd’hui. Si rien ne l’explique, sa musique peut être suspendue.",
+  },
+  "music_traffic:memorial_ceiling": {
+    title: "Musique au silence jusqu’à demain",
+    detail: "Un hommage a atteint le plafond d’écoutes du jour. Il reste en ligne, sans musique.",
+  },
+  "music_traffic:site_listens": {
+    title: "Musique : la moitié du plafond du mois",
+    detail: "Les écoutes de tous les hommages approchent le plafond du mois. Vérifiez la consommation de Supabase.",
+  },
+  "music_traffic:site_ceiling": {
+    title: "Musique au silence sur tous les hommages",
+    detail: "Le plafond d’écoutes du mois est atteint. Les hommages restent en ligne, sans musique.",
+  },
 };
 
 const ALERT_TITLES: Record<Extract<NotificationNature, `alert:${string}`>, string> = {
@@ -64,8 +80,8 @@ export function viewOf({ nature, subject }: Pick<AdminNotification, "nature" | "
   if ("memorialId" in subject) {
     return {
       ...NOTIFICATION_TEXTS[nature as keyof typeof NOTIFICATION_TEXTS],
-      link: nature === "music_report:received"
-        ? { href: `/admin/musique?q=${subject.memorialId}`, label: "Voir la musique" }
+      link: nature.startsWith("music_")
+        ? { href: subject.memorialId === null ? "/admin/musique" : `/admin/musique?q=${subject.memorialId}`, label: "Voir la musique" }
         : { href: `/admin?kind=memorialId&q=${subject.memorialId}#resultats`, label: "Voir le dossier" },
     };
   }

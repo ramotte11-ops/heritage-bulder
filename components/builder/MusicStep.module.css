@@ -106,6 +106,13 @@
 
 .textActionQuiet { composes: linkQuiet from "./ui.module.css"; }
 
+/* Obligation de la licence de LAME : visible, jamais devant la chanson. */
+.encoder {
+  composes: linkQuiet from "./ui.module.css";
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
 .dropzone {
   composes: dropzone from "./ui.module.css";
   min-height: 10rem;

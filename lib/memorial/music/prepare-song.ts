@@ -1,6 +1,8 @@
+import { openLame, type SongEncoder } from "./lame";
 import { LoudnessMeter } from "./loudness";
 import {
   SONG_BITRATE_KBPS,
+  SONG_ENCODER_URL,
   SONG_FADE_IN_SECONDS,
   SONG_FADE_OUT_SECONDS,
   SONG_IMPORT_MAX_BYTES,
@@ -55,7 +57,7 @@ export interface SongPreparationTools {
   decode(bytes: ArrayBuffer): Promise<{ numberOfChannels: number; length: number; getChannelData(channel: number): Float32Array }>;
   /** Durée annoncée par le fichier, en secondes ; `null` si elle est inconnue. */
   probeSeconds(file: Blob): Promise<number | null>;
-  createEncoder(): Promise<{ configure(options: { sampleRate: number; channels: 2; bitrate: 128 }): void; encode(samples: Float32Array[]): Uint8Array; finalize(): Uint8Array }>;
+  createEncoder(): Promise<SongEncoder>;
 }
 
 /** Un format lu en entier, dont la durée est inconnue, reste léger. */
@@ -178,7 +180,7 @@ function breathe(signal: AbortSignal | undefined): Promise<void> {
 
 type LegacyWindow = typeof globalThis & { webkitOfflineAudioContext?: typeof OfflineAudioContext };
 
-function browserSongTools(): SongPreparationTools {
+export function browserSongTools(): SongPreparationTools {
   return {
     decode(bytes) {
       const Context = globalThis.OfflineAudioContext ?? (globalThis as LegacyWindow).webkitOfflineAudioContext;
@@ -207,8 +209,9 @@ function browserSongTools(): SongPreparationTools {
       });
     },
     async createEncoder() {
-      const { createMp3Encoder } = await import("wasm-media-encoders");
-      return createMp3Encoder();
+      const lame = await fetch(SONG_ENCODER_URL);
+      if (!lame.ok) throw new Error("Song encoder unavailable");
+      return openLame(await lame.arrayBuffer());
     },
   };
 }

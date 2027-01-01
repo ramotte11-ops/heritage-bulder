@@ -70,6 +70,11 @@ describe("Notifications administratives", () => {
     expect(markup).toContain("Musique signalée");
     expect(markup).toContain(`href="/admin/musique?q=${uuid(1)}"`);
     expect(markup).toContain("L’hommage reste en ligne.");
+
+    mocks.loadNotifications.mockResolvedValue(ready({ items: [{ ...item(1, "music_traffic:site_ceiling"), subject: { memorialId: null } }], unread: 1 }));
+    const site = renderToStaticMarkup(await NotificationList({ criteria: ALL }));
+    expect(site).toContain("Musique au silence sur tous les hommages");
+    expect(site).toContain('href="/admin/musique"');
   });
 
   it("ne parle d’encaissement que pour un achat", () => {

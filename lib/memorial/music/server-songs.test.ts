@@ -1,17 +1,18 @@
+import { readFileSync } from "node:fs";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { createMp3Encoder } from "wasm-media-encoders";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SupabaseMediaObjectStore } from "@/lib/adapters/supabase/media-object-store";
 import type { MemorialContent } from "@/types/memorial";
+import { openLame } from "./lame";
 import { cleanSongs, readPublicationSong, readPublicSong, saveSong, signPublicSong } from "./server-songs";
-import { SONG_SAMPLE_RATE } from "./song-rules";
+import { SONG_ENCODER_URL, SONG_SAMPLE_RATE } from "./song-rules";
 
 const SONG = "0b8f3c1e-5a4d-4c2b-9e7f-112233445566";
 const PATH = `m/${SONG}/song.mp3`;
 let mp3: Uint8Array;
 
 beforeAll(async () => {
-  const encoder = await createMp3Encoder();
+  const encoder = await openLame(new Uint8Array(readFileSync(`public${SONG_ENCODER_URL}`)));
   encoder.configure({ sampleRate: SONG_SAMPLE_RATE, channels: 2, bitrate: 128 });
   const tone = Float32Array.from({ length: SONG_SAMPLE_RATE * 4 }, (_, i) => 0.2 * Math.sin(i / 20));
   mp3 = Buffer.concat([Uint8Array.from(encoder.encode([tone, tone])), encoder.finalize()]);
@@ -99,14 +100,16 @@ describe("la lecture publique", () => {
   });
 
   it("aucune adresse sans droit, et aucune si le droit tombe pendant la signature", async () => {
-    const none = fake({ read_public_memorial_music_v1: { data: [] } });
+    const none = fake({ issue_public_memorial_music_v1: { data: [] } });
     await expect(signPublicSong(none.client, "slug")).resolves.toBeNull();
-    expect(none.names()).toEqual(["read_public_memorial_music_v1"]);
+    expect(none.names()).toEqual(["issue_public_memorial_music_v1"]);
     const shared = { sign: { data: { signedUrl: "https://signed" } }, read_public_media_term_v1: { data: [{ complete_until: null }] } };
-    const heard = fake({ ...shared, read_public_memorial_music_v1: { data: [row] } });
+    const heard = fake({ ...shared, issue_public_memorial_music_v1: { data: [row] }, read_public_memorial_music_v1: { data: [row] } });
     await expect(signPublicSong(heard.client, "slug")).resolves.toBe("https://signed");
+    // Une adresse, une écoute comptée ; la seconde lecture ne compte pas.
+    expect(heard.names().filter((name) => name === "issue_public_memorial_music_v1")).toHaveLength(1);
     expect(heard.calls.find(([name]) => name === "sign")?.[1]).toEqual({ path: PATH, ttl: 300 });
-    const lost = fake({ ...shared, read_public_memorial_music_v1: [{ data: [row] }, { data: [] }] });
+    const lost = fake({ ...shared, issue_public_memorial_music_v1: { data: [row] }, read_public_memorial_music_v1: { data: [] } });
     await expect(signPublicSong(lost.client, "slug")).resolves.toBeNull();
   });
 });

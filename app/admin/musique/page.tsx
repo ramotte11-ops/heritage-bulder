@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { musicPageNumber, musicSearchFrom } from "@/lib/admin/memorial-music";
+import { listensCount, musicPageNumber, musicSearchFrom } from "@/lib/admin/memorial-music";
 import { loadMemorialMusic } from "@/lib/admin/memorial-music-session";
 import { AdminShell } from "../_components/AdminShell";
 import { ReadingNotice } from "../_components/ReadingNotice";
@@ -38,7 +38,11 @@ export default async function AdminMusicPage({ searchParams }: { searchParams: P
               {music.total === 0 ? (search === null ? "Aucun hommage n’a de musique." : "Aucune musique pour cet hommage.")
                 : `${music.total} hommage${music.total > 1 ? "s" : ""} avec musique. Les signalements à traiter d’abord.`}
             </p>
-            {music.items.map((item) => <MusicCard key={item.memorialId} item={item} />)}
+            <p className={styles.muted} data-music-month="">
+              {listensCount(music.listens.month)} ce mois-ci pour tous les hommages, sur {music.listens.monthlyMax.toLocaleString("fr-FR")} au plus.
+              Un hommage est limité à {listensCount(music.listens.dailyMax)} par jour. Au-delà, la musique se tait et l’hommage reste en ligne.
+            </p>
+            {music.items.map((item) => <MusicCard key={item.memorialId} item={item} listens={music.listens} />)}
             {music.pageCount < 2 ? null : (
               <nav className={styles.pagination} aria-label="Pages">
                 <span>{music.page > 1 ? <Link href={pageHref(music.page - 1)} prefetch={false}>Page précédente</Link> : null}</span>

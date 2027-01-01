@@ -1,6 +1,6 @@
 -- Chef 07 — 07-MUSIQUE : « La chanson de sa vie ».
 --
--- Migration ADDITIVE : quatre tables, leurs fonctions et des déclencheurs
+-- Migration ADDITIVE : six tables, leurs fonctions et des déclencheurs
 -- nouveaux. Aucune fonction de publication, de republication, de droits
 -- Premium, de paiement ou de suppression n'est réécrite.
 --
@@ -47,6 +47,7 @@ create table public.memorial_music (
   )
 );
 create index memorial_music_by_memorial on public.memorial_music (memorial_id, created_at desc);
+create index memorial_music_by_owner on public.memorial_music (owner_id, created_at desc);
 create index memorial_music_to_clean on public.memorial_music (created_at) where status in ('pending', 'ready', 'retired');
 comment on table public.memorial_music is 'Chef 07 — la chanson de sa vie : un fichier MP3 vérifié par ligne, jamais lisible par un rôle client.';
 
@@ -87,13 +88,45 @@ create index memorial_music_reports_by_memorial on public.memorial_music_reports
 create index memorial_music_reports_recent on public.memorial_music_reports (created_at desc);
 comment on table public.memorial_music_reports is 'Chef 07 — signalements reçus de la page publique. Message et coordonnée effacés douze mois après la clôture.';
 
+-- Les écoutes publiques : combien d'adresses de lecture ont été délivrées, par
+-- hommage et par jour (UTC). Ni visiteur, ni adresse IP. Un navigateur peut en
+-- redemander une à chaque boucle : c'est une mesure de charge, pas de visites.
+-- La ligne sans hommage est le total du site, datée du premier du mois.
+create table public.memorial_music_traffic (
+  id uuid primary key default gen_random_uuid(),
+  memorial_id uuid references public.memorials(id),
+  day date not null,
+  issued integer not null default 0 check (issued >= 0),
+  watch_at timestamptz,
+  stopped_at timestamptz,
+  constraint memorial_music_traffic_day unique nulls not distinct (memorial_id, day)
+);
+create index memorial_music_traffic_crossed on public.memorial_music_traffic (watch_at desc) where watch_at is not null;
+comment on table public.memorial_music_traffic is 'Chef 07 — adresses de lecture publiques délivrées, par hommage et par jour (UTC) ; sans hommage : total du mois. Aucune donnée de visiteur.';
+
+-- Un seul réglage pour tout le site. Au-delà d'un plafond, la chanson se tait
+-- et l'hommage reste en ligne. monthly_max = 0 coupe toute musique, aussitôt.
+create table public.memorial_music_limits (
+  only_row boolean primary key default true check (only_row),
+  daily_watch integer not null default 500,
+  daily_max integer not null default 5000,
+  monthly_watch integer not null default 25000,
+  monthly_max integer not null default 50000,
+  constraint memorial_music_limits_order check (daily_watch >= 0 and daily_max >= 0 and monthly_watch >= 0 and monthly_max >= 0)
+);
+insert into public.memorial_music_limits default values;
+comment on table public.memorial_music_limits is 'Chef 07 — seuils d''attention et plafonds d''écoutes : par hommage et par jour, puis pour le site et par mois.';
+
 alter table public.memorial_music enable row level security;
 alter table public.memorial_music_declarations enable row level security;
 alter table public.memorial_music_moderation enable row level security;
 alter table public.memorial_music_reports enable row level security;
+alter table public.memorial_music_traffic enable row level security;
+alter table public.memorial_music_limits enable row level security;
 -- Aucune politique, aucun droit : les fonctions ci-dessous sont le seul accès.
 revoke all on table public.memorial_music, public.memorial_music_declarations,
-  public.memorial_music_moderation, public.memorial_music_reports
+  public.memorial_music_moderation, public.memorial_music_reports,
+  public.memorial_music_traffic, public.memorial_music_limits
   from public, anon, authenticated, service_role;
 
 create function public.keep_memorial_music_declaration_v1()
@@ -202,13 +235,20 @@ begin
   if not found then
     raise exception 'memorial music refused' using errcode = '42501';
   end if;
-  -- Le même fichier, déjà retiré de cet hommage par HERITAGE, ne revient pas.
+  -- Le même fichier, déjà retiré par HERITAGE, ne revient ni dans cet hommage
+  -- ni dans un autre du même compte.
   if exists (select from public.memorial_music t
-      where t.memorial_id = p_memorial_id and t.content_sha256 = p_sha256 and t.withdrawn_at is not null) then
+      where (t.memorial_id = p_memorial_id or t.owner_id = p_owner_id)
+        and t.content_sha256 = p_sha256 and t.withdrawn_at is not null) then
     return jsonb_build_object('outcome', 'withdrawn');
   end if;
+  -- Vingt imports par hommage et quarante par compte en vingt-quatre heures, même
+  -- demandés au même instant depuis plusieurs hommages.
+  perform pg_advisory_xact_lock(hashtextextended('heritage.music.owner:' || p_owner_id::text, 0));
   if (select count(*) from public.memorial_music t
-      where t.memorial_id = p_memorial_id and t.created_at > now() - interval '24 hours') >= 20 then
+        where t.memorial_id = p_memorial_id and t.created_at > now() - interval '24 hours') >= 20
+     or (select count(*) from public.memorial_music t
+        where t.owner_id = p_owner_id and t.created_at > now() - interval '24 hours') >= 40 then
     return jsonb_build_object('outcome', 'too_many');
   end if;
   insert into public.memorial_music (id, memorial_id, owner_id, storage_path, content_sha256, size_bytes, duration_ms, title)
@@ -264,6 +304,17 @@ as $$
   where m.id = p_memorial_id and m.owner_id = p_owner_id and m.permanently_deleted_at is null;
 $$;
 
+-- Le plafond du jour de cet hommage, puis celui du mois pour tout le site.
+create function public.memorial_music_within_limits_v1(p_memorial_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select t.issued from public.memorial_music_traffic t
+      where t.memorial_id = p_memorial_id and t.day = (now() at time zone 'utc')::date), 0) < l.daily_max
+    and coalesce((select t.issued from public.memorial_music_traffic t
+      where t.memorial_id is null and t.day = date_trunc('month', now() at time zone 'utc')::date), 0) < l.monthly_max
+  from public.memorial_music_limits l;
+$$;
+
 create function public.read_public_memorial_music_v1(p_slug text)
 returns table (music_id uuid, storage_path text, duration_ms integer)
 language sql stable security definer set search_path = ''
@@ -276,7 +327,33 @@ as $$
      and m.status = 'published' and m.access_level = 'complet'
      and public.memorial_publicly_visible_v1(m.id, now())
      and t.status = 'ready' and t.withdrawn_at is null
-     and not exists (select from public.memorial_music_moderation x where x.memorial_id = m.id);
+     and not exists (select from public.memorial_music_moderation x where x.memorial_id = m.id)
+     and public.memorial_music_within_limits_v1(m.id);
+$$;
+
+-- La même décision, juste avant de délivrer une adresse de lecture, et l'écoute comptée.
+create function public.issue_public_memorial_music_v1(p_slug text)
+returns table (music_id uuid, storage_path text, duration_ms integer)
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_memorial uuid;
+  v_today timestamp := now() at time zone 'utc';
+begin
+  select r.music_id, r.storage_path, r.duration_ms into music_id, storage_path, duration_ms
+    from public.read_public_memorial_music_v1(p_slug) r;
+  if not found then return; end if;
+  select m.id into v_memorial from public.memorials m where m.slug = p_slug;
+  insert into public.memorial_music_traffic as t (memorial_id, day, issued) values (v_memorial, v_today::date, 1)
+    on conflict (memorial_id, day) do update set issued = t.issued + 1,
+      watch_at = coalesce(t.watch_at, (select now() from public.memorial_music_limits l where t.issued + 1 >= l.daily_watch)),
+      stopped_at = coalesce(t.stopped_at, (select now() from public.memorial_music_limits l where t.issued + 1 >= l.daily_max));
+  insert into public.memorial_music_traffic as t (memorial_id, day, issued) values (null, date_trunc('month', v_today)::date, 1)
+    on conflict (memorial_id, day) do update set issued = t.issued + 1,
+      watch_at = coalesce(t.watch_at, (select now() from public.memorial_music_limits l where t.issued + 1 >= l.monthly_watch)),
+      stopped_at = coalesce(t.stopped_at, (select now() from public.memorial_music_limits l where t.issued + 1 >= l.monthly_max));
+  return next;
+end;
 $$;
 
 -- ------------------------------------------------------------ Signalements
@@ -312,7 +389,8 @@ $$;
 -- ---------------------------------------------------------- Administration
 
 -- Tout ce qu'il faut pour traiter un signalement, hommage par hommage :
--- signalements ouverts d'abord, puis musiques suspendues, puis les récentes.
+-- signalements ouverts d'abord, puis musiques suspendues, puis écoutes
+-- inhabituelles du jour, puis les récentes.
 create function public.admin_music_read_v1(p_search text, p_limit integer, p_offset integer)
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
@@ -325,6 +403,8 @@ begin
       select m.id, m.slug, m.owner_id, m.access_level, m.status, d.content as draft, s.content as published,
         public.memorial_publicly_visible_v1(m.id, now()) as visible, x.suspended_at,
         (select count(*) from public.memorial_music_reports r where r.memorial_id = m.id and r.closed_at is null) as open_reports,
+        (select t.issued from public.memorial_music_traffic t
+          where t.memorial_id = m.id and t.day = (now() at time zone 'utc')::date) as today,
         greatest((select max(t.created_at) from public.memorial_music t where t.memorial_id = m.id),
           (select max(r.created_at) from public.memorial_music_reports r where r.memorial_id = m.id)) as last_at
       from public.memorials m
@@ -336,14 +416,23 @@ begin
         and (p_search is null or m.slug = p_search or m.id::text = p_search)
     ), page as (
       select * from rows
-      order by open_reports > 0 desc, suspended_at is not null desc, last_at desc nulls last, id
+      order by open_reports > 0 desc, suspended_at is not null desc,
+        coalesce(today, 0) >= (select l.daily_watch from public.memorial_music_limits l) desc, last_at desc nulls last, id
       limit p_limit offset p_offset
     )
-    select jsonb_build_object('total', (select count(*) from rows), 'items', coalesce((
+    select jsonb_build_object('total', (select count(*) from rows),
+      'listens', (select jsonb_build_object('month', coalesce((select t.issued from public.memorial_music_traffic t
+            where t.memorial_id is null and t.day = date_trunc('month', now() at time zone 'utc')::date), 0),
+          'monthlyWatch', l.monthly_watch, 'monthlyMax', l.monthly_max, 'dailyWatch', l.daily_watch, 'dailyMax', l.daily_max)
+        from public.memorial_music_limits l),
+      'items', coalesce((
       select jsonb_agg(jsonb_build_object(
         'memorialId', p.id, 'slug', p.slug, 'ownerId', p.owner_id, 'accessLevel', p.access_level,
         'name', coalesce(p.published #>> '{hero,displayName}', p.draft #>> '{hero,displayName}'),
         'visible', p.visible, 'suspendedAt', p.suspended_at, 'openReports', p.open_reports,
+        'listensToday', coalesce(p.today, 0),
+        'listensThisMonth', (select coalesce(sum(t.issued), 0) from public.memorial_music_traffic t
+          where t.memorial_id = p.id and t.day >= date_trunc('month', now() at time zone 'utc')::date),
         'publishedMusicId', public.memorial_content_music_v1(p.published),
         'draftMusicId', public.memorial_content_music_v1(p.draft),
         'tracks', (select coalesce(jsonb_agg(t.x order by t.at desc), '[]') from (
@@ -366,7 +455,8 @@ begin
           from public.admin_audit_events e
           where e.target_type = 'memorial_music' and e.target_id = p.id
           order by e.created_at desc limit 20) a)
-      ) order by p.open_reports > 0 desc, p.suspended_at is not null desc, p.last_at desc nulls last, p.id) from page p), '[]')));
+      ) order by p.open_reports > 0 desc, p.suspended_at is not null desc,
+        coalesce(p.today, 0) >= (select l.daily_watch from public.memorial_music_limits l) desc, p.last_at desc nulls last, p.id) from page p), '[]')));
 end;
 $$;
 
@@ -429,6 +519,7 @@ begin
   end if;
   update public.memorial_music_reports r set message = null, contact = null
     where r.closed_at < v_now - interval '12 months' and (r.message is not null or r.contact is not null);
+  delete from public.memorial_music_traffic t where t.memorial_id is not null and t.day < v_now::date - 90;
   return query
     with due as (
       select t.id from public.memorial_music t
@@ -480,6 +571,7 @@ begin
   delete from public.memorial_music_declarations where memorial_id = new.memorial_id;
   delete from public.memorial_music where memorial_id = new.memorial_id;
   delete from public.memorial_music_moderation where memorial_id = new.memorial_id;
+  delete from public.memorial_music_traffic where memorial_id = new.memorial_id;
   return new;
 end;
 $$;
@@ -493,9 +585,11 @@ execute function public.purge_memorial_music_v1();
 revoke all on function
   public.keep_memorial_music_declaration_v1(), public.memorial_content_music_v1(jsonb),
   public.guard_memorial_music_reference_v1(), public.retire_detached_memorial_music_v1(), public.purge_memorial_music_v1(),
+  public.memorial_music_within_limits_v1(uuid),
   public.begin_memorial_music_v1(uuid, uuid, text, integer, integer, text),
   public.complete_memorial_music_v1(uuid, uuid, uuid, uuid, text, text),
   public.read_memorial_music_v1(uuid, uuid), public.read_public_memorial_music_v1(text),
+  public.issue_public_memorial_music_v1(text),
   public.report_memorial_music_v1(text, text, text, text),
   public.admin_music_read_v1(text, integer, integer),
   public.admin_music_moderate_v1(uuid, uuid, text, uuid, text),
@@ -506,6 +600,7 @@ grant execute on function
   public.begin_memorial_music_v1(uuid, uuid, text, integer, integer, text),
   public.complete_memorial_music_v1(uuid, uuid, uuid, uuid, text, text),
   public.read_memorial_music_v1(uuid, uuid), public.read_public_memorial_music_v1(text),
+  public.issue_public_memorial_music_v1(text),
   public.report_memorial_music_v1(text, text, text, text),
   public.admin_music_read_v1(text, integer, integer),
   public.admin_music_moderate_v1(uuid, uuid, text, uuid, text),

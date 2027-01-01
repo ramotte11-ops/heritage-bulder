@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AdminMusicItem, AdminMusicTrack } from "@/lib/admin/memorial-music";
+import type { AdminMusicItem, AdminMusicTrack, MusicListens } from "@/lib/admin/memorial-music";
 
 /** 07-MUSIQUE — l'administration : lire, écouter, suspendre, retirer, garder trace. */
 const gate = vi.hoisted(() => ({ requireAdminForRequest: vi.fn(), requireAdminIdentityForRequest: vi.fn() }));
@@ -27,11 +27,12 @@ const track = (over: Partial<AdminMusicTrack> = {}): AdminMusicTrack => ({
 });
 const item = (over: Partial<AdminMusicItem> = {}): AdminMusicItem => ({
   memorialId: MEMORIAL, slug: "95bd2601eac8", ownerId: "owner", accessLevel: "complet", name: "Élise Martin", visible: true, suspendedAt: null,
-  openReports: 1, publishedMusicId: SONG, draftMusicId: SONG, tracks: [track()],
+  openReports: 1, listensToday: 12, listensThisMonth: 1340, publishedMusicId: SONG, draftMusicId: SONG, tracks: [track()],
   reports: [{ id: "r1", musicId: SONG, reason: "rights", message: "<b>C'est mon œuvre</b>", contact: "ayant.droit@example.org", createdAt: AT, closedAt: null }],
   interventions: [], ...over,
 });
-const answer = (items: AdminMusicItem[], total = items.length) => rpc.mockResolvedValue({ data: { total, items }, error: null });
+const LISTENS: MusicListens = { month: 2000, monthlyWatch: 25_000, monthlyMax: 50_000, dailyWatch: 500, dailyMax: 5_000 };
+const answer = (items: AdminMusicItem[], total = items.length, listens = LISTENS) => rpc.mockResolvedValue({ data: { total, items, listens }, error: null });
 const render = async (params: Record<string, string> = {}) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve(params) }));
 const act = (fields: Record<string, string>) => {
   const form = new FormData();
@@ -82,6 +83,20 @@ describe("la page", () => {
     expect(gone).not.toContain("<audio");
     expect(gone).not.toContain("Retirer ce fichier");
     expect(gone).toContain("Texte accepté");
+  });
+
+  it("montre les écoutes, celles qui sont inhabituelles, et un plafond atteint", async () => {
+    answer([item()]);
+    const calm = (await render()).replace(/[\u00a0\u202f]/g, " ");
+    expect(calm).toContain("12 écoutes aujourd’hui, 1 340 écoutes ce mois-ci.");
+    expect(calm).toContain("2 000 écoutes ce mois-ci pour tous les hommages, sur 50 000 au plus.");
+    expect(calm).not.toContain("Écoutes inhabituelles");
+    answer([item({ listensToday: 500 })]);
+    expect(await render()).toMatch(/Écoutes inhabituelles[^]*Suspendre la musique/);
+    answer([item({ listensToday: 5_000 })]);
+    expect(await render()).toContain("<li>Au silence jusqu’à demain : plafond du jour atteint</li>");
+    answer([item()], 1, { ...LISTENS, monthlyMax: 0 });
+    expect(await render()).toContain("<li>Au silence : plafond du mois atteint pour le site</li>");
   });
 
   it("cherche par adresse publique et garde la recherche d'une page à l'autre", async () => {

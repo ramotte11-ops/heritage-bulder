@@ -7,7 +7,7 @@
 -- sont effacées ; les signalements eux-mêmes restent.
 begin;
 
-delete from public.admin_notification_reads where notification_id like 'music:%';
+delete from public.admin_notification_reads where notification_id ~ '^(music|listens|ceiling):';
 alter table public.admin_notification_reads drop constraint admin_notification_reads_notification_id_check;
 alter table public.admin_notification_reads add constraint admin_notification_reads_notification_id_check
   check (notification_id ~ '^(created|key|published|purchase|conversion|vigilance|incident|closed):[0-9a-f-]{36}$');

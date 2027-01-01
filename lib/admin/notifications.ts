@@ -18,6 +18,7 @@ const DETAILS = {
   alert: ["vigilance", "incident", "resolved", "stopped"],
   // 07-MUSIQUE, supabase/migrations/20270101100000_chef07_music_notifications.sql
   music_report: ["received"],
+  music_traffic: ["memorial_listens", "memorial_ceiling", "site_listens", "site_ceiling"],
 } as const;
 
 export type NotificationKind = keyof typeof DETAILS;
@@ -26,8 +27,8 @@ export type NotificationNature = { [K in NotificationKind]: `${K}:${(typeof DETA
 export interface AdminNotification {
   id: string;
   nature: NotificationNature;
-  /** What it is about: a memorial, or a service for a technical alert. */
-  subject: { memorialId: string } | { service: ServiceId; explanation: string };
+  /** What it is about: a memorial (none for a music total of the whole site), or a service for a technical alert. */
+  subject: { memorialId: string | null } | { service: ServiceId; explanation: string };
   /** Exactly as the database wrote it: a JavaScript date would lose its microseconds. */
   at: string;
   read: boolean;
@@ -54,7 +55,7 @@ export function unreadLabel(unread: number): string {
   return unread >= UNREAD_CAP ? `${UNREAD_CAP - 1}+` : String(unread);
 }
 
-const ID = /^(?:created|key|published|purchase|conversion|vigilance|incident|closed|music):[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const ID = /^(?:created|key|published|purchase|conversion|vigilance|incident|closed|music|listens|ceiling):[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export const isNotificationId = (value: unknown): value is string => typeof value === "string" && ID.test(value);
@@ -67,6 +68,7 @@ function natureOf(kind: unknown, detail: unknown): NotificationNature | null {
 }
 
 function subjectOf(item: Record<string, unknown>): AdminNotification["subject"] | null {
+  if (item.kind === "music_traffic" && String(item.detail).startsWith("site_")) return { memorialId: null };
   if (item.kind !== "alert") return typeof item.memorialId === "string" ? { memorialId: item.memorialId } : null;
   const service = SERVICE_IDS.find((id) => id === item.service);
   return service && typeof item.explanation === "string" ? { service, explanation: item.explanation } : null;

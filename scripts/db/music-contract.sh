@@ -33,14 +33,19 @@ mu_heard() { svc "select coalesce((select music_id::text from read_public_memori
 mu_status() { mu_q "select status || case when withdrawn_at is null then '' else '+withdrawn' end from memorial_music where id='$1';"; }
 mu_admin() { svc "select admin_music_moderate_v1('$1','$MU_ADMIN','$2',$3,$4);"; }
 mu_report() { svc "select report_memorial_music_v1('$1','rights','Bonjour','a@b.fr');"; }
+# What a visitor's browser asks for: one playable address, counted.
+mu_listen() { svc "select coalesce((select music_id::text from issue_public_memorial_music_v1('$1')),'silence');"; }
+mu_limits() { $DB -c "update memorial_music_limits set daily_watch=$1, daily_max=$2, monthly_watch=$3, monthly_max=$4;" >/dev/null; }
+# A second tribute of the same account (a free account prepares one; Premium ones are several).
+mu_second() { local o a m; IFS='|' read -r o a m <<<"$(b2_draft "$1")"; $DB -c "set session_replication_role=replica; update memorials set owner_id='$2' where id='$m'; update media set owner_id='$2' where memorial_id='$m';" >/dev/null; echo "$m"; }
 mu_clean() { svc "select coalesce(string_agg(music_id::text, ',' order by music_id), '-') from claim_memorial_music_cleanup_v1($1, 50);"; }
 
-echo "-- 07-MUSIQUE.1 nothing is reachable except through the nine server functions --"
+echo "-- 07-MUSIQUE.1 nothing is reachable except through the ten server functions --"
 check "07-MUSIQUE postflight: zero ECHEC" "0" "$(uh_verdicts "$MU_POST")"
 IFS='|' read -r MU_O MU_A MU_M <<<"$(b2_draft mu-family)"
 IFS='|' read -r MU_XO MU_XA MU_XM <<<"$(b2_draft mu-other)"
 for role in anon authenticated service_role; do
-  check "07-MUSIQUE: $role reads no music table directly" "4" "$(for t in memorial_music memorial_music_declarations memorial_music_moderation memorial_music_reports; do $DB -t -A -c "set role $role; select count(*) from $t;" 2>&1; done | grep -c 'permission denied')"
+  check "07-MUSIQUE: $role reads no music table directly" "6" "$(for t in memorial_music memorial_music_declarations memorial_music_moderation memorial_music_reports memorial_music_traffic memorial_music_limits; do $DB -t -A -c "set role $role; select count(*) from $t;" 2>&1; done | grep -c 'permission denied')"
 done
 check "07-MUSIQUE: a family calls no music function from the browser" "permission denied" "$($DB -t -A -c "set role authenticated; select begin_memorial_music_v1('$MU_M','$MU_O','$(mu_sha a)',1,1000,null);" 2>&1 | grep -o 'permission denied')"
 
@@ -94,6 +99,8 @@ check "07-MUSIQUE: withdrawn: silence, the tribute stays, the file is due for er
   "$(mu_admin "$MU_M" withdraw "'$MU_4'" null)|$(mu_heard "$MU_S")|$(svc "select count(*) from read_public_memorial_v1('$MU_S');")|$(mu_status "$MU_4")|$(mu_admin "$MU_M" withdraw "'$MU_4'" null)"
 check "07-MUSIQUE: the family can still save and republish everything else" "saved|republished|silence" "$(mu_save "$MU_M" "$MU_O" "$MU_4" "Un autre souvenir")|$(mu_republish "$MU_M" "$MU_O" "content - 'music'")|$(mu_heard "$MU_S")"
 check "07-MUSIQUE: ... but the withdrawn song cannot be published again, nor the same file imported again" "music unavailable|withdrawn" "$(mu_republish "$MU_M" "$MU_O")|$(mu_begin "$MU_M" "$MU_O" prelude)"
+MU_M2=$(mu_second mu-family-second "$MU_O")
+check "07-MUSIQUE: ... nor imported again in another tribute of the same account; another family is not concerned" "withdrawn|reserved" "$(mu_begin "$MU_M2" "$MU_O" prelude)|$(mu_begin "$MU_XM" "$MU_XO" prelude | cut -d'|' -f1)"
 check "07-MUSIQUE: ... nor the song of another tribute withdrawn from here" "unchanged" "$(mu_admin "$MU_XM" withdraw "'$MU_3'" null)"
 MU_5=$(mu_song "$MU_M" "$MU_O" "$MU_A" nocturne)
 check "07-MUSIQUE: another song, newly declared, is heard" "saved|republished|$MU_5" "$(mu_save "$MU_M" "$MU_O" "$MU_5")|$(mu_republish "$MU_M" "$MU_O")|$(mu_heard "$MU_S")"
@@ -136,6 +143,37 @@ MU_CS=$(svc "$(b2_publish "$MU_CM" "$MU_CO" complet null)"); MU_CS=${MU_CS#*|}
 check "07-MUSIQUE: a first Premium publication carries its song; the site-wide ceiling protects the mailbox" "$MU_C1|limited" "$(mu_heard "$MU_CS")|$(mu_report "$MU_CS")"
 $DB -c "delete from memorial_music_reports where memorial_id='$MU_XM';" >/dev/null
 
+echo "-- 07-MUSIQUE.7b listens: counted without any visitor, watched, then capped; the tribute always stays online --"
+mu_count() { mu_q "select coalesce((select issued from memorial_music_traffic where memorial_id is not distinct from $1 and day = $2), 0);"; }
+MU_DAY="(now() at time zone 'utc')::date"; MU_MONTH="date_trunc('month', now() at time zone 'utc')::date"
+$DB -c "delete from memorial_music_traffic;" >/dev/null
+mu_heard "$MU_S" >/dev/null; mu_listen inconnu >/dev/null
+check "07-MUSIQUE: reading the page, or an unknown address, counts nothing" "0|0" "$(mu_count "'$MU_M'" "$MU_DAY")|$(mu_q "select count(*) from memorial_music_traffic;")"
+MU_PIDS=; for i in $(seq 1 12); do mu_listen "$MU_S" >/dev/null & MU_PIDS="$MU_PIDS $!"; done; wait $MU_PIDS
+check "07-MUSIQUE race: twelve listens at once are twelve, for the tribute and for the site" "12|12" "$(mu_count "'$MU_M'" "$MU_DAY")|$(mu_count null "$MU_MONTH")"
+check "07-MUSIQUE: nothing about a visitor is kept" "day,id,issued,memorial_id,stopped_at,watch_at" "$(mu_q "select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_schema='public' and table_name='memorial_music_traffic';")"
+mu_limits 14 15 1000 2000
+check "07-MUSIQUE: unusual traffic is noticed, and still heard" "$MU_5|f|$MU_5|t|f" "$(mu_listen "$MU_S")|$(mu_q "select watch_at is not null from memorial_music_traffic where memorial_id='$MU_M';")|$(mu_listen "$MU_S")|$(mu_q "select (watch_at is not null) || '|' || (stopped_at is not null) from memorial_music_traffic where memorial_id='$MU_M';" | sed 's/true/t/;s/false/f/')"
+check "07-MUSIQUE: the daily ceiling of one tribute: silence for it, the page stays online, the others are heard" "$MU_5|silence|silence|$MU_TRIBUTE|$MU_C1|15" \
+  "$(mu_listen "$MU_S")|$(mu_listen "$MU_S")|$(mu_heard "$MU_S")|$(svc "select count(*) from read_public_memorial_v1('$MU_S');")|$(mu_listen "$MU_CS")|$(mu_count "'$MU_M'" "$MU_DAY")"
+check "07-MUSIQUE: the administration sees it: listens of the day and of the month, for the tribute and the site" "15|15|16|15|2000" \
+  "$(svc "select concat_ws('|', r #>> '{items,0,listensToday}', r #>> '{items,0,listensThisMonth}', r #>> '{listens,month}', r #>> '{listens,dailyMax}', r #>> '{listens,monthlyMax}') from admin_music_read_v1('$MU_S',20,0) r;")"
+check "07-MUSIQUE: ... and is notified once per step" "memorial_ceiling|memorial_listens" "$(mu_q "select string_agg(detail, '|' order by detail) from admin_notification_facts_v1(now()-interval '1 hour','infinity',null,100) where kind='music_traffic' and memorial_id='$MU_M';")"
+check "07-MUSIQUE: ... and can mark it as read" "1" "$(mu_q "with f as (select id from admin_notification_facts_v1(now()-interval '1 hour','infinity',null,100) where kind='music_traffic' and detail='memorial_ceiling') select count(*) from f where id ~ '^ceiling:[0-9a-f-]{36}$';")"
+$DB -c "update memorial_music_traffic set day = day - 1 where memorial_id='$MU_M';" >/dev/null
+check "07-MUSIQUE: the next day, heard again" "$MU_5|1" "$(mu_listen "$MU_S")|$(mu_count "'$MU_M'" "$MU_DAY")"
+mu_limits 500 5000 18 19
+check "07-MUSIQUE: the monthly ceiling of the site: silence everywhere, every tribute online, two site notifications" "$MU_5|$MU_C1|silence|silence|$MU_TRIBUTE|site_ceiling,site_listens" \
+  "$(mu_listen "$MU_S")|$(mu_listen "$MU_CS")|$(mu_listen "$MU_S")|$(mu_heard "$MU_CS")|$(svc "select count(*) from read_public_memorial_v1('$MU_S');")|$(mu_q "select string_agg(detail, ',' order by detail) from admin_notification_facts_v1(now()-interval '1 hour','infinity',null,100) where kind='music_traffic' and memorial_id is null;")"
+mu_op() { $DB -t -A -f "$REPO_ROOT/supabase/operations/chef07_musique_$1.sql" | cut -d'|' -f1; }
+mu_limits 500 5000 25000 50000
+MU_STOP="$(mu_op arreter)|$(mu_listen "$MU_S")|$(mu_listen "$MU_CS")|$(mu_op remettre)"
+check "07-MUSIQUE: the emergency stop: one file cuts every song at once, another gives them back" "ARRÊTÉE|silence|silence|REMISE|$MU_5|$MU_C1|500 5000 25000 50000" \
+  "$MU_STOP|$(mu_heard "$MU_S")|$(mu_heard "$MU_CS")|$(mu_q "select concat_ws(' ', daily_watch, daily_max, monthly_watch, monthly_max) from memorial_music_limits;")"
+$DB -c "insert into memorial_music_traffic(memorial_id,day,issued) values ('$MU_M', current_date-91, 5), (null, date '2026-01-01', 9);" >/dev/null
+mu_clean null >/dev/null
+check "07-MUSIQUE: the daily counts are erased after ninety days, the monthly total of the site is kept" "0|1" "$(mu_q "select count(*) filter (where memorial_id is not null and day < current_date-90) || '|' || count(*) filter (where memorial_id is null and day='2026-01-01') from memorial_music_traffic;")"
+
 echo "-- 07-MUSIQUE.8 cleanup: useless files only, one worker at a time --"
 $DB -c "update memorial_music set cleanup_next_at=null;" >/dev/null
 IFS='|' read -r MU_LO MU_LA MU_LM <<<"$(b2_draft mu-clean)"
@@ -153,6 +191,11 @@ check "07-MUSIQUE: a stranger's claim finishes nothing; success is recorded once
   "$(mu_finish "$MU_L1" "gen_random_uuid()" true)|$(mu_finish "$MU_L1" "'$MU_K1'::uuid" true)|$(mu_finish "$MU_L1" "'$MU_K1'::uuid" true)|$(mu_finish "$MU_L2" "'$MU_K2'::uuid" false)|$(mu_status "$MU_L1")|$(mu_status "$MU_L2")|$(mu_q "select cleanup_next_at > now() + interval '5 minutes' from memorial_music where id='$MU_L2';")|$(mu_clean "'$MU_LM'")"
 $DB -c "insert into memorial_music(memorial_id,owner_id,storage_path,content_sha256,size_bytes,duration_ms,id) select '$MU_LM','$MU_LO','$MU_LM/'||i||'/song.mp3','$(mu_sha x)',1,1000,i from (select gen_random_uuid() i from generate_series(1,20)) g;" >/dev/null
 check "07-MUSIQUE: twenty imports a day per tribute, then a limit" "too_many" "$(mu_begin "$MU_LM" "$MU_LO" encore)"
+MU_L4=$(mu_second mu-clean-second "$MU_LO"); MU_L5=$(mu_second mu-clean-third "$MU_LO")
+check "07-MUSIQUE: another tribute of the account still can" "reserved" "$(mu_begin "$MU_L4" "$MU_LO" encore | cut -d'|' -f1)"
+$DB -c "insert into memorial_music(memorial_id,owner_id,storage_path,content_sha256,size_bytes,duration_ms,id) select '$MU_L4','$MU_LO','$MU_L4/'||i||'/song.mp3','$(mu_sha x)',1,1000,i from (select gen_random_uuid() i from generate_series(1, 39 - (select count(*)::int from memorial_music where owner_id='$MU_LO' and created_at > now()-interval '24 hours'))) g;" >/dev/null
+MU_PIDS=; for i in 1 2 3 4; do mu_begin "$MU_L5" "$MU_LO" "course-$i" >"$PGDATA_DIR/mu-many-$i" & MU_PIDS="$MU_PIDS $!"; mu_begin "$MU_L4" "$MU_LO" "course-bis-$i" >"$PGDATA_DIR/mu-many-b$i" & MU_PIDS="$MU_PIDS $!"; done; wait $MU_PIDS
+check "07-MUSIQUE race: forty imports a day per account, however many tributes it holds" "1 reserved 7 too_many 40" "$(cat "$PGDATA_DIR"/mu-many-* | cut -d'|' -f1 | sort | uniq -c | xargs) $(mu_q "select count(*) from memorial_music where owner_id='$MU_LO' and created_at > now()-interval '24 hours';")"
 
 echo "-- 07-MUSIQUE.9 permanent deletion --"
 mu_del() { echo "owner_memorial_deletion_v1('$MU_CM','$MU_CO','$MU_CA','$1','published',$2,'mu-ceiling@example.test'${3:+,$3})"; }
@@ -167,6 +210,7 @@ $DB -c "update memorial_deletion_queue set storage_check_after=clock_timestamp()
 IFS='|' read -r MU_QM MU_QC MU_QR <<<"$(mu_q "select concat_ws('|', q->>'memorial_id', q->>'claim', q->>'revision') from claim_memorial_deletion_purge_v1() q;")"
 check "07-MUSIQUE: ... and the purge, once proved, erases every music row, declaration included" "$MU_CM|t|0|0" \
   "$MU_QM|$(mu_q "select finish_memorial_deletion_purge_v1('$MU_CM','$MU_QC',$MU_QR,'finished');")|$(mu_q "select count(*) from memorial_music where memorial_id='$MU_CM';")|$(mu_q "select count(*) from memorial_music_declarations where memorial_id='$MU_CM';")"
+check "07-MUSIQUE: ... and its listens" "0" "$(mu_q "select count(*) from memorial_music_traffic where memorial_id='$MU_CM';")"
 
 echo "-- 07-MUSIQUE.10 rollbacks and re-application, on a tribute-free database --"
 check "07-MUSIQUE rollback refuses while a song exists; nothing changes" "1|0" "$($DB -v ON_ERROR_STOP=1 -f "$REPO_ROOT/supabase/rollbacks/$MU_MAIN.down.sql" 2>&1 | grep -c 'rollback refused')|$(uh_verdicts "$MU_POST")"

@@ -28,6 +28,13 @@ describe("notifications administratives : règles", () => {
     expect(isNotificationId(report.id)).toBe(true);
   });
 
+  it("07-MUSIQUE — lit des écoutes inhabituelles, d'un hommage ou du site", () => {
+    const read = (over: object) => parseNotificationPage({ ...page, items: [{ ...item, id: `ceiling:${UUID}`, kind: "music_traffic", ...over }] })?.items[0];
+    expect(read({ detail: "memorial_ceiling" })).toMatchObject({ nature: "music_traffic:memorial_ceiling", subject: { memorialId: UUID } });
+    expect(read({ id: `listens:${UUID}`, detail: "site_listens", memorialId: null })).toMatchObject({ nature: "music_traffic:site_listens", subject: { memorialId: null } });
+    expect([`listens:${UUID}`, `ceiling:${UUID}`].every(isNotificationId)).toBe(true);
+  });
+
   it.each([
     ["rien", null],
     ["sans nombre de non lues", { ...page, unread: null }],
