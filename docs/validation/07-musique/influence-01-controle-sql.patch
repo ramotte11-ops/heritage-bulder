@@ -1,0 +1,14 @@
+diff --git a/scripts/db/test-local.sh b/scripts/db/test-local.sh
+index e16de46..5d4bc70 100755
+--- a/scripts/db/test-local.sh
++++ b/scripts/db/test-local.sh
+@@ -6761,6 +6761,9 @@ echo "== INFLUENCE-01: partner program (codes, commissions, payouts, races, rebu
+       cat "$PGDATA_DIR/inf-migration.log"
+       exit 1
+     fi
++    # L'empreinte compare l'avant et l'après de CES deux migrations : une mission
++    # postérieure a le droit de changer une fonction, et le prouve dans ses propres contrôles.
++    case "$f" in *_chef10_influence01_partner_functions.sql) break;; esac
+   done
+   source "$REPO_ROOT/scripts/db/partner-program-contract.sh"
+ )
