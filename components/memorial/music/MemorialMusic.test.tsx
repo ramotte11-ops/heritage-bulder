@@ -13,6 +13,8 @@ import { RELOAD_DELAY_MS, SILENCE_KEY } from "./song-player";
  */
 const PLAY = translate("fr", "memorialMusic.play");
 const STOP = translate("fr", "memorialMusic.stop");
+/** Après un silence choisi : jamais le même mot que l'attente d'un geste. */
+const RESUME = translate("fr", "memorialMusic.resume");
 
 let allowed: boolean;
 let hidden: boolean;
@@ -76,7 +78,7 @@ describe("l'arrivée", () => {
   it("joue si le navigateur l'accepte, en boucle, sans lecteur visible ni préchargement", async () => {
     const { audio, state, mode } = await open();
     expect(state.paused).toBe(false);
-    expect(mode()).toBe("on");
+    expect(mode()).toBe("playing");
     expect(audio.loop).toBe(true);
     expect(audio.controls).toBe(false);
     expect(audio.getAttribute("preload")).toBe("none");
@@ -94,7 +96,7 @@ describe("l'arrivée", () => {
   it("un refus du navigateur est respecté : la commande attend, aucun autre geste ne la déclenche", async () => {
     allowed = false;
     const { state, mode } = await open();
-    expect(mode()).toBe("off");
+    expect(mode()).toBe("waiting");
     const command = screen.getByRole("button", { name: PLAY });
     expect(command.hasAttribute("data-spoken")).toBe(true);
     allowed = true;
@@ -106,7 +108,44 @@ describe("l'arrivée", () => {
     fireEvent.click(command);
     await settle();
     expect(state.paused).toBe(false);
-    expect(mode()).toBe("on");
+    expect(mode()).toBe("playing");
+  });
+});
+
+describe("l'attente", () => {
+  it("demandée mais pas encore entendue : dite telle quelle, et toujours possible à couper", async () => {
+    define("play", { value: function (this: HTMLMediaElement) { stateOf(this).paused = false; return new Promise(() => {}); } });
+    const { audio, mode } = await open();
+    expect(mode()).toBe("starting");
+    expect(screen.getByRole("button", { name: STOP }).getAttribute("aria-busy")).toBe("true");
+    act(() => { audio.dispatchEvent(new Event("playing")); });
+    expect(mode()).toBe("playing");
+    expect(screen.getByRole("button", { name: STOP }).hasAttribute("aria-busy")).toBe(false);
+  });
+
+  it("l'invitation est dite une seule fois : elle ne revient pas en remontant en haut de l'hommage", async () => {
+    allowed = false;
+    await open();
+    const command = screen.getByRole("button", { name: PLAY });
+    expect(command.hasAttribute("data-spoken")).toBe(true);
+    const scroll = (y: number) => act(() => { vi.stubGlobal("scrollY", y); window.dispatchEvent(new Event("scroll")); });
+    scroll(400);
+    expect(command.hasAttribute("data-spoken")).toBe(false);
+    scroll(0);
+    expect(command.hasAttribute("data-spoken")).toBe(false);
+  });
+
+  it("un double appui ne coupe pas la chanson qu'il vient de demander", async () => {
+    allowed = false;
+    const { state, mode } = await open();
+    allowed = true;
+    const command = screen.getByRole("button", { name: PLAY });
+    fireEvent.click(command, { detail: 1 });
+    fireEvent.click(command, { detail: 2 });
+    await settle();
+    expect(state.paused).toBe(false);
+    expect(mode()).toBe("playing");
+    expect(localStorage.getItem(SILENCE_KEY)).toBeNull();
   });
 });
 
@@ -120,8 +159,9 @@ describe("le silence", () => {
     first.unmount();
     const second = await open();
     expect(second.state.paused).toBe(true);
-    expect(screen.getByRole("button", { name: PLAY }).hasAttribute("data-spoken")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: PLAY }));
+    expect(second.mode()).toBe("silent");
+    expect(screen.getByRole("button", { name: RESUME }).hasAttribute("data-spoken")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: RESUME }));
     await settle();
     expect(second.state.paused).toBe(false);
     expect(localStorage.getItem(SILENCE_KEY)).toBeNull();
@@ -141,7 +181,9 @@ describe("le silence", () => {
     act(() => audio.pause());
     await settle();
     expect(state.paused).toBe(true);
-    expect(mode()).toBe("off");
+    expect(mode()).toBe("waiting");
+    // Déjà entendue : la commande l'attend, sans redire son invitation.
+    expect(screen.getByRole("button", { name: PLAY }).hasAttribute("data-spoken")).toBe(false);
     expect(localStorage.getItem(SILENCE_KEY)).toBeNull();
   });
 });
@@ -216,7 +258,7 @@ describe("les vidéos", () => {
     film.dispatchEvent(new Event("ended"));
     await settle();
     expect(state.paused).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: PLAY }));
+    fireEvent.click(screen.getByRole("button", { name: RESUME }));
     await settle();
     void video({ muted: true, controls: false }).play();
     await settle();
@@ -250,7 +292,7 @@ describe("la page", () => {
     act(() => { audio.dispatchEvent(new Event("error")); });
     await settle();
     expect(state.loads).toBe(1);
-    expect(mode()).toBe("off");
+    expect(mode()).toBe("waiting");
     // Le visiteur peut redemander lui-même.
     fireEvent.click(screen.getByRole("button", { name: PLAY }));
     await settle();
@@ -264,7 +306,7 @@ describe("la page", () => {
     fireEvent.click(screen.getByRole("button", { name: STOP }));
     await settle(RELOAD_DELAY_MS + 50);
     expect(state.loads).toBe(0);
-    expect(mode()).toBe("off");
+    expect(mode()).toBe("silent");
   });
 
   it("s'arrête et n'écoute plus rien une fois quittée", async () => {

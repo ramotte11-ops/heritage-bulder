@@ -32,6 +32,7 @@ import { ContributionsStep } from "@/components/builder/ContributionsStep";
 import { VideoStep } from "@/components/builder/VideoStep";
 import { MusicStep } from "@/components/builder/MusicStep";
 import { loadSongStep } from "@/lib/memorial/music/load-song-step";
+import { songAddress } from "@/lib/memorial/music/song-transfer";
 import { updateContributionCategories } from "@/lib/memorial/contributions/family-contribution-actions";
 import { GuidedFlowPause } from "@/components/builder/GuidedFlowPause";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
@@ -464,6 +465,8 @@ export default async function BuilderMemorialPage({
   const loadVideoHosting = loadVideoHostingAction.bind(null, access.memorialId);
   // 10-B3-B — the Preview's Album lots, bound to the AUTHORIZED id.
   const loadAlbumLots = loadOwnerAlbumLotAction.bind(null, access.memorialId);
+  // 07-MUSIQUE-C — the Preview listens at the family's private address, never the public one.
+  const privateSongAddress = songAddress(access.memorialId);
   // QG 008 Lot 3 — « Publier », in the private Preview of this Builder only.
   const publish = publishFromPreviewAction.bind(null, access.memorialId);
   // Chef 10, 10-C.1-C — « Choisir l'hommage complet », lié à l'hommage
@@ -545,6 +548,7 @@ export default async function BuilderMemorialPage({
         // bound to the AUTHORIZED id (same action as A16).
         videoHosting={loadVideoHosting}
         albumLots={loadAlbumLots}
+        songAddress={privateSongAddress}
         footer={firstSaveNotice}
         style={
           journeyContent === null

@@ -700,6 +700,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "publish.privateMusicDetail": "Votre choix est gardé. La musique accompagne l'Hommage Premium.",
   "memorialMusic.play": "Écouter sa chanson",
   "memorialMusic.stop": "Couper la musique",
+  "memorialMusic.resume": "Remettre la musique",
   "memorialMusic.report": "Signaler la musique",
   "musicReport.title": "Signaler la musique de cet hommage",
   "musicReport.intro": "Votre signalement est lu par l'équipe HERITAGE. Il concerne la musique seule : l'hommage n'est pas retiré.",

@@ -705,6 +705,7 @@ export const es: Partial<Record<TranslationKey, string>> = {
   "publish.privateMusicDetail": "Su elección se conserva. La música acompaña al Homenaje Premium.",
   "memorialMusic.play": "Escuchar su canción",
   "memorialMusic.stop": "Silenciar la música",
+  "memorialMusic.resume": "Volver a poner la música",
   "memorialMusic.report": "Denunciar la música",
   "musicReport.title": "Denunciar la música de este homenaje",
   "musicReport.intro": "El equipo de HERITAGE lee su denuncia. Se refiere solo a la música: el homenaje no se retira.",

@@ -45,7 +45,7 @@ async function photo(memorial: string, owner: string, purpose: "hero" | "gallery
   return id;
 }
 
-async function memorial(who: { user: string; owner: string }, look: { level: string; skin?: string; variant?: string; universe?: string | null; name?: string; video?: boolean }) {
+async function memorial(who: { user: string; owner: string }, look: { level: string; skin?: string; variant?: string; universe?: string | null; name?: string; video?: boolean; photos?: number }) {
   let id: string;
   if (look.level === "avis") {
     id = sql(`select memorial_id from create_free_memorial_v1('${who.owner}','intemporel','light');`);
@@ -56,7 +56,7 @@ async function memorial(who: { user: string; owner: string }, look: { level: str
   }
   const hero = await photo(id, who.owner, "hero");
   let content = JSON.parse(JSON.stringify(fullAnnouncementWithTraditions()).replaceAll(QG_RUNTIME_DEMO_MEDIA.id, hero)) as MemorialContent;
-  const items = look.level === "complet" ? await Promise.all([1, 2, 3, 4, 5].map(() => photo(id, who.owner, "gallery"))) : [];
+  const items = look.level === "complet" ? await Promise.all(Array.from({ length: look.photos ?? 5 }, () => photo(id, who.owner, "gallery"))) : [];
   content = { ...content, hero: { ...content.hero!, displayName: look.name ?? "Éléonore Vasseur", birth: { precision: "date", date: "1938-03-14" }, death: { precision: "date", date: "2026-09-21" }, shortPhrase: "Dans nos cœurs, toujours" }, ...(items.length ? { gallery: { items: items.map((mediaId) => ({ mediaId })) } } : {}) } as MemorialContent;
   content = ok(commitA15(ok(commitA13(ok(commitA03(content)))), { condolences: true, stories: true, photos: true }));
   content = look.video ? ok(commitA16(content, [{ id: "v-un", title: "Au jardin", durationSeconds: 6 }, { id: "v-deux", title: "Un anniversaire", durationSeconds: 6 }])) : ok(skipA16(content));
@@ -85,7 +85,8 @@ async function published(who: { user: string; owner: string }, name: string, loo
 const a = await account("famille.a@example.test"), b = await account("famille.b@example.test"), admin = await account("administration@example.test", true);
 const draftA = await memorial(a, { level: "avis", name: "Élise Martin" });
 const draftB = await memorial(b, { level: "avis", name: "Louis Durand" });
-const scene = await published(b, "video", { level: "complet", video: true });
+// Douze photographies : la Galerie ouvre alors son Album.
+const scene = await published(b, "video", { level: "complet", video: true, photos: 12 });
 const LONG = "Marie-Antoinette Vandenbroucke-Delacourt";
 const looks: Record<string, { id: string; slug: string; song: string }> = {};
 for (const [name, look] of Object.entries({

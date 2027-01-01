@@ -714,6 +714,7 @@ export const en: Record<TranslationKey, string> = {
   "publish.privateMusicDetail": "Your choice is kept. Music comes with the Premium tribute.",
   "memorialMusic.play": "Listen to their song",
   "memorialMusic.stop": "Turn the music off",
+  "memorialMusic.resume": "Turn the music back on",
   "memorialMusic.report": "Report the music",
   "musicReport.title": "Report the music of this tribute",
   "musicReport.intro": "Your report is read by the HERITAGE team. It concerns the music only: the tribute is not taken down.",

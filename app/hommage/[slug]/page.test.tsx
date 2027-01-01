@@ -55,6 +55,8 @@ vi.mock("@/components/memorial/navigation/OwnerReturnLink", () => ({ OwnerReturn
 // 07-MUSIQUE — la commande de la musique et la lecture serveur de ses droits.
 const { MemorialMusic, readPublicSong } = vi.hoisted(() => ({ MemorialMusic: function MemorialMusic() { return null; }, readPublicSong: vi.fn() }));
 vi.mock("@/components/memorial/music/MemorialMusic", () => ({ MemorialMusic }));
+const { MemorialEnding } = vi.hoisted(() => ({ MemorialEnding: function MemorialEnding() { return null; } }));
+vi.mock("@/components/memorial/ending/MemorialEnding", () => ({ MemorialEnding }));
 vi.mock("@/lib/memorial/music/server-songs", () => ({ readPublicSong }));
 
 // QG 016 — Offrandes symboliques : the public host and the page's Server Action.
@@ -91,7 +93,7 @@ const { loadPublicVideoVisit } = vi.hoisted(() => ({ loadPublicVideoVisit: vi.fn
 vi.mock("@/lib/memorial/video/hosting/public-video-playback", () => ({ loadPublicVideoVisit }));
 const { default: PublicMemorialPage, metadata } = await import("./page");
 
-const ASSEMBLED = { status: "assembled", language: "fr", skinVariant: "dark", sections: [], archivedSections: [], failures: [] };
+const ASSEMBLED = { status: "assembled", skin: "intemporel", language: "fr", skinVariant: "dark", sections: [], archivedSections: [], failures: [] };
 const MEMORIAL_ID = "d64ad8ab-0c21-4e16-a0cb-e2e48b28d129";
 
 function ready(assembled: unknown = ASSEMBLED) {
@@ -202,11 +204,12 @@ describe("/hommage/[slug]", () => {
       loadPublicMemorial.mockResolvedValue({ ...ready(), hasSong: true });
       readPublicSong.mockResolvedValueOnce({ id: "song-id", storagePath: "private/path/song.mp3" });
       const element = await call("95bd2601eac8");
-      const [command, report] = musicOf(element)!.props.children;
+      const [command, ending] = musicOf(element)!.props.children;
       expect(command.type).toBe(MemorialMusic);
       expect(command.props).toEqual({ src: "/hommage/95bd2601eac8/musique", language: "fr", skinVariant: "dark" });
-      expect((report.props as { children: ReactElement<{ href: string }> }).children.props.href).toBe("/hommage/95bd2601eac8/musique/signaler");
-      expect(JSON.stringify([command.props, report.props])).not.toMatch(/private|song-id/);
+      expect(ending.type).toBe(MemorialEnding);
+      expect(ending.props).toMatchObject({ reportHref: "/hommage/95bd2601eac8/musique/signaler", language: "fr", skin: "intemporel", skinVariant: "dark" });
+      expect(JSON.stringify([command.props, ending.props])).not.toMatch(/private|song-id/);
     });
   });
 

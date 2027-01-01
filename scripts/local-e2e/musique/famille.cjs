@@ -154,7 +154,7 @@ const settle = async (loaded) => { await loaded; await new Promise((resolve) => 
   await settle(guest.goto(address, { waitUntil: 'networkidle' }));
   check('le visiteur a sa commande', (await until(guest, (s) => !s.hidden)).label === 'Écouter sa chanson');
   await guest.locator('[data-music-command]').click();
-  check('et entend la chanson', (await until(guest, (s) => s.playing && s.at > 0.3)).state === 'on');
+  check('et entend la chanson', (await until(guest, (s) => s.playing && s.at > 0.3)).state === 'playing');
 
   console.log('-- L’atelier ne change jamais l’hommage avant confirmation --');
   await toStep();
@@ -219,7 +219,7 @@ const settle = async (loaded) => { await loaded; await new Promise((resolve) => 
   check('plafond du jour atteint : silence, hommage en ligne, l’administration le voit', await status() === 404 && await song(guest) === null && await guest.locator('h1').first().isVisible() && /plafond du jour atteint/.test(await card.innerText()), await desk.locator('[data-music-month]').innerText());
   await shot(desk, '10b-administration-plafond', { fullPage: false });
   await desk.goto(`${BASE}/admin/notifications`);
-  check('et il est prévenu', /Musique au silence jusqu/.test(await desk.locator('main').innerText()));
+  check('et il est prévenu', await desk.getByRole('heading', { name: /Musique au silence jusqu/ }).first().waitFor({ timeout: 10000 }).then(() => true, () => false));
   sql('update memorial_music_limits set daily_watch = 500, daily_max = 5000');
   await settle(guest.reload({ waitUntil: 'networkidle' }));
   check('plafond relevé : la chanson revient', await status() === 302 && await song(guest) !== null);

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after, connection } from "next/server";
 import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembly";
+import { MemorialEnding } from "@/components/memorial/ending/MemorialEnding";
 import { MemorialMusic } from "@/components/memorial/music/MemorialMusic";
 import { OwnerReturnLink } from "@/components/memorial/navigation/OwnerReturnLink";
 import { PublicOfferingsProvider } from "@/components/memorial/symbolic-offerings/v1/offerings-public";
@@ -15,7 +16,6 @@ import { createVisitorContributionDeps } from "@/lib/memorial/contributions/serv
 import type { PublicContributionsInitial } from "@/lib/memorial/contributions/public-contribution-types";
 import { contributionsThemeOf, publicSceneItems } from "@/lib/memorial/contributions/public-scene";
 import { contributionPlacements } from "@/lib/memorial/contributions/placement/placement-store";
-import { translate } from "@/lib/i18n/translate";
 import { readPublicSong } from "@/lib/memorial/music/server-songs";
 import { loadPublicMemorial } from "@/lib/memorial/public/load-public-memorial";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
@@ -143,7 +143,7 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
     ? { slug, actions: { openContributionWindow, depositContributionText, beginContributionPhoto, completeContributionPhoto } }
     : undefined;
   const ownerReturnHref = await ownerReturnHrefPromise;
-  const { language, skinVariant } = view.assembled;
+  const { language, skin, skinVariant, artisticIdentity: identity } = view.assembled;
   const songPath = await songPromise === null ? null : `/hommage/${encodeURIComponent(slug)}/musique`;
 
   return (
@@ -173,13 +173,11 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
           </AlbumLotProvider>
         </PublicContributionsProvider>
       </PublicOfferingsProvider>
-      {/* 07-MUSIQUE — hors du flux et de tout Master ; le signalement, tout en bas, après l'hommage. */}
+      {/* 07-MUSIQUE — la commande, hors du flux et de tout Master ; puis la fin de composition, qui porte le signalement. */}
       {songPath === null ? null : (
         <>
-          <MemorialMusic src={songPath} language={language} skinVariant={skinVariant} />
-          <p className={styles.song} data-variant={skinVariant}>
-            <a href={`${songPath}/signaler`} rel="nofollow" data-music-report-link="">{translate(language, "memorialMusic.report")}</a>
-          </p>
+          <MemorialMusic src={songPath} language={language} skinVariant={skinVariant} identity={identity} />
+          <MemorialEnding reportHref={`${songPath}/signaler`} language={language} skin={skin} skinVariant={skinVariant} identity={identity} />
         </>
       )}
     </main>
