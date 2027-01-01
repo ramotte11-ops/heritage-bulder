@@ -12,6 +12,7 @@ import type { RepublicationState } from "./publication-preview-types";
 import { FREE_PUBLICATION_GALLERY_LIMIT } from "./publication-policy";
 import { isSectionAvailableInLanguage } from "./section-languages";
 import { inspectVideoContent } from "./video/video-content";
+import { readSongReference } from "./music/song-content";
 
 type VideoVersion = { version: string; durationMs: number };
 
@@ -140,7 +141,7 @@ function effectiveContent(
 }
 
 export function planRepublication(
-  basis: RepublicationBasis, requestedSelection?: unknown, videoPlaybackAvailable = true,
+  basis: RepublicationBasis, requestedSelection?: unknown, videoPlaybackAvailable = true, publishableSongId?: string | null,
 ): RepublicationPlan | null {
   const preview = computePublicationPreview({
     draft: withPublishedLocks(basis.draft, basis.published),
@@ -148,6 +149,7 @@ export function planRepublication(
     skin: basis.skin,
     artisticUniverse: basis.artisticUniverse,
     requestedSelection: requestedSelection ?? defaultGallerySelection(basis),
+    publishableSongId,
   });
   if (!preview.ok) return null;
   const content = withPublishedLocks(preview.projection.content, basis.published);
@@ -179,7 +181,11 @@ export function planRepublication(
   const publishedSkin = basis.publishedSkin ?? basis.skin;
   const universe = basis.artisticUniverse ?? null;
   const publishedUniverse = basis.publishedArtisticUniverse ?? null;
-  const changed = basis.skin !== publishedSkin || universe !== publishedUniverse || basis.skinVariant !== publishedVariant ||
+  // 07-MUSIQUE — la chanson n'est pas une rubrique : comparée à part. La même,
+  // retirée depuis par HERITAGE, n'est pas une modification de la famille.
+  const publishedSong = readSongReference(basis.published)?.trackId;
+  const songChanged = readSongReference(basis.draft)?.trackId !== publishedSong && readSongReference(content)?.trackId !== publishedSong;
+  const changed = songChanged || basis.skin !== publishedSkin || universe !== publishedUniverse || basis.skinVariant !== publishedVariant ||
     canonicalJson(effectiveContent(basis, content, versions)) !==
     canonicalJson(effectiveContent(basis, basis.published, videoPlaybackAvailable ? basis.publicVideos : {}, publishedVariant, publishedSkin));
   let state: RepublicationState = changed ? "ready" : "unchanged";

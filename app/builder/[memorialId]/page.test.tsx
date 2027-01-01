@@ -195,6 +195,13 @@ vi.mock("@/components/builder/ContributionsStep", () => ({ ContributionsStep }))
 // VID-06 — A16 « Vos souvenirs en vidéo », même convention.
 const { VideoStep } = vi.hoisted(() => ({ VideoStep: vi.fn(() => null) }));
 vi.mock("@/components/builder/VideoStep", () => ({ VideoStep }));
+// 07-MUSIQUE — A17, whose song is read from the server (never in this test).
+const { MusicStep, loadSongStep } = vi.hoisted(() => ({
+  MusicStep: vi.fn(() => null),
+  loadSongStep: vi.fn(async (memorialId: string) => ({ address: `/builder/${memorialId}/musique`, suspended: false, published: false, song: null })),
+}));
+vi.mock("@/components/builder/MusicStep", () => ({ MusicStep }));
+vi.mock("@/lib/memorial/music/load-song-step", () => ({ loadSongStep }));
 // M8-E3 : l'application immédiate des catégories (O9), Server Action familiale.
 const { updateContributionCategories } = vi.hoisted(() => ({ updateContributionCategories: vi.fn(async () => ({ status: "ok" })) }));
 vi.mock("@/lib/memorial/contributions/family-contribution-actions", () => ({ updateContributionCategories }));
@@ -434,6 +441,7 @@ const REAL_DRAFT_CONTENT_BASE = {
     A13: { status: "skipped" },
     A15: { status: "skipped" },
     A16: { status: "skipped" },
+    A17: { status: "skipped" },
   },
 };
 
@@ -1520,6 +1528,7 @@ describe("BuilderMemorialPage — granted access", () => {
           A13: { status: "skipped" },
           A15: { status: "skipped" },
           A16: { status: "skipped" },
+          A17: { status: "skipped" },
         },
       };
       const reconciledContent = {
@@ -3108,7 +3117,7 @@ describe("BuilderMemorialPage — granted access", () => {
         describe("VID-06 — A16 « Vos souvenirs en vidéo », right after A15", () => {
           // La base de ces brouillons a déjà traité A15 et A16 : chaque test pose explicitement les deux.
           const afterA15 = (extra: Record<string, unknown> = {}) => sheetResolved({ A13: { status: "skipped" }, A15: { status: "skipped" }, A16: undefined, ...extra });
-          const beforeA15 = () => sheetResolved({ A13: { status: "skipped" }, A15: undefined, A16: undefined });
+          const beforeA15 = () => sheetResolved({ A13: { status: "skipped" }, A15: undefined, A16: undefined, A17: undefined });
 
           it("renders VideoStep once A15 is resolved, with the save bound to the AUTHORIZED id — and no other server action", async () => {
             granted(afterA15(), { ...CONFIGURED_MEMORIAL, slug: null });
@@ -3309,6 +3318,7 @@ describe("BuilderMemorialPage — granted access", () => {
       gallery: GalleryStep,
       contributions: ContributionsStep,
       video: VideoStep,
+      music: MusicStep,
     };
 
     it.each([
@@ -3582,7 +3592,7 @@ describe("BuilderMemorialPage — granted access", () => {
         // A04 is current and nothing after it was ever treated: the review
         // reaches A04, and never a screen after it (none is reopenable).
         resumeWith(
-          variant({ A04: undefined, A09: undefined, A10: undefined, A11: undefined, A12: undefined, A13: undefined, A15: undefined, A16: undefined }),
+          variant({ A04: undefined, A09: undefined, A10: undefined, A11: undefined, A12: undefined, A13: undefined, A15: undefined, A16: undefined, A17: undefined }),
         );
         const raw = await callPageRaw(MEMORIAL_ID, { parcours: "revue", apres: "ceremonyMoment" });
         expect(raw.props.children.type).toBe(CeremonyMomentStep);
@@ -3625,7 +3635,7 @@ describe("BuilderMemorialPage — granted access", () => {
 
       it("never a screen not reached yet: past the current screen, the review stops on it", async () => {
         resumeWith(
-          variant({ A04: undefined, A09: undefined, A10: undefined, A11: undefined, A12: undefined, A13: undefined, A15: undefined, A16: undefined }),
+          variant({ A04: undefined, A09: undefined, A10: undefined, A11: undefined, A12: undefined, A13: undefined, A15: undefined, A16: undefined, A17: undefined }),
         );
         for (const apres of ["ceremonyMoment", "traditions", "gallery"]) {
           const raw = await callPageRaw(MEMORIAL_ID, { parcours: "revue", apres });
@@ -3651,7 +3661,7 @@ describe("BuilderMemorialPage — granted access", () => {
     describe("Chef 03 / O05 — a locked current screen never blocks the family", () => {
       it("published, ceremony never answered (locked): the route shows the next editable screen, not the locked form", async () => {
         // Published right after the notice: the ceremony never answered, nothing after it treated.
-        const unanswered = { A04: undefined, A09: undefined, A10: undefined, A11: undefined, A12: undefined, A13: undefined, A15: undefined, A16: undefined };
+        const unanswered = { A04: undefined, A09: undefined, A10: undefined, A11: undefined, A12: undefined, A13: undefined, A15: undefined, A16: undefined, A17: undefined };
         resumeWith(variant(unanswered), { ...PAST_EVERYTHING, status: "published" });
         const raw = await callPageRaw(MEMORIAL_ID);
         expect(raw.props.children.type).toBe(TraditionsStep);
@@ -3663,7 +3673,7 @@ describe("BuilderMemorialPage — granted access", () => {
       });
 
       it("the same draft unpublished: the ceremony question is shown, as before", async () => {
-        resumeWith(variant({ A04: undefined, A09: undefined, A10: undefined, A11: undefined, A12: undefined, A13: undefined, A15: undefined, A16: undefined }));
+        resumeWith(variant({ A04: undefined, A09: undefined, A10: undefined, A11: undefined, A12: undefined, A13: undefined, A15: undefined, A16: undefined, A17: undefined }));
         expect((await callPage()).type).toBe(CeremonyMomentStep);
       });
     });

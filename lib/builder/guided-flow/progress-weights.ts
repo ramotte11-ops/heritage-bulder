@@ -13,8 +13,9 @@ import type { StepId } from "./human-steps";
  *   Traditions & repères ..........  5
  *   Quelques mots sur la personne . 11
  *   Vos souvenirs en images ....... 10
- *   Contributions des proches .....  4
- *   Vos souvenirs en vidéo ........  4
+ *   Contributions des proches .....  3
+ *   Vos souvenirs en vidéo ........  3
+ *   La chanson de sa vie ..........  2
  *
  * Progress only ever measures the path: it never says whether the tribute
  * may be published (publication-policy.ts and the server decide that).
@@ -26,8 +27,9 @@ export const PROGRESS_WEIGHTS = {
   traditions: { A09: 5 },
   personSheet: { A10: 5, A11: 3, A12: 3 },
   gallery: { A13: 10 },
-  contributions: { A15: 4 },
-  video: { A16: 4 },
+  contributions: { A15: 3 },
+  video: { A16: 3 },
+  music: { A17: 2 },
 } as const satisfies Record<string, Partial<Record<StepId, number>>>;
 
 /** Every step a screen exists for, with its weight. The `final` group

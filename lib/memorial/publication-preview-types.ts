@@ -89,6 +89,12 @@ export interface PreviewPublication {
    * status; the database decides when publishing, as before.
    */
   freeUnavailable?: "used" | "expired";
+  /**
+   * 07-MUSIQUE — the family's song: it will accompany the published complete
+   * tribute (`published`), or stays prepared, unheard, for a free one
+   * (`reserved`). Absent without a usable song.
+   */
+  music?: "published" | "reserved";
 }
 
 /** The complete offer's price, from the price registry (10-C.2) — never written in a component. */

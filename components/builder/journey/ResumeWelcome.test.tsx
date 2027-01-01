@@ -22,7 +22,7 @@ const { PreviewEntryContext } = await import("../preview/BuilderPreviewHost");
 const STARTED = throughA02();
 const FINISHED = (() => {
   const base = throughA03() as unknown as { guidedFlow: Record<string, unknown> };
-  const passed = ["A09", "A10", "A11", "A12", "A13", "A15", "A16"].map((id) => [id, { status: "skipped" }]);
+  const passed = ["A09", "A10", "A11", "A12", "A13", "A15", "A16", "A17"].map((id) => [id, { status: "skipped" }]);
   return {
     ...base,
     guidedFlow: { ...base.guidedFlow, A04: { status: "completed", answer: "no" }, ...Object.fromEntries(passed) },

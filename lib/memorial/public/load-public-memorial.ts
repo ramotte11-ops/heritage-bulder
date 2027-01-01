@@ -6,6 +6,7 @@ import { AVIS_SNAPSHOT_KEYS } from "@/lib/memorial/publication-policy";
 import { resolveSkinVariantRuntime } from "@/lib/memorial/skin-runtime";
 import { assembleMemorial, type AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import type { MemorialContent } from "@/types/memorial";
+import { readSongReference } from "@/lib/memorial/music/song-content";
 import { readPublicMemorial, type PublicMemorialMedia, type PublicMemorialRecord } from "./read-public-memorial";
 import { GALLERY_LOT_SIZE, signPublicPathsGrouped, variantPathFor } from "./public-gallery-lots";
 import { inspectGallery } from "@/lib/memorial/gallery-content";
@@ -40,6 +41,8 @@ export type PublicMemorialView =
       assembled: AssembledMemorial;
       /** 10-B3-B — the public copy's version: the Album's lot cursor (never an authorization). */
       albumVersion: string;
+      /** 07-MUSIQUE — la copie publiée porte une chanson. Ce n'est pas une autorisation de l'entendre. */
+      hasSong: boolean;
     }
   | { status: "unavailable" };
 
@@ -98,7 +101,7 @@ export async function loadPublicMemorial(slug: unknown, deps: LoadPublicMemorial
   // Kept server-side: the route uses this validated id only to prove that
   // the current session owns the published memorial. It is never handed to
   // a public renderer or serialized for visitors.
-  return { status: "ready", memorialId: memorial.memorialId, assembled, albumVersion: memorial.publishedAt };
+  return { status: "ready", memorialId: memorial.memorialId, assembled, albumVersion: memorial.publishedAt, hasSong: readSongReference(content) !== null };
 }
 
 /**

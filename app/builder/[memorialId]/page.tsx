@@ -30,6 +30,8 @@ import { PersonSheetStep } from "@/components/builder/PersonSheetStep";
 import { GalleryStep } from "@/components/builder/GalleryStep";
 import { ContributionsStep } from "@/components/builder/ContributionsStep";
 import { VideoStep } from "@/components/builder/VideoStep";
+import { MusicStep } from "@/components/builder/MusicStep";
+import { loadSongStep } from "@/lib/memorial/music/load-song-step";
 import { updateContributionCategories } from "@/lib/memorial/contributions/family-contribution-actions";
 import { GuidedFlowPause } from "@/components/builder/GuidedFlowPause";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
@@ -58,6 +60,7 @@ import { needsPersonSheet } from "@/lib/builder/guided-flow/person-sheet-step";
 import { needsA13 } from "@/lib/builder/guided-flow/gallery-step";
 import { needsA15 } from "@/lib/builder/guided-flow/contributions-step";
 import { needsA16 } from "@/lib/builder/guided-flow/video-step";
+import { needsA17 } from "@/lib/builder/guided-flow/music-step";
 import {
   currentJourneyScreen,
   resolveJourney,
@@ -909,6 +912,21 @@ export default async function BuilderMemorialPage({
           ),
           available: previewAvailable(content),
         };
+      case "music":
+        // 07-MUSIQUE — A17 : la chanson est envoyée à la route de CET hommage,
+        // qui rejoue la session ; le brouillon n'en garde que la référence.
+        return {
+          element: (
+            <MusicStep
+              key={key}
+              language={language}
+              content={content}
+              persist={saveDraftAction.bind(null, access.memorialId)}
+              {...await loadSongStep(access.memorialId, access.ownerId)}
+            />
+          ),
+          available: previewAvailable(content),
+        };
     }
   };
 
@@ -1224,6 +1242,12 @@ export default async function BuilderMemorialPage({
   // A16 itself has been treated once, whichever way.
   if (needsA16(heroReconciledContent)) {
     return (await showCurrent("video", heroReconciledContent))!;
+  }
+
+  // 07-MUSIQUE — A17 « La chanson de sa vie », facultative : après la vidéo,
+  // jusqu'à ce qu'elle ait été traitée une fois, d'une manière ou d'une autre.
+  if (needsA17(heroReconciledContent)) {
+    return (await showCurrent("music", heroReconciledContent))!;
   }
 
   // Builder continuity mission — what a memorial past every BUILT gate

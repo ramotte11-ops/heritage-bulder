@@ -1,0 +1,31 @@
+LAME 3.100 - encodeur MP3 utilisé par HERITAGE
+==============================================
+
+Pour enregistrer la chanson choisie par une famille, HERITAGE utilise LAME,
+un logiciel libre. Le son est préparé sur l'appareil de la famille, par le
+module séparé « lame-3.100.wasm ». LAME et son usage ici sont régis par la
+GNU Library General Public License, version 2 ou ultérieure (LGPL).
+
+  Licence              /lame/COPYING.txt
+  Droits d'auteur      /lame/NOTICES.txt
+  Sources complètes    /lame/lame-3.100-source.tar.gz
+  Site de LAME         https://lame.sourceforge.io
+
+Vous pouvez étudier, modifier et reconstruire ce module, et l'employer à la
+place du nôtre : l'archive contient les sources, les modifications, leur
+histoire et la commande de construction. HERITAGE charge le module par son
+adresse, sans vérifier son empreinte : tout module offrant les mêmes fonctions
+convient. Aucune condition d'HERITAGE ne restreint ces droits sur LAME, ni la
+rétro-ingénierie nécessaire à la mise au point d'une version modifiée.
+
+LAME est distribué SANS AUCUNE GARANTIE.
+
+
+English
+-------
+HERITAGE uses LAME 3.100, free software covered by the GNU Library General
+Public License, version 2 or later, as the separate module "lame-3.100.wasm".
+The licence, the copyright notices and the complete corresponding source, with
+the build script, are in this same place (addresses above). You may modify the
+module and use your own build instead of ours, and reverse engineer as needed
+to debug it. LAME comes with ABSOLUTELY NO WARRANTY.

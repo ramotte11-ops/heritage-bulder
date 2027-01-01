@@ -4,10 +4,14 @@ import { createServerScheduledMediaSweepDeps } from "./server-scheduled-media-sw
 import { runScheduledMediaSweep } from "./scheduled-media-sweep";
 import { runScheduledMemorialDeletionPurge } from "../owner/server-memorial-deletion-purge";
 import { resumeNextMemorialDeletion } from "../owner/server-deletion-register";
+import { cleanSongs } from "../memorial/music/server-songs";
+import { createServiceRoleSupabaseClient } from "../supabase/service-role-client";
 
 vi.mock("./server-scheduled-media-sweep", () => ({ createServerScheduledMediaSweepDeps: vi.fn(() => ({})) }));
 vi.mock("./scheduled-media-sweep", { spy: true });
 vi.mock("../owner/server-memorial-deletion-purge", () => ({ runScheduledMemorialDeletionPurge: vi.fn() }));
+vi.mock("../memorial/music/server-songs", () => ({ cleanSongs: vi.fn(async () => ({ removed: 0, failed: 0 })) }));
+vi.mock("../supabase/service-role-client", () => ({ createServiceRoleSupabaseClient: vi.fn(() => ({ fake: "service-role" })) }));
 vi.mock("../owner/server-deletion-register", () => ({ resumeNextMemorialDeletion: vi.fn(async () => null) }));
 
 const request = new Request("https://example.invalid", { method: "POST" });
@@ -37,6 +41,19 @@ describe("point d'entrée Netlify du nettoyage des photos abandonnées", () => {
     expect((await handler(request, { deploy: { context: "production", published: false } })).status).toBe(204);
     expect(createServerScheduledMediaSweepDeps).not.toHaveBeenCalled();
     expect(runScheduledMemorialDeletionPurge).not.toHaveBeenCalled();
+    expect(cleanSongs).not.toHaveBeenCalled();
+  });
+
+  it("07-MUSIQUE — efface les fichiers musicaux inutiles sans aucun réglage, par lot borné", async () => {
+    vi.mocked(cleanSongs).mockResolvedValueOnce({ removed: 2, failed: 1 }).mockRejectedValueOnce(new Error("détail privé"));
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await handler(request, production)).status).toBe(204);
+    expect(createServiceRoleSupabaseClient).toHaveBeenCalledWith({ confirmStorageDeletion: true });
+    expect(cleanSongs).toHaveBeenCalledExactlyOnceWith({ fake: "service-role" }, { limit: 25 });
+    expect(log).toHaveBeenCalledExactlyOnceWith("memorial-music-cleanup removed=2 retried=1");
+    expect((await handler(request, production)).status).toBe(500);
+    expect(error).toHaveBeenCalledExactlyOnceWith("memorial-music-cleanup failed");
   });
 
   it("laisse le balayage existant s'exécuter si la purge 11-C échoue", async () => {
@@ -62,6 +79,7 @@ describe("point d'entrée Netlify du nettoyage des photos abandonnées", () => {
     expect(resumeNextMemorialDeletion).not.toHaveBeenCalled();
     expect(runScheduledMemorialDeletionPurge).not.toHaveBeenCalled();
     expect(runScheduledMediaSweep).not.toHaveBeenCalled();
+    expect(cleanSongs).not.toHaveBeenCalled();
   });
 
   it.each(["dry-run", "apply"] as const)("transmet %s avec un lot borné et journalise les compteurs", async (mode) => {

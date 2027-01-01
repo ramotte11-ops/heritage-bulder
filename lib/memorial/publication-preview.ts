@@ -38,6 +38,8 @@ export interface PublicationPreviewInput {
   artisticUniverse?: string | null;
   /** The family's choice from the preview. Untrusted. */
   requestedSelection?: unknown;
+  /** 07-MUSIQUE — see `PublicationProjectionInput.publishableSongId`. */
+  publishableSongId?: string | null;
 }
 
 export interface PublicationGalleryPlan {
@@ -135,6 +137,7 @@ export function computePublicationPreview(input: PublicationPreviewInput): Publi
     accessLevel: input.accessLevel,
     skin: input.skin,
     gallerySelection: handed,
+    publishableSongId: input.publishableSongId,
   });
   if (!projected.ok) return projected;
   return {

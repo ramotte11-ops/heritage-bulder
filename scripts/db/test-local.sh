@@ -2036,7 +2036,9 @@ check "the bucket enforces a 15 MiB ceiling of its own" "15728640" "$BUCKET_LIMI
 # never proof — but it is the layer that refuses an unacceptable type
 # while the transfer is still in flight.
 BUCKET_MIMES=$($DB -t -A -c "select array_to_string(allowed_mime_types, ',') from storage.buckets where id = 'memorial-media';")
-check "the bucket admits exactly JPEG, PNG and WebP" "image/jpeg,image/png,image/webp" "$BUCKET_MIMES"
+# 07-MUSIQUE adds one type to this same private bucket, so that the existing
+# permanent-deletion purge covers the song without a second storage system.
+check "the bucket admits exactly JPEG, PNG, WebP, and the song's MP3 (07-MUSIQUE)" "image/jpeg,image/png,image/webp,audio/mpeg" "$BUCKET_MIMES"
 
 # The formats that must never be accepted, each named individually so a
 # regression says WHICH one came back.
@@ -2652,8 +2654,13 @@ fi
 # The postflight grades itself. Every row carries OK / ECHEC / INFO, so
 # the strongest possible assertion is simply that it reports no ECHEC
 # against a database built from these migrations.
-POSTFLIGHT_FAILURES=$($DB -t -A -f "$REPO_ROOT/supabase/checks/030_postflight.sql" 2>/dev/null | grep -c "ECHEC" || true)
-check "030_postflight.sql reports zero ECHEC against these migrations" "0" "$POSTFLIGHT_FAILURES"
+#
+# 07-MUSIQUE: the audit file is historical and never edited. Since the song's
+# MP3 type joined the bucket, its one line listing the three photo types is
+# the only ECHEC allowed, with this exact found value. Any other one fails.
+POSTFLIGHT_FAILURES=$($DB -t -A -f "$REPO_ROOT/supabase/checks/030_postflight.sql" 2>/dev/null | grep "ECHEC" || true)
+check "030_postflight.sql reports nothing but the song's MP3 type (07-MUSIQUE)" \
+  "A bis. limites bucket|allowed_mime_types = JPEG/PNG/WebP|image/jpeg,image/png,image/webp|image/jpeg,image/png,image/webp,audio/mpeg|ECHEC" "$POSTFLIGHT_FAILURES"
 
 # --- Mission 029B's own preflight/postflight, same doctrine -----------
 #
@@ -6745,6 +6752,9 @@ source "$REPO_ROOT/scripts/db/conflict-code-contract.sh"
 
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"
+
+echo "== 07-MUSIQUE: the song of a life (import, declaration, publication, moderation, reports, cleanup, purge, rollbacks) =="
+source "$REPO_ROOT/scripts/db/music-contract.sh"
 
 echo "== 09-Q: first publication mail and family digest (rhythm, unknown outcomes, races, exact rollbacks) =="
 source "$REPO_ROOT/scripts/db/family-mail-contract.sh"
