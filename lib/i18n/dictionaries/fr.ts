@@ -1009,7 +1009,7 @@ export const fr: Partial<Record<TranslationKey, string>> = {
   "account.errorAccountUnavailable": "Impossible de créer un compte avec cette adresse. Si vous avez déjà un compte, connectez-vous.",
   "account.errorCodeFormat": "Le code comporte 6 chiffres.",
   "account.errorCode": "Ce code est incorrect, expiré ou déjà utilisé. Vérifiez-le ou demandez un nouveau code.",
-  "account.errorRateLimited": "Trop de tentatives en peu de temps. Patientez une minute, puis réessayez.",
+  "account.errorRateLimited": "Trop de tentatives en peu de temps. Patientez un moment avant de réessayer.",
   "account.errorSessionExpired": "Votre code a expiré. Demandez un nouveau code pour choisir votre mot de passe.",
   "account.errorFailed": "L'opération n'a pas pu aboutir. Votre travail est conservé ; réessayez dans un instant.",
   "account.errorConnectionLost": "La connexion a été interrompue. Votre travail et votre adresse sont conservés ; par sécurité, saisissez de nouveau votre mot de passe ou votre code, puis réessayez.",

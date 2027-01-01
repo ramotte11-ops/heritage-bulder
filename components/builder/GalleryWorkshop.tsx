@@ -12,6 +12,7 @@ import type { ReservedUpload } from "@/lib/media/upload-lifecycle";
 import type { GalleryRetirement } from "@/lib/memorial/gallery-media";
 import type { GalleryStepThumbnails } from "@/lib/builder/guided-flow/resolve-gallery-step";
 import { useDraftRevisionCoordinator } from "@/lib/builder/draft-revision";
+import { ALBUM_LOT_REFRESH_AFTER_MS, ALBUM_LOT_SIZE, type AlbumLotLoader } from "@/lib/memorial/gallery/album-lot-types";
 import type {
   LocalGalleryPhotoSnapshot,
   LocalGalleryPort,
@@ -91,6 +92,14 @@ import styles from "./GalleryWorkshop.module.css";
  * sequential chain, so a phone never holds two full-size photographs
  * decoded at once; a photo that cannot be prepared gets its own human
  * error, never a silent upload of the original.
+ *
+ * ## Reading the register
+ *
+ * COR-07 — a photograph is downloaded when its row comes near the screen,
+ * never the whole register at once (500 photographs: about 93 MB at each
+ * opening). Its signed address lives five minutes: one that expired before
+ * being used is signed again with the rows that follow it, never the
+ * photographs already shown.
  */
 
 interface GalleryWorkshopCommonProps {
@@ -117,6 +126,8 @@ interface AuthenticatedGalleryWorkshopProps extends GalleryWorkshopCommonProps {
   retirePhoto: (mediaId: string) => Promise<MediaResult<GalleryRetirement>>;
   /** 10-B3-A — verifiable replacement intent (a full composition admits the replacement). */
   declareReplacement?: (mediaId: string) => Promise<MediaResult<{ declared: boolean }>>;
+  /** COR-07 — signs one lot again (the Preview Album's own loader), for the addresses that expired before use. */
+  loadLots?: AlbumLotLoader;
 }
 
 interface LocalGalleryWorkshopProps extends GalleryWorkshopCommonProps {
@@ -210,6 +221,10 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
   const focusTarget = useRef<Focus | null>(null);
   const controls = useRef(new Map<string, HTMLElement>());
   const localIds = useRef(0);
+  const shown = useRef(new Set<string>());
+  const unreadable = useRef(new Set<string>());
+  const renewedAt = useRef(new Map<string, number>());
+  const renewing = useRef(false);
 
   useEffect(() => {
     contentRef.current = content;
@@ -324,6 +339,37 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
     } finally {
       setCommitting(false);
     }
+  }
+
+  async function renewThumbnails(failedId: string) {
+    const loadLots = props.mode === "local" ? undefined : props.loadLots;
+    unreadable.current.add(failedId);
+    if (loadLots === undefined || renewing.current) return;
+    renewing.current = true;
+    while (unreadable.current.size > 0 && mountedRef.current) {
+      const [first] = unreadable.current;
+      const now = Date.now();
+      const lot = items
+        .slice(Math.max(0, items.findIndex(({ mediaId }) => mediaId === first)))
+        .map(({ mediaId }) => mediaId)
+        // A photograph that still fails with a fresh address is not asked for again.
+        .filter((id) => !shown.current.has(id) && now - (renewedAt.current.get(id) ?? 0) > ALBUM_LOT_REFRESH_AFTER_MS)
+        .slice(0, ALBUM_LOT_SIZE);
+      for (const id of [first, ...lot]) unreadable.current.delete(id);
+      if (!lot.includes(first)) continue;
+      for (const id of lot) renewedAt.current.set(id, now);
+      const result = await loadLots(lot).catch(() => null);
+      if (result?.status !== "ok" || !mountedRef.current) continue;
+      setThumbnails((current) => {
+        const next = { ...current };
+        for (const { mediaId, src, variantSrc } of result.items) {
+          const known = current[mediaId];
+          if (known?.kind === "url" && !known.url.startsWith("blob:")) next[mediaId] = { kind: "url", url: variantSrc ?? src };
+        }
+        return next;
+      });
+    }
+    renewing.current = false;
   }
 
   function updatePending(localId: string, patch: Partial<PendingUpload>) {
@@ -558,6 +604,8 @@ export function GalleryWorkshop(props: GalleryWorkshopProps) {
               }}
               onCancelRemove={() => setConfirming(null)}
               onConfirmRemove={handleConfirmRemove}
+              onShown={(mediaId) => shown.current.add(mediaId)}
+              onUnreadable={renewThumbnails}
             />
           ))}
         </ol>
@@ -649,6 +697,8 @@ interface GalleryRegisterRowProps {
   onAskRemove: (mediaId: string) => void;
   onCancelRemove: () => void;
   onConfirmRemove: (mediaId: string, index: number) => void;
+  onShown: (mediaId: string) => void;
+  onUnreadable: (mediaId: string) => void;
 }
 
 function GalleryRegisterRow({
@@ -671,6 +721,8 @@ function GalleryRegisterRow({
   onAskRemove,
   onCancelRemove,
   onConfirmRemove,
+  onShown,
+  onUnreadable,
 }: GalleryRegisterRowProps) {
   // The field shows exactly what the family typed; the draft stores its normalized form. No jump after autosave.
   const [draft, setDraft] = useState(caption ?? "");
@@ -704,7 +756,15 @@ function GalleryRegisterRow({
         {thumbnail?.kind === "blob" && <LocalBlobImage blob={thumbnail.blob} alt={itemLabel} className={styles.thumbnailImage} />}
         {thumbnail?.kind === "url" && (
           // A short-lived signed or freshly prepared blob: URL, never persisted; shown whole (contain), never cropped.
-          <ArrivingImage src={thumbnail.url} alt={itemLabel} className={styles.thumbnailImage} />
+          <ArrivingImage
+            src={thumbnail.url}
+            alt={itemLabel}
+            className={styles.thumbnailImage}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => onShown(mediaId)}
+            onError={() => onUnreadable(mediaId)}
+          />
         )}
       </span>
 

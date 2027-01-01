@@ -1022,7 +1022,7 @@ export const en: Record<TranslationKey, string> = {
   "account.errorAccountUnavailable": "An account cannot be created with this address. If you already have an account, please sign in.",
   "account.errorCodeFormat": "The code has 6 digits.",
   "account.errorCode": "This code is incorrect, expired or already used. Check it or request a new code.",
-  "account.errorRateLimited": "Too many attempts in a short time. Please wait a minute, then try again.",
+  "account.errorRateLimited": "Too many attempts in a short time. Please wait a while before trying again.",
   "account.errorSessionExpired": "Your code has expired. Request a new code to choose your password.",
   "account.errorFailed": "This could not be completed. Your work is kept; please try again in a moment.",
   "account.errorConnectionLost": "The connection was interrupted. Your work and your address are kept; for your security, please enter your password or your code again, then retry.",

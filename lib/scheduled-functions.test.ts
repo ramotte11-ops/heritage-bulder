@@ -16,6 +16,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
  */
 const root = resolve(import.meta.dirname, "..");
 const functions = join(root, "netlify/functions");
+/** COR-07 — outside the published directory: nothing there is deployed, called nor billed. */
+const paused = join(root, "netlify/functions-en-pause");
 const run = promisify(execFile);
 let directory: string;
 
@@ -29,9 +31,9 @@ afterAll(async () => {
 });
 
 /** Built, then loaded and called by Node alone, as an unpublished deploy: nothing may run. */
-async function load(name: string) {
+async function load(folder: string, name: string) {
   const bundle = await rolldown({
-    input: join(functions, name), platform: "node", tsconfig: join(root, "tsconfig.json"),
+    input: join(folder, name), platform: "node", tsconfig: join(root, "tsconfig.json"),
     external: (id) => !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("@/") && !/^[A-Za-z]:/.test(id),
   });
   const file = join(directory, name.replace(/\.mts$/, ".mjs"));
@@ -45,14 +47,19 @@ async function load(name: string) {
 }
 
 describe("scheduled functions, as Netlify publishes them", async () => {
-  const names = (await readdir(functions)).filter((name) => name.endsWith(".mts")).sort();
+  const files = (await Promise.all([functions, paused].map(async (folder) =>
+    (await readdir(folder)).filter((name) => name.endsWith(".mts")).sort().map((name) => [name, folder] as const)))).flat();
 
-  it("are the four known ones: any other file there would be published too", async () => {
-    expect(await readdir(functions).then((all) => all.sort())).toEqual(["commerce-reconcile.mts", "family-mail.mts", "media-sweep.mts", "technical-watch.mts"]);
+  it("are the two active ones: any other file there would be published too", async () => {
+    expect(await readdir(functions).then((all) => all.sort())).toEqual(["commerce-reconcile.mts", "media-sweep.mts"]);
   });
 
-  it.each(names)("%s loads in Node alone, without Next.js, and stays inert outside production", async (name) => {
-    const { schedule, status, imports } = await load(name);
+  it("keep the two disabled services apart, ready to come back as they are", async () => {
+    expect(await readdir(paused).then((all) => all.sort())).toEqual(["LISEZMOI.md", "family-mail.mts", "technical-watch.mts"]);
+  });
+
+  it.each(files)("%s loads in Node alone, without Next.js, and stays inert outside production", async (name, folder) => {
+    const { schedule, status, imports } = await load(folder, name);
     expect(schedule).toMatch(/^[\d*,/]+ \* \* \* \*$/);
     expect(status).toBe(204);
     expect(imports.filter((id) => /^(next|react|react-dom)(\/|$)/.test(id))).toEqual([]);

@@ -2027,10 +2027,11 @@ PUBLIC_BUCKETS=$($DB -t -A -c "select count(*) from storage.buckets where public
 check "no public bucket exists at all" "0" "$PUBLIC_BUCKETS"
 
 # The ceiling Storage itself enforces, in bytes. Must equal
-# MAX_MEDIA_BYTES in config/media.ts (15 MiB) — config/media.test.ts
-# asserts the other direction, against this migration's text.
+# MAX_MEDIA_BYTES in config/media.ts (5 MiB since COR-02) —
+# config/media.test.ts asserts the other direction, against the text of
+# migration 20270102090000.
 BUCKET_LIMIT=$($DB -t -A -c "select file_size_limit from storage.buckets where id = 'memorial-media';")
-check "the bucket enforces a 15 MiB ceiling of its own" "15728640" "$BUCKET_LIMIT"
+check "the bucket enforces a 5 MiB ceiling of its own" "5242880" "$BUCKET_LIMIT"
 
 # The allowlist Storage applies to the declared content-type. A filter,
 # never proof — but it is the layer that refuses an unacceptable type
@@ -2652,7 +2653,8 @@ fi
 # The postflight grades itself. Every row carries OK / ECHEC / INFO, so
 # the strongest possible assertion is simply that it reports no ECHEC
 # against a database built from these migrations.
-POSTFLIGHT_FAILURES=$($DB -t -A -f "$REPO_ROOT/supabase/checks/030_postflight.sql" 2>/dev/null | grep -c "ECHEC" || true)
+# Read with the bucket as Mission 030 left it: COR-02 has lowered its ceiling since.
+POSTFLIGHT_FAILURES=$($DB -t -A -c "begin;" -c "update storage.buckets set file_size_limit = 15728640 where id = 'memorial-media';" -f "$REPO_ROOT/supabase/checks/030_postflight.sql" -c "rollback;" 2>/dev/null | grep -c "ECHEC" || true)
 check "030_postflight.sql reports zero ECHEC against these migrations" "0" "$POSTFLIGHT_FAILURES"
 
 # --- Mission 029B's own preflight/postflight, same doctrine -----------
@@ -6742,6 +6744,9 @@ source "$REPO_ROOT/scripts/db/cultural-gestures-contract.sh"
 
 echo "== QG-QUAL-01: conflict code =="
 source "$REPO_ROOT/scripts/db/conflict-code-contract.sh"
+
+echo "== COR-02/07: unfinished uploads, draft size, account requests (limits, races, existing data, rollbacks) =="
+source "$REPO_ROOT/scripts/db/bounded-resources-contract.sh"
 
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { OFFERING_KINDS } from "@/config/symbolic-offerings-v1-tokens";
 import type { Language } from "@/config/languages";
 import type { FamilyOfferingCounts, FamilyOfferingPage } from "@/lib/adapters/family-space-repository";

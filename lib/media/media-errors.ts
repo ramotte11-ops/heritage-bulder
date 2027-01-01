@@ -10,7 +10,7 @@
  * future interface will need to translate into a human sentence
  * (mission brief, section 19):
  *
- *     file_too_large      "Cette photo est trop lourde (max 15 Mo)."
+ *     file_too_large      "Cette photo est trop lourde."
  *     unsupported_format  "Formats acceptes : JPEG, PNG, WebP."
  *     invalid_file        "Ce fichier n'est pas une photo valide."
  *     upload_incomplete   "L'envoi a ete interrompu. Reessayez."

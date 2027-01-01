@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { useEffect, useRef, useState } from "react";
 import type { Language } from "@/config/languages";
 import type { CommerceStatusResult } from "@/lib/commerce/family/family-commerce-types";

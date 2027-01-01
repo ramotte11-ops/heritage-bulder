@@ -67,7 +67,7 @@ export function preparedFileMaxBytes(purpose: MediaPurpose): number {
  * Netlify's synchronous function payload ceiling is around 6 MB, below
  * a normal smartphone photograph, so routing uploads through our own
  * runtime would have made the hosting platform's limit into HERITAGE's
- * product limit. It also keeps a 15 MiB transfer off the request path
+ * product limit. It also keeps the transfer off the request path
  * entirely.
  *
  * What we give up by not seeing the bytes in flight is the ability to

@@ -40,6 +40,10 @@ const { proofs } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth/email-verification", () => ({ createEmailVerificationStore: () => proofs }));
 
+// COR-07 — the durable count (its own tests: lib/auth/request-limit.test.ts).
+const { takeAuthRequest } = vi.hoisted(() => ({ takeAuthRequest: vi.fn() }));
+vi.mock("@/lib/auth/request-limit", () => ({ takeAuthRequest }));
+
 const START: AccountFormState = { step: "signup" };
 const EMAIL = "famille@example.com";
 const GOOD_PASSWORD = "les lilas du jardin";
@@ -60,6 +64,7 @@ let errorLog: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   createServerSupabaseClient.mockReset();
+  takeAuthRequest.mockReset().mockResolvedValue(true);
   redirect.mockClear();
   errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -517,5 +522,65 @@ describe("signOut", () => {
 
     await expect(signOut()).rejects.toThrow("REDIRECT:/login");
     expect(redirect).toHaveBeenCalledWith("/login");
+  });
+});
+
+describe("accountAction — limites des demandes (COR-07)", () => {
+  const SESSION = { data: { user: { id: "user-1", email: EMAIL } }, error: null };
+  const CODE = { email: EMAIL, code: "123456" };
+  const CASES: [intent: string, kind: string, call: string, fields: Record<string, string>, address?: string][] = [
+    ["signup", "mail", "signUp", { email: EMAIL, password: GOOD_PASSWORD }],
+    ["resend_confirm", "mail", "resend", { email: EMAIL }],
+    ["forgot", "mail", "resetPasswordForEmail", { email: EMAIL }],
+    ["resend_reset", "mail", "resetPasswordForEmail", { email: EMAIL }],
+    ["verify_email_send", "mail", "signInWithOtp", { email: "une-autre@example.com" }],
+    ["signin", "attempt", "signInWithPassword", { email: EMAIL, password: GOOD_PASSWORD }],
+    ["change_email_send", "attempt", "signInWithPassword", { newEmail: "nouvelle@example.com", password: GOOD_PASSWORD }],
+    ["confirm", "attempt", "verifyOtp", CODE],
+    ["verify_reset", "attempt", "verifyOtp", CODE],
+    ["verify_email_check", "attempt", "verifyOtp", CODE],
+    ["change_email_check", "attempt", "verifyOtp", { newEmail: "nouvelle@example.com", code: "123456" }, "nouvelle@example.com"],
+  ];
+
+  it.each(CASES)("%s : limite atteinte, Supabase Auth n'est pas appelé et la famille est prévenue", async (intent, kind, call, fields, address = EMAIL) => {
+    const a = auth({ getUser: vi.fn().mockResolvedValue(SESSION), [call]: vi.fn() });
+    takeAuthRequest.mockResolvedValue(false);
+    const state = await accountAction(START, form({ intent, ...fields }));
+    expect(state.error).toBe("rate_limited");
+    expect(takeAuthRequest.mock.calls).toEqual([[kind, address]]);
+    expect(a[call]).not.toHaveBeenCalled();
+  });
+
+  it("changement d'adresse : le courriel est compté après le mot de passe", async () => {
+    const a = auth({
+      getUser: vi.fn().mockResolvedValue(SESSION),
+      signInWithPassword: vi.fn().mockResolvedValue({ data: { user: { id: "user-1" } }, error: null }),
+      updateUser: vi.fn(),
+    });
+    proofs.isAddressAvailable.mockResolvedValue(true);
+    takeAuthRequest.mockImplementation(async (kind: string) => kind === "attempt");
+    const state = await accountAction(START, form({ intent: "change_email_send", newEmail: "nouvelle@example.com", password: GOOD_PASSWORD }));
+    expect(state.error).toBe("rate_limited");
+    expect(takeAuthRequest.mock.calls).toEqual([["attempt", EMAIL], ["mail", EMAIL]]);
+    expect(a.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("adresse jamais confirmée : le code n'est pas renvoyé une fois la limite atteinte, l'écran du code s'ouvre", async () => {
+    const a = auth({
+      signInWithPassword: vi.fn().mockResolvedValue({ data: {}, error: { code: "email_not_confirmed", status: 400 } }),
+      resend: vi.fn(),
+    });
+    takeAuthRequest.mockImplementation(async (kind: string) => kind === "attempt");
+    const state = await accountAction(START, form({ intent: "signin", email: EMAIL, password: GOOD_PASSWORD }));
+    expect(state.step).toBe("confirm");
+    expect(a.resend).not.toHaveBeenCalled();
+  });
+
+  it("une saisie refusée n'use aucune demande", async () => {
+    auth({});
+    await accountAction(START, form({ intent: "signin", email: "sans-arobase", password: GOOD_PASSWORD }));
+    await accountAction(START, form({ intent: "signup", email: EMAIL, password: "court" }));
+    await accountAction(START, form({ intent: "confirm", email: EMAIL, code: "12" }));
+    expect(takeAuthRequest).not.toHaveBeenCalled();
   });
 });

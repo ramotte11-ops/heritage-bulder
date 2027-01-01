@@ -879,3 +879,69 @@ describe("10-B3-A — 500 photographs (Hero excluded), any offer, from the prepa
     expect(screen.queryByTestId("gallery-places")).toBeNull();
   });
 });
+
+describe("GalleryStep — a large register (COR-07)", () => {
+  const images = () => rows().map((li) => li.querySelector("img")!);
+  const fresh = (id: string) => `https://storage.test/fresh/${id}`;
+  const loader = () =>
+    vi.fn(async (ids: string[]) => ({
+      status: "ok" as const,
+      items: ids.map((id) => ({ mediaId: id, src: `${fresh(id)}/original`, variantSrc: id === m(3) ? null : fresh(id) })),
+    }));
+
+  it("lets each photograph wait for its row to come near the screen", () => {
+    render(<GalleryStep {...props({ content: contentWith(80), thumbnails: thumbsFor(80) })} />);
+    expect(images()).toHaveLength(80);
+    for (const image of images()) expect(image.getAttribute("loading")).toBe("lazy");
+  });
+
+  it("signs again one lot of the addresses that expired, never the photographs already shown", async () => {
+    const loadLots = loader();
+    render(<GalleryStep {...props({ content: contentWith(80), thumbnails: thumbsFor(80), loadLots })} />);
+    fireEvent.load(images()[0]);
+    fireEvent.load(images()[3]);
+    fireEvent.error(images()[1]);
+    fireEvent.error(images()[2]); // the same lot answers for it
+    await waitFor(() => expect(images()[1].getAttribute("src")).toBe(fresh(m(2))));
+    expect(images()[2].getAttribute("src")).toBe(`${fresh(m(3))}/original`);
+    expect(images()[0].getAttribute("src")).toBe(signed(m(1)));
+    expect(images()[3].getAttribute("src")).toBe(signed(m(4)));
+    expect(loadLots).toHaveBeenCalledTimes(1);
+    expect(loadLots.mock.calls[0][0]).toHaveLength(60);
+    expect(loadLots.mock.calls[0][0]).not.toContain(m(4));
+  });
+
+  it("does not insist on a photograph that fails with a fresh address, nor when the lot is refused", async () => {
+    const loadLots = vi.fn().mockRejectedValue(new Error("network down"));
+    render(<GalleryStep {...props({ content: contentWith(3), thumbnails: thumbsFor(3), loadLots })} />);
+    fireEvent.error(images()[0]);
+    await waitFor(() => expect(loadLots).toHaveBeenCalledTimes(1));
+    fireEvent.error(images()[0]);
+    fireEvent.error(images()[1]);
+    await Promise.resolve();
+    expect(loadLots).toHaveBeenCalledTimes(1);
+    expect(rows()).toHaveLength(3);
+  });
+});
+
+describe("GalleryStep — one save for each photograph added (COR-07)", () => {
+  it("does not save again what the addition has just stored", async () => {
+    let revision = 1;
+    const persist = vi.fn(async () => ({ status: "saved" as const, updatedAt: "2026-01-01T00:00:00.000Z", revision: (revision += 1) }));
+    const given = props({ persist });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(
+        <DraftRevisionProvider initialRevision={1} initialContent={given.content}>
+          <GalleryStep {...given} />
+        </DraftRevisionProvider>,
+      );
+      fireEvent.change(addInput(), { target: { files: [file("a.jpg")] } });
+      await waitFor(() => expect(rows()).toHaveLength(1));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(persist).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

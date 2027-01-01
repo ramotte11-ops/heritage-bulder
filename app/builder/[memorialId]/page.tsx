@@ -861,6 +861,7 @@ export default async function BuilderMemorialPage({
               finalizeUpload={finalizeGalleryPhotoUploadAction.bind(null, access.memorialId)}
               retirePhoto={retireGalleryPhotoAction.bind(null, access.memorialId)}
               declareReplacement={declareGalleryReplacementAction.bind(null, access.memorialId)}
+              loadLots={loadAlbumLots}
             />
           ),
           available: previewAvailable(content),

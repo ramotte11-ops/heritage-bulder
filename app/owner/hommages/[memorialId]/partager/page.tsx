@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { BackIcon } from "@/components/owner/FamilyIcons";
 import { FamilyShell } from "@/components/owner/FamilyShell";
 import styles from "@/components/owner/FamilySpace.module.css";
