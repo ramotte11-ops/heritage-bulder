@@ -4,6 +4,8 @@ import path from "node:path";
 import {
   ALLOWED_IMAGE_MIME_TYPES,
   CANONICAL_IMAGE_EXTENSION,
+  GALLERY_PREPARED_MAX_BYTES,
+  HERO_PREPARED_MAX_BYTES,
   MAX_MEDIA_BYTES,
   MEDIA_BUCKET,
   MEDIA_PURPOSES,
@@ -13,6 +15,7 @@ import {
   MEDIA_PENDING_TTL_MS,
   SIGNED_UPLOAD_PERMISSION_TTL_MS,
 } from "./media";
+import { PHOTO_INPUT_MAX_BYTES, PHOTO_PROFILES } from "./photo-profiles";
 
 /**
  * Mission 030 — the constants in config/media.ts and the SQL in the
@@ -32,6 +35,12 @@ const MIGRATION = readFileSync(
     "migrations",
     "20260909120000_media_storage.sql",
   ),
+  "utf8",
+);
+
+/** COR-02 — the migration that sets the bucket's present ceiling. */
+const BOUNDS = readFileSync(
+  path.resolve(import.meta.dirname, "..", "supabase", "migrations", "20270102090000_cor02_bounded_uploads_and_drafts.sql"),
   "utf8",
 );
 
@@ -98,24 +107,22 @@ describe("the image allowlist", () => {
 });
 
 describe("the size ceiling", () => {
-  it("is 15 MiB", () => {
-    expect(MAX_MEDIA_BYTES).toBe(15 * 1024 * 1024);
+  it("is 5 MiB", () => {
+    expect(MAX_MEDIA_BYTES).toBe(5 * 1024 * 1024);
   });
 
   it("is the same number the bucket enforces", () => {
     // The domain check and the Storage check must not disagree: a
     // bucket that accepts more than the domain is a hole; one that
     // accepts less is a bug that only appears on a real project.
-    expect(MIGRATION).toContain(`file_size_limit = ${MAX_MEDIA_BYTES}`);
+    expect(BOUNDS).toContain(`file_size_limit = ${MAX_MEDIA_BYTES}`);
   });
 
-  it("comfortably accepts a normal smartphone photograph", () => {
-    // A 48 MP phone JPEG lands around 5-9 MB.
-    expect(MAX_MEDIA_BYTES).toBeGreaterThan(10 * 1024 * 1024);
-  });
-
-  it("is not so large that it invites abuse", () => {
-    expect(MAX_MEDIA_BYTES).toBeLessThan(50 * 1024 * 1024);
+  it("accepts every prepared file, and the family's original never travels", () => {
+    expect(MAX_MEDIA_BYTES).toBeGreaterThan(HERO_PREPARED_MAX_BYTES);
+    expect(MAX_MEDIA_BYTES).toBeGreaterThan(GALLERY_PREPARED_MAX_BYTES);
+    for (const { targetMaxBytes } of Object.values(PHOTO_PROFILES)) expect(MAX_MEDIA_BYTES).toBeGreaterThan(5 * targetMaxBytes);
+    expect(PHOTO_INPUT_MAX_BYTES).toBe(40 * 1024 * 1024);
   });
 });
 

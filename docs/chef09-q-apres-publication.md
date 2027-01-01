@@ -13,7 +13,7 @@ réuni à `main` (`db950ec`) le 29 décembre 2026. Rien n'est appliqué, déploy
 | Remise en ligne | `components/owner/TributeVisibilityMenu.tsx` |
 | « Mes notifications » | `app/owner/notifications/` |
 | Page non accessible, publique et famille (FR, EN, ES) | `components/unavailable/`, `app/hommage/[slug]/not-found.tsx`, `app/owner/not-found.tsx` |
-| Courriels | `lib/mail/`, `netlify/functions/family-mail.mts` |
+| Courriels | `lib/mail/`, `netlify/functions-en-pause/family-mail.mts` (en pause : voir son `LISEZMOI.md`) |
 | Démarrer, arrêter les courriels | `supabase/operations/chef09_courriels_familles_{demarrer,arreter}.sql` |
 | Base | migrations `20261229090000` et `20261229100000` |
 
@@ -52,7 +52,7 @@ L'étape 4 compte : sans elle, le premier passage de la tâche ouvrirait le serv
 - **À ne pas confondre** : vider `HERITAGE_FAMILY_MAIL` arrête aussi, mais demande une publication, et la reprise
   rattrape alors jusqu'à 72 heures de confirmations et 14 jours d'attentions. Désactiver la clé d'API dans Brevo est
   réservé à un compte compromis : les alertes techniques s'arrêtent aussi.
-- **Tâche** : toutes les dix minutes, indépendante du commerce et des suppressions. Journal : des nombres seulement
+- **Tâche** (en pause depuis COR-07 ; la remettre en place **avant** de démarrer les courriels) : toutes les dix minutes, indépendante du commerce et des suppressions. Journal : des nombres seulement
   (`sent/refused/unknown`, ou `deferred`).
 - **Récapitulatifs** : entre 18 h et 22 h, heure de Paris ; hebdomadaires le dimanche, rattrapés jusqu'au mercredi.
 - **Quota** : 100 crédits restent toujours réservés aux codes de connexion (`SIGN_IN_RESERVE`). Crédits inconnus ou

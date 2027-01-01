@@ -39,7 +39,7 @@ Finalisation S2 (Chef 10) : lot s2f, garde de restauration, après le lot v1.
 Univers artistiques (Chef 13) et code de conflit (Chef 14) : lot c13, cinq
 migrations en UN SEUL fichier (tout ou rien), contrôles avant et après compris (`group_file`).
 
-Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f|c13]
+Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f|c13|mus|cor]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
   --lot   : un seul lot (par défaut : tous).
 """
@@ -291,6 +291,19 @@ MUS_STEPS = [
      [], (None, "chef07_music")),
 ]
 
+# COR-02/07 (Chef 15) — envois et brouillons bornés, demandes de connexion comptées.
+# Point de départ : TOUTES les migrations du dépôt antérieures à la première étape
+# (106 au 1er janvier 2027, musique comprise ; 108 si INFLUENCE-01 est intégrée avant).
+COR_STEPS = [
+    ("20270102090000", "cor02_bounded_uploads_and_drafts",
+     [("déclencheur", "media_guard_pending_uploads", "exists (select 1 from pg_trigger where tgname = 'media_guard_pending_uploads')"),
+      ("déclencheur", "memorial_drafts_zz_guard_size", "exists (select 1 from pg_trigger where tgname = 'memorial_drafts_zz_guard_size')")],
+     [], "cor02"),
+    ("20270102100000", "cor07_auth_request_limits",
+     [("fonction", "public.take_auth_request_v1(text,text,text)", "to_regprocedure('public.take_auth_request_v1(text,text,text)') is not null")],
+     [], "cor07"),
+]
+
 LOTS = {
     "m8": {"steps": M8_STEPS, "previous": "20261116100000", "base_count": 44, "folder": "m8-sql-editor"},
     "vid": {"steps": VID_STEPS, "previous": "20261122090000", "base_count": 49, "folder": "vid-sql-editor"},
@@ -302,6 +315,7 @@ LOTS = {
     "c13": {"steps": C13_STEPS, "previous": "20261226090000", "base_count": 97, "folder": "c13-sql-editor",
             "grouped": True},
     "mus": {"steps": MUS_STEPS, "previous": None, "base_count": None, "folder": "musique-sql-editor", "grouped": True},
+    "cor": {"steps": COR_STEPS, "previous": None, "base_count": None, "folder": "cor-sql-editor", "grouped": True},
 }
 LOT = "m8"
 STEPS = M8_STEPS
@@ -632,7 +646,7 @@ def reading_file() -> str:
         return "\n".join(l for l in text.split("\n") if not l.startswith("--")).strip().rstrip(";")
 
     last, total = STEPS[-1][0], BASE_COUNT + step_total()
-    music_rows = "" if LOT != "mus" else f"""
+    music_rows = "" if LOT not in ("mus", "cor") else f"""
   union all
   -- supabase/verifications/chef07_music_postflight.sql
   select '4. musique : ' || mu.bloc, mu.controle, mu.attendu, mu.constate, mu.verdict from (
@@ -644,6 +658,13 @@ def reading_file() -> str:
            and t.day = date_trunc('month', now() at time zone 'utc')::date), 0) || ' | ' || (select monthly_max from public.memorial_music_limits)
            || ' | ' || (select count(*) from public.memorial_published_snapshots where content ? 'music')
            || ' | ' || (select count(*) from public.memorial_music_moderation), 'INFO'"""
+    for stem in ("cor02", "cor07") if LOT == "cor" else ():
+        music_rows += f"""
+  union all
+  -- supabase/verifications/{stem}_postflight.sql
+  select '5. {stem} : ' || {stem}.bloc, {stem}.controle, {stem}.attendu, {stem}.constate, {stem}.verdict from (
+{textwrap.indent(body(f"{stem}_postflight.sql"), "    ")}
+  ) {stem}"""
     h = header("LECTURE DE RECETTE (LECTURE SEULE)", [
         "Ne modifie RIEN : une seule requête SELECT. À coller après chaque séance, sur",
         "la production comme sur la copie, et à transmettre en une capture ou en CSV.",
@@ -903,6 +924,12 @@ def info_rows() -> str:
                   "(select count(*) from public.memorial_published_snapshots where content ? 'music')"),
                  ("rangement memorial-media : types acceptés",
                   "select coalesce((select string_agg(x, ',' order by x) from storage.buckets b, unnest(b.allowed_mime_types) x where b.id = 'memorial-media'), 'tous')")]
+    elif LOT == "cor":
+        items = [("hommages | copies publiées | chansons rangées",
+                  "select (select count(*) from public.memorials) || ' | ' || (select count(*) from public.memorial_published_snapshots) || ' | ' || "
+                  "(select count(*) from public.memorial_music where status = 'ready')"),
+                 ("rangement memorial-media : plafond d'un fichier, types acceptés",
+                  "select file_size_limit || ' | ' || coalesce(array_to_string(allowed_mime_types, ','), 'tous') from storage.buckets where id = 'memorial-media'")]
     elif LOT == "m8":
         items = [("offrandes symboliques (nombre)", "select count(*)::text from public.symbolic_offerings"),
                  ("messages (nombre)", "select count(*)::text from public.messages"),

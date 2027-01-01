@@ -69,6 +69,8 @@ export function DraftRevisionProvider({
   const conflict = useRef(false);
   const adoption = useRef<HeroCropAdoption | null>(null);
   const commitTail = useRef<Promise<void>>(Promise.resolve());
+  /** COR-07 — what the last save of this tab stored, and the revision it gave. */
+  const stored = useRef<{ content: string; updatedAt: string; revision: number } | null>(null);
   const [conflictContent, setConflictContent] = useState<MemorialContent | null>(null);
   const [conflictDownloadValue, setConflictDownloadValue] = useState<unknown>(null);
 
@@ -128,7 +130,21 @@ export function DraftRevisionProvider({
       save: (content, transport) => {
         // Now, and again when its turn comes: the screen may have been left meanwhile.
         const own = current(content);
-        return commit(content, (expectedRevision) => transport(current(own), expectedRevision));
+        return commit(content, async (expectedRevision) => {
+          const sent = current(own);
+          const text = JSON.stringify(sent);
+          const last = stored.current;
+          // An explicit save is followed by the autosave of the very same
+          // content: already stored by this tab, and nothing written since.
+          if (last !== null && last.revision === expectedRevision && last.content === text) {
+            return { status: "saved", updatedAt: last.updatedAt, revision: last.revision };
+          }
+          const result = await transport(sent, expectedRevision);
+          if ("revision" in result && result.revision !== undefined) {
+            stored.current = { content: text, updatedAt: result.updatedAt, revision: result.revision };
+          }
+          return result;
+        });
       },
     }),
     [adoptHeroCrops, commit, conflictContent, conflictDownloadValue, current, initialContent, markConflict],

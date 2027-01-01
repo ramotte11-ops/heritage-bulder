@@ -1,5 +1,5 @@
 import type { TributeCardStage } from "@/lib/owner/load-tribute-stages";
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { changeTributeVisibilityAction } from "@/app/owner/visibility-actions";
 import { changeMemorialDeletionAction } from "@/app/owner/deletion-actions";
 import type { Language } from "@/config/languages";

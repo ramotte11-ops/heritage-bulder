@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import handler, { config } from "../../netlify/functions/technical-watch.mjs";
+import handler, { config } from "../../netlify/functions-en-pause/technical-watch.mjs";
 import { SERVICE_IDS, type Finding, type ServiceId } from "./services-health";
 import { composeAlertMail, readAlertMail, sendAlertMail, type AlertMailSetting } from "./technical-alert-mail";
 import { WATCH_INTERVAL_MINUTES, type WatchState } from "./technical-watch";

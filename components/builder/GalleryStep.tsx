@@ -8,6 +8,7 @@ import type { Media } from "@/types/media";
 import type { MediaResult } from "@/lib/media/media-errors";
 import type { ReservedUpload } from "@/lib/media/upload-lifecycle";
 import type { GalleryRetirement } from "@/lib/memorial/gallery-media";
+import type { AlbumLotLoader } from "@/lib/memorial/gallery/album-lot-types";
 import type { LocalGalleryEditorialItem, LocalGalleryPort } from "@/lib/media/local-photo";
 import type { GalleryStepThumbnails } from "@/lib/builder/guided-flow/resolve-gallery-step";
 import { translate } from "@/lib/i18n/translate";
@@ -44,6 +45,8 @@ export interface AuthenticatedGalleryStepProps extends GalleryStepCommonProps {
   retirePhoto: (mediaId: string) => Promise<MediaResult<GalleryRetirement>>;
   /** 10-B3-A — verifiable replacement intent (a full composition admits the replacement). */
   declareReplacement?: (mediaId: string) => Promise<MediaResult<{ declared: boolean }>>;
+  /** COR-07 — the Preview Album's loader: signs one lot of photographs again. */
+  loadLots?: AlbumLotLoader;
 }
 
 interface LocalGalleryStepProps extends GalleryStepCommonProps {
@@ -189,6 +192,7 @@ export function GalleryStep(props: GalleryStepProps) {
             finalizeUpload={props.finalizeUpload}
             retirePhoto={props.retirePhoto}
             declareReplacement={props.declareReplacement}
+            loadLots={props.loadLots}
           />
         )}
 

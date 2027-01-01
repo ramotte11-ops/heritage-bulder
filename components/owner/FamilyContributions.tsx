@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import type { Language } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
 import type { FamilyTribute } from "@/lib/owner/family-space";

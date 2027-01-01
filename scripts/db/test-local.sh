@@ -2027,10 +2027,11 @@ PUBLIC_BUCKETS=$($DB -t -A -c "select count(*) from storage.buckets where public
 check "no public bucket exists at all" "0" "$PUBLIC_BUCKETS"
 
 # The ceiling Storage itself enforces, in bytes. Must equal
-# MAX_MEDIA_BYTES in config/media.ts (15 MiB) — config/media.test.ts
-# asserts the other direction, against this migration's text.
+# MAX_MEDIA_BYTES in config/media.ts (5 MiB since COR-02) —
+# config/media.test.ts asserts the other direction, against the text of
+# migration 20270102090000.
 BUCKET_LIMIT=$($DB -t -A -c "select file_size_limit from storage.buckets where id = 'memorial-media';")
-check "the bucket enforces a 15 MiB ceiling of its own" "15728640" "$BUCKET_LIMIT"
+check "the bucket enforces a 5 MiB ceiling of its own" "5242880" "$BUCKET_LIMIT"
 
 # The allowlist Storage applies to the declared content-type. A filter,
 # never proof — but it is the layer that refuses an unacceptable type
@@ -2658,8 +2659,11 @@ fi
 # 07-MUSIQUE: the audit file is historical and never edited. Since the song's
 # MP3 type joined the bucket, its one line listing the three photo types is
 # the only ECHEC allowed, with this exact found value. Any other one fails.
-POSTFLIGHT_FAILURES=$($DB -t -A -f "$REPO_ROOT/supabase/checks/030_postflight.sql" 2>/dev/null | grep "ECHEC" || true)
-check "030_postflight.sql reports nothing but the song's MP3 type (07-MUSIQUE)" \
+#
+# COR-02: the bucket is read with the ceiling Mission 030 left (15 MiB), put
+# back inside a transaction that is rolled back; 5 MiB is checked further down.
+POSTFLIGHT_FAILURES=$($DB -t -A -c "begin;" -c "update storage.buckets set file_size_limit = 15728640 where id = 'memorial-media';" -f "$REPO_ROOT/supabase/checks/030_postflight.sql" -c "rollback;" 2>/dev/null | grep "ECHEC" || true)
+check "030_postflight.sql reports nothing but the song's MP3 type (07-MUSIQUE, COR-02)" \
   "A bis. limites bucket|allowed_mime_types = JPEG/PNG/WebP|image/jpeg,image/png,image/webp|image/jpeg,image/png,image/webp,audio/mpeg|ECHEC" "$POSTFLIGHT_FAILURES"
 
 # --- Mission 029B's own preflight/postflight, same doctrine -----------
@@ -6749,6 +6753,9 @@ source "$REPO_ROOT/scripts/db/cultural-gestures-contract.sh"
 
 echo "== QG-QUAL-01: conflict code =="
 source "$REPO_ROOT/scripts/db/conflict-code-contract.sh"
+
+echo "== COR-02/07: unfinished uploads, draft size, account requests (limits, races, existing data, rollbacks) =="
+source "$REPO_ROOT/scripts/db/bounded-resources-contract.sh"
 
 echo "== 14-T2: common Premium conversion (Stripe, gift and professional keys, historical keys), F1, races =="
 source "$REPO_ROOT/scripts/db/premium-conversion-contract.sh"

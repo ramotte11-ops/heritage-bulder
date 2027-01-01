@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import type { ReactNode } from "react";
 import { signOut } from "@/app/auth/actions";
 import { inter, playfairDisplay } from "@/components/builder/fonts";

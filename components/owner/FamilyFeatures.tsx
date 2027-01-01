@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { OFFERING_KINDS, type OfferingKind } from "@/config/symbolic-offerings-v1-tokens";
 import { specificGestureOf } from "@/config/symbolic-gestures";
 import type { Language } from "@/config/languages";
