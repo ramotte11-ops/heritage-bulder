@@ -71,6 +71,10 @@ export const MEMORIAL_CONTENT_EDIT_TARGETS = [
   // reste premium et sans rendu public (publication-policy.ts).
   "video.items",
   "guidedFlow.A16",
+  // 07-MUSIQUE : A17 « La chanson de sa vie » — la seule référence ; la base
+  // vérifie que la chanson est bien celle, déclarée, de cet hommage.
+  "music.trackId",
+  "guidedFlow.A17",
 ] as const;
 
 export type MemorialContentEditTarget = (typeof MEMORIAL_CONTENT_EDIT_TARGETS)[number];
@@ -168,7 +172,7 @@ export type MemorialEditDecision =
       mutation?: MemorialMutationClaim;
     };
 
-type ContentDomain = "hero" | "deathNotice" | "deathNoticePresence" | "ceremony" | "story" | "traditions" | "gallery" | "contributions" | "video";
+type ContentDomain = "hero" | "deathNotice" | "deathNoticePresence" | "ceremony" | "story" | "traditions" | "gallery" | "contributions" | "video" | "music";
 
 const CONTENT_DOMAIN: Readonly<Record<MemorialContentEditTarget, ContentDomain>> = {
   "hero.displayName": "hero",
@@ -220,6 +224,8 @@ const CONTENT_DOMAIN: Readonly<Record<MemorialContentEditTarget, ContentDomain>>
   "guidedFlow.A15": "contributions",
   "video.items": "video",
   "guidedFlow.A16": "video",
+  "music.trackId": "music",
+  "guidedFlow.A17": "music",
 };
 
 const contentTargets = new Set<string>(MEMORIAL_CONTENT_EDIT_TARGETS);

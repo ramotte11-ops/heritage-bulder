@@ -16,6 +16,8 @@ const DETAILS = {
   key_activated: ["new_memorial", "converted", "held"],
   // 12-C.4-B, supabase/migrations/20261225100000_chef12_technical_watch.sql
   alert: ["vigilance", "incident", "resolved", "stopped"],
+  // 07-MUSIQUE, supabase/migrations/20270101100000_chef07_music_notifications.sql
+  music_report: ["received"],
 } as const;
 
 export type NotificationKind = keyof typeof DETAILS;
@@ -52,7 +54,7 @@ export function unreadLabel(unread: number): string {
   return unread >= UNREAD_CAP ? `${UNREAD_CAP - 1}+` : String(unread);
 }
 
-const ID = /^(?:created|key|published|purchase|conversion|vigilance|incident|closed):[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const ID = /^(?:created|key|published|purchase|conversion|vigilance|incident|closed|music):[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export const isNotificationId = (value: unknown): value is string => typeof value === "string" && ID.test(value);

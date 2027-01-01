@@ -1,4 +1,5 @@
 import type { MemorialContent } from "@/types/memorial";
+import { reopenPostponedA17 } from "@/lib/builder/guided-flow/music-step";
 import type { GuestDraftPhotoReference, GuestDraftV3 } from "./guest-draft-v3";
 
 /**
@@ -107,8 +108,12 @@ export function buildTransferredContent(
   // carrying it made the server refuse the whole durable write. It stays
   // in the LOCAL draft (this is a copy); only the durable content drops it.
   delete content.welcome;
+  // 07-MUSIQUE — une chanson n'est jamais préparée avant le compte : le
+  // brouillon invité n'en porte pas, et n'en apporterait que la référence.
+  // L'étape remise à plus tard est proposée une fois l'hommage enregistré.
+  delete content.music;
 
-  return { ok: true, content: content as MemorialContent };
+  return { ok: true, content: reopenPostponedA17(content as MemorialContent) };
 }
 
 /**

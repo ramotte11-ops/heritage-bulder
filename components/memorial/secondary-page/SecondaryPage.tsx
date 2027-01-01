@@ -87,7 +87,8 @@ export function SecondaryPage({ tone, backLabel, onBack, backRef, anchor, data, 
     body.style.overflow = "hidden";
     if (scrollbar > 0) body.style.paddingRight = `${scrollbar}px`;
     html.setAttribute("data-secondary-page-open", "");
-    const inerted = [...body.children].filter((el) => el !== page && !el.hasAttribute("inert"));
+    // 07-MUSIQUE — la commande de la musique reste utilisable : on doit pouvoir la couper partout.
+    const inerted = [...body.children].filter((el) => el !== page && !el.hasAttribute("inert") && !el.hasAttribute("data-memorial-music-place"));
     for (const el of inerted) el.setAttribute("inert", "");
     page.scrollTop = 0;
     return () => {

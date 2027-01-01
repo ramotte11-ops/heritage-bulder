@@ -301,7 +301,7 @@ function completedDraft() {
   const flow = localContent(fixture.draft).guidedFlow;
   const updated = updateGuestDraftV3(fixture.draft, {
     now: "2026-10-26T10:12:00.000Z",
-    content: { ...fixture.draft.content, guidedFlow: { ...flow, A13: { status: "skipped" }, A15: { status: "skipped" }, A16: { status: "skipped" } } } as MemorialContent,
+    content: { ...fixture.draft.content, guidedFlow: { ...flow, A13: { status: "skipped" }, A15: { status: "skipped" }, A16: { status: "skipped" }, A17: { status: "skipped" } } } as MemorialContent,
   });
   if (!updated.ok) throw new Error(updated.reason);
   return { draft: updated.draft, asset: fixture.asset };

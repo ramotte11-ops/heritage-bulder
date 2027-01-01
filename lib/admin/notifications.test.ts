@@ -22,6 +22,12 @@ describe("notifications administratives : règles", () => {
     }
   });
 
+  it("07-MUSIQUE — lit une musique signalée", () => {
+    const report = { ...item, id: `music:${UUID}`, kind: "music_report", detail: "received" };
+    expect(parseNotificationPage({ ...page, items: [report] }).items[0]).toMatchObject({ nature: "music_report:received", subject: { memorialId: UUID } });
+    expect(isNotificationId(report.id)).toBe(true);
+  });
+
   it.each([
     ["rien", null],
     ["sans nombre de non lues", { ...page, unread: null }],

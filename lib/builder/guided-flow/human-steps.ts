@@ -59,6 +59,9 @@ export const STEP_IDS = [
   // proches (ordre produit : Offrandes → Contributions → Vidéo). Ajoutée en
   // fin de section : l'ordre des étapes existantes est inchangé.
   "A16",
+  // 07-MUSIQUE — A17 « La chanson de sa vie », facultative, après la vidéo.
+  // Ajoutée en fin de section : l'ordre des étapes existantes est inchangé.
+  "A17",
   // Tronc final commun
   "P01",
   "P04",
@@ -229,6 +232,7 @@ export const STEPS: readonly HumanStepDefinition[] = [
   { id: "A13", group: "announcement", required: false, skippable: true },
   { id: "A15", group: "announcement", required: false, skippable: true },
   { id: "A16", group: "announcement", required: false, skippable: true },
+  { id: "A17", group: "announcement", required: false, skippable: true },
 
   // --- Tronc final commun ---
   { id: "P01", group: "final", required: false, skippable: true },

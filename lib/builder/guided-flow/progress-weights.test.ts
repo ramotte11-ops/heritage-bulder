@@ -50,7 +50,7 @@ describe("UX-B — weighted progress", () => {
 
   it("reaches exactly 100 % once every step is treated", () => {
     const done = withFlow(fullAnnouncementWithTraditions(), {
-      A13: { status: "skipped" }, A15: { status: "skipped" }, A16: { status: "skipped" },
+      A13: { status: "skipped" }, A15: { status: "skipped" }, A16: { status: "skipped" }, A17: { status: "skipped" },
     });
     expect(progress(fullAnnouncementWithTraditions())).toBeLessThan(1);
     expect(progress(done)).toBe(1);

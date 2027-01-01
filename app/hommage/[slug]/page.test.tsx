@@ -52,6 +52,11 @@ vi.mock("@/components/memorial/assembly/MemorialAssembly", () => ({ MemorialAsse
 const { OwnerReturnLink } = vi.hoisted(() => ({ OwnerReturnLink: function OwnerReturnLink() { return null; } }));
 vi.mock("@/components/memorial/navigation/OwnerReturnLink", () => ({ OwnerReturnLink }));
 
+// 07-MUSIQUE — la commande de la musique et la lecture serveur de ses droits.
+const { MemorialMusic, readPublicSong } = vi.hoisted(() => ({ MemorialMusic: function MemorialMusic() { return null; }, readPublicSong: vi.fn() }));
+vi.mock("@/components/memorial/music/MemorialMusic", () => ({ MemorialMusic }));
+vi.mock("@/lib/memorial/music/server-songs", () => ({ readPublicSong }));
+
 // QG 016 — Offrandes symboliques : the public host and the page's Server Action.
 const { PublicOfferingsProvider } = vi.hoisted(() => ({
   PublicOfferingsProvider: function PublicOfferingsProvider() { return null; },
@@ -173,6 +178,36 @@ describe("/hommage/[slug]", () => {
 
     expect(ownerReturnOf(element)).toBeNull();
     expect(offeringsOf(element).type).toBe(PublicOfferingsProvider);
+  });
+
+  describe("07-MUSIQUE — « La chanson de sa vie » on the public page", () => {
+    const musicOf = (element: ReactElement) => (element.props as { children: (ReactElement<{ children: ReactElement[] }> | null)[] }).children[2];
+
+    it("no song in the published copy: nothing is read, nothing is added", async () => {
+      loadPublicMemorial.mockResolvedValue(ready());
+      expect(musicOf(await call("95bd2601eac8"))).toBeNull();
+      expect(readPublicSong).not.toHaveBeenCalled();
+    });
+
+    it("suspended, withdrawn, expired or unreadable: the tribute opens without any command", async () => {
+      loadPublicMemorial.mockResolvedValue({ ...ready(), hasSong: true });
+      readPublicSong.mockResolvedValueOnce(null);
+      const element = await call("95bd2601eac8");
+      expect(readPublicSong).toHaveBeenCalledWith({ fake: "service-role-client" }, "95bd2601eac8");
+      expect(musicOf(element)).toBeNull();
+      expect(offeringsOf(element).type).toBe(PublicOfferingsProvider);
+    });
+
+    it("heard: the browser gets one address of ours, never the file's, and the report link after the tribute", async () => {
+      loadPublicMemorial.mockResolvedValue({ ...ready(), hasSong: true });
+      readPublicSong.mockResolvedValueOnce({ id: "song-id", storagePath: "private/path/song.mp3" });
+      const element = await call("95bd2601eac8");
+      const [command, report] = musicOf(element)!.props.children;
+      expect(command.type).toBe(MemorialMusic);
+      expect(command.props).toEqual({ src: "/hommage/95bd2601eac8/musique", language: "fr", skinVariant: "dark" });
+      expect((report.props as { children: ReactElement<{ href: string }> }).children.props.href).toBe("/hommage/95bd2601eac8/musique/signaler");
+      expect(JSON.stringify([command.props, report.props])).not.toMatch(/private|song-id/);
+    });
   });
 
   describe("VID-08 — « Des instants pour se souvenir » on the public page", () => {

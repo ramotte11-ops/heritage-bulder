@@ -38,6 +38,10 @@ export const NOTIFICATION_TEXTS: Record<Exclude<NotificationNature, `alert:${str
     title: "Clé Premium utilisée, à vérifier",
     detail: "La clé est retenue et n’a pas donné le Premium. Consultez le dossier.",
   },
+  "music_report:received": {
+    title: "Musique signalée",
+    detail: "Un visiteur conteste la musique d’un hommage. L’hommage reste en ligne.",
+  },
 };
 
 const ALERT_TITLES: Record<Extract<NotificationNature, `alert:${string}`>, string> = {
@@ -60,7 +64,9 @@ export function viewOf({ nature, subject }: Pick<AdminNotification, "nature" | "
   if ("memorialId" in subject) {
     return {
       ...NOTIFICATION_TEXTS[nature as keyof typeof NOTIFICATION_TEXTS],
-      link: { href: `/admin?kind=memorialId&q=${subject.memorialId}#resultats`, label: "Voir le dossier" },
+      link: nature === "music_report:received"
+        ? { href: `/admin/musique?q=${subject.memorialId}`, label: "Voir la musique" }
+        : { href: `/admin?kind=memorialId&q=${subject.memorialId}#resultats`, label: "Voir le dossier" },
     };
   }
   const { name, contact } = SERVICES[subject.service];

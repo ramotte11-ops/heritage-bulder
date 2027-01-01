@@ -33,6 +33,15 @@ const links = [
   { href: "/admin/accueil", label: "Accueil", icon: <AdminPictogram name="home" /> },
   { href: "/admin/hommages", label: "Hommages", icon: <span className={styles.pictogram} aria-hidden="true">≡</span> },
   {
+    href: "/admin/musique",
+    label: "Musique",
+    icon: (
+      <svg className={styles.pictogram} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M9.5 17.5V6.5l9-2v11M9.5 17.5a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0M18.5 15.5a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0" />
+      </svg>
+    ),
+  },
+  {
     href: "/admin/cadeaux",
     label: "Cadeaux Premium",
     icon: (

@@ -92,6 +92,8 @@ describe("guest Builder import graph", () => {
       // VID-08 — hls.js, chargé seulement pour un flux HÉBERGÉ dans un navigateur
       // sans HLS natif. L'aperçu invité ne lit que des fichiers locaux : jamais atteint.
       "components/memorial/video/use-stream-playback.ts -> hls.js",
+      // 07-MUSIQUE — l'encodeur de la chanson, chargé seulement quand une chanson est choisie.
+      "lib/memorial/music/prepare-song.ts -> wasm-media-encoders",
     ]);
   });
 });

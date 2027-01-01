@@ -64,6 +64,14 @@ describe("Notifications administratives", () => {
     expect(markup).toContain(`avant=${encodeURIComponent(AT)}&amp;ref=${encodeURIComponent(item(2).id)}`);
   });
 
+  it("07-MUSIQUE — une musique signalée mène à la musique de cet hommage", async () => {
+    mocks.loadNotifications.mockResolvedValue(ready({ items: [item(1, "music_report:received")], unread: 1 }));
+    const markup = renderToStaticMarkup(await NotificationList({ criteria: ALL }));
+    expect(markup).toContain("Musique signalée");
+    expect(markup).toContain(`href="/admin/musique?q=${uuid(1)}"`);
+    expect(markup).toContain("L’hommage reste en ligne.");
+  });
+
   it("ne parle d’encaissement que pour un achat", () => {
     for (const [nature, { title, detail }] of Object.entries(NOTIFICATION_TEXTS)) {
       const purchase = nature.startsWith("purchase:");

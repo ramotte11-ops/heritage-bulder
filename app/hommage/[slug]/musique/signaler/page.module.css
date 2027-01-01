@@ -1,0 +1,87 @@
+/* 07-MUSIQUE — « Signaler la musique ». Rôles et composants du Design System 13-A. */
+.page {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 1.25rem;
+  min-height: 100dvh;
+  padding: 2.5rem 1.25rem 3rem;
+  background: var(--heritage-surface-page);
+  color: var(--heritage-text-primary);
+  font-family: var(--heritage-font-family-sans);
+}
+
+.page > * {
+  width: min(100%, 34rem);
+}
+
+.brand {
+  display: flex;
+  justify-content: center;
+}
+
+.title {
+  composes: title from "../../../../../components/builder/ui.module.css";
+}
+
+.text {
+  composes: subtitle from "../../../../../components/builder/ui.module.css";
+}
+
+.error {
+  composes: error from "../../../../../components/builder/ui.module.css";
+}
+
+.form {
+  composes: form from "../../../../../components/builder/ui.module.css";
+}
+
+.fieldset {
+  composes: fieldset from "../../../../../components/builder/ui.module.css";
+}
+
+.field {
+  composes: field from "../../../../../components/builder/ui.module.css";
+}
+
+.label {
+  composes: label from "../../../../../components/builder/ui.module.css";
+}
+
+.input {
+  composes: input from "../../../../../components/builder/ui.module.css";
+}
+
+.textarea {
+  composes: textarea from "../../../../../components/builder/ui.module.css";
+}
+
+.submit {
+  composes: button from "../../../../../components/builder/PrimaryButton.module.css";
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding-block: 0.6rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.1rem 0 0;
+  accent-color: currentColor;
+}
+
+.back {
+  composes: link from "../../../../../components/builder/ui.module.css";
+}
+
+.page > .back {
+  width: auto;
+}

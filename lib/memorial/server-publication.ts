@@ -12,6 +12,8 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-cli
 import { createEmailVerificationStore } from "@/lib/auth/email-verification";
 import { premiumJournalGate } from "@/lib/premium-journal/runtime";
 import { journalPublicationTerm } from "@/lib/premium-journal/wiring";
+import type { MemorialContent } from "@/types/memorial";
+import { readPublicationSong } from "./music/server-songs";
 import { supabasePremiumReadModel } from "@/lib/premium-journal/supabase-read-model";
 import {
   publishMemorial,
@@ -97,6 +99,8 @@ export async function authorizeAndPublishFromPreview(
     resolveMedia: MediaResolver;
     /** QG 004-B — HERITAGE's proof of the owner's current address. */
     isOwnerEmailVerified?: (ownerId: string) => Promise<boolean>;
+    /** 07-MUSIQUE — the draft's song, confirmed usable by the database. */
+    readPublicationSong?: (scope: { memorialId: string; ownerId: string; draft: MemorialContent }) => Promise<{ id: string | null }>;
   },
   actor: HeritageActor,
   input: { memorialId: string; expectedRevision: number; expectedDigest: string; gallerySelection?: unknown },
@@ -110,8 +114,13 @@ export async function authorizeAndPublishFromPreview(
     input.memorialId,
   );
   if (access.status !== "granted") return { ok: false, code: "not_found_or_forbidden" };
+  const { memorialId, ownerId } = access;
+  const readSong = deps.readPublicationSong;
   return publishFromPreview(
-    { repository: deps.publicationRepository, resolveMedia: deps.resolveMedia, isOwnerEmailVerified: deps.isOwnerEmailVerified },
+    {
+      repository: deps.publicationRepository, resolveMedia: deps.resolveMedia, isOwnerEmailVerified: deps.isOwnerEmailVerified,
+      publishableSong: readSong && (async (draft) => (await readSong({ memorialId, ownerId, draft })).id),
+    },
     {
       memorialId: access.memorialId,
       ownerId: access.ownerId,
@@ -143,6 +152,7 @@ export async function publishFromPreviewForCurrentOwner(
       // never an authorization — the transactional commit decides.
       resolveMedia: createOwnerDraftBatchResolver(mediaEngine, actor, memorialId),
       isOwnerEmailVerified: (ownerId) => createEmailVerificationStore().isOwnerVerified(ownerId),
+      readPublicationSong: (scope) => readPublicationSong(createServiceRoleSupabaseClient, scope),
     },
     actor,
     { memorialId, expectedRevision, expectedDigest, gallerySelection },

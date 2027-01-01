@@ -6,6 +6,7 @@ import { inspectGallery } from "@/lib/memorial/gallery-content";
 import { readHero } from "@/lib/memorial/hero";
 import { inspectLegacy } from "@/lib/memorial/legacy";
 import { inspectLovedThings } from "@/lib/memorial/loved-things";
+import { readSongReference } from "@/lib/memorial/music/song-content";
 import { inspectPersonWords } from "@/lib/memorial/person-words";
 import { inspectTraditions } from "@/lib/memorial/traditions";
 import { inspectVideoContent } from "@/lib/memorial/video/video-content";
@@ -70,6 +71,7 @@ const HOLDS: Partial<Record<JourneyScreenId, (content: MemorialContent) => boole
     const read = inspectVideoContent(c);
     return read.status === "corrupted" || read.items.length > 0;
   },
+  music: (c) => readSongReference(c) !== null,
 };
 
 export function resolveStepStates(

@@ -32,6 +32,7 @@ import { TraditionsStep } from "@/components/builder/TraditionsStep";
 import { PersonSheetStep } from "@/components/builder/PersonSheetStep";
 import { ContributionsStep } from "@/components/builder/ContributionsStep";
 import { VideoStep } from "@/components/builder/VideoStep";
+import { MusicStep } from "@/components/builder/MusicStep";
 import { GuestGalleryStepAdapter } from "@/components/builder/guest/GuestGalleryStepAdapter";
 import { GuestJourneyProvider, type GuestJourneyMoves } from "@/components/builder/guest/GuestJourneyProvider";
 import {
@@ -811,6 +812,9 @@ export function GuestBuilderRuntime({
         // VID-06 — A16 : titres, durées et ordre dans le brouillon local ; les
         // fichiers restent dans la mémoire de la page, jamais envoyés.
         return <VideoStep language={draft.language!} content={draft.content} skin={guestDraftSkin(draft)} artisticUniverse={draft.artisticUniverse} persist={persist} progress={guestHeroStepProgress(draft)} />;
+      case "music":
+        // 07-MUSIQUE — A17 : la chanson se choisit une fois l'hommage enregistré.
+        return <MusicStep language={draft.language!} content={draft.content} persist={persist} progress={guestHeroStepProgress(draft)} />;
       default:
         // Every built step is behind the family: the existing pause, with
         // « Mon parcours » and « Voir l'aperçu » (QG 005-B). Account and

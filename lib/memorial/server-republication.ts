@@ -7,6 +7,7 @@ import { canPublishCollection } from "./collection-access";
 import { planRepublication, type RepublicationBasis } from "./republication";
 import type { PublishFromPreviewOutcome } from "./publication-preview-types";
 import { readMuxHostingConfig } from "./video/hosting/mux-config";
+import { readPublicationSong } from "./music/server-songs";
 
 export async function readRepublicationBasis(
   client: Pick<SupabaseClient, "rpc">,
@@ -44,7 +45,8 @@ export async function republishForOwner(
     return "access_refused";
   }
   if (basis.revision !== input.revision) return "preview_outdated";
-  const plan = planRepublication(basis, input.gallerySelection, videoPlaybackAvailable);
+  const { id: songId } = await readPublicationSong(() => client, { ...input, draft: basis.draft });
+  const plan = planRepublication(basis, input.gallerySelection, videoPlaybackAvailable, songId);
   if (plan?.state === "waitingForVideo" || plan?.state === "videoUnavailable") return "preview_outdated";
   if (plan?.state !== "ready" || plan.digest !== input.digest) return "preview_outdated";
 
@@ -55,7 +57,8 @@ export async function republishForOwner(
     p_content: plan.content,
     p_video_versions: plan.videoVersions,
   });
-  if (isConflictCode(error?.code)) return "preview_outdated";
+  // HD420 : la chanson a été retirée entre l'aperçu et la confirmation.
+  if (isConflictCode(error?.code) || error?.code === "HD420") return "preview_outdated";
   if (error?.code === "HV403") return "email_unverified";
   if (error?.code === "42501") return "access_refused";
   if (error?.code === "23514" && error.message === "memorial republication window closed") return "republication_closed";

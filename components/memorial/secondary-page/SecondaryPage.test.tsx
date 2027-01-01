@@ -33,6 +33,16 @@ describe("SecondaryPage", () => {
     expect(page.hasAttribute("inert")).toBe(false);
   });
 
+  it("07-MUSIQUE — la commande de la musique reste utilisable au-dessus de la page", () => {
+    const place = document.createElement("div");
+    place.setAttribute("data-memorial-music-place", "");
+    document.body.prepend(place);
+    const { rerender } = render(<Host open />);
+    expect(place.hasAttribute("inert")).toBe(false);
+    rerender(<Host open={false} />);
+    place.remove();
+  });
+
   it("« Retour à l'hommage » est un vrai bouton, visible au-dessus du contenu, sans bande", () => {
     const onBack = vi.fn();
     render(<Host open onBack={onBack} />);
