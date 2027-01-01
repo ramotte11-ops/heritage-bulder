@@ -1,25 +1,56 @@
 /*
- * 07-MUSIQUE — la commande de la musique : hors du flux, au coin bas de fin,
- * dans la même matière que le retour de la famille (OwnerReturnLink). Au-dessus
- * de la page secondaire (2147482000), sous la Visionneuse (2147483000).
+ * 07-MUSIQUE — la commande de la musique : hors du flux, en haut à droite
+ * (arbitrage PO), dans la même matière que le retour de la famille
+ * (OwnerReturnLink, en haut à gauche). Au-dessus de la page secondaire
+ * (2147482000), sous la Visionneuse (2147483000).
+ *
+ * `.command` est la zone tactile (48 px), transparente ; `.face` est ce qui se
+ * voit (36 px) : confortable au doigt, léger devant l'hommage.
  */
+.root {
+  --face: rgba(248, 245, 238, 0.84);
+  --face-hover: rgba(255, 253, 248, 0.97);
+  --ink: #443a2f;
+  --edge: rgba(88, 75, 59, 0.38);
+  /* Un symbole de l'univers occupe-t-il ce coin ? La commande se pose dessous. */
+  --clear: 0px;
+}
+
+.root[data-variant="dark"] {
+  --face: rgba(27, 25, 23, 0.78);
+  --face-hover: rgba(37, 34, 31, 0.94);
+  --ink: #f1e7d7;
+  --edge: rgba(230, 214, 189, 0.38);
+}
+
+/* L'étoile sculptée de l'univers juif n'est jamais recouverte : elle grandit
+   avec l'écran, dans chacune des deux compositions du HERO. */
+.root[data-identity="intemporel-juif"] {
+  --clear: 16.6vw;
+}
+
+@media (min-width: 1024px) {
+  .root[data-identity="intemporel-juif"] {
+    --clear: min(9vw, 9.5rem);
+  }
+}
+
 .command {
   position: fixed;
   z-index: 2147482500;
-  inset-block-end: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
-  inset-inline-end: calc(env(safe-area-inset-right, 0px) + 0.75rem);
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 0.375rem + var(--below, 0px) + var(--clear));
+  inset-inline-end: calc(env(safe-area-inset-right, 0px) + 0.375rem);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-width: 2.75rem;
-  height: 2.75rem;
+  min-width: 3rem;
+  height: 3rem;
   margin: 0;
-  padding: 0 0.7rem;
-  border: 1px solid rgba(88, 75, 59, 0.34);
-  border-radius: 999px;
-  background: rgba(248, 245, 238, 0.82);
-  color: #443a2f;
+  padding: 0 0.375rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 0.78rem;
   font-weight: 600;
@@ -27,8 +58,6 @@
   letter-spacing: 0.015em;
   white-space: nowrap;
   cursor: pointer;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -36,25 +65,82 @@
   display: none;
 }
 
-.root[data-variant="dark"] .command {
-  border-color: rgba(230, 214, 189, 0.34);
-  background: rgba(27, 25, 23, 0.78);
-  color: #f1e7d7;
+/* Prévisualisation privée : devant l'hommage et le voile de l'invitation à
+   publier (1040), derrière la fenêtre de publication (1041, plus loin dans la
+   page) ; devant une page secondaire, comme chez le visiteur. */
+.root[data-preview] .command {
+  z-index: 1041;
 }
 
-.note {
+:global(html[data-secondary-page-open]) .root[data-preview] .command {
+  --below: 0px;
+  z-index: 2147482500;
+}
+
+.face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  /* 19 + 14 + 2 : repliée, un rond parfait. */
+  padding: 0 0.4375rem;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--face);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+/* Elle attend le visiteur : encre et papier s'inversent, on la voit d'emblée. */
+.root[data-memorial-music="waiting"] .face {
+  --face: #443a2f;
+  --face-hover: #2f2820;
+  --edge: rgba(248, 245, 238, 0.55);
+  color: #fbf7ef;
+}
+
+.root[data-variant="dark"][data-memorial-music="waiting"] .face {
+  --face: #f1e7d7;
+  --face-hover: #fffaf0;
+  --edge: rgba(27, 25, 23, 0.45);
+  color: #2b2520;
+}
+
+.speaker {
   flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.1875rem;
+  height: 1.1875rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-/* Le nom de la commande : dit tant que la chanson attend, puis replié. Jamais
-   sous 1024 px, où il couvrirait un nom, une date ou un titre de l'hommage. */
+.cone {
+  fill: currentColor;
+}
+
+/* Demandée, pas encore entendue : les ondes cherchent. */
+.root[data-memorial-music="starting"] .waves {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-memorial-music="starting"] .waves {
+    animation: seek 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes seek {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.85; }
+}
+
+/* L'invitation, une fois par visite, tant que la chanson attend. */
 .words {
   max-width: 0;
   overflow: hidden;
@@ -64,58 +150,58 @@
   transition: max-width 260ms ease, opacity 200ms ease, margin 260ms ease;
 }
 
-@media (min-width: 1024px) {
+.command[data-spoken] .words {
+  max-width: 12rem;
+  margin-inline: 0.3rem 0.2rem;
+  opacity: 1;
+}
+
+/* Sur un écran étroit elle côtoie le portrait : elle se replie d'elle-même. */
+@media (max-width: 1023.98px) {
   .command[data-spoken] .words {
-    max-width: 12rem;
-    margin-inline: 0.45rem 0.2rem;
-    opacity: 1;
+    animation: fold 400ms ease 9s forwards;
   }
 }
 
-/* Là, la note seule se signale par un halo, deux fois, puis reste immobile. */
-@media (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) {
-  .command[data-spoken]::after {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    border: 2px solid currentColor;
+/* Trop étroit pour une phrase : le haut-parleur seul. */
+@media (max-width: 21.99rem) {
+  .command[data-spoken] .words {
+    max-width: 0;
+    margin-inline: 0;
     opacity: 0;
-    pointer-events: none;
-    animation: halo 2.2s ease-out 1.2s 2;
+    animation: none;
   }
 }
 
-@keyframes halo {
-  from { opacity: 0.55; transform: scale(1); }
-  to { opacity: 0; transform: scale(1.5); }
+@keyframes fold {
+  to { max-width: 0; margin-inline: 0; opacity: 0; }
 }
 
 @media (hover: hover) {
-  .command:hover {
-    border-color: rgba(88, 75, 59, 0.72);
-    background: rgba(255, 253, 248, 0.97);
-  }
-
-  .root[data-variant="dark"] .command:hover {
-    border-color: rgba(241, 231, 215, 0.7);
-    background: rgba(37, 34, 31, 0.94);
+  .command:hover .face {
+    background: var(--face-hover);
   }
 }
 
 .command:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+  outline: none;
+}
+
+.command:focus-visible .face {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--face-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .face,
   .words {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
-  .command {
+  .face {
     border-color: ButtonText;
   }
 }

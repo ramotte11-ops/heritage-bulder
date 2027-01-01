@@ -845,6 +845,7 @@ export const TRANSLATION_KEYS = [
   "publish.privateMusicDetail",
   "memorialMusic.play",
   "memorialMusic.stop",
+  "memorialMusic.resume",
   "memorialMusic.report",
   "musicReport.title",
   "musicReport.intro",

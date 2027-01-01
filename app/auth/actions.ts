@@ -8,6 +8,7 @@ import { isAcceptableNewEmail, isValidEmail } from "@/lib/auth/validate-email";
 import { sanitizeReturnPath } from "@/lib/auth/return-path";
 import { checkPassword, type PasswordProblem } from "@/lib/auth/password-policy";
 import { createEmailVerificationStore } from "@/lib/auth/email-verification";
+import { takeAuthRequest } from "@/lib/auth/request-limit";
 import {
   ACCOUNT_CODE_PATTERN,
   type AccountFailure,
@@ -40,8 +41,10 @@ import {
  * - passwords and codes are never logged (only Supabase's error code and
  *   HTTP status are), nor returned to the page;
  * - `next` is re-sanitized on every call (lib/auth/return-path.ts);
- * - expiry, single use and attempt/e-mail limits are Supabase Auth's own,
- *   surfaced as `rate_limited` / `invalid_or_expired_code`.
+ * - expiry and single use are Supabase Auth's own (`invalid_or_expired_code`);
+ * - attempts and e-mails are counted by HERITAGE first, per address and per
+ *   connection (lib/auth/request-limit.ts), then by Supabase Auth: both are
+ *   surfaced as `rate_limited`.
  */
 
 interface AuthErrorLike {
@@ -123,6 +126,7 @@ async function signUp(supabase: SupabaseClient, f: Fields): Promise<Outcome> {
   if (f.emailConfirm.toLowerCase() !== f.email.toLowerCase()) return fail("emails_differ");
   const problem = checkPassword(f.password, f.email);
   if (problem) return fail(PASSWORD_PROBLEM[problem]);
+  if (!(await takeAuthRequest("mail", f.email))) return fail("rate_limited");
 
   const { data, error } = await supabase.auth.signUp({
     email: f.email,
@@ -151,6 +155,7 @@ async function confirm(supabase: SupabaseClient, f: Fields): Promise<Outcome> {
   const fail = (error: AccountFailure): AccountFormState => ({ step: "confirm", email: f.email, error });
   if (!isValidEmail(f.email)) return fail("invalid_email");
   if (!ACCOUNT_CODE_PATTERN.test(f.code)) return fail("invalid_code_format");
+  if (!(await takeAuthRequest("attempt", f.email))) return fail("rate_limited");
   const { error } = await supabase.auth.verifyOtp({ email: f.email, token: f.code, type: "email" });
   if (error) {
     logAuthFailure("confirmation", error);
@@ -161,6 +166,7 @@ async function confirm(supabase: SupabaseClient, f: Fields): Promise<Outcome> {
 
 async function resendConfirm(supabase: SupabaseClient, f: Fields): Promise<Outcome> {
   if (!isValidEmail(f.email)) return { step: "confirm", email: f.email, error: "invalid_email" };
+  if (!(await takeAuthRequest("mail", f.email))) return { step: "confirm", email: f.email, error: "rate_limited" };
   const { error } = await supabase.auth.resend({
     type: "signup",
     email: f.email,
@@ -177,6 +183,7 @@ async function signIn(supabase: SupabaseClient, f: Fields): Promise<Outcome> {
   const fail = (error: AccountFailure): AccountFormState => ({ step: "signin", email: f.email, error });
   if (!isValidEmail(f.email)) return fail("invalid_email");
   if (f.password.length === 0) return fail("missing_password");
+  if (!(await takeAuthRequest("attempt", f.email))) return fail("rate_limited");
 
   const { error } = await supabase.auth.signInWithPassword({ email: f.email, password: f.password });
   if (!error) return { redirectTo: f.next };
@@ -185,12 +192,14 @@ async function signIn(supabase: SupabaseClient, f: Fields): Promise<Outcome> {
   if (error.code === "email_not_confirmed") {
     // Right password, address never confirmed: send a fresh code and move
     // to the code step (only reachable with the correct password).
-    const resent = await supabase.auth.resend({
-      type: "signup",
-      email: f.email,
-      options: { emailRedirectTo: await confirmationRedirect(f.next) },
-    });
-    if (resent.error) logAuthFailure("confirmation resend", resent.error);
+    if (await takeAuthRequest("mail", f.email)) {
+      const resent = await supabase.auth.resend({
+        type: "signup",
+        email: f.email,
+        options: { emailRedirectTo: await confirmationRedirect(f.next) },
+      });
+      if (resent.error) logAuthFailure("confirmation resend", resent.error);
+    }
     return { step: "confirm", email: f.email, notice: "not_confirmed", sentAt: Date.now() };
   }
   // invalid_credentials and anything else: one neutral message.
@@ -199,6 +208,8 @@ async function signIn(supabase: SupabaseClient, f: Fields): Promise<Outcome> {
 
 async function forgot(supabase: SupabaseClient, f: Fields): Promise<Outcome> {
   if (!isValidEmail(f.email)) return { step: "forgot", email: f.email, error: "invalid_email" };
+  // Same refusal whether or not an account exists for this address.
+  if (!(await takeAuthRequest("mail", f.email))) return { step: "forgot", email: f.email, error: "rate_limited" };
   const { error } = await supabase.auth.resetPasswordForEmail(f.email, {
     redirectTo: await confirmationRedirect(f.next),
   });
@@ -222,6 +233,7 @@ async function verifyReset(supabase: SupabaseClient, f: Fields): Promise<Outcome
   const fail = (error: AccountFailure): AccountFormState => ({ step: "reset_code", email: f.email, error });
   if (!isValidEmail(f.email)) return fail("invalid_email");
   if (!ACCOUNT_CODE_PATTERN.test(f.code)) return fail("invalid_code_format");
+  if (!(await takeAuthRequest("attempt", f.email))) return fail("rate_limited");
   const { data, error } = await supabase.auth.verifyOtp({ email: f.email, token: f.code, type: "recovery" });
   if (error || !data?.user) {
     if (error) logAuthFailure("password reset code", error);
@@ -280,6 +292,7 @@ async function verifyEmailSend(supabase: SupabaseClient): Promise<Outcome> {
   const { data } = await supabase.auth.getUser();
   const user = data.user;
   if (!user?.email) return { step: "verify_email", error: "signed_out" };
+  if (!(await takeAuthRequest("mail", user.email))) return { step: "verify_email", email: user.email, error: "rate_limited" };
   const { error } = await supabase.auth.signInWithOtp({ email: user.email, options: { shouldCreateUser: false } });
   if (error) {
     logAuthFailure("verification code request", error);
@@ -295,6 +308,7 @@ async function verifyEmailCheck(supabase: SupabaseClient, f: Fields): Promise<Ou
   const fail = (error: AccountFailure): AccountFormState => ({ step: "verify_email", email: user.email, error });
   if (!ACCOUNT_CODE_PATTERN.test(f.code)) return fail("invalid_code_format");
 
+  if (!(await takeAuthRequest("attempt", user.email))) return fail("rate_limited");
   const { data, error } = await supabase.auth.verifyOtp({ email: user.email, token: f.code, type: "email" });
   if (error || !data?.user) {
     if (error) logAuthFailure("verification code", error);
@@ -321,6 +335,7 @@ async function changeEmailSend(supabase: SupabaseClient, f: Fields): Promise<Out
 
   // Re-authentication: changing the address of an open session requires the
   // current password (a stolen session alone cannot move the account).
+  if (!(await takeAuthRequest("attempt", user.email))) return fail("rate_limited");
   const reauth = await supabase.auth.signInWithPassword({ email: user.email, password: f.password });
   if (reauth.error || reauth.data?.user?.id !== user.id) {
     if (reauth.error) logAuthFailure("re-authentication", reauth.error);
@@ -332,6 +347,8 @@ async function changeEmailSend(supabase: SupabaseClient, f: Fields): Promise<Out
   const store = createEmailVerificationStore();
   if (!(await store.isAddressAvailable(user.id, f.newEmail))) return fail("email_taken");
 
+  // The code goes to the new address; the account answers for the request.
+  if (!(await takeAuthRequest("mail", user.email))) return fail("rate_limited");
   const { error } = await supabase.auth.updateUser({ email: f.newEmail });
   if (error) {
     logAuthFailure("e-mail change request", error);
@@ -349,6 +366,7 @@ async function changeEmailCheck(supabase: SupabaseClient, f: Fields): Promise<Ou
   const { data: before } = await supabase.auth.getUser();
   if (!before.user) return { step: "change_email", error: "signed_out" };
 
+  if (!(await takeAuthRequest("attempt", f.newEmail))) return fail("rate_limited");
   const { error } = await supabase.auth.verifyOtp({ email: f.newEmail, token: f.code, type: "email_change" });
   if (error) {
     logAuthFailure("e-mail change code", error);

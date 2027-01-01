@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n/translate";
 import { MemorialMusic } from "./MemorialMusic";
-import { RELOAD_DELAY_MS, SILENCE_KEY } from "./song-player";
+import { RELOAD_DELAY_MS, SILENCE_KEYS } from "./song-player";
 
 /**
  * 07-MUSIQUE — la chanson pendant la visite. Les éléments média sont simulés
@@ -13,6 +13,8 @@ import { RELOAD_DELAY_MS, SILENCE_KEY } from "./song-player";
  */
 const PLAY = translate("fr", "memorialMusic.play");
 const STOP = translate("fr", "memorialMusic.stop");
+/** Après un silence choisi : jamais le même mot que l'attente d'un geste. */
+const RESUME = translate("fr", "memorialMusic.resume");
 
 let allowed: boolean;
 let hidden: boolean;
@@ -59,8 +61,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
-async function open() {
-  const view = render(<MemorialMusic src="/hommage/elise/musique" language="fr" skinVariant="light" />);
+async function open(place: { src: string; below?: number } = { src: "/hommage/elise/musique" }) {
+  const view = render(<MemorialMusic {...place} language="fr" skinVariant="light" />);
   await settle();
   const audio = document.querySelector("audio")!;
   return { ...view, audio, state: stateOf(audio), mode: () => document.querySelector("[data-memorial-music]")!.getAttribute("data-memorial-music") };
@@ -76,7 +78,7 @@ describe("l'arrivée", () => {
   it("joue si le navigateur l'accepte, en boucle, sans lecteur visible ni préchargement", async () => {
     const { audio, state, mode } = await open();
     expect(state.paused).toBe(false);
-    expect(mode()).toBe("on");
+    expect(mode()).toBe("playing");
     expect(audio.loop).toBe(true);
     expect(audio.controls).toBe(false);
     expect(audio.getAttribute("preload")).toBe("none");
@@ -94,7 +96,7 @@ describe("l'arrivée", () => {
   it("un refus du navigateur est respecté : la commande attend, aucun autre geste ne la déclenche", async () => {
     allowed = false;
     const { state, mode } = await open();
-    expect(mode()).toBe("off");
+    expect(mode()).toBe("waiting");
     const command = screen.getByRole("button", { name: PLAY });
     expect(command.hasAttribute("data-spoken")).toBe(true);
     allowed = true;
@@ -106,7 +108,44 @@ describe("l'arrivée", () => {
     fireEvent.click(command);
     await settle();
     expect(state.paused).toBe(false);
-    expect(mode()).toBe("on");
+    expect(mode()).toBe("playing");
+  });
+});
+
+describe("l'attente", () => {
+  it("demandée mais pas encore entendue : dite telle quelle, et toujours possible à couper", async () => {
+    define("play", { value: function (this: HTMLMediaElement) { stateOf(this).paused = false; return new Promise(() => {}); } });
+    const { audio, mode } = await open();
+    expect(mode()).toBe("starting");
+    expect(screen.getByRole("button", { name: STOP }).getAttribute("aria-busy")).toBe("true");
+    act(() => { audio.dispatchEvent(new Event("playing")); });
+    expect(mode()).toBe("playing");
+    expect(screen.getByRole("button", { name: STOP }).hasAttribute("aria-busy")).toBe(false);
+  });
+
+  it("l'invitation est dite une seule fois : elle ne revient pas en remontant en haut de l'hommage", async () => {
+    allowed = false;
+    await open();
+    const command = screen.getByRole("button", { name: PLAY });
+    expect(command.hasAttribute("data-spoken")).toBe(true);
+    const scroll = (y: number) => act(() => { vi.stubGlobal("scrollY", y); window.dispatchEvent(new Event("scroll")); });
+    scroll(400);
+    expect(command.hasAttribute("data-spoken")).toBe(false);
+    scroll(0);
+    expect(command.hasAttribute("data-spoken")).toBe(false);
+  });
+
+  it("un double appui ne coupe pas la chanson qu'il vient de demander", async () => {
+    allowed = false;
+    const { state, mode } = await open();
+    allowed = true;
+    const command = screen.getByRole("button", { name: PLAY });
+    fireEvent.click(command, { detail: 1 });
+    fireEvent.click(command, { detail: 2 });
+    await settle();
+    expect(state.paused).toBe(false);
+    expect(mode()).toBe("playing");
+    expect(localStorage.getItem(SILENCE_KEYS.public)).toBeNull();
   });
 });
 
@@ -116,15 +155,40 @@ describe("le silence", () => {
     fireEvent.click(screen.getByRole("button", { name: STOP }));
     await settle();
     expect(first.state.paused).toBe(true);
-    expect(localStorage.getItem(SILENCE_KEY)).toBe("silence");
+    expect(localStorage.getItem(SILENCE_KEYS.public)).toBe("silence");
     first.unmount();
     const second = await open();
     expect(second.state.paused).toBe(true);
-    expect(screen.getByRole("button", { name: PLAY }).hasAttribute("data-spoken")).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: PLAY }));
+    expect(second.mode()).toBe("silent");
+    expect(screen.getByRole("button", { name: RESUME }).hasAttribute("data-spoken")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: RESUME }));
     await settle();
     expect(second.state.paused).toBe(false);
-    expect(localStorage.getItem(SILENCE_KEY)).toBeNull();
+    expect(localStorage.getItem(SILENCE_KEYS.public)).toBeNull();
+  });
+
+  it.each([
+    ["l'aperçu privé", { src: "/builder/m-1/musique", below: 56 }, "l'hommage public", { src: "/hommage/elise/musique" }, SILENCE_KEYS.preview],
+    ["l'hommage public", { src: "/hommage/elise/musique" }, "l'aperçu privé", { src: "/builder/m-1/musique", below: 56 }, SILENCE_KEYS.public],
+  ])("choisi dans %s, il y est gardé, et ne fait pas taire %s", async (...[, chosen, , other, key]) => {
+    const first = await open(chosen);
+    fireEvent.click(screen.getByRole("button", { name: STOP }));
+    await settle();
+    expect(Object.keys(localStorage)).toEqual([key]);
+    first.unmount();
+    const elsewhere = await open(other);
+    expect(elsewhere.mode()).toBe("playing");
+    elsewhere.unmount();
+    const back = await open(chosen);
+    expect(back.mode()).toBe("silent");
+    expect(back.state.paused).toBe(true);
+    // Le lever ici ne touche pas non plus au choix fait ailleurs.
+    localStorage.setItem(key === SILENCE_KEYS.public ? SILENCE_KEYS.preview : SILENCE_KEYS.public, "silence");
+    fireEvent.click(screen.getByRole("button", { name: RESUME }));
+    await settle();
+    expect(back.mode()).toBe("playing");
+    expect(localStorage.length).toBe(1);
+    expect(localStorage.getItem(key)).toBeNull();
   });
 
   it("vaut pour la visite quand le navigateur refuse de le garder", async () => {
@@ -141,8 +205,10 @@ describe("le silence", () => {
     act(() => audio.pause());
     await settle();
     expect(state.paused).toBe(true);
-    expect(mode()).toBe("off");
-    expect(localStorage.getItem(SILENCE_KEY)).toBeNull();
+    expect(mode()).toBe("waiting");
+    // Déjà entendue : la commande l'attend, sans redire son invitation.
+    expect(screen.getByRole("button", { name: PLAY }).hasAttribute("data-spoken")).toBe(false);
+    expect(localStorage.getItem(SILENCE_KEYS.public)).toBeNull();
   });
 });
 
@@ -216,7 +282,7 @@ describe("les vidéos", () => {
     film.dispatchEvent(new Event("ended"));
     await settle();
     expect(state.paused).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: PLAY }));
+    fireEvent.click(screen.getByRole("button", { name: RESUME }));
     await settle();
     void video({ muted: true, controls: false }).play();
     await settle();
@@ -250,7 +316,7 @@ describe("la page", () => {
     act(() => { audio.dispatchEvent(new Event("error")); });
     await settle();
     expect(state.loads).toBe(1);
-    expect(mode()).toBe("off");
+    expect(mode()).toBe("waiting");
     // Le visiteur peut redemander lui-même.
     fireEvent.click(screen.getByRole("button", { name: PLAY }));
     await settle();
@@ -264,7 +330,7 @@ describe("la page", () => {
     fireEvent.click(screen.getByRole("button", { name: STOP }));
     await settle(RELOAD_DELAY_MS + 50);
     expect(state.loads).toBe(0);
-    expect(mode()).toBe("off");
+    expect(mode()).toBe("silent");
   });
 
   it("s'arrête et n'écoute plus rien une fois quittée", async () => {

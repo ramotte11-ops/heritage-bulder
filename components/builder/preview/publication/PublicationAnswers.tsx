@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { PendingActionLabel } from "@/components/builder/PendingActionLabel";

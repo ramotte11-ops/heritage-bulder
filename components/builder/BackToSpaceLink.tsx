@@ -1,6 +1,7 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import type { Language } from "@/config/languages";
 import { translate } from "@/lib/i18n/translate";
 import { PendingActionLabel } from "./PendingActionLabel";
@@ -11,8 +12,9 @@ import { PendingActionLabel } from "./PendingActionLabel";
  * same class and text; while the App Router is still bringing the
  * family space, the label becomes the shared « Un instant… » feedback
  * (`PendingActionLabel`: spinner, polite status, the family's language).
- * When `/owner` was already prefetched, the router shows its loading
- * state (app/owner/loading.tsx) at once and this label never flickers.
+ * When `/owner` was already prepared (COR-07: once the pointer or the
+ * keyboard is on the link), the router shows its loading state
+ * (app/owner/loading.tsx) at once and this label never flickers.
  */
 export function BackToSpaceLink({ language, className }: { language: Language; className?: string }) {
   return (

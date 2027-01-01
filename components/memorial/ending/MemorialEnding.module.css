@@ -1,0 +1,87 @@
+/* 07-MUSIQUE-C — la fin de composition, après l'hommage (voir MemorialEnding.tsx). */
+.ending {
+  /* Devant l'ombre portée de la dernière carte : le papier se prolonge. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2.25rem 1.25rem calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+  background: var(--paper-mobile);
+  color: var(--ink);
+  text-align: center;
+}
+
+.rule {
+  width: min(13rem, 56vw);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--rule) 22%, var(--rule) 78%, transparent);
+}
+
+.signature {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 1.625rem 0 0;
+  font-family: var(--font-heritage-serif), Georgia, serif;
+}
+
+/* Sans signalement, la signature clôt seule : autant d'air dessous que dessus. */
+.signature:last-child {
+  margin-bottom: 0.75rem;
+}
+
+.wordmark {
+  /* L'espacement suit aussi la dernière lettre : rendu au mot, il reste centré. */
+  margin-inline-end: -0.26em;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.26em;
+}
+
+.sub {
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  font-style: italic;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  opacity: 0.82;
+}
+
+.report {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.875rem;
+  padding: 0 0.75rem;
+  color: inherit;
+  font-family: var(--font-heritage-recit-serif-italic), "EB Garamond", Georgia, serif;
+  font-size: 0.9375rem;
+  font-style: italic;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+
+@media (hover: hover) {
+  .report:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.report:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (min-width: 760px) {
+  .ending {
+    padding-top: 3rem;
+    padding-bottom: 2rem;
+    background: var(--paper-desktop);
+  }
+}

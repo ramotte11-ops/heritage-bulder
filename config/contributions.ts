@@ -12,6 +12,7 @@
  *    WebP, aucune métadonnée. Paramètres artistiques définitifs à fixer
  *    après essais sur photos réelles.
  */
+import { MAX_MEDIA_BYTES } from "./media";
 
 export const CONTRIBUTION_TEXT_LIMITS = {
   authorName: 60,
@@ -44,8 +45,8 @@ export const CONTRIBUTION_MEDIA_PURPOSE = "contribution";
 export const CONTRIBUTION_PHOTO_MAX_SIDE = 2000;
 export const CONTRIBUTION_PHOTO_WEBP_QUALITY = 85;
 export const CONTRIBUTION_PHOTO_MAX_INPUT_PIXELS = 50_000_000;
-/** Même plafond que le circuit média existant (MAX_MEDIA_BYTES) et que la base (max_photo_bytes). */
-export const CONTRIBUTION_PHOTO_MAX_BYTES = 15 * 1024 * 1024;
+/** Même plafond que le bucket (MAX_MEDIA_BYTES), sous celui de la base (max_photo_bytes, 15 Mio). */
+export const CONTRIBUTION_PHOTO_MAX_BYTES = MAX_MEDIA_BYTES;
 
 /** Lecture publique : taille de page par défaut et plafond (la base borne à 100). */
 export const CONTRIBUTION_PAGE_SIZE = 24;

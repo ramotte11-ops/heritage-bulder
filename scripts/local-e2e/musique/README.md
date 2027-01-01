@@ -38,10 +38,15 @@ node --experimental-transform-types --no-warnings \
   --import ./scripts/local-e2e/musique/alias.mjs scripts/local-e2e/musique/seed.ts
 cd scripts/local-e2e/musique
 node famille.cjs       # atelier, déclaration, publications, signalement, administration
+node apercu.cjs        # prévisualisation privée : gratuit, Premium, accès refusés, compteurs (jamais en même temps qu'un autre script)
+node signature.cjs     # signature de tout hommage, signalement conditionnel, silences indépendants
 node visiteur.cjs      # lecture, silence, boucle, vidéos, adresse périmée, accessibilité
 node apparences.cjs    # 21 apparences × 13 écrans : ce que la commande recouvre, captures
 node trafic.cjs        # octets servis par le stockage, boucles comprises (STORAGE_LOG, SUPABASE_SERVICE_ROLE_KEY)
 ```
+
+`E2E_PART=1/3 node apparences.cjs` ne mesure que le premier tiers des vues : trois
+parties côte à côte tiennent en deux minutes.
 
 `famille.cjs` change les données : relancer `seed.ts` sur une base vidée avant
 chaque passage. Chaque script sort en erreur au premier bilan incomplet.

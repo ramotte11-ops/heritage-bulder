@@ -3,7 +3,7 @@ import { LoginForm } from "@/components/auth/LoginForm";
 import { ActivateForm } from "@/components/activate/ActivateForm";
 import { EtsyClaimButton } from "@/components/activate/EtsyClaimButton";
 import { isEtsyChannelConfigured } from "@/lib/integration/etsy/config";
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import type { ReactNode } from "react";
 import { LANGUAGES, isLanguage, type Language } from "@/config/languages";
 import { CommercePage } from "@/components/commerce/CommercePage";

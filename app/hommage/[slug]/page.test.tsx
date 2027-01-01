@@ -55,6 +55,8 @@ vi.mock("@/components/memorial/navigation/OwnerReturnLink", () => ({ OwnerReturn
 // 07-MUSIQUE — la commande de la musique et la lecture serveur de ses droits.
 const { MemorialMusic, readPublicSong } = vi.hoisted(() => ({ MemorialMusic: function MemorialMusic() { return null; }, readPublicSong: vi.fn() }));
 vi.mock("@/components/memorial/music/MemorialMusic", () => ({ MemorialMusic }));
+const { MemorialEnding } = vi.hoisted(() => ({ MemorialEnding: function MemorialEnding() { return null; } }));
+vi.mock("@/components/memorial/ending/MemorialEnding", () => ({ MemorialEnding }));
 vi.mock("@/lib/memorial/music/server-songs", () => ({ readPublicSong }));
 
 // QG 016 — Offrandes symboliques : the public host and the page's Server Action.
@@ -91,7 +93,7 @@ const { loadPublicVideoVisit } = vi.hoisted(() => ({ loadPublicVideoVisit: vi.fn
 vi.mock("@/lib/memorial/video/hosting/public-video-playback", () => ({ loadPublicVideoVisit }));
 const { default: PublicMemorialPage, metadata } = await import("./page");
 
-const ASSEMBLED = { status: "assembled", language: "fr", skinVariant: "dark", sections: [], archivedSections: [], failures: [] };
+const ASSEMBLED = { status: "assembled", skin: "intemporel", language: "fr", skinVariant: "dark", sections: [], archivedSections: [], failures: [] };
 const MEMORIAL_ID = "d64ad8ab-0c21-4e16-a0cb-e2e48b28d129";
 
 function ready(assembled: unknown = ASSEMBLED) {
@@ -181,32 +183,50 @@ describe("/hommage/[slug]", () => {
   });
 
   describe("07-MUSIQUE — « La chanson de sa vie » on the public page", () => {
-    const musicOf = (element: ReactElement) => (element.props as { children: (ReactElement<{ children: ReactElement[] }> | null)[] }).children[2];
+    const after = (element: ReactElement) => (element.props as { children: (ReactElement<Record<string, unknown>> | null)[] }).children.slice(2) as [ReactElement<Record<string, unknown>> | null, ReactElement<Record<string, unknown>>];
 
-    it("no song in the published copy: nothing is read, nothing is added", async () => {
+    it("no song in the published copy: nothing is read, no command; HERITAGE signs, with nothing to report", async () => {
       loadPublicMemorial.mockResolvedValue(ready());
-      expect(musicOf(await call("95bd2601eac8"))).toBeNull();
+      const [command, ending] = after(await call("95bd2601eac8"));
+      expect(command).toBeNull();
       expect(readPublicSong).not.toHaveBeenCalled();
+      expect(ending.type).toBe(MemorialEnding);
+      expect(ending.props).toMatchObject({ language: "fr", skin: "intemporel", skinVariant: "dark" });
+      expect(ending.props.reportHref).toBeUndefined();
     });
 
-    it("suspended, withdrawn, expired or unreadable: the tribute opens without any command", async () => {
+    it("suspended, withdrawn, expired or unreadable: the tribute opens without any command nor report link, still signed", async () => {
       loadPublicMemorial.mockResolvedValue({ ...ready(), hasSong: true });
       readPublicSong.mockResolvedValueOnce(null);
       const element = await call("95bd2601eac8");
       expect(readPublicSong).toHaveBeenCalledWith({ fake: "service-role-client" }, "95bd2601eac8");
-      expect(musicOf(element)).toBeNull();
+      const [command, ending] = after(element);
+      expect(command).toBeNull();
+      expect(ending.type).toBe(MemorialEnding);
+      expect(ending.props.reportHref).toBeUndefined();
       expect(offeringsOf(element).type).toBe(PublicOfferingsProvider);
     });
 
     it("heard: the browser gets one address of ours, never the file's, and the report link after the tribute", async () => {
       loadPublicMemorial.mockResolvedValue({ ...ready(), hasSong: true });
       readPublicSong.mockResolvedValueOnce({ id: "song-id", storagePath: "private/path/song.mp3" });
-      const element = await call("95bd2601eac8");
-      const [command, report] = musicOf(element)!.props.children;
-      expect(command.type).toBe(MemorialMusic);
-      expect(command.props).toEqual({ src: "/hommage/95bd2601eac8/musique", language: "fr", skinVariant: "dark" });
-      expect((report.props as { children: ReactElement<{ href: string }> }).children.props.href).toBe("/hommage/95bd2601eac8/musique/signaler");
-      expect(JSON.stringify([command.props, report.props])).not.toMatch(/private|song-id/);
+      const [command, ending] = after(await call("95bd2601eac8"));
+      expect(command!.type).toBe(MemorialMusic);
+      expect(command!.props).toEqual({ src: "/hommage/95bd2601eac8/musique", language: "fr", skinVariant: "dark" });
+      expect(ending.type).toBe(MemorialEnding);
+      expect(ending.props).toMatchObject({ reportHref: "/hommage/95bd2601eac8/musique/signaler", language: "fr", skin: "intemporel", skinVariant: "dark" });
+      expect(JSON.stringify([command!.props, ending.props])).not.toMatch(/private|song-id/);
+    });
+
+    it("the ending prolongs the section really drawn last: a video rubrique with nothing to play does not count", async () => {
+      const rubrique = (sectionId: string, rendererKey: string, props: object = {}) => ({ sectionId, rendererKey, props });
+      const sections = [rubrique("hero", "HeroIntemporel"), rubrique("gallery", "GalleryIntemporel"), rubrique("video", "VideoHommageV1Section", { items: [{ id: "v-a", title: null, durationSeconds: 10 }] })];
+      const signed = { hlsUrl: "https://stream.mux.com/pb.m3u8?token=t" };
+      for (const [playback, last] of [[{}, "gallery"], [{ "v-a": signed }, "video"]] as const) {
+        loadPublicMemorial.mockResolvedValue(ready({ ...ASSEMBLED, sections }));
+        loadPublicVideoVisit.mockResolvedValueOnce({ playback, deferred: {} });
+        expect(after(await call("95bd2601eac8"))[1].props.after).toBe(last);
+      }
     });
   });
 

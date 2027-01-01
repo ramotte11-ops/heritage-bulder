@@ -98,8 +98,8 @@ describe("M8-E2 — traitement des photographies (O5)", () => {
     expect(await processContributionPhoto(huge)).toEqual({ ok: false, reason: "too_many_pixels" });
   }, 30_000);
 
-  it("refuse un fichier de plus de 15 Mo sans le décoder", async () => {
-    const big = new Uint8Array(15 * 1024 * 1024 + 1);
+  it("refuse un fichier de plus de 5 Mio sans le décoder", async () => {
+    const big = new Uint8Array(5 * 1024 * 1024 + 1);
     big.set([0xff, 0xd8, 0xff, 0xe0]);
     expect(await processContributionPhoto(big)).toEqual({ ok: false, reason: "too_large" });
   });

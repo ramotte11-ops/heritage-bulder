@@ -59,6 +59,9 @@ begin
   -- D / marge. 100 remplacements abandonnés (réservés puis jamais
   -- finalisés) occupent la marge ; la 1 101e ligne est refusée, même avec
   -- une intention, sans rien supprimer.
+  -- COR-02 : la limite par compte (60) arrêterait ces abandons avant ; elle
+  -- est suspendue dans cette transaction pour atteindre le plafond physique.
+  update public.memorial_access_settings set pending_uploads_per_owner = null where id;
   for k in 1..100 loop
     perform public.declare_gallery_replacement_v1(memorial, family, fresh[k]);
     y := gen_random_uuid();

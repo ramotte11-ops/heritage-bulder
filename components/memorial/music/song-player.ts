@@ -9,8 +9,13 @@
  * document : aucun lecteur vidéo de HERITAGE n'a besoin de connaître la musique.
  */
 
-/** Le visiteur a coupé la musique : gardé dans SON navigateur, pour tous les hommages. */
-export const SILENCE_KEY = "heritage:musique";
+/**
+ * Le silence choisi, gardé dans SON navigateur : une mémoire pour les hommages
+ * publics, une autre pour la prévisualisation privée (décision PO). Relire ses
+ * textes en silence ne fait pas taire l'hommage publié, ni l'inverse.
+ */
+export const SILENCE_KEYS = { public: "heritage:musique", preview: "heritage:musique:apercu" } as const;
+export type SongPlace = keyof typeof SILENCE_KEYS;
 const RESUME_MS = 1200;
 const RAMP_STEP_MS = 60;
 /** Une adresse redemandée au plus une fois par minute : jamais de boucle sur un fichier illisible. */
@@ -18,29 +23,38 @@ const RENEWAL_MS = 60_000;
 /** Jamais rechargée PENDANT l'événement d'erreur : WebKit peut alors bloquer la page entière. */
 export const RELOAD_DELAY_MS = 250;
 
+/**
+ * Où en est la chanson, sans jamais confondre ce que le visiteur a choisi et
+ * ce que son appareil a refusé :
+ *
+ * - `playing` : il l'entend vraiment ;
+ * - `starting` : demandée, pas encore entendue ;
+ * - `waiting` : elle attend son geste (lecture refusée par le navigateur,
+ *   coupée par le téléphone, fichier illisible) — il n'a rien choisi ;
+ * - `silent` : il a choisi le silence, ici ou lors d'une visite précédente.
+ */
+export type SongPhase = "playing" | "starting" | "waiting" | "silent";
+
 export interface SongState {
-  /** Le visiteur l'entend, ou l'entendra dès que la vidéo se taira. */
-  on: boolean;
+  phase: SongPhase;
   /** Une vidéo a la parole. */
   held: boolean;
-  /** Il a choisi le silence, ici ou lors d'une visite précédente. */
-  silenced: boolean;
 }
 
-export const SONG_AT_REST: SongState = { on: false, held: false, silenced: false };
+export const SONG_AT_REST: SongState = { phase: "starting", held: false };
 
-function readSilence(): boolean {
+function readSilence(place: SongPlace): boolean {
   try {
-    return localStorage.getItem(SILENCE_KEY) === "silence";
+    return localStorage.getItem(SILENCE_KEYS[place]) === "silence";
   } catch {
     return false;
   }
 }
 
-function keepSilence(silent: boolean) {
+function keepSilence(place: SongPlace, silent: boolean) {
   try {
-    if (silent) localStorage.setItem(SILENCE_KEY, "silence");
-    else localStorage.removeItem(SILENCE_KEY);
+    if (silent) localStorage.setItem(SILENCE_KEYS[place], "silence");
+    else localStorage.removeItem(SILENCE_KEYS[place]);
   } catch {
     // Stockage refusé : le choix vaut pour cette visite.
   }
@@ -50,9 +64,12 @@ function keepSilence(silent: boolean) {
 const speaks = (target: EventTarget | null): target is HTMLVideoElement =>
   target instanceof HTMLVideoElement && (target.controls || !target.muted);
 
-export function conductSong(audio: HTMLAudioElement, onState: (state: SongState) => void) {
-  let silenced = readSilence();
+export function conductSong(audio: HTMLAudioElement, place: SongPlace, onState: (state: SongState) => void) {
+  let silenced = readSilence(place);
+  /** Voulue par le visiteur, et acceptée par son navigateur. */
   let on = false;
+  /** Réellement entendue : le navigateur l'a dit, et rien ne l'a arrêtée. */
+  let sounding = false;
   /** Où reprendre après un rechargement ; et quand l'adresse a été redemandée. */
   let resumeAt: number | null = null;
   let renewedAt = -Infinity;
@@ -61,11 +78,15 @@ export function conductSong(audio: HTMLAudioElement, onState: (state: SongState)
   const videos = new Set<HTMLVideoElement>();
   let stopped = false;
 
-  const report = () => onState({ on, held: videos.size > 0, silenced });
+  const report = () => onState({
+    phase: on ? (sounding ? "playing" : "starting") : silenced ? "silent" : "waiting",
+    held: videos.size > 0,
+  });
 
   function pause() {
     clearInterval(ramp);
     audio.volume = 1;
+    sounding = false;
     if (!audio.paused) audio.pause();
   }
 
@@ -106,10 +127,15 @@ export function conductSong(audio: HTMLAudioElement, onState: (state: SongState)
   const listen = (target: EventTarget, type: string, run: (event: Event) => void, capture = false) =>
     target.addEventListener(type, run, { signal: listeners.signal, capture });
 
+  listen(audio, "playing", () => {
+    sounding = !audio.paused;
+    report();
+  });
   listen(audio, "pause", () => {
     // Notre propre pause, ou déjà reprise. Sinon, elle a été coupée par le
     // téléphone ou le casque : elle ne repart pas seule.
     if (!wanted() || !audio.paused || audio.error !== null) return;
+    sounding = false;
     on = false;
     follow();
   });
@@ -120,6 +146,7 @@ export function conductSong(audio: HTMLAudioElement, onState: (state: SongState)
   // L'adresse est de courte durée : si le navigateur redemande la suite trop
   // tard, elle est renouvelée, à la même seconde. Sinon, le silence.
   listen(audio, "error", () => {
+    sounding = false;
     if (on && performance.now() - renewedAt > RENEWAL_MS) {
       renewedAt = performance.now();
       resumeAt = audio.currentTime;
@@ -129,6 +156,7 @@ export function conductSong(audio: HTMLAudioElement, onState: (state: SongState)
         audio.load();
         follow();
       }, RELOAD_DELAY_MS);
+      report();
       return;
     }
     on = false;
@@ -181,7 +209,7 @@ export function conductSong(audio: HTMLAudioElement, onState: (state: SongState)
     toggle() {
       on = !on;
       silenced = !on;
-      keepSilence(silenced);
+      keepSilence(place, silenced);
       if (on && audio.error !== null) audio.load();
       follow();
     },

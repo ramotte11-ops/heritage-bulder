@@ -1,6 +1,6 @@
 import { resumePath } from "@/lib/builder/guided-flow/resume-welcome";
 import type { TributeCardStage } from "@/lib/owner/load-tribute-stages";
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { PendingLinkLabel } from "@/components/auth/PendingLinkLabel";
 import { heroPhotoPath } from "@/components/builder/preview/hero-photo-path";
 import type { Language } from "@/config/languages";

@@ -292,8 +292,8 @@ describe("M8-E2 — photographie : traitement et finalisation (O5)", () => {
     expect(deps.mediaSecurityRepository.finishPendingCleanup).toHaveBeenCalledWith({ memorialId: MEM, ownerId: OWNER, claimId: "claim-1" });
   });
 
-  it("au-delà de 15 Mo : refusé sans téléchargement ni décodage", async () => {
-    const big = new Uint8Array(15 * 1024 * 1024 + 1);
+  it("au-delà de 5 Mio : refusé sans téléchargement ni décodage", async () => {
+    const big = new Uint8Array(5 * 1024 * 1024 + 1);
     const { deps } = setup({ stored: big });
     const ticket = await started(deps);
     expect(await finishContributionPhoto(deps, { slug: SLUG, mediaId: MEDIA, photoTicket: ticket, authorName: "Paul", formToken: token() })).toEqual({ status: "invalid", field: "photo" });

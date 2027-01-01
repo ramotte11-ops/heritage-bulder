@@ -71,6 +71,9 @@ le format AAC/M4A (les navigateurs ne savent pas tous l'encoder).
 - **Passer** sans aucun effet sur la publication, puis **retrouver** son choix à la reprise.
 - Un refus s'explique en une phrase : fichier vide, trop lourd, muet, protégé, illisible…
 
+La **prévisualisation privée** fait entendre la chanson enregistrée dans le
+brouillon, avec la même commande que le public : famille gratuite et Premium.
+
 Une famille gratuite prépare sa chanson ; l'hommage se publie sans elle, et le
 récapitulatif le dit (« Reste privé »). Après passage au Premium, rien ne change
 en public tant que la famille n'a pas confirmé sa publication.
@@ -84,34 +87,22 @@ modifier. **Ce n'est pas une licence acquise par HERITAGE** (réserve R1).
 Arrivée directe sur le HERO. Aucune fenêtre, aucun lecteur, aucune pochette,
 aucune redirection.
 
-- **Une seule commande** : une note de musique, « Écouter sa chanson » ou « Couper la musique ».
-- **Si le navigateur l'autorise**, la musique accompagne dès l'arrivée. **S'il le refuse**, la commande attend, sans contournement ; aucun octet de musique n'est alors chargé.
-- **Son silence est gardé** sur cet appareil, pour toutes ses visites et tous les hommages.
+- **Une seule commande**, en haut à droite, présente pendant toute la visite : un haut-parleur, 36 px visibles dans une zone tactile de 48 px.
+- **Elle dit toujours la vérité** : en lecture (ondes), démarrage en cours (ondes qui cherchent), en attente d'un geste (haut-parleur seul, couleurs inversées), silence choisi (croix).
+- **Si le navigateur l'autorise**, la musique accompagne dès l'arrivée. **S'il le refuse**, « Écouter sa chanson » s'affiche à côté du haut-parleur, une seule fois, et se replie dès que le visiteur avance. Aucun contournement ; aucun octet de musique n'est alors chargé.
+- **Un silence choisi est gardé** sur cet appareil, pour toutes ses visites et tous les hommages publics, et n'est plus jamais suivi d'une invitation. Un refus du navigateur n'est jamais gardé comme un silence. La prévisualisation privée garde son propre choix, sans effet sur l'hommage public, et inversement.
 - **Changer de rubrique** n'arrête ni ne recommence rien.
 - **Vidéos** : la musique se tait dès qu'une vidéo démarre, garde sa position, et reprend à la fin ou en quittant la rubrique. Jamais deux sons.
 - **Onglet caché** : elle se tait, puis reprend au même endroit.
 
-### Position proposée, à valider par la PO
-
-Coin inférieur droit, 44 × 44 px, dans la matière du lien de retour de la
-famille. À partir de 1024 px de large, elle dit aussi son nom tant qu'elle
-attend ; en dessous, un léger halo la signale deux fois.
-
-Ma première version affichait son nom partout. **La mesure l'a refusée** : sur
-téléphone et tablette, elle couvrait un nom ou une date. La version remise a été
-mesurée sur 21 apparences (Intemporel clair et sombre, Épure, chacun en
-universel, musulman, juif, chrétien, indien, africain, et avec un nom long) et
-13 écrans, de 320 × 568 à 1920 × 1080 : **à l'arrivée, aucun texte ni aucune
-commande recouverts, 273 mesures sur 273**, dans Chromium et dans WebKit.
-
-Aucun Master ni HERO n'a été modifié. Deux limites à regarder : pendant le
-défilement, la note passe au-dessus des rubriques, comme toute commande fixe ;
-et sur un téléphone couché, en Épure, le portrait remplit tout l'écran : la note
-est alors posée dans son coin, loin du visage.
+La position, l'invitation, la fin de l'hommage et la prévisualisation privée ont
+été reprises après la recette de la PO : voir
+[chef07-musique-c-ergonomie.md](chef07-musique-c-ergonomie.md), qui remplace
+les mesures et les captures de la première position, en bas à droite.
 
 ## 4. Signalements et administration
 
-- **Signaler la musique** : lien discret tout en bas de l'hommage. Un motif suffit ; message et adresse sont facultatifs, effacés douze mois après la clôture. Cinq signalements par hommage et 200 pour tout le site, par 24 heures.
+- **Signaler la musique** : lien discret tout en bas de l'hommage, sous la signature « HERITAGE Hommage » qui clôt tous les hommages. Le lien n'apparaît que si une musique publique est concernée. Un motif suffit ; message et adresse sont facultatifs, effacés douze mois après la clôture. Cinq signalements par hommage et 200 pour tout le site, par 24 heures.
 - **`/admin/musique`**, dans l'administration existante : signalements d'abord, écoute du fichier, déclaration complète, historique, écoutes du jour et du mois. Un signalement ou des écoutes inhabituelles arrivent aussi dans les notifications.
 - **Suspendre** (effet immédiat, hommage entier), **remettre**, **retirer un fichier** (définitif), **clore**. Chaque intervention est tracée dans le journal d'administration.
 - L'hommage reste toujours en ligne. **Republier ne réactive rien** : seule l'administration lève une suspension, et un fichier retiré ne revient dans aucun hommage du même compte.
@@ -167,7 +158,7 @@ téléphone modeste sera plus lent : à relever pendant la recette.
 
 ### Ce que les essais ont corrigé
 
-- Un nom trop large sur téléphone et tablette : la commande y est devenue une note seule (§ 3).
+- Un nom trop large sur téléphone et tablette : la commande y était devenue une note seule. Elle est aujourd'hui en haut à droite (§ 3).
 - **Une page figée dans WebKit** quand la chanson était rechargée au moment même d'une erreur de lecture : 4 sessions sur 32. Le rechargement attend désormais un instant, dans l'atelier et chez le visiteur. Contrôle : 40 sessions, 560 écoutes, **aucune page figée**.
 - Dans ces 560 écoutes, 17 n'ont pas démarré au premier appui. Le même défaut se produit dans WebKit pour Linux sur une page vide, sans HERITAGE ; la famille voit un message et peut appuyer de nouveau (réserve R15).
 
@@ -182,6 +173,8 @@ sur Netlify ; cache réel de Supabase.
 
 Dans `docs/validation/07-musique/`. Hommages d'essai fictifs, photo de
 démonstration du dépôt, sons et film synthétiques : aucune œuvre de tiers.
+Celles où l'on voit la commande montrent sa première position ; les captures
+actuelles sont dans `docs/validation/07-musique-c/`.
 
 | Fichier | Contenu |
 | --- | --- |

@@ -14,6 +14,8 @@ import {
   type ReactNode,
 } from "react";
 import type { Language } from "@/config/languages";
+import { MemorialEnding } from "@/components/memorial/ending/MemorialEnding";
+import { MemorialMusic } from "@/components/memorial/music/MemorialMusic";
 import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
 import { artisticIdentity } from "@/config/artistic-catalogue";
 import { isCollectionId, offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
@@ -207,6 +209,10 @@ export interface BuilderPreviewHostProps {
    * later lots of the Preview's Album, signed on approach. Absent (guest):
    * the Preview's photographs are all local. */
   albumLots?: AlbumLotLoader;
+  /** 07-MUSIQUE-C — the family's private listening address (authenticated
+   * Builder only): session and ownership are checked again on every read, and
+   * it always serves the song saved in the DRAFT. Absent (guest): no song. */
+  songAddress?: string;
   /** UX-H — the gallery of universes, the trial and « Mon style » over this
    * screen. Absent: this host offers no choice of style. */
   style?: StyleStudioPort | null;
@@ -261,6 +267,7 @@ export function BuilderPreviewHost({
   footer = null,
   albumLots,
   videoHosting,
+  songAddress,
   style = null,
   children,
 }: BuilderPreviewHostProps) {
@@ -309,6 +316,18 @@ export function BuilderPreviewHost({
     entryButtonRef.current = button;
   }, []);
   const backButtonRef = useRef<HTMLButtonElement | null>(null);
+  const builderRef = useRef<HTMLDivElement | null>(null);
+  // 07-MUSIQUE-C — the music command sits right under the bar, whatever its height.
+  const [barHeight, setBarHeight] = useState(0);
+  const measureBar = useCallback((bar: HTMLDivElement | null) => {
+    if (bar === null) return;
+    const read = () => setBarHeight(bar.offsetHeight);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   const builderScrollY = useRef(0);
   const previousPhase = useRef<Phase>("closed");
   const busy = useRef(false);
@@ -352,6 +371,8 @@ export function BuilderPreviewHost({
         return;
       }
 
+      // The hidden workshop falls silent: the tribute has its own music and videos.
+      for (const media of builderRef.current?.querySelectorAll<HTMLMediaElement>("audio, video") ?? []) media.pause();
       builderScrollY.current = window.scrollY;
       setAssembled(result.assembled);
       setPublication(result.publication ?? null);
@@ -495,6 +516,7 @@ export function BuilderPreviewHost({
   );
 
   const isOpen = phase === "open" && assembled !== null && language !== null;
+  const shown = compared ?? assembled;
 
   // 05-R1 — what the publication confirmation says, derived from the Preview
   // the server assembled (display only; nothing here is sent on « Confirmer »).
@@ -510,7 +532,7 @@ export function BuilderPreviewHost({
   const content = (
     <>
       {/* Always this same wrapper — the Builder is hidden, never unmounted. */}
-      <div hidden={isOpen} data-builder-screen="" lang={language ?? undefined}>
+      <div ref={builderRef} hidden={isOpen} data-builder-screen="" lang={language ?? undefined}>
         <StyleStudio language={language} port={style} screenId={`${screenKey ?? ""}/${revising ?? journey?.snapshot.current ?? ""}`}>
           <DraftConflictNotice language={language} />
           {children}
@@ -520,7 +542,13 @@ export function BuilderPreviewHost({
       {phase === "loading" && language !== null && <PreviewLoading language={language} />}
       {isOpen && (
         <main className={styles.preview} data-memorial-preview="" lang={language}>
-          <div className={styles.bar}>
+          {/* 07-MUSIQUE-C — the visitor's own player, on the song the server has
+              just confirmed for this draft, free or Premium (a free tribute
+              publishes none). Never counted, never public. */}
+          {songAddress !== undefined && publication?.music !== undefined && shown !== null && (
+            <MemorialMusic src={songAddress} language={language} skinVariant={shown.skinVariant} identity={shown.artisticIdentity} below={barHeight} />
+          )}
+          <div ref={measureBar} className={styles.bar}>
             <div className={styles.commands}>
               <button
                 ref={backButtonRef}
@@ -621,6 +649,10 @@ export function BuilderPreviewHost({
                 </PreviewRealContributions>
               </VideoPreviewProvider>
             </OfferingsPreviewProvider>
+            {/* 07-MUSIQUE-C — the tribute ends here as it will for a visitor; nothing to report on a private song. */}
+            {shown !== null && (
+              <MemorialEnding after={shown.sections.at(-1)?.sectionId ?? "hero"} language={language} skin={shown.skin} skinVariant={shown.skinVariant} identity={shown.artisticIdentity} />
+            )}
           </TributeScope>
           {/* VID-15 — décision PO : l'aperçu commence par le Hero. « Publier »
               vient APRÈS l'hommage (UX-D3 : panneau flottant, à sa fin) ; le choix des six photos d'un hommage
