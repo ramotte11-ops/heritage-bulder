@@ -9,8 +9,13 @@
  * document : aucun lecteur vidéo de HERITAGE n'a besoin de connaître la musique.
  */
 
-/** Le visiteur a coupé la musique : gardé dans SON navigateur, pour tous les hommages. */
-export const SILENCE_KEY = "heritage:musique";
+/**
+ * Le silence choisi, gardé dans SON navigateur : une mémoire pour les hommages
+ * publics, une autre pour la prévisualisation privée (décision PO). Relire ses
+ * textes en silence ne fait pas taire l'hommage publié, ni l'inverse.
+ */
+export const SILENCE_KEYS = { public: "heritage:musique", preview: "heritage:musique:apercu" } as const;
+export type SongPlace = keyof typeof SILENCE_KEYS;
 const RESUME_MS = 1200;
 const RAMP_STEP_MS = 60;
 /** Une adresse redemandée au plus une fois par minute : jamais de boucle sur un fichier illisible. */
@@ -38,18 +43,18 @@ export interface SongState {
 
 export const SONG_AT_REST: SongState = { phase: "starting", held: false };
 
-function readSilence(): boolean {
+function readSilence(place: SongPlace): boolean {
   try {
-    return localStorage.getItem(SILENCE_KEY) === "silence";
+    return localStorage.getItem(SILENCE_KEYS[place]) === "silence";
   } catch {
     return false;
   }
 }
 
-function keepSilence(silent: boolean) {
+function keepSilence(place: SongPlace, silent: boolean) {
   try {
-    if (silent) localStorage.setItem(SILENCE_KEY, "silence");
-    else localStorage.removeItem(SILENCE_KEY);
+    if (silent) localStorage.setItem(SILENCE_KEYS[place], "silence");
+    else localStorage.removeItem(SILENCE_KEYS[place]);
   } catch {
     // Stockage refusé : le choix vaut pour cette visite.
   }
@@ -59,8 +64,8 @@ function keepSilence(silent: boolean) {
 const speaks = (target: EventTarget | null): target is HTMLVideoElement =>
   target instanceof HTMLVideoElement && (target.controls || !target.muted);
 
-export function conductSong(audio: HTMLAudioElement, onState: (state: SongState) => void) {
-  let silenced = readSilence();
+export function conductSong(audio: HTMLAudioElement, place: SongPlace, onState: (state: SongState) => void) {
+  let silenced = readSilence(place);
   /** Voulue par le visiteur, et acceptée par son navigateur. */
   let on = false;
   /** Réellement entendue : le navigateur l'a dit, et rien ne l'a arrêtée. */
@@ -204,7 +209,7 @@ export function conductSong(audio: HTMLAudioElement, onState: (state: SongState)
     toggle() {
       on = !on;
       silenced = !on;
-      keepSilence(silenced);
+      keepSilence(place, silenced);
       if (on && audio.error !== null) audio.load();
       follow();
     },

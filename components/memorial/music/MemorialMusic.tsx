@@ -25,7 +25,8 @@ import styles from "./MemorialMusic.module.css";
  * toujours utilisable quand une page secondaire (Album) rend l'hommage inerte.
  *
  * La prévisualisation privée du Builder emploie ce même lecteur, avec
- * l'adresse privée de la famille, sous sa propre barre (`below`).
+ * l'adresse privée de la famille, sous sa propre barre (`below`), et y garde
+ * son propre silence.
  */
 export interface MemorialMusicProps {
   src: string;
@@ -66,18 +67,19 @@ function SongCommand({ src, language, skinVariant, identity, below }: MemorialMu
   const audio = useRef<HTMLAudioElement | null>(null);
   const player = useRef<ReturnType<typeof conductSong> | null>(null);
   const [{ phase, held }, setState] = useState(SONG_AT_REST);
+  const preview = below !== undefined;
   /** L'invitation a fait son temps : chanson entendue ou coupée, ou visite commencée. */
   const [invited, setInvited] = useState(false);
 
   useEffect(() => {
     if (audio.current === null) return;
-    const conducted = conductSong(audio.current, (state) => {
+    const conducted = conductSong(audio.current, preview ? "preview" : "public", (state) => {
       setState(state);
       if (state.phase === "playing" || state.phase === "silent") setInvited(true);
     });
     player.current = conducted;
     return () => conducted.stop();
-  }, [src]);
+  }, [src, preview]);
 
   useEffect(() => {
     if (invited) return;
@@ -96,8 +98,8 @@ function SongCommand({ src, language, skinVariant, identity, below }: MemorialMu
       data-memorial-music={held ? "held" : phase}
       data-variant={skinVariant}
       data-identity={identity}
-      data-preview={below === undefined ? undefined : ""}
-      style={below === undefined ? undefined : { "--below": `${below}px` } as CSSProperties}
+      data-preview={preview ? "" : undefined}
+      style={preview ? { "--below": `${below}px` } as CSSProperties : undefined}
     >
       {/* Aucune parole à sous-titrer : l'enregistrement choisi par la famille. */}
       <audio ref={audio} src={src} loop preload="none" />

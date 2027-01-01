@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Language } from "@/config/languages";
+import { MemorialEnding } from "@/components/memorial/ending/MemorialEnding";
 import { MemorialMusic } from "@/components/memorial/music/MemorialMusic";
 import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
 import { artisticIdentity } from "@/config/artistic-catalogue";
@@ -648,6 +649,10 @@ export function BuilderPreviewHost({
                 </PreviewRealContributions>
               </VideoPreviewProvider>
             </OfferingsPreviewProvider>
+            {/* 07-MUSIQUE-C — the tribute ends here as it will for a visitor; nothing to report on a private song. */}
+            {shown !== null && (
+              <MemorialEnding after={shown.sections.at(-1)?.sectionId ?? "hero"} language={language} skin={shown.skin} skinVariant={shown.skinVariant} identity={shown.artisticIdentity} />
+            )}
           </TributeScope>
           {/* VID-15 — décision PO : l'aperçu commence par le Hero. « Publier »
               vient APRÈS l'hommage (UX-D3 : panneau flottant, à sa fin) ; le choix des six photos d'un hommage

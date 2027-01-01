@@ -26,6 +26,11 @@
   font-family: var(--font-heritage-serif), Georgia, serif;
 }
 
+/* Sans signalement, la signature clôt seule : autant d'air dessous que dessus. */
+.signature:last-child {
+  margin-bottom: 0.75rem;
+}
+
 .wordmark {
   /* L'espacement suit aussi la dernière lettre : rendu au mot, il reste centré. */
   margin-inline-end: -0.26em;

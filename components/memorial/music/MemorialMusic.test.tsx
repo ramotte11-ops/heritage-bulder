@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n/translate";
 import { MemorialMusic } from "./MemorialMusic";
-import { RELOAD_DELAY_MS, SILENCE_KEY } from "./song-player";
+import { RELOAD_DELAY_MS, SILENCE_KEYS } from "./song-player";
 
 /**
  * 07-MUSIQUE — la chanson pendant la visite. Les éléments média sont simulés
@@ -61,8 +61,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
-async function open() {
-  const view = render(<MemorialMusic src="/hommage/elise/musique" language="fr" skinVariant="light" />);
+async function open(place: { src: string; below?: number } = { src: "/hommage/elise/musique" }) {
+  const view = render(<MemorialMusic {...place} language="fr" skinVariant="light" />);
   await settle();
   const audio = document.querySelector("audio")!;
   return { ...view, audio, state: stateOf(audio), mode: () => document.querySelector("[data-memorial-music]")!.getAttribute("data-memorial-music") };
@@ -145,7 +145,7 @@ describe("l'attente", () => {
     await settle();
     expect(state.paused).toBe(false);
     expect(mode()).toBe("playing");
-    expect(localStorage.getItem(SILENCE_KEY)).toBeNull();
+    expect(localStorage.getItem(SILENCE_KEYS.public)).toBeNull();
   });
 });
 
@@ -155,7 +155,7 @@ describe("le silence", () => {
     fireEvent.click(screen.getByRole("button", { name: STOP }));
     await settle();
     expect(first.state.paused).toBe(true);
-    expect(localStorage.getItem(SILENCE_KEY)).toBe("silence");
+    expect(localStorage.getItem(SILENCE_KEYS.public)).toBe("silence");
     first.unmount();
     const second = await open();
     expect(second.state.paused).toBe(true);
@@ -164,7 +164,31 @@ describe("le silence", () => {
     fireEvent.click(screen.getByRole("button", { name: RESUME }));
     await settle();
     expect(second.state.paused).toBe(false);
-    expect(localStorage.getItem(SILENCE_KEY)).toBeNull();
+    expect(localStorage.getItem(SILENCE_KEYS.public)).toBeNull();
+  });
+
+  it.each([
+    ["l'aperçu privé", { src: "/builder/m-1/musique", below: 56 }, "l'hommage public", { src: "/hommage/elise/musique" }, SILENCE_KEYS.preview],
+    ["l'hommage public", { src: "/hommage/elise/musique" }, "l'aperçu privé", { src: "/builder/m-1/musique", below: 56 }, SILENCE_KEYS.public],
+  ])("choisi dans %s, il y est gardé, et ne fait pas taire %s", async (...[, chosen, , other, key]) => {
+    const first = await open(chosen);
+    fireEvent.click(screen.getByRole("button", { name: STOP }));
+    await settle();
+    expect(Object.keys(localStorage)).toEqual([key]);
+    first.unmount();
+    const elsewhere = await open(other);
+    expect(elsewhere.mode()).toBe("playing");
+    elsewhere.unmount();
+    const back = await open(chosen);
+    expect(back.mode()).toBe("silent");
+    expect(back.state.paused).toBe(true);
+    // Le lever ici ne touche pas non plus au choix fait ailleurs.
+    localStorage.setItem(key === SILENCE_KEYS.public ? SILENCE_KEYS.preview : SILENCE_KEYS.public, "silence");
+    fireEvent.click(screen.getByRole("button", { name: RESUME }));
+    await settle();
+    expect(back.mode()).toBe("playing");
+    expect(localStorage.length).toBe(1);
+    expect(localStorage.getItem(key)).toBeNull();
   });
 
   it("vaut pour la visite quand le navigateur refuse de le garder", async () => {
@@ -184,7 +208,7 @@ describe("le silence", () => {
     expect(mode()).toBe("waiting");
     // Déjà entendue : la commande l'attend, sans redire son invitation.
     expect(screen.getByRole("button", { name: PLAY }).hasAttribute("data-spoken")).toBe(false);
-    expect(localStorage.getItem(SILENCE_KEY)).toBeNull();
+    expect(localStorage.getItem(SILENCE_KEYS.public)).toBeNull();
   });
 });
 

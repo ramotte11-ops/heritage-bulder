@@ -64,6 +64,13 @@ describe("BuilderPreviewHost — la chanson de sa vie", () => {
     expect(pause).toHaveBeenCalled();
   });
 
+  it("finit comme l'hommage publié, après la dernière rubrique : la signature, sans rien à signaler", async () => {
+    const { container } = await openPreview("published");
+    const ending = container.querySelector("[data-tribute] ~ [data-memorial-ending]");
+    expect(ending?.textContent).toBe("HERITAGEHommage");
+    expect(ending?.closest("[data-heritage-tribute]")).not.toBeNull();
+  });
+
   it("aucune chanson confirmée par le serveur (absente, retirée ou suspendue) : aucune commande", async () => {
     await openPreview(undefined);
     expect(MemorialMusic).not.toHaveBeenCalled();

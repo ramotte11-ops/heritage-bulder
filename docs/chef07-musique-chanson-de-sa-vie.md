@@ -90,7 +90,7 @@ aucune redirection.
 - **Une seule commande**, en haut à droite, présente pendant toute la visite : un haut-parleur, 36 px visibles dans une zone tactile de 48 px.
 - **Elle dit toujours la vérité** : en lecture (ondes), démarrage en cours (ondes qui cherchent), en attente d'un geste (haut-parleur seul, couleurs inversées), silence choisi (croix).
 - **Si le navigateur l'autorise**, la musique accompagne dès l'arrivée. **S'il le refuse**, « Écouter sa chanson » s'affiche à côté du haut-parleur, une seule fois, et se replie dès que le visiteur avance. Aucun contournement ; aucun octet de musique n'est alors chargé.
-- **Un silence choisi est gardé** sur cet appareil, pour toutes ses visites et tous les hommages, et n'est plus jamais suivi d'une invitation. Un refus du navigateur n'est jamais gardé comme un silence.
+- **Un silence choisi est gardé** sur cet appareil, pour toutes ses visites et tous les hommages publics, et n'est plus jamais suivi d'une invitation. Un refus du navigateur n'est jamais gardé comme un silence. La prévisualisation privée garde son propre choix, sans effet sur l'hommage public, et inversement.
 - **Changer de rubrique** n'arrête ni ne recommence rien.
 - **Vidéos** : la musique se tait dès qu'une vidéo démarre, garde sa position, et reprend à la fin ou en quittant la rubrique. Jamais deux sons.
 - **Onglet caché** : elle se tait, puis reprend au même endroit.
@@ -102,7 +102,7 @@ les mesures et les captures de la première position, en bas à droite.
 
 ## 4. Signalements et administration
 
-- **Signaler la musique** : lien discret tout en bas de l'hommage, dans une vraie fin de composition. Un motif suffit ; message et adresse sont facultatifs, effacés douze mois après la clôture. Cinq signalements par hommage et 200 pour tout le site, par 24 heures.
+- **Signaler la musique** : lien discret tout en bas de l'hommage, sous la signature « HERITAGE Hommage » qui clôt tous les hommages. Le lien n'apparaît que si une musique publique est concernée. Un motif suffit ; message et adresse sont facultatifs, effacés douze mois après la clôture. Cinq signalements par hommage et 200 pour tout le site, par 24 heures.
 - **`/admin/musique`**, dans l'administration existante : signalements d'abord, écoute du fichier, déclaration complète, historique, écoutes du jour et du mois. Un signalement ou des écoutes inhabituelles arrivent aussi dans les notifications.
 - **Suspendre** (effet immédiat, hommage entier), **remettre**, **retirer un fichier** (définitif), **clore**. Chaque intervention est tracée dans le journal d'administration.
 - L'hommage reste toujours en ligne. **Republier ne réactive rien** : seule l'administration lève une suspension, et un fichier retiré ne revient dans aucun hommage du même compte.

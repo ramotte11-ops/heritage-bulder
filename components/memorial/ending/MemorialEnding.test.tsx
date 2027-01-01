@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ARTISTIC_CATALOGUE } from "@/config/artistic-catalogue";
+import { MEMORIAL_SECTION_ORDER } from "@/config/memorial-section-order";
 import { MemorialEnding } from "./MemorialEnding";
 
 vi.mock("@/components/builder/fonts", () => ({ ebGaramondItalic: { variable: "italic" }, playfairDisplay: { variable: "serif" } }));
@@ -16,15 +17,21 @@ const contrast = (a: string, b: string) => {
   return (light + 0.05) / (dark + 0.05);
 };
 const shown = (props: Partial<Parameters<typeof MemorialEnding>[0]> = {}) => {
-  const { container } = render(<MemorialEnding reportHref="/hommage/elise/musique/signaler" language="fr" skin="intemporel" skinVariant="light" {...props} />);
+  const { container } = render(<MemorialEnding after="testimonials" language="fr" skin="intemporel" skinVariant="light" {...props} />);
   const style = container.querySelector<HTMLElement>("[data-memorial-ending]")!.style;
   const read = (name: string) => style.getPropertyValue(name);
   return { paper: [read("--paper-mobile"), read("--paper-desktop")], ink: read("--ink"), rule: read("--rule") };
 };
 
 describe("07-MUSIQUE-C — la fin de composition", () => {
-  it("la marque signe, et le signalement se lit en dernier, nommé et suivi comme un lien", () => {
+  it("sans chanson publique : la marque signe seule, sans aucun lien", () => {
     shown();
+    expect(screen.getByRole("contentinfo").textContent).toBe("HERITAGEHommage");
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("avec une chanson publique : le signalement se lit en dernier, nommé et suivi comme un lien", () => {
+    shown({ reportHref: "/hommage/elise/musique/signaler" });
     const link = screen.getByRole("link", { name: "Signaler la musique" });
     expect(link.getAttribute("href")).toBe("/hommage/elise/musique/signaler");
     expect(link.getAttribute("rel")).toBe("nofollow");
@@ -32,13 +39,30 @@ describe("07-MUSIQUE-C — la fin de composition", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it.each(ARTISTIC_CATALOGUE.flatMap(({ id, collection, universe }) => (["light", "dark"] as const).map((variant) => [id, variant, collection, universe] as const)))("%s, %s : encre lisible sur son propre papier, filet visible", (id, skinVariant, skin, universe) => {
-    // Comme l'assemblage : une composition universelle ne nomme aucun univers.
-    const { paper, ink, rule } = shown({ skin, skinVariant, identity: universe === "universel" ? undefined : id });
-    for (const ground of paper) {
-      expect(contrast(ink, ground)).toBeGreaterThan(7);
-      expect(contrast(rule, ground)).toBeGreaterThan(2);
+  it.each(ARTISTIC_CATALOGUE.flatMap(({ id, collection, universe }) => (["light", "dark"] as const).map((variant) => [id, variant, collection, universe] as const)))("%s, %s : après chaque rubrique, encre lisible sur son propre papier, filet visible", (id, skinVariant, skin, universe) => {
+    for (const after of MEMORIAL_SECTION_ORDER) {
+      // Comme l'assemblage : une composition universelle ne nomme aucun univers.
+      const { paper, ink, rule } = shown({ after, skin, skinVariant, identity: universe === "universel" ? undefined : id });
+      for (const ground of paper) {
+        expect(contrast(ink, ground)).toBeGreaterThan(7);
+        expect(contrast(rule, ground)).toBeGreaterThan(2);
+      }
+      cleanup();
     }
+  });
+
+  it("suit le papier de la dernière rubrique : sombre après un bas sombre, clair après un bas clair", () => {
+    const night = (props: Parameters<typeof shown>[0]) => luminance(shown(props).paper[0]) < 0.05;
+    expect(night({ after: "gallery" })).toBe(false);
+    expect(night({ after: "story" })).toBe(true);
+    expect(night({ after: "gallery", skinVariant: "dark" })).toBe(true);
+    expect(night({ after: "video", skinVariant: "dark" })).toBe(false);
+    expect(night({ after: "gallery", skin: "epure" })).toBe(false);
+    expect(night({ after: "video", skin: "epure" })).toBe(true);
+    expect(night({ after: "gallery", identity: "intemporel-juif" })).toBe(true);
+    expect(night({ after: "story", identity: "intemporel-juif" })).toBe(false);
+    expect(night({ after: "hero", skin: "epure", identity: "epure-juif" })).toBe(false);
+    expect(night({ after: "story", skin: "epure", identity: "epure-juif" })).toBe(true);
   });
 
   it("un univers garde le papier clair de sa dernière rubrique, même en ambiance sombre ; l'Intemporel sombre reste sombre", () => {

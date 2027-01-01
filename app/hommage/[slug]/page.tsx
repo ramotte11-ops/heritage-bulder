@@ -173,13 +173,17 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
           </AlbumLotProvider>
         </PublicContributionsProvider>
       </PublicOfferingsProvider>
-      {/* 07-MUSIQUE — la commande, hors du flux et de tout Master ; puis la fin de composition, qui porte le signalement. */}
-      {songPath === null ? null : (
-        <>
-          <MemorialMusic src={songPath} language={language} skinVariant={skinVariant} identity={identity} />
-          <MemorialEnding reportHref={`${songPath}/signaler`} language={language} skin={skin} skinVariant={skinVariant} identity={identity} />
-        </>
-      )}
+      {/* 07-MUSIQUE — la commande, hors du flux et de tout Master. Puis, pour tout hommage, la fin de composition :
+          elle ne porte le signalement que si une chanson peut être entendue. */}
+      {songPath === null ? null : <MemorialMusic src={songPath} language={language} skinVariant={skinVariant} identity={identity} />}
+      <MemorialEnding
+        after={assembled.sections.at(-1)?.sectionId ?? "hero"}
+        reportHref={songPath === null ? undefined : `${songPath}/signaler`}
+        language={language}
+        skin={skin}
+        skinVariant={skinVariant}
+        identity={identity}
+      />
     </main>
   );
 }
