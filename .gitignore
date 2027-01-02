@@ -47,3 +47,12 @@ next-env.d.ts
 *.dump
 *.dump.counts
 *.dump.sha256
+
+# COR-03 — clés, copies chiffrées et dossiers d'incident : jamais dans le dépôt
+*.age
+fiche-de-recuperation*.txt
+fiche-personne-de-confiance*.txt
+machine-de-sauvegarde.env
+controle-et-copie.env
+incident.json
+permis.txt

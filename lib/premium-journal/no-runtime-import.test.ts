@@ -25,9 +25,12 @@ const RACCORDEMENTS: Record<string, readonly string[]> = {
   "scripts/premium-journal/journal-operator.mjs": ["operator"],
   // Poste opérateur seulement : répétition de restauration sur une copie de la base.
   "scripts/premium-journal/restore-rehearsal.mjs": ["restore-rehearsal"],
+  // COR-03, poste opérateur seulement : rejeu sur une copie, journal relu en mémoire. Jamais importé par le site.
+  "lib/backup/command.ts": ["restore-rehearsal", "memory-journal", "supabase-engine"],
+  "lib/backup/guard.ts": ["restore-rehearsal"],
 };
 const facade = (specifier: string) =>
-  /(?:^@\/lib|(?:\.\.\/)+lib)\/premium-journal\/(runtime|wiring|supabase-read-model|operator|restore-rehearsal)(?:\.ts)?$/.exec(specifier)?.[1] ?? null;
+  /(?:^@\/lib|(?:\.\.\/)+lib)\/premium-journal\/(runtime|wiring|supabase-read-model|operator|restore-rehearsal|memory-journal|supabase-engine)(?:\.ts)?$/.exec(specifier)?.[1] ?? null;
 
 const root = join(import.meta.dirname, "..", "..");
 const scanned = ["app", "components", "lib", "netlify", "scripts", "config", "types", "proxy.ts", "next.config.ts"];
@@ -81,6 +84,12 @@ describe("S2 — le journal n'est branché que par les points de raccordement li
       expect(used.length, path).toBeGreaterThan(0);
       expect(used.every((f) => allowed.includes(f!)), path).toBe(true);
     }
+  });
+
+  it("le site n'importe jamais les outils de sauvegarde, sauf la lecture des registres, en pause", () => {
+    const importers = files.filter((file) => !testFile.test(file) && !inside(file, "lib/backup/"))
+      .filter((file) => importSpecifiers(readFileSync(file, "utf8")).some((s) => /(^|\/)lib\/backup\//.test(s))).map(display);
+    expect(importers.sort()).toEqual(["netlify/functions-en-pause/backup-registers.mts", "scripts/backup/heritage-backup.mjs"]);
   });
 
   it("les doubles et bancs de test ne sont importés que par des tests", () => {

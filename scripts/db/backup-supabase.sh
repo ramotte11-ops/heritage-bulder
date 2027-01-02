@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 #
+# REMPLACÉ PAR COR-03 (docs/cor03-sauvegardes-restauration.md) : ce script ne
+# copie ni les comptes ni les schémas heritage_*, et `verify` échoue sur le
+# schéma actuel. Ne pas s'en servir comme sauvegarde.
+#
 # Sauvegarde logique d'un projet Supabase HERITAGE (schéma public + données),
 # et vérification de restauration sur une base locale jetable.
 #
@@ -22,7 +26,7 @@
 # conserver chiffré, hors du dépôt (`*.dump` est ignoré par git).
 set -euo pipefail
 
-usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 mode="${1:-}"
 case "$mode" in
