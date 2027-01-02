@@ -118,7 +118,7 @@ Exécutés sur l'arbre final, le 2 janvier 2027.
 | --- | --- | --- |
 | Vitest | **10 713** réussis, 32 ignorés, 0 échec | 10 351 |
 | PostgreSQL, suite complète | **3 117** réussis, 0 échec | 3 001 |
-| Dont INFLUENCE-01 | **250** | 225 |
+| INFLUENCE-01, en plus des précédents | **250** réussis | 225 |
 | Installation groupée | 21 réussis ; lots COR et musique revérifiés, 19 et 26 | — |
 | Navigateur, parcours complet | **24** réussis | 23 |
 | Accessibilité, axe-core | 18 écrans × 2, aucune anomalie, aucun débordement | Identique |
