@@ -28,6 +28,7 @@ import {
   VIDEO_EPURE_SPRIG,
   type EpureVideoImage,
 } from "@/config/video-epure-tokens";
+import { decorVars } from "@/lib/memorial/decor/decor-layers";
 import styles from "./VideoHommageV1.module.css";
 
 /** 13-L5 — `image-set` AVIF puis WebP d'une image Épure (fond posé par la feuille de style). */
@@ -38,14 +39,16 @@ const EPURE_BACKGROUNDS = {
   "--video-epure-scene-h": String(VIDEO_EPURE_MOBILE_SCENE_HEIGHT),
   "--video-paper-mobile": VIDEO_EPURE_MOBILE_BACKGROUND.paper,
   "--video-paper-desktop": VIDEO_EPURE_DESKTOP_BACKGROUND.paper,
-  "--video-epure-d-1280": imageSet(VIDEO_EPURE_DESKTOP_BACKGROUND.w1280),
-  "--video-epure-d-1672": imageSet(VIDEO_EPURE_DESKTOP_BACKGROUND.w1672),
-  "--video-epure-m768-haut": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.haut),
-  "--video-epure-m768-milieu": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.milieu),
-  "--video-epure-m768-bas": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.bas),
-  "--video-epure-m1024-haut": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.haut),
-  "--video-epure-m1024-milieu": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.milieu),
-  "--video-epure-m1024-bas": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.bas),
+  ...decorVars({
+    "--video-epure-d-1280": imageSet(VIDEO_EPURE_DESKTOP_BACKGROUND.w1280),
+    "--video-epure-d-1672": imageSet(VIDEO_EPURE_DESKTOP_BACKGROUND.w1672),
+    "--video-epure-m768-haut": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.haut),
+    "--video-epure-m768-milieu": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.milieu),
+    "--video-epure-m768-bas": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w768.bas),
+    "--video-epure-m1024-haut": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.haut),
+    "--video-epure-m1024-milieu": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.milieu),
+    "--video-epure-m1024-bas": imageSet(VIDEO_EPURE_MOBILE_BACKGROUND.w1024.bas),
+  }),
 };
 
 /** Les polices des Masters, posées par la rubrique elle-même (convention des rubriques V2). */

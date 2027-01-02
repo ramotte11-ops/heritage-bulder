@@ -18,6 +18,7 @@ import {
 import type { DeathNoticeComposition } from "@/config/death-notice-compositions";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import { avisNameSerif, ebGaramond, ebGaramondItalic } from "@/components/builder/fonts";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { DeathNoticeCultural } from "../cultural/DeathNoticeCultural";
 import { Branch, Heart, Medallion, ORNAMENT_PALETTES } from "./DeathNoticeV2Ornaments";
 import styles from "./DeathNoticeV2.module.css";
@@ -95,8 +96,7 @@ function paperLayers(grains: DeathNoticeV2MobileTokens["paperGrains"], noiseBlen
 function mobileVars(T: DeathNoticeV2MobileTokens): CSSProperties {
   const paper = paperLayers(T.paperGrains, T.noiseBlend, T.paperTone);
   return {
-    "--m-src": `url(${T.masterSrc})`,
-    "--paper-images": paper.images,
+    ...decorLayers({ "--m-src": `url(${T.masterSrc})`, "--paper-images": paper.images }),
     "--paper-sizes": paper.sizes,
     "--paper-repeat": paper.repeat,
     "--paper-blend": paper.blend,
@@ -128,9 +128,7 @@ function desktopVars(D: DeathNoticeV2DesktopTokens): CSSProperties {
   const left = paperLayers(D.paperGrains, D.noiseBlend, D.zones.left.paperTone);
   const right = paperLayers(D.paperGrains, D.noiseBlend, D.zones.right.paperTone);
   return {
-    "--d-m-src": `url(${D.masterSrc})`,
-    "--d-paper-images-left": left.images,
-    "--d-paper-images-right": right.images,
+    ...decorLayers({ "--d-m-src": `url(${D.masterSrc})`, "--d-paper-images-left": left.images, "--d-paper-images-right": right.images }),
     "--d-paper-sizes": left.sizes,
     "--d-paper-repeat": left.repeat,
     "--d-paper-blend": left.blend,

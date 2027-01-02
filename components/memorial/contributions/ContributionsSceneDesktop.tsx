@@ -16,6 +16,7 @@ import { LeaveMessageAction } from "./LeaveMessageAction";
 import { useContributionsPhotoRecovery } from "./contributions-photo-recovery";
 import { ContributionPhotoViewer } from "./ContributionPhotoViewer";
 import { CONTRIBUTIONS_EPURE_BODY_MIN_SCALE, CONTRIBUTIONS_EPURE_CHROME, CONTRIBUTIONS_EPURE_FILES } from "@/config/contributions-epure-v1";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { contributionsDress, type ContributionsDress } from "./contributions-dress";
 import { EpureCondolenceFrame } from "./ContributionCards";
 import { EpureActions, EpureHeader } from "./ContributionsEpureChrome";
@@ -128,8 +129,8 @@ export function ContributionsSceneDesktop({ theme, placements, contents, viewAll
           composition
             ? { ...vars, ...culturalGround(composition.desktop), "--u": `calc(100cqw / ${epure ? epureChrome.width : W})`, "--scene-height": epure ? epureChrome.height : H } as CSSProperties
             : epure
-            ? { ...vars, "--u": `calc(100cqw / ${epureChrome.width})`, aspectRatio: `${epureChrome.width} / ${epureChrome.height}`, backgroundImage: `url(${CONTRIBUTIONS_EPURE_FILES.backgroundDesktop})` } as CSSProperties
-            : { ...vars, aspectRatio: `${W} / ${H}`, backgroundImage: `url(${ASSETS.background[epure ? "light" : theme]})` }
+            ? { ...vars, "--u": `calc(100cqw / ${epureChrome.width})`, aspectRatio: `${epureChrome.width} / ${epureChrome.height}`, ...decorLayers({ backgroundImage: `url(${CONTRIBUTIONS_EPURE_FILES.backgroundDesktop})` }) } as CSSProperties
+            : { ...vars, aspectRatio: `${W} / ${H}`, ...decorLayers({ backgroundImage: `url(${ASSETS.background[epure ? "light" : theme]})` }) }
         }
         aria-label={title}
       >
@@ -259,7 +260,7 @@ function TextCard({
     <div className={styles.cardShadow} style={placedBox(placement, card.paper)}>
       <article
         className={`${styles.card} ${condolence ? styles.condolence : styles.story}`}
-        style={{ backgroundImage: `url(${paper})`, ...(condolence || !dress.deckle ? {} : { clipPath: deckledEdge(placement.itemId, w, h) }) }}
+        style={{ ...decorLayers({ backgroundImage: `url(${paper})` }), ...(condolence || !dress.deckle ? {} : { clipPath: deckledEdge(placement.itemId, w, h) }) }}
         aria-label={content ? (condolence ? i18n.condolenceOf(content.author) : i18n.storyOf(content.author)) : undefined}
       >
         {condolence ? dress.condolenceFrame ? <EpureCondolenceFrame color={dress.ink.condolenceFrame} frame={dress.condolenceFrame} className={styles.frameSvg} /> : <CondolenceFrame /> : null}
@@ -483,7 +484,7 @@ function PolaroidCard({
   const photo = content?.photo;
   return (
     <div className={styles.cardShadow} style={placedBox(placement, l.outer)}>
-      <figure className={styles.polaroid} style={{ backgroundImage: `url(${dress.paper.polaroid})` }}>
+      <figure className={styles.polaroid} style={{ ...decorLayers({ backgroundImage: `url(${dress.paper.polaroid})` }) }}>
         <div className={styles.polaroidWindow} style={box(l.window)}>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- photo de démonstration, cadre calculé par le moteur A13

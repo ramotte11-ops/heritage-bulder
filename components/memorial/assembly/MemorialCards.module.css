@@ -31,6 +31,27 @@
   }
 }
 
+/* COR-01 — le HERO d'abord : tant que `data-decor` est posé (rubrique encore
+   loin de l'écran), les décors écrits par `decorLayers` ne sont pas demandés.
+   Le moteur (decor-gate.ts) retire l'attribut à l'approche de la lecture.
+   Sans JavaScript, ou à l'impression, rien n'est retenu ; si le script de la
+   page n'arrivait jamais, les décors viendraient d'eux-mêmes après 12 s. */
+@media screen and (scripting: enabled) {
+  .deck > [data-decor] {
+    --decor-gate: none;
+  }
+
+  .deck > [data-decor="wait"] {
+    animation: decorFailsafe 1ms 12s forwards;
+  }
+}
+
+@keyframes decorFailsafe {
+  to {
+    --decor-gate: initial;
+  }
+}
+
 .deck > [data-memorial-section] {
   position: relative;
   border-radius: var(--card-radius) var(--card-radius) 0 0;
@@ -38,6 +59,19 @@
   box-shadow:
     0 -22px 48px -14px rgb(0 0 0 / 0.6),
     0 -2px 10px rgb(0 0 0 / 0.28);
+}
+
+/* COR-01 — le ton du papier (--decor-ground) tant que son décor n'est pas
+   arrivé. Il suit l'arrondi de la carte un pixel en retrait : une fois le
+   décor posé, rien n'en paraît, pas même sur le bord adouci des coins. */
+.deck > [data-memorial-section] {
+  --ground: linear-gradient(var(--decor-ground) 0 100%);
+  --corner: var(--decor-ground) calc(var(--card-radius) - 2px), transparent calc(var(--card-radius) - 1px);
+  background:
+    radial-gradient(circle at 100% 100%, var(--corner)) 0 0 / var(--card-radius) var(--card-radius) no-repeat,
+    radial-gradient(circle at 0 100%, var(--corner)) 100% 0 / var(--card-radius) var(--card-radius) no-repeat,
+    var(--ground) 50% 1px / calc(100% - 2 * var(--card-radius)) var(--card-radius) no-repeat,
+    var(--ground) 50% calc(100% - 1px) / calc(100% - 2px) calc(100% - var(--card-radius) - 1px) no-repeat;
 }
 
 /* Liseré de relief au bord du papier. */

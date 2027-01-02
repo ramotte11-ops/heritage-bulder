@@ -1,7 +1,8 @@
-import type { ComponentType } from "react";
+import type { ComponentType, CSSProperties } from "react";
 import type { RendererKey } from "@/config/memorial-section-renderers";
 import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
 import type { AssembledSection, RendererPropsMap } from "@/lib/memorial/assembly/renderer-adapters";
+import { decorGround } from "@/lib/memorial/decor/decor-ground";
 import { RENDERER_COMPONENTS } from "./renderer-registry";
 import { MemorialArchives } from "./MemorialArchives";
 import { MemorialCards } from "./MemorialCards";
@@ -15,7 +16,9 @@ import { MemorialCards } from "./MemorialCards";
  * page can mount it; each renderer is its own client boundary), no
  * page chrome, no background, no spacing, no extra `SkinScope` (every
  * renderer brings its own). Each section sits in one neutral block
- * `<div data-memorial-section>` carrying no class of its own.
+ * `<div data-memorial-section>` carrying no class of its own — only, since
+ * COR-01, what the cards need while a decor is on its way: `data-decor`
+ * (every rubrique after the Hero waits for the reader) and its paper's tone.
  *
  * Cartes mémorielles V2.1 (validées PO) : the blocks sit inside
  * `MemorialCards`, the one client engine that turns each of them into a
@@ -48,11 +51,20 @@ function renderSection<K extends RendererKey>(section: AssembledSection & { rend
 export function MemorialAssembly({ assembled }: MemorialAssemblyProps) {
   if (assembled.status !== "assembled") return null;
 
+  const { skin, skinVariant, artisticIdentity, sections } = assembled;
+  const decorKey = [skin, artisticIdentity, skinVariant, ...sections.map((section) => section.sectionId)].join("/");
+
   return (
     <div data-memorial-assembly="">
-      <MemorialCards>
-        {assembled.sections.map((section) => (
-          <div key={section.sectionId} data-memorial-section={section.sectionId}>
+      <MemorialCards decorKey={decorKey}>
+        {sections.map((section, index) => (
+          // COR-01 — the decors below the Hero wait for the reader (decor-gate.ts).
+          <div
+            key={section.sectionId}
+            data-memorial-section={section.sectionId}
+            data-decor={index === 0 ? undefined : "wait"}
+            style={{ "--decor-ground": decorGround(section.sectionId, assembled) } as CSSProperties}
+          >
             {renderSection(section)}
           </div>
         ))}

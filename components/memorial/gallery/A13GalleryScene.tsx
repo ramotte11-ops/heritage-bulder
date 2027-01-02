@@ -11,6 +11,7 @@ import { galleryIdentityProps, GalleryTitle } from "./cultural/GalleryTitle";
 import type { Language } from "@/config/languages";
 import { translateWith } from "@/lib/i18n/translate";
 import { ebGaramond, ebGaramondItalic, laBelleAurore } from "@/components/builder/fonts";
+import { DecorPicture } from "@/components/memorial/decor/DecorPicture";
 import { DynamicPolaroid } from "./DynamicPolaroid";
 import type { PolaroidPhotoVariant } from "./PolaroidPhoto";
 import styles from "./A13GalleryScene.module.css";
@@ -137,12 +138,12 @@ export function A13GalleryScene({
       {composition ? <GalleryGround composition={composition} format="desktop" extended={cta !== null} /> : null}
       <div className={styles.canvas}>
         {composition ? null : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <DecorPicture
           src={theme === "dark" ? A13_DARK_BACKGROUND.src : epure ? GALLERY_EPURE_BACKGROUNDS.desktop.src : A13_DESKTOP_BACKGROUND_SRC}
           alt=""
           aria-hidden="true"
           className={styles.background}
+          loading="lazy"
           style={{ zIndex: A13_DESKTOP_LAYER_Z.background }}
           draggable={false}
         />

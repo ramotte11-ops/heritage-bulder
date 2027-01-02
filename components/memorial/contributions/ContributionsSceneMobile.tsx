@@ -12,6 +12,7 @@ import {
 import type { Rect } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
 import type { ContributionScenePlacement } from "@/lib/memorial/contributions/contributions-scene";
 import type { CardLayout } from "@/lib/memorial/contributions/contribution-shapes";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { deckledEdge, type ContributionContent } from "./ContributionsSceneDesktop";
 import styles from "./ContributionsSceneMobile.module.css";
 
@@ -63,7 +64,7 @@ export function ContributionsSceneMobile({ theme, layout, placements, contents, 
     "--outline-text": palette.outlineText,
     "--card-shadow": palette.cardShadow,
     aspectRatio: `${W} / ${layout.height}`,
-    backgroundImage: `url(${bg.top}), url(${bg.bottom}), url(${bg.middle})`,
+    ...decorLayers({ backgroundImage: `url(${bg.top}), url(${bg.bottom}), url(${bg.middle})` }),
     backgroundSize: `100% auto, 100% auto, 100% auto`,
     backgroundPosition: `top center, bottom center, top center`,
     backgroundRepeat: "no-repeat, no-repeat, repeat-y",
@@ -149,7 +150,7 @@ function TextCard({ placement, card, content, onRead }: { placement: Contributio
     <div className={styles.cardShadow} style={placedBox(placement, card.paper)}>
       <article
         className={`${styles.card} ${condolence ? styles.condolence : ""}`}
-        style={{ backgroundImage: `url(${paper})`, ...(condolence ? {} : { clipPath: deckledEdge(placement.itemId, card.paper.width, card.paper.height) }) }}
+        style={{ ...decorLayers({ backgroundImage: `url(${paper})` }), ...(condolence ? {} : { clipPath: deckledEdge(placement.itemId, card.paper.width, card.paper.height) }) }}
         aria-label={content ? `${condolence ? "Condoléances" : "Récit"} de ${content.author}` : undefined}
       >
         {condolence ? <CondolenceFrame /> : null}
@@ -235,7 +236,7 @@ function PolaroidCard({ placement, content }: { placement: ContributionScenePlac
   const photo = content?.photo;
   return (
     <div className={styles.cardShadow} style={placedBox(placement, l.outer)}>
-      <figure className={styles.polaroid} style={{ backgroundImage: `url(${ASSETS.paper.polaroid})` }}>
+      <figure className={styles.polaroid} style={{ ...decorLayers({ backgroundImage: `url(${ASSETS.paper.polaroid})` }) }}>
         <div className={styles.polaroidWindow} style={box(l.window)}>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- photo de démonstration, cadre calculé par le moteur A13

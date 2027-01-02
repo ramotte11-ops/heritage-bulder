@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { drawnMaster } from "@/lib/memorial/decor/drawn-master";
 import { cleanup, render } from "@testing-library/react";
 import { A13_DESKTOP_BACKGROUND_SRC, A13_DESKTOP_G6_SLOTS } from "@/config/gallery-a13-desktop-manifest";
 import { assignMediaToSlots, layoutDynamicPolaroid } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
@@ -66,7 +67,7 @@ describe("A13GalleryScene", () => {
 
   it("renders the background only — no foreground layer (O1/O2 deferred)", () => {
     const { container } = render(<A13GalleryScene entries={entries([null, null, null, null, null, null])} title="T" subtitle="S" />);
-    const imgs = [...container.querySelectorAll("img")].map((i) => i.getAttribute("src"));
+    const imgs = [...container.querySelectorAll("img")].map(drawnMaster);
     expect(imgs.filter((s) => s === A13_DESKTOP_BACKGROUND_SRC)).toHaveLength(1);
     expect(imgs).toHaveLength(1 + 6);
   });

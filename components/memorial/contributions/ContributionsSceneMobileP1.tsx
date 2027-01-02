@@ -12,6 +12,7 @@ import { useContributionsLabels } from "./contributions-labels-context";
 import { LeaveMessageAction } from "./LeaveMessageAction";
 import base from "./ContributionsSceneMobile.module.css";
 import { CONTRIBUTIONS_EPURE_CHROME } from "@/config/contributions-epure-v1";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { ContributionsDressProvider } from "./contributions-dress";
 import { EpureActions, EpureHeader } from "./ContributionsEpureChrome";
 import { CulturalSeparator } from "./CulturalSeparator";
@@ -86,7 +87,7 @@ export function ContributionsSceneMobileP1({ theme, layout, placements, contents
     "--outline-text": palette.outlineText,
     "--card-shadow": palette.cardShadow,
     aspectRatio: `${W} / ${height}`,
-    backgroundImage: `url(${bg.top}), url(${bg.bottom}), url(${bg.middle})`,
+    ...(composition ? {} : decorLayers({ backgroundImage: `url(${bg.top}), url(${bg.bottom}), url(${bg.middle})` })),
     backgroundSize: "100% auto, 100% auto, 100% auto",
     backgroundPosition: "top center, bottom center, top center",
     backgroundRepeat: "no-repeat, no-repeat, repeat-y",

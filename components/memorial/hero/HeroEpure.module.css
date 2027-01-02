@@ -66,6 +66,24 @@
   max-height: none;
 }
 
+.photoImage[data-hero-photo="unavailable"] {
+  opacity: 0;
+}
+
+/* COR-01 — photo refused twice: the composition's own paper, and a word. */
+.photoUnavailable {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12%;
+  color: #012126;
+  font-family: Georgia, serif;
+  font-size: 34px;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .text {
   position: absolute;
   display: flex;

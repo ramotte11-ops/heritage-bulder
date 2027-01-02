@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { DECOR_DERIVATIVES } from "@/config/decor-derivatives";
 import type { TraditionsContent } from "@/types/traditions";
 
 /** 13-B.08 — the 240-character rule in the universal rubriques. */
@@ -20,6 +21,9 @@ const LONG = `Première ligne,\nseconde ligne.\n\n${"La grande table se dressait
 const entries = (...own: [string | null, string][]): TraditionsContent => ({
   entries: own.map(([title, text], index) => ({ id: `r${index}`, origin: "custom", suggestionId: null, title, text })),
 });
+/** COR-01 — a derivative stands for its Master. */
+const MASTER_OF = Object.fromEntries(Object.entries(DECOR_DERIVATIVES).map(([master, avif]) => [avif, master]));
+
 const rubrique = (id: string, traditions: TraditionsContent) =>
   id === "epure" ? <TraditionsEpure traditions={traditions} language="fr" skinVariant="light" /> : <TraditionsV2 traditions={traditions} language="fr" skinVariant={id as "light" | "dark"} />;
 
@@ -41,7 +45,7 @@ describe.each(["light", "dark", "epure"])("universal Traditions & repères, %s",
     const sheet = screen.getByRole("dialog", { name: "Le repas" });
     expect(sheet.dataset.dress).toBe(`traditions-${id}`);
     expect(sheet.querySelector("p")!.textContent!.replaceAll("\u00a0", " ")).toBe(LONG);
-    const used = [...sheet.getAttribute("style")!.matchAll(/url\("?([^")]+)"?\)/g)].map((match) => match[1]);
+    const used = [...sheet.getAttribute("style")!.matchAll(/url\("?([^")]+)"?\)/g)].map((match) => MASTER_OF[match[1]] ?? match[1]);
     expect(used.length).toBeGreaterThan(0);
     for (const src of used) expect(src).toMatch(id === "epure" ? /\/traditions\/epure\// : new RegExp(`/traditions/v2/(mobile|desktop)/${id}/`));
   });

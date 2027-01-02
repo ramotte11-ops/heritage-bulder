@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { drawnMaster } from "@/lib/memorial/decor/drawn-master";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { A13_MOBILE_BACKGROUND, A13_MOBILE_BOTTOM_CONTINUATION, A13_MOBILE_CTA, A13_MOBILE_GROUP_TRANSLATION, A13_MOBILE_SEPARATOR_ART, A13_MOBILE_STATE_SLOTS } from "@/config/gallery-a13-mobile-manifest";
 import { A13_DESKTOP_G6_SLOTS } from "@/config/gallery-a13-desktop-manifest";
@@ -50,9 +51,9 @@ describe("A13MobileGalleryScene", () => {
     const { entries } = sceneFor(6);
     const { container } = render(<A13MobileGalleryScene entries={entries} title="Souvenirs de famille" subtitle="Les instants" stageWidth={390} />);
     const imgs = [...container.querySelectorAll("img")];
-    expect(imgs[0].getAttribute("src")).toBe(A13_MOBILE_BACKGROUND.src);
+    expect(drawnMaster(imgs[0])).toBe(A13_MOBILE_BACKGROUND.src);
     expect(imgs[0].style.zIndex).toBe("0");
-    expect(imgs.filter((i) => i.getAttribute("src") === A13_MOBILE_BACKGROUND.src)).toHaveLength(1);
+    expect(imgs.filter((i) => drawnMaster(i) === A13_MOBILE_BACKGROUND.src)).toHaveLength(1);
     expect(imgs).toHaveLength(1 + 6);
     expect(container.querySelector("h2")!.textContent).toBe("Souvenirs de famille");
   });
@@ -209,6 +210,7 @@ function geometryDom(root: HTMLElement) {
     if (st) for (const name of [...st].filter((n) => n.startsWith("--a13-dark-") || n === "--a13-cta-band")) st.removeProperty(name);
   });
   clone.querySelector("img[aria-hidden=true]")?.removeAttribute("src");
+  clone.querySelectorAll("picture > source").forEach((el) => el.removeAttribute("srcset"));
   return clone.outerHTML;
 }
 
@@ -260,8 +262,8 @@ describe("A13 Mobile Gallery Dark — the same scene, Dark materials only", () =
       <A13MobileGalleryScene entries={entries} title="T" subtitle="S" stageWidth={390} stageHeight={run.stageHeight} translateY={run.translateY} cta={{ label: "Voir plus", lang: "fr", box: run.cta!.box }} theme="dark" />,
     );
     const imgs = [...container.querySelectorAll("img")];
-    expect(imgs[0].getAttribute("src")).toBe(A13_MOBILE_DARK_BACKGROUND.src);
-    expect(imgs.filter((i) => i.getAttribute("src") === A13_MOBILE_BACKGROUND.src)).toHaveLength(0);
+    expect(drawnMaster(imgs[0])).toBe(A13_MOBILE_DARK_BACKGROUND.src);
+    expect(imgs.filter((i) => drawnMaster(i) === A13_MOBILE_BACKGROUND.src)).toHaveLength(0);
     expect([imgs[0].getAttribute("width"), imgs[0].getAttribute("height")]).toEqual([String(A13_MOBILE_BACKGROUND.width), String(A13_MOBILE_BACKGROUND.height)]);
     const sep = container.querySelector("[data-a13-separator]")!;
     expect(sep.querySelector("image")!.getAttribute("href")).toBe(A13_MOBILE_DARK_SEPARATOR_ART.sprigSrc);

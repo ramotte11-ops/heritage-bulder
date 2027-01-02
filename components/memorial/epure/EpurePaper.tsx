@@ -11,6 +11,7 @@ import {
   type EpurePaperTokens,
 } from "@/config/epure-paper";
 import { SkinScope } from "@/components/memorial/SkinScope";
+import { decorVars } from "@/lib/memorial/decor/decor-layers";
 import styles from "./EpurePaper.module.css";
 
 /**
@@ -45,8 +46,7 @@ function formatVars(prefix: "m" | "d", format: EpurePaperFormat | BandPaperForma
           tileWidth: format.grain.tileWidth,
         };
   return {
-    [`--${prefix}-master`]: imageSet(format.master),
-    [`--${prefix}-paper-images`]: surface.images,
+    ...decorVars({ [`--${prefix}-master`]: imageSet(format.master), [`--${prefix}-paper-images`]: surface.images }),
     [`--${prefix}-grain-w`]: surface.tileWidth,
     [`--${prefix}-cw`]: format.canvas.width,
     [`--${prefix}-ch`]: format.canvas.height,

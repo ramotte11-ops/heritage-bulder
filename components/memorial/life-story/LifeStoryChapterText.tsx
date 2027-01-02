@@ -7,6 +7,7 @@ import type { LifeStoryMatterContent } from "@/lib/memorial/life-story-content";
 import { lifeStoryExcerpt } from "@/lib/memorial/life-story-excerpt";
 import { bindSpaceBeforePunctuation } from "@/lib/memorial/life-story-v2-typography";
 import { ReadingDialog } from "@/components/memorial/reading-dialog/ReadingDialog";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import type { LifeStorySheetDress } from "./life-story-sheet-dress";
 import styles from "./LifeStoryChapterText.module.css";
 
@@ -32,8 +33,8 @@ function dressVars({ ground, title, text, accent, paper, symbol }: LifeStoryShee
   const vars: Record<string, string | number> = { "--ground": ground, "--title": title, "--text": text, "--accent": accent };
   for (const [prefix, format] of [["m", "mobile"], ["d", "desktop"]] as const) {
     const { images, sizes, repeat, blend } = paper[format];
-    Object.assign(vars, { [`--${prefix}-images`]: images, [`--${prefix}-sizes`]: sizes, [`--${prefix}-repeat`]: repeat, [`--${prefix}-blend`]: blend });
-    if (symbol) Object.assign(vars, { [`--${prefix}-symbol`]: `url(${symbol[format]})`, [`--${prefix}-ratio`]: symbol.ratio[format], [`--${prefix}-cells`]: symbol.cells[format] });
+    Object.assign(vars, { ...decorLayers({ [`--${prefix}-images`]: images }), [`--${prefix}-sizes`]: sizes, [`--${prefix}-repeat`]: repeat, [`--${prefix}-blend`]: blend });
+    if (symbol) Object.assign(vars, { ...decorLayers({ [`--${prefix}-symbol`]: `url(${symbol[format]})` }), [`--${prefix}-ratio`]: symbol.ratio[format], [`--${prefix}-cells`]: symbol.cells[format] });
   }
   return vars as CSSProperties;
 }

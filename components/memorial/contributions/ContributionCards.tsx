@@ -7,6 +7,7 @@ import type { Rect } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
 import type { ContributionScenePlacement } from "@/lib/memorial/contributions/contributions-scene";
 import type { CardLayout } from "@/lib/memorial/contributions/contribution-shapes";
 import { ReadingDialog } from "@/components/memorial/reading-dialog/ReadingDialog";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { deckledEdge, type ContributionContent } from "./ContributionsSceneDesktop";
 import base from "./ContributionsSceneMobile.module.css";
 import { useContributionsLabels } from "./contributions-labels-context";
@@ -223,7 +224,7 @@ export function PreviewCard({
   const wide = (r: Rect): Rect => ({ x: hull.x, y: r.y, width: hull.width, height: r.height });
   return (
     <div className={base.cardShadow} style={placedBox(placement, card.paper)}>
-      <article className={`${base.card} ${condolence ? base.condolence : ""}`} style={{ backgroundImage: `url(${paper})`, ...(condolence || !dress.deckle ? {} : { clipPath: deckledEdge(placement.itemId, w, h) }) }} data-card-paper="">
+      <article className={`${base.card} ${condolence ? base.condolence : ""}`} style={{ ...decorLayers({ backgroundImage: `url(${paper})` }), ...(condolence || !dress.deckle ? {} : { clipPath: deckledEdge(placement.itemId, w, h) }) }} data-card-paper="">
         {condolence ? <CondolenceFrame dress={dress} /> : null}
         {condolence && card.ornaments[0] ? <HeartIcon rect={card.ornaments[0]} color={dress.ink.condolenceSignature} /> : null}
         {ornament ? (
@@ -282,7 +283,7 @@ export function PreviewPolaroid({
     : { x: l.window.x + l.window.width - glyph * 1.35, y: l.window.y + glyph * 0.35, width: glyph, height: glyph };
   return (
     <div className={base.cardShadow} style={placedBox(placement, l.outer)}>
-      <figure className={base.polaroid} style={{ backgroundImage: `url(${dress.paper.polaroid})` }} data-card-paper="">
+      <figure className={base.polaroid} style={{ ...decorLayers({ backgroundImage: `url(${dress.paper.polaroid})` }) }} data-card-paper="">
         <div className={base.polaroidWindow} style={box(l.window)}>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- photo de démonstration, cadre calculé par le moteur A13
@@ -356,7 +357,7 @@ function CardReadingSheet({ opened, onClose }: { opened: Opened; onClose: () => 
       sheet = (
         <article
           className={`${styles.sheet} ${condolence ? styles.sheetCondolence : styles.sheetStory}`}
-          style={{ backgroundImage: `url(${paper})`, ...(condolence || !dress.deckle ? {} : { clipPath: deckledEdge(`${p.itemId}-lecture`, 440, 560) }) }}
+          style={{ ...decorLayers({ backgroundImage: `url(${paper})` }), ...(condolence || !dress.deckle ? {} : { clipPath: deckledEdge(`${p.itemId}-lecture`, 440, 560) }) }}
           aria-labelledby={titleId}
         >
           {condolence ? <CondolenceFrame dress={dress} /> : null}
