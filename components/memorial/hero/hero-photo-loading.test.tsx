@@ -49,9 +49,11 @@ describe.each([
     const [img] = photos(container);
     const asked = vi.spyOn(img, "src", "set");
     fireEvent.error(img);
+    fireEvent.error(img); // the same failure, reported twice
     expect(asked).not.toHaveBeenCalled();
+    expect(container.querySelector("[data-hero-photo-unavailable]")).toBeNull();
     act(() => void vi.advanceTimersByTime(HERO_PHOTO_RETRY_MS));
-    expect(asked).toHaveBeenCalledExactlyOnceWith(PHOTO.readUrl);
+    expect(asked).toHaveBeenCalledExactlyOnceWith(`${PHOTO.readUrl}&retry=1`);
     expect(container.querySelector("[data-hero-photo-unavailable]")).toBeNull();
 
     fireEvent.error(img);

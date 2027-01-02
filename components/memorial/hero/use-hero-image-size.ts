@@ -7,6 +7,11 @@ const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeigh
 /** COR-01 — a photo that fails once is asked for again after this pause. */
 export const HERO_PHOTO_RETRY_MS = 1500;
 
+/** The same file, asked for anew: Safari keeps the failure of an address it was
+ * told to preload, and would not send the request again. Local addresses (a
+ * photo being prepared in the Builder) take no parameter. */
+const secondAddress = (src: string) => (/^https?:/.test(src) ? `${src}${src.includes("?") ? "&" : "?"}retry=1` : src);
+
 /**
  * 13-B.01 — the photo's real dimensions, shared by the two Heroes.
  *
@@ -22,8 +27,8 @@ export const HERO_PHOTO_RETRY_MS = 1500;
 export function useHeroImageSize() {
   const [imageSize, setImageSize] = useState<HeroCropImageSize>(UNRESOLVED_IMAGE_SIZE);
   const [photoFailed, setPhotoFailed] = useState(false);
-  // The address already retried, per image: each photo gets its own second chance.
-  const retried = useRef(new WeakMap<HTMLImageElement, string>());
+  // Per image, the address that failed and whether it was the last attempt: each photo gets its own second chance.
+  const attempts = useRef(new WeakMap<HTMLImageElement, { src: string; last: boolean }>());
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     const pending = timers.current;
@@ -41,14 +46,19 @@ export function useHeroImageSize() {
   }, []);
   const fail = useCallback((img: HTMLImageElement) => {
     const { src } = img;
-    if (retried.current.get(img) === src) {
-      setPhotoFailed(true);
+    const attempt = attempts.current.get(img);
+    if (attempt?.src === src) {
+      // While the second attempt is pending, the same failure may be reported twice (ref, then `error`).
+      if (attempt.last) setPhotoFailed(true);
       return;
     }
-    retried.current.set(img, src);
+    attempts.current.set(img, { src, last: false });
     const timer = setTimeout(() => {
       timers.current.delete(timer);
-      if (img.isConnected && img.src === src) img.src = src;
+      if (!img.isConnected || img.src !== src) return;
+      const again = secondAddress(src);
+      attempts.current.set(img, { src: again, last: true });
+      img.src = again;
     }, HERO_PHOTO_RETRY_MS);
     timers.current.add(timer);
   }, []);

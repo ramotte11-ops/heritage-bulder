@@ -85,6 +85,16 @@ describe("COR-01 — the Hero first, the decors on approach", () => {
     expect(old.root.querySelector("[data-decor]")).toBeNull();
   });
 
+  it("holds the decors again as soon as another appearance takes their place", () => {
+    const { root, notice, story } = deck({ loaded: true });
+    const stop = openDecorsOnApproach(root);
+    Observer.last.approach(notice);
+    Observer.last.approach(story);
+    stop();
+    expect([notice, story].map((el) => el.getAttribute("data-decor"))).toEqual(["held", "held"]);
+    expect(root.firstElementChild!.hasAttribute("data-decor")).toBe(false);
+  });
+
   it("leaves nothing behind once the page is closed", () => {
     const { root } = deck();
     openDecorsOnApproach(root)();

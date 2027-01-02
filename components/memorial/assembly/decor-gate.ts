@@ -85,5 +85,10 @@ export function openDecorsOnApproach(root: HTMLElement): () => void {
     release();
     observer.disconnect();
     window.removeEventListener("beforeprint", openAll);
+    // Another appearance is taking these sections' place. React runs this
+    // BEFORE the new renderers measure themselves: held only afterwards, their
+    // decors were already on their way — the phone's too, in Firefox, which
+    // styles a container query once before it knows the container's width.
+    for (const section of later) section.setAttribute("data-decor", "held");
   };
 }
