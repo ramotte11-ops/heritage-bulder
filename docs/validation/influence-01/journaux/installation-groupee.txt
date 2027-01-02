@@ -1,0 +1,27 @@
+== 0. Fichiers générés et base au niveau attendu (108 versions, dernière 20270102100000)
+  [PASS] build-sql-editor-installation.py --check
+  [PASS] existant : une chanson rangée, un hommage payé 119 € et Premium
+== 1. Refus, sans aucune écriture
+  [PASS] 00_etat_avant : aucun ECHEC
+  [PASS] texte altéré au copier-coller : STOP
+  [PASS] base au mauvais niveau : STOP
+  [PASS] objet partenaire déjà présent : STOP au contrôle d'avant, rien d'installé
+  [PASS] rien n'a changé après les refus
+  [PASS] 00b_test_transport : les deux textes arrivent intacts, sans rien écrire
+== 2. Installation en un seul envoi, musique et COR-02/07 déjà en place
+  [PASS] installation groupée : 2 lignes OK
+  [PASS] relancée : STOP déjà installée
+  [PASS] historique final
+  [PASS] 99_etat_apres et 02_lecture_recette : aucun ECHEC ; hommages, chanson, paiement et droit intacts
+  [PASS] programme installé fermé : aucun partenaire, aucune confirmation fiscale, versements fermés, aucune vente reprise
+  [PASS] schéma et DROITS identiques à psql -f
+  [PASS] un départ de paiement sans code reste accepté après installation
+== 3. Retours arrière et réinstallation
+  [PASS] R1 avant R2 : STOP
+  [PASS] R2 : verdict OK, paiement gardé
+  [PASS] R1 : verdict OK, paiement gardé
+  [PASS] retour au niveau d'origine : schéma, droits, données identiques
+  [PASS] réinstallation : 2 OK, schéma identique, données intactes
+  [PASS] raccordement retiré (R2), historique comptable jamais supprimé (R1 refusé)
+
+== Résultat : 21 réussis, 0 échoués ==

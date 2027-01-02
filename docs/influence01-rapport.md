@@ -1,5 +1,8 @@
 # INFLUENCE-01 — Rapport de consolidation
 
+> **Document historique** (31 décembre 2026). L'état à jour, raccordé à `main`
+> `c9ba5ad`, est dans le [rapport INFLUENCE-01-R](influence01-r-rapport.md).
+
 31 décembre 2026. Code qualifié : `3bb3ca29699d5ea7fd6b44f0daf90f62effe9a90`,
 réceptionné favorablement par Chef 10. Depuis ce SHA, **seule la documentation a
 changé** (arbitrage INF-A07 et comparaison avec la Roadmap V10.0). `main` :
@@ -91,7 +94,7 @@ Détail : [règles, section 8](influence01-regles-commission.md#8-après-une-res
 
 | Question | Réponse |
 | --- | --- |
-| 1. Récupérable automatiquement | Commissions, régularisations, échéances, validations à 30 jours |
+| 1. Récupérable automatiquement | Commissions, régularisations, échéances, validations à 30 jours, **pour les commandes présentes dans la sauvegarde** (précision du 2 janvier 2027) |
 | 2. Depuis les preuves commerciales | Partenaire et taux créés après la sauvegarde : inscrits sur le coupon Stripe |
 | 3. Preuve externe nécessaire | Versements (relevé bancaire), renonciations, confirmation fiscale, vérifications, ventes écartées |
 | 4. Risque de double versement | Réel : les commissions reviennent seules, le virement déjà parti non |

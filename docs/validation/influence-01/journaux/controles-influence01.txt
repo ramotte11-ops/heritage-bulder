@@ -1,0 +1,323 @@
+== INFLUENCE-01: partner program (codes, commissions, payouts, races, rebuild, rollback) ==
+PASS INF-T20 : toutes les fonctions existantes sont identiques, texte et droits, après les deux migrations
+PASS INF-T20 : retour arrière complet puis réapplication
+-- INF-0 : posture, droits, fermeture par défaut
+PASS INF-0 : 13 tables, RLS active, aucun privilège pour les rôles applicatifs
+PASS INF-T16 : 29 fonctions ouvertes au serveur seul, SECURITY DEFINER, search_path vide
+PASS INF-0 : aucune aide interne exécutable par un rôle applicatif
+PASS INF-T16 : lecture directe refusée aux trois rôles
+PASS INF-T16 : un compte connecté ne peut appeler ni son espace, ni un versement
+PASS INF-0 : mauvais environnement refusé
+-- INF-1 : création, régime de TVA, activation
+PASS INF-1 : partenaire créé en préparation, code inutilisable
+PASS INF-A04 : partenaire non vérifié, activation refusée
+PASS INF-A01 : franchise envisagée, mais aucune confirmation enregistrée
+PASS INF-A01 : régime non confirmé, activation interdite (jamais 0 ni 20 % supposés)
+PASS INF-A01 : confirmation sans origine, sans date ou future refusée
+PASS INF-T07 : régime à 20 % confirmé
+PASS INF-1 : activation
+PASS INF-1 : activer de nouveau sans changement ne crée rien
+PASS INF-T02 : code reconnu sans tenir compte de la casse
+PASS INF-T04 : code inconnu, vide ou mal formé
+PASS INF-1 : code ou adresse déjà pris
+PASS INF-1 : remise au-dessus du plafond commercial existant refusée
+PASS INF-1 : second partenaire actif, conditions propres
+PASS INF-1 : une remise = une ligne du registre EXISTANT, plafonnée à la remise + 5 points de base
+-- INF-2 : ventes, calcul, idempotence
+PASS INF-T01/T20 : sans code, les paramètres Stripe sont exactement ceux de v2
+PASS INF-T01 : vente sans partenaire, Premium accordé, aucune commission
+PASS INF-T02 : une remise unique remplace la saisie libre chez Stripe
+PASS INF-T10 : une session créée ne rapporte rien
+PASS INF-T02 : achat Premium avec code valide
+PASS INF-T07 : 119,00 → 107,10 TTC → 89,25 HT → 17,85 €
+PASS INF-T07 : montant encaissé restant après commission 71,40 €
+PASS INF-T09 : webhook et rapprochement rejoués, une seule commission
+PASS INF-T02 : code saisi sur la page de paiement, même attribution
+PASS INF-T10 : abandon puis échec, aucune commission
+PASS INF-T02 : total montré différent du total réel, rien n'est engagé
+PASS INF-T02 : tarif montré périmé, la règle 10-C.2 est conservée
+PASS INF-T04 : code invalide au départ, rien n'est engagé
+PASS INF-T16 : hommage d'une autre famille
+PASS INF-T05 : reprise avec le même code, même session
+PASS INF-T06 : autre code ou code retiré, l'ancienne session est d'abord expirée
+PASS INF-T06 : une vente, une attribution, un partenaire
+PASS INF-T06 : la remise demandée ne survit pas à la transaction
+-- INF-3 : code retenu, lien, conflit
+PASS INF-T03 : lien accepté, retenu pour l'hommage
+PASS INF-T06 : un lien plus récent remplace un lien
+PASS INF-T06 : le code confirmé l'emporte sur un lien, même plus récent
+PASS INF-T17 : une autre famille ne lit ni n'écrit ce choix
+PASS INF-T17 : ni ne l'efface
+PASS INF-T06 : code retiré par la famille
+PASS INF-T05 : au-delà de la durée de conservation, plus rien
+PASS INF-T05 : la ligne expirée est supprimée
+-- INF-4 : nouvelles conditions, sans rétroactivité
+PASS INF-T08 : enregistrer de nouvelles conditions ne change rien avant l'activation
+PASS INF-T08 : nouvelles conditions activées
+PASS INF-T08 : la vente passée garde 20 %, la nouvelle suit 30 %
+PASS INF-T08 : la commande déjà engagée garde ses conditions d'origine et son droit Premium
+PASS INF-T08 : l'ancien code reste à fermer chez Stripe, fenêtre d'engagement bornée
+PASS INF-T08 : fermeture prouvée
+PASS INF-T08 : une version ne se modifie ni ne se supprime
+PASS INF-T08 : un nouveau régime de TVA ne s'applique qu'aux ventes suivantes
+PASS INF-T07 : paiement daté avant la déclaration de TVA, premier régime appliqué
+-- INF-5 : remboursements et contestations
+PASS INF-T12 : commission de départ
+PASS INF-T12 : remboursement total avant versement, commission annulée et tracée
+PASS INF-T12 : même remboursement rejoué, aucun effet
+PASS INF-T12/T20 : le droit Premium n'est pas touché par la régularisation
+PASS INF-T13 : remboursement partiel, commission recalculée sur le net
+PASS INF-T13 : remboursement en attente, montant inchangé mais vente en suspens
+PASS INF-T13 : remboursement échoué, la vente redevient validable
+PASS INF-T14 : contestation ouverte, commission validée remise en suspens
+PASS INF-T14 : contestation gagnée, commission de nouveau due
+PASS INF-T14 : contestation perdue, commission annulée
+-- INF-6 : paiements en double, refusés, suspendus
+PASS INF-T11 : encaissement en trop, une seule commission
+PASS INF-T11 : rembourser l'encaissement en trop ne touche pas la commission légitime
+PASS INF-T11 : paiement en double, Premium refusé, aucune commission
+PASS INF-T11 : aucun échec de calcul inscrit
+PASS INF-T04/T20 : remise supérieure au plafond autorisé, droits suspendus, aucune commission
+PASS INF-2 : accordé après examen, commission sur le montant réellement encaissé
+-- INF-7 : validation, versement, régularisation après versement
+PASS INF-R : versements fermés tant que le rapprochement n'est pas attesté
+PASS INF-T18 : une commission non validée n'est pas payable
+PASS INF-T18 : montant différent du dû, refusé avec le montant attendu
+PASS INF-T18 : versement enregistré
+PASS INF-T18 : même demande rejouée (double clic), même versement
+PASS INF-T18 : même référence, ou ventes déjà réglées
+PASS INF-T18 : en attente, validé, versé, solde
+PASS INF-T15 : remboursement après versement, la commission versée reste visible et devient à déduire
+PASS INF-T15 : aucun versement négatif
+PASS INF-T15 : la régularisation est déduite d'office du versement suivant
+PASS INF-T15 : versement suivant, déduction comprise
+PASS INF-T15 : compte soldé
+PASS INF-T18 : historique non modifiable
+PASS INF-T18 : saisie annulée avec motif, conservée, commissions de nouveau dues
+PASS INF-T18 : une annulation est définitive, la référence redevient utilisable
+PASS INF-T14 : contestation perdue après versement
+PASS INF-T14 : puis gagnée en appel, la vente est de nouveau soldée
+-- INF-8 : écarter, auto-achat, validation différée
+PASS INF-8 : vente écartée avec motif
+PASS INF-8 : un rapprochement ne la rétablit pas
+PASS INF-8 : rétablie par décision, trois écritures
+PASS INF-8 : écarter sans motif refusé
+PASS INF-8 : achat du partenaire lui-même, signalé
+PASS INF-A02 : à l'échéance, tout est validé sauf auto-achat et ventes en suspens
+-- INF-9 : espace partenaire, invitation, isolation
+PASS INF-9 : invitation créée, une seule ouverte
+PASS INF-9 : ancien lien expiré, lien inconnu
+PASS INF-T16 : une autre adresse ne peut pas accepter l'invitation
+PASS INF-9 : acceptée une seule fois
+PASS INF-9 : invitation expirée
+PASS INF-T16 : second partenaire lié
+PASS INF-T16 : chacun ne voit que son code et ses ventes
+PASS INF-T16 : compte sans partenariat, compte absent
+PASS INF-T17 : aucun identifiant, adresse, hommage, commande ou paiement dans l'espace partenaire
+PASS INF-T17 : champs d'une vente, liste fermée
+PASS INF-T17 : le total facturé et la remise globale ne sont pas exposés
+PASS INF-T16 : accès révoqué, effet immédiat
+-- INF-10 : suspension sans perte de droits
+PASS INF-T21 : suspension
+PASS INF-T21 : aucun droit Premium ni événement d'accès modifié par la suspension
+PASS INF-T04 : code suspendu, inutilisable pour une nouvelle opération
+PASS INF-T21 : reprise de la commande engagée, même session, même remise
+PASS INF-T21 : la commande déjà engagée est honorée, droit accordé et commission due
+PASS INF-T21 : une vente acquise peut encore être validée
+PASS INF-T21 : l'espace reste consultable, sans code actif
+PASS INF-T21 : réactivation, nouvelle version
+PASS INF-T21 : fin du partenariat, vente conservée, plus de réactivation
+-- INF-11 : une erreur du programme n'atteint jamais le paiement
+PASS INF-T20 : journal des commissions en panne, paiement et Premium intacts
+PASS INF-T19 : la reprise rattrape la commission, une seule fois
+-- INF-12 : reconstruction après restauration
+PASS INF-T19 : toutes les ventes sont reconstruites depuis les preuves commerciales
+PASS INF-T19 : mêmes références, conditions et commissions nettes
+PASS INF-T19 : seconde reconstruction sans effet
+PASS INF-T19 : versements ressaisis, compte de nouveau soldé
+PASS INF-T19 : pagination de la reprise
+-- INF-13 : export et audit
+PASS INF-13 : l'export contient chaque écriture et chaque versement
+PASS INF-T17 : aucune adresse électronique dans l'export
+PASS INF-13 : chaque décision est auditée, sans coordonnée
+-- INF-14 : arbitrages A01, A02 — franchise, validation à trente jours
+----------+-----------+--------------------------------------+----------+----------
+PASS INF-A01 : franchise, 119,00 → 107,10 encaissés → base 107,10 → 21,42 €, reste 85,68 €
+PASS INF-A01 : la vente garde la confirmation fiscale qui la fonde
+PASS INF-A01 : passage à la TVA sans développement ni effet rétroactif
+PASS INF-A01 : une confirmation ne se modifie ni ne se supprime
+PASS INF-A02 : échéance fixée à 30 jours de l'encaissement confirmé
+PASS INF-A02 : au 29e jour, aucune validation prématurée
+PASS INF-A02 : au 30e jour, validée et tracée, sans aucun versement
+PASS INF-A02 : rejouée, elle ne fait rien
+PASS INF-A02 : contestation, remboursement en cours, anomalie, auto-achat, vente écartée : rien n'est validé
+PASS INF-A02 : les ventes bloquées ne sont pas relues à chaque passage planifié
+PASS INF-A02 : une contestation ou un remboursement en cours ne se force pas, même avec un motif
+PASS INF-A02 : blocages levés, validation reprise d'elle-même, remboursement partiel déduit
+PASS INF-A02 : anomalie examinée, validation motivée et historisée
+PASS INF-A02 : sans motif, aucune intervention
+PASS INF-A02 : une reprise interrompue garde ce qui est fait
+PASS INF-A02 : la suivante rattrape le reste, une seule fois
+PASS INF-A02 : un nouveau délai ne vaut que pour les ventes suivantes
+PASS INF-A02 : l'espace partenaire dit quand, et à quelles règles
+-- INF-15 : arbitrages A03, A05 — seuil, solde négatif, renonciation
+--------------------------------------+----------+----------
+PASS INF-A03 : 42,84 € dus, sous 50 € : versement refusé, solde reporté sans perte
+PASS INF-A03 : seuil apprécié après régularisation, 48,84 €
+PASS INF-A03 : une commission en attente ne compte pas dans le seuil
+PASS INF-A03 : seuil atteint, 70,26 € enregistrés
+PASS INF-A05 : deux ventes remboursées après versement, solde négatif conservé
+PASS INF-A05 : la commission suivante est déduite
+PASS INF-A05 : montant différent, ou sans motif : rien
+PASS INF-A05 : renonciation motivée, puis plus aucune dette
+PASS INF-A05 : rien n'est effacé, une écriture s'ajoute, le versement reste
+PASS INF-A05 : un rapprochement ne rétablit pas la dette
+PASS INF-A05 : historique non modifiable
+PASS INF-A05 : remboursement par le partenaire constaté, avec sa référence
+PASS INF-A03 : partenariat en cours, 21,42 € restent reportés
+PASS INF-A03 : fin de partenariat, règlement final sous le seuil
+PASS INF-A05 : après la fin, la dette reste identifiée et récupérable
+-- INF-16 : renonciation devenue sans objet, jamais payée deux fois
+--------------------------------------+----------+----------+----------
+PASS INF-A05 : contestation gagnée après renonciation, rien n'est dû une seconde fois
+PASS INF-A05 : versement annulé après renonciation, aucune somme fictive due
+PASS INF-A05 : renonciation partielle, puis reste déduit du versement suivant
+PASS INF-A05 : versé = commissions nettes + renonciation, au centime
+PASS INF-A03 : chaque versement en vigueur égale la somme de ses écritures
+-- INF-17 : arbitrages A04, A06 — professionnels, quatre-vingt-dix jours
+PASS INF-A04 : SIRET mal formé refusé
+PASS INF-A04 : identification incomplète, vérification impossible
+PASS INF-A04 : complète mais non vérifiée, activation refusée ; vérifiée à la main, activée
+PASS INF-A04 : une note modifiée garde la vérification, un SIRET modifié la retire
+PASS INF-A04 : aucune colonne bancaire ni pièce
+PASS INF-A06 : rattacher un lien ne prolonge pas ses 90 jours
+PASS INF-A06 : ni un délai fabriqué
+PASS INF-A06 : lien échu, rien n'est retenu
+PASS INF-A06 : un code confirmé est gardé 90 jours, association retrouvée à la reprise
+PASS INF-A06 : au 90e jour révolu, le code n'est plus proposé
+PASS INF-A06 : code désactivé, conservation en cours mais aucune nouvelle remise
+-- INF-18 : restauration, jamais deux versements
+--------------------------------------+----------+----------
+PASS INF-R : la base croit devoir 42,84 € déjà versés
+PASS INF-R : nouvelle reprise, tout versement est suspendu
+PASS INF-R : sans identifiant de reprise, versement suspendu aussi
+PASS INF-R : ressaisie d'un montant impossible refusée, avec le maximum, sans rien écrire
+PASS INF-R : virement ressaisi depuis le relevé, pendant la suspension
+PASS INF-R : compte identique à celui d'avant la restauration, remboursement ultérieur compris
+PASS INF-R : même virement ressaisi deux fois refusé
+PASS INF-R : rapprochement attesté, versements rouverts, rien à payer une seconde fois
+PASS INF-R : attestation refusée si une vente reste à recalculer
+PASS INF-R : aucun droit Premium touché
+-- INF-19 : un code ne change QUE le prix (contrat Premium, chanson, identité de l'hommage)
+--------------------------------------+----------+----------
+PASS INF-T20 : 119,00 € sans code, 107,10 € avec le code (brouillon)
+PASS INF-T20 : hommage, droit, durées et journal d'accès identiques avec ou sans code (brouillon)
+PASS INF-T20 : dix ans dans les deux cas (brouillon)
+PASS INF-T20 : identité, adresse, univers, langue et publication conservés par la conversion (brouillon)
+PASS INF-T20 : 119,00 € sans code, 107,10 € avec le code (hommage déjà publié)
+PASS INF-T20 : hommage, droit, durées et journal d'accès identiques avec ou sans code (hommage déjà publié)
+PASS INF-T20 : dix ans dans les deux cas (hommage déjà publié)
+PASS INF-T20 : identité, adresse, univers, langue et publication conservés par la conversion (hommage déjà publié)
+PASS INF-T20 : la chanson s'importe de la même façon dans les deux cas
+PASS INF-T20 : aucune fonction du programme n'écrit un hommage, un droit, un accès ou une chanson
+-- INF-20 : commande postérieure à la sauvegarde — la commission ne revient que si la COMMANDE revient
+PASS INF-R : commande présente dans la sauvegarde, commission recalculée seule
+PASS INF-R : commande absente, paiement orphelin signalé, aucune commission inventée
+PASS INF-R : commande rendue, paiement relu chez Stripe, commission revenue seule
+INFLUENCE-01 SQL CONTRACT PASSED
+PASS E2E INF-T02 : réponse Stripe perdue, rien n'est actif
+PASS E2E INF-T04 : un code non activé est refusé
+PASS E2E INF-T02 : la reprise retrouve le code, sans doublon
+PASS E2E INF-T02 : un seul code promotionnel chez Stripe
+PASS E2E INF-T03 : le lien est retenu pour l'hommage
+PASS E2E INF-T02 : la remise part vers Stripe, sans saisie libre de code
+PASS E2E INF-T02 : 107,10 € encaissés, Premium accordé
+PASS E2E INF-T07 : commission de 21,42 € en franchise, en attente
+PASS E2E INF-T09 : webhook rejoué et rapprochement, une seule commission
+PASS E2E INF-T04 : un total falsifié est refusé
+PASS E2E INF-T04 : un code inventé est refusé
+PASS E2E INF-T08 : nouvelles conditions préparées puis activées
+PASS E2E INF-T08 : l'ancien code est fermé chez Stripe
+PASS E2E INF-T08 : la remise montrée avant le changement n'est plus acceptée telle quelle
+PASS E2E INF-T08 : la vente passée garde ses conditions
+PASS E2E INF-T04 : remise refusée par Stripe, la famille est invitée à continuer sans code
+PASS E2E INF-T01 : sans code, 119 € et aucune commission de plus
+PASS E2E INF-T18 : validation
+PASS E2E INF-R : versements suspendus avant tout rapprochement
+PASS E2E INF-R : sans identifiant de reprise, rien ne s'ouvre
+PASS E2E INF-R : rapprochement attesté
+PASS E2E INF-R : un nouvel incident suspend de nouveau les versements
+PASS E2E INF-A03 : 21,42 €, sous le seuil
+PASS E2E INF-T18 : versement enregistré une seule fois
+PASS E2E INF-T15 : remboursement après versement, 21,42 € à déduire, rien n'est effacé
+PASS E2E INF-A05 : renonciation motivée, historique conservé
+PASS E2E INF-T21 : suspension immédiate, fermeture Stripe à reprendre
+PASS E2E INF-T21 : code refusé par HERITAGE sans attendre Stripe
+PASS E2E INF-T21 : la reprise ferme le code
+PASS E2E INF-T21 : l'hommage acheté avec ce code reste Premium
+PASS E2E INF-T04 : un code Stripe étranger n'est jamais adopté
+PASS RECETTE 1-2 : fiche créée, activation refusée avant la vérification, acceptée après
+PASS RECETTE 3 : code utilisable
+PASS RECETTE 4 : invitation acceptée, espace ouvert et vide
+PASS RECETTE 5-7 : 119,00 − 11,90 = 107,10 € payés, Premium accordé
+PASS RECETTE 8-9 : commission de 21,42 € visible dans l'espace, en attente
+PASS RECETTE 10 : la même vente dans l'administration
+PASS RECETTE 11 : délai simulé, validation par la tâche et non à la main
+PASS RECETTE 12 : versement enregistré, solde à zéro
+PASS RECETTE 13-14 : remboursement, versement conservé, 21,42 € à déduire, dit au partenaire
+PASS RECETTE, neutralisation : partenariat terminé, code fermé chez Stripe et refusé ici, plus d'accès
+PASS RECETTE, neutralisation : réglages rétablis
+PASS RECETTE : une confirmation de recette n'ouvre jamais l'environnement réel
+PASS E2E : aucun secret ni adresse dans les journaux
+INFLUENCE-01 E2E PASSED
+PASS INF-T18 : huit enregistrements simultanés, un seul versement
+PASS INF-T20 : paiement et Premium accordés en 51 ms pendant un rapprochement, commission rattrapée ensuite
+PASS INF-T09 : webhooks et rapprochements simultanés, une seule commission
+PASS INF-T15 : remboursement d'abord : versement refusé
+PASS INF-A05 : six renonciations simultanées, une seule
+PASS INF-A02 : quatre passages simultanés, six validations, aucun versement
+PASS INF-T18 : un retour arrière ne supprime jamais l'historique comptable
+INFLUENCE-01 TARGETED QUALIFICATION PASSED
+== S2-B: independent Premium journal engine and recovery ==
+psql:/home/user/heritage-bulder/scripts/db/premium-journal-contract.sql:72: NOTICE:  PASS permissions des six RPC, helper financier privé
+psql:/home/user/heritage-bulder/scripts/db/premium-journal-contract.sql:117: NOTICE:  PASS activation, identité (4 divergences), rejeu daté, échéance UTC, restauration, suppression
+psql:/home/user/heritage-bulder/scripts/db/premium-journal-contract.sql:159: NOTICE:  PASS HH1 géré sans T1, held, refus fermés, expiration à date effective, tombstone absent
+psql:/home/user/heritage-bulder/scripts/db/premium-journal-contract.sql:182: NOTICE:  PASS attribution datée, référence unique, identité, lecture, absence de double droit
+psql:/home/user/heritage-bulder/scripts/db/premium-journal-contract.sql:240: NOTICE:  PASS garde de restauration : 7 appels refusés dans 6 états, rien d'écrit ; incident ouvert accepté ; ordinaire inchangé
+psql:/home/user/heritage-bulder/scripts/db/premium-journal-contract.sql:279: NOTICE:  PASS incident P1 idempotent, validation et aucun accès financier
+psql:/home/user/heritage-bulder/scripts/db/premium-journal-contract.sql:330: NOTICE:  PASS publication historique intacte, visibilité et dix années calendaires UTC
+psql:/home/user/heritage-bulder/scripts/db/premium-journal-contract.sql:391: NOTICE:  PASS C4 remboursement partiel confirmé avant attribution, intégral, pending, droit acquis
+PASS libération concurrente : attend la restitution en cours, ferme la suivante
+NOTICE:  PASS courses Stripe/HH1 et clé historique, attente de verrou observée, un événement par hommage
+S2-B TARGETED QUALIFICATION PASSED
+== 12-C.4-A: administrative notifications ==
+psql:/home/user/heritage-bulder/scripts/db/admin-notifications-contract.sql:70: NOTICE:  PASS droits : tables fermées, trois fonctions pour service_role seulement, journaux toujours fermés
+psql:/home/user/heritage-bulder/scripts/db/admin-notifications-contract.sql:80: NOTICE:  PASS mise en service : aucun fait antérieur n'est notifié
+psql:/home/user/heritage-bulder/scripts/db/admin-notifications-contract.sql:155: NOTICE:  PASS création, publication, passage administratif, clés (création, conversion, retenue, rejeu)
+psql:/home/user/heritage-bulder/scripts/db/admin-notifications-contract.sql:155: NOTICE:  PASS achats : test exclu, une seule notification par achat, non payé absent, encaissé non accordé à vérifier
+psql:/home/user/heritage-bulder/scripts/db/admin-notifications-contract.sql:155: NOTICE:  PASS aucune donnée familiale, financière ou secrète, identifiants uniques
+psql:/home/user/heritage-bulder/scripts/db/admin-notifications-contract.sql:212: NOTICE:  PASS lectures persistantes et isolées, pages stables de 3 (6 pages), tout marquer
+psql:/home/user/heritage-bulder/scripts/db/admin-notifications-contract.sql:228: NOTICE:  PASS sept faits à la même microseconde : ni saut, ni doublon
+PASS lectures simultanées sans doublon, fait validé tardivement conservé
+PASS retour arrière et réapplication, faits des moteurs intacts
+12-C.4-A TARGETED QUALIFICATION PASSED
+== 12-C.4-B: technical watch ==
+psql:/home/user/heritage-bulder/scripts/db/technical-watch-contract.sql:37: NOTICE:  PASS droits : tables fermées, fonctions pour service_role seulement, fonctions 12-C.4-A inchangées
+psql:/home/user/heritage-bulder/scripts/db/technical-watch-contract.sql:108: NOTICE:  PASS étapes uniques, incident persistant, passage périmé refusé, lectures isolées, pagination mêlée
+psql:/home/user/heritage-bulder/scripts/db/technical-watch-contract.sql:127: NOTICE:  PASS état invalide refusé en entier
+PASS passages simultanés : un seul retenu
+PASS retour arrière à l'identique et réapplication
+12-C.4-B TARGETED QUALIFICATION PASSED
+== 12-C.5: Premium gifts ==
+psql:/home/user/heritage-bulder/scripts/db/premium-gifts-contract.sql:43: NOTICE:  PASS droits : service_role seulement, moteur HH1 toujours privé
+psql:/home/user/heritage-bulder/scripts/db/premium-gifts-contract.sql:99: NOTICE:  PASS cartes vendues, packs professionnels, achats et droits directs : émission HH1 toujours fermée
+psql:/home/user/heritage-bulder/scripts/db/premium-gifts-contract.sql:99: NOTICE:  PASS émission : origine cadeau, 12 mois, tracée, une seule fois, restituable à sa date, aucune vente
+psql:/home/user/heritage-bulder/scripts/db/premium-gifts-contract.sql:139: NOTICE:  PASS incident : fictif, non rejoué, libéré ou périmé refusé ; réellement ouvert accepté ; preuve inaccessible au serveur
+psql:/home/user/heritage-bulder/scripts/db/premium-gifts-contract.sql:189: NOTICE:  PASS clé perdue remplacée, cadeau révoqué, échéance inchangée, clés vendues intouchables, clés historiques inchangées
+psql:/home/user/heritage-bulder/scripts/db/premium-gifts-contract.sql:239: NOTICE:  PASS utilisation unique, expiration, historique sans clé, aucune vente, protections HH1 intactes
+PASS double envoi : un seul cadeau
+PASS utilisation simultanée : une seule famille
+PASS révocation et utilisation simultanées : une seule des deux
+PASS retour arrière et réapplication, moteurs restitués à l'identique
+12-C.5 / S2 TARGETED QUALIFICATION PASSED
+== Results: 3117 passed, 0 failed ==

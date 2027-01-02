@@ -105,9 +105,11 @@ HERITAGE **suspend les versements** tout seul. Ne rien virer avant d'avoir fini.
 2. Sur le relevé bancaire, relever les virements aux partenaires.
 3. Pour chaque virement absent d'une fiche : **Ressaisir un ancien virement**,
    avec sa date, sa référence et son montant réels.
-4. Vérifier les partenaires, conditions, renonciations et confirmation fiscale
+4. Dans Ventes, regarder les lignes « Session sans commande identifiée » : une vente faite après la
+   sauvegarde peut y figurer. Sa commission ne revient pas seule ; prévenir QG.
+5. Vérifier les partenaires, conditions, renonciations et confirmation fiscale
    créés depuis la sauvegarde ; réenregistrer ceux qui manquent.
-5. **Confirmer et ouvrir les versements**.
+6. **Confirmer et ouvrir les versements**.
 
 Le dernier export aide, mais il ignore les virements faits après lui : seul le
 relevé bancaire fait foi.
@@ -119,13 +121,18 @@ droit Premium, montrer une famille à un partenaire.
 
 ## Ouverture en ligne (opération technique, soumise à un GO distinct)
 
-1. Appliquer les deux migrations, dans l'ordre.
+Procédure complète : [intégration et retour arrière](influence01-integration.md).
+Recette : [pas à pas](influence01-recette-po.md).
+
+1. Installer les deux migrations (un seul fichier à coller).
 2. Donner à la clé Stripe **restreinte** l'écriture sur les coupons et les
    codes promotionnels.
 3. Vérifier que le modèle de courriel de connexion Supabase contient bien le
    code à 6 chiffres. Aucune adresse de retour n'est à ajouter.
-4. Poser `HERITAGE_PARTNERS=enabled` et redéployer.
-5. Faire la recette avec Stripe TEST et un partenaire fictif.
+4. Faire la recette avec Stripe TEST et un partenaire fictif, sur une base
+   séparée.
+5. Après le GO d'ouverture seulement : poser `HERITAGE_PARTNERS=enabled` et
+   redéployer.
 
 Retour arrière : retirer la variable et redéployer. Tout disparaît côté public,
 les données restent. Désactiver aussi les codes encore actifs chez Stripe.

@@ -1,0 +1,9 @@
+db:test
+dbtest exit 0
+contrôles PASS : 3406
+vitest
+test exit 0
+ Test Files  593 passed | 1 skipped (594)
+      Tests  10713 passed | 32 skipped (10745)
+journal exit 0
+build exit 0

@@ -1,7 +1,7 @@
 # INFLUENCE-01 — Règles de commission et d'attribution
 
 Règles réellement appliquées par
-`supabase/migrations/20261231100000_chef10_influence01_partner_functions.sql`,
+`supabase/migrations/20270103100000_chef10_influence01_partner_functions.sql`,
 après les arbitrages PO INF-A01 à INF-A07. Elles ne valent ni avis juridique
 ni avis fiscal.
 
@@ -210,14 +210,15 @@ commissions. Le journal Premium ne reçoit **aucune** donnée de partenariat.
 
 | Donnée postérieure à la sauvegarde | Reprise |
 | --- | --- |
-| Commissions, remboursements, contestations | **Automatique**, depuis les paiements repris |
+| Commissions, remboursements, contestations d'une commande **présente** dans la sauvegarde | **Automatique**, depuis les paiements relus chez Stripe |
+| Commission d'une commande **créée après** la sauvegarde | **Pas automatique** : la commande n'existe plus dans HERITAGE, son paiement est signalé comme orphelin. Preuve chez Stripe ; voir l'[annexe COR-03](influence01-annexe-cor03.md#5-dépendance-à-arbitrer-dans-cor-03) |
 | Échéances et validations à trente jours | **Automatique**, recalculées depuis la date d'encaissement |
 | Partenaire ou taux créés après la sauvegarde | **Preuves commerciales** : le coupon Stripe porte l'identifiant du partenaire, celui des conditions et le taux. Fiche à ressaisir ; ventes à examiner |
 | Versements | **Preuve externe** : relevé bancaire. Ressaisie prévue |
 | Confirmation fiscale, vérification professionnelle, renonciations, ventes écartées | **Preuve externe** : à réenregistrer depuis les documents d'origine |
 
 **Le risque.** Un virement parti après la sauvegarde disparaît de la base. Les
-commissions, elles, reviennent toutes seules et paraissent dues.
+commissions présentes dans la sauvegarde, elles, paraissent toujours dues.
 
 **La protection.** Deux barrières indépendantes :
 
