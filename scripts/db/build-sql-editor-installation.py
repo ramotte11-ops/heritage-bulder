@@ -39,7 +39,7 @@ Finalisation S2 (Chef 10) : lot s2f, garde de restauration, après le lot v1.
 Univers artistiques (Chef 13) et code de conflit (Chef 14) : lot c13, cinq
 migrations en UN SEUL fichier (tout ou rien), contrôles avant et après compris (`group_file`).
 
-Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f|c13|mus|cor]
+Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f|c13|mus|cor|inf]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
   --lot   : un seul lot (par défaut : tous).
 """
@@ -304,6 +304,21 @@ COR_STEPS = [
      [], "cor07"),
 ]
 
+# INFLUENCE-01 (Chef 10) — programme de partenariats, livré fermé. Point de départ : TOUTES
+# les migrations du dépôt antérieures à la première étape (108 au 2 janvier 2027). Un seul
+# préflight avant les deux migrations, un seul postflight après.
+INF_STEPS = [
+    ("20270103090000", "chef10_influence01_partner_tables",
+     [("table", "public.partners", "to_regclass('public.partners') is not null"),
+      ("table", "public.partner_sales", "to_regclass('public.partner_sales') is not null"),
+      ("table", "public.partner_payout_clearances", "to_regclass('public.partner_payout_clearances') is not null")],
+     [], ("influence01", None)),
+    ("20270103100000", "chef10_influence01_partner_functions",
+     [("fonction", "public.begin_checkout_order_v3", "exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname = 'begin_checkout_order_v3')"),
+      ("déclencheur", "commerce_orders_partner_sync", "exists (select 1 from pg_trigger where tgname = 'commerce_orders_partner_sync')")],
+     [], (None, "influence01")),
+]
+
 LOTS = {
     "m8": {"steps": M8_STEPS, "previous": "20261116100000", "base_count": 44, "folder": "m8-sql-editor"},
     "vid": {"steps": VID_STEPS, "previous": "20261122090000", "base_count": 49, "folder": "vid-sql-editor"},
@@ -316,6 +331,9 @@ LOTS = {
             "grouped": True},
     "mus": {"steps": MUS_STEPS, "previous": None, "base_count": None, "folder": "musique-sql-editor", "grouped": True},
     "cor": {"steps": COR_STEPS, "previous": None, "base_count": None, "folder": "cor-sql-editor", "grouped": True},
+    "inf": {"steps": INF_STEPS, "previous": None, "base_count": None, "folder": "influence01-sql-editor", "grouped": True,
+            "kept": ["commerce_orders", "commerce_payments", "commerce_financial_objects", "commerce_ledger_entries",
+                     "commerce_authorized_promotions", "memorial_access_events", "memorial_music"]},
 }
 LOT = "m8"
 STEPS = M8_STEPS
@@ -507,6 +525,7 @@ def group_file() -> str:
     """
     total = step_total()
     texts = []
+    kept = KEPT_TABLES + LOTS[LOT].get("kept", [])
 
     def check(name: str | None, kind: str) -> str:
         if name is None:
@@ -527,7 +546,7 @@ def group_file() -> str:
     payloads = [x for t in texts for x in t[3:6]]
     fingerprints = "\n    union all ".join(
         f"select {lit(t)} as t, count(*) as n, md5(coalesce(string_agg(md5((to_jsonb(x) - 'artistic_universe')::text), '' order by (to_jsonb(x) - 'artistic_universe')::text collate \"C\"), '')) as h from public.{t} x"
-        for t in KEPT_TABLES)
+        for t in kept)
     fingerprint = f"select string_agg(t || ' ' || n || ' ' || h, ', ' order by t) from (\n              {fingerprints}) k"
     h = header(
         f"INSTALLATION GROUPÉE DES {WORDS[total]} MIGRATIONS",
@@ -589,7 +608,7 @@ begin
   --    modification), puis empreinte des lignes existantes.
   begin
     perform set_config('lock_timeout', '5s', true);
-    lock table {", ".join("public." + t for t in KEPT_TABLES)} in share row exclusive mode;
+    lock table {", ".join("public." + t for t in kept)} in share row exclusive mode;
   exception when lock_not_available then
     raise exception 'STOP : un enregistrement était en cours sur le site. Rien n''a été modifié ; attendre une minute et relancer.';
   end;
@@ -646,7 +665,7 @@ def reading_file() -> str:
         return "\n".join(l for l in text.split("\n") if not l.startswith("--")).strip().rstrip(";")
 
     last, total = STEPS[-1][0], BASE_COUNT + step_total()
-    music_rows = "" if LOT not in ("mus", "cor") else f"""
+    music_rows = "" if LOT not in ("mus", "cor", "inf") else f"""
   union all
   -- supabase/verifications/chef07_music_postflight.sql
   select '4. musique : ' || mu.bloc, mu.controle, mu.attendu, mu.constate, mu.verdict from (
@@ -658,13 +677,21 @@ def reading_file() -> str:
            and t.day = date_trunc('month', now() at time zone 'utc')::date), 0) || ' | ' || (select monthly_max from public.memorial_music_limits)
            || ' | ' || (select count(*) from public.memorial_published_snapshots where content ? 'music')
            || ' | ' || (select count(*) from public.memorial_music_moderation), 'INFO'"""
-    for stem in ("cor02", "cor07") if LOT == "cor" else ():
+    for stem in ("cor02", "cor07") if LOT in ("cor", "inf") else ():
         music_rows += f"""
   union all
   -- supabase/verifications/{stem}_postflight.sql
   select '5. {stem} : ' || {stem}.bloc, {stem}.controle, {stem}.attendu, {stem}.constate, {stem}.verdict from (
 {textwrap.indent(body(f"{stem}_postflight.sql"), "    ")}
   ) {stem}"""
+    if LOT == "inf":
+        music_rows += f"""
+  union all
+  -- supabase/verifications/influence01_postflight.sql ; « programme vide » ne vaut qu'à l'installation.
+  select '6. partenaires : ' || inf.bloc, inf.controle, case when inf.bloc = 'programme vide' then 'information' else inf.attendu end, inf.constate,
+         case when inf.bloc = 'programme vide' then 'INFO' else inf.verdict end from (
+{textwrap.indent(body("influence01_postflight.sql"), "    ")}
+  ) inf"""
     h = header("LECTURE DE RECETTE (LECTURE SEULE)", [
         "Ne modifie RIEN : une seule requête SELECT. À coller après chaque séance, sur",
         "la production comme sur la copie, et à transmettre en une capture ou en CSV.",
@@ -744,6 +771,12 @@ def rollback_file(n: int) -> str:
         extra_note = ["", "Le script du dépôt REFUSE lui-même dès qu'une chanson a été importée",
                       "(« rollback refused ») : rien n'est modifié. Le retour se fait alors",
                       "par l'application seule (ancienne publication Netlify)."]
+    if LOT == "inf" and n == 1:
+        extra_note = ["", "Le script du dépôt REFUSE lui-même dès qu'une vente ou un versement",
+                      "partenaire existe (historique comptable) : rien n'est modifié."]
+    if LOT == "inf" and n == 2:
+        extra_note = ["", "AVANT : retirer HERITAGE_PARTNERS du site et publier. Retire seulement",
+                      "le raccordement ; partenaires, ventes, commissions et versements restent."]
     if LOT == "m8" and n == 2:
         extra_note = ["", "Le script du dépôt REFUSE lui-même s'il existe des contributions",
                       "réelles (erreur « M8-E1 rollback refused ») : rien n'est modifié."]
@@ -930,6 +963,13 @@ def info_rows() -> str:
                   "(select count(*) from public.memorial_music where status = 'ready')"),
                  ("rangement memorial-media : plafond d'un fichier, types acceptés",
                   "select file_size_limit || ' | ' || coalesce(array_to_string(allowed_mime_types, ','), 'tous') from storage.buckets where id = 'memorial-media'")]
+    elif LOT == "inf":
+        items = [("hommages | copies publiées | chansons rangées",
+                  "select (select count(*) from public.memorials) || ' | ' || (select count(*) from public.memorial_published_snapshots) || ' | ' || "
+                  "(select count(*) from public.memorial_music where status = 'ready')"),
+                 ("commandes | dont Premium accordé | codes promotionnels autorisés",
+                  "select count(*) || ' | ' || count(*) filter (where grant_state = 'granted') || ' | ' || "
+                  "(select count(*) from public.commerce_authorized_promotions) from public.commerce_orders")]
     elif LOT == "m8":
         items = [("offrandes symboliques (nombre)", "select count(*)::text from public.symbolic_offerings"),
                  ("messages (nombre)", "select count(*)::text from public.messages"),
@@ -1050,13 +1090,14 @@ order by ordre;
 def transport_file() -> str:
     """Lecture seule : les cinq textes en base64 arrivent intacts (taille comprise)."""
     rows = []
-    for version, name, _a, _p in STEPS:
+    for version, name, *_ in STEPS:
         text = (MIG / f"{version}_{name}.sql").read_text(encoding="utf-8")
         rows.append(f"  ({lit(version + '_' + name)}, {lit(sha(text))},\n   {b64_literal(text)})")
     n = step_total()
     biggest = " (y compris le plus gros, E1)" if LOT == "m8" else ""
     title = "TEST DE TRANSPORT DE LA MIGRATION" if n == 1 else f"TEST DE TRANSPORT DES {WORDS[n]} MIGRATIONS"
     what = ("que le texte, encodé comme dans le fichier 01," if n == 1
+            else f"que les {WORDS[n].lower()} textes, encodés comme dans le fichier 01 (groupé)," if LOTS[LOT].get("grouped")
             else f"que les {WORDS[n].lower()} textes, encodés comme dans les fichiers 01 à {n:02d},")
     head = header(f"{title} (LECTURE SEULE)", [
         "Ne modifie RIEN : une seule requête SELECT, aucune donnée de famille.",
@@ -1088,6 +1129,9 @@ def lot_files() -> dict[str, str]:
                  "02_lecture_recette.sql": reading_file(),
                  "99_etat_apres_installation.sql": state_file(True),
                  **{f"R{n}_retour_arriere_{s[0]}_{s[1]}.sql": rollback_file(n) for n, s in enumerate(STEPS, 1)}}
+        if LOT == "inf":
+            # Le plus gros collage du dépôt (190 Ko) : son transport s'éprouve d'abord, sans rien écrire.
+            files["00b_test_transport.sql"] = transport_file()
         if LOT == "mus":
             # R2 se joue seul, chansons gardées, tant que l'ancien site est en ligne : voici son inverse.
             files[f"R2_remettre_{STEPS[1][0]}_{STEPS[1][1]}.sql"] = install_file(2)
