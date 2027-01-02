@@ -106,7 +106,7 @@ describe("TraditionsV2 — décor et dérivés", () => {
       const { container, unmount } = renderTraditions({ skinVariant: variant });
       const wrap = container.querySelector("[data-variant]") as HTMLElement;
       expect(wrap.getAttribute("data-variant")).toBe(variant);
-      expect(wrap.style.getPropertyValue("--m-src")).toBe(`url(${T.masterSrc})`);
+      expect(wrap.style.getPropertyValue("--m-src")).toContain(`url(${T.masterSrc})`);
       unmount();
     }
   });
@@ -253,8 +253,8 @@ describe("TraditionsV2 — Desktop Light (P3)", () => {
     expect(light.container.querySelector("[data-variant]")!.hasAttribute("data-desktop")).toBe(true);
     expect(light.container.querySelectorAll('[data-zone="right"]')).toHaveLength(1);
     const section = light.container.querySelector('[data-testid="traditions-v2"]') as HTMLElement;
-    expect(section.style.getPropertyValue("--d-m-src")).toBe(`url(${DESKTOP_LIGHT.masterSrc})`);
-    expect(section.style.getPropertyValue("--d-edges-src-right")).toBe("none");
+    expect(section.style.getPropertyValue("--d-m-src")).toContain(`url(${DESKTOP_LIGHT.masterSrc})`);
+    expect(section.style.getPropertyValue("--d-edges-src-right")).toBe("var(--decor-gate, none)");
   });
 
   it.each([1, 3, 5, 8])("%i repère(s) : mêmes feuillets et médaillons en Desktop (aucun plafond)", (count) => {
@@ -305,7 +305,7 @@ describe("TraditionsV2 — Desktop Dark (P4)", () => {
     expect(container.querySelector("[data-variant]")!.hasAttribute("data-desktop")).toBe(true);
     expect(container.querySelectorAll('[data-zone="right"]')).toHaveLength(1);
     const section = container.querySelector('[data-testid="traditions-v2"]') as HTMLElement;
-    expect(section.style.getPropertyValue("--d-m-src")).toBe(`url(${DESKTOP_DARK.masterSrc})`);
+    expect(section.style.getPropertyValue("--d-m-src")).toContain(`url(${DESKTOP_DARK.masterSrc})`);
     expect(container.querySelectorAll('[class*="surtitleSideRule"]')).toHaveLength(2);
     expect(container.querySelectorAll('footer [data-ornament="coeur"]')).toHaveLength(1);
     // Mention présente sur les deux Masters Dark : jamais réservée au Desktop.

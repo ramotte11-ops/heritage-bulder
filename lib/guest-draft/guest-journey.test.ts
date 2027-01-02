@@ -188,6 +188,7 @@ describe("Chef 03 / O05 — guest full review, by the route's own rule", () => {
       A13: { status: "skipped" },
       A15: { status: "skipped" },
       A16: { status: "skipped" },
+      A17: { status: "skipped" },
     },
   };
 

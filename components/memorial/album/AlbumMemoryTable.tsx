@@ -14,6 +14,7 @@ import { a13CollectionAttr, useA13Collection, useGalleryComposition } from "@/co
 import { GalleryGround } from "@/components/memorial/gallery/cultural/GalleryGround";
 import { galleryIdentityProps, GalleryTitle } from "@/components/memorial/gallery/cultural/GalleryTitle";
 import { GALLERY_ALBUM_FOOT } from "@/config/gallery-compositions";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 
 /**
  * A13 — ALBUM COMPLET DESKTOP LIGHT — the extensible memory table (pilot).
@@ -117,18 +118,18 @@ export function AlbumMemoryTable({ layout, media, onActivate, eagerGroups = 1, q
         ? {
             "data-a13-theme": "dark",
             // Material only: the Studio backgrounds, painted by the Dark rule of `.body`.
-            style: {
+            style: decorLayers({
               "--a13-dark-album-top": `url("${A13_ALBUM_DARK_BACKGROUNDS.top.src}")`,
               "--a13-dark-album-body": `url("${A13_ALBUM_DARK_BACKGROUNDS.body.src}")`,
-            } as CSSProperties,
+            }),
           }
         : epure
           ? {
               ...a13CollectionAttr("epure"),
-              style: {
+              style: decorLayers({
                 "--a13-epure-album-top": `url("${GALLERY_EPURE_ALBUM.desktop.top.src}")`,
                 "--a13-epure-album-body": `url("${GALLERY_EPURE_ALBUM.desktop.body.src}")`,
-              } as CSSProperties,
+              }),
             }
           : {})}
     >

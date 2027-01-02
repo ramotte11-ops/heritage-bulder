@@ -145,7 +145,7 @@ create function inf_bench.decide(p_order uuid, p_decision text, p_reason text de
 create function inf_bench.payout(p_request uuid, p_partner uuid, p_orders uuid[], p_amount int, p_reference text, p_recovered boolean default false) returns text language sql as $$
   select coalesce(r->>'reason', r->>'outcome') || coalesce('|' || (r->>'expected_cents'), '') || coalesce('|' || (r->>'replayed'), '')
     from (select record_partner_payout_v1('test', inf_bench.actor(), p_request, p_partner,
-      (select array_agg(id) from partner_sales where order_id = any(p_orders)), p_amount, '2026-12-31', p_reference, null, inf_bench.recovery(), p_recovered) r) x $$;
+      (select array_agg(id) from partner_sales where order_id = any(p_orders)), p_amount, (clock_timestamp() at time zone 'Europe/Paris')::date, p_reference, null, inf_bench.recovery(), p_recovered) r) x $$;
 create function inf_bench.settle(p_partner uuid, p_kind text, p_amount int, p_reason text default 'Décision du banc') returns text language sql as $$
   select coalesce(r->>'reason', r->>'outcome') || coalesce('|' || (r->>'expected_cents'), '')
     from (select settle_partner_debt_v1('test', inf_bench.actor(), p_partner, p_kind, p_amount, p_reason) r) x $$;
@@ -771,5 +771,78 @@ begin
   perform inf_bench.expect('INF-R : attestation refusée si une vente reste à recalculer', 'sales_to_reconcile', (select public.open_partner_payouts_v1('test', inf_bench.actor(), md5('autre'), 'Contrôle')->>'reason' from (select inf_bench.q('insert into partner_sync_failures (order_id, error_code) values (%L, ''XX000'') returning 1::text', a::text)) x(y) where y is not null));
   delete from partner_sync_failures where order_id = a;
   perform inf_bench.expect('INF-R : aucun droit Premium touché', 'granted|complet', (select o.grant_state || '|' || m.access_level from commerce_orders o join memorials m on m.id = o.memorial_id where o.id = b));
+end $$;
+
+\echo '-- INF-19 : un code ne change QUE le prix (contrat Premium, chanson, identité de l''hommage)'
+select inf_bench.partner('Kim Test', 'KIM'), inf_bench.verify(inf_bench.partner_of('KIM')), inf_bench.activate(inf_bench.partner_of('KIM'));
+-- Tout l'hommage et son droit, sauf ce qui est propre à chaque hommage ; les dates deviennent des durées.
+create function inf_bench.contract(p_memorial uuid) returns jsonb language plpgsql volatile as $$
+begin
+  return (select (select jsonb_object_agg(k, case when v ~ '^\d{4}-\d{2}-\d{2}T' then to_jsonb(date_trunc('day', v::timestamptz - m.created_at + interval '1 minute')) else to_jsonb(v) end)
+        from jsonb_each_text(to_jsonb(m) - array['id', 'owner_id', 'entitlement_id', 'slug']) x(k, v))
+      || jsonb_build_object('droit', (select to_jsonb(e) - array['id', 'owner_id', 'external_order_id', 'created_at', 'updated_at', 'redeemed_at', 'activation_key_hash', 'consumption_operation_id', 'consumption_operation', 'consumption_result'] from entitlements e where e.id = m.entitlement_id),
+        'journal', (select jsonb_agg(jsonb_build_object('event', a.event, 'from', a.from_level, 'to', a.to_level, 'source', a.source, 'window', a.window_length) order by a.created_at, a.id) from memorial_access_events a where a.memorial_id = m.id))
+    from memorials m where m.id = p_memorial);
+end $$;
+create function inf_bench.song(p_memorial uuid, p_hash text) returns text language plpgsql volatile as $$
+declare r jsonb; v_owner uuid := (select owner_id from memorials where id = p_memorial);
+begin
+  r := begin_memorial_music_v1(p_memorial, v_owner, p_hash, 2900000, 180000, 'Sa chanson');
+  return (r->>'outcome') || '|' || complete_memorial_music_v1((r->>'id')::uuid, p_memorial, v_owner, (select auth_user_id from owners where id = v_owner), 'v1', 'fr')::text
+    || '|' || (read_memorial_music_v1(p_memorial, v_owner)->>'suspended');
+end $$;
+do $$
+declare plain uuid; coded uuid; a uuid; b uuid; was jsonb; published boolean; label text;
+  kept text[] := array['owner_id', 'slug', 'status', 'first_published_at', 'created_at', 'memorial_type', 'skin_id', 'skin_variant', 'artistic_universe', 'editorial_context', 'language', 'enabled_sections'];
+begin
+  foreach published in array array[false, true] loop
+    label := case when published then ' (hommage déjà publié)' else ' (brouillon)' end;
+    plain := inf_bench.draft(); coded := inf_bench.draft();
+    if published then
+      set local session_replication_role = replica;
+      update memorials set status = 'published', slug = 'banc-' || replace(id::text, '-', ''), first_published_at = created_at where id in (plain, coded);
+      set local session_replication_role = origin;
+    end if;
+    was := (select to_jsonb(m) from memorials m where m.id = coded);
+    a := inf_bench.opened((inf_bench.begin_order(plain, null)->>'order_id')::uuid);
+    b := inf_bench.opened((inf_bench.begin_order(coded, 'KIM')->>'order_id')::uuid);
+    perform inf_bench.expect('INF-T20 : 119,00 € sans code, 107,10 € avec le code' || label, 'paid|granted|paid|granted|11900|10710', concat_ws('|', inf_bench.pay(a), inf_bench.pay(b),
+      inf_bench.q('select (select amount_collected from commerce_orders where id = %L) || ''|'' || (select amount_collected from commerce_orders where id = %L)', a::text, b::text)));
+    perform inf_bench.expect('INF-T20 : hommage, droit, durées et journal d''accès identiques avec ou sans code' || label, inf_bench.contract(plain)::text, inf_bench.contract(coded)::text);
+    perform inf_bench.expect('INF-T20 : dix ans dans les deux cas' || label, case when published then 'complet:10 ans,complet:10 ans' else 'complet:à la publication,complet:à la publication' end,
+      (select string_agg(access_level || ':' || case when complete_until = complete_started_at + interval '10 years' then '10 ans' when complete_pending_publication then 'à la publication' else '?' end, ',') from memorials where id in (plain, coded)));
+    perform inf_bench.expect('INF-T20 : identité, adresse, univers, langue et publication conservés par la conversion' || label,
+      (select string_agg(k || '=' || coalesce(was->>k, ''), ',') from unnest(kept) k), (select string_agg(k || '=' || coalesce(to_jsonb(m)->>k, ''), ',') from memorials m, unnest(kept) k where m.id = coded));
+  end loop;
+  perform inf_bench.expect('INF-T20 : la chanson s''importe de la même façon dans les deux cas', 'reserved|true|false|reserved|true|false', inf_bench.song(plain, repeat('a', 64)) || '|' || inf_bench.song(coded, repeat('b', 64)));
+  perform inf_bench.expect('INF-T20 : aucune fonction du programme n''écrit un hommage, un droit, un accès ou une chanson', '0', (select count(*)::text from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and (p.proname ~ 'partner' or p.proname = 'begin_checkout_order_v3')
+      and p.prosrc ~* '(insert\s+into|update|delete\s+from)\s+(public\.)?(memorials|entitlements|memorial_access_events|memorial_drafts|memorial_published_snapshots|memorial_music\w*|heritage_hh1\.\w+)\M'));
+end $$;
+
+\echo '-- INF-20 : commande postérieure à la sauvegarde — la commission ne revient que si la COMMANDE revient'
+do $$
+declare p uuid := inf_bench.partner_of('KIM'); a uuid; b uuid; proof jsonb; r jsonb; n int; kept jsonb;
+begin
+  a := inf_bench.sale('KIM');
+  b := inf_bench.opened((inf_bench.begin_order(inf_bench.draft(), 'KIM')->>'order_id')::uuid);
+  proof := inf_bench.session(b, 'complete', 'paid');
+  kept := (select to_jsonb(o) from commerce_orders o where o.id = b);
+  n := (select count(*) from partner_sales where partner_id = p);
+  -- Restauration : la vente « a » est dans la sauvegarde, la commande « b » n'y est pas.
+  set local session_replication_role = replica;
+  delete from partner_commission_entries where sale_id = inf_bench.sale_id(a); delete from partner_sales where order_id = a; delete from commerce_orders where id = b;
+  set local session_replication_role = origin;
+  perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-R : commande présente dans la sauvegarde, commission recalculée seule', '2142|pending|1', inf_bench.commission(a));
+  r := apply_checkout_session_v1('test', proof, 'restauration');
+  perform reconcile_partner_sales_v1('test');
+  perform inf_bench.expect('INF-R : commande absente, paiement orphelin signalé, aucune commission inventée', 'unknown_order|1|' || n, (r->>'outcome') || '|'
+    || (select count(*) from commerce_incidents i where i.incident_type = 'orphan_session' and i.state = 'open' and i.created_at >= now()) || '|' || (select count(*) from partner_sales where partner_id = p));
+  -- Si la reprise commerciale rend la commande telle qu'elle était, tout le reste suit seul.
+  set local session_replication_role = replica;
+  insert into commerce_orders select (jsonb_populate_record(null::commerce_orders, kept)).*;
+  set local session_replication_role = origin;
+  perform inf_bench.expect('INF-R : commande rendue, paiement relu chez Stripe, commission revenue seule', 'paid|granted|2142|pending|1', inf_bench.pay(b) || '|' || inf_bench.commission(b));
 end $$;
 \echo 'INFLUENCE-01 SQL CONTRACT PASSED'

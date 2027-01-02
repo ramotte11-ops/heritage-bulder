@@ -1,0 +1,14 @@
+Modifications apportées à LAME 3.100 (GNU LGPL, article 2 b)
+
+2020-12-22  arseneyr <arseneyr@users.noreply.github.com>
+    libmp3lame/util.c, lame_report_def() : aucun message sur stderr quand
+    NO_STDIO est défini.
+    https://github.com/arseneyr/lame/commit/98db548e8e851defbba3184125ce10725355c332
+
+2027-01-01  HERITAGE HOMMAGE
+    libmp3lame/util.c : ajout de la mention datée de la modification ci-dessus,
+    en commentaire. Aucun changement de code.
+
+Le reste du dossier lame/ est identique à cette révision. Le dossier wrapper/
+vient de wasm-media-encoders 0.7.0 (licence MIT), sans modification :
+https://github.com/arseneyr/wasm-media-encoders, révision 4a45333.

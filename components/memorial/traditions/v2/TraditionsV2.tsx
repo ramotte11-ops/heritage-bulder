@@ -13,6 +13,7 @@ import {
 import type { TraditionsComposition } from "@/config/traditions-compositions";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import { avisNameSerif, ebGaramond, ebGaramondItalic, laBelleAurore, playfairDisplay } from "@/components/builder/fonts";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { TraditionsCultural } from "../cultural/TraditionsCultural";
 import { TRADITIONS_V2_SHEET_DRESS } from "../traditions-sheet-dress";
 import { TraditionText } from "../TraditionText";
@@ -82,12 +83,10 @@ function paperLayers(grains: PaperGrains, noiseBlend: string, tone: string) {
 function mobileVars(T: TraditionsV2MobileTokens): CSSProperties {
   const paper = paperLayers(T.paperGrains, T.noiseBlend, T.paperTone);
   return {
-    "--m-src": `url(${T.masterSrc})`,
-    "--paper-images": paper.images,
+    ...decorLayers({ "--m-src": `url(${T.masterSrc})`, "--paper-images": paper.images, "--edges-src": `url(${T.edgeStrip.src})` }),
     "--paper-sizes": paper.sizes,
     "--paper-repeat": paper.repeat,
     "--paper-blend": paper.blend,
-    "--edges-src": `url(${T.edgeStrip.src})`,
     "--edges-h": T.edgeStrip.heightCanvas,
     "--canvas-w": T.canvas.width,
     "--canvas-h": T.canvas.height,
@@ -114,7 +113,7 @@ function mobileVars(T: TraditionsV2MobileTokens): CSSProperties {
 /** Bande des bords d'une zone Desktop ; sans bande, aucune image. */
 function edgeVars(zone: "left" | "right", strip: TraditionsV2DesktopTokens["zones"]["left"]["edgeStrip"]) {
   return {
-    [`--d-edges-src-${zone}`]: strip !== null ? `url(${strip.src})` : "none",
+    ...decorLayers({ [`--d-edges-src-${zone}`]: strip !== null ? `url(${strip.src})` : "none" }),
     [`--d-edges-h-${zone}`]: strip !== null ? strip.heightCanvas : 1,
   };
 }
@@ -127,9 +126,7 @@ function desktopVars(D: TraditionsV2DesktopTokens): CSSProperties {
   const left = paperLayers(D.paperGrains, D.noiseBlend, D.zones.left.paperTone);
   const right = paperLayers(D.paperGrains, D.noiseBlend, D.zones.right.paperTone);
   return {
-    "--d-m-src": `url(${D.masterSrc})`,
-    "--d-paper-images-left": left.images,
-    "--d-paper-images-right": right.images,
+    ...decorLayers({ "--d-m-src": `url(${D.masterSrc})`, "--d-paper-images-left": left.images, "--d-paper-images-right": right.images }),
     "--d-paper-sizes": left.sizes,
     "--d-paper-repeat": left.repeat,
     "--d-paper-blend": left.blend,

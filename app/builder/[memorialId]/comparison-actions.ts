@@ -68,7 +68,7 @@ export async function loadMemorialComparisonAction(
   if (stored.status !== "resolved") return { status: "unavailable" };
   const skinVariant = effectiveVariant(collection, stored.variant);
 
-  const preview = computePublicationPreview({ draft: content, accessLevel: snapshot.accessLevel, skin: collection });
+  const preview = computePublicationPreview({ draft: content, accessLevel: snapshot.accessLevel, skin: collection, publishableSongId: null });
   if (!preview.ok) return { status: "unavailable" };
 
   // 13-L6 R11/R13 — un hommage déjà publié montre ses contributions RÉELLES

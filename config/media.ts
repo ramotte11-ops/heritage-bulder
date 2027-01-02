@@ -125,33 +125,20 @@ export const CANONICAL_IMAGE_EXTENSION: Record<AllowedImageMimeType, string> = {
 };
 
 /**
- * Maximum accepted size for one source photograph, in bytes.
+ * Largest file Storage accepts, in bytes: 5 MiB (COR-02; 15 MiB before).
  *
- * 15 MiB. Reasoning, in the order it actually constrained the choice:
+ * The family's own photograph may weigh up to 40 MB (PHOTO_INPUT_MAX_BYTES):
+ * the browser always prepares it first, and only the prepared file travels.
+ * Nothing above 4 MiB is accepted at finalization (HERO_PREPARED_MAX_BYTES),
+ * so a larger upload could only be one that bypassed the preparation, and
+ * would sit in the bucket until the sweep.
  *
- *   * a modern smartphone photograph is 2-8 MB (a 48 MP iPhone HEIC
- *     converted to JPEG lands around 5-9 MB); a 24 MP DSLR JPEG is
- *     8-12 MB. 15 MiB accepts the family's real photographs, including
- *     the good camera someone borrowed, without accepting a RAW file
- *     or a disguised archive.
- *   * it is NOT bounded by any serverless request limit, and that is
- *     the whole point of the upload model chosen in
- *     lib/media/upload-lifecycle.ts: the bytes go browser -> Supabase
- *     Storage directly, so they never transit a Server Action or a
- *     Netlify Function. Netlify's ~6 MB synchronous function payload
- *     ceiling would otherwise have set this number for us, at a value
- *     below a normal phone photo.
- *   * it is enforced TWICE, independently: by Storage itself via the
- *     bucket's `file_size_limit` (which is what actually stops a
- *     hostile uploader mid-transfer, before the bytes are stored), and
- *     by finalization, which refuses to mark ready an object bigger
- *     than this. The domain check alone would be too late; the bucket
- *     check alone would be invisible to our tests.
- *
- * Raising this is a product decision with a cost (storage, egress,
- * Mission 047's processing time), not a validation detail.
+ * Enforced twice, independently: by Storage itself (the bucket's
+ * `file_size_limit`, migration 20270102090000), which stops the transfer
+ * before the bytes are stored, and by finalization. Files stored before this
+ * ceiling are not concerned.
  */
-export const MAX_MEDIA_BYTES = 15 * 1024 * 1024;
+export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 
 /**
  * 10-B3-A — plafonds techniques du fichier PRÉPARÉ (après la préparation

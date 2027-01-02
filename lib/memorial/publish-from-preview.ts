@@ -148,6 +148,9 @@ export async function publishFromPreview(
     /** QG 004-B — HERITAGE's proof of the owner's CURRENT address. The
      * database enforces it anyway (HV403); asking first gives a clear answer. */
     isOwnerEmailVerified?: (ownerId: string) => Promise<boolean>;
+    /** 07-MUSIQUE — the draft's song, confirmed usable by the database. Without
+     * it, a complete tribute holding a song is refused, never published mute. */
+    publishableSong?: (draft: MemorialContent) => Promise<string | null>;
   },
   input: PublishFromPreviewInput,
 ): Promise<PublishFromPreviewResult> {
@@ -184,6 +187,7 @@ export async function publishFromPreview(
     skin: snapshot.skin,
     artisticUniverse,
     requestedSelection: input.gallerySelection,
+    publishableSongId: await deps.publishableSong?.(snapshot.draft.content),
   });
   if (!preview.ok) return { ok: false, code: "publication_policy_refused", policy: preview.error };
   if (preview.digest !== input.expectedDigest) return { ok: false, code: "preview_outdated" };

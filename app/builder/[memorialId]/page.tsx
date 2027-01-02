@@ -30,6 +30,9 @@ import { PersonSheetStep } from "@/components/builder/PersonSheetStep";
 import { GalleryStep } from "@/components/builder/GalleryStep";
 import { ContributionsStep } from "@/components/builder/ContributionsStep";
 import { VideoStep } from "@/components/builder/VideoStep";
+import { MusicStep } from "@/components/builder/MusicStep";
+import { loadSongStep } from "@/lib/memorial/music/load-song-step";
+import { songAddress } from "@/lib/memorial/music/song-transfer";
 import { updateContributionCategories } from "@/lib/memorial/contributions/family-contribution-actions";
 import { GuidedFlowPause } from "@/components/builder/GuidedFlowPause";
 import { BuilderPreviewHost } from "@/components/builder/preview/BuilderPreviewHost";
@@ -58,6 +61,7 @@ import { needsPersonSheet } from "@/lib/builder/guided-flow/person-sheet-step";
 import { needsA13 } from "@/lib/builder/guided-flow/gallery-step";
 import { needsA15 } from "@/lib/builder/guided-flow/contributions-step";
 import { needsA16 } from "@/lib/builder/guided-flow/video-step";
+import { needsA17 } from "@/lib/builder/guided-flow/music-step";
 import {
   currentJourneyScreen,
   resolveJourney,
@@ -461,6 +465,8 @@ export default async function BuilderMemorialPage({
   const loadVideoHosting = loadVideoHostingAction.bind(null, access.memorialId);
   // 10-B3-B — the Preview's Album lots, bound to the AUTHORIZED id.
   const loadAlbumLots = loadOwnerAlbumLotAction.bind(null, access.memorialId);
+  // 07-MUSIQUE-C — the Preview listens at the family's private address, never the public one.
+  const privateSongAddress = songAddress(access.memorialId);
   // QG 008 Lot 3 — « Publier », in the private Preview of this Builder only.
   const publish = publishFromPreviewAction.bind(null, access.memorialId);
   // Chef 10, 10-C.1-C — « Choisir l'hommage complet », lié à l'hommage
@@ -544,6 +550,7 @@ export default async function BuilderMemorialPage({
         // bound to the AUTHORIZED id (same action as A16).
         videoHosting={loadVideoHosting}
         albumLots={loadAlbumLots}
+        songAddress={privateSongAddress}
         footer={firstSaveNotice}
         style={
           journeyContent === null
@@ -863,6 +870,7 @@ export default async function BuilderMemorialPage({
               finalizeUpload={finalizeGalleryPhotoUploadAction.bind(null, access.memorialId)}
               retirePhoto={retireGalleryPhotoAction.bind(null, access.memorialId)}
               declareReplacement={declareGalleryReplacementAction.bind(null, access.memorialId)}
+              loadLots={loadAlbumLots}
             />
           ),
           available: previewAvailable(content),
@@ -907,6 +915,21 @@ export default async function BuilderMemorialPage({
                 cancel: cancelVideoUploadAction.bind(null, access.memorialId),
                 remove: removeHostedVideoAction.bind(null, access.memorialId),
               }}
+            />
+          ),
+          available: previewAvailable(content),
+        };
+      case "music":
+        // 07-MUSIQUE — A17 : la chanson est envoyée à la route de CET hommage,
+        // qui rejoue la session ; le brouillon n'en garde que la référence.
+        return {
+          element: (
+            <MusicStep
+              key={key}
+              language={language}
+              content={content}
+              persist={saveDraftAction.bind(null, access.memorialId)}
+              {...await loadSongStep(access.memorialId, access.ownerId)}
             />
           ),
           available: previewAvailable(content),
@@ -1226,6 +1249,12 @@ export default async function BuilderMemorialPage({
   // A16 itself has been treated once, whichever way.
   if (needsA16(heroReconciledContent)) {
     return (await showCurrent("video", heroReconciledContent))!;
+  }
+
+  // 07-MUSIQUE — A17 « La chanson de sa vie », facultative : après la vidéo,
+  // jusqu'à ce qu'elle ait été traitée une fois, d'une manière ou d'une autre.
+  if (needsA17(heroReconciledContent)) {
+    return (await showCurrent("music", heroReconciledContent))!;
   }
 
   // Builder continuity mission — what a memorial past every BUILT gate

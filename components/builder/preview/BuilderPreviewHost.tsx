@@ -14,6 +14,8 @@ import {
   type ReactNode,
 } from "react";
 import type { Language } from "@/config/languages";
+import { MemorialEnding } from "@/components/memorial/ending/MemorialEnding";
+import { MemorialMusic } from "@/components/memorial/music/MemorialMusic";
 import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
 import { artisticIdentity } from "@/config/artistic-catalogue";
 import { isCollectionId, offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
@@ -24,6 +26,7 @@ import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 import { describePublicationRecap } from "@/lib/memorial/publication-recap";
 import { heroPhotoPath } from "./hero-photo-path";
 import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
+import { LoadedPhotos } from "@/lib/memorial/assembly/loaded-photos";
 import { translate } from "@/lib/i18n/translate";
 import { createPreviewFlushRegistry, PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
 import { createPreviewOverlay, PreviewOverlayContext } from "@/lib/builder/preview-overlay";
@@ -95,7 +98,9 @@ import { PreviewRealContributions } from "@/components/memorial/contributions/Pr
  *    the photo screen.
  *
  * Every opening repeats all three steps — no cached assembly, so every
- * opening resolves a fresh signed URL for the Hero photo.
+ * opening is authorised again and resolves a fresh signed URL for the Hero
+ * photo. COR-01: a photograph this page has already downloaded keeps its
+ * still-valid address (`LoadedPhotos`) — same file, not downloaded twice.
  *
  * ## Accessibility
  *
@@ -209,6 +214,10 @@ export interface BuilderPreviewHostProps {
    * later lots of the Preview's Album, signed on approach. Absent (guest):
    * the Preview's photographs are all local. */
   albumLots?: AlbumLotLoader;
+  /** 07-MUSIQUE-C — the family's private listening address (authenticated
+   * Builder only): session and ownership are checked again on every read, and
+   * it always serves the song saved in the DRAFT. Absent (guest): no song. */
+  songAddress?: string;
   /** UX-H — the gallery of universes, the trial and « Mon style » over this
    * screen. Absent: this host offers no choice of style. */
   style?: StyleStudioPort | null;
@@ -264,12 +273,14 @@ export function BuilderPreviewHost({
   footer = null,
   albumLots,
   videoHosting,
+  songAddress,
   style = null,
   children,
 }: BuilderPreviewHostProps) {
   useDocumentLanguage(language);
   const [registry] = useState(createPreviewFlushRegistry);
   const [phase, setPhase] = useState<Phase>("closed");
+  const [loadedPhotos] = useState(() => new LoadedPhotos());
   const [assembled, setAssembled] = useState<AssembledMemorial | null>(null);
   const [publication, setPublication] = useState<PreviewPublication | null>(null);
   // 13-L6 R11 — the real published contributions of each assembly shown.
@@ -312,6 +323,18 @@ export function BuilderPreviewHost({
     entryButtonRef.current = button;
   }, []);
   const backButtonRef = useRef<HTMLButtonElement | null>(null);
+  const builderRef = useRef<HTMLDivElement | null>(null);
+  // 07-MUSIQUE-C — the music command sits right under the bar, whatever its height.
+  const [barHeight, setBarHeight] = useState(0);
+  const measureBar = useCallback((bar: HTMLDivElement | null) => {
+    if (bar === null) return;
+    const read = () => setBarHeight(bar.offsetHeight);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   const builderScrollY = useRef(0);
   const previousPhase = useRef<Phase>("closed");
   const busy = useRef(false);
@@ -355,15 +378,17 @@ export function BuilderPreviewHost({
         return;
       }
 
+      // The hidden workshop falls silent: the tribute has its own music and videos.
+      for (const media of builderRef.current?.querySelectorAll<HTMLMediaElement>("audio, video") ?? []) media.pause();
       builderScrollY.current = window.scrollY;
-      setAssembled(result.assembled);
+      setAssembled(loadedPhotos.reuse(result.assembled));
       setPublication(result.publication ?? null);
       setContributions(result.contributions ?? null);
       setPhase("open");
     } finally {
       busy.current = false;
     }
-  }, [available, loadPreview, registry, screen]);
+  }, [available, loadPreview, loadedPhotos, registry, screen]);
 
   const close = useCallback(() => {
     setAssembled(null);
@@ -393,8 +418,8 @@ export function BuilderPreviewHost({
     window.scrollTo(0, 0);
     setComparedContributions(result.contributions ?? null);
     setComparedCollection(collection);
-    setCompared(result.assembled);
-  }, []);
+    setCompared(loadedPhotos.reuse(result.assembled));
+  }, [loadedPhotos]);
 
   // QG 008 Lot 3 — the gallery choice (or an outdated Preview) re-reads the
   // Preview server-side, so what is shown is always what would be published.
@@ -407,12 +432,12 @@ export function BuilderPreviewHost({
         return false;
       }
       if (result.status !== "ready" || result.assembled.status !== "assembled") return false;
-      setAssembled(result.assembled);
+      setAssembled(loadedPhotos.reuse(result.assembled));
       setPublication(result.publication ?? null);
       setContributions(result.contributions ?? null);
       return true;
     },
-    [loadPreview],
+    [loadPreview, loadedPhotos],
   );
 
   // Focus and scroll follow the open/closed transitions only.
@@ -498,6 +523,7 @@ export function BuilderPreviewHost({
   );
 
   const isOpen = phase === "open" && assembled !== null && language !== null;
+  const shown = compared ?? assembled;
 
   // 05-R1 — what the publication confirmation says, derived from the Preview
   // the server assembled (display only; nothing here is sent on « Confirmer »).
@@ -513,7 +539,7 @@ export function BuilderPreviewHost({
   const content = (
     <>
       {/* Always this same wrapper — the Builder is hidden, never unmounted. */}
-      <div hidden={isOpen} data-builder-screen="" lang={language ?? undefined}>
+      <div ref={builderRef} hidden={isOpen} data-builder-screen="" lang={language ?? undefined}>
         <StyleStudio language={language} port={style} screenId={`${screenKey ?? ""}/${revising ?? journey?.snapshot.current ?? ""}`}>
           <DraftConflictNotice language={language} />
           {children}
@@ -522,8 +548,19 @@ export function BuilderPreviewHost({
       </div>
       {phase === "loading" && language !== null && <PreviewLoading language={language} />}
       {isOpen && (
-        <main className={styles.preview} data-memorial-preview="" lang={language}>
-          <div className={styles.bar}>
+        <main
+          className={styles.preview}
+          data-memorial-preview=""
+          lang={language}
+          onLoadCapture={(event) => event.target instanceof HTMLImageElement && loadedPhotos.note(event.target.currentSrc)}
+        >
+          {/* 07-MUSIQUE-C — the visitor's own player, on the song the server has
+              just confirmed for this draft, free or Premium (a free tribute
+              publishes none). Never counted, never public. */}
+          {songAddress !== undefined && publication?.music !== undefined && shown !== null && (
+            <MemorialMusic src={songAddress} language={language} skinVariant={shown.skinVariant} identity={shown.artisticIdentity} below={barHeight} />
+          )}
+          <div ref={measureBar} className={styles.bar}>
             <div className={styles.commands}>
               <button
                 ref={backButtonRef}
@@ -624,6 +661,10 @@ export function BuilderPreviewHost({
                 </PreviewRealContributions>
               </VideoPreviewProvider>
             </OfferingsPreviewProvider>
+            {/* 07-MUSIQUE-C — the tribute ends here as it will for a visitor; nothing to report on a private song. */}
+            {shown !== null && (
+              <MemorialEnding after={shown.sections.at(-1)?.sectionId ?? "hero"} language={language} skin={shown.skin} skinVariant={shown.skinVariant} identity={shown.artisticIdentity} />
+            )}
           </TributeScope>
           {/* VID-15 — décision PO : l'aperçu commence par le Hero. « Publier »
               vient APRÈS l'hommage (UX-D3 : panneau flottant, à sa fin) ; le choix des six photos d'un hommage

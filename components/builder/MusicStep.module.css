@@ -1,0 +1,175 @@
+/*
+ * 07-MUSIQUE — A17 « La chanson de sa vie ». Aucune grammaire nouvelle : tout
+ * vient des composants graphiques communs du Builder (ui.module.css) ; la zone
+ * d'ajout est celle de la vidéo (VideoStep.module.css).
+ */
+
+.copy { composes: copy from "./ui.module.css"; }
+.title { composes: title from "./ui.module.css"; }
+.subtitle { composes: subtitle from "./ui.module.css"; }
+.form { composes: form from "./ui.module.css"; }
+.hint { composes: hint from "./ui.module.css"; }
+.error { composes: error from "./ui.module.css"; }
+.hiddenInput { composes: srOnly from "./ui.module.css"; }
+.button { composes: button from "./ui.module.css"; }
+.stepActions { composes: actions from "./ui.module.css"; }
+
+.notice {
+  composes: card hint from "./ui.module.css";
+  padding: var(--heritage-space-md) var(--heritage-space-lg);
+  color: var(--heritage-text-primary);
+}
+
+.state {
+  composes: hint from "./ui.module.css";
+  color: var(--heritage-text-primary);
+}
+
+.quiet {
+  position: absolute;
+  margin: 0;
+}
+
+.song {
+  composes: card from "./ui.module.css";
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--heritage-space-md);
+  padding: var(--heritage-space-lg);
+}
+
+.listen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--heritage-space-md);
+}
+
+.song:focus,
+.listen:focus {
+  outline: none;
+}
+
+.songTitle {
+  margin: 0;
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+  color: var(--heritage-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.listener {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--heritage-space-md);
+}
+
+.play { composes: button from "./ui.module.css"; }
+
+.position {
+  flex: 1 1 8rem;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--heritage-accent-primary);
+}
+
+.position:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--heritage-space-lg);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--heritage-space-sm);
+}
+
+.confirm .links {
+  gap: var(--heritage-space-sm);
+}
+
+.textAction {
+  composes: link from "./ui.module.css";
+  position: relative;
+}
+
+.textActionQuiet { composes: linkQuiet from "./ui.module.css"; }
+
+/* Obligation de la licence de LAME : visible, jamais devant la chanson. */
+.encoder {
+  composes: linkQuiet from "./ui.module.css";
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.dropzone {
+  composes: dropzone from "./ui.module.css";
+  min-height: 10rem;
+  padding: var(--heritage-space-xl);
+}
+
+.dropzone:has(.hiddenInput:focus-visible),
+.textAction:has(.hiddenInput:focus-visible) {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
+.addText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--heritage-space-xs);
+}
+
+.addLabel {
+  font-family: var(--heritage-font-family-sans);
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--heritage-accent-primary);
+}
+
+.dropzone[aria-disabled="true"] .addLabel {
+  color: var(--heritage-state-disabled-text);
+}
+
+/* La déclaration : toute la phrase est cliquable, la case n'est jamais précochée. */
+.declaration {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+  font-family: var(--heritage-font-family-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--heritage-text-primary);
+  cursor: pointer;
+}
+
+.declaration input {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0;
+  accent-color: var(--heritage-accent-primary);
+}
+
+.declaration input:focus-visible {
+  outline: 2px solid var(--heritage-focus-ring);
+  outline-offset: 2px;
+}
+
+.progress {
+  inline-size: 100%;
+  block-size: 0.375rem;
+  accent-color: var(--heritage-text-primary);
+}

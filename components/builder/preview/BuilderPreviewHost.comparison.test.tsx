@@ -95,6 +95,42 @@ describe("BuilderPreviewHost — 13-L2-E comparison", () => {
     expect(loadPreview).toHaveBeenCalledOnce();
   });
 
+  it("COR-01 — the photo already in the page keeps its address in the other collection and at the next opening", async () => {
+    const exp = Date.now() / 1000 + 300;
+    let signature = 0;
+    const signedAgain = async (skinVariant: "light" | "dark") => {
+      const fresh = await assembled(skinVariant);
+      const token = `h.${btoa(JSON.stringify({ exp, signature: ++signature }))}.s`;
+      const sections = fresh.sections.map((section) =>
+        section.rendererKey === "HeroIntemporel" ? { ...section, props: { ...section.props, photo: { readUrl: `https://storage.test/sign/hero.jpg?token=${token}` } } } : section,
+      );
+      return { status: "ready" as const, assembled: { ...fresh, sections } as typeof fresh };
+    };
+    const { container } = render(
+      <BuilderPreviewHost available language="fr" loadPreview={() => signedAgain("light")} comparisons={[{ collection: "epure", load: () => signedAgain("dark") }]}>
+        <BuilderScreen progress={0.5}>
+          <h1>Écran courant</h1>
+        </BuilderScreen>
+      </BuilderPreviewHost>,
+    );
+    const photo = () => container.querySelector<HTMLImageElement>('img[src*="hero.jpg"]')!;
+    const press = async (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+
+    await press("Voir l'aperçu");
+    const first = photo().src;
+    Object.defineProperty(photo(), "currentSrc", { value: first });
+    fireEvent.load(photo());
+    await press("Collection");
+    await press("Épure");
+    expect(variantsShown(container).has("dark")).toBe(true);
+    expect(photo().src).toBe(first);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await press("Voir l'aperçu");
+    expect(signature).toBe(3); // authorised and signed by the server every time
+    expect(photo().src).toBe(first);
+  });
+
   it("13-L6 R12 — another collection shows « Un instant… » at once, disabled until the comparison really ends", async () => {
     let finish: (value: unknown) => void = () => {};
     const load = vi.fn(() => new Promise((resolve) => (finish = resolve)));

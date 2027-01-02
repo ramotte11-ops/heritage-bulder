@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { DECOR_DERIVATIVES } from "./decor-derivatives";
 import { DECOR_FINGERPRINTS } from "./decor-fingerprints";
 
 const ROOT = process.cwd();
@@ -22,13 +23,13 @@ function sourceFiles(root: string): string[] {
 }
 
 describe("Mission 06-D — immutable decor fingerprints", () => {
-  it("contains exactly the twelve audited resources and the twelve 13-L2 Épure Hero resources, the four 13-L2-R1 selector illustrations, the twenty-one 13-B.01 pilot resources, the eighty-four 13-B.03 cultural resources, the hundred 13-B.04 cultural Avis resources, the hundred 13-B.05 cultural Cérémonie resources, the seventy-five 13-B.06 cultural Récit de vie resources, the hundred and ten 13-B.07 cultural Traditions resources, the eighty-one 13-B.08 cultural Gallery resources, the hundred and ninety-six 13-B.10 cultural Symbolic gestures resources, the forty 13-B.11 cultural Video resources, the eighty-two 13-B.12 cultural Contributions resources and no untracked immutable file", () => {
+  it("contains exactly the twelve audited resources and the twelve 13-L2 Épure Hero resources, the four 13-L2-R1 selector illustrations, the twenty-one 13-B.01 pilot resources, the eighty-four 13-B.03 cultural resources, the hundred 13-B.04 cultural Avis resources, the hundred 13-B.05 cultural Cérémonie resources, the seventy-five 13-B.06 cultural Récit de vie resources, the hundred and ten 13-B.07 cultural Traditions resources, the eighty-one 13-B.08 cultural Gallery resources, the hundred and ninety-six 13-B.10 cultural Symbolic gestures resources, the forty 13-B.11 cultural Video resources, the eighty-two 13-B.12 cultural Contributions resources, the COR-01 derivatives and no untracked immutable file", () => {
     expect(ENTRIES).toHaveLength(942);
     expect(new Set(ENTRIES.map((entry) => entry.src)).size).toBe(942);
     expect(new Set(ENTRIES.map((entry) => entry.sha256)).size).toBe(942);
 
     const files = readdirSync(FINGERPRINT_ROOT).sort();
-    const declared = ENTRIES.map((entry) => path.basename(entry.src)).sort();
+    const declared = [...ENTRIES.map((entry) => entry.src), ...Object.values(DECOR_DERIVATIVES)].map((src) => path.basename(src)).sort();
     expect(files).toEqual(declared);
   });
 

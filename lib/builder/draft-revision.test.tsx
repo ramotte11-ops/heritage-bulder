@@ -117,7 +117,7 @@ describe("DraftRevisionProvider", () => {
     expect(transport.mock.calls.map((call) => call[1])).toEqual([7, 8]);
   });
 
-  it("accepts repeated no-op saves and adopts the current server revision without writing", async () => {
+  it("asks once for the same content, then adopts the server revision for the next change", async () => {
     const transport = vi.fn<DraftSaveTransport>().mockResolvedValue({
       status: "saved",
       updatedAt: "stored",
@@ -129,10 +129,32 @@ describe("DraftRevisionProvider", () => {
 
     await act(async () => {
       await rendered.result.current!(CONTENT_A);
-      await rendered.result.current!(CONTENT_A);
+      // COR-07 — the autosave that follows an explicit save: nothing new, no call.
+      expect(await rendered.result.current!(structuredClone(CONTENT_A))).toEqual({ updatedAt: "stored", revision: 12 });
+      await rendered.result.current!(CONTENT_B);
     });
 
-    expect(transport.mock.calls.map((call) => call[1])).toEqual([11, 12]);
+    expect(transport.mock.calls).toEqual([[CONTENT_A, 11], [CONTENT_B, 12]]);
+  });
+
+  it("sends the same content again when anything was written in between, or when the save had failed", async () => {
+    const transport = vi.fn<DraftSaveTransport>()
+      .mockRejectedValueOnce(new Error("network down"))
+      .mockResolvedValueOnce({ status: "saved", updatedAt: "t1", revision: 5 })
+      .mockResolvedValueOnce({ status: "saved", updatedAt: "t3", revision: 7 });
+    const rendered = renderHook(
+      () => ({ save: useRevisionedDraftPersist(transport), coordinator: useDraftRevisionCoordinator() }),
+      { wrapper: wrapper(4, CONTENT_A) },
+    );
+
+    await act(async () => {
+      await expect(rendered.result.current.save!(CONTENT_B)).rejects.toThrow("network down");
+      await rendered.result.current.save!(CONTENT_B);
+      await rendered.result.current.coordinator!.commit(null, async () => ({ status: "saved", updatedAt: "t2", revision: 6 }));
+      await rendered.result.current.save!(CONTENT_B);
+    });
+
+    expect(transport.mock.calls.map((call) => call[1])).toEqual([4, 4, 6]);
   });
 
   it("keeps a network failure retryable and distinct from a version conflict", async () => {

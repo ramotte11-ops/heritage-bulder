@@ -13,6 +13,7 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import { awaitViewerCaptionFont, createViewerCaptionMeasure, viewerCaptionFontStatus, type ViewerCaptionFontGate, type ViewerCaptionMeasure } from "@/lib/memorial/viewer/viewer-caption-measure";
 import { layoutViewer, normalizeViewerCaption, viewerGeometrySnapshot, type ViewerGeometry } from "@/lib/memorial/viewer/viewer-layout";
 import { viewerDomSnapshot, viewerDomStops, type MotionRecord, type ViewerStopFinding } from "@/lib/memorial/viewer/viewer-dom-qa";
+import { decorFile } from "@/lib/memorial/decor/decor-layers";
 import styles from "./MemoryViewer.module.css";
 
 /**
@@ -279,7 +280,7 @@ function identityEnvironment(identity: GalleryComposition | null): string | null
 function viewerTiles(theme: ViewerTheme, epure: boolean): { environment: string; paper: string } {
   return epure
     ? { environment: GALLERY_EPURE_VIEWER.assets.environment.src, paper: GALLERY_EPURE_VIEWER.assets.paper.src }
-    : { environment: A13_VIEWER_ASSETS.environment[theme].src, paper: A13_VIEWER_ASSETS.paper[theme].src };
+    : { environment: decorFile(A13_VIEWER_ASSETS.environment[theme].src), paper: decorFile(A13_VIEWER_ASSETS.paper[theme].src) };
 }
 
 function Paper({ g, theme, epure }: { g: ViewerGeometry; theme: ViewerTheme; epure: boolean }) {

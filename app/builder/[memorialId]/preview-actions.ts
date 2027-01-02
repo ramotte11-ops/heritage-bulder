@@ -37,6 +37,7 @@ import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-cli
 import { readPremiumTermActivation, type PremiumTermActivation } from "@/lib/adapters/supabase/premium-term-activation";
 import { planRepublication, type RepublicationPlan } from "@/lib/memorial/republication";
 import { readRepublicationBasis } from "@/lib/memorial/server-republication";
+import { readPublicationSong } from "@/lib/memorial/music/server-songs";
 import { readMuxHostingConfig } from "@/lib/memorial/video/hosting/mux-config";
 import type { OwnerFreePublicationStatus } from "@/lib/adapters/owner-free-publication-status-repository";
 import { describeFreeUnavailable, describeOfferChoice, isOfferChoiceEnabled } from "@/lib/memorial/offer/offer-choice";
@@ -108,6 +109,14 @@ export async function loadMemorialPreviewAction(
 
   const alreadyPublished = snapshot.status === "published" && snapshot.firstPublishedAt !== null;
   let republication: RepublicationPlan | null = null;
+  // 07-MUSIQUE — la chanson préparée, confirmée par la base : publiée en
+  // offre complète, seulement gardée en offre gratuite.
+  let song: Awaited<ReturnType<typeof readPublicationSong>>;
+  try {
+    song = await readPublicationSong(createServiceRoleSupabaseClient, { memorialId: access.memorialId, ownerId: access.ownerId, draft: content });
+  } catch {
+    return { status: "unavailable" };
+  }
   if (alreadyPublished) {
     try {
       const basis = await readRepublicationBasis(createServiceRoleSupabaseClient(), access.memorialId, access.ownerId);
@@ -115,8 +124,8 @@ export async function loadMemorialPreviewAction(
           basis.skin === snapshot.skin &&
           (basis.artisticUniverse ?? null) === (snapshot.artisticUniverse ?? null) && basis.skinVariant === snapshot.skinVariant && basis.language === snapshot.language) {
         const videoPlaybackAvailable = readMuxHostingConfig().status === "configured";
-        republication = planRepublication(basis, requestedSelection, videoPlaybackAvailable) ??
-          (requestedSelection === undefined ? null : planRepublication(basis, undefined, videoPlaybackAvailable));
+        republication = planRepublication(basis, requestedSelection, videoPlaybackAvailable, song.id) ??
+          (requestedSelection === undefined ? null : planRepublication(basis, undefined, videoPlaybackAvailable, song.id));
       }
     } catch {
       // The private preview remains usable before the 08-C migration is present.
@@ -128,9 +137,10 @@ export async function loadMemorialPreviewAction(
     skin: snapshot.skin,
     artisticUniverse: snapshot.artisticUniverse,
     requestedSelection,
+    publishableSongId: song.id,
   });
   if (!preview.ok && requestedSelection !== undefined) {
-    preview = computePublicationPreview({ draft: content, accessLevel: snapshot.accessLevel, skin: snapshot.skin, artisticUniverse: snapshot.artisticUniverse });
+    preview = computePublicationPreview({ draft: content, accessLevel: snapshot.accessLevel, skin: snapshot.skin, artisticUniverse: snapshot.artisticUniverse, publishableSongId: song.id });
   }
   if (!preview.ok) return { status: "unavailable" };
 
@@ -234,6 +244,7 @@ export async function loadMemorialPreviewAction(
       ...(premiumTerm === undefined ? {} : { premiumTerm }),
       ...(offerChoice === undefined ? {} : { offerChoice }),
       ...(freeUnavailable === undefined ? {} : { freeUnavailable }),
+      ...(song.id === null || song.suspended ? {} : { music: snapshot.accessLevel === "complet" ? "published" as const : "reserved" as const }),
     },
   };
 }

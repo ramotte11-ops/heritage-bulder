@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { isLanguage, type Language } from "@/config/languages";
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { redirect } from "next/navigation";
 import { CommercePage } from "@/components/commerce/CommercePage";
 import { StageIntro } from "@/components/builder/preview/publication/publication-parts";

@@ -12,6 +12,7 @@ import {
   type CeremonyCell,
   type CeremonyComposition,
 } from "@/config/ceremony-compositions";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { CeremonyHeart, CeremonySheet } from "../sheet/CeremonySheet";
 import styles from "./CeremonyCultural.module.css";
 
@@ -64,8 +65,7 @@ export function CeremonyCultural({
   const { collection, ink, sprites } = composition;
   const geometry = {
     ...GEOMETRY[collection],
-    "--m-sprite": `url(${sprites.mobile})`,
-    "--d-sprite": `url(${sprites.desktop})`,
+    ...decorLayers({ "--m-sprite": `url(${sprites.mobile})`, "--d-sprite": `url(${sprites.desktop})` }),
     "--ink-title": ink.title,
     "--ink-text": ink.text,
     "--ink-label": ink.label,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { drawnMaster } from "@/lib/memorial/decor/drawn-master";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { A13_ALBUM_MOBILE_MATERIALS as MAT } from "@/config/album-a13-mobile-light";
 import type { CaptionMeasurer } from "@/lib/memorial/gallery/caption-layout";
@@ -45,8 +46,8 @@ describe("AlbumMobileTable", () => {
     const { container } = render(<AlbumMobileTable layout={layout} media={media} language="fr" />);
     const tiles = [...container.querySelectorAll<HTMLImageElement>("[data-material]")];
     expect(tiles.map((t) => t.dataset.material)).toEqual(["top", ...Array(tiles.length - 1).fill("body")]);
-    expect(tiles[0].getAttribute("src")).toBe(MAT.top.src);
-    expect(tiles.slice(1).every((t) => t.getAttribute("src") === MAT.body.src)).toBe(true);
+    expect(drawnMaster(tiles[0])).toBe(MAT.top.src);
+    expect(tiles.slice(1).every((t) => drawnMaster(t) === MAT.body.src)).toBe(true);
     expect(tiles.map((t) => Number(t.dataset.materialFade))).toEqual([0, 112, ...Array(tiles.length - 2).fill(64)]);
     expect(tiles[0].style.top).toBe("calc(0 * var(--k))");
     expect(tiles[1].style.top).toBe(`calc(${1536 - 112} * var(--k))`);
@@ -100,6 +101,7 @@ function geometryDom(root: HTMLElement) {
   clone.removeAttribute("data-a13-theme");
   clone.querySelectorAll("*").forEach((el) => {
     if (el.hasAttribute("data-material")) el.removeAttribute("src");
+    if (el.matches("picture > source")) el.removeAttribute("srcset");
     const st = (el as HTMLElement).style;
     if (st) for (const name of [...st].filter((n) => n.startsWith("--a13-dark-"))) st.removeProperty(name);
   });
@@ -132,8 +134,8 @@ describe("Full Album Mobile Dark — the same table, Dark materials only", () =>
     const { container } = render(<AlbumMobileTable layout={layout} media={media} language="fr" theme="dark" />);
     const tiles = [...container.querySelectorAll<HTMLImageElement>("[data-material]")];
     expect(tiles.map((t) => t.dataset.material)).toEqual(["top", ...Array(tiles.length - 1).fill("body")]);
-    expect(tiles[0].getAttribute("src")).toBe(DARK.top.src);
-    expect(tiles.slice(1).every((t) => t.getAttribute("src") === DARK.body.src)).toBe(true);
+    expect(drawnMaster(tiles[0])).toBe(DARK.top.src);
+    expect(tiles.slice(1).every((t) => drawnMaster(t) === DARK.body.src)).toBe(true);
     expect(tiles.map((t) => Number(t.dataset.materialFade))).toEqual([0, 112, ...Array(tiles.length - 2).fill(64)]);
     expect([DARK.top.width, DARK.top.height, DARK.body.width, DARK.body.height]).toEqual([MAT.top.width, MAT.top.height, MAT.body.width, MAT.body.height]);
     expect(container.innerHTML).not.toContain(MAT.top.src);

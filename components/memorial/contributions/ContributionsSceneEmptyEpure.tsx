@@ -10,6 +10,7 @@ import {
   CONTRIBUTIONS_EPURE_MOBILE_BACKGROUND as MOBILE_BG,
   CONTRIBUTIONS_EPURE_RATIOS as RATIO,
 } from "@/config/contributions-epure-v1";
+import { decorLayers, decorVars } from "@/lib/memorial/decor/decor-layers";
 import { EpureActions, EpureHeader } from "./ContributionsEpureChrome";
 import desktop from "./ContributionsSceneDesktop.module.css";
 import mobile from "./ContributionsSceneMobile.module.css";
@@ -38,9 +39,9 @@ export function ContributionsSceneEmptyEpure({ frame, title, subtitle }: { frame
     "--gold": INK.focus,
     aspectRatio: `${chrome.width} / ${chrome.height}`,
     ...(frame === "desktop"
-      ? { backgroundImage: `url(${FILES.backgroundDesktop})`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" }
+      ? { ...(composition ? {} : decorVars({ backgroundImage: `url(${FILES.backgroundDesktop})` })), backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" }
       : {
-          backgroundImage: `url(${MOBILE_BG.top}), url(${MOBILE_BG.bottom}), url(${MOBILE_BG.middle})`,
+          ...(composition ? {} : decorVars({ backgroundImage: `url(${MOBILE_BG.top}), url(${MOBILE_BG.bottom}), url(${MOBILE_BG.middle})` })),
           backgroundSize: "100% auto, 100% auto, 100% auto",
           backgroundPosition: "top center, bottom center, top center",
           backgroundRepeat: "no-repeat, no-repeat, repeat-y",
@@ -64,7 +65,7 @@ export function ContributionsSceneEmptyEpure({ frame, title, subtitle }: { frame
             width: u(w),
             height: u(h),
             transform: `rotate(${card.rotationDeg}deg)`,
-            backgroundImage: `url(${FILES.paperIvory})`,
+            ...decorLayers({ backgroundImage: `url(${FILES.paperIvory})` }),
           }}
           data-empty-card=""
         >

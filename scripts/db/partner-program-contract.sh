@@ -3,8 +3,8 @@
 # migrée ($INF_DB_NAME), avec $PSQL, $PGDATA_DIR, $REPO_ROOT, $MIGRATIONS_DIR.
 # $INF_ENGINE_BEFORE : empreinte de toutes les fonctions relevée AVANT les deux migrations.
 INF="$PSQL -d $INF_DB_NAME"
-INF_1=20261231090000_chef10_influence01_partner_tables
-INF_2=20261231100000_chef10_influence01_partner_functions
+INF_1=20270103090000_chef10_influence01_partner_tables
+INF_2=20270103100000_chef10_influence01_partner_functions
 inf_fail() { echo "FAIL $1" >&2; exit 1; }
 inf_wait() { # $1 application_name, $2 condition
   local i

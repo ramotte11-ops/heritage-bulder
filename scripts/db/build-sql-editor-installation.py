@@ -39,7 +39,7 @@ Finalisation S2 (Chef 10) : lot s2f, garde de restauration, après le lot v1.
 Univers artistiques (Chef 13) et code de conflit (Chef 14) : lot c13, cinq
 migrations en UN SEUL fichier (tout ou rien), contrôles avant et après compris (`group_file`).
 
-Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f|c13]
+Usage : python3 scripts/db/build-sql-editor-installation.py [--check] [--lot m8|vid|t2|s2|v1|s2f|c13|mus|cor]
   --check : n'écrit rien, échoue si les fichiers générés ne sont pas à jour.
   --lot   : un seul lot (par défaut : tous).
 """
@@ -275,6 +275,35 @@ C13_STEPS = [
      [], "chef14_conflits"),
 ]
 
+# 07-MUSIQUE (Chef 07) — la chanson de sa vie. Point de départ : TOUTES les migrations
+# du dépôt antérieures à la première étape (104 au 1er janvier 2027 ; 106 si INFLUENCE-01
+# est intégrée avant). Un seul préflight avant les deux migrations, un seul postflight après.
+MUS_STEPS = [
+    ("20270101090000", "chef07_music",
+     [("table", "public.memorial_music", "to_regclass('public.memorial_music') is not null"),
+      ("table", "public.memorial_music_limits", "to_regclass('public.memorial_music_limits') is not null"),
+      ("fonction", "public.issue_public_memorial_music_v1(text)", "to_regprocedure('public.issue_public_memorial_music_v1(text)') is not null")],
+     [], ("chef07_music", None)),
+    ("20270101100000", "chef07_music_notifications",
+     [("marque « lue »", "admin_notification_reads, musique",
+       "exists (select 1 from pg_constraint where conrelid = 'public.admin_notification_reads'::regclass"
+       " and conname = 'admin_notification_reads_notification_id_check' and pg_get_constraintdef(oid) like '%music%')")],
+     [], (None, "chef07_music")),
+]
+
+# COR-02/07 (Chef 15) — envois et brouillons bornés, demandes de connexion comptées.
+# Point de départ : TOUTES les migrations du dépôt antérieures à la première étape
+# (106 au 1er janvier 2027, musique comprise ; 108 si INFLUENCE-01 est intégrée avant).
+COR_STEPS = [
+    ("20270102090000", "cor02_bounded_uploads_and_drafts",
+     [("déclencheur", "media_guard_pending_uploads", "exists (select 1 from pg_trigger where tgname = 'media_guard_pending_uploads')"),
+      ("déclencheur", "memorial_drafts_zz_guard_size", "exists (select 1 from pg_trigger where tgname = 'memorial_drafts_zz_guard_size')")],
+     [], "cor02"),
+    ("20270102100000", "cor07_auth_request_limits",
+     [("fonction", "public.take_auth_request_v1(text,text,text)", "to_regprocedure('public.take_auth_request_v1(text,text,text)') is not null")],
+     [], "cor07"),
+]
+
 LOTS = {
     "m8": {"steps": M8_STEPS, "previous": "20261116100000", "base_count": 44, "folder": "m8-sql-editor"},
     "vid": {"steps": VID_STEPS, "previous": "20261122090000", "base_count": 49, "folder": "vid-sql-editor"},
@@ -285,6 +314,8 @@ LOTS = {
     "s2f": {"steps": S2F_STEPS, "previous": "20261225120000", "base_count": 96, "folder": "s2-final-sql-editor"},
     "c13": {"steps": C13_STEPS, "previous": "20261226090000", "base_count": 97, "folder": "c13-sql-editor",
             "grouped": True},
+    "mus": {"steps": MUS_STEPS, "previous": None, "base_count": None, "folder": "musique-sql-editor", "grouped": True},
+    "cor": {"steps": COR_STEPS, "previous": None, "base_count": None, "folder": "cor-sql-editor", "grouped": True},
 }
 LOT = "m8"
 STEPS = M8_STEPS
@@ -297,6 +328,9 @@ def select_lot(name: str) -> None:
     global LOT, STEPS, PREVIOUS, BASE_COUNT, OUT
     lot = LOTS[name]
     LOT, STEPS, PREVIOUS, BASE_COUNT = name, lot["steps"], lot["previous"], lot["base_count"]
+    if PREVIOUS is None:
+        before = sorted(p.name[:14] for p in MIG.glob("*.sql") if p.name[:14] < STEPS[0][0])
+        PREVIOUS, BASE_COUNT = before[-1], len(before)
     OUT = ROOT / "supabase" / "installation" / lot["folder"]
 
 
@@ -473,12 +507,18 @@ def group_file() -> str:
     """
     total = step_total()
     texts = []
+
+    def check(name: str | None, kind: str) -> str:
+        if name is None:
+            return "select 'sans objet' as controle, '-' as attendu, '-' as constate, 'OK' as verdict;\n"
+        return (VER / f"{name}_{kind}.sql").read_text(encoding="utf-8")
+
     for version, name, _absent, _present, ver in STEPS:
+        before, after = ver if isinstance(ver, tuple) else (ver, ver)
         migration = (MIG / f"{version}_{name}.sql").read_text(encoding="utf-8")
         txn = sum(1 for l in migration.split("\n") if l.rstrip(" \t") in ("begin;", "commit;"))
         texts.append((version, name, txn, migration,
-                      (VER / f"{ver}_preflight.sql").read_text(encoding="utf-8"),
-                      (VER / f"{ver}_postflight.sql").read_text(encoding="utf-8")))
+                      check(before, "preflight"), check(after, "postflight")))
 
     def array(values: list[str]) -> str:
         return "array[" + ", ".join(values) + "]"
@@ -606,6 +646,25 @@ def reading_file() -> str:
         return "\n".join(l for l in text.split("\n") if not l.startswith("--")).strip().rstrip(";")
 
     last, total = STEPS[-1][0], BASE_COUNT + step_total()
+    music_rows = "" if LOT not in ("mus", "cor") else f"""
+  union all
+  -- supabase/verifications/chef07_music_postflight.sql
+  select '4. musique : ' || mu.bloc, mu.controle, mu.attendu, mu.constate, mu.verdict from (
+{textwrap.indent(body("chef07_music_postflight.sql"), "    ")}
+  ) mu
+  union all
+  select '4. musique : écoutes', 'site, ce mois | arrêt du mois | hommages musicaux | suspendus', 'information',
+         coalesce((select t.issued from public.memorial_music_traffic t where t.memorial_id is null
+           and t.day = date_trunc('month', now() at time zone 'utc')::date), 0) || ' | ' || (select monthly_max from public.memorial_music_limits)
+           || ' | ' || (select count(*) from public.memorial_published_snapshots where content ? 'music')
+           || ' | ' || (select count(*) from public.memorial_music_moderation), 'INFO'"""
+    for stem in ("cor02", "cor07") if LOT == "cor" else ():
+        music_rows += f"""
+  union all
+  -- supabase/verifications/{stem}_postflight.sql
+  select '5. {stem} : ' || {stem}.bloc, {stem}.controle, {stem}.attendu, {stem}.constate, {stem}.verdict from (
+{textwrap.indent(body(f"{stem}_postflight.sql"), "    ")}
+  ) {stem}"""
     h = header("LECTURE DE RECETTE (LECTURE SEULE)", [
         "Ne modifie RIEN : une seule requête SELECT. À coller après chaque séance, sur",
         "la production comme sur la copie, et à transmettre en une capture ou en CSV.",
@@ -644,7 +703,7 @@ select * from (
   -- supabase/verifications/chef14_s2_qualification.sql
   select '3. journal : ' || s2.bloc, s2.controle, s2.attendu, s2.constate, s2.verdict from (
 {textwrap.indent(body("chef14_s2_qualification.sql"), "    ")}
-  ) s2
+  ) s2{music_rows}
 ) lecture
 order by bloc, controle;
 """
@@ -681,6 +740,10 @@ def rollback_file(n: int) -> str:
         extra_note = ["", "ATTENTION : efface définitivement les signatures reçues.",
                       "Refuse tant que c_signatures_exportees vaut false et qu'une",
                       "signature existe."]
+    if LOT == "mus" and n == 1:
+        extra_note = ["", "Le script du dépôt REFUSE lui-même dès qu'une chanson a été importée",
+                      "(« rollback refused ») : rien n'est modifié. Le retour se fait alors",
+                      "par l'application seule (ancienne publication Netlify)."]
     if LOT == "m8" and n == 2:
         extra_note = ["", "Le script du dépôt REFUSE lui-même s'il existe des contributions",
                       "réelles (erreur « M8-E1 rollback refused ») : rien n'est modifié."]
@@ -853,6 +916,20 @@ def info_rows() -> str:
                  ("attributions Premium (access.upgraded)",
                   "select count(*)::text from public.memorial_access_events where event = 'access.upgraded'"),
                  ("incidents commerce (nombre)", "select count(*)::text from public.commerce_incidents")]
+    elif LOT == "mus":
+        items = [("hommages (nombre)", "select count(*)::text from public.memorials"),
+                 ("copies publiées (nombre)", "select count(*)::text from public.memorial_published_snapshots"),
+                 ("brouillons et copies publiées citant une chanson (0 avant l'installation)",
+                  "select (select count(*) from public.memorial_drafts where content ? 'music') || '|' || "
+                  "(select count(*) from public.memorial_published_snapshots where content ? 'music')"),
+                 ("rangement memorial-media : types acceptés",
+                  "select coalesce((select string_agg(x, ',' order by x) from storage.buckets b, unnest(b.allowed_mime_types) x where b.id = 'memorial-media'), 'tous')")]
+    elif LOT == "cor":
+        items = [("hommages | copies publiées | chansons rangées",
+                  "select (select count(*) from public.memorials) || ' | ' || (select count(*) from public.memorial_published_snapshots) || ' | ' || "
+                  "(select count(*) from public.memorial_music where status = 'ready')"),
+                 ("rangement memorial-media : plafond d'un fichier, types acceptés",
+                  "select file_size_limit || ' | ' || coalesce(array_to_string(allowed_mime_types, ','), 'tous') from storage.buckets where id = 'memorial-media'")]
     elif LOT == "m8":
         items = [("offrandes symboliques (nombre)", "select count(*)::text from public.symbolic_offerings"),
                  ("messages (nombre)", "select count(*)::text from public.messages"),
@@ -1006,11 +1083,15 @@ select migration,
 
 def lot_files() -> dict[str, str]:
     if LOTS[LOT].get("grouped"):
-        return {"00_etat_avant_installation.sql": state_file(False),
-                "01_installation_groupee.sql": group_file(),
-                "02_lecture_recette.sql": reading_file(),
-                "99_etat_apres_installation.sql": state_file(True),
-                **{f"R{n}_retour_arriere_{s[0]}_{s[1]}.sql": rollback_file(n) for n, s in enumerate(STEPS, 1)}}
+        files = {"00_etat_avant_installation.sql": state_file(False),
+                 "01_installation_groupee.sql": group_file(),
+                 "02_lecture_recette.sql": reading_file(),
+                 "99_etat_apres_installation.sql": state_file(True),
+                 **{f"R{n}_retour_arriere_{s[0]}_{s[1]}.sql": rollback_file(n) for n, s in enumerate(STEPS, 1)}}
+        if LOT == "mus":
+            # R2 se joue seul, chansons gardées, tant que l'ancien site est en ligne : voici son inverse.
+            files[f"R2_remettre_{STEPS[1][0]}_{STEPS[1][1]}.sql"] = install_file(2)
+        return files
     files = {"00_etat_avant_installation.sql": state_file(False),
              "00b_test_transport.sql": transport_file(),
              "99_etat_apres_installation.sql": state_file(True)}

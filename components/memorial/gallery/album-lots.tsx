@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import type { A13FamilyMedia } from "@/lib/memorial/gallery/gallery-desktop-runtime";
+import { signedUrlEndsSoon } from "@/lib/memorial/assembly/loaded-photos";
 import { ALBUM_LOT_REFRESH_AFTER_MS, ALBUM_LOT_SIZE, type AlbumLotLoader } from "@/lib/memorial/gallery/album-lot-types";
 
 /**
@@ -127,7 +128,9 @@ export function useAlbumLots(input: readonly A13FamilyMedia[]): AlbumLots {
         if (m === undefined) continue;
         const s = signedRef.current.get(m.mediaId);
         const age = s !== undefined ? now - s.at : m.src !== "" ? now - born.current : Infinity;
-        if (age > ALBUM_LOT_REFRESH_AFTER_MS) lots.add(Math.floor(index / ALBUM_LOT_SIZE));
+        // COR-01 — a print kept from an earlier opening is older than the page.
+        const kept = s === undefined && m.variantSrc ? signedUrlEndsSoon(m.variantSrc) : false;
+        if (kept || age > ALBUM_LOT_REFRESH_AFTER_MS) lots.add(Math.floor(index / ALBUM_LOT_SIZE));
       }
       await Promise.all([...lots].map(fetchLot));
       // Let React commit the new URLs before the caller reads them.

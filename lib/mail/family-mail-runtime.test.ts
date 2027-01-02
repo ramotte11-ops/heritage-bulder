@@ -7,7 +7,7 @@ const { createServiceRoleSupabaseClient, heritageTrafficAllowed } = vi.hoisted((
 vi.mock("@/lib/supabase/service-role-client", () => ({ createServiceRoleSupabaseClient }));
 vi.mock("@/lib/owner/deletion-recovery-gate", () => ({ heritageTrafficAllowed }));
 const { SIGN_IN_RESERVE, confirmPublicationByMail, runFamilyMailPass, scheduledFamilyMail } = await import("./family-mail-runtime");
-const { default: scheduled, config: schedule } = await import("../../netlify/functions/family-mail.mjs");
+const { default: scheduled, config: schedule } = await import("../../netlify/functions-en-pause/family-mail.mjs");
 
 const NOW = new Date("2026-12-28T18:00:00Z");
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;

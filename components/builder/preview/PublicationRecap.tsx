@@ -114,6 +114,9 @@ export function PublicationRecap({ language, recap, premiumTerm, picker, account
       <PrivateItem key="videos" title={t("publish.privateVideos")} detail={t("publish.privateVideosDetail")} />,
     );
   }
+  if (recap.music === "reserved") {
+    privateItems.push(<PrivateItem key="music" title={t("journey.section.music")} detail={t("publish.privateMusicDetail")} />);
+  }
   if (unselected > 0) {
     privateItems.push(
       <PrivateItem
@@ -209,6 +212,15 @@ export function PublicationRecap({ language, recap, premiumTerm, picker, account
           </header>
           <ol className={styles.contents} data-publication-recap-visible="">
             {visible.map(({ sectionId, archived }) => entry(sectionId, archived))}
+            {recap.music === "published" ? (
+              <li className={styles.entry} data-publication-recap-music="">
+                <div className={styles.entryLine}>
+                  <span className={styles.entryTitle}>{t("journey.section.music")}</span>
+                  <span className={styles.entryLeader} aria-hidden="true" />
+                  <span className={styles.entryDetail}>{t("publish.recapMusicDetail")}</span>
+                </div>
+              </li>
+            ) : null}
           </ol>
         </section>
 

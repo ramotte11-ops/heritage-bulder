@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { openDecorsOnApproach } from "./decor-gate";
 import styles from "./MemorialCards.module.css";
 
 /**
@@ -40,8 +41,15 @@ export const POINTER_MIN_HEIGHT = 360;
 /** Marge laissée au-dessus d'un élément pris au clavier qu'une carte recouvrait. */
 const FOCUS_MARGIN = 24;
 
-export function MemorialCards({ children }: { children: ReactNode }) {
+export function MemorialCards({ decorKey = "", children }: {
+  /** COR-01 — l'apparence montrée : en changer retient de nouveau les décors éloignés. */
+  decorKey?: string;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
+
+  // Avant que la page soit peinte : aucun décor d'une nouvelle apparence ne part d'avance.
+  useLayoutEffect(() => (ref.current ? openDecorsOnApproach(ref.current) : undefined), [decorKey]);
 
   useEffect(() => {
     const root = ref.current;

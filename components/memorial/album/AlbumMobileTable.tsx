@@ -15,6 +15,7 @@ import { a13CollectionAttr, useA13Collection, useGalleryComposition } from "@/co
 import { GalleryGround } from "@/components/memorial/gallery/cultural/GalleryGround";
 import { galleryIdentityProps, GalleryTitle } from "@/components/memorial/gallery/cultural/GalleryTitle";
 import { GALLERY_ALBUM_FOOT } from "@/config/gallery-compositions";
+import { DecorPicture } from "@/components/memorial/decor/DecorPicture";
 
 /**
  * A13 Full Album MOBILE LIGHT — the rendered table (Handoff V1.1).
@@ -117,8 +118,7 @@ export function AlbumMobileTable({ layout, media, language, onActivate, eagerGro
             const asset = materials[m.asset];
             const mask = m.fadeIn > 0 ? `linear-gradient(to bottom, transparent 0, #000 ${k(m.fadeIn)})` : undefined;
             return (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
+              <DecorPicture
                 key={i}
                 className={styles.tile}
                 src={asset.src}

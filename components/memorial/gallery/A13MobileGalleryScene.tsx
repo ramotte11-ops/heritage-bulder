@@ -22,6 +22,7 @@ import { DynamicPolaroid } from "./DynamicPolaroid";
 import type { PolaroidPhotoVariant } from "./PolaroidPhoto";
 import styles from "./A13MobileGalleryScene.module.css";
 import { GALLERY_EPURE_BACKGROUNDS, GALLERY_EPURE_MOBILE_BOTTOM_CONTINUATION, GALLERY_EPURE_MOBILE_SEPARATOR_ART } from "@/config/gallery-epure-v1";
+import { DecorPicture } from "@/components/memorial/decor/DecorPicture";
 import { a13CollectionAttr, useA13Collection, useGalleryComposition } from "./a13-collection";
 import { GalleryGround } from "./cultural/GalleryGround";
 import { galleryIdentityProps, GalleryTitle } from "./cultural/GalleryTitle";
@@ -195,12 +196,12 @@ export function A13MobileGalleryScene({
       {composition ? <GalleryGround composition={composition} format="mobile" extended={extension > 0.5} /> : null}
       <div className={styles.canvas} style={{ aspectRatio: `${A13_MOBILE_CANVAS.width} / ${stageHeight}` }} data-a13-mobile-canvas="" data-stage-height={stageHeight}>
         {composition ? null : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <DecorPicture
           src={dark ? A13_MOBILE_DARK_BACKGROUND.src : epure ? GALLERY_EPURE_BACKGROUNDS.mobile.src : A13_MOBILE_BACKGROUND.src}
           alt=""
           aria-hidden="true"
           className={styles.background}
+          loading="lazy"
           style={{ zIndex: A13_MOBILE_LAYER_Z.background }}
           draggable={false}
           width={A13_MOBILE_BACKGROUND.width}

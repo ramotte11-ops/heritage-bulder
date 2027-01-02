@@ -19,7 +19,7 @@
 -- conditions en vigueur au moment où la remise a été appliquée. Un changement
 -- ultérieur crée une nouvelle version et ne touche jamais une vente passée.
 --
--- Écriture : uniquement par les fonctions de 20261231100000. RLS active et
+-- Écriture : uniquement par les fonctions de 20270103100000. RLS active et
 -- aucun privilège pour anon, authenticated, service_role.
 
 begin;

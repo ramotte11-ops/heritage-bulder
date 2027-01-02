@@ -24,6 +24,7 @@ import { inspectTraditions } from "@/lib/memorial/traditions";
 import type { GalleryContent, GalleryItem } from "@/types/gallery";
 import { inspectContributionsSettings } from "@/lib/memorial/contributions/contributions-settings";
 import { inspectVideoContent } from "@/lib/memorial/video/video-content";
+import { readSongReference } from "@/lib/memorial/music/song-content";
 import type { MemorialContent } from "@/types/memorial";
 
 /**
@@ -137,6 +138,12 @@ export interface PublicationProjectionInput {
   skin: unknown;
   /** Ordered media ids explicitly chosen by the family for an `avis` gallery. */
   gallerySelection?: unknown;
+  /**
+   * 07-MUSIQUE — the song the SERVER just confirmed usable (file present,
+   * declared, not withdrawn), `null` when there is none. Required as soon as a
+   * complete tribute's draft holds one: never dropped without being checked.
+   */
+  publishableSongId?: string | null;
 }
 
 export interface PublicationProjection {
@@ -155,7 +162,8 @@ export type PublicationProjectionError =
   | { code: "too_many_gallery_media"; maximum: number }
   | { code: "duplicate_gallery_media"; mediaId: string }
   | { code: "unknown_gallery_media"; mediaId: string }
-  | { code: "invalid_section_content"; sectionId: SectionId };
+  | { code: "invalid_section_content"; sectionId: SectionId }
+  | { code: "song_unverified" };
 
 export type PublicationProjectionResult =
   | { ok: true; projection: PublicationProjection }
@@ -452,6 +460,16 @@ export function projectMemorialPublication(
     if (video.status === "valid" && video.items.length > 0) {
       content.video = { items: video.items.map((item) => ({ id: item.id, title: item.title, durationSeconds: item.durationSeconds })) };
     }
+  }
+
+  // 07-MUSIQUE — « La chanson de sa vie » : offre complète seulement (`music`
+  // n'est pas dans AVIS_SNAPSHOT_KEYS, la base la refuserait). Une chanson
+  // retirée depuis n'entre pas, sans bloquer le reste de l'hommage ; la
+  // préparation d'un hommage gratuit reste entière dans son brouillon.
+  const song = accessLevel === "complet" ? readSongReference(input.draft) : null;
+  if (song !== null) {
+    if (input.publishableSongId === undefined) return { ok: false, error: { code: "song_unverified" } };
+    if (song.trackId === input.publishableSongId) content.music = song;
   }
 
   addGuidedFlowProjection(input.draft, content);

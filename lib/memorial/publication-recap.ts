@@ -81,11 +81,13 @@ export interface PublicationRecap {
   contributions: { condolences: boolean; stories: boolean; photos: boolean } | null;
   /** Ready sections the family hid that are NOT consultable by a link. */
   hiddenSections: SectionId[];
+  /** 07-MUSIQUE — the song: published with the tribute, or prepared only (free). */
+  music?: PreviewPublication["music"];
 }
 
 export interface PublicationRecapInput {
   assembled: AssembledMemorial;
-  publication: Pick<PreviewPublication, "accessLevel">;
+  publication: Pick<PreviewPublication, "accessLevel" | "music">;
   /** The Builder's « Rubriques visibles » rows, when the route has them. */
   visibility?: readonly SectionVisibilityEntry[] | null;
 }
@@ -143,6 +145,7 @@ export function describePublicationRecap(input: PublicationRecapInput): Publicat
     previewOnlyVideoCount,
     contributions,
     hiddenSections,
+    ...(input.publication.music === undefined ? {} : { music: input.publication.music }),
   };
 }
 

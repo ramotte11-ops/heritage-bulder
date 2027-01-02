@@ -85,7 +85,8 @@ function throwFirstPublicationError(error: PostgrestError): never {
 function throwPublicationError(error: PostgrestError): never {
   // QG 004-B — require_owner_email_verified_v1: no HERITAGE proof of the address.
   if (error.code === "HV403") throw new EmailVerificationRequiredError();
-  if (isConflictCode(error.code)) throw new MemorialPublicationConflictError();
+  // HD420 (07-MUSIQUE): the song was withdrawn while publication was being prepared.
+  if (isConflictCode(error.code) || error.code === "HD420") throw new MemorialPublicationConflictError();
   if (error.code === "HD428") throw new FreePublicationRefusedError("free_requires_verified_save");
   if (error.code === "HD410") throw new FreePublicationRefusedError("free_window_closed");
   if (error.code === "HD403" && error.message.includes("quota")) {

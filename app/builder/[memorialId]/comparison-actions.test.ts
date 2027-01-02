@@ -86,7 +86,7 @@ describe("loadMemorialComparisonAction", () => {
     expect(result).toEqual({ status: "ready", assembled: ASSEMBLED });
     expect(load).toHaveBeenCalledWith("authorized-id");
     expect(builderCollectionChoices).toHaveBeenCalledWith("intemporel", { ownerId: "owner-a" });
-    expect(computePublicationPreview).toHaveBeenCalledWith({ draft: CONTENT, accessLevel: "complet", skin: "epure" });
+    expect(computePublicationPreview).toHaveBeenCalledWith({ draft: CONTENT, accessLevel: "complet", skin: "epure", publishableSongId: null });
     expect(assembleMemorial).toHaveBeenCalledWith(
       { skin: "epure", skinVariant: "light", language: "fr", content: CONTENT },
       expect.anything(),

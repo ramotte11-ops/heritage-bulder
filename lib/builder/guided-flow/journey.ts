@@ -34,6 +34,7 @@ import { isPersonSheetResolved, needsPersonSheet } from "./person-sheet-step";
 import { isA13Resolved, needsA13 } from "./gallery-step";
 import { isA15Resolved, needsA15 } from "./contributions-step";
 import { isA16Resolved, needsA16 } from "./video-step";
+import { isA17Resolved, needsA17 } from "./music-step";
 
 /**
  * B03 — « Mon parcours »: the family-facing table of contents of the
@@ -77,20 +78,21 @@ import { isA16Resolved, needsA16 } from "./video-step";
  * how the Guided Flow computes progress.
  */
 
-export const JOURNEY_SECTIONS = ["person", "deathNotice", "ceremony", "traditions", "personSheet", "gallery", "contributions", "video"] as const;
+export const JOURNEY_SECTIONS = ["person", "deathNotice", "ceremony", "traditions", "personSheet", "gallery", "contributions", "video", "music"] as const;
 export type JourneySection = (typeof JOURNEY_SECTIONS)[number];
 
 /**
  * The memorial section each « Mon parcours » block builds — what
  * « Gérer les rubriques visibles » hides or shows. `person` builds the
- * Hero, which is never hidden.
+ * Hero, which is never hidden. `null`: 07-MUSIQUE — the song accompanies the
+ * whole tribute, it is not a section of its page.
  *
  * Adding a rubrique to « Mon parcours » = one id here, its screens in
  * `JOURNEY_SCREENS`, one label per language (`journey.section.<id>`).
  * The panel renders whatever this catalog holds, and never a block
  * without a screen — an announced but unbuilt rubrique stays invisible.
  */
-export const JOURNEY_SECTION_MEMORIAL_SECTION: Readonly<Record<JourneySection, SectionId>> = {
+export const JOURNEY_SECTION_MEMORIAL_SECTION: Readonly<Record<JourneySection, SectionId | null>> = {
   person: "hero",
   deathNotice: "deathNotice",
   ceremony: "ceremony",
@@ -101,6 +103,7 @@ export const JOURNEY_SECTION_MEMORIAL_SECTION: Readonly<Record<JourneySection, S
   contributions: "testimonials",
   // VID-06 — « Des instants pour se souvenir » (SectionId `video`, premium).
   video: "video",
+  music: null,
 };
 
 export const JOURNEY_SCREEN_IDS = [
@@ -124,6 +127,7 @@ export const JOURNEY_SCREEN_IDS = [
   "gallery",
   "contributions",
   "video",
+  "music",
 ] as const;
 export type JourneyScreenId = (typeof JOURNEY_SCREEN_IDS)[number];
 
@@ -223,6 +227,7 @@ export const JOURNEY_SCREENS: readonly JourneyScreenDefinition[] = [
   { id: "gallery", section: "gallery", needs: needsA13, resolved: isA13Resolved, applicable: always },
   { id: "contributions", section: "contributions", needs: needsA15, resolved: isA15Resolved, applicable: always },
   { id: "video", section: "video", needs: needsA16, resolved: isA16Resolved, applicable: always },
+  { id: "music", section: "music", needs: needsA17, resolved: isA17Resolved, applicable: always },
 ];
 
 export function isJourneyScreenId(value: unknown): value is JourneyScreenId {

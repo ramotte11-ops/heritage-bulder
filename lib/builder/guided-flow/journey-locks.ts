@@ -43,6 +43,7 @@ const SCREEN_MUTATIONS: Readonly<Record<JourneyScreenId, readonly MemorialMutati
   gallery: [{ kind: "content", target: "gallery.items" }, { kind: "content", target: "guidedFlow.A13" }],
   contributions: [{ kind: "content", target: "contributions.features" }, { kind: "content", target: "guidedFlow.A15" }],
   video: [{ kind: "content", target: "video.items" }, { kind: "content", target: "guidedFlow.A16" }],
+  music: [{ kind: "content", target: "music.trackId" }, { kind: "content", target: "guidedFlow.A17" }],
 };
 
 /** The lifecycle facts the Builder route already holds (`memorials.status`). */

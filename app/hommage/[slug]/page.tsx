@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { after, connection } from "next/server";
 import { MemorialAssembly } from "@/components/memorial/assembly/MemorialAssembly";
+import { MemorialEnding } from "@/components/memorial/ending/MemorialEnding";
+import { MemorialMusic } from "@/components/memorial/music/MemorialMusic";
 import { OwnerReturnLink } from "@/components/memorial/navigation/OwnerReturnLink";
 import { PublicOfferingsProvider } from "@/components/memorial/symbolic-offerings/v1/offerings-public";
 import { PublicContributionsProvider } from "@/components/memorial/contributions/contributions-host";
@@ -14,6 +16,7 @@ import { createVisitorContributionDeps } from "@/lib/memorial/contributions/serv
 import type { PublicContributionsInitial } from "@/lib/memorial/contributions/public-contribution-types";
 import { contributionsThemeOf, publicSceneItems } from "@/lib/memorial/contributions/public-scene";
 import { contributionPlacements } from "@/lib/memorial/contributions/placement/placement-store";
+import { readPublicSong } from "@/lib/memorial/music/server-songs";
 import { loadPublicMemorial } from "@/lib/memorial/public/load-public-memorial";
 import { createServiceRoleSupabaseClient } from "@/lib/supabase/service-role-client";
 import { loadPublicVideoVisit } from "@/lib/memorial/video/hosting/public-video-playback";
@@ -100,6 +103,11 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
   // no scroll/section listener, and no owner data reaches a visitor.
   const ownerReturnHrefPromise = resolvePublicOwnerReturnHref(view.memorialId);
 
+  // 07-MUSIQUE — la base dit si la chanson publiée peut être entendue pour
+  // CETTE visite (Premium en vigueur, ni suspendue ni retirée). Aucune requête
+  // quand la copie publiée n'en porte pas ; une panne n'enlève que la musique.
+  const songPromise = view.hasSong ? readPublicSong(client, slug) : null;
+
   // VID-08 — « Des instants pour se souvenir » : seulement les vidéos que la
   // base autorise pour CETTE visite (publié, offre complète, visible, vidéo
   // de la copie publiée et prête au moment de la publication), chacune en
@@ -135,6 +143,8 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
     ? { slug, actions: { openContributionWindow, depositContributionText, beginContributionPhoto, completeContributionPhoto } }
     : undefined;
   const ownerReturnHref = await ownerReturnHrefPromise;
+  const { language, skin, skinVariant, artisticIdentity: identity } = view.assembled;
+  const songPath = await songPromise === null ? null : `/hommage/${encodeURIComponent(slug)}/musique`;
 
   return (
     <main className={styles.page} lang={view.assembled.language} data-public-memorial="">
@@ -163,6 +173,17 @@ export default async function PublicMemorialPage({ params }: { params: Promise<{
           </AlbumLotProvider>
         </PublicContributionsProvider>
       </PublicOfferingsProvider>
+      {/* 07-MUSIQUE — la commande, hors du flux et de tout Master. Puis, pour tout hommage, la fin de composition :
+          elle ne porte le signalement que si une chanson peut être entendue. */}
+      {songPath === null ? null : <MemorialMusic src={songPath} language={language} skinVariant={skinVariant} identity={identity} />}
+      <MemorialEnding
+        after={assembled.sections.at(-1)?.sectionId ?? "hero"}
+        reportHref={songPath === null ? undefined : `${songPath}/signaler`}
+        language={language}
+        skin={skin}
+        skinVariant={skinVariant}
+        identity={identity}
+      />
     </main>
   );
 }

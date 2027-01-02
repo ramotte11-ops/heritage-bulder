@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import Stripe from "stripe";
 import { createFamilyCommerce } from "../../../lib/commerce/family/family-commerce";
 import type { FamilyStartResult } from "../../../lib/commerce/family/family-commerce-types";
@@ -188,5 +188,44 @@ check("E2E INF-T21 : l'hommage acheté avec ce code reste Premium", "complet", a
 fake.addForeignPromotion("NOE10");
 const noe = await create("Noé Exemple", "NOE10");
 check("E2E INF-T04 : un code Stripe étranger n'est jamais adopté", { status: "pending", reason: "code_taken_at_provider" }, await manager.activate(ACTOR, noe));
+// --- Répétition de la recette PO (docs/influence01-recette-po.md), étapes 1 à 14 -------
+// Base de recette seulement. Les trente jours se simulent par le réglage prévu (0 jour)
+// AVANT l'achat : ni horloge, ni ligne modifiée à la main.
+const rules = { default_discount_basis_points: 1000, default_commission_basis_points: 2000, validation_delay_days: 30, payout_threshold_cents: 5000, referral_days: 90 };
+await partners.saveSettings(ACTOR, { ...rules, validation_delay_days: 0, payout_threshold_cents: 2000 });
+const card = { display_name: "Recette Fictive", contact_email: "recette-e2e@example.test", code: "RECETTE10", discount_basis_points: 1000, commission_basis_points: 2000,
+  established_in_france: true, legal_name: "Recette Fictive EI", business_id: "73282932000074", billing_address: "1 rue de l'Exemple, Paris" };
+const created = await partners.save(ACTOR, null, card);
+if (created.outcome !== "saved") throw new Error(created.reason);
+const rec = created.partner_id;
+check("RECETTE 1-2 : fiche créée, activation refusée avant la vérification, acceptée après", [false, "verified", "active"],
+  [(await manager.activate(ACTOR, rec)).status === "active", (await partners.verifyBusiness(ACTOR, rec, "RECETTE — vérification fictive")).outcome, (await manager.activate(ACTOR, rec)).status]);
+check("RECETTE 3 : code utilisable", "valid", (await partners.code("recette10")).outcome);
+const [token, user] = [createHash("sha256").update(randomBytes(32)).digest("hex"), randomUUID()];
+check("RECETTE 4 : invitation acceptée, espace ouvert et vide", ["created", "linked", 0], [(await partners.createInvitation(ACTOR, rec, token, 7)).outcome, (await partners.acceptInvitation(token, user, "recette-e2e@example.test")).outcome,
+  await partners.space(user).then((space) => space.outcome === "found" ? space.sales.length : -1)]);
+const family1 = await tribute();
+await partners.keepCode(family1.owner, family1.memorial, "RECETTE10", "code");
+const bought = await buy(family1);
+check("RECETTE 5-7 : 119,00 − 11,90 = 107,10 € payés, Premium accordé", ["11900", "10710", "granted"],
+  [await orderOf(family1.memorial, "unit_amount_cents::text"), await orderOf(family1.memorial, "amount_collected::text"), await orderOf(family1.memorial, "grant_state")]);
+const mine = async () => { const space = await partners.space(user); if (space.outcome !== "found") throw new Error("space"); return space; };
+check("RECETTE 8-9 : commission de 21,42 € visible dans l'espace, en attente", [1, 2142, "pending"], [(await mine()).sales.length, (await mine()).sales[0]!.commission_cents, (await mine()).sales[0]!.status]);
+check("RECETTE 10 : la même vente dans l'administration", [2142, 10710], [(await sheet(rec)).totals.pending_cents, (await sheet(rec)).sales[0]!.collected_cents]);
+await reconcilePartnerSales(partners, Date.now() + 5_000, "due");
+check("RECETTE 11 : délai simulé, validation par la tâche et non à la main", ["validated", "delay"], [(await sheet(rec)).sales[0]!.status, (await sheet(rec)).sales[0]!.validation_kind]);
+check("RECETTE 12 : versement enregistré, solde à zéro", ["recorded", 2142, 0], [(await partners.recordPayout(ACTOR, { ...payout, requestId: randomUUID(), partnerId: rec, saleIds: [(await sheet(rec)).sales[0]!.sale_id], reference: "RECETTE-SANS-VIREMENT" })).outcome,
+  (await sheet(rec)).totals.paid_cents, (await sheet(rec)).totals.balance_cents]);
+const back = fake.addRefund({ paymentIntentId: bought.intent, amount: 10_710, currency: "eur", status: "succeeded", reason: "requested_by_customer", chargeId: null } as never);
+await webhook("refund.created", { id: back, object: "refund", payment_intent: bought.intent });
+check("RECETTE 13-14 : remboursement, versement conservé, 21,42 € à déduire, dit au partenaire", ["regularisation", 2142, -2142, 1], [(await sheet(rec)).sales[0]!.status, (await sheet(rec)).totals.paid_cents, (await mine()).totals.balance_cents, (await mine()).sales[0]!.regularisations.length]);
+const code = await psql.query(`select promotion_code_id from partner_terms where partner_id='${rec}' and state='active';`);
+await partners.saveSettings(ACTOR, rules);
+check("RECETTE, neutralisation : partenariat terminé, code fermé chez Stripe et refusé ici, plus d'accès", ["stopped", false, "unavailable", "none"],
+  [(await manager.stop(ACTOR, rec, "closed", "RECETTE — neutralisation")).status, fake.promotion(code)!.active, (await partners.code("RECETTE10")).outcome, (await partners.revokeAccess(ACTOR, rec), (await partners.space(user)).outcome)]);
+check("RECETTE, neutralisation : réglages rétablis", [30, 5000], await partners.settings().then((read) => [read.validation_delay_days, read.payout_threshold_cents]));
+const liveOnly = createPartnerRepository(client, "live", partnerRecoveryRef({}));
+check("RECETTE : une confirmation de recette n'ouvre jamais l'environnement réel", ["refused", "0"],
+  [await liveOnly.confirmVat(ACTOR, 0, "2026-12-30", "Essai").then(() => "accepted", () => "refused"), await psql.query("select count(*)::text from partner_vat_regimes where environment='live';")]);
 check("E2E : aucun secret ni adresse dans les journaux", false, logs.some((line) => line.includes(SECRET) || /@example\.test|rk_test_/.test(line)));
 out("INFLUENCE-01 E2E PASSED");

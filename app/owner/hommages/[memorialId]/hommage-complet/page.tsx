@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { notFound, redirect } from "next/navigation";
 import { isLanguage, type Language } from "@/config/languages";
 import { authorizeMemorialForRequest } from "@/lib/auth/heritage-session";

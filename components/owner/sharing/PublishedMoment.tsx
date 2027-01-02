@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import type { Language } from "@/config/languages";
 import type { TributeSharing } from "@/lib/adapters/owned-memorial-list-repository";
 import { resumePath } from "@/lib/builder/guided-flow/resume-welcome";

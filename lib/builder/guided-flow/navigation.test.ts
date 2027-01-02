@@ -33,7 +33,7 @@ function finished(patch: Record<string, unknown> = {}, extra: Record<string, unk
     T03: done, T04: skipped, A00: { ...done, answer: "yes" }, T05: done, T06: done, T07: done, T08: done,
     A01: done, A02: skipped,
     A04: { ...done, answer: "yes" }, A05: skipped, A06: skipped, A07: skipped, A08: skipped, A14: skipped,
-    A09: skipped, A10: skipped, A11: skipped, A12: skipped, A13: skipped, A15: skipped, A16: skipped,
+    A09: skipped, A10: skipped, A11: skipped, A12: skipped, A13: skipped, A15: skipped, A16: skipped, A17: skipped,
   };
   const base = {
     hero: {
@@ -69,7 +69,7 @@ function walk(content: MemorialContent, start: NavigationClaim, locks: JourneyLo
 
 /** Everything from the ceremony on is still to do. */
 const MIDWAY = finished(Object.fromEntries(
-  ["A04", "A05", "A06", "A07", "A08", "A14", "A09", "A10", "A11", "A12", "A13", "A15", "A16"].map((id) => [id, undefined]),
+  ["A04", "A05", "A06", "A07", "A08", "A14", "A09", "A10", "A11", "A12", "A13", "A15", "A16", "A17"].map((id) => [id, undefined]),
 ));
 
 describe("continue", () => {
@@ -144,19 +144,19 @@ describe("full review", () => {
     const content = finished();
     expect(walk(content, openReview(HOME))).toEqual(accessible(content));
     const claim = openReview(openAnswer(HOME, "phrase"));
-    expect(resolveNavigation({ content }, { ...claim, after: "video" }).revising).toBe("phrase");
+    expect(resolveNavigation({ content }, { ...claim, after: "music" }).revising).toBe("phrase");
     expect(leave(claim).screen).toBe("phrase");
   });
 });
 
 describe("whatever the claim, only what may be shown", () => {
   const PUBLISHED = lockedJourneyScreens({ status: "published", ceremonyAnnounced: true });
-  const OLD = finished({ A00: undefined, A15: undefined, A16: undefined });
+  const OLD = finished({ A00: undefined, A15: undefined, A16: undefined, A17: undefined });
 
   it.each([
     ["finished", finished(), []],
     ["midway", MIDWAY, []],
-    ["old draft without A00, A15, A16", OLD, []],
+    ["old draft without A00, A15, A16, A17", OLD, []],
     ["empty", {} as MemorialContent, []],
     ["published", finished(), PUBLISHED],
     ["published, no ceremony", finished({ A04: { ...done, answer: "no" } }), lockedJourneyScreens({ status: "published" })],

@@ -22,6 +22,7 @@ import { TraditionsStep } from "@/components/builder/TraditionsStep";
 import { PersonSheetStep } from "@/components/builder/PersonSheetStep";
 import { ContributionsStep } from "@/components/builder/ContributionsStep";
 import { VideoStep } from "@/components/builder/VideoStep";
+import { MusicStep } from "@/components/builder/MusicStep";
 import { GuidedFlowPause } from "@/components/builder/GuidedFlowPause";
 import { JourneyContext, type JourneyNavigation } from "@/components/builder/journey/journey-context";
 import {
@@ -359,6 +360,8 @@ export default function QgRuntimeDemoPage() {
         return { label: "A15 — contributions des proches", screen: <ContributionsStep language={LANGUAGE} content={content} skinVariant={skinVariant} persist={persist} /> };
       case "video":
         return { label: "A16 — vos souvenirs en vidéo", screen: <VideoStep language={LANGUAGE} content={content} persist={persist} /> };
+      case "music":
+        return { label: "A17 — la chanson de sa vie", screen: <MusicStep language={LANGUAGE} content={content} persist={persist} /> };
       case null:
         return {
           label: "Parcours terminé (écran de repos)",

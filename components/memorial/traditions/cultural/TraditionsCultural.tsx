@@ -18,6 +18,7 @@ import { EpurePaper } from "@/components/memorial/epure/EpurePaper";
 import { EPURE_FONT_CLASSES } from "@/components/memorial/epure/epure-text";
 import { LifeStoryChapterText } from "@/components/memorial/life-story/LifeStoryChapterText";
 import { compositionSheetDress } from "@/components/memorial/life-story/life-story-sheet-dress";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { traditionMatter } from "../TraditionText";
 import styles from "./TraditionsCultural.module.css";
 
@@ -71,11 +72,9 @@ export function TraditionsCultural({ traditions, language, headingLevel = "page"
   const heading = translate(language, "traditions.v2.title");
   const geometry = {
     ...GEOMETRY[collection],
-    "--m-sprite": `url(${sprites.mobile})`,
-    "--d-sprite": `url(${sprites.desktop})`,
+    ...decorLayers({ "--m-sprite": `url(${sprites.mobile})`, "--d-sprite": `url(${sprites.desktop})` }),
     ...(cards && {
-      "--m-frame": `url(${cards.mobile})`,
-      "--d-frame": `url(${cards.desktop})`,
+      ...decorLayers({ "--m-frame": `url(${cards.mobile})`, "--d-frame": `url(${cards.desktop})` }),
       "--slice": TRADITIONS_CARD_SLICE.canvas,
       "--slice-file": TRADITIONS_CARD_SLICE.file,
     }),

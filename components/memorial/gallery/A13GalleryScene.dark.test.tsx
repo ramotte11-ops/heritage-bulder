@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { drawnMaster } from "@/lib/memorial/decor/drawn-master";
 import { cleanup, render } from "@testing-library/react";
+import { DECOR_DERIVATIVES } from "@/config/decor-derivatives";
 import { A13_DESKTOP_BACKGROUND_SRC, A13_DESKTOP_G6_SLOTS } from "@/config/gallery-a13-desktop-manifest";
 import { A13_DARK_BACKGROUND } from "@/config/gallery-a13-dark-material";
 import { assignMediaToSlots, layoutDynamicPolaroid } from "@/lib/memorial/gallery/dynamic-polaroid-layout";
@@ -41,8 +43,9 @@ const entries = assignMediaToSlots(A13_DESKTOP_G6_SLOTS, A13_PILOT_MEDIA).map(({
 /** Removes the three material markers from a rendered Dark scene. */
 function stripMaterial(root: HTMLElement) {
   root.querySelector("[data-a13-theme]")?.removeAttribute("data-a13-theme");
-  const bg = root.querySelector("img")!;
-  if (bg.getAttribute("src") === A13_DARK_BACKGROUND.src) bg.setAttribute("src", A13_DESKTOP_BACKGROUND_SRC);
+  // COR-01 — the background's Master and its derivative, the two sources of its picture.
+  for (const [dark, light] of [[A13_DARK_BACKGROUND.src, A13_DESKTOP_BACKGROUND_SRC], [DECOR_DERIVATIVES[A13_DARK_BACKGROUND.src], DECOR_DERIVATIVES[A13_DESKTOP_BACKGROUND_SRC]]])
+    root.querySelector(`source[srcset="${dark}"]`)?.setAttribute("srcset", light);
   for (const p of root.querySelectorAll<HTMLElement>("[data-print]")) for (const k of ["--a13-dark-paper", "--a13-dark-grain", "--a13-dark-sheen"]) p.style.removeProperty(k);
   return root.innerHTML;
 }
@@ -68,7 +71,7 @@ describe("A13GalleryScene — Dark V1.1 material only", () => {
     const html = container.innerHTML;
     expect(html).not.toContain("data-a13-theme");
     expect(html).not.toContain("--a13-dark-");
-    expect(container.querySelector("img")!.getAttribute("src")).toBe(A13_DESKTOP_BACKGROUND_SRC);
+    expect(drawnMaster(container.querySelector("img")!)).toBe(A13_DESKTOP_BACKGROUND_SRC);
     const explicit = render(scene("light", true, true)).container.innerHTML;
     expect(explicit).toBe(html);
   });
@@ -85,7 +88,7 @@ describe("A13GalleryScene — Dark V1.1 material only", () => {
       const dark = container.innerHTML;
       expect(dark).not.toBe(light);
       expect(container.querySelector("[data-testid=a13-pilot-scene]")!.getAttribute("data-a13-theme")).toBe("dark");
-      expect(container.querySelector("img")!.getAttribute("src")).toBe(A13_DARK_BACKGROUND.src);
+      expect(drawnMaster(container.querySelector("img")!)).toBe(A13_DARK_BACKGROUND.src);
       expect(stripMaterial(container)).toBe(light);
     });
   }
