@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import { notFound } from "next/navigation";
 import { PartnerFrame } from "@/components/partners/PartnerFrame";
 import { PartnerSignIn } from "@/components/partners/PartnerSignIn";

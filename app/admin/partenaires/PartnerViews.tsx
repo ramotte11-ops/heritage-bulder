@@ -78,7 +78,7 @@ export function PartnersOverviewView({ overview, settings, today, actions }: { o
       {settings.vat_regimes.length === 0 ? (
         <div className={styles.message} data-tone="alert">
           <p><b>Activation des partenaires verrouillée : confirmation fiscale à enregistrer.</b></p>
-          <p>La configuration « {settings.planned_vat_basis_points === 0 ? "franchise en base de TVA" : `TVA à ${rate(settings.planned_vat_basis_points)}`} » est préparée, mais pas encore confirmée. <Link href="/admin/partenaires/reglages">Ouvrir les réglages</Link></p>
+          <p>La configuration « {settings.planned_vat_basis_points === 0 ? "franchise en base de TVA" : `TVA à ${rate(settings.planned_vat_basis_points)}`} » est préparée, mais pas encore confirmée. <Link href="/admin/partenaires/reglages" prefetch={false}>Ouvrir les réglages</Link></p>
         </div>
       ) : null}
       {late > 0 || codes > 0 ? (
@@ -88,8 +88,8 @@ export function PartnersOverviewView({ overview, settings, today, actions }: { o
         </div>
       ) : null}
       <div className={styles.toolbar}>
-        <Link className={styles.button} href="/admin/partenaires/nouveau">Nouveau partenaire</Link>
-        <Link href="/admin/partenaires/reglages">Réglages du programme</Link>
+        <Link className={styles.button} href="/admin/partenaires/nouveau" prefetch={false}>Nouveau partenaire</Link>
+        <Link href="/admin/partenaires/reglages" prefetch={false}>Réglages du programme</Link>
       </div>
       {!settings.payouts_open && (totals.sales > 0 || totals.paid_cents > 0) ? <OpenPayouts actions={actions} /> : null}
       <section aria-labelledby="remunerer" className={styles.stack}>
@@ -100,7 +100,7 @@ export function PartnersOverviewView({ overview, settings, today, actions }: { o
               {due.map((partner) => (
                 <li key={partner.id} className={styles.line}>
                   <b>{money(partner.totals.balance_cents)}</b>
-                  <Link href={`/admin/partenaires/${partner.id}#versement`}>{partner.display_name}</Link>
+                  <Link href={`/admin/partenaires/${partner.id}#versement`} prefetch={false}>{partner.display_name}</Link>
                   <span className={styles.muted}>{partner.status === "closed" ? "règlement final" : `seuil de ${money(threshold)} atteint`}, {partner.last_paid_on ? `dernier virement le ${day(partner.last_paid_on)}` : "aucun virement à ce jour"}</span>
                 </li>
               ))}
@@ -130,7 +130,7 @@ export function PartnersOverviewView({ overview, settings, today, actions }: { o
             <tbody role="rowgroup">
               {partners.map((partner) => (
                 <tr role="row" key={partner.id}>
-                  <td role="cell"><Link href={`/admin/partenaires/${partner.id}`}>{partner.display_name}</Link></td>
+                  <td role="cell"><Link href={`/admin/partenaires/${partner.id}`} prefetch={false}>{partner.display_name}</Link></td>
                   <td role="cell" data-label="Statut"><span>{badge(partner.status)}{partner.business_verified || partner.status === "closed" ? null : <small>identité à vérifier</small>}</span></td>
                   <td role="cell" data-label="Code"><span className={styles.codeText}>{partner.code}</span></td>
                   <td role="cell" data-label="Ventes">{partner.totals.sales - partner.totals.cancelled_sales}</td>
@@ -183,7 +183,7 @@ export function PartnerSheetView({ sheet, settings, today, site, page, pageSize,
   return (
     <div className={styles.flow}>
       <div className={styles.toolbar}>
-        <Link href="/admin/partenaires">Tous les partenaires</Link>
+        <Link href="/admin/partenaires" prefetch={false}>Tous les partenaires</Link>
         {badge(partner.status)}
         <span className={styles.muted}>{partner.has_access ? "Espace partenaire ouvert" : invitation && !invitation.expired ? `Invitation valable jusqu’au ${instant(invitation.expires_at)}` : "Espace partenaire non ouvert"}</span>
       </div>
@@ -208,7 +208,7 @@ export function PartnerSheetView({ sheet, settings, today, site, page, pageSize,
             {verified && vat ? null : (
               <div className={styles.message} data-tone="alert"><p><b>Avant l’activation, il reste :</b></p><ul>
                 {verified ? null : <li><a href="#identite">à vérifier l’identité professionnelle du partenaire</a></li>}
-                {vat ? null : <li><Link href="/admin/partenaires/reglages">à enregistrer la confirmation fiscale de HERITAGE</Link></li>}
+                {vat ? null : <li><Link href="/admin/partenaires/reglages" prefetch={false}>à enregistrer la confirmation fiscale de HERITAGE</Link></li>}
               </ul></div>
             )}
             <p>{changed ? "Conditions préparées" : "Conditions à activer"} : code <b>{partner.code}</b>, remise {rate(partner.discount_basis_points)}, commission {rate(partner.commission_basis_points)}. Elles ne concernent que les ventes à venir ; les ventes passées et les commandes déjà engagées gardent les leurs.</p>
@@ -245,7 +245,7 @@ export function PartnerSheetView({ sheet, settings, today, site, page, pageSize,
             <p className={styles.muted}>{settings.validation_delay_days === null ? "Vous validez chaque commission avant de la verser." : `Une commission est validée d’elle-même ${settings.validation_delay_days} jours après l’encaissement, sauf remboursement en cours, contestation ou anomalie. Valider n’est jamais verser. Ne cochez une vente que pour faire exception.`}</p>
             <SalesDecisions partnerId={partnerId} sales={sales} action={actions.decideSalesAction} />
             {pages > 1 ? <nav className={styles.pagination} aria-label="Pages des ventes">
-              {page > 1 ? <Link href={`?page=${page - 1}#ventes`}>Plus récentes</Link> : <span />}<span>Page {page} sur {pages}</span>{page < pages ? <Link href={`?page=${page + 1}#ventes`}>Plus anciennes</Link> : <span />}
+              {page > 1 ? <Link href={`?page=${page - 1}#ventes`} prefetch={false}>Plus récentes</Link> : <span />}<span>Page {page} sur {pages}</span>{page < pages ? <Link href={`?page=${page + 1}#ventes`} prefetch={false}>Plus anciennes</Link> : <span />}
             </nav> : null}
           </>
         )}
@@ -253,7 +253,7 @@ export function PartnerSheetView({ sheet, settings, today, site, page, pageSize,
 
       <section className={styles.card} aria-labelledby="versement">
         <h2 id="versement">Enregistrer un versement</h2>
-        {!settings.payouts_open ? <p>Les versements sont suspendus jusqu’au rapprochement avec votre relevé bancaire. <Link href="/admin/partenaires#ouvrir">Voir la marche à suivre</Link></p>
+        {!settings.payouts_open ? <p>Les versements sont suspendus jusqu’au rapprochement avec votre relevé bancaire. <Link href="/admin/partenaires#ouvrir" prefetch={false}>Voir la marche à suivre</Link></p>
           : totals.balance_cents <= 0 ? <p className={styles.muted}>{totals.balance_cents < 0 ? "Rien à verser : le solde est négatif." : "Rien à verser : aucune commission validée n’attend son règlement."}</p>
             : <PayoutForm partnerId={partnerId} payable={payable} threshold={closed ? 0 : settings.payout_threshold_cents} last={last} today={today} action={actions.recordPayoutAction} />}
         {unsettled.length > 0 ? (
@@ -344,7 +344,7 @@ export function PartnerSettingsView({ settings, actions }: { settings: PartnerSe
   const percent = (value: number) => String(value / 100).replace(".", ",");
   return (
     <div className={styles.flow}>
-      <div className={styles.toolbar}><Link href="/admin/partenaires">Tous les partenaires</Link></div>
+      <div className={styles.toolbar}><Link href="/admin/partenaires" prefetch={false}>Tous les partenaires</Link></div>
       <PartnerForm className={styles.card} action={actions.saveSettingsAction} buttons={[{ label: "Enregistrer les réglages" }]}>
         <h2>Règles du programme</h2>
         <div className={styles.grid}>

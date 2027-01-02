@@ -10,9 +10,11 @@ const mocks = vi.hoisted(() => ({
   auth: { getSession: vi.fn(), getClaims: vi.fn(), getUser: vi.fn(), signInWithOtp: vi.fn(), verifyOtp: vi.fn(), signOut: vi.fn() },
   repository: { invitation: vi.fn(), acceptInvitation: vi.fn(), space: vi.fn() },
   runtime: vi.fn(),
+  takeAuthRequest: vi.fn(),
   redirect: vi.fn((to: string) => { throw new Error(`NEXT_REDIRECT ${to}`); }),
 }));
 vi.mock("@/lib/supabase/server-client", () => ({ createServerSupabaseClient: async () => ({ auth: mocks.auth }) }));
+vi.mock("@/lib/auth/request-limit", () => ({ takeAuthRequest: mocks.takeAuthRequest }));
 vi.mock("@/lib/partners/runtime", () => ({ partnerRepositoryRuntime: mocks.runtime }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect, unstable_rethrow: (error: unknown) => { if (String(error).includes("NEXT_")) throw error; } }));
 
@@ -36,6 +38,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.runtime.mockReturnValue(mocks.repository);
+  mocks.takeAuthRequest.mockResolvedValue(true);
   mocks.auth.signInWithOtp.mockResolvedValue({ error: null });
   mocks.auth.signOut.mockResolvedValue({ error: null });
   mocks.auth.verifyOtp.mockResolvedValue({ data: { user: { id: "user-a", email: "camille@exemple.fr" } }, error: null });
@@ -113,6 +116,19 @@ describe("INF-T16 — connexion et invitation", () => {
     expect(await partnerInvitationAction(TOKEN, START, form({ intent: "verify", code: "123456" }))).toMatchObject({ error: "account_in_use" });
     mocks.repository.acceptInvitation.mockResolvedValue({ outcome: "wrong_account" });
     expect(await partnerInvitationAction(TOKEN, START, form({ intent: "verify", code: "123456" }))).toMatchObject({ error: "invitation_closed" });
+  });
+  // COR-07 : les limites de compte de HERITAGE valent aussi pour les partenaires.
+  it.each([
+    ["connexion, envoi", "mail", "a@b.fr", () => partnerSignInAction(START, form({ intent: "send", email: "A@b.fr" }))],
+    ["connexion, code", "attempt", "a@b.fr", () => partnerSignInAction(START, form({ intent: "verify", email: "a@b.fr", code: "123456" }))],
+    ["invitation, envoi", "mail", "camille@exemple.fr", () => partnerInvitationAction(TOKEN, START, form({ intent: "send" }))],
+    ["invitation, code", "attempt", "camille@exemple.fr", () => partnerInvitationAction(TOKEN, START, form({ intent: "verify", code: "123456" }))],
+  ] as const)("limite atteinte (%s) : rien n'est envoyé ni essayé", async (_name, kind, address, act) => {
+    mocks.takeAuthRequest.mockResolvedValue(false);
+    expect(await act()).toMatchObject({ step: kind === "mail" ? "email" : "code", error: "rate_limited" });
+    expect(mocks.takeAuthRequest.mock.calls).toEqual([[kind, address]]);
+    expect(mocks.auth.signInWithOtp).not.toHaveBeenCalled();
+    expect(mocks.auth.verifyOtp).not.toHaveBeenCalled();
   });
 });
 

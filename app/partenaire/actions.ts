@@ -2,6 +2,7 @@
 
 import { redirect, unstable_rethrow } from "next/navigation";
 import { ACCOUNT_CODE_PATTERN } from "@/lib/auth/account-state";
+import { takeAuthRequest } from "@/lib/auth/request-limit";
 import { isValidEmail } from "@/lib/auth/validate-email";
 import { INVITATION_TOKEN, invitationHash } from "@/lib/partners/space-session";
 import { partnerRepositoryRuntime } from "@/lib/partners/runtime";
@@ -17,6 +18,9 @@ import type { PartnerSignInError, PartnerSignInState } from "./session-state";
  *    l'adresse soit connue ou non ;
  *  - invitation : l'adresse est celle de la fiche, lue côté serveur ; un
  *    compte n'est créé que derrière une invitation ouverte.
+ *
+ * Chaque demande passe d'abord par les limites de compte communes à tout
+ * HERITAGE (COR-07) : mêmes compteurs que les familles, aucune règle propre.
  */
 interface AuthErrorLike { code?: string; status?: number }
 const rateLimited = (error: AuthErrorLike) => error.status === 429 || (error.code ?? "").startsWith("over_");
@@ -26,6 +30,7 @@ function report(stage: string, error: AuthErrorLike): void {
 }
 
 async function send(email: string, createAccount: boolean): Promise<PartnerSignInError | null> {
+  if (!(await takeAuthRequest("mail", email))) return "rate_limited";
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: createAccount } });
   if (!error) return null;
@@ -50,6 +55,7 @@ export async function partnerSignInAction(_state: PartnerSignInState, form: Form
       return error === null ? { step: "code", email, sentAt: Date.now() } : fail("email", error);
     }
     if (!ACCOUNT_CODE_PATTERN.test(codeOf(form))) return fail("code", "invalid_code");
+    if (!(await takeAuthRequest("attempt", email))) return fail("code", "rate_limited");
     const supabase = await createServerSupabaseClient();
     const { error } = await supabase.auth.verifyOtp({ email, token: codeOf(form), type: "email" });
     if (error) {
@@ -81,6 +87,7 @@ export async function partnerInvitationAction(token: string, _state: PartnerSign
       return error === null ? { step: "code", email: "", sentAt: Date.now() } : fail(error);
     }
     if (!ACCOUNT_CODE_PATTERN.test(codeOf(form))) return fail("invalid_code");
+    if (!(await takeAuthRequest("attempt", invitation.email))) return fail("rate_limited");
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase.auth.verifyOtp({ email: invitation.email, token: codeOf(form), type: "email" });
     if (error || !data.user?.email) {

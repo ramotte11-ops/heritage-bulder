@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/navigation/IntentLink";
 import commerce from "@/components/commerce/commerce-page.module.css";
 import { StageIntro } from "@/components/builder/preview/publication/publication-parts";
 import { surfaceClass } from "@/components/builder/preview/publication/publication-surface";
