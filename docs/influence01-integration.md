@@ -32,19 +32,23 @@ fiscalité, ni contrat.
 
 ## 3. Cohérence avec COR-03
 
+COR-03 est publiée en brouillon (PR #211, commit `dcd69eb0…`). Elle n'ajoute
+**aucune migration** et fusionne sans conflit avec INFLUENCE-01.
+
 | Cas | Conséquence |
 | --- | --- |
-| INFLUENCE-01 d'abord | Migrations 109 et 110. COR-03 part de 110 et intègre l'[annexe](influence01-annexe-cor03.md) |
-| COR-03 d'abord, **sans** migration | Rien à changer |
-| COR-03 d'abord, **avec** migrations | Deux fichiers à renuméroter après les siennes, lot d'installation à régénérer, suites à rejouer. Une heure de travail, aucune règle modifiée |
+| INFLUENCE-01 d'abord, ou COR-03 d'abord | Identique, rien à changer |
+| COR-03 ajoute finalement des migrations avant | Deux fichiers à renuméroter, lot d'installation à régénérer |
 
-Recommandation : si COR-03 ajoute des migrations, l'intégrer **avant**
-l'ouverture commerciale, pas forcément avant la fusion. Le programme fermé ne
-crée aucune donnée financière à restaurer.
+Recommandation : COR-03 **en service avant l'ouverture commerciale**, car elle
+protège alors aussi les ventes et versements partenaires. Ce n'est pas nécessaire
+avant la fusion : le programme fermé ne crée aucune donnée financière.
+
+L'[annexe](influence01-annexe-cor03.md) donne trois gestes à ajouter à sa
+procédure. Aucun code de COR-03 n'est à modifier.
 
 Les numéros `20270103090000` et `20270103100000` sont libres sur toutes les
-branches publiques au 2 janvier 2027. **Chef 15 est à prévenir** : COR-03 n'a pas
-de branche visible.
+branches publiques au 2 janvier 2027.
 
 ## 4. Installer les migrations
 

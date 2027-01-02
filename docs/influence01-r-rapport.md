@@ -15,8 +15,8 @@ sans conflit ni régression constatée, avec trois défauts corrigés.
 | Qualification distante (Stripe TEST, Supabase réel, courriel) | **Non faite** |
 | Autorisation commerciale | **Non**. Fiscalité et contrat non validés |
 
-Trois décisions sont attendues : l'ordre avec COR-03, le sort des commandes
-postérieures à une sauvegarde, le lieu de la recette (section 15, à la fin).
+Trois décisions sont attendues, en fin de section 15 : l'ordre avec COR-03, les
+commandes postérieures à une sauvegarde, le lieu de la recette.
 
 ## 2. Référentiel distant vérifié
 
@@ -29,7 +29,7 @@ Lecture seule, 2 janvier 2027.
 | Migrations du dépôt | 108 | 108, dernière `20270102100000` |
 | Netlify | Production verrouillée | Déploiement `6b38ac6444c231ffabc85975`, commit `c9ba5ad…`, verrouillé ; aucune adresse partenaire servie |
 | Supabase B | 108 migrations | **Non vérifié par nous** : déclaré par Chef 14, aucun accès utilisé |
-| COR-03 | En cours | Aucune branche publique : collision de numéros **non vérifiable** |
+| COR-03 | En cours | PR #211, brouillon, commit `dcd69eb0…`, publiée pendant la mission : aucune migration, aucun conflit |
 
 Aucune divergence significative.
 
@@ -44,6 +44,7 @@ Aucune divergence significative.
 | COR-07, liens non préchargés | **Corrigé** sur les écrans du programme |
 | COR-01, COR-02, musique | Aucun écart ; leurs bancs passent avec le programme installé |
 | Journal Premium (S2) | Même écriture, avec ou sans code |
+| COR-03 (PR #211) | Fusion d'essai sans conflit, 88 tests ciblés réussis, 13 tables sauvegardées et rendues à l'identique |
 | Contrat Premium | Un code ne change **que le prix** : dix contrôles dédiés |
 | Programme fermé | Prix 119 €, aucune adresse, aucun calcul, aucune vente |
 
@@ -126,9 +127,13 @@ Exécutés sur l'arbre final, le 2 janvier 2027.
 | Lint, types, construction | Réussis | Réussis |
 | CI GitHub | Voir la description de la PR | Verte |
 
-Les 32 tests ignorés sont les mêmes qu'avant. Un test de la musique
-(`MusicStep.test.tsx`) échoue parfois sur `main` quand la machine est chargée ;
-hors périmètre, réussi ici.
+Les 32 tests ignorés sont les mêmes qu'avant.
+
+**Test instable hors périmètre.** `MusicStep.test.tsx` (musique) échoue parfois sur
+une machine chargée, sur `main` aussi. Il a fait rougir un passage de CI de cette
+PR, seul échec sur 10 745 tests. Cause et correction sont déjà décrites sur la
+[PR #210](https://github.com/ramotte11-ops/heritage-bulder/pull/210) ; non corrigé
+ici, le chantier musique n'étant pas à modifier.
 
 Non couverts ici : Stripe réel, Supabase réel, courriel réel, téléphone réel,
 lecteur d'écran.
@@ -150,7 +155,8 @@ Quinze écrans, téléphone et ordinateur, régénérés après raccordement :
 
 - versements **refusés** après restauration, jusqu'au rapprochement bancaire ;
 - commissions recalculées seules, sans doublon, pour toute commande retrouvée ;
-- **à arbitrer** : les commandes créées après la sauvegarde.
+- commandes créées après la sauvegarde : COR-03 les nomme, sans les recréer ;
+- trois gestes à ajouter à sa procédure, aucun code à modifier.
 
 ## 10. Carnet cumulatif
 
@@ -232,6 +238,6 @@ marqués `[skip netlify]`.
 
 | N° | Question | Recommandation | Qui |
 | --- | --- | --- | --- |
-| 1 | INFLUENCE-01 avant ou après COR-03 ? | Le premier prêt. Renuméroter si COR-03 ajoute des migrations avant | Chef 14 |
-| 2 | Commandes postérieures à une sauvegarde : restaurées ou traitées à la main ? | À la main, tant que le volume est faible | Chef 14, Chef 15 |
+| 1 | INFLUENCE-01 avant ou après COR-03 ? | Ordre libre pour la fusion. COR-03 en service avant l'ouverture commerciale | Chef 14 |
+| 2 | Commandes postérieures à une sauvegarde : restaurées ou traitées à la main ? | À la main, comme le prévoit COR-03 | Chef 14, Chef 15 |
 | 3 | Recette sur une base séparée ? | Oui, après GO de dépense | PO, Chef 14 |

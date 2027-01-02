@@ -4,6 +4,30 @@ Destinataires : Chef 14 et Chef 15. Document autonome, 2 janvier 2027. Décrit c
 que COR-03 doit savoir du programme de partenariats. **Il ne modifie ni COR-03,
 ni la garde Chef 11, ni le journal Premium (S2)**, et n'ajoute aucun journal.
 
+## 0. Articulation avec la PR #211 (COR-03)
+
+Lue le 2 janvier 2027 au soir, commit `dcd69eb0…`, encore en brouillon. **Aucune
+modification demandée à COR-03.**
+
+| Point | Constat |
+| --- | --- |
+| Migrations | COR-03 n'en ajoute **aucune** : aucune collision, ordre de fusion libre |
+| Fusion des deux | Sans conflit ; 88 tests ciblés réussis ensemble, essai local |
+| Sauvegarde des 13 tables | **Incluses d'office** : l'accès de lecture proposé lit toutes les tables. Aller-retour local : 193 lignes identiques, droits équivalents, RLS et déclencheurs rendus |
+| Versements après restauration | Suspendus : COR-03 rend toujours les données à un projet **neuf**, avec un nouvel incident |
+| Commandes postérieures à la sauvegarde | `rapprocher-stripe` les **nomme** (`commande_absente`) sans les recréer : c'est l'option B de la section 5 |
+
+L'aller-retour a été fait avec `pg_dump` et le rôle de lecture de COR-03, pas avec
+sa commande complète.
+
+**Trois gestes à ajouter à la procédure COR-03 (§6)** si le programme est ouvert :
+
+1. Entre ses étapes 6 et 10 : relever les `commande_absente` portant un code
+   partenaire.
+2. Après son étape 10, **avant** de rallumer `commerce-reconcile` : réinscrire une
+   confirmation fiscale perdue.
+3. Ensuite : étapes 6 à 11 de la section 6 ci-dessous.
+
 ## 1. L'essentiel
 
 | Point | Réponse |
@@ -12,7 +36,7 @@ ni la garde Chef 11, ni le journal Premium (S2)**, et n'ajoute aucun journal.
 | Les commissions reviennent-elles seules ? | **Oui si la commande revient. Non si la commande a été créée après la sauvegarde** |
 | Risque principal | Payer deux fois un virement parti après la sauvegarde |
 | Protection | Versements refusés par la base tant que le nouvel incident n'a pas été rapproché du relevé bancaire |
-| Décision attendue de COR-03 | Restaurer, ou non, les commandes postérieures à la sauvegarde (section 5) |
+| Décision à confirmer | Traiter à la main les commandes postérieures à la sauvegarde (section 5) |
 
 ## 2. Inventaire des tables
 
@@ -98,17 +122,17 @@ Conséquences pour ces seules ventes :
 | **A.** COR-03 rend la commande telle qu'elle était (même identifiant, même code) | Paiement relu, commission retrouvée **seule** ; prouvé localement | À chiffrer par COR-03 |
 | **B.** Les ventes perdues se règlent hors programme, depuis Stripe | Calcul manuel, note au dossier, quelques ventes au plus | Aucun développement |
 
-Recommandation : **B suffit** tant que le volume est faible (24 heures de ventes
-au plus entre deux sauvegardes). A devient utile si COR-03 le prévoit déjà pour
-les familles. INFLUENCE-01 est compatible avec les deux.
+Recommandation : **B**, tant que le volume est faible (24 heures de ventes au plus
+entre deux sauvegardes). C'est ce que COR-03 prévoit aujourd'hui. INFLUENCE-01
+est compatible avec les deux.
 
 ## 6. Ordre de reprise
 
 Site fermé, procédure Chef 11 en cours.
 
 1. Nouvel identifiant d'incident, hors base. **Les versements se suspendent.**
-2. Migrations manquantes sur la cible, jusqu'à la 110 si le programme était
-   installé.
+2. Structure de la base : portée par la sauvegarde COR-03. Avec une sauvegarde
+   Supabase plus ancienne, ajouter les migrations manquantes, jusqu'à la 110.
 3. Registre des suppressions, puis droits Premium (S2, `recover`).
 4. Libération Chef 11. Les paiements sont alors relus chez Stripe.
 5. Si un régime de TVA avait changé après la sauvegarde : **réinscrire la
@@ -124,9 +148,10 @@ Site fermé, procédure Chef 11 en cours.
 10. Réinscrire renonciations et ventes écartées connues par ailleurs.
 11. Confirmer et rouvrir les versements.
 
-Entre les étapes 4 et 5, la tâche existante peut déjà recalculer des ventes. Si
-l'étape 5 est nécessaire, laisser `HERITAGE_PARTNERS` retirée jusqu'à elle. Le
-raccordement en base, lui, reste actif : comparer les taux avec le dernier export.
+Entre les étapes 4 et 5, un paiement relu peut déjà recalculer une vente. Si
+l'étape 5 est nécessaire, garder `commerce-reconcile` et le webhook éteints
+jusqu'à elle ; COR-03 les rallume justement un par un. Ensuite, comparer les taux
+avec le dernier export.
 
 ## 7. Protections
 
