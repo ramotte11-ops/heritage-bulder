@@ -14,6 +14,7 @@ import { translate } from "@/lib/i18n/translate";
 import { LIFE_STORY_CHAPTER_TITLE_KEY, lifeStoryIntroduction, resolveLifeStoryContent } from "@/lib/memorial/life-story-content";
 import { EpurePaper } from "@/components/memorial/epure/EpurePaper";
 import { EPURE_FONT_CLASSES } from "@/components/memorial/epure/epure-text";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { LifeStoryChapterText } from "../LifeStoryChapterText";
 import { culturalSheetDress } from "../life-story-sheet-dress";
 import styles from "./RecitDeVieCultural.module.css";
@@ -51,8 +52,7 @@ export function RecitDeVieCultural({ content, language, composition }: {
   const dress = culturalSheetDress(composition);
   const geometry = {
     ...GEOMETRY[collection],
-    "--m-sprite": `url(${sprites.mobile})`,
-    "--d-sprite": `url(${sprites.desktop})`,
+    ...decorLayers({ "--m-sprite": `url(${sprites.mobile})`, "--d-sprite": `url(${sprites.desktop})` }),
     ...inkVars("m", mobileInk),
     ...inkVars("d", ink),
   } as CSSProperties;

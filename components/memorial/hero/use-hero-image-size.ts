@@ -1,8 +1,11 @@
-import { useCallback, useState, type CSSProperties, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from "react";
 import type { HeroCrop } from "@/types/hero";
 import type { HeroCropImageSize } from "@/lib/memorial/hero-crop-geometry";
 
 const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeight: 0 };
+
+/** COR-01 — a photo that fails once is asked for again after this pause. */
+export const HERO_PHOTO_RETRY_MS = 1500;
 
 /**
  * 13-B.01 — the photo's real dimensions, shared by the two Heroes.
@@ -11,25 +14,60 @@ const UNRESOLVED_IMAGE_SIZE: HeroCropImageSize = { naturalWidth: 0, naturalHeigh
  * attaches `onLoad`: the event is lost, the dimensions stayed 0 × 0 and the
  * crop geometry's square fallback stretched the photo for good. The ref
  * reads an image that is already decoded; `onLoad` covers every other case.
+ *
+ * COR-01 — it is also the one image the page is opened for: requested before
+ * any decor (`fetchPriority`), asked for a second time after a network
+ * hiccup, and reported as `photoFailed` only when both attempts failed.
  */
 export function useHeroImageSize() {
   const [imageSize, setImageSize] = useState<HeroCropImageSize>(UNRESOLVED_IMAGE_SIZE);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  // The address already retried, per image: each photo gets its own second chance.
+  const retried = useRef(new WeakMap<HTMLImageElement, string>());
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+
   const measure = useCallback((img: HTMLImageElement) => {
     const { naturalWidth, naturalHeight } = img;
+    setPhotoFailed(false);
     setImageSize((previous) =>
       previous.naturalWidth === naturalWidth && previous.naturalHeight === naturalHeight
         ? previous
         : { naturalWidth, naturalHeight },
     );
   }, []);
+  const fail = useCallback((img: HTMLImageElement) => {
+    const { src } = img;
+    if (retried.current.get(img) === src) {
+      setPhotoFailed(true);
+      return;
+    }
+    retried.current.set(img, src);
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      if (img.isConnected && img.src === src) img.src = src;
+    }, HERO_PHOTO_RETRY_MS);
+    timers.current.add(timer);
+  }, []);
   const ref = useCallback(
     (img: HTMLImageElement | null) => {
-      if (img !== null && img.complete && img.naturalWidth > 0) measure(img);
+      if (img === null || !img.complete) return;
+      if (img.naturalWidth > 0) measure(img);
+      // Complete with an address but no pixels: its `error` event was lost too.
+      else if (img.currentSrc) fail(img);
     },
-    [measure],
+    [measure, fail],
   );
   const onLoad = useCallback((event: SyntheticEvent<HTMLImageElement>) => measure(event.currentTarget), [measure]);
-  return { imageSize, photoImageProps: { ref, onLoad } };
+  const onError = useCallback((event: SyntheticEvent<HTMLImageElement>) => fail(event.currentTarget), [fail]);
+  return {
+    imageSize,
+    photoFailed,
+    photoImageProps: { ref, onLoad, onError, fetchPriority: "high" as const, "data-hero-photo": photoFailed ? "unavailable" : undefined },
+  };
 }
 
 /**

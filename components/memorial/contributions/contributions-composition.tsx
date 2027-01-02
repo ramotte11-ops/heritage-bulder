@@ -3,6 +3,7 @@
 import { createContext, useContext, type CSSProperties } from "react";
 import type { ContributionsComposition, ContributionsGround } from "@/config/contributions-compositions/types";
 import type { ContributionsFormat } from "@/config/contributions-master-measurements";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 
 /**
  * 13-B.12 — l'identité culturelle de la rubrique, lue par ce qui ENTOURE les
@@ -32,7 +33,7 @@ export function culturalTitleSize(title: string, frame: ContributionsFormat, siz
 export function culturalGround({ top, middle, bottom, tone }: ContributionsGround): CSSProperties {
   return {
     backgroundColor: tone,
-    backgroundImage: `url(${top}), url(${bottom}), url(${middle})`,
+    ...decorLayers({ backgroundImage: `url(${top}), url(${bottom}), url(${middle})` }),
     backgroundSize: "100% auto, 100% auto, 100% auto",
     backgroundPosition: "top center, bottom center, top center",
     backgroundRepeat: "no-repeat, no-repeat, repeat-y",

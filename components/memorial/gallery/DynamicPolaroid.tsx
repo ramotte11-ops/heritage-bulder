@@ -4,6 +4,7 @@ import type { PolaroidLayout, Rect } from "@/lib/memorial/gallery/dynamic-polaro
 import type { CaptionLayout } from "@/lib/memorial/gallery/caption-layout";
 import type { A13Theme } from "@/config/gallery-a13-dark-material";
 import { darkPrintMaterial } from "@/lib/memorial/gallery/theme-material";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { PolaroidPhoto, type PolaroidPhotoVariant } from "./PolaroidPhoto";
 import { useGalleryComposition } from "./a13-collection";
 import styles from "./DynamicPolaroid.module.css";
@@ -154,7 +155,7 @@ export function DynamicPolaroid({ slot, layout, src, alt, variant, caption, qa =
           : {})}
       >
         {polaroid ? (
-          <div className={styles.aged} style={{ "--aged": `url(${polaroid})`, "--aged-side": layout.margin, "--aged-foot": layout.bottomBand } as CSSProperties} aria-hidden="true" data-aged-print="" />
+          <div className={styles.aged} style={{ ...decorLayers({ "--aged": `url(${polaroid})` }), "--aged-side": layout.margin, "--aged-foot": layout.bottomBand } as CSSProperties} aria-hidden="true" data-aged-print="" />
         ) : null}
         {widened ? <div className={styles.bandWing} style={{ ...box(layout.band), backgroundPosition: `${k(-layout.band.x)} ${k(-layout.band.y)}` }} aria-hidden="true" data-band-wing="" /> : null}
         <div className={styles.window} style={box(layout.window)}>

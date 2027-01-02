@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { BandPaperFormat } from "@/config/epure-paper";
 import type { GalleryComposition } from "@/config/gallery-compositions";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import styles from "./GalleryCultural.module.css";
 
 /**
@@ -28,8 +29,7 @@ const imageSet = ({ avif, webp }: { avif: string; webp: string }) => `image-set(
 function groundVars(paper: BandPaperFormat, ground: string): CSSProperties {
   return {
     "--ground": ground,
-    "--master": imageSet(paper.master),
-    "--band": imageSet(paper.band),
+    ...decorLayers({ "--master": imageSet(paper.master), "--band": imageSet(paper.band) }),
     "--u": `calc(100cqw / ${paper.canvas.width})`,
     "--ch": paper.canvas.height,
     "--cut": paper.cutY,

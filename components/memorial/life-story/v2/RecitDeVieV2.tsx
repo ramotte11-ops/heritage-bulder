@@ -15,6 +15,7 @@ import {
 } from "@/config/recit-de-vie-v2-tokens";
 import { SkinScope } from "@/components/memorial/SkinScope";
 import type { LifeStoryComposition } from "@/config/life-story-compositions";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { RecitDeVieCultural } from "../cultural/RecitDeVieCultural";
 import { LifeStoryChapterText } from "../LifeStoryChapterText";
 import { RECIT_V2_SHEET_DRESS } from "../life-story-sheet-dress";
@@ -43,8 +44,10 @@ const COARSE_NOISE =
 
 function artworkVars(T: RecitV2MobileArtworkTokens): CSSProperties {
   return {
-    "--m-src": `url(${T.masterSrc})`,
-    "--paper-images": [...T.paperGrains.map((g) => `url(${g.src})`), COARSE_NOISE, T.paperProfile].join(", "),
+    ...decorLayers({
+      "--m-src": `url(${T.masterSrc})`,
+      "--paper-images": [...T.paperGrains.map((g) => `url(${g.src})`), COARSE_NOISE, T.paperProfile].join(", "),
+    }),
     "--paper-sizes": [...T.paperGrains.map((g) => `calc(var(--px) * ${g.tileWidth}) auto`), "calc(var(--px) * 900) auto", "100% 100%"].join(", "),
     "--paper-repeat": [...T.paperGrains.map(() => "repeat"), "repeat", "no-repeat"].join(", "),
     "--paper-blend": [...T.paperGrains.map((g) => g.blend), T.noiseBlend, "normal"].join(", "),
@@ -77,8 +80,10 @@ function artworkVars(T: RecitV2MobileArtworkTokens): CSSProperties {
  * reste strictement inchangé. */
 function desktopVars(D: RecitV2DesktopArtworkTokens): CSSProperties {
   return {
-    "--d-m-src": `url(${D.masterSrc})`,
-    "--d-paper-images": [...D.paperGrains.map((g) => `url(${g.src})`), COARSE_NOISE, D.paperProfile].join(", "),
+    ...decorLayers({
+      "--d-m-src": `url(${D.masterSrc})`,
+      "--d-paper-images": [...D.paperGrains.map((g) => `url(${g.src})`), COARSE_NOISE, D.paperProfile].join(", "),
+    }),
     "--d-paper-sizes": [...D.paperGrains.map((g) => `calc(var(--px) * ${g.tileWidth}) auto`), "calc(var(--px) * 900) auto", "100% 100%"].join(", "),
     "--d-paper-repeat": [...D.paperGrains.map(() => "repeat"), "repeat", "no-repeat"].join(", "),
     "--d-paper-blend": [...D.paperGrains.map((g) => g.blend), D.noiseBlend, "normal"].join(", "),

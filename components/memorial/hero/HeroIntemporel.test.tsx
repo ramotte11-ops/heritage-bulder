@@ -17,6 +17,7 @@ import {
   HERO_INTEMPOREL_RUNTIME_MASTER_SPECS,
   HERO_INTEMPOREL_TYPOGRAPHY,
 } from "@/config/hero-intemporel-tokens";
+import { DECOR_DERIVATIVES } from "@/config/decor-derivatives";
 import { heroMobileLightPhotoCssTransform } from "@/lib/memorial/hero-mobile-light-photo-runtime";
 
 /**
@@ -84,34 +85,30 @@ function renderHero(overrides: Partial<React.ComponentProps<typeof HeroIntempore
 }
 
 describe("HeroIntemporel — the Studio's own runtime masters, nothing recomposed", () => {
-  it("lets the browser select one light master at the existing breakpoint", () => {
-    const { container } = renderHero({ skinVariant: "light" });
-    const picture = container.querySelector('picture[data-hero-responsive-master]')!;
-    expect(picture.querySelector('source[media="(min-width: 960px)"]')?.getAttribute("srcset")).toContain(
-      "hero-runtime-light-desktop.png",
-    );
-    expect(picture.querySelector("img")?.getAttribute("src")).toContain("hero-runtime-light-mobile.png");
-    expect(picture.querySelectorAll("img")).toHaveLength(1);
-    expect(container.querySelector('img[src*="dark"]')).toBeNull();
-  });
+  const artworkOf = (container: HTMLElement) => container.querySelector("picture[data-hero-responsive-artwork]")!;
 
-  it("lets the browser select one dark master at the existing breakpoint", () => {
-    const { container } = renderHero({ skinVariant: "dark" });
-    const picture = container.querySelector('picture[data-hero-responsive-master]')!;
-    expect(picture.querySelector('source[media="(min-width: 960px)"]')?.getAttribute("srcset")).toContain(
-      "hero-runtime-dark-desktop.png",
-    );
-    expect(picture.querySelector("img")?.getAttribute("src")).toContain("hero-runtime-dark-mobile.png");
-    expect(picture.querySelectorAll("img")).toHaveLength(1);
-    expect(container.querySelector('img[src*="light"]')).toBeNull();
-  });
-
-  it.each(["light", "dark"] as const)("selects one responsive %s artwork without client viewport state", (variant) => {
+  it.each([
+    ["light", HERO_INTEMPOREL_DESKTOP_LIGHT_PHOTO_RUNTIME.overlaySrc, HERO_INTEMPOREL_MOBILE_LIGHT_PHOTO_RUNTIME.plateSrc],
+    ["dark", HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME.overlaySrc, HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME.overlaySrc],
+  ] as const)("COR-01 — lets the browser request one %s artwork: its AVIF derivative, or the Master itself", (variant, desktop, mobile) => {
     const { container } = renderHero({ skinVariant: variant });
-    const picture = container.querySelector(`picture[data-hero-responsive-artwork="${variant}"]`)!;
-    expect(picture.querySelectorAll("source")).toHaveLength(1);
-    expect(picture.querySelector("source")?.getAttribute("media")).toBe("(min-width: 960px)");
+    expect(container.querySelectorAll("picture[data-hero-responsive-artwork]")).toHaveLength(1);
+    const picture = artworkOf(container);
+    expect(Array.from(picture.querySelectorAll("source")).map((source) => [source.getAttribute("media"), source.getAttribute("type"), source.getAttribute("srcset")])).toEqual([
+      ["(min-width: 960px)", "image/avif", DECOR_DERIVATIVES[desktop]],
+      ["(min-width: 960px)", null, desktop],
+      [null, "image/avif", DECOR_DERIVATIVES[mobile]],
+      [null, null, mobile],
+    ]);
+    // No file on the `<img>` itself: WebKit requested it beside the chosen one.
     expect(picture.querySelectorAll("img")).toHaveLength(1);
+    expect(picture.querySelector("img")?.getAttribute("src")).toMatch(/^data:image\/gif/);
+    expect(picture.querySelector("img")?.getAttribute("fetchpriority")).toBe("high");
+  });
+
+  it.each(["light", "dark"] as const)("COR-01 — no longer requests the %s full master that was never displayed", (variant) => {
+    const { container } = renderHero({ skinVariant: variant });
+    expect(container.innerHTML).not.toContain("hero-runtime-");
   });
 
   it("never draws a paper, botanical, postcard, seal, or paperclip asset of its own", () => {
@@ -134,11 +131,7 @@ describe("HeroIntemporel — photo window geometry (mission 035 v4, section 4)",
         photo: { readUrl, crop: { focalX: 0.3, focalY: 0.7, zoom: 1.4 } },
       });
       expect(container.querySelectorAll(`img[src="${readUrl}"]`)).toHaveLength(3);
-      const master = container.querySelector('picture[data-hero-responsive-master]')!;
-      expect(master.querySelector("img")?.getAttribute("src")).toContain(`hero-runtime-${skinVariant}-mobile.png`);
-      expect(master.querySelector("source")?.getAttribute("srcset")).toContain(
-        `hero-runtime-${skinVariant}-desktop.png`,
-      );
+      expect(container.querySelector(`picture[data-hero-responsive-artwork="${skinVariant}"]`)).toBeTruthy();
     },
   );
 
@@ -222,7 +215,7 @@ describe("HeroIntemporel — Handoff V1.2 Mobile Light photo runtime", () => {
     const mask = projected?.querySelector("mask image");
     expect(projected?.getAttribute("viewBox")).toBe("0 0 941 1672");
     expect(mask?.getAttribute("href")).toBe(HERO_INTEMPOREL_MOBILE_LIGHT_PHOTO_RUNTIME.maskSrc);
-    expect(plate.src).toContain(HERO_INTEMPOREL_MOBILE_LIGHT_PHOTO_RUNTIME.plateSrc);
+    expect(plate.closest("picture")?.querySelector(`source[srcset="${HERO_INTEMPOREL_MOBILE_LIGHT_PHOTO_RUNTIME.plateSrc}"]`)).toBeTruthy();
 
     rerender(
       <HeroIntemporel
@@ -320,9 +313,7 @@ describe("HeroIntemporel — Mobile Dark V2 Handoff Runtime V1", () => {
       "dynamic-content",
     ]);
     expect(layers[0].querySelector(`img[src="${PHOTO.readUrl}"]`)).toBeTruthy();
-    expect((layers[1] as HTMLImageElement).src).toContain(
-      HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME.overlaySrc,
-    );
+    expect(layers[1].closest("picture")?.querySelector(`source[srcset="${HERO_INTEMPOREL_MOBILE_DARK_PHOTO_RUNTIME.overlaySrc}"]`)).toBeTruthy();
   });
 
   it("uses the real RGBA overlay as visibility authority, never a bbox mask", () => {
@@ -370,9 +361,7 @@ describe("HeroIntemporel — Desktop Light Handoff Runtime V1", () => {
       "dynamic-content",
     ]);
     expect(layers[0].querySelector(`img[src="${PHOTO.readUrl}"]`)).toBeTruthy();
-    expect(layers[1].closest("picture")?.querySelector("source")?.getAttribute("srcset")).toContain(
-      HERO_INTEMPOREL_DESKTOP_LIGHT_PHOTO_RUNTIME.overlaySrc,
-    );
+    expect(layers[1].closest("picture")?.querySelector(`source[media][srcset="${HERO_INTEMPOREL_DESKTOP_LIGHT_PHOTO_RUNTIME.overlaySrc}"]`)).toBeTruthy();
   });
 
   it("clips the projected photo to the exact quad before overlay composition", () => {
@@ -412,9 +401,7 @@ describe("HeroIntemporel — Desktop Dark Handoff Runtime V1", () => {
       "dynamic-content",
     ]);
     expect(layers[0].querySelector(`img[src="${PHOTO.readUrl}"]`)).toBeTruthy();
-    expect(layers[1].closest("picture")?.querySelector("source")?.getAttribute("srcset")).toContain(
-      HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME.overlaySrc,
-    );
+    expect(layers[1].closest("picture")?.querySelector(`source[media][srcset="${HERO_INTEMPOREL_DESKTOP_DARK_PHOTO_RUNTIME.overlaySrc}"]`)).toBeTruthy();
   });
 
   it("clips the projected photo to the exact quad before overlay composition", () => {
@@ -517,7 +504,7 @@ describe("HeroIntemporel — accessibility", () => {
 
     const images = Array.from(container.querySelectorAll("img"));
     const decorative = images.filter((img) => img.getAttribute("src") !== PHOTO.readUrl);
-    expect(decorative.length).toBe(2); // one responsive master plus one responsive Light artwork
+    expect(decorative.length).toBe(1); // the one responsive Light artwork
     for (const img of decorative) {
       expect(img.getAttribute("aria-hidden")).toBe("true");
       expect(img.getAttribute("alt")).toBe("");
@@ -534,9 +521,7 @@ describe("HeroIntemporel — a missing photo degrades cleanly, never crashes", (
     const { container } = renderHero({ hero: { ...FULL_HERO, photo: null }, photo: null });
 
     expect(container.querySelector(`img[src="${PHOTO.readUrl}"]`)).toBeNull();
-    expect(
-      container.querySelector('picture[data-hero-responsive-master] source[srcset*="hero-runtime-light-desktop.png"]'),
-    ).toBeTruthy();
+    expect(container.querySelector('picture[data-hero-responsive-artwork="light"]')).toBeTruthy();
     expect(screen.getByText("Jean Dupont")).toBeTruthy();
   });
 });
@@ -1085,9 +1070,9 @@ describe("HeroIntemporel — photo alignment below 960px (Light and Dark)", () =
     expect(SUB_DESKTOP).toBe(`@media (max-width: ${HERO_INTEMPOREL_BREAKPOINT_DESKTOP_PX - 0.02}px)`);
   });
 
-  it.each(["light", "dark"] as const)("%s: the legacy axis-aligned window and mobile master are hidden below 960px", (variant) => {
+  it.each(["light", "dark"] as const)("%s: the legacy axis-aligned window is hidden below 960px", (variant) => {
     const scope = `[data-heritage-skin="intemporel"][data-heritage-skin-variant="${variant}"]`;
-    expect(SUB_DESKTOP_BLOCKS).toContain(`${scope} .photoWindow,\n  ${scope} .masterResponsive {\n    display: none;\n  }`);
+    expect(SUB_DESKTOP_BLOCKS).toContain(`${scope} .photoWindow {\n    display: none;\n  }`);
   });
 
   it("Light shows its projected photo and clean plate below 960px; Dark its projected photo and overlay", () => {

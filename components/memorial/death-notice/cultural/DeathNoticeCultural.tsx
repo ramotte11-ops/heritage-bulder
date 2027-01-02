@@ -11,6 +11,7 @@ import {
   type DeathNoticeComposition,
 } from "@/config/death-notice-compositions";
 import { CulturalInscriptionLayer } from "@/components/memorial/hero/CulturalInscriptionLayer";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { DeathNoticeSheet } from "../sheet/DeathNoticeSheet";
 import { HeartSeparator } from "../sheet/HeartSeparator";
 import styles from "./DeathNoticeCultural.module.css";
@@ -55,9 +56,8 @@ export function DeathNoticeCultural({
   const { collection, ink, sprites } = composition;
   const vars = {
     ...GEOMETRY[collection],
-    "--m-sprite": `url(${sprites.mobile.src})`,
+    ...decorLayers({ "--m-sprite": `url(${sprites.mobile.src})`, "--d-sprite": `url(${sprites.desktop.src})` }),
     "--m-cells": sprites.mobile.cells,
-    "--d-sprite": `url(${sprites.desktop.src})`,
     "--d-cells": sprites.desktop.cells,
     "--ink-name": ink.name,
     "--ink-text": ink.text,

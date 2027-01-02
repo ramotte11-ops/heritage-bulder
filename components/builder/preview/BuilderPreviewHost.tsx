@@ -26,6 +26,7 @@ import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 import { describePublicationRecap } from "@/lib/memorial/publication-recap";
 import { heroPhotoPath } from "./hero-photo-path";
 import type { AssembledMemorial } from "@/lib/memorial/assembly/assemble-memorial";
+import { LoadedPhotos } from "@/lib/memorial/assembly/loaded-photos";
 import { translate } from "@/lib/i18n/translate";
 import { createPreviewFlushRegistry, PreviewFlushRegistryContext } from "@/lib/builder/preview-flush-registry";
 import { createPreviewOverlay, PreviewOverlayContext } from "@/lib/builder/preview-overlay";
@@ -97,7 +98,9 @@ import { PreviewRealContributions } from "@/components/memorial/contributions/Pr
  *    the photo screen.
  *
  * Every opening repeats all three steps — no cached assembly, so every
- * opening resolves a fresh signed URL for the Hero photo.
+ * opening is authorised again and resolves a fresh signed URL for the Hero
+ * photo. COR-01: a photograph this page has already downloaded keeps its
+ * still-valid address (`LoadedPhotos`) — same file, not downloaded twice.
  *
  * ## Accessibility
  *
@@ -274,6 +277,7 @@ export function BuilderPreviewHost({
   useDocumentLanguage(language);
   const [registry] = useState(createPreviewFlushRegistry);
   const [phase, setPhase] = useState<Phase>("closed");
+  const [loadedPhotos] = useState(() => new LoadedPhotos());
   const [assembled, setAssembled] = useState<AssembledMemorial | null>(null);
   const [publication, setPublication] = useState<PreviewPublication | null>(null);
   // 13-L6 R11 — the real published contributions of each assembly shown.
@@ -374,14 +378,14 @@ export function BuilderPreviewHost({
       // The hidden workshop falls silent: the tribute has its own music and videos.
       for (const media of builderRef.current?.querySelectorAll<HTMLMediaElement>("audio, video") ?? []) media.pause();
       builderScrollY.current = window.scrollY;
-      setAssembled(result.assembled);
+      setAssembled(loadedPhotos.reuse(result.assembled));
       setPublication(result.publication ?? null);
       setContributions(result.contributions ?? null);
       setPhase("open");
     } finally {
       busy.current = false;
     }
-  }, [available, loadPreview, registry, screen]);
+  }, [available, loadPreview, loadedPhotos, registry, screen]);
 
   const close = useCallback(() => {
     setAssembled(null);
@@ -411,8 +415,8 @@ export function BuilderPreviewHost({
     window.scrollTo(0, 0);
     setComparedContributions(result.contributions ?? null);
     setComparedCollection(collection);
-    setCompared(result.assembled);
-  }, []);
+    setCompared(loadedPhotos.reuse(result.assembled));
+  }, [loadedPhotos]);
 
   // QG 008 Lot 3 — the gallery choice (or an outdated Preview) re-reads the
   // Preview server-side, so what is shown is always what would be published.
@@ -425,12 +429,12 @@ export function BuilderPreviewHost({
         return false;
       }
       if (result.status !== "ready" || result.assembled.status !== "assembled") return false;
-      setAssembled(result.assembled);
+      setAssembled(loadedPhotos.reuse(result.assembled));
       setPublication(result.publication ?? null);
       setContributions(result.contributions ?? null);
       return true;
     },
-    [loadPreview],
+    [loadPreview, loadedPhotos],
   );
 
   // Focus and scroll follow the open/closed transitions only.
@@ -541,7 +545,12 @@ export function BuilderPreviewHost({
       </div>
       {phase === "loading" && language !== null && <PreviewLoading language={language} />}
       {isOpen && (
-        <main className={styles.preview} data-memorial-preview="" lang={language}>
+        <main
+          className={styles.preview}
+          data-memorial-preview=""
+          lang={language}
+          onLoadCapture={(event) => event.target instanceof HTMLImageElement && loadedPhotos.note(event.target.currentSrc)}
+        >
           {/* 07-MUSIQUE-C — the visitor's own player, on the song the server has
               just confirmed for this draft, free or Premium (a free tribute
               publishes none). Never counted, never public. */}

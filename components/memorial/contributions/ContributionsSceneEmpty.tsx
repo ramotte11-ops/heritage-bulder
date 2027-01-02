@@ -17,6 +17,7 @@ import { useContributionsLabels } from "./contributions-labels-context";
 import { LeaveMessageAction } from "./LeaveMessageAction";
 import { ContributionsSceneEmptyEpure } from "./ContributionsSceneEmptyEpure";
 import { CONTRIBUTIONS_EMPTY_CARD } from "@/config/contributions-compositions";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { CulturalSeparator } from "./CulturalSeparator";
 import { culturalGround, culturalInk, culturalTitleSize, useContributionsComposition } from "./contributions-composition";
 
@@ -105,7 +106,7 @@ function ContributionsSceneEmptyIntemporel({ frame, theme, title, subtitle, clos
     "--card-text": CONTRIBUTIONS_PALETTE.light.text,
     "--card-rule": CONTRIBUTIONS_PALETTE.light.rule,
     aspectRatio: `${W} / ${H}`,
-    backgroundImage: `url(${ASSETS.emptyBackground[frame][theme]})`,
+    ...(composition ? {} : decorLayers({ backgroundImage: `url(${ASSETS.emptyBackground[frame][theme]})` })),
     backgroundSize: "100% 100%",
     backgroundRepeat: "no-repeat",
     ...(composition ? { ...culturalInk(composition, frame), ...culturalGround(composition[frame]) } : {}),

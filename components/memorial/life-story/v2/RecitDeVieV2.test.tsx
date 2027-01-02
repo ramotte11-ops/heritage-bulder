@@ -43,10 +43,10 @@ describe("RecitDeVieV2", () => {
     const section = screen.getByTestId("recit-de-vie-v2");
     expect(section.dataset.artwork).toBe("ivoireChampagne");
     const wrap = section.parentElement as HTMLElement;
-    expect(wrap.style.getPropertyValue("--m-src")).toBe("url(/assets/recit-de-vie/runtime-v2/mobile/ivoire-champagne.png)");
+    expect(wrap.style.getPropertyValue("--m-src")).toContain("url(/assets/recit-de-vie/runtime-v2/mobile/ivoire-champagne.png)");
     expect(wrap.style.getPropertyValue("--ink")).toBe("#39332E");
     expect(wrap.style.getPropertyValue("--rule-guard")).toBe("1");
-    expect(section.style.getPropertyValue("--d-m-src")).toBe("url(/assets/recit-de-vie/runtime-v2/desktop/ivoire-champagne-desktop.png)");
+    expect(section.style.getPropertyValue("--d-m-src")).toContain("url(/assets/recit-de-vie/runtime-v2/desktop/ivoire-champagne-desktop.png)");
   });
 
   it("LIGHT rend la matière bleu pétrole, son Master et son encre claire — jamais l'ivoire", () => {
@@ -54,11 +54,11 @@ describe("RecitDeVieV2", () => {
     const section = screen.getByTestId("recit-de-vie-v2");
     expect(section.dataset.artwork).toBe("bleuPetrole");
     const wrap = section.parentElement as HTMLElement;
-    expect(wrap.style.getPropertyValue("--m-src")).toBe("url(/assets/recit-de-vie/runtime-v2/mobile/bleu-petrole.png)");
+    expect(wrap.style.getPropertyValue("--m-src")).toContain("url(/assets/recit-de-vie/runtime-v2/mobile/bleu-petrole.png)");
     expect(wrap.style.getPropertyValue("--ink")).toBe("#F9F2E4");
     expect(wrap.style.getPropertyValue("--number-size")).toBe("40px");
     expect(wrap.style.getPropertyValue("--rule-guard")).toBe("1");
-    expect(section.style.getPropertyValue("--d-m-src")).toBe("url(/assets/recit-de-vie/runtime-v2/desktop/bleu-petrole-desktop.png)");
+    expect(section.style.getPropertyValue("--d-m-src")).toContain("url(/assets/recit-de-vie/runtime-v2/desktop/bleu-petrole-desktop.png)");
   });
 
   it("affiche l'en-tête, l'introduction nominative et les trois chapitres dans l'ordre", () => {

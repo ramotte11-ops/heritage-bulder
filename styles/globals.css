@@ -51,3 +51,15 @@ body {
 a {
   color: inherit;
 }
+
+/*
+ * COR-01 — the browser reads `image-set(… type("image/avif"))`: the decors of
+ * the memorial are then drawn from their AVIF derivatives instead of their
+ * Masters (lib/memorial/decor/decor-layers.ts). The value is empty on purpose:
+ * absent, every derivative becomes invalid and the Master is used.
+ */
+@supports (background-image: image-set(url("/decor.avif") type("image/avif"))) {
+  :root {
+    --decor-avif: ;
+  }
+}

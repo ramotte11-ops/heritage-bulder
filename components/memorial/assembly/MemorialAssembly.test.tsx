@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import type { MemorialContent } from "@/types/memorial";
 import { RENDERER_KEYS } from "@/config/memorial-section-renderers";
 import { assembleMemorial, type AssembleMemorialInput } from "@/lib/memorial/assembly/assemble-memorial";
@@ -76,6 +77,8 @@ function sectionIds(container: HTMLElement): (string | null)[] {
   );
 }
 
+const NEUTRAL = /^(--decor-ground: #[0-9a-f]{6};)?$/;
+
 describe("MemorialAssembly — the real renderers, in the composition's order", () => {
   it("renders every assembled section, in order, each in its own neutral block", async () => {
     const { container, assembled } = await renderAssembly(fullAnnouncement());
@@ -84,7 +87,8 @@ describe("MemorialAssembly — the real renderers, in the composition's order", 
 
     for (const block of Array.from(container.querySelectorAll("[data-memorial-section]"))) {
       expect(block.getAttribute("class")).toBeNull();
-      expect(block.getAttribute("style")).toBeNull();
+      // COR-01 — nothing but the tone shown under a decor still on its way.
+      expect(block.getAttribute("style") ?? "").toMatch(NEUTRAL);
     }
   });
 
@@ -105,6 +109,14 @@ describe("MemorialAssembly — the real renderers, in the composition's order", 
     expect(deck.getAttribute("data-deck")).toBe("off");
   });
 
+  it("COR-01 — every rubrique after the Hero leaves the server with its decors held, and only there", async () => {
+    const assembled = await assembleMemorial(input(fullAnnouncement()), { resolveMedia: recordingResolver().resolve });
+    const html = renderToString(<MemorialAssembly assembled={assembled} />);
+    const held = [...html.matchAll(/data-memorial-section="(\w+)"( data-decor="wait")?/g)].map((match) => [match[1], match[2] !== undefined]);
+    expect(held.length).toBeGreaterThan(3);
+    expect(held).toEqual(held.map(([id], index) => [id, index > 0]));
+  });
+
   it("cartes mémorielles: the former Récit → Traditions fade is no longer requested", async () => {
     const { container } = await renderAssembly(fullAnnouncementWithTraditions());
     expect(sectionIds(container)).toContain("traditions");
@@ -116,9 +128,7 @@ describe("MemorialAssembly — the real renderers, in the composition's order", 
     const block = (id: string) => container.querySelector(`[data-memorial-section="${id}"]`) as HTMLElement;
 
     expect(
-      block("hero").querySelector(
-        'picture[data-hero-responsive-master] source[srcset*="hero-runtime-light-desktop.png"]',
-      ),
+      block("hero").querySelector('picture[data-hero-responsive-artwork="light"] source[media="(min-width: 960px)"]'),
     ).toBeTruthy();
     expect(block("deathNotice").querySelector('[data-testid="death-notice-v2"]')).toBeTruthy();
     // V1 (rollback only) is never what the Memorial draws.
@@ -250,7 +260,7 @@ describe("MemorialAssembly — Traditions & repères V2 (M1), the real validated
     expect(sectionIds(container)).toEqual(["hero", "deathNotice", "ceremony", "story", "traditions", "symbolicOfferings"]);
     const block = container.querySelector('[data-memorial-section="traditions"]') as HTMLElement;
     expect(block.getAttribute("class")).toBeNull();
-    expect(block.getAttribute("style")).toBeNull();
+    expect(block.getAttribute("style") ?? "").toMatch(NEUTRAL);
     expect(block.querySelector('[data-testid="traditions-v2"]')).toBeTruthy();
   });
 

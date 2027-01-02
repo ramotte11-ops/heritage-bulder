@@ -25,7 +25,6 @@ import {
   HERO_INTEMPOREL_MOBILE_SEPARATOR_GEOMETRY,
   HERO_INTEMPOREL_MOBILE_TEXT_CONTRACT,
   HERO_INTEMPOREL_RUNTIME_MASTER_SPECS,
-  HERO_INTEMPOREL_RUNTIME_MASTER_SRC,
   HERO_INTEMPOREL_TYPOGRAPHY,
   HERO_INTEMPOREL_POLAROID_MARGIN_COLOR,
   fitHeroIntemporelDesktopBlock,
@@ -42,7 +41,10 @@ import {
 import { heroMobileDarkPhotoCssTransform } from "@/lib/memorial/hero-mobile-dark-photo-runtime";
 import { heroMobileLightPhotoCssTransform } from "@/lib/memorial/hero-mobile-light-photo-runtime";
 import { cormorantGaramond, laBelleAurore } from "@/components/builder/fonts";
+import { decorDerivative } from "@/lib/memorial/decor/decor-layers";
 import { CulturalInscriptionLayer } from "./CulturalInscriptionLayer";
+import { HeroPhotoUnavailable } from "./HeroPhotoUnavailable";
+import { NO_DOWNLOAD_PIXEL } from "@/lib/memorial/decor/no-download-pixel";
 import { unresolvedPhotoStyle, useHeroImageSize } from "./use-hero-image-size";
 import styles from "./HeroIntemporel.module.css";
 import composed from "./HeroIntemporel.composition.module.css";
@@ -830,6 +832,30 @@ function MobileRuntimeSeparator() {
   );
 }
 
+/**
+ * COR-01 — one picture, one request: every file is a `<source>`, so that no
+ * browser starts the phone's artwork on a computer while React assembles the
+ * picture (WebKit read the bare `<img src>` first and downloaded both).
+ */
+function HeroArtwork({ variant, desktopSrc, mobileSrc, ...image }: {
+  variant: SkinVariant;
+  desktopSrc: string;
+  mobileSrc: string;
+  className: string;
+} & { [layer: `data-hero-${string}`]: string }) {
+  const desktopAvif = decorDerivative(desktopSrc);
+  const mobileAvif = decorDerivative(mobileSrc);
+  return (
+    <picture data-hero-responsive-artwork={variant}>
+      {desktopAvif !== undefined && <source media={DESKTOP_MEDIA_QUERY} type="image/avif" srcSet={desktopAvif} />}
+      <source media={DESKTOP_MEDIA_QUERY} srcSet={desktopSrc} />
+      {mobileAvif !== undefined && <source type="image/avif" srcSet={mobileAvif} />}
+      <source srcSet={mobileSrc} />
+      <img fetchPriority="high" src={NO_DOWNLOAD_PIXEL} alt="" aria-hidden="true" {...image} />
+    </picture>
+  );
+}
+
 export function HeroIntemporel({
   hero,
   photo,
@@ -838,12 +864,11 @@ export function HeroIntemporel({
   composition = null,
 }: HeroIntemporelProps) {
   const skinVariant: SkinVariant = composition?.variant ?? requestedVariant;
-  const { imageSize, photoImageProps } = useHeroImageSize();
+  const { imageSize, photoFailed, photoImageProps } = useHeroImageSize();
   const mobileLightMaskId = `hero-mobile-light-photo-mask-${useId().replace(/:/g, "")}`;
   const desktopLightClipId = `hero-desktop-light-photo-clip-${useId().replace(/:/g, "")}`;
   const desktopDarkClipId = `hero-desktop-dark-photo-clip-${useId().replace(/:/g, "")}`;
 
-  const masterSrc = HERO_INTEMPOREL_RUNTIME_MASTER_SRC[skinVariant];
   const { desktop, mobile } = HERO_INTEMPOREL_RUNTIME_MASTER_SPECS[skinVariant];
 
   const crop = photo?.crop ?? hero.photo?.crop ?? NEUTRAL_HERO_CROP;
@@ -967,6 +992,7 @@ export function HeroIntemporel({
                           ...unresolvedPhotoStyle(imageSize, crop),
                         }}
                       />
+                      {photoFailed && <HeroPhotoUnavailable language={language} className={styles.photoUnavailable} />}
                     </div>
                   </foreignObject>
                 </g>
@@ -1002,6 +1028,7 @@ export function HeroIntemporel({
                         ...unresolvedPhotoStyle(imageSize, crop),
                       }}
                     />
+                    {photoFailed && <HeroPhotoUnavailable language={language} className={styles.photoUnavailable} />}
                   </div>
                 </foreignObject>
               </svg>
@@ -1042,6 +1069,7 @@ export function HeroIntemporel({
                           ...unresolvedPhotoStyle(imageSize, crop),
                         }}
                       />
+                      {photoFailed && <HeroPhotoUnavailable language={language} className={styles.photoUnavailable} />}
                     </div>
                   </foreignObject>
                 </g>
@@ -1083,6 +1111,7 @@ export function HeroIntemporel({
                           ...unresolvedPhotoStyle(imageSize, crop),
                         }}
                       />
+                      {photoFailed && <HeroPhotoUnavailable language={language} className={styles.photoUnavailable} />}
                     </div>
                   </foreignObject>
                 </g>
@@ -1091,51 +1120,30 @@ export function HeroIntemporel({
           </>
         )}
 
-        {/* The Studio's own runtime masters — the whole artistic
-            composition, no raster text or UI (V3 FINAL). Native picture
-            selection makes the browser request only the source for the
-            existing 960px breakpoint. Never `next/image`: these are
-            fixed, pre-optimized static assets shipped from `public/`,
-            not per-request content worth its optimization pipeline. */}
-        {composition === null && (
-          <picture data-hero-responsive-master="">
-            <source media={DESKTOP_MEDIA_QUERY} srcSet={masterSrc.desktop} />
-            <img src={masterSrc.mobile} alt="" aria-hidden="true" className={styles.masterResponsive} />
-          </picture>
-        )}
-
+        {/* COR-01 — the one artwork drawn: the Studio's authoritative overlay or
+            plate, as its AVIF derivative where the browser reads it, as the
+            Master itself otherwise. The former full runtime master was
+            downloaded too, and hidden at every width: no longer requested. */}
         {skinVariant === "light" && (
-          <picture data-hero-responsive-artwork="light">
-            <source
-              media={DESKTOP_MEDIA_QUERY}
-              srcSet={HERO_INTEMPOREL_DESKTOP_LIGHT_PHOTO_RUNTIME.overlaySrc}
-            />
-            <img
-              src={HERO_INTEMPOREL_MOBILE_LIGHT_PHOTO_RUNTIME.plateSrc}
-              alt=""
-              aria-hidden="true"
-              className={`${styles.mobileLightRuntimePlate} ${styles.desktopLightRuntimeOverlay}`}
-              data-hero-mobile-light-layer="clean-plate"
-              data-hero-desktop-light-layer="authoritative-overlay"
-            />
-          </picture>
+          <HeroArtwork
+            variant="light"
+            desktopSrc={HERO_INTEMPOREL_DESKTOP_LIGHT_PHOTO_RUNTIME.overlaySrc}
+            mobileSrc={HERO_INTEMPOREL_MOBILE_LIGHT_PHOTO_RUNTIME.plateSrc}
+            className={`${styles.mobileLightRuntimePlate} ${styles.desktopLightRuntimeOverlay}`}
+            data-hero-mobile-light-layer="clean-plate"
+            data-hero-desktop-light-layer="authoritative-overlay"
+          />
         )}
 
         {skinVariant === "dark" && (
-          <picture data-hero-responsive-artwork="dark">
-            <source
-              media={DESKTOP_MEDIA_QUERY}
-              srcSet={desktopDarkPhoto.overlaySrc}
-            />
-            <img
-              src={mobileDarkPhoto.overlaySrc}
-              alt=""
-              aria-hidden="true"
-              className={`${styles.mobileDarkRuntimeOverlay} ${styles.desktopDarkRuntimeOverlay}`}
-              data-hero-mobile-dark-layer="authoritative-overlay"
-              data-hero-desktop-dark-layer="authoritative-overlay"
-            />
-          </picture>
+          <HeroArtwork
+            variant="dark"
+            desktopSrc={desktopDarkPhoto.overlaySrc}
+            mobileSrc={mobileDarkPhoto.overlaySrc}
+            className={`${styles.mobileDarkRuntimeOverlay} ${styles.desktopDarkRuntimeOverlay}`}
+            data-hero-mobile-dark-layer="authoritative-overlay"
+            data-hero-desktop-dark-layer="authoritative-overlay"
+          />
         )}
 
         {composition !== null && composition.inscription !== null && (

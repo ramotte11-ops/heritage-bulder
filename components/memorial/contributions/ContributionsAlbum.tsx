@@ -11,6 +11,7 @@ import { PreviewCard, PreviewPolaroid, ReadingSheet, type ContributionPreviewTyp
 import base from "./ContributionsSceneMobile.module.css";
 import styles from "./ContributionsAlbum.module.css";
 import { CONTRIBUTIONS_EPURE_FILES } from "@/config/contributions-epure-v1";
+import { decorLayers } from "@/lib/memorial/decor/decor-layers";
 import { ContributionsDressProvider } from "./contributions-dress";
 import { culturalGround, culturalInk, useContributionsComposition } from "./contributions-composition";
 
@@ -82,7 +83,7 @@ export function ContributionsAlbum({ frame, theme, items, contents, title, subti
     "--rule": palette.rule,
     "--gold": palette.gold,
     "--card-shadow": palette.cardShadow,
-    backgroundImage: `url(${bg.top}), url(${bg.bottom}), url(${bg.middle})`,
+    ...(composition ? {} : decorLayers({ backgroundImage: `url(${bg.top}), url(${bg.bottom}), url(${bg.middle})` })),
     backgroundSize: "100% auto, 100% auto, 100% auto",
     backgroundPosition: "top center, bottom center, top center",
     backgroundRepeat: "no-repeat, no-repeat, repeat-y",

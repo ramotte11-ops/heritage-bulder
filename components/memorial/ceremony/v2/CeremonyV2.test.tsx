@@ -101,11 +101,11 @@ describe("CeremonyV2 — décor et dérivés", () => {
     const { container } = render(<CeremonyV2 ceremony={FULL} language="fr" skinVariant="dark" />);
     const wrap = container.firstElementChild!.querySelector("[data-variant]")!;
     expect(wrap.getAttribute("data-variant")).toBe("dark");
-    expect((wrap as HTMLElement).style.getPropertyValue("--m-src")).toBe(`url(${MOBILE_DARK.masterSrc})`);
+    expect((wrap as HTMLElement).style.getPropertyValue("--m-src")).toContain(`url(${MOBILE_DARK.masterSrc})`);
     cleanup();
     const light = render(<CeremonyV2 ceremony={FULL} language="fr" skinVariant="light" />);
     const lightWrap = light.container.querySelector("[data-variant]") as HTMLElement;
-    expect(lightWrap.style.getPropertyValue("--m-src")).toBe(`url(${MOBILE_LIGHT.masterSrc})`);
+    expect(lightWrap.style.getPropertyValue("--m-src")).toContain(`url(${MOBILE_LIGHT.masterSrc})`);
   });
 
   it("le décor est purement décoratif ; pas de surface sans excédent mesuré", () => {
@@ -361,9 +361,9 @@ describe("CeremonyV2 — Desktop Light (C3)", () => {
     const wrap = container.querySelector("[data-variant]") as HTMLElement;
     expect(wrap.hasAttribute("data-desktop")).toBe(true);
     // Le Mobile garde ses propres réglages sur le conteneur.
-    expect(wrap.style.getPropertyValue("--m-src")).toBe(`url(${MOBILE_LIGHT.masterSrc})`);
+    expect(wrap.style.getPropertyValue("--m-src")).toContain(`url(${MOBILE_LIGHT.masterSrc})`);
     const section = screen.getByTestId("ceremony-v2");
-    expect(section.style.getPropertyValue("--d-m-src")).toBe(`url(${DESKTOP_LIGHT.masterSrc})`);
+    expect(section.style.getPropertyValue("--d-m-src")).toContain(`url(${DESKTOP_LIGHT.masterSrc})`);
     expect(section.style.getPropertyValue("--d-cut-left")).toBe(String(DESKTOP_LIGHT.zones.left.cutY));
     expect(section.style.getPropertyValue("--d-cut-right")).toBe(String(DESKTOP_LIGHT.zones.right.cutY));
     expect([...container.querySelectorAll("article")].map((a) => a.getAttribute("data-card"))).toEqual([
@@ -444,7 +444,7 @@ describe("CeremonyV2 — Desktop Dark (C4, provisoire)", () => {
     }
     const { container } = renderCeremony({ skinVariant: "dark" });
     expect(container.querySelector("[data-desktop]")).not.toBeNull();
-    expect(screen.getByTestId("ceremony-v2").style.getPropertyValue("--d-m-src")).toBe(`url(${DESKTOP_DARK.masterSrc})`);
+    expect(screen.getByTestId("ceremony-v2").style.getPropertyValue("--d-m-src")).toContain(`url(${DESKTOP_DARK.masterSrc})`);
     expect(container.querySelector('[data-zone="right"]')!.getAttribute("aria-hidden")).toBe("true");
     expect(container.querySelector("[data-desktop-only]")).toBeNull();
     expect([...container.querySelectorAll("article")].map((a) => a.getAttribute("data-card"))).toEqual([

@@ -29,6 +29,8 @@ import {
   resolveHeroCropGeometry,
 } from "@/lib/memorial/hero-crop-geometry";
 import { CulturalInscriptionLayer } from "./CulturalInscriptionLayer";
+import { HeroPhotoUnavailable } from "./HeroPhotoUnavailable";
+import { NO_DOWNLOAD_PIXEL } from "@/lib/memorial/decor/no-download-pixel";
 import { unresolvedPhotoStyle, useHeroImageSize } from "./use-hero-image-size";
 import styles from "./HeroEpure.module.css";
 import composed from "./HeroEpure.composition.module.css";
@@ -46,8 +48,9 @@ export interface HeroEpureProps {
 
 /** 13-L3 — the hidden format's decor is never downloaded: in each
  * format's <picture>, a first <source> matching the OTHER format's media
- * resolves to this inline transparent pixel instead of the real file. */
-const NO_DOWNLOAD_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+ * resolves to this inline transparent pixel instead of the real file.
+ * COR-01 — the PNG is a last <source>, never the <img>'s own `src`: Firefox
+ * falls back to that one, and downloads it, when the picture is unmounted. */
 const HIDDEN_MEDIA: Record<HeroEpureFormat, string> = {
   mobile: `(min-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX}px)`,
   desktop: `(max-width: ${HERO_EPURE_BREAKPOINT_DESKTOP_PX - 0.02}px)`,
@@ -163,7 +166,7 @@ function compositionVars(composition: HeroEpureComposition, format: HeroEpureFor
  * layer order, the fitting engines and the accessible text stay these.
  */
 export function HeroEpure({ hero, photo, language, composition = null }: HeroEpureProps) {
-  const { imageSize, photoImageProps } = useHeroImageSize();
+  const { imageSize, photoFailed, photoImageProps } = useHeroImageSize();
   const maskBaseId = `hero-epure-photo-mask-${useId().replace(/:/g, "")}`;
   const crop = photo?.crop ?? hero.photo?.cropsBySkin?.epure ?? EPURE_DEFAULT_HERO_CROP;
   const geometry = resolveHeroCropGeometry(imageSize, crop, HERO_CROP_PROFILES.epure);
@@ -298,6 +301,7 @@ export function HeroEpure({ hero, photo, language, composition = null }: HeroEpu
                   ...unresolvedPhotoStyle(imageSize, crop),
                 }}
               />
+              {photoFailed && <HeroPhotoUnavailable language={language} className={styles.photoUnavailable} />}
             </div>
           </foreignObject>
         </g>
@@ -319,13 +323,15 @@ export function HeroEpure({ hero, photo, language, composition = null }: HeroEpu
         <picture className={styles.layer}>
           <source media={HIDDEN_MEDIA[format]} srcSet={NO_DOWNLOAD_PIXEL} />
           <source srcSet={assets[format].paper[0]} type="image/avif" />
-          <img src={assets[format].paper[1]} alt="" className={styles.fill} draggable={false} />
+          <source srcSet={assets[format].paper[1]} />
+          <img src={NO_DOWNLOAD_PIXEL} alt="" className={styles.fill} draggable={false} />
         </picture>
         {photoLayer(format)}
         <picture className={styles.layer}>
           <source media={HIDDEN_MEDIA[format]} srcSet={NO_DOWNLOAD_PIXEL} />
           <source srcSet={assets[format].lineart[0]} type="image/avif" />
-          <img src={assets[format].lineart[1]} alt="" className={styles.fill} draggable={false} />
+          <source srcSet={assets[format].lineart[1]} />
+          <img src={NO_DOWNLOAD_PIXEL} alt="" className={styles.fill} draggable={false} />
         </picture>
         {composition !== null && composition.inscription !== null && (
           <CulturalInscriptionLayer inscription={composition.inscription} ink={composition.inscriptionInk} box={composition[format].inscriptionBox} />
