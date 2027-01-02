@@ -60,7 +60,10 @@ describe("choisir, écouter, confirmer", () => {
     show();
     expect(screen.getByText(t("musicStep.subtitle"))).toBeTruthy();
     choose();
-    await screen.findByRole("region", { name: t("musicStep.candidate") });
+    const candidate = await screen.findByRole("region", { name: t("musicStep.candidate") });
+    // À l'arrivée de la chanson, le focus va à la rubrique, juste après l'affichage. Sur une machine chargée,
+    // un clic parti avant lui le verrait ensuite quitter la case : on attend son arrivée, jamais un délai.
+    await waitFor(() => expect(document.activeElement).toBe(candidate));
     expect(screen.getByRole("heading", { name: "Notre chanson" })).toBeTruthy();
     expect(screen.getByText(translateWith("fr", "musicStep.duration", { duration: spokenSongDuration(180_000) }))).toBeTruthy();
     expect(screen.getByText(t("musicStep.truncated"))).toBeTruthy();
