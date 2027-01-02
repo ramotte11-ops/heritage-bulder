@@ -6766,6 +6766,26 @@ source "$REPO_ROOT/scripts/db/music-contract.sh"
 echo "== 09-Q: first publication mail and family digest (rhythm, unknown outcomes, races, exact rollbacks) =="
 source "$REPO_ROOT/scripts/db/family-mail-contract.sh"
 
+echo "== INFLUENCE-01: partner program (codes, commissions, payouts, races, rebuild, rollback) =="
+(
+  INF_DB_NAME="heritage_influence01_test"
+  $PSQL -d postgres -c "create database $INF_DB_NAME template $STANDINS_DB;"
+  # Texte et droits de toutes les fonctions hors programme de partenariats.
+  INF_ENGINE="select count(*) || ':' || md5(string_agg(pg_get_functiondef(p.oid) || coalesce(p.proacl::text, ''), '' order by p.oid::regprocedure::text)) from pg_proc p where p.pronamespace in ('public'::regnamespace, 'heritage_hh1'::regnamespace) and p.prokind = 'f' and p.proname !~ 'partner' and p.proname <> 'begin_checkout_order_v3';"
+  for f in "$MIGRATIONS_DIR"/*.sql; do
+    case "$f" in *_chef10_influence01_partner_tables.sql) INF_ENGINE_BEFORE="$($PSQL -d "$INF_DB_NAME" -Atc "$INF_ENGINE")";; esac
+    if ! $PSQL -d "$INF_DB_NAME" -f "$f" >"$PGDATA_DIR/inf-migration.log" 2>&1; then
+      cat "$PGDATA_DIR/inf-migration.log"
+      exit 1
+    fi
+    # L'empreinte compare l'avant et l'après de CES deux migrations : une mission
+    # postérieure a le droit de changer une fonction, et le prouve dans ses propres contrôles.
+    case "$f" in *_chef10_influence01_partner_functions.sql) break;; esac
+  done
+  source "$REPO_ROOT/scripts/db/partner-program-contract.sh"
+)
+PASS=$((PASS + 1))
+
 echo "== S2-B: independent Premium journal engine and recovery =="
 (
   # An isolated migrated database avoids collisions with historical fixtures.

@@ -1,0 +1,5 @@
+Essai réuni avec COR-03 (dcd69eb0), fusion locale jetable, aucune branche modifiée
+Vitest ciblé (lib/backup, lib/partners, tâches planifiées, journal) : 11 fichiers, 88 réussis
+PASS sauvegarde par le rôle en lecture seule, restauration : 13 tables, 193 lignes identiques
+PASS droits équivalents : aucun accès client ni direct au serveur, 28 fonctions partenaires réservées au serveur des deux côtés
+PASS nouvel incident : versements suspendus dans la base restaurée

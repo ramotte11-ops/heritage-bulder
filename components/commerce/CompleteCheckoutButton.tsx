@@ -83,6 +83,12 @@ export function CompleteCheckoutButton({
   const [result, setResult] = useState<FamilyStartResult | null>(null);
   // Le tarif que la famille a vu en dernier : l'affiché, puis celui re-confirmé.
   const [reconfirmed, setReconfirmed] = useState<PresentedQuote | null>(null);
+  // Un tarif rendu par la page (code partenaire saisi ou retiré, relecture) remplace le re-confirmé.
+  const [basis, setBasis] = useState(price);
+  if (price !== basis) {
+    setBasis(price);
+    setReconfirmed(null);
+  }
   const presented = reconfirmed ?? price;
   const messageId = useId();
   const t = (key: TranslationKey) => translate(language, key);
@@ -94,7 +100,12 @@ export function CompleteCheckoutButton({
     setResult(null);
     let outcome: FamilyStartResult;
     try {
-      outcome = await start(presented === null ? null : { version: presented.version, amountMinor: presented.amountMinor });
+      outcome = await start(presented === null ? null : {
+        version: presented.version,
+        amountMinor: presented.amountMinor,
+        // INFLUENCE-01 — seulement quand un code est montré : départ inchangé sinon.
+        ...(presented.partner ? { partner: { code: presented.partner.code, totalMinor: presented.partner.totalMinor } } : {}),
+      });
     } catch {
       outcome = { kind: "unavailable" };
     }
@@ -110,15 +121,22 @@ export function CompleteCheckoutButton({
       setReconfirmed(outcome.price);
       onPriceChanged?.(outcome.price);
     }
+    if (outcome.kind === "code_unavailable" && presented !== null) {
+      const full = { ...presented, partner: null };
+      setReconfirmed(full);
+      onPriceChanged?.(full);
+    }
     setResult(outcome);
     onSettled?.(outcome);
   }
 
   const message = result === null ? undefined
     : result.kind === "price_changed" ? { key: "commerce.priceChanged" as const, tone: "notice" as const }
+    : result.kind === "code_unavailable" ? { key: "commerce.codeUnavailable" as const, tone: "notice" as const }
     : MESSAGES[result.kind];
   const messageText = message === undefined ? null
-    : result?.kind === "price_changed" ? translateWith(language, message.key, { price: formatOfferPrice(result.price, language) })
+    : result?.kind === "price_changed" ? translateWith(language, message.key, { price: formatOfferPrice({ amountMinor: result.price.partner?.totalMinor ?? result.price.amountMinor }, language) })
+    : result?.kind === "code_unavailable" ? translateWith(language, message.key, { price: formatOfferPrice({ amountMinor: presented?.amountMinor ?? 0 }, language) })
     : t(message.key);
   const busy = pending || redirecting;
   const awaitingDecision = result?.kind === "pending" || result?.kind === "verifying" || result?.kind === "review" || result?.kind === "already_complete";

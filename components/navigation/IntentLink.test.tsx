@@ -39,9 +39,9 @@ describe("IntentLink", () => {
 });
 
 /** Every private page is built on each request: a plain `next/link` there prepares all the links it shows. */
-describe("the family's private screens", () => {
+describe("the private screens, families' and partners'", () => {
   const root = join(import.meta.dirname, "../..");
-  const files = ["components/owner", "components/builder", "components/commerce", "app/owner"].flatMap((folder) =>
+  const files = ["components/owner", "components/builder", "components/commerce", "app/owner", "components/partners", "app/partenaire", "app/avec", "app/admin/partenaires"].flatMap((folder) =>
     readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })
       .filter((name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"))
       .map((name) => join(folder, name)),

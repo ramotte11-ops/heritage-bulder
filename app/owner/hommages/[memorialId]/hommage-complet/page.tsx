@@ -12,7 +12,7 @@ import { CommercePage } from "@/components/commerce/CommercePage";
 import { CommerceStatusPanel } from "@/components/commerce/CommerceStatusPanel";
 import { CompleteOfferPage } from "@/components/commerce/CompleteOfferPage";
 import pageStyles from "@/components/commerce/commerce-page.module.css";
-import { readCommerceStatusAction, startCompleteCheckoutAction } from "@/app/owner/commerce/actions";
+import { applyPartnerCodeAction, readCommerceStatusAction, removePartnerCodeAction, startCompleteCheckoutAction } from "@/app/owner/commerce/actions";
 
 /**
  * Chef 10, 10-C.1-C — « Découvrir l'hommage complet », depuis l'espace
@@ -74,6 +74,7 @@ export default async function CompleteTributeOfferPage({
           ambiance={ambiance}
           complete={describeCompleteOffer(availability.price, availability.acquisition)}
           start={start}
+          partnerCode={{ apply: applyPartnerCodeAction.bind(null, tribute.id), remove: removePartnerCodeAction.bind(null, tribute.id) }}
           neverPublished={status.neverPublished}
           withdrawn={tribute.state === "voluntarily_withdrawn"}
           spaceHref={spaceHref}

@@ -1,6 +1,7 @@
 import { pointerNonConformities } from "@/lib/commerce/pricing/price-manager";
 import type { AppliedQuote } from "@/lib/commerce/pricing/price-registry";
-import { CommerceRepositoryError, type CommerceRepository, type PresentedPrice, type PriceSnapshot } from "./commerce-repository";
+import { CommerceRepositoryError, type CommerceRepository, type PresentedPartnerOffer, type PresentedPrice, type PriceSnapshot } from "./commerce-repository";
+import { PARTNER_CODE } from "@/lib/partners/offer";
 import type { CommerceCheckoutConfig } from "./config";
 import type { PaymentSync } from "./payment-sync";
 import { isCoherentCreatedCheckoutSession, isProviderError, type PaymentProvider, type ProviderPrice } from "./provider";
@@ -50,6 +51,8 @@ export interface StartCheckoutInput {
   memorialId: string;
   /** 10-C.2 — le tarif affiché à la famille (version + montant), tel que le serveur l'a rendu. */
   presented: PresentedPrice | null;
+  /** INFLUENCE-01 — absent : programme fermé. `null` : aucun code montré. Sinon le code et le total montrés. */
+  partner?: PresentedPartnerOffer | null;
   /** Renonciation au droit de rétractation, si le parcours l'a recueillie. */
   waiver?: { acceptedAt: string; textVersion: string } | null;
 }
@@ -83,6 +86,11 @@ function validPresented(presented: PresentedPrice | null): boolean {
   return presented === null
     || (typeof presented === "object" && typeof presented.version === "string" && VERSION.test(presented.version)
       && Number.isSafeInteger(presented.amountCents) && presented.amountCents >= 0 && presented.amountCents <= 999_999_999);
+}
+
+function validPartner(partner: PresentedPartnerOffer | null | undefined): boolean {
+  return partner === null || partner === undefined
+    || (PARTNER_CODE.test(partner.code) && Number.isSafeInteger(partner.totalCents) && partner.totalCents >= 0 && partner.totalCents <= 999_999_999);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -125,6 +133,9 @@ export function createCheckoutService({ config, provider, repository, sync }: Ch
     } catch (error) {
       if (firstCall && isProviderError(error) && error.kind === "definitive") {
         const failed = await repository.markCreateFailed(orderId, error.code);
+        // Remise refusée par Stripe (code désactivé hors HERITAGE…) : la famille est invitée
+        // à continuer sans code, plutôt que de rejouer un refus certain.
+        if (failed.outcome === "create_failed" && params.discounts !== undefined) return { status: "refused", reason: "partner_code_unavailable" };
         return failed.outcome === "create_failed" ? { status: "unavailable", reason: "provider_refused" } : { status: "in_progress", reason: "creation_pending" };
       }
       if (firstCall) await repository.markUnknown(orderId, isProviderError(error) ? `provider_${error.kind}` : "provider_unexpected");
@@ -142,6 +153,7 @@ export function createCheckoutService({ config, provider, repository, sync }: Ch
 
   async function startCheckout(input: StartCheckoutInput): Promise<StartCheckoutResult> {
     if (!UUID.test(input.ownerId) || !UUID.test(input.memorialId)) return { status: "refused", reason: "invalid_request" };
+    if (!validPartner(input.partner)) return { status: "refused", reason: "partner_code_unavailable" };
     if (!validPresented(input.presented)) return { status: "refused", reason: "invalid_request" };
     let snapshot: PriceSnapshot | null = null;
     try {
@@ -180,6 +192,7 @@ export function createCheckoutService({ config, provider, repository, sync }: Ch
           cancelUrl: cancelUrl(input.memorialId),
           waiverAcceptedAt: input.waiver?.acceptedAt ?? null,
           waiverTextVersion: input.waiver?.textVersion ?? null,
+          ...(input.partner === undefined ? {} : { partner: input.partner }),
         });
         switch (begun.outcome) {
           case "create":

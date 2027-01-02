@@ -1,4 +1,4 @@
-import { startCompleteCheckoutAction } from "@/app/owner/commerce/actions";
+import { applyPartnerCodeAction, removePartnerCodeAction, startCompleteCheckoutAction } from "@/app/owner/commerce/actions";
 import { notFound, redirect } from "next/navigation";
 import { getHeritageActor, authorizeMemorialForRequest } from "@/lib/auth/heritage-session";
 import { resumeBuilderSession } from "@/lib/builder/resume-session";
@@ -472,6 +472,7 @@ export default async function BuilderMemorialPage({
   // Chef 10, 10-C.1-C — « Choisir l'hommage complet », lié à l'hommage
   // AUTORISÉ ; le serveur re-décide tout (lib/commerce/family).
   const startCompleteCheckout = startCompleteCheckoutAction.bind(null, access.memorialId);
+  const partnerCode = { apply: applyPartnerCodeAction.bind(null, access.memorialId), remove: removePartnerCodeAction.bind(null, access.memorialId) };
   const keyConversionHref = memorialLanguage === null ? undefined
     : `/owner/hommages/${encodeURIComponent(access.memorialId)}/cle?langue=${memorialLanguage}&apercu=1`;
   // B03 — the route's own path, built from the AUTHORIZED id only: where
@@ -543,6 +544,7 @@ export default async function BuilderMemorialPage({
         loadPreview={loadPreview}
         publish={publish}
         startCompleteCheckout={startCompleteCheckout}
+        partnerCode={partnerCode}
         keyConversionHref={keyConversionHref}
         // VID-08 — the family's hosted videos for the Preview's video rubrique,
         // bound to the AUTHORIZED id (same action as A16).

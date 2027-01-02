@@ -179,3 +179,25 @@ describe("Stripe adapter (offline)", () => {
     expect(await provider.retrieveDispute("du_Unit")).toEqual({ id: "du_Unit", status: "lost", amount: 11900, currency: "eur", paymentIntentId: "pi_Unit", chargeId: "ch_Unit", fundsMovements: [-11900, 11900] });
   });
 });
+
+describe("INFLUENCE-01 — coupons et codes promotionnels", () => {
+  const coupon = { id: "hhp-1", object: "coupon", percent_off: 10, duration: "once", valid: true, livemode: false };
+  const promotion = { id: "promo_1", object: "promotion_code", code: "CAMILLE10", active: true, livemode: false, promotion: { type: "coupon", coupon: "hhp-1" } };
+  it("crée un coupon à usage par paiement puis son code, avec clé d'idempotence", async () => {
+    const { provider, seen } = fakeStripe(({ url }) => ({ status: 200, body: url.pathname.endsWith("/coupons") ? coupon : promotion }));
+    expect(await provider.createCoupon({ id: "hhp-1", percentOff: 10, metadata: { a: "b" } }, "k1")).toMatchObject({ id: "hhp-1", percentOff: 10, duration: "once", valid: true });
+    expect(await provider.createPromotionCode({ couponId: "hhp-1", code: "CAMILLE10", metadata: {} }, "k2")).toEqual({ id: "promo_1", code: "CAMILLE10", active: true, couponId: "hhp-1", livemode: false });
+    expect(seen.map(({ url, headers }) => [url.pathname, headers.get("idempotency-key")])).toEqual([["/v1/coupons", "k1"], ["/v1/promotion_codes", "k2"]]);
+    expect(Object.fromEntries(new URLSearchParams(seen[0]!.body))).toMatchObject({ id: "hhp-1", percent_off: "10", duration: "once" });
+    expect(Object.fromEntries(new URLSearchParams(seen[1]!.body))).toMatchObject({ "promotion[type]": "coupon", "promotion[coupon]": "hhp-1", code: "CAMILLE10" });
+  });
+  it("retrouve, ferme, et ne conclut jamais d'une liste incomplète", async () => {
+    let more = false;
+    const { provider, seen } = fakeStripe(({ method }) => ({ status: 200, body: method === "GET" ? { object: "list", has_more: more, data: [promotion] } : { ...promotion, active: false } }));
+    expect(await provider.findPromotionCodes("hhp-1")).toHaveLength(1);
+    expect(seen[0]!.url.searchParams.get("coupon")).toBe("hhp-1");
+    expect((await provider.setPromotionCodeActive("promo_1", false)).active).toBe(false);
+    more = true;
+    await expect(provider.findPromotionCodes("hhp-1")).rejects.toMatchObject({ kind: "ambiguous" });
+  });
+});

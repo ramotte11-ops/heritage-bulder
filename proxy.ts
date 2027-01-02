@@ -37,7 +37,7 @@ export async function proxy(request: NextRequest) {
       headers: { "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" } });
   }
   const path = request.nextUrl.pathname;
-  const needsSession = /^\/(?:owner|admin|auth|builder|brouillon)(?:\/|$)/.test(path)
+  const needsSession = /^\/(?:owner|admin|auth|builder|brouillon|partenaire)(?:\/|$)/.test(path)
     || path === "/login" || path === "/activate";
   const response = needsSession ? await updateSupabaseSession(request) : NextResponse.next();
   // A page cannot write a cookie: the payment reference is kept here, in case the family must sign in again.

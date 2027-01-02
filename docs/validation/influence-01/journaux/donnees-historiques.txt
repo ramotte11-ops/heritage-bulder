@@ -1,0 +1,6 @@
+PASS données : 78 tables, 997 lignes identiques
+PASS droits, RLS, politiques, contraintes, déclencheurs existants : 974 objets identiques
+PASS fonctions existantes identiques, texte et droits : 353
+commandes historiques : 54, dont payées 51 ; ventes partenaires créées : 0
+PASS mise à jour de toutes les commandes historiques : ventes 0, échecs 0
+PASS retour arrière sur base historique : données, droits et fonctions d'origine

@@ -20,7 +20,7 @@ import { COLLECTION_CARDS } from "@/components/builder/collection-cards";
 import { artisticIdentity } from "@/config/artistic-catalogue";
 import { isCollectionId, offersAmbianceChoice, type CollectionId, type SkinVariant } from "@/config/skins";
 import type { PreviewPublication, PublishFromPreview } from "@/lib/memorial/publication-preview-types";
-import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyStartResult, PartnerCodeActions, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { GuestInvitation } from "./GuestInvitation";
 import { PreviewPublicationPanel } from "./PreviewPublicationPanel";
 import { describePublicationRecap } from "@/lib/memorial/publication-recap";
@@ -145,6 +145,8 @@ export interface BuilderPreviewHostProps {
   /** Chef 10, 10-C.1-C — the bound `startCompleteCheckoutAction`, passed
    * ONLY by the authenticated Builder page, next to `publish`. */
   startCompleteCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
+  /** INFLUENCE-01 — the partner-code actions bound to the same tribute. */
+  partnerCode?: PartnerCodeActions;
   /** Link to key conversion for the same authorized tribute. */
   keyConversionHref?: string;
   /** UX-D3 — the guest Builder only: where the family signs in to publish. */
@@ -256,6 +258,7 @@ export function BuilderPreviewHost({
   loadPreview,
   publish,
   startCompleteCheckout,
+  partnerCode,
   keyConversionHref,
   signInHref,
   signedInFamily = false,
@@ -677,6 +680,7 @@ export function BuilderPreviewHost({
               builderPath={journey?.builderPath ?? null}
               onBackToCreation={close}
               startCompleteCheckout={startCompleteCheckout}
+              partnerCode={partnerCode}
               keyConversionHref={keyConversionHref}
               suspended={compared !== null}
             />

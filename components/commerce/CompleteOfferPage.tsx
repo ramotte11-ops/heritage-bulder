@@ -3,7 +3,7 @@
 import Link from "@/components/navigation/IntentLink";
 import { useState } from "react";
 import type { Language } from "@/config/languages";
-import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyStartResult, PartnerCodeActions, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import type { CompleteOfferPrice, PreviewOfferChoice } from "@/lib/memorial/publication-preview-types";
 import { translate } from "@/lib/i18n/translate";
 import { StageIntro, surfaceClass } from "@/components/builder/preview/publication/publication-parts";
@@ -11,6 +11,7 @@ import { CompleteOfferSummary, offerPriceFromQuote } from "@/components/builder/
 import styles from "@/components/builder/preview/publication/publication.module.css";
 import pageStyles from "./commerce-page.module.css";
 import { CompleteCheckoutButton } from "./CompleteCheckoutButton";
+import { PartnerCodeField } from "./PartnerCodeField";
 
 /**
  * Chef 10, 10-C.1-C — l'hommage complet proposé depuis l'espace familial,
@@ -26,6 +27,7 @@ export function CompleteOfferPage({
   ambiance,
   complete,
   start,
+  partnerCode,
   neverPublished,
   withdrawn,
   spaceHref,
@@ -34,6 +36,8 @@ export function CompleteOfferPage({
   ambiance: "light" | "dark";
   complete: PreviewOfferChoice["complete"];
   start: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
+  /** INFLUENCE-01 — saisie d'un code partenaire. */
+  partnerCode?: PartnerCodeActions;
   neverPublished: boolean;
   withdrawn: boolean;
   spaceHref: string;
@@ -54,6 +58,7 @@ export function CompleteOfferPage({
               headingId="commerce-offer-complete"
               yearsTextKey={neverPublished ? undefined : "commerce.yearsFromActivation"}
             />
+            <PartnerCodeField language={language} price={shown.price} actions={partnerCode} onChange={setConfirmedPrice} />
             <CompleteCheckoutButton
               language={language}
               start={start}

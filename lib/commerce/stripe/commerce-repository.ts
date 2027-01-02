@@ -118,6 +118,12 @@ export interface OwnerCommerceStatus {
   latest: { paymentState: string; grantState: string; sessionOpen: boolean } | null;
 }
 
+/** INFLUENCE-01 — la remise partenaire telle que l'écran l'a montrée ; le serveur la recalcule. */
+export interface PresentedPartnerOffer {
+  code: string;
+  totalCents: number;
+}
+
 export interface CommerceRepository {
   beginCheckout(input: {
     ownerId: string;
@@ -130,6 +136,11 @@ export interface CommerceRepository {
     cancelUrl: string;
     waiverAcceptedAt: string | null;
     waiverTextVersion: string | null;
+    /**
+     * INFLUENCE-01 — absent : programme fermé, contrat 10-C.2 inchangé (v2).
+     * `null` : aucun code montré. Sinon le code et le total MONTRÉS.
+     */
+    partner?: PresentedPartnerOffer | null;
   }): Promise<BeginCheckoutResult>;
   recordSession(orderId: string, sessionId: string, checkoutUrl: string, expiresAt: string): Promise<{ outcome: string }>;
   markUnknown(orderId: string, cause: string): Promise<{ outcome: string }>;
@@ -188,7 +199,7 @@ export function createSupabaseCommerceRepository(client: SupabaseClient, environ
 
   return {
     async beginCheckout(input) {
-      const r = await object("begin_checkout_order_v2", {
+      const r = await object(input.partner === undefined ? "begin_checkout_order_v2" : "begin_checkout_order_v3", {
         p_owner_id: input.ownerId,
         p_memorial_id: input.memorialId,
         p_presented: input.presented && { version: input.presented.version, amount_cents: input.presented.amountCents },
@@ -197,6 +208,7 @@ export function createSupabaseCommerceRepository(client: SupabaseClient, environ
         p_cancel_url: input.cancelUrl,
         p_waiver_accepted_at: input.waiverAcceptedAt,
         p_waiver_text_version: input.waiverTextVersion,
+        ...(input.partner === undefined ? {} : { p_partner: input.partner && { code: input.partner.code, total_cents: input.partner.totalCents } }),
       });
       switch (r.outcome) {
         case "create":

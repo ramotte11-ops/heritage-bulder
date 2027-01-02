@@ -5,7 +5,7 @@ import type { Language } from "@/config/languages";
 import { translate, translateWith } from "@/lib/i18n/translate";
 import type { PreviewPublication, PublishFromPreview, PublishFromPreviewOutcome } from "@/lib/memorial/publication-preview-types";
 import type { PublicationRecap as PublicationRecapData } from "@/lib/memorial/publication-recap";
-import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyStartResult, PartnerCodeActions, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { WaitingLink } from "../WaitingLink";
 import { PendingActionLabel } from "../PendingActionLabel";
 import { FAMILY_SPACE_PATH } from "@/lib/builder/family-space";
@@ -76,6 +76,8 @@ export interface PreviewPublicationPanelProps {
    * comportement 10-B1.
    */
   startCompleteCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
+  /** INFLUENCE-01 — saisie d'un code partenaire, liée au même hommage. */
+  partnerCode?: PartnerCodeActions;
   keyConversionHref?: string;
   /** Another collection is being tried on: nothing is proposed meanwhile. */
   suspended?: boolean;
@@ -124,6 +126,7 @@ export function PreviewPublicationPanel({
   builderPath,
   onBackToCreation,
   startCompleteCheckout,
+  partnerCode,
   keyConversionHref,
   suspended = false,
   direct = false,
@@ -608,6 +611,7 @@ export function PreviewPublicationPanel({
           // the server re-reads the level in the database when confirming.
           onChooseFree={() => { if (!checkoutInFlight.current) setStage("recap"); }}
           startCheckout={startCompleteCheckout === undefined ? undefined : startCheckout}
+          partnerCode={partnerCode}
           keyConversionHref={keyConversionHref}
         />
       </PublicationStage>

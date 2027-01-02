@@ -4,10 +4,13 @@ import {
   type PaymentProvider,
   type PriceCreateRequest,
   type PriceReference,
+  type PromotionProvider,
   type ProviderCheckoutSession,
+  type ProviderCoupon,
   type ProviderDispute,
   type ProviderPaymentIntent,
   type ProviderPrice,
+  type ProviderPromotionCode,
   type ProviderRefund,
   type ProviderRefundCreateRequest,
   type ProviderSessionSummary,
@@ -27,7 +30,7 @@ import {
  * Les identifiants sont de pure forme (aucun identifiant Stripe réel).
  */
 
-type Method = keyof PaymentProvider;
+type Method = keyof (PaymentProvider & PromotionProvider);
 
 interface Injected {
   error: PaymentProviderError;
@@ -51,7 +54,7 @@ export interface FakePaymentOptions {
   promotion?: { promotionCodeId: string; promotionCodeText: string; couponId: string; amountDiscount: number };
 }
 
-export class FakeStripe implements PaymentProvider {
+export class FakeStripe implements PaymentProvider, PromotionProvider {
   readonly calls: Record<string, number> = {};
   readonly livemode: boolean;
   private nowSeconds: number;
@@ -63,6 +66,8 @@ export class FakeStripe implements PaymentProvider {
   private readonly idempotency = new Map<string, { params: string; sessionId: string }>();
   private readonly priceIdempotency = new Map<string, { params: string; priceId: string }>();
   private readonly refundIdempotency = new Map<string, { params: string; refundId: string }>();
+  private readonly coupons = new Map<string, ProviderCoupon>();
+  private readonly promotions = new Map<string, ProviderPromotionCode>();
   private readonly inactiveProducts = new Set<string>();
   private readonly refunds = new Map<string, ProviderRefund>();
   private readonly disputes = new Map<string, ProviderDispute>();
@@ -214,7 +219,8 @@ export class FakeStripe implements PaymentProvider {
     const pi = this.nextId("pi_");
     const charge = this.nextId("ch_");
     this.update(sessionId, (session) => {
-      const discount = options.promotion?.amountDiscount ?? 0;
+      // Sans code saisi sur la page Stripe : la remise appliquée à la création (INFLUENCE-01) demeure.
+      const discount = options.promotion?.amountDiscount ?? session.amountDiscount ?? 0;
       const total = (session.amountSubtotal ?? 0) - discount;
       return {
         ...session,
@@ -222,7 +228,7 @@ export class FakeStripe implements PaymentProvider {
         paymentStatus: options.deferred ? "unpaid" : "paid",
         amountDiscount: discount,
         amountTotal: total,
-        discounts: options.promotion ? [{ promotionCodeId: options.promotion.promotionCodeId, promotionCodeText: options.promotion.promotionCodeText, couponId: options.promotion.couponId }] : [],
+        discounts: options.promotion ? [{ promotionCodeId: options.promotion.promotionCodeId, promotionCodeText: options.promotion.promotionCodeText, couponId: options.promotion.couponId }] : session.discounts,
         paymentIntentId: pi,
         paymentIntent: {
           id: pi,
@@ -363,6 +369,72 @@ export class FakeStripe implements PaymentProvider {
     return this.price(priceId)!;
   }
 
+  // --- INFLUENCE-01 : coupons et codes promotionnels -----------------------
+  async createCoupon(request: { id: string; percentOff: number }): Promise<ProviderCoupon> {
+    const injected = this.take("createCoupon");
+    if (injected && !injected.afterExecution) throw injected.error;
+    if (this.coupons.has(request.id)) throw new PaymentProviderError("definitive", "resource_already_exists", 400);
+    const coupon = { id: request.id, percentOff: request.percentOff, duration: "once", valid: true, livemode: this.livemode };
+    this.coupons.set(request.id, coupon);
+    await this.inFlight("createCoupon");
+    if (injected) throw injected.error;
+    return { ...coupon };
+  }
+
+  async retrieveCoupon(couponId: string): Promise<ProviderCoupon> {
+    const injected = this.take("retrieveCoupon");
+    if (injected) throw injected.error;
+    const coupon = this.coupons.get(couponId);
+    if (!coupon) throw new PaymentProviderError("definitive", "resource_missing", 404);
+    return { ...coupon };
+  }
+
+  async createPromotionCode(request: { couponId: string; code: string }): Promise<ProviderPromotionCode> {
+    const injected = this.take("createPromotionCode");
+    if (injected && !injected.afterExecution) throw injected.error;
+    if (!this.coupons.has(request.couponId)) throw new PaymentProviderError("definitive", "resource_missing", 400);
+    this.assertCodeFree(request.code, null);
+    const promotion = { id: this.nextId("promo_"), code: request.code, active: true, couponId: request.couponId, livemode: this.livemode };
+    this.promotions.set(promotion.id, promotion);
+    await this.inFlight("createPromotionCode");
+    if (injected) throw injected.error;
+    return { ...promotion };
+  }
+
+  async findPromotionCodes(couponId: string): Promise<readonly ProviderPromotionCode[]> {
+    const injected = this.take("findPromotionCodes");
+    if (injected) throw injected.error;
+    return [...this.promotions.values()].filter((promotion) => promotion.couponId === couponId).map((promotion) => ({ ...promotion }));
+  }
+
+  async setPromotionCodeActive(promotionCodeId: string, active: boolean): Promise<ProviderPromotionCode> {
+    const injected = this.take("setPromotionCodeActive");
+    if (injected && !injected.afterExecution) throw injected.error;
+    const promotion = this.promotions.get(promotionCodeId);
+    if (!promotion) throw new PaymentProviderError("definitive", "resource_missing", 404);
+    if (active) this.assertCodeFree(promotion.code, promotion.id);
+    promotion.active = active;
+    await this.inFlight("setPromotionCodeActive");
+    if (injected) throw injected.error;
+    return { ...promotion };
+  }
+
+  /** Stripe refuse deux codes ACTIFS identiques (sans distinction de casse). */
+  private assertCodeFree(code: string, except: string | null): void {
+    for (const other of this.promotions.values()) {
+      if (other.active && other.id !== except && other.code.toUpperCase() === code.toUpperCase()) throw new PaymentProviderError("definitive", "resource_already_exists", 400);
+    }
+  }
+  /** Pilotage : un code créé hors HERITAGE. */
+  addForeignPromotion(code: string): string {
+    const id = this.nextId("promo_");
+    this.promotions.set(id, { id, code, active: true, couponId: "foreign", livemode: this.livemode });
+    return id;
+  }
+  promotion(id: string): ProviderPromotionCode | null {
+    return this.promotions.get(id) ?? null;
+  }
+
   async createCheckoutSession(params: Readonly<Record<string, unknown>>, idempotencyKey: string) {
     const injected = this.take("createCheckoutSession");
     if (injected && !injected.afterExecution) throw injected.error;
@@ -383,6 +455,13 @@ export class FakeStripe implements PaymentProvider {
       if (!price) throw new PaymentProviderError("definitive", "resource_missing", 400);
       id = this.nextId("cs_");
       const metadata = (params.metadata ?? {}) as Record<string, string>;
+      // Stripe : une remise imposée OU la saisie libre, jamais les deux ; un code inactif est refusé.
+      const wanted = params.discounts as Array<{ promotion_code: string }> | undefined;
+      if (wanted && params.allow_promotion_codes !== undefined) throw new PaymentProviderError("definitive", "parameter_invalid", 400);
+      const promotion = wanted ? this.promotions.get(wanted[0]?.promotion_code ?? "") : undefined;
+      if (wanted && (wanted.length !== 1 || !promotion?.active)) throw new PaymentProviderError("definitive", "promotion_code_inactive", 400);
+      const coupon = promotion ? this.coupons.get(promotion.couponId ?? "") : undefined;
+      const cut = coupon ? Math.round((price.unitAmount ?? 0) * (coupon.percentOff ?? 0) / 100) : 0;
       this.sessions.set(id, {
         url: `https://checkout.stripe.com/c/pay/${id}`,
         session: {
@@ -391,7 +470,8 @@ export class FakeStripe implements PaymentProvider {
           metadata: { ...metadata },
           currency: price.currency,
           amountSubtotal: price.unitAmount,
-          amountTotal: price.unitAmount,
+          amountTotal: price.unitAmount === null ? null : price.unitAmount - cut,
+          ...(promotion ? { amountDiscount: cut, discounts: [{ promotionCodeId: promotion.id, promotionCodeText: promotion.code, couponId: promotion.couponId }] } : {}),
           expiresAt,
           lineItems: { complete: true, items: [{ priceId: price.id, productId: price.productId, quantity: lines[0]?.quantity ?? null }] },
         },

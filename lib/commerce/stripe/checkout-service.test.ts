@@ -260,3 +260,29 @@ describe("checkout service — 10-C.2 price registry", () => {
     expect(await db.service.startCheckout(input())).toEqual({ status: "unavailable", reason: "database" });
   });
 });
+
+describe("INFLUENCE-01 — code partenaire au départ", () => {
+  const PARTNER = { code: "CAMILLE10", totalCents: 10_710 };
+  it("programme fermé : la clé `partner` n'existe pas, le contrat v2 est inchangé", async () => {
+    const { service, begins } = setup(create);
+    await service.startCheckout(input());
+    expect(begins[0]).not.toHaveProperty("partner");
+  });
+  it("présente le code et le total montrés à la base, seule juge", async () => {
+    const { service, begins } = setup({ outcome: "refused", reason: "partner_offer_changed" });
+    expect(await service.startCheckout({ ...input(), partner: PARTNER })).toEqual({ status: "refused", reason: "partner_offer_changed" });
+    expect(begins[0].partner).toEqual(PARTNER);
+  });
+  it.each([{ code: "camille", totalCents: 1 }, { code: "CAMILLE10", totalCents: -1 }, { code: "CAMILLE10", totalCents: 1.5 }])("refuse une forme invalide sans rien écrire : %o", async (partner) => {
+    const { service, repository, fake } = setup(create);
+    expect(await service.startCheckout({ ...input(), partner })).toEqual({ status: "refused", reason: "partner_code_unavailable" });
+    expect([repository.calls, fake.totalCalls()]).toEqual([[], 0]);
+  });
+  it("remise refusée par Stripe : la famille peut continuer sans code ; sans remise, le refus existant demeure", async () => {
+    const withCode = setup({ ...create, createParams: { ...createParams(), discounts: [{ promotion_code: "promo_Off" }] } } as BeginCheckoutResult);
+    expect(await withCode.service.startCheckout({ ...input(), partner: PARTNER })).toEqual({ status: "refused", reason: "partner_code_unavailable" });
+    const without = setup(create);
+    without.fake.inject("createCheckoutSession", new PaymentProviderError("definitive", "parameter_invalid", 400));
+    expect(await without.service.startCheckout({ ...input(), partner: null })).toEqual({ status: "unavailable", reason: "provider_refused" });
+  });
+});

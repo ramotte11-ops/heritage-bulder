@@ -6,9 +6,10 @@ import { translate, translateWith } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/keys";
 import { FREE_PUBLIC_DAYS } from "@/lib/memorial/publication-recap";
 import type { CompleteOfferPrice, PreviewOfferChoice } from "@/lib/memorial/publication-preview-types";
-import type { FamilyStartResult, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
+import type { FamilyStartResult, PartnerCodeActions, PresentedPartner, PresentedQuote } from "@/lib/commerce/family/family-commerce-types";
 import { formatOfferPrice } from "@/lib/memorial/offer/format-offer-price";
 import { CompleteCheckoutButton } from "@/components/commerce/CompleteCheckoutButton";
+import { PartnerCodeField } from "@/components/commerce/PartnerCodeField";
 import { StageIntro } from "./publication-parts";
 import styles from "./publication.module.css";
 
@@ -47,6 +48,8 @@ export interface OfferChoiceProps {
    * 10-C.2 — reçoit le tarif affiché ; le serveur le compare au tarif applicable.
    */
   startCheckout?: (presented: PresentedQuote | null) => Promise<FamilyStartResult>;
+  /** INFLUENCE-01 — saisie d'un code partenaire ; absente ou programme fermé : aucun champ. */
+  partnerCode?: PartnerCodeActions;
   keyConversionHref?: string;
 }
 
@@ -59,8 +62,12 @@ export { formatOfferPrice };
 
 /** 10-C.2 — le tarif re-confirmé après un changement, sous la forme d'affichage. */
 export function offerPriceFromQuote(quote: PresentedQuote): CompleteOfferPrice {
-  return { version: quote.version, amountMinor: quote.amountMinor, currency: "EUR", taxIncluded: true, payment: "one_time" };
+  return { version: quote.version, amountMinor: quote.amountMinor, currency: "EUR", taxIncluded: true, payment: "one_time", ...(quote.partner === undefined ? {} : { partner: partnerOf(quote.partner) }) };
 }
+
+const partnerOf = (partner: PresentedPartner | null): NonNullable<CompleteOfferPrice["partner"]> | null =>
+  partner?.discountBasisPoints === undefined ? null
+    : { code: partner.code, displayName: partner.displayName ?? "", discountBasisPoints: partner.discountBasisPoints, totalMinor: partner.totalMinor };
 
 function Contents({ items }: { items: { label: string; detail?: string }[] }) {
   return (
@@ -107,9 +114,16 @@ export function CompleteOfferSummary({
         <span className={styles.offerWords}>{t("publish.completeYears")}</span>
       </p>
       <p className={styles.offerFigureText}>{t(yearsTextKey)}</p>
-      <p className={styles.offerPrice} data-offer-price={price === null ? "pending" : price.amountMinor}>
+      <p className={styles.offerPrice} data-offer-price={price === null ? "pending" : price.partner?.totalMinor ?? price.amountMinor}>
         {price === null ? (
           <i>{t("offer.pricePending")}</i>
+        ) : price.partner ? (
+          <>
+            <span className={styles.srOnly}>{t("offer.priceBefore")} </span>
+            <s>{formatOfferPrice(price, language)}</s>{" "}
+            <span className={styles.srOnly}>{t("offer.priceAfter")} </span>
+            <b>{formatOfferPrice({ amountMinor: price.partner.totalMinor }, language)}</b> <span>{t("offer.priceTerms")}</span>
+          </>
         ) : (
           <>
             <b>{formatOfferPrice(price, language)}</b> <span>{t("offer.priceTerms")}</span>
@@ -129,7 +143,7 @@ export function CompleteOfferSummary({
   );
 }
 
-export function OfferChoice({ language, offer, titleId, onChooseFree, busy = false, startCheckout, keyConversionHref }: OfferChoiceProps) {
+export function OfferChoice({ language, offer, titleId, onChooseFree, busy = false, startCheckout, partnerCode, keyConversionHref }: OfferChoiceProps) {
   const t = (key: TranslationKey) => translate(language, key);
   const [completeChosen, setCompleteChosen] = useState(false);
   const [keyAsked, setKeyAsked] = useState(false);
@@ -193,6 +207,8 @@ export function OfferChoice({ language, offer, titleId, onChooseFree, busy = fal
         <section className={`${styles.offerCard} ${styles.offerCardComplete}`} aria-labelledby={`${ids}-complete`} data-offer="complete">
           <CompleteOfferSummary language={language} complete={complete} headingId={`${ids}-complete`} />
           {offer.complete.acquisition === "checkout" && startCheckout !== undefined ? (
+            <>
+            <PartnerCodeField language={language} price={complete.price} actions={partnerCode} disabled={busy} onChange={setConfirmedPrice} />
             <CompleteCheckoutButton
               language={language}
               start={startCheckout}
@@ -204,6 +220,7 @@ export function OfferChoice({ language, offer, titleId, onChooseFree, busy = fal
               alertClassName={styles.offerNotice}
               disabled={busy}
             />
+            </>
           ) : (
             <>
             <button

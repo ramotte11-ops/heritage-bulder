@@ -50,6 +50,7 @@ const links = [
       </svg>
     ),
   },
+  { href: "/admin/partenaires", label: "Partenaires", icon: <span className={styles.pictogram} aria-hidden="true">%</span> },
   { href: "/admin/ventes", label: "Ventes", icon: <span className={styles.pictogram} aria-hidden="true">€</span> },
   { href: "/admin", label: "Recherche support", icon: <AdminPictogram name="support" /> },
   { href: "/admin/securite", label: "Sécurité", icon: <AdminPictogram name="security" /> },

@@ -4,11 +4,14 @@ import {
   PaymentProviderError,
   type PaymentProvider,
   type PriceReference,
+  type PromotionProvider,
   type ProviderCharge,
   type ProviderCheckoutSession,
+  type ProviderCoupon,
   type ProviderDispute,
   type ProviderPaymentIntent,
   type ProviderPrice,
+  type ProviderPromotionCode,
   type ProviderRefund,
   type ProviderRefundCreateRequest,
 } from "./provider";
@@ -216,7 +219,23 @@ function refundCreateParams(request: ProviderRefundCreateRequest): Stripe.Refund
   };
 }
 
-export function createStripeProvider(options: StripeProviderOptions): PaymentProvider {
+const couponOf = (coupon: Stripe.Coupon): ProviderCoupon => ({
+  id: coupon.id,
+  percentOff: coupon.percent_off,
+  duration: coupon.duration,
+  valid: coupon.valid,
+  livemode: coupon.livemode,
+});
+
+const promotionOf = (promotion: Stripe.PromotionCode): ProviderPromotionCode => ({
+  id: promotion.id,
+  code: promotion.code,
+  active: promotion.active,
+  couponId: idOf(promotion.promotion.coupon),
+  livemode: promotion.livemode,
+});
+
+export function createStripeProvider(options: StripeProviderOptions): PaymentProvider & PromotionProvider {
   const stripe = createStripeClient(options);
   const timed = (extra: Stripe.RequestOptions = {}): Stripe.RequestOptions =>
     options.requestTimeoutMs ? { ...extra, timeout: Math.max(1, Math.min(REQUEST_TIMEOUT_MS, Math.floor(options.requestTimeoutMs()))) } : extra;
@@ -323,6 +342,38 @@ export function createStripeProvider(options: StripeProviderOptions): PaymentPro
         found.push(...list.data.map(priceOf));
       }
       return found;
+    },
+
+    async createCoupon(request, idempotencyKey) {
+      return couponOf(await call(() => stripe.coupons.create({
+        id: request.id,
+        percent_off: request.percentOff,
+        duration: "once",
+        name: "Remise partenaire",
+        metadata: { ...request.metadata },
+      }, timed({ idempotencyKey }))));
+    },
+
+    async retrieveCoupon(couponId) {
+      return couponOf(await call(() => stripe.coupons.retrieve(couponId, {}, timed())));
+    },
+
+    async createPromotionCode(request, idempotencyKey) {
+      return promotionOf(await call(() => stripe.promotionCodes.create({
+        promotion: { type: "coupon", coupon: request.couponId },
+        code: request.code,
+        metadata: { ...request.metadata },
+      }, timed({ idempotencyKey }))));
+    },
+
+    async findPromotionCodes(couponId) {
+      const list = await call(() => stripe.promotionCodes.list({ coupon: couponId, limit: 100 }, timed()));
+      if (list.has_more) throw new PaymentProviderError("ambiguous", "lookup_incomplete");
+      return list.data.map(promotionOf);
+    },
+
+    async setPromotionCodeActive(promotionCodeId, active) {
+      return promotionOf(await call(() => stripe.promotionCodes.update(promotionCodeId, { active }, timed())));
     },
 
     async designatePrice(priceId, lookupKey) {
