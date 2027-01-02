@@ -7,8 +7,9 @@ facturée. Son code reste complet et continue d'être vérifié par les tests (`
 |---|---|---|
 | `family-mail.mts` | courriels aux familles : confirmations à reprendre, récapitulatifs | 144 passages par jour |
 | `technical-watch.mts` | veille technique et ses alertes | 144 passages par jour |
+| `backup-registers.mts` | lecture chiffrée des registres par la machine de sauvegarde (COR-03) | sur demande, sans horaire |
 
-Éteindre ces services par leur variable ou dans la base ne suffisait pas : Netlify appelait quand même les deux
+Éteindre les deux premiers par leur variable ou dans la base ne suffisait pas : Netlify appelait quand même ces
 tâches 288 fois par jour pour qu'elles répondent « rien à faire ».
 
 ## Réactiver une tâche (sur GO de la PO)
@@ -19,7 +20,8 @@ tâches 288 fois par jour pour qu'elles répondent « rien à faire ».
 4. Allumer le service lui-même :
    - veille technique : `HERITAGE_TECHNICAL_WATCH=enabled` dans Netlify, avant la publication de l'étape 3 ;
    - courriels aux familles : suivre `docs/chef09-q-apres-publication.md`, §§ 2 et 3. Le démarrage dans la base vient
-     **après** l'étape 3 : sans la tâche, aucune reprise ni aucun récapitulatif ne partirait.
+     **après** l'étape 3 : sans la tâche, aucune reprise ni aucun récapitulatif ne partirait ;
+   - lecture des registres : suivre `docs/cor03-sauvegardes-restauration.md`, §§ 7 et 8.
 
 Ne jamais copier un fichier : il existerait alors dans les deux dossiers.
 

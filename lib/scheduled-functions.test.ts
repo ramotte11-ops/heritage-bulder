@@ -18,6 +18,8 @@ const root = resolve(import.meta.dirname, "..");
 const functions = join(root, "netlify/functions");
 /** COR-07 — outside the published directory: nothing there is deployed, called nor billed. */
 const paused = join(root, "netlify/functions-en-pause");
+/** COR-03 — answers the backup machine when asked; has no schedule. */
+const ON_REQUEST = "backup-registers.mts";
 const run = promisify(execFile);
 let directory: string;
 
@@ -41,9 +43,9 @@ async function load(folder: string, name: string) {
   await bundle.close();
   const script = `const m = await import(${JSON.stringify(pathToFileURL(file).href)});
     const r = await m.default(new Request("https://example.invalid", { method: "POST" }), { deploy: { context: "deploy-preview", published: false } });
-    console.log(JSON.stringify({ schedule: m.config.schedule, status: r.status }));`;
+    console.log(JSON.stringify({ schedule: m.config?.schedule, status: r.status }));`;
   const { stdout } = await run(process.execPath, ["--input-type=module", "-e", script], { cwd: directory, env: { NODE_ENV: "production", PATH: process.env.PATH } });
-  return { ...(JSON.parse(stdout) as { schedule: string; status: number }), imports: output.flatMap((chunk) => (chunk.type === "chunk" ? chunk.imports : [])) };
+  return { ...(JSON.parse(stdout) as { schedule?: string; status: number }), imports: output.flatMap((chunk) => (chunk.type === "chunk" ? chunk.imports : [])) };
 }
 
 describe("scheduled functions, as Netlify publishes them", async () => {
@@ -54,14 +56,19 @@ describe("scheduled functions, as Netlify publishes them", async () => {
     expect(await readdir(functions).then((all) => all.sort())).toEqual(["commerce-reconcile.mts", "media-sweep.mts"]);
   });
 
-  it("keep the two disabled services apart, ready to come back as they are", async () => {
-    expect(await readdir(paused).then((all) => all.sort())).toEqual(["LISEZMOI.md", "family-mail.mts", "technical-watch.mts"]);
+  it("keep the disabled services apart, ready to come back as they are", async () => {
+    expect(await readdir(paused).then((all) => all.sort())).toEqual(["LISEZMOI.md", ON_REQUEST, "family-mail.mts", "technical-watch.mts"]);
   });
 
   it.each(files)("%s loads in Node alone, without Next.js, and stays inert outside production", async (name, folder) => {
     const { schedule, status, imports } = await load(folder, name);
-    expect(schedule).toMatch(/^[\d*,/]+ \* \* \* \*$/);
-    expect(status).toBe(204);
+    if (name === ON_REQUEST) {
+      expect(schedule).toBeUndefined();
+      expect(status).toBe(404);
+    } else {
+      expect(schedule).toMatch(/^[\d*,/]+ \* \* \* \*$/);
+      expect(status).toBe(204);
+    }
     expect(imports.filter((id) => /^(next|react|react-dom)(\/|$)/.test(id))).toEqual([]);
   }, 20_000);
 });
